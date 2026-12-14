@@ -3,8 +3,7 @@
 module CalmLens
   # The project's lenses: named image transforms the CDN applies at `/@<identifier>`. The CDN serves
   # files made with each lens's current definition. Reach it through {ServerClient#lenses};
-  # {ServerClient#ensure_lenses} creates or changes lenses by identifier, for applications that
-  # declare theirs in code.
+  # {#ensure} creates or changes lenses by identifier, for applications that declare theirs in code.
   class Lenses < Resource
     # The prefix of this resource's operations in Internal::OPTION_KEYS.
     OPERATIONS = 'lenses'
@@ -67,19 +66,20 @@ module CalmLens
       end
     end
 
-    private
-
-    # Lens definitions are sent as given, nil fields included. ServerClient#ensure_lenses calls it.
-    def ensure_lenses(**options)
-      call(options, __method__, keep_nil: true, prefix: nil) do |api, request|
+    # Creates named lenses (saved transforms), or changes them to these definitions, and returns
+    # them. Definitions this client already saved are not sent again, and sending the same
+    # definition again returns the lens unchanged. More than 100 new definitions are sent in
+    # consecutive requests, in order; with an `idempotency_key`, request n of those carries
+    # `<idempotency_key>:chunk-<n>`, so the key can be at most 240 characters.
+    # @option options [Array<Hash>] :lenses `[{identifier:, name:, type:, transform:, ...}]`, each served unless `active: false`
+    # @return [Array<Lens>] the saved lenses, in the given order.
+    def ensure(**options)
+      call(options, __method__, keep_nil: true) do |api, request|
         @session.ensure_lenses(api['lenses'], request).map { |lens| build(Lens, lens) }
       end
     end
 
-    # ServerClient#ensure_lens calls it.
-    def ensure_lens(**definition)
-      call(definition, __method__, keep_nil: true, prefix: nil) { |api, request| build(Lens, @session.ensure_lenses([api], request).first) }
-    end
+    private
 
     def lens_path(api) = "/lenses/#{Internal.segment(api['lensId'])}"
   end

@@ -25,7 +25,7 @@ class ServerClientTest < Minitest::Test
   def test_calls_ruby_refuses_raise_argument_errors_and_unknown_options_invalid_argument_errors
     mock = CalmLens::MockServerClient.new
     {
-      'ensure_lenses positionally' => -> { mock.ensure_lenses([{ identifier: 'avatar', name: 'Avatar', type: 'image' }]) },
+      'lenses.ensure positionally' => -> { mock.lenses.ensure([{ identifier: 'avatar', name: 'Avatar', type: 'image' }]) },
       'a resource method positionally' => -> { mock.folders.create({ name: 'Folder' }) },
       'a missing ID' => -> { mock.assets.retrieve },
       'an extra argument' => -> { mock.assets.retrieve('asset-1', 'asset-2') }
@@ -35,7 +35,7 @@ class ServerClientTest < Minitest::Test
     end
     {
       'an unknown option' => -> { mock.assets.retrieve('asset-1', bogus: true) },
-      'an unknown lens option' => -> { mock.ensure_lenses(lenses: [], bogus: true) }
+      'an unknown lens option' => -> { mock.lenses.ensure(lenses: [], bogus: true) }
     }.each do |label, call|
       assert_equal 'sdk/invalid-argument', assert_raises(CalmLens::InvalidArgumentError, label, &call).code, label
     end
@@ -103,7 +103,7 @@ class ServerClientTest < Minitest::Test
     client = CalmLens::ServerClient.new(api_key: 'key', project_id: 'project', transport: transport)
     lens = { identifier: 'thumb', name: 'Thumb', type: 'image', active: true, transform: { width: 1, fit: 'cover' } }
     reordered = lens.merge(transform: { fit: 'cover', width: 1 })
-    results = [lens, reordered].map { |definition| Thread.new { client.ensure_lens(**definition) } }.map(&:value)
+    results = [lens, reordered].map { |definition| Thread.new { client.lenses.ensure(lenses: [definition]).first } }.map(&:value)
     assert_equal([%w[lens-1 thumb]] * 2, results.map { |saved| saved.to_h.values_at('id', 'identifier') })
     assert_equal 1, sent.size
   end
@@ -116,14 +116,14 @@ class ServerClientTest < Minitest::Test
     end
     client = CalmLens::ServerClient.new(api_key: 'key', project_id: 'project', transport: transport)
     lens = { identifier: 'thumb', name: 'Thumb', type: 'image' }
-    client.ensure_lens(**lens)
-    client.ensure_lens(**lens, active: true)
+    client.lenses.ensure(lenses: [lens])
+    client.lenses.ensure(lenses: [lens.merge(active: true)])
     assert_equal 1, sent.size
-    client.ensure_lens(**lens, active: false)
+    client.lenses.ensure(lenses: [lens.merge(active: false)])
     assert_equal 2, sent.size
   end
 
-  def test_a_lens_changed_through_lenses_update_is_sent_again_by_ensure_lens
+  def test_a_lens_changed_through_lenses_update_is_sent_again_by_lenses_ensure
     methods = []
     transport = lambda do |request|
       methods << request.method
@@ -133,10 +133,10 @@ class ServerClientTest < Minitest::Test
     end
     client = CalmLens::ServerClient.new(api_key: 'key', project_id: 'project', transport: transport)
     lens = { identifier: 'thumb', name: 'Thumb', type: 'image', active: true }
-    2.times { client.ensure_lens(**lens) }
+    2.times { client.lenses.ensure(lenses: [lens]) }
     assert_equal %w[PUT], methods
     client.lenses.update('lens-thumb', name: 'Renamed')
-    client.ensure_lens(**lens)
+    client.lenses.ensure(lenses: [lens])
     assert_equal %w[PUT PATCH PUT], methods
   end
 

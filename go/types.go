@@ -2003,11 +2003,11 @@ type AuthorIDOptions struct {
 	Params   `json:"-"`
 }
 
-// ListAuthorSignalsOptions selects the bot and spam signals recorded on an author. Limit is 1 to
-// 100 (0 for the API's default of 50).
+// ListAuthorSignalsOptions selects the bot and spam signals recorded on an author. PageSize is 1
+// to 100 (0 for the API's default of 50).
 type ListAuthorSignalsOptions struct {
 	AuthorID string `json:"authorId"`
-	Limit    int    `json:"limit,omitempty"`
+	PageSize int    `json:"pageSize,omitempty"`
 	Params   `json:"-"`
 }
 
@@ -2128,10 +2128,11 @@ type HashListIDOptions struct {
 	Params     `json:"-"`
 }
 
-// HashListEntryIDOptions identifies a hash list entry.
+// HashListEntryIDOptions identifies an entry on a hash list.
 type HashListEntryIDOptions struct {
-	EntryID string
-	Params  `json:"-"`
+	HashListID string
+	EntryID    string
+	Params     `json:"-"`
 }
 
 // CreateHashListOptions creates a hash list. Action is HashListActionFlag or

@@ -55,7 +55,7 @@ export function UploadsPage() {
         }
       >
         <CalmLensUploader
-          project={config.projectId}
+          projectId={config.projectId}
           uploaderId={config.uploaders.token}
           baseUrl={config.apiUrl}
           cdnBaseUrl={config.cdnUrl}
@@ -92,8 +92,8 @@ export function UploadsPage() {
         note={
           <>
             The project sets the origins, human check and theme for uploads and comments. The server
-            reads them with <code>projectSettings.retrieve</code> and sends the revision with each
-            change to <code>projectSettings.update</code>.
+            reads them with <code>projects.retrieveSettings</code> and sends the revision with each
+            change to <code>projects.updateSettings</code>.
           </>
         }
       >

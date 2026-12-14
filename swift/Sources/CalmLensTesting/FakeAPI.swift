@@ -747,7 +747,7 @@ final class FakeAPI: @unchecked Sendable {
     item["classification"]["moderation"]["decision"].string != "purged" && item["content"]["status"].string != "removed"
   }
 
-  /// `POST /assets/:id/decision` as the API validates and applies it.
+  /// `POST /assets/:id/decisions` as the API validates and applies it.
   func decideRequest(_ item: J, _ json: J) throws -> J {
     let decision = json["decision"].string
     guard let decision, Self.reviewDecisions.contains(decision) else {
@@ -1161,7 +1161,7 @@ final class FakeAPI: @unchecked Sendable {
   func checkReplayOnly(_ parts: [String], _ request: APIRequest, _ isForm: Bool) throws {
     let number = request.query["partNumber"]
     let first = number.int == 1 || number.string == "1"
-    if request.upload == "part" && isForm && parts.last != "part" && first { return }
+    if request.upload == "part" && isForm && parts.last != "parts" && first { return }
     throw Failure(ErrorCodes.validationInvalidRequest, "A replay-only check must be an upload's first part")
   }
 
@@ -1192,7 +1192,6 @@ final class FakeAPI: @unchecked Sendable {
     case "assets": return reply(try asset(method, parts, query, json, request.body))
     case "folders": return reply(try folder(method, parts, json))
     case "hash-lists": return reply(try hashList(method, parts, query, json))
-    case "hash-list-entries": return reply(try removeHashListEntry(method, parts))
     case "domains": return reply(try domain(method, parts, json))
     case "threads": return reply(try thread(method, parts, json))
     case "posts": return reply(try post(method, parts, json))

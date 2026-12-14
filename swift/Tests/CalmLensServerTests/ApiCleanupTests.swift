@@ -8,7 +8,7 @@ struct ApiCleanupTests {
     let mock = try MockServerClient()
     let folder = try await mock.folders.create(.init(name: "Uploads"))
 
-    let initial = try await mock.projectSettings.retrieve()
+    let initial = try await mock.projects.retrieveSettings()
     #expect(initial.revision == 1)
     #expect(initial.avatarUploaderId == nil)
     #expect(initial.attachmentUploaderId == nil)
@@ -17,7 +17,7 @@ struct ApiCleanupTests {
     #expect(initial.settings.humanCheck == .invisible)
     #expect(initial.settings.nativeApps == false)
 
-    let updated = try await mock.projectSettings.update(
+    let updated = try await mock.projects.updateSettings(
       .init(
         revision: 1,
         settings: .init(
@@ -44,7 +44,7 @@ struct ApiCleanupTests {
     #expect(updated.settings.theme.fontFamily == "Inter")
 
     // RFC 7396 merge patch clears nullable nested fields back to null.
-    let cleared = try await mock.projectSettings.update(
+    let cleared = try await mock.projects.updateSettings(
       .init(
         revision: 2,
         settings: .init(
@@ -66,21 +66,21 @@ struct ApiCleanupTests {
 
     // Revision conflict and invalid folder/origin checks.
     do {
-      _ = try await mock.projectSettings.replace(.init(revision: 1, settings: .init()))
+      _ = try await mock.projects.replaceSettings(.init(revision: 1, settings: .init()))
       Issue.record("Expected revision conflict")
     } catch let error as CalmLensError {
       #expect(error.code == ErrorCodes.projectSettingsRevisionConflict)
     }
 
     do {
-      _ = try await mock.projectSettings.update(.init(settings: .init(defaultFolderId: .value("fldr_00000000000000000000"))))
+      _ = try await mock.projects.updateSettings(.init(settings: .init(defaultFolderId: .value("fldr_00000000000000000000"))))
       Issue.record("Expected folder/not-found")
     } catch let error as CalmLensError {
       #expect(error.code == ErrorCodes.folderNotFound)
     }
 
     do {
-      _ = try await mock.projectSettings.update(.init(settings: .init(origins: .value(["https://example.com/path"]))))
+      _ = try await mock.projects.updateSettings(.init(settings: .init(origins: .value(["https://example.com/path"]))))
       Issue.record("Expected invalid origin format")
     } catch let error as CalmLensError {
       #expect(error.code == ErrorCodes.validationInvalidRequest)
@@ -242,14 +242,14 @@ struct ApiCleanupTests {
     let page = try await mock.events.list()
     #expect(!page.items.isEmpty)
 
-    // authors.listSignals supports limit.
-    let signals = try await mock.authors.listSignals("author-1", .init(limit: 10))
+    // authors.listSignals supports pageSize.
+    let signals = try await mock.authors.listSignals("author-1", .init(pageSize: 10))
     #expect(signals.items.isEmpty)
-    #expect(mock.requests.last?.query["limit"] == "10")
+    #expect(mock.requests.last?.query["pageSize"] == "10")
 
     do {
-      _ = try await mock.authors.listSignals("author-1", .init(limit: 101))
-      Issue.record("Expected validation error for limit > 100")
+      _ = try await mock.authors.listSignals("author-1", .init(pageSize: 101))
+      Issue.record("Expected validation error for pageSize > 100")
     } catch let error as CalmLensError {
       #expect(error.code == ErrorCodes.validationInvalidRequest)
     }

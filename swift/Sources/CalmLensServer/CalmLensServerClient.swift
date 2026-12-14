@@ -24,7 +24,7 @@ public final class CalmLensServerClient: Sendable {
   public static let defaultPartSizeBytes = 8 * 1024 * 1024
   public static let minPartSizeBytes = 5 * 1024 * 1024
   public static let maxPartSizeBytes = 64 * 1024 * 1024
-  /// The most lens definitions ``ensureLenses(_:requestOptions:)`` sends in one request.
+  /// The most lens definitions ``Lenses/ensure(_:requestOptions:)`` sends in one request.
   public static let ensureLensesMaxPerRequest = 100
 
   public let projectId: String
@@ -49,7 +49,7 @@ public final class CalmLensServerClient: Sendable {
   public let hashLists: HashLists
   public let policies: Policies
   public let uploaders: Uploaders
-  public let projectSettings: ProjectSettings
+  public let discussions: Discussions
   public let metadataFields: MetadataFields
 
   /// - Parameters:
@@ -137,7 +137,7 @@ public final class CalmLensServerClient: Sendable {
     hashLists = HashLists(client: core)
     policies = Policies(client: core)
     uploaders = Uploaders(client: core)
-    projectSettings = ProjectSettings(client: core)
+    discussions = Discussions(client: core)
     metadataFields = MetadataFields(client: core)
   }
 
@@ -192,28 +192,6 @@ public final class CalmLensServerClient: Sendable {
         verb, path, query: query.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }, body: body.map(RequestBody.json),
         headers: try ClientCore.checkHeaders(headers), requestOptions: options, anyBody: true
       ).value
-    }
-  }
-
-  /// Creates named lenses (saved transforms), or changes them to these definitions, and returns
-  /// them in the given order. Definitions this client already saved are not sent again, and sending
-  /// the same definition again returns the lens unchanged. More than 100 new definitions are sent in
-  /// consecutive requests; with an idempotency key, request n carries `<key>:chunk-<n>`.
-  @discardableResult
-  public func ensureLenses(_ options: EnsureLensesOptions, requestOptions: RequestOptions = .init()) async throws -> [Lens] {
-    try await core.call("ensureLenses", requestOptions) { options_ in
-      try await self.core.ensureLenses(options.lenses.map { try JSONCoding.value(of: $0) }, requestOptions: options_)
-    }
-  }
-
-  /// Creates or updates one lens; see ``ensureLenses(_:requestOptions:)``.
-  @discardableResult
-  public func ensureLens(_ lens: LensDefinition, requestOptions: RequestOptions = .init()) async throws -> Lens {
-    try await core.call("ensureLens", requestOptions) { options in
-      guard let lens = try await self.core.ensureLenses([try JSONCoding.value(of: lens)], requestOptions: options).first else {
-        throw CalmLensError(code: CalmLensError.invalidResponse, message: "CalmLens did not return a lens")
-      }
-      return lens
     }
   }
 }

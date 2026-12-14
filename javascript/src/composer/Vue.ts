@@ -52,7 +52,7 @@ export const CalmLensComposer = defineComponent({
     submitLabel: optional(String),
     cancelLabel: optional(String),
     attachments: { type: Boolean, default: true },
-    project: optional(String),
+    projectId: optional(String),
     uploaderId: optional(String),
     token: optional([String, Function] as PropType<UploadControllerOptions<File>["token"]>),
     getToken: optional(Function as PropType<UploadControllerOptions<File>["getToken"]>),
@@ -92,7 +92,7 @@ export const CalmLensComposer = defineComponent({
       return {
         ...props,
         value: effectiveValue,
-        project: props.project ?? defaults?.project,
+        projectId: props.projectId ?? defaults?.projectId,
         uploaderId: props.uploaderId ?? defaults?.uploaderId,
         token: props.token ?? defaults?.token,
         getToken: props.getToken ?? defaults?.getToken,

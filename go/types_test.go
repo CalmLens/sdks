@@ -251,7 +251,7 @@ func TestEnsureLensSendsTypedTransform(t *testing.T) {
 		Transform: ImageTransformOptions{Format: ImageFormatAVIF, Width: Ptr(128)}}
 	h.result = JSON{"lenses": []JSON{{"id": "l", "identifier": "thumb", "name": "Thumb", "type": "image", "active": true,
 		"transform": JSON{"format": "avif", "width": 128}}}}
-	result, err := c.EnsureLens(context.Background(), lens)
+	result, err := c.Lenses.Ensure(context.Background(), EnsureLensesOptions{Lenses: []EnsureLensOptions{lens}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,8 +259,8 @@ func TestEnsureLensSendsTypedTransform(t *testing.T) {
 	if string(h.bodies[0]) != want {
 		t.Fatalf("sent %s", h.bodies[0])
 	}
-	if result.Transform.(JSON)["format"] != ImageFormatAVIF {
-		t.Fatalf("decoded %+v", result.Transform)
+	if result[0].Transform.(JSON)["format"] != ImageFormatAVIF {
+		t.Fatalf("decoded %+v", result[0].Transform)
 	}
 }
 

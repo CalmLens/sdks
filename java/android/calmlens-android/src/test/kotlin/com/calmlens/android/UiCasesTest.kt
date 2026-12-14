@@ -93,26 +93,77 @@ class UiCasesTest(private val name: String) {
           onOpen = {},
           player = if (props.get("player")?.asBoolean == true) { source -> FakePlayer(source) { player = it } } else null,
         )
-        "picker" -> CalmLensMediaPicker(
-          projectId = props.get("projectId")?.takeUnless { it.isJsonNull }?.asString,
-          onSelect = { assets -> chosen = assets.map { it.id() } },
-          token = props.get("token")?.takeUnless { it.isJsonNull }?.asString
-            ?: props.get("pickerToken")?.takeUnless { it.isJsonNull }?.asString,
-          getToken = (props.get("freshToken") ?: props.get("freshPickerToken"))?.takeUnless { it.isJsonNull }?.asString
-            ?.let { fresh -> com.calmlens.app.CalmLensPickerClient.TokenProvider { fresh } },
-          multiple = props.get("multiple")?.asBoolean ?: false,
-          maxSelected = props.get("maxSelected")?.asInt,
-          accept = props.get("accept")?.asString,
-          folderId = props.get("folderId")?.takeUnless { it.isJsonNull }?.asString,
-          uploaderId = props.get("uploaderId")?.asString,
-          uploadToken = props.get("uploadToken")?.takeUnless { it.isJsonNull }?.asString,
-          baseUrl = baseUrl,
-          humanCheck = humanCheck,
-          transport = script,
-          imageLoader = { ImageBitmap(1, 1) },
-          filePicker = picker,
-          onCancel = if (props.get("cancellable")?.asBoolean == true) { { cancelled++ } } else null,
-        )
+        "picker" -> {
+          val pickerProjectId = props.get("projectId")?.takeUnless { it.isJsonNull }?.asString
+          val pickerToken = props.get("token")?.takeUnless { it.isJsonNull }?.asString
+            ?: props.get("pickerToken")?.takeUnless { it.isJsonNull }?.asString
+          val freshPickerToken = (props.get("freshToken") ?: props.get("freshPickerToken"))?.takeUnless { it.isJsonNull }?.asString
+            ?.let { fresh -> com.calmlens.app.CalmLensPickerClient.TokenProvider { fresh } }
+          val uploaderId = props.get("uploaderId")?.asString
+          val uploadToken = props.get("uploadToken")?.takeUnless { it.isJsonNull }?.asString
+          val multiple = props.get("multiple")?.asBoolean ?: false
+          val maxSelected = props.get("maxSelected")?.asInt
+          val accept = props.get("accept")?.asString
+          val folderId = props.get("folderId")?.takeUnless { it.isJsonNull }?.asString
+          val onSelect: (List<com.calmlens.app.PickedAsset>) -> Unit = { assets -> chosen = assets.map { it.id() } }
+          val onCancel: (() -> Unit)? = if (props.get("cancellable")?.asBoolean == true) { { cancelled++ } } else null
+          if (uploadToken != null && uploaderId != null) {
+            val resolvedProject = pickerProjectId ?: decodeClientTokenProjectId(pickerToken)
+            val pickerClient = runCatching {
+              com.calmlens.app.CalmLensPickerClient.builder()
+                .projectId(pickerProjectId)
+                .token(pickerToken)
+                .getToken(freshPickerToken)
+                .baseUrl(baseUrl)
+                .transport(script)
+                .build()
+            }.getOrNull()
+            val webCheck = WebViewHumanCheck(LocalCalmLensCdnBaseUrl.current, resolvedProject)
+            val uploads = UploaderState(
+              com.calmlens.app.CalmLensAppClient.builder(uploaderId)
+                .projectId(resolvedProject)
+                .baseUrl(baseUrl)
+                .cdnBaseUrl(LocalCalmLensCdnBaseUrl.current)
+                .transport(script)
+                .humanCheck(humanCheck)
+                .token(uploadToken)
+                .build(),
+            )
+            CalmLensMediaPickerContent(
+              onSelect = onSelect,
+              resolvedProjectId = resolvedProject,
+              client = pickerClient,
+              uploads = uploads,
+              webCheck = webCheck,
+              multiple = multiple,
+              maxSelected = maxSelected,
+              accept = accept,
+              folderId = folderId,
+              humanCheck = humanCheck,
+              imageLoader = { ImageBitmap(1, 1) },
+              filePicker = picker,
+              onCancel = onCancel,
+            )
+          } else {
+            CalmLensMediaPicker(
+              projectId = pickerProjectId,
+              onSelect = onSelect,
+              token = pickerToken,
+              getToken = freshPickerToken,
+              multiple = multiple,
+              maxSelected = maxSelected,
+              accept = accept,
+              folderId = folderId,
+              uploaderId = uploaderId,
+              baseUrl = baseUrl,
+              humanCheck = humanCheck,
+              transport = script,
+              imageLoader = { ImageBitmap(1, 1) },
+              filePicker = picker,
+              onCancel = onCancel,
+            )
+          }
+        }
       }
     }
 

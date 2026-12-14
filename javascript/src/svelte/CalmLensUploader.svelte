@@ -18,7 +18,7 @@
   import Icon from "./Icon.svelte";
 
   const UPLOADER_OPTION_NAMES = new Set<string>([
-    "project",
+    "projectId",
     "uploaderId",
     "upload",
     "checkStatus",
@@ -109,7 +109,7 @@
   let cameraInput: HTMLInputElement | undefined = $state();
   // The theme applies again only when its values, or the uploader whose own it reads, change.
   const themeKey = $derived(
-    `${uploaderThemeKey({ theme: effectiveTheme, font })} ${queue.options.project} ${queue.options.uploaderId} ${queue.options.baseUrl} ${typeof queue.options.token === "string" ? queue.options.token : ""}`,
+    `${uploaderThemeKey({ theme: effectiveTheme, font })} ${queue.options.projectId} ${queue.options.uploaderId} ${queue.options.baseUrl} ${typeof queue.options.token === "string" ? queue.options.token : ""}`,
   );
 
   $effect(() => {

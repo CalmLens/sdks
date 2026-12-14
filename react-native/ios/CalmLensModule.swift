@@ -167,7 +167,7 @@ private func parseColor(_ value: String) -> Color? {
 }
 
 final class CalmLensCommentsProps: ExpoSwiftUI.ViewProps {
-  @Field var project: String = ""
+  @Field var projectId: String = ""
   @Field var thread: String = ""
   @Field var namespace: String?
   @Field var token: String?
@@ -224,20 +224,20 @@ struct CalmLensCommentsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   var body: some View {
     VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy) {
       CalmLensComments(
-        projectId: props.project, thread: props.thread, namespace: props.namespace,
+        projectId: props.projectId, thread: props.thread, namespace: props.namespace,
         token: props.token, baseURL: props.baseUrl,
         cdnBaseURL: props.cdnBaseUrl ?? WebViewHumanCheck.defaultCDNBaseURL, messages: CalmLensMessages.comments.with(props.messages),
         live: props.live,
         onCommentPosted: { comment in props.onCommentPosted(["id": comment.id, "status": comment.status, "parentId": comment.parentId as Any]) }
       )
-      .id([props.project, props.thread, props.namespace ?? "default", props.baseUrl ?? "", props.cdnBaseUrl ?? "", String(props.live)])
+      .id([props.projectId, props.thread, props.namespace ?? "default", props.baseUrl ?? "", props.cdnBaseUrl ?? "", String(props.live)])
       .calmLensStyle(style(props.theme))
     }
   }
 }
 
 final class CalmLensUploaderProps: ExpoSwiftUI.ViewProps {
-  @Field var project: String?
+  @Field var projectId: String?
   @Field var uploaderId: String = ""
   @Field var token: String?
   /// Whether JavaScript supplies a new client token for each upload, through onTokenRequest.
@@ -268,14 +268,14 @@ struct CalmLensUploaderView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
       CalmLensUploader(
         uploaderId: props.uploaderId, token: props.requestsTokens ? nil : props.token,
         getToken: props.requestsTokens ? { @Sendable in try await TextRequests.shared.ask { request($0) } } : nil,
-        projectId: props.project, multiple: props.multiple,
+        projectId: props.projectId, multiple: props.multiple,
         accept: types, baseURL: props.baseUrl, cdnBaseURL: props.cdnBaseUrl ?? WebViewHumanCheck.defaultCDNBaseURL,
         messages: CalmLensMessages.uploader.with(props.messages),
         filePicker: props.picksFiles ? JSFilePicker(dispatch: { pick($0) }, multiple: props.multiple, accept: props.accept) : nil,
         onUploaded: { props.onUploaded(Self.payload($0)) }, onRejected: { props.onRejected(Self.payload($0)) },
         onFailed: { props.onFailed(["errorCode": $0.errorCode as Any, "assetId": $0.assetId as Any, "name": $0.file.name, "contentType": $0.file.contentType]) }
       )
-      .id([props.project ?? "", props.uploaderId, String(props.requestsTokens), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
+      .id([props.projectId ?? "", props.uploaderId, String(props.requestsTokens), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
       .calmLensStyle(style(props.theme))
     }
   }
@@ -412,7 +412,7 @@ struct JSPlayerHost: View {
 }
 
 final class CalmLensMediaPickerProps: ExpoSwiftUI.ViewProps {
-  @Field var project: String = ""
+  @Field var projectId: String = ""
   @Field var token: String?
   /// Whether JavaScript supplies a fresh client token, through onTokenRequest.
   @Field var requestsTokens: Bool = false
@@ -442,7 +442,7 @@ struct CalmLensMediaPickerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
 
   var body: some View {
     picker
-      .id([props.project, String(props.requestsTokens), String(props.multiple), String(props.maxSelected ?? 0),
+      .id([props.projectId, String(props.requestsTokens), String(props.multiple), String(props.maxSelected ?? 0),
         props.accept ?? "", props.folderId ?? "", props.uploaderId ?? "",
         props.sources.joined(separator: ","), String(props.picksFiles), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
       .calmLensStyle(style(props.theme))
@@ -456,7 +456,7 @@ struct CalmLensMediaPickerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
     let pick = SendableEventDispatcher(dispatch: props.onPickRequest)
     let accept = (props.accept ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     return CalmLensMediaPicker(
-      projectId: props.project, token: props.requestsTokens ? nil : props.token,
+      projectId: props.projectId, token: props.requestsTokens ? nil : props.token,
       getToken: props.requestsTokens ? { @Sendable in try await TextRequests.shared.ask { request($0) } } : nil, multiple: props.multiple,
       maxSelected: props.maxSelected, accept: props.accept, folderId: props.folderId, uploaderId: props.uploaderId,
       sources: props.sources.compactMap(CalmLensFileSource.init(rawValue:)), baseURL: props.baseUrl,
@@ -548,7 +548,7 @@ final class CalmLensComposerProps: ExpoSwiftUI.ViewProps {
   @Field var multiple: Bool = true
   @Field var maxFiles: Int = 4
   @Field var attachments: Bool = true
-  @Field var project: String?
+  @Field var projectId: String?
   @Field var uploaderId: String?
   @Field var token: String?
   @Field var requestsTokens: Bool = false
@@ -584,7 +584,7 @@ struct CalmLensComposerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         uploaderId: props.uploaderId,
         token: props.requestsTokens ? nil : props.token,
         getToken: props.requestsTokens ? { @Sendable in try await TextRequests.shared.ask { request($0) } } : nil,
-        projectId: props.project,
+        projectId: props.projectId,
         baseURL: props.baseUrl,
         cdnBaseURL: props.cdnBaseUrl,
         messages: CalmLensMessages.comments.with(props.messages),
@@ -599,7 +599,7 @@ struct CalmLensComposerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
           }
         }
       )
-      .id([props.project ?? "", props.uploaderId ?? "", String(props.requestsTokens), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
+      .id([props.projectId ?? "", props.uploaderId ?? "", String(props.requestsTokens), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
       .calmLensStyle(style(props.theme))
     }
   }

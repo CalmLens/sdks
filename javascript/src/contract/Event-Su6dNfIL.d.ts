@@ -1,4 +1,4 @@
-import { i as EventFacts, s as EventType } from "./EventCatalog-DHbiz4eo.js";
+import { i as EventFacts, s as EventType } from "./EventCatalog-CnKIK8pf.js";
 import * as zod from "zod";
 declare const EVENT_RESOURCE_SCHEMA: zod.ZodObject<{
   kind: zod.ZodEnum<{

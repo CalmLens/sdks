@@ -514,14 +514,20 @@ async fn a_lens_without_active_leaves_it_out_and_shares_a_cache_entry_with_activ
     let mock = MockServerClient::in_memory(MockOptions::new()).unwrap();
     let mut omitted = lens("thumb", "Thumb");
     omitted.active = None;
-    mock.ensure_lens(omitted).await.unwrap();
+    mock.lenses()
+        .ensure(EnsureLenses::new(vec![omitted]))
+        .await
+        .unwrap();
     let body = mock.last_request().unwrap().json().unwrap();
     assert_eq!(
         body["lenses"][0].as_object().unwrap().get("active"),
         None,
         "{body}"
     );
-    mock.ensure_lens(lens("thumb", "Thumb")).await.unwrap();
+    mock.lenses()
+        .ensure(EnsureLenses::new(vec![lens("thumb", "Thumb")]))
+        .await
+        .unwrap();
     assert_eq!(mock.requests().len(), 1);
 }
 
@@ -546,7 +552,8 @@ async fn ensure_lenses_keeps_request_order_and_caches() {
     let response = |ids: &[&str]| json!({"lenses": ids.iter().map(|id| complete::<Lens>(json!({"id": format!("lens-{id}"), "identifier": id, "name": id, "type": "image"}))).collect::<Vec<_>>()});
     mock.enqueue(200, response(&["zeta", "alpha", "mid"]));
     let lenses = mock
-        .ensure_lenses(EnsureLenses::new(vec![
+        .lenses()
+        .ensure(EnsureLenses::new(vec![
             lens("zeta", "Zeta"),
             lens("alpha", "Alpha"),
             lens("mid", "Mid"),
@@ -566,7 +573,8 @@ async fn ensure_lenses_keeps_request_order_and_caches() {
     // Cached definitions need no request; a changed one is sent alone and keeps its position.
     mock.enqueue(200, response(&["alpha"]));
     let lenses = mock
-        .ensure_lenses(EnsureLenses::new(vec![
+        .lenses()
+        .ensure(EnsureLenses::new(vec![
             lens("mid", "Mid"),
             lens("alpha", "Alpha 2"),
             lens("zeta", "Zeta"),
@@ -583,7 +591,11 @@ async fn ensure_lenses_keeps_request_order_and_caches() {
 
     // A response for another lens is refused.
     mock.enqueue(200, response(&["other"]));
-    let error = mock.ensure_lens(lens("new", "New")).await.unwrap_err();
+    let error = mock
+        .lenses()
+        .ensure(EnsureLenses::new(vec![lens("new", "New")]))
+        .await
+        .unwrap_err();
     assert_eq!(error.code(), &ErrorCode::InvalidResponse);
 }
 
@@ -595,8 +607,14 @@ async fn a_lens_changed_through_the_lenses_client_is_ensured_again() {
     );
     let ensured = json!({ "lenses": [thumb.clone()] });
     mock.enqueue(200, ensured.clone());
-    mock.ensure_lens(lens("thumb", "Thumb")).await.unwrap();
-    mock.ensure_lens(lens("thumb", "Thumb")).await.unwrap();
+    mock.lenses()
+        .ensure(EnsureLenses::new(vec![lens("thumb", "Thumb")]))
+        .await
+        .unwrap();
+    mock.lenses()
+        .ensure(EnsureLenses::new(vec![lens("thumb", "Thumb")]))
+        .await
+        .unwrap();
     assert_eq!(mock.requests().len(), 1);
 
     mock.enqueue(
@@ -610,7 +628,10 @@ async fn a_lens_changed_through_the_lenses_client_is_ensured_again() {
         .await
         .unwrap();
     mock.enqueue(200, ensured.clone());
-    mock.ensure_lens(lens("thumb", "Thumb")).await.unwrap();
+    mock.lenses()
+        .ensure(EnsureLenses::new(vec![lens("thumb", "Thumb")]))
+        .await
+        .unwrap();
     let methods: Vec<_> = mock.requests().iter().map(|r| r.method.clone()).collect();
     assert_eq!(methods, ["PUT", "PATCH", "PUT"]);
 
@@ -621,11 +642,17 @@ async fn a_lens_changed_through_the_lenses_client_is_ensured_again() {
         .await
         .unwrap();
     mock.enqueue(200, ensured.clone());
-    mock.ensure_lens(lens("thumb", "Thumb")).await.unwrap();
+    mock.lenses()
+        .ensure(EnsureLenses::new(vec![lens("thumb", "Thumb")]))
+        .await
+        .unwrap();
     mock.enqueue(201, thumb);
     mock.lenses().create(lens("thumb", "Thumb")).await.unwrap();
     mock.enqueue(200, ensured);
-    mock.ensure_lens(lens("thumb", "Thumb")).await.unwrap();
+    mock.lenses()
+        .ensure(EnsureLenses::new(vec![lens("thumb", "Thumb")]))
+        .await
+        .unwrap();
     let methods: Vec<_> = mock.requests().iter().map(|r| r.method.clone()).collect();
     assert_eq!(
         methods,

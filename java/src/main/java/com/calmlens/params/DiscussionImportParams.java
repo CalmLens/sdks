@@ -4,7 +4,7 @@ import com.calmlens.internal.Required;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
-/** Options for {@code projects().importDiscussions}. */
+/** Options for {@code discussions().importPosts}. */
 public final class DiscussionImportParams extends ApiParams {
   @Required private final @Nullable List<DiscussionImportLineParams> posts;
   private final @Nullable Boolean classify;

@@ -247,10 +247,10 @@ func dispatchGenerated(
       let postId = try take(&rest, "postId")
       let options = try decodeOptions(PostsUpdateOptions.self, rest)
       return returned(try await client.posts.update(postId, options, requestOptions: requestOptions))
-    case "projects.importDiscussions":
+    case "discussions.import":
       let rest = args
-      let options = try decodeOptions(ProjectsImportDiscussionsOptions.self, rest)
-      return returned(try await client.projects.importDiscussions(options, requestOptions: requestOptions))
+      let options = try decodeOptions(DiscussionsImportOptions.self, rest)
+      return returned(try await client.discussions.`import`(options, requestOptions: requestOptions))
     case "domains.list":
       let rest = args
       let options = try decodeOptions(DomainsListOptions.self, rest)
@@ -324,9 +324,10 @@ func dispatchGenerated(
       return returned(try await client.hashLists.addEntry(hashListId, options, requestOptions: requestOptions))
     case "hashLists.removeEntry":
       var rest = args
+      let hashListId = try take(&rest, "hashListId")
       let entryId = try take(&rest, "entryId")
       try noOptions(rest)
-      try await client.hashLists.removeEntry(entryId, requestOptions: requestOptions)
+      try await client.hashLists.removeEntry(hashListId, entryId: entryId, requestOptions: requestOptions)
       return .void
     case "policies.list":
       let rest = args
@@ -411,18 +412,18 @@ func dispatchGenerated(
       try noOptions(rest)
       try await client.uploaders.delete(uploaderId, requestOptions: requestOptions)
       return .void
-    case "projectSettings.retrieve":
+    case "projects.retrieveSettings":
       let rest = args
       try noOptions(rest)
-      return returned(try await client.projectSettings.retrieve(requestOptions: requestOptions))
-    case "projectSettings.replace":
+      return returned(try await client.projects.retrieveSettings(requestOptions: requestOptions))
+    case "projects.replaceSettings":
       let rest = args
-      let options = try decodeOptions(ProjectSettingsReplaceOptions.self, rest)
-      return returned(try await client.projectSettings.replace(options, requestOptions: requestOptions))
-    case "projectSettings.update":
+      let options = try decodeOptions(ProjectsReplaceSettingsOptions.self, rest)
+      return returned(try await client.projects.replaceSettings(options, requestOptions: requestOptions))
+    case "projects.updateSettings":
       let rest = args
-      let options = try decodeOptions(ProjectSettingsUpdateOptions.self, rest)
-      return returned(try await client.projectSettings.update(options, requestOptions: requestOptions))
+      let options = try decodeOptions(ProjectsUpdateSettingsOptions.self, rest)
+      return returned(try await client.projects.updateSettings(options, requestOptions: requestOptions))
     case "metadataFields.list":
       let rest = args
       try noOptions(rest)

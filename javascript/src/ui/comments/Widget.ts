@@ -69,7 +69,7 @@ const isSsoSession = (session: SavedAuthorSession | undefined) =>
 
 export interface CommentsWidgetOptions {
   /** The project's ID, `proj_…`. */
-  project: string;
+  projectId: string;
   namespace?: string;
   /** Your identifier for the page, such as an article ID or its canonical URL. */
   thread: string;
@@ -185,7 +185,7 @@ const threadKey = (options: CommentsWidgetOptions) =>
   JSON.stringify([
     options.baseUrl,
     options.origin,
-    options.project,
+    options.projectId,
     options.namespace,
     options.thread,
   ]);
@@ -453,7 +453,7 @@ class CommentsWidgetView implements CommentsWidget {
   #syncSessionWatcher(projectId: string) {
     this.#stopSessionSync?.();
     this.#stopSessionSync = subscribeAuthorSession(projectId, (nextSession) => {
-      if (this.#destroyed || this.#options.project !== projectId) return;
+      if (this.#destroyed || this.#options.projectId !== projectId) return;
       const nextStayedOut = readSignedOut(projectId);
       const changedSession =
         nextSession?.session !== this.#session?.session ||
@@ -520,24 +520,24 @@ class CommentsWidgetView implements CommentsWidget {
       this.#reserved = threadHeights.get(key) ?? shown;
       const projectChanged =
         previous?.namespace !== options.namespace ||
-        previous?.project !== options.project ||
+        previous?.projectId !== options.projectId ||
         previous?.baseUrl !== options.baseUrl ||
         previous?.origin !== options.origin;
       if (projectChanged) {
         this.#api = new CommentsApi({
-          projectId: options.project,
+          projectId: options.projectId,
           namespace: options.namespace,
           baseUrl: options.baseUrl,
           origin: options.origin,
           fetch: options.fetch,
         });
-        this.#session = readAuthorSession(options.project);
-        this.#stayedOut = readSignedOut(options.project);
+        this.#session = readAuthorSession(options.projectId);
+        this.#stayedOut = readSignedOut(options.projectId);
         this.#api.session = this.#session?.session;
         this.#tokenTried = undefined;
         this.#sessionReported = false;
         this.#brokenAvatars.clear();
-        this.#syncSessionWatcher(options.project);
+        this.#syncSessionWatcher(options.projectId);
       }
       if (ssoRemoved) this.#tokenTried = undefined;
       void this.#reload({ ssoRemoved });
@@ -1002,14 +1002,14 @@ class CommentsWidgetView implements CommentsWidget {
   // ------ Signing in
 
   async #resolveTokenUrl(signal?: AbortSignal): Promise<string | null | undefined> {
-    const { tokenUrl, project, fetch: customFetch } = this.#options;
+    const { tokenUrl, projectId, fetch: customFetch } = this.#options;
     if (!tokenUrl) return undefined;
     const fetchFn =
       customFetch ?? ((url: string, init: RequestInit) => globalThis.fetch(url, init));
     const response = await fetchFn(tokenUrl, {
       method: "POST",
       headers: tokenRequestHeaders(tokenUrl),
-      body: JSON.stringify({ projectId: project }),
+      body: JSON.stringify({ projectId }),
       credentials: "same-origin",
       signal,
     });
@@ -1124,7 +1124,7 @@ class CommentsWidgetView implements CommentsWidget {
     if (!session) this.#tokenTried = undefined;
     if (session && this.#stayedOut) {
       this.#stayedOut = false;
-      writeSignedOut(this.#options.project, false);
+      writeSignedOut(this.#options.projectId, false);
     }
     this.#api.session = session?.session;
     this.#api.humanPass = undefined;
@@ -1134,7 +1134,7 @@ class CommentsWidgetView implements CommentsWidget {
       this.#confirmingAccountDelete = false;
       for (const key of [...this.#attachments.keys()]) this.#dropAttachments(key);
     }
-    writeAuthorSession(this.#options.project, session);
+    writeAuthorSession(this.#options.projectId, session);
     this.#signIn = { step: "idle" };
     this.#emailInput = "";
     this.#codeInput = "";
@@ -1291,7 +1291,7 @@ class CommentsWidgetView implements CommentsWidget {
 
   #stayOut() {
     this.#stayedOut = true;
-    writeSignedOut(this.#options.project, true);
+    writeSignedOut(this.#options.projectId, true);
   }
 
   // ------ Acting on comments
@@ -1756,7 +1756,7 @@ class CommentsWidgetView implements CommentsWidget {
   #updateAuthor(author: WidgetAuthor) {
     if (!this.#session) return;
     this.#session = { ...this.#session, author };
-    writeAuthorSession(this.#options.project, this.#session);
+    writeAuthorSession(this.#options.projectId, this.#session);
     this.#notifySessionChange(author);
   }
 

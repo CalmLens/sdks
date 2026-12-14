@@ -171,7 +171,7 @@ final class ContractTest extends TestCase
             str_ends_with($fixture['operation'], '.delete') && $fixture['operation'] !== 'assets.delete',
             $fixture['operation'] === 'hashLists.removeEntry',
             $fixture['operation'] === 'authors.endSessions' => null,
-            $fixture['operation'] === 'ensureLenses' => $fixture['response']['lenses'],
+            $fixture['operation'] === 'lenses.ensure' => $fixture['response']['lenses'],
             default => $fixture['response'],
         };
     }
@@ -195,7 +195,7 @@ final class ContractTest extends TestCase
             $returns = (string) $method->getReturnType();
             if (self::expectedResult($fixture) === null) {
                 self::assertSame('void', $returns);
-            } elseif ($fixture['operation'] === 'ensureLenses') {
+            } elseif ($fixture['operation'] === 'lenses.ensure') {
                 self::assertSame('array', $returns);
             } else {
                 self::assertTrue(is_subclass_of($returns, CalmLensObject::class), "$returns is an API object");

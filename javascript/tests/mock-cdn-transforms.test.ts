@@ -20,7 +20,7 @@ test("the mock CDN refuses unknown lenses and unsigned transforms as the CDN doe
     content: { uint8Array: PNG, type: "image/png" },
     visibility: "public",
   });
-  await client.ensureLenses({
+  await client.lenses.ensure({
     lenses: [
       { identifier: "card", name: "Card", transform: { width: 400, height: 400, fit: "cover" } },
     ],

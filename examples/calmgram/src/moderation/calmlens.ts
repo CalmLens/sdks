@@ -3,7 +3,7 @@ import { CalmLensError, CalmLensServerClient, verifyWebhookSignature } from "cal
 import type { ModerationOutcome, ModerationProvider, ModerationStatus } from "./types";
 
 // Lenses are named CDN transformations (think "image presets"). Change a definition here and
-// ensureLenses updates it; the CDN then serves files made with the new definition.
+// lenses.ensure updates it; the CDN then serves files made with the new definition.
 const LENSES: EnsureLensOptions[] = [
   {
     identifier: "calmgram-feed",
@@ -83,10 +83,10 @@ export const createCalmLensProvider = (options: {
     ...(options.cdnUrl ? { cdnBaseUrl: options.cdnUrl } : {}),
   });
 
-  // ensureLenses is idempotent and cached by the client, so it's safe to call lazily.
+  // lenses.ensure is idempotent and cached by the client, so it's safe to call lazily.
   let lensesReady: Promise<unknown> | undefined;
   const ensureLenses = () => {
-    lensesReady ??= client.ensureLenses({ lenses: LENSES }).catch((error) => {
+    lensesReady ??= client.lenses.ensure({ lenses: LENSES }).catch((error) => {
       lensesReady = undefined;
       throw error;
     });

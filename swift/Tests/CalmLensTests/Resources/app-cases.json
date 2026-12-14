@@ -549,7 +549,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/uploaders/upl_parts/assets/asset_4/part",
+            "path": "/v1/uploaders/upl_parts/assets/asset_4/parts",
             "query": [
               [
                 "partNumber",
@@ -598,7 +598,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/uploaders/upl_parts/assets/asset_4/part",
+            "path": "/v1/uploaders/upl_parts/assets/asset_4/parts",
             "query": [
               [
                 "partNumber",
@@ -750,7 +750,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/uploaders/upl_default_parts/assets/asset_8/part",
+            "path": "/v1/uploaders/upl_default_parts/assets/asset_8/parts",
             "query": [
               [
                 "partNumber",
@@ -903,7 +903,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/uploaders/upl_resume/assets/asset_9/part",
+            "path": "/v1/uploaders/upl_resume/assets/asset_9/parts",
             "query": [
               [
                 "partNumber",

@@ -115,7 +115,7 @@ export interface CustomUploadContext {
 
 export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
   /** The project's ID, `proj_…`. Used to load theme and human-check settings. */
-  project?: string;
+  projectId?: string;
   /** The uploader the files upload through. Not needed with `upload`. */
   uploaderId?: string;
   /**
@@ -364,8 +364,8 @@ export class UploadController<F extends UploadFile = UploadFile> {
   }
 
   #resolvedProjectId(): string | undefined {
-    const { project, token } = this.#options;
-    if (project) return project;
+    const { projectId, token } = this.#options;
+    if (projectId) return projectId;
     return typeof token === "string" ? decodeClientToken(token)?.claims.p : undefined;
   }
 
@@ -764,7 +764,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
     }
     const clientOptions: CalmLensAppClientOptions = {
       uploaderId,
-      projectId: this.#options.project,
+      projectId: this.#options.projectId,
       token: await this.#tokenFor(file, signal),
       baseUrl,
       humanCheck: this.#humanCheckRunner(signal),
@@ -827,7 +827,7 @@ export const createUploadController = <F extends UploadFile = UploadFile>(
  */
 export type CalmLensProvidedOptions<F extends UploadFile = UploadFile> = Pick<
   UploadControllerOptions<F>,
-  | "project"
+  | "projectId"
   | "uploaderId"
   | "token"
   | "getToken"

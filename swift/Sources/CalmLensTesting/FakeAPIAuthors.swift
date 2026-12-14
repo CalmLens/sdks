@@ -204,8 +204,8 @@ extension FakeAPI {
   /// `GET /projects/:projectId/authors/:authorId/signals`: the mock gives no bot or spam signals,
   /// so an author it knows has none.
   func authorSignals(_ authorId: String, _ query: J) throws -> J {
-    if query.has("limit") {
-      _ = try checkRange(J(MockJsNumber.read(sentQuery("limit", .null))), "limit", FakeAPI.maxPageSize)
+    if query.has("pageSize") {
+      _ = try checkRange(J(MockJsNumber.read(sentQuery("pageSize", .null))), "pageSize", FakeAPI.maxPageSize)
     }
     _ = try findAuthor(authorId)
     return J([("items", J.array())])

@@ -87,11 +87,12 @@ module CalmLens
       end
     end
 
+    # @param hash_list_id [String]
     # @param entry_id [String]
     # @return [nil]
-    def remove_entry(entry_id, **options)
-      call(with_ids(options, entry_id: entry_id), __method__) do |api, request|
-        request('DELETE', "/hash-list-entries/#{Internal.segment(api['entryId'])}", request_options: request)
+    def remove_entry(hash_list_id, entry_id, **options)
+      call(with_ids(options, hash_list_id: hash_list_id, entry_id: entry_id), __method__) do |api, request|
+        request('DELETE', "#{list_path(api)}/entries/#{Internal.segment(api['entryId'])}", request_options: request)
         nil
       end
     end

@@ -603,7 +603,7 @@ func (s *AssetsService) UploadPart(ctx context.Context, options UploadAssetPartO
 }
 
 func (s *AssetsService) uploadPart(ctx context.Context, options UploadAssetPartOptions) (*Asset, error) {
-	path, err := resourcePath("assets", options.AssetID, "/part")
+	path, err := resourcePath("assets", options.AssetID, "/parts")
 	if err != nil {
 		return nil, err
 	}

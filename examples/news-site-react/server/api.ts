@@ -49,9 +49,9 @@ const readerCookie = (value: string, maxAge: number) =>
 
 /** Register the local web origin once on the example project. */
 const configureOrigin = async (client: CalmLensServerClient, origin: string) => {
-  const { revision, settings } = await client.projectSettings.retrieve();
+  const { revision, settings } = await client.projects.retrieveSettings();
   if (!settings.origins.includes(origin)) {
-    await client.projectSettings.update({
+    await client.projects.updateSettings({
       revision,
       settings: { origins: [...settings.origins, origin] },
     });

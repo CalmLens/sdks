@@ -30,7 +30,7 @@ moderation:
   `keyword` or `semantic` mode. Results show `semanticStatus` and each item's `matchedFields`.
   Search never returns blocked, purged, safety-held or removed content.
 - **Delivery.** Only an image whose `classification.moderation.decision` is `allowed` or `limited` and whose
-  `content.status` is `stored` gets a thumbnail or a download. Each request retrieves the asset's current state, calls `ensure_lens` for a 320px
+  `content.status` is `stored` gets a thumbnail or a download. Each request retrieves the asset's current state, calls `lenses().ensure` for a 320px
   square thumbnail lens (`calmlibrary-thumb`) or a 1600px web lens (`calmlibrary-web`), and
   redirects to the rendered resource beneath a 60-second signed asset URL from
   `cdn().sign_asset_url`. Pending, blocked,

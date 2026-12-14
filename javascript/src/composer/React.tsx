@@ -66,7 +66,7 @@ export const CalmLensComposer = /* @__PURE__ */ forwardRef<
   const rawOptions = options as unknown as ComposerOptions;
   const effectiveOptions: ComposerOptions = {
     ...rawOptions,
-    project: rawOptions.project ?? ctx?.project,
+    projectId: rawOptions.projectId ?? ctx?.projectId,
     uploaderId: rawOptions.uploaderId ?? ctx?.uploaderId,
     token: rawOptions.token ?? ctx?.token,
     getToken: rawOptions.getToken ?? ctx?.getToken,

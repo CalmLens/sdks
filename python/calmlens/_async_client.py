@@ -286,9 +286,9 @@ class AsyncAuthors:
         """Like :meth:`calmlens.client.Authors.update`, awaitable."""
         return await _run(lambda: self._sync.update(author_id=author_id, status=status, status_until=status_until, reason=reason, revision=revision, options=options))
 
-    async def list_signals(self, *, author_id: str, limit: int = _UNSET, options: RequestOptions | None = None) -> AuthorSignalList:
+    async def list_signals(self, *, author_id: str, page_size: int = _UNSET, options: RequestOptions | None = None) -> AuthorSignalList:
         """Like :meth:`calmlens.client.Authors.list_signals`, awaitable."""
-        return await _run(lambda: self._sync.list_signals(author_id=author_id, limit=limit, options=options))
+        return await _run(lambda: self._sync.list_signals(author_id=author_id, page_size=page_size, options=options))
 
     async def delete(self, *, author_id: str, options: RequestOptions | None = None) -> None:
         """Like :meth:`calmlens.client.Authors.delete`, awaitable."""
@@ -353,9 +353,9 @@ class AsyncHashLists:
         """Like :meth:`calmlens.client.HashLists.add_entry`, awaitable."""
         return await _run(lambda: self._sync.add_entry(hash_list_id=hash_list_id, hash=hash, quality=quality, asset_id=asset_id, label=label, options=options))
 
-    async def remove_entry(self, *, entry_id: str, options: RequestOptions | None = None) -> None:
+    async def remove_entry(self, *, hash_list_id: str, entry_id: str, options: RequestOptions | None = None) -> None:
         """Like :meth:`calmlens.client.HashLists.remove_entry`, awaitable."""
-        return await _run(lambda: self._sync.remove_entry(entry_id=entry_id, options=options))
+        return await _run(lambda: self._sync.remove_entry(hash_list_id=hash_list_id, entry_id=entry_id, options=options))
 
 
 class AsyncClientTokens:
@@ -379,9 +379,28 @@ class AsyncProjects:
     def __init__(self, sync: _client.Projects):
         self._sync = sync
 
-    async def import_discussions(self, *, posts: List[DiscussionImportLineParams], classify: bool = _UNSET, update: bool = _UNSET, options: RequestOptions | None = None) -> DiscussionImportResult:
-        """Like :meth:`calmlens.client.Projects.import_discussions`, awaitable."""
-        return await _run(lambda: self._sync.import_discussions(posts=posts, classify=classify, update=update, options=options))
+    async def retrieve_settings(self, *, options: RequestOptions | None = None) -> ProjectSettingsResource:
+        """Like :meth:`calmlens.client.Projects.retrieve_settings`, awaitable."""
+        return await _run(lambda: self._sync.retrieve_settings(options=options))
+
+    async def replace_settings(self, *, settings: PublicProjectSettingsInput, revision: int = _UNSET, search_indexing_budget_units: float = _UNSET, options: RequestOptions | None = None) -> ProjectSettingsResource:
+        """Like :meth:`calmlens.client.Projects.replace_settings`, awaitable."""
+        return await _run(lambda: self._sync.replace_settings(settings=settings, revision=revision, search_indexing_budget_units=search_indexing_budget_units, options=options))
+
+    async def update_settings(self, *, settings: PublicProjectSettingsPatch, revision: int = _UNSET, search_indexing_budget_units: float = _UNSET, options: RequestOptions | None = None) -> ProjectSettingsResource:
+        """Like :meth:`calmlens.client.Projects.update_settings`, awaitable."""
+        return await _run(lambda: self._sync.update_settings(settings=settings, revision=revision, search_indexing_budget_units=search_indexing_budget_units, options=options))
+
+
+class AsyncDiscussions:
+    """``client.discussions`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.Discussions`, awaitable."""
+
+    def __init__(self, sync: _client.Discussions):
+        self._sync = sync
+
+    async def import_posts(self, *, posts: List[DiscussionImportLineParams], classify: bool = _UNSET, update: bool = _UNSET, options: RequestOptions | None = None) -> DiscussionImportResult:
+        """Like :meth:`calmlens.client.Discussions.import_posts`, awaitable."""
+        return await _run(lambda: self._sync.import_posts(posts=posts, classify=classify, update=update, options=options))
 
 
 class AsyncDomains:
@@ -538,6 +557,10 @@ class AsyncLenses:
         """Like :meth:`calmlens.client.Lenses.update`, awaitable."""
         return await _run(lambda: self._sync.update(lens_id=lens_id, name=name, description=description, type=type, active=active, transform=transform, options=options))
 
+    async def ensure(self, *, lenses: List[LensDefinition], options: RequestOptions | None = None) -> List[Lens]:
+        """Like :meth:`calmlens.client.Lenses.ensure`, awaitable."""
+        return await _run(lambda: self._sync.ensure(lenses=lenses, options=options))
+
     async def delete(self, *, lens_id: str, options: RequestOptions | None = None) -> None:
         """Like :meth:`calmlens.client.Lenses.delete`, awaitable."""
         return await _run(lambda: self._sync.delete(lens_id=lens_id, options=options))
@@ -576,25 +599,6 @@ class AsyncUploaders:
     async def delete(self, *, uploader_id: str, options: RequestOptions | None = None) -> None:
         """Like :meth:`calmlens.client.Uploaders.delete`, awaitable."""
         return await _run(lambda: self._sync.delete(uploader_id=uploader_id, options=options))
-
-
-class AsyncProjectSettings:
-    """``client.project_settings`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.ProjectSettings`, awaitable."""
-
-    def __init__(self, sync: _client.ProjectSettings):
-        self._sync = sync
-
-    async def retrieve(self, *, options: RequestOptions | None = None) -> ProjectSettingsResource:
-        """Like :meth:`calmlens.client.ProjectSettings.retrieve`, awaitable."""
-        return await _run(lambda: self._sync.retrieve(options=options))
-
-    async def replace(self, *, settings: PublicProjectSettingsInput, revision: int = _UNSET, search_indexing_budget_units: float = _UNSET, options: RequestOptions | None = None) -> ProjectSettingsResource:
-        """Like :meth:`calmlens.client.ProjectSettings.replace`, awaitable."""
-        return await _run(lambda: self._sync.replace(settings=settings, revision=revision, search_indexing_budget_units=search_indexing_budget_units, options=options))
-
-    async def update(self, *, settings: PublicProjectSettingsPatch, revision: int = _UNSET, search_indexing_budget_units: float = _UNSET, options: RequestOptions | None = None) -> ProjectSettingsResource:
-        """Like :meth:`calmlens.client.ProjectSettings.update`, awaitable."""
-        return await _run(lambda: self._sync.update(settings=settings, revision=revision, search_indexing_budget_units=search_indexing_budget_units, options=options))
 
 
 class AsyncMetadataFields:
@@ -733,13 +737,12 @@ class AsyncCalmLensServerClient:
         self.assets, self.folders = AsyncAssets(sync.assets), AsyncFolders(sync.folders)
         self.hash_lists, self.client_tokens = AsyncHashLists(sync.hash_lists), AsyncClientTokens(sync.client_tokens)
         self.authors = AsyncAuthors(sync.authors)
-        self.projects = AsyncProjects(sync.projects)
+        self.projects, self.discussions = AsyncProjects(sync.projects), AsyncDiscussions(sync.discussions)
         self.domains = AsyncDomains(sync.domains)
         self.threads = AsyncThreads(sync.threads)
         self.posts = AsyncPosts(sync.posts)
         self.policies, self.lenses = AsyncPolicies(sync.policies), AsyncLenses(sync.lenses)
         self.uploaders = AsyncUploaders(sync.uploaders)
-        self.project_settings = AsyncProjectSettings(sync.project_settings)
         self.metadata_fields = AsyncMetadataFields(sync.metadata_fields)
         self.text, self.events, self.cdn = AsyncText(sync.text), AsyncEvents(sync.events), AsyncCDN(sync.cdn)
 
@@ -784,11 +787,3 @@ class AsyncCalmLensServerClient:
     async def request(self, method: str, path: str, *, query: Mapping[str, Any] | None = None, body: Any = None, headers: Mapping[str, str] | None = None, options: RequestOptions | None = None) -> Any:
         """Like :meth:`calmlens.client.CalmLensServerClient.request`, awaitable."""
         return await _run(lambda: self._sync.request(method, path, query=query, body=body, headers=headers, options=options))
-
-    async def ensure_lens(self, *, identifier: str, name: str, type: LensType, description: str | None = _UNSET, active: bool = _UNSET, transform: ImageTransformOptions | None = _UNSET, options: RequestOptions | None = None) -> Lens:
-        """Like :meth:`calmlens.client.CalmLensServerClient.ensure_lens`, awaitable."""
-        return await _run(lambda: self._sync.ensure_lens(identifier=identifier, name=name, type=type, description=description, active=active, transform=transform, options=options))
-
-    async def ensure_lenses(self, *, lenses: list[LensDefinition], options: RequestOptions | None = None) -> list[Lens]:
-        """Like :meth:`calmlens.client.CalmLensServerClient.ensure_lenses`, awaitable."""
-        return await _run(lambda: self._sync.ensure_lenses(lenses=lenses, options=options))

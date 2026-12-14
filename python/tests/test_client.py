@@ -176,7 +176,7 @@ class ClientTests(ClientTestCase):
                          ("PATCH", {"revision": 3, "settings": {"categorySettings": {"spam": {"action": "hide"}},
                                                                 "humanReview": None}}))
         self.result = {"projectId": "p", "revision": 2, "avatarUploaderId": None, "attachmentUploaderId": None, "settings": {}}
-        self.client.project_settings.update(settings={"humanReview": {"autoRequestAppeals": None}}, revision=1)
+        self.client.projects.update_settings(settings={"humanReview": {"autoRequestAppeals": None}}, revision=1)
         self.assertEqual((self.calls[-1].method, urlsplit(self.calls[-1].url).path, self.json_body()),
                          ("PATCH", "/v1/projects/p%20%2F%3F/settings",
                           {"settings": {"humanReview": {"autoRequestAppeals": None}}, "revision": 1}))
@@ -348,31 +348,31 @@ class ClientTests(ClientTestCase):
     def test_a_lens_without_active_shares_its_cached_definition_with_one_that_is_active(self):
         lens = {"identifier": "thumb", "name": "Thumb", "type": "image"}
         self.result = {"lenses": [{"id": "l", **lens, "active": True}]}
-        self.client.ensure_lens(**_python_options(lens))
-        self.client.ensure_lens(**_python_options({**lens, 'active': True}))
+        self.client.lenses.ensure(lenses=[lens])
+        self.client.lenses.ensure(lenses=[{**lens, 'active': True}])
         self.assertEqual(len(self.calls), 1)
         self.result = {"lenses": [{"id": "l", **lens, "active": False}]}
-        self.client.ensure_lens(**_python_options({**lens, 'active': False}))
+        self.client.lenses.ensure(lenses=[{**lens, 'active': False}])
         self.assertEqual(len(self.calls), 2)
 
     def test_lens_cache_concurrency_invalidation_and_failure(self):
         lens = {"identifier": "thumb", "name": "Thumb", "type": "image", "active": True}
         self.result = {"lenses": [{"id": "l", **lens}]}
         with ThreadPoolExecutor(4) as pool:
-            list(pool.map(lambda _: self.client.ensure_lens(**_python_options(lens)), range(8)))
+            list(pool.map(lambda _: self.client.lenses.ensure(lenses=[lens]), range(8)))
         self.assertEqual(len(self.calls), 1)
-        self.assertEqual(len(self.client.ensure_lenses(lenses=[lens, lens])), 2)
+        self.assertEqual(len(self.client.lenses.ensure(lenses=[lens, lens])), 2)
         changed = {**lens, "name": "Thumbnail"}
         self.result = {"code": "server/unavailable"}
         self.status = 503
         with self.assertRaises(CalmLensError):
-            self.client.ensure_lens(**_python_options(changed))
+            self.client.lenses.ensure(lenses=[changed])
         self.status = 200
         self.result = {"lenses": [{"id": "l", **changed}]}
-        self.client.ensure_lens(**_python_options(changed))
+        self.client.lenses.ensure(lenses=[changed])
         # The changed definition replaced the earlier one in the cache, so it is sent again.
         self.result = {"lenses": [{"id": "l", **lens}]}
-        self.client.ensure_lens(**_python_options(lens))
+        self.client.lenses.ensure(lenses=[lens])
         self.assertEqual(len(self.calls), 4)
 
     def test_a_lens_changed_through_the_lenses_methods_is_sent_again_by_ensure_lens(self):
@@ -383,8 +383,8 @@ class ClientTests(ClientTestCase):
                 # A new client, with an empty lens cache.
                 client = CalmLensServerClient(api_key="key", project_id="p", transport=self.client.transport)
                 self.result = {"lenses": [{"id": "l", **lens}]}
-                client.ensure_lens(**_python_options(lens))
-                client.ensure_lens(**_python_options(lens))
+                client.lenses.ensure(lenses=[lens])
+                client.lenses.ensure(lenses=[lens])
                 self.result = {"id": "l", **lens, "name": "Renamed"}
                 if change == "update":
                     client.lenses.update(lens_id="l", name="Renamed")
@@ -393,7 +393,7 @@ class ClientTests(ClientTestCase):
                 else:
                     client.lenses.create(**_python_options({**lens, 'name': 'Renamed'}))
                 self.result = {"lenses": [{"id": "l", **lens}]}
-                client.ensure_lens(**_python_options(lens))
+                client.lenses.ensure(lenses=[lens])
                 self.assertEqual([call.method for call in self.calls],
                                  ["PUT", {"update": "PATCH", "delete": "DELETE", "create": "POST"}[change], "PUT"])
 
@@ -644,9 +644,9 @@ class AutomaticMultipartTests(ClientTestCase):
                 self.assertEqual(self.sent(), [
                     ("/v1/projects/p/assets", {"wait": "true", "partNumber": "1", "isFinal": "false",
                                                "sizeInBytes": part, "totalSizeInBytes": str(len(data))}, "K", "part"),
-                    ("/v1/assets/a1/part", {"partNumber": "2", "isFinal": "false", "sizeInBytes": part},
+                    ("/v1/assets/a1/parts", {"partNumber": "2", "isFinal": "false", "sizeInBytes": part},
                      "K:part-2", "part"),
-                    ("/v1/assets/a1/part", {"partNumber": "3", "isFinal": "true", "sizeInBytes": "3"},
+                    ("/v1/assets/a1/parts", {"partNumber": "3", "isFinal": "true", "sizeInBytes": "3"},
                      "K:part-3", "part"),
                 ])
                 first = self.form(0)
@@ -856,11 +856,11 @@ class FindSimilarTests(ClientTestCase):
         self.assertEqual((found.next_cursor, found.has_more), ("cur_2", True))
         self.assertEqual(self.query(), {"query": ["cat"], "cursor": ["cur_1"], "folderId": ["fldr_1"], "accept": ["image/*"]})
 
-        # Authors list_signals limit query param.
+        # Authors list_signals page_size query param.
         self.result = {"items": []}
-        self.client.authors.list_signals(author_id="u/1", limit=15)
+        self.client.authors.list_signals(author_id="u/1", page_size=15)
         self.assertEqual((urlsplit(self.calls[-1].url).path, self.query()),
-                         ("/v1/projects/p%20%2F%3F/authors/u%2F1/signals", {"limit": ["15"]}))
+                         ("/v1/projects/p%20%2F%3F/authors/u%2F1/signals", {"pageSize": ["15"]}))
 
         # Removed projects platform settings methods.
         self.assertFalse(hasattr(self.client.projects, "get_platform_settings"))
@@ -896,10 +896,10 @@ class FindSimilarTests(ClientTestCase):
 
         # Project settings retrieve, replace, update.
         self.result = {"projectId": "p", "revision": 1, "avatarUploaderId": None, "attachmentUploaderId": None, "settings": {}}
-        self.client.project_settings.retrieve()
+        self.client.projects.retrieve_settings()
         self.assertEqual((self.calls[-1].method, urlsplit(self.calls[-1].url).path),
                          ("GET", "/v1/projects/p%20%2F%3F/settings"))
-        self.client.project_settings.replace(settings={"retainContent": False}, revision=1)
+        self.client.projects.replace_settings(settings={"retainContent": False}, revision=1)
         self.assertEqual((self.calls[-1].method, urlsplit(self.calls[-1].url).path, self.json_body()),
                          ("PUT", "/v1/projects/p%20%2F%3F/settings", {"settings": {"retainContent": False}, "revision": 1}))
 
@@ -1098,10 +1098,10 @@ class AsyncClientTests(unittest.TestCase):
         import inspect
         sync = CalmLensServerClient(api_key="k", project_id="p")
         async_client = calmlens.AsyncCalmLensServerClient.from_client(sync)
-        namespaces = ["assets", "folders", "hash_lists", "authors", "client_tokens", "projects",
+        namespaces = ["assets", "folders", "hash_lists", "authors", "client_tokens", "projects", "discussions",
                       "threads", "posts", "policies", "lenses", "uploaders",
-                      "project_settings", "metadata_fields", "text", "events", "cdn"]
-        pairs = [(sync, async_client, name) for name in ("ensure_lens", "ensure_lenses", "request")]
+                      "metadata_fields", "text", "events", "cdn"]
+        pairs = [(sync, async_client, "request")]
         for namespace in namespaces:
             sync_resource, async_resource = getattr(sync, namespace), getattr(async_client, namespace)
             pairs += [(sync_resource, async_resource, name) for name in dir(sync_resource) if not name.startswith("_")

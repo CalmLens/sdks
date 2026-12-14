@@ -13,10 +13,10 @@ use calmlens::testing::{
     MockResponse, MockServerClient,
 };
 use calmlens::{
-    AssetsClient, AuthorsClient, CdnClient, ClientTokensClient, DomainsClient, ErrorCode,
-    EventsClient, FoldersClient, HashListsClient, LensesClient, MetadataFieldsClient,
-    PoliciesClient, PostsClient, ProjectSettingsClient, ProjectsClient, ServerClient, TextClient,
-    ThreadsClient, UploadersClient,
+    AssetsClient, AuthorsClient, CdnClient, ClientTokensClient, DiscussionsClient, DomainsClient,
+    ErrorCode, EventsClient, FoldersClient, HashListsClient, LensesClient, MetadataFieldsClient,
+    PoliciesClient, PostsClient, ProjectsClient, ServerClient, TextClient, ThreadsClient,
+    UploadersClient,
 };
 use common::{compare_typed, fixture, input, invoke, iterator, typed, whole_numbers};
 use futures_util::FutureExt;
@@ -123,13 +123,13 @@ fn serve_once(listener: TcpListener, response: String) -> thread::JoinHandle<Val
 
 /// The result a request fixture's operation returns: its `result` when the method returns
 /// something other than the response, `null` for deletes other than `assets.delete`, the lenses
-/// for `ensureLenses`, else the response.
+/// for `lenses.ensure`, else the response.
 fn expected_result(fixture: &Value) -> Value {
     if let Some(result) = fixture.get("result") {
         return result.clone();
     }
     match fixture["operation"].as_str().unwrap() {
-        "ensureLenses" => fixture["response"]["lenses"].clone(),
+        "lenses.ensure" => fixture["response"]["lenses"].clone(),
         "hashLists.removeEntry" | "authors.endSessions" => Value::Null,
         operation if operation.ends_with(".delete") && operation != "assets.delete" => Value::Null,
         _ => fixture["response"].clone(),
@@ -1660,7 +1660,6 @@ async fn run_step(
             }
             Ok(serde_json::to_value(client.assets().wait_for_decision(request).await?).unwrap())
         }
-        "ensureLens" => Ok(serde_json::to_value(client.ensure_lens(input(args)?).await?).unwrap()),
         // The event is the helper's only argument, not an options object.
         "events.retrieveAsset" => {
             let event: Event = typed(args["event"].clone());
@@ -1985,7 +1984,7 @@ fn references() -> BTreeSet<&'static str> {
         "authors().delete_avatar" => ServerClient::authors, AuthorsClient::delete_avatar;
         "authors().update_profile" => ServerClient::authors, AuthorsClient::update_profile;
         "authors().end_sessions" => ServerClient::authors, AuthorsClient::end_sessions;
-        "projects().import_discussions" => ServerClient::projects, ProjectsClient::import_discussions;
+        "discussions().import" => ServerClient::discussions, DiscussionsClient::import;
         "domains().list" => ServerClient::domains, DomainsClient::list;
         "domains().iterate" => ServerClient::domains, DomainsClient::iterate;
         "domains().create" => ServerClient::domains, DomainsClient::create;
@@ -2016,6 +2015,7 @@ fn references() -> BTreeSet<&'static str> {
         "policies().upgrade" => ServerClient::policies, PoliciesClient::upgrade;
         "policies().retrieve_assigned" => ServerClient::policies, PoliciesClient::retrieve_assigned;
         "policies().iterate" => ServerClient::policies, PoliciesClient::iterate;
+        "lenses().ensure" => ServerClient::lenses, LensesClient::ensure;
         "lenses().list" => ServerClient::lenses, LensesClient::list;
         "lenses().iterate" => ServerClient::lenses, LensesClient::iterate;
         "lenses().create" => ServerClient::lenses, LensesClient::create;
@@ -2029,9 +2029,9 @@ fn references() -> BTreeSet<&'static str> {
         "uploaders().update" => ServerClient::uploaders, UploadersClient::update;
         "uploaders().ensure" => ServerClient::uploaders, UploadersClient::ensure;
         "uploaders().delete" => ServerClient::uploaders, UploadersClient::delete;
-        "project_settings().retrieve" => ServerClient::project_settings, ProjectSettingsClient::retrieve;
-        "project_settings().replace" => ServerClient::project_settings, ProjectSettingsClient::replace;
-        "project_settings().update" => ServerClient::project_settings, ProjectSettingsClient::update;
+        "projects().retrieve_settings" => ServerClient::projects, ProjectsClient::retrieve_settings;
+        "projects().replace_settings" => ServerClient::projects, ProjectsClient::replace_settings;
+        "projects().update_settings" => ServerClient::projects, ProjectsClient::update_settings;
         "metadata_fields().list" => ServerClient::metadata_fields, MetadataFieldsClient::list;
         "metadata_fields().retrieve" => ServerClient::metadata_fields, MetadataFieldsClient::retrieve;
         "metadata_fields().create" => ServerClient::metadata_fields, MetadataFieldsClient::create;
@@ -2073,8 +2073,6 @@ fn references() -> BTreeSet<&'static str> {
         "assets().iterate" => ServerClient::assets, AssetsClient::iterate;
         "assets().iterate_children" => ServerClient::assets, AssetsClient::iterate_children;
         "assets().iterate_versions" => ServerClient::assets, AssetsClient::iterate_versions;
-        "ensure_lens" => ServerClient::ensure_lens;
-        "ensure_lenses" => ServerClient::ensure_lenses;
         "request" => ServerClient::request;
         "events().list" => ServerClient::events, EventsClient::list;
         "events().iterate" => ServerClient::events, EventsClient::iterate;

@@ -214,7 +214,7 @@ public actor CalmLensAppClient {
     // The API replays part 1 of an upload it has seen with this key, with the parts it has: a
     // resumed upload carries on after them instead of sending every part again.
     if first.uploadStatus == "completed" { return first }
-    let partPath = uploadsPath + "/" + (try CdnUrls.id(first.id)) + "/part"
+    let partPath = uploadsPath + "/" + (try CdnUrls.id(first.id)) + "/parts"
     var result = first
     var part = 2
     if let received = first.partsReceived, received >= 2, received < count { part = received + 1 }

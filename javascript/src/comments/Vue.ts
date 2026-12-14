@@ -50,7 +50,7 @@ export const CalmLensComments = defineComponent({
   inheritAttrs: false,
   props: {
     /** The project's ID, `proj_…`. */
-    project: { type: String, required: true as const },
+    projectId: { type: String, required: true as const },
     /** Your identifier for the page, such as an article ID. */
     thread: { type: String, required: true as const },
     namespace: String,
@@ -85,7 +85,7 @@ export const CalmLensComments = defineComponent({
     const provided = useCalmLensProvided();
     const root = ref<HTMLElement>();
     const initial = {
-      project: props.project,
+      projectId: props.projectId,
       namespace: props.namespace,
       thread: props.thread,
       sort: props.sort,
@@ -130,7 +130,7 @@ export const CalmLensComments = defineComponent({
       const page =
         initial.page &&
         !loaded.value &&
-        props.project === initial.project &&
+        props.projectId === initial.projectId &&
         props.namespace === initial.namespace &&
         props.thread === initial.thread &&
         props.sort === initial.sort

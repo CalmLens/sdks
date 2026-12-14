@@ -402,7 +402,7 @@ func TestLocalFailuresAreSDKErrors(t *testing.T) {
 	if CodeOf(err) != CodeSDKInvalidArgument || errors.Unwrap(err) == nil {
 		t.Fatal(err)
 	}
-	if _, err = c.EnsureLens(ctx, EnsureLensOptions{Identifier: "x", Transform: JSON{"bad": math.Inf(1)}}); CodeOf(err) != CodeSDKInvalidArgument {
+	if _, err = c.Lenses.Ensure(ctx, EnsureLensesOptions{Lenses: []EnsureLensOptions{{Identifier: "x", Transform: JSON{"bad": math.Inf(1)}}}}); CodeOf(err) != CodeSDKInvalidArgument {
 		t.Fatal(err)
 	}
 	if len(h.calls) != 0 {
@@ -520,7 +520,7 @@ func TestEnsureLensCacheTreatsAbsentActiveAsTrue(t *testing.T) {
 	ctx := context.Background()
 	lens := EnsureLensOptions{Identifier: "thumb", Name: "Thumb", Type: "image"}
 	h.result = JSON{"lenses": []Lens{storedLens("l", lens)}}
-	if _, err := c.EnsureLens(ctx, lens); err != nil {
+	if _, err := c.Lenses.Ensure(ctx, EnsureLensesOptions{Lenses: []EnsureLensOptions{lens}}); err != nil {
 		t.Fatal(err)
 	}
 	var sent struct {
@@ -534,12 +534,12 @@ func TestEnsureLensCacheTreatsAbsentActiveAsTrue(t *testing.T) {
 	}
 	active := lens
 	active.Active = Ptr(true)
-	if _, err := c.EnsureLens(ctx, active); err != nil || len(h.calls) != 1 {
+	if _, err := c.Lenses.Ensure(ctx, EnsureLensesOptions{Lenses: []EnsureLensOptions{active}}); err != nil || len(h.calls) != 1 {
 		t.Fatal("an explicit true is the same definition", err, len(h.calls))
 	}
 	inactive := lens
 	inactive.Active = Ptr(false)
-	if _, err := c.EnsureLens(ctx, inactive); err != nil || len(h.calls) != 2 {
+	if _, err := c.Lenses.Ensure(ctx, EnsureLensesOptions{Lenses: []EnsureLensOptions{inactive}}); err != nil || len(h.calls) != 2 {
 		t.Fatal("false is another definition", err, len(h.calls))
 	}
 	if !strings.Contains(string(h.bodies[1]), `"active":false`) {
@@ -557,7 +557,7 @@ func TestLensCache(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := c.EnsureLens(ctx, lens); err != nil {
+			if _, err := c.Lenses.Ensure(ctx, EnsureLensesOptions{Lenses: []EnsureLensOptions{lens}}); err != nil {
 				t.Error(err)
 			}
 		}()
@@ -566,24 +566,24 @@ func TestLensCache(t *testing.T) {
 	if len(h.calls) != 1 {
 		t.Fatal(len(h.calls))
 	}
-	result, err := c.EnsureLenses(ctx, EnsureLensesOptions{Lenses: []EnsureLensOptions{lens, lens}})
+	result, err := c.Lenses.Ensure(ctx, EnsureLensesOptions{Lenses: []EnsureLensOptions{lens, lens}})
 	if err != nil || len(result) != 2 {
 		t.Fatal(err)
 	}
 	result[0].Transform.(JSON)["width"] = "changed"
-	again, _ := c.EnsureLens(ctx, lens)
-	if again.Transform.(JSON)["width"] != json.Number("20") {
+	again, _ := c.Lenses.Ensure(ctx, EnsureLensesOptions{Lenses: []EnsureLensOptions{lens}})
+	if again[0].Transform.(JSON)["width"] != json.Number("20") {
 		t.Fatal("cache mutated")
 	}
 	// A changed definition is sent, and replaces the lens's cached one.
 	changed := lens
 	changed.Name = "Thumb 2"
 	h.result = JSON{"lenses": []Lens{storedLens("l", changed)}}
-	if _, err = c.EnsureLens(ctx, changed); err != nil {
+	if _, err = c.Lenses.Ensure(ctx, EnsureLensesOptions{Lenses: []EnsureLensOptions{changed}}); err != nil {
 		t.Fatal(err)
 	}
 	h.result = JSON{"lenses": []Lens{storedLens("l", lens)}}
-	if _, err = c.EnsureLens(ctx, lens); err != nil {
+	if _, err = c.Lenses.Ensure(ctx, EnsureLensesOptions{Lenses: []EnsureLensOptions{lens}}); err != nil {
 		t.Fatal(err)
 	}
 	if len(h.calls) != 3 {
@@ -610,13 +610,13 @@ func TestLensChangesDropTheEnsuredDefinition(t *testing.T) {
 			c, h := setup(t)
 			h.next = []reply{{status: 200, result: JSON{"lenses": []Lens{stored}}}, {status: 200, result: stored}}
 			h.result = JSON{"lenses": []Lens{stored}}
-			if _, err := c.EnsureLens(ctx, lens); err != nil {
+			if _, err := c.Lenses.Ensure(ctx, EnsureLensesOptions{Lenses: []EnsureLensOptions{lens}}); err != nil {
 				t.Fatal(err)
 			}
 			if err := change(c); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := c.EnsureLens(ctx, lens); err != nil {
+			if _, err := c.Lenses.Ensure(ctx, EnsureLensesOptions{Lenses: []EnsureLensOptions{lens}}); err != nil {
 				t.Fatal(err)
 			}
 			methods := []string{}

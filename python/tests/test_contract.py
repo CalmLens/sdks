@@ -94,6 +94,8 @@ _ITERATORS = {capability["id"]: capability["names"]["python"] for capability in 
               if capability["kind"] == "method" and ".iterate" in capability["id"]}
 # ``events.pages`` is JavaScript's name for the events feed's pages: Python's ``events.iter_pages``.
 _ITERATORS["events.pages"] = "events.iter_pages"
+_METHOD_NAMES = {capability["id"]: capability["names"]["python"] for capability in SURFACE["capabilities"]
+                 if capability["kind"] == "method" and capability["names"].get("python")}
 
 
 class _Partial(Exception):
@@ -195,7 +197,7 @@ def _invoke(client: CalmLensServerClient, operation: str, args: Any, as_keywords
         result = root.request(args["method"], args["path"], query=args.get("query"), body=args.get("body"),
                               headers=args.get("headers"), **keywords)
         return _await(result) if use_async else result
-    return call(_resolve_name(root, _snake(operation)), args, **keywords)
+    return call(_resolve_name(root, _METHOD_NAMES.get(operation) or _snake(operation)), args, **keywords)
 
 
 def _client_options(options: dict[str, Any]) -> dict[str, Any]:
@@ -304,12 +306,12 @@ class RequestTests(unittest.TestCase):
                 self.assertEqual({"method": request.method, "path": url.path, "query": dict(parse_qsl(url.query)),
                                   "body": body}, fixture["request"])
                 # A fixture's ``result`` is what the method returns when it isn't the body: deletes
-                # other than assets.delete, removeEntry and endSessions return nothing, ensureLenses
+                # other than assets.delete, removeEntry and endSessions return nothing, lenses.ensure
                 # the lenses and everything else the body.
                 returns_nothing = (fixture["operation"].endswith(".delete") and fixture["operation"] != "assets.delete") \
                     or fixture["operation"] in ("hashLists.removeEntry", "authors.endSessions")
                 expected = (fixture["result"] if "result" in fixture else None if returns_nothing
-                            else fixture["response"]["lenses"] if fixture["operation"] == "ensureLenses"
+                            else fixture["response"]["lenses"] if fixture["operation"] == "lenses.ensure"
                             else fixture["response"])
                 self.assertEqual(_json(result), expected)
 
@@ -443,7 +445,7 @@ def _type_errors(value: Any, hint: Any, path: str, complete: bool = True) -> lis
 def _declared(operation: str) -> tuple[dict[str, Any], Any]:
     """The Python method behind a fixture operation (as ``_invoke`` resolves it): its keyword
     argument types and its return type."""
-    method = _resolve_name(_client(), _ITERATORS.get(operation) or _snake(operation))
+    method = _resolve_name(_client(), _ITERATORS.get(operation) or _METHOD_NAMES.get(operation) or _snake(operation))
     assert method is not None, f"no Python method for {operation}"
     hints = typing.get_type_hints(method, vars(client_module))
     keywords = {name: hints[name] for name, parameter in inspect.signature(method).parameters.items()
@@ -467,7 +469,7 @@ class TypeContractTests(unittest.TestCase):
                 if returns is type(None):
                     continue
                 response = fixture["response"]
-                if operation == "ensureLenses":
+                if operation == "lenses.ensure":
                     response = response["lenses"]
                 self.assertEqual(_type_errors(response, returns, "response",
                                               complete=fixture.get("fullModel") is True), [])
@@ -493,7 +495,7 @@ class TypeContractTests(unittest.TestCase):
                 self.assertEqual(errors, [])
                 contract = fixture.get("inputContract", {})
                 if "field" in contract:
-                    method = _resolve_name(_client(), _snake(operation))
+                    method = _resolve_name(_client(), _METHOD_NAMES.get(operation) or _snake(operation))
                     keyword = _snake(contract["field"])
                     parameter = inspect.signature(method).parameters[keyword]
                     self.assertEqual(parameter.kind, inspect.Parameter.KEYWORD_ONLY)
@@ -945,9 +947,9 @@ def _present(capability: dict[str, Any]) -> bool:
 
 
 #: The client's resource classes, whose public methods the stale-method check lists.
-_RESOURCE_CLASSES = {"Assets", "Folders", "HashLists", "Authors", "ClientTokens", "Projects", "Domains",
-                     "Threads", "Posts", "Policies", "Lenses", "Uploaders",
-                     "ProjectSettings", "MetadataFields", "Text", "Events", "CDN"}
+_RESOURCE_CLASSES = {"Assets", "Folders", "HashLists", "Authors", "ClientTokens", "Projects", "Discussions",
+                     "Domains", "Threads", "Posts", "Policies", "Lenses", "Uploaders",
+                     "MetadataFields", "Text", "Events", "CDN"}
 
 #: Public client methods that no ``method`` capability names, with the reason each is kept.
 _UNNAMED_METHODS = {

@@ -37,8 +37,8 @@ final class Fixtures {
     return JsonParser.parseString(Files.readString(Path.of("testdata", name)));
   }
 
-  /** Java's name for a fixture operation: {@code events.iterate} is {@code events.pages}. */
-  static String javaOperation(String operation) { return operation; }
+  /** Java's name for a fixture operation: {@code discussions.import} is {@code discussions.importPosts}. */
+  static String javaOperation(String operation) { return "discussions.import".equals(operation) ? "discussions.importPosts" : operation; }
 
   /**
    * Calls a public SDK method by its fixture name, on the synchronous client or (with {@code async})

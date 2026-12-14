@@ -521,7 +521,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        package: [strapi, ghost, sanity, contentful]
+        package: [strapi, ghost, sanity, contentful, cloudinary]
     defaults:
       run:
         working-directory: integrations/${{ matrix.package }}

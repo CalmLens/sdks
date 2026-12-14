@@ -72,7 +72,7 @@ const SWITCHED_VALUES: &[(&str, &str, &str)] = &[];
 /// Operations whose Rust method returns a model although `types.json` has no result for it, as
 /// `(operation, reason)`.
 const SDK_RESULTS: &[(&str, &str)] = &[(
-    "ensureLenses",
+    "lenses.ensure",
     "Returns the ensured lenses in request order, which the SDK reads from the response and its \
      cache of lenses it has already ensured.",
 )];
@@ -134,7 +134,7 @@ fn declared(client: &ServerClient, name: &str) -> Option<Declared> {
         "assets().request_review" => op(|o| async move { c.assets().request_review(o).await }),
         "assets().batch" => op(|o| async move { c.assets().batch(o).await }),
         "cdn().sign_asset_url" => op(|o| async move { c.cdn().sign_asset_url(o) }),
-        "ensure_lenses" => op(|o| async move { c.ensure_lenses(o).await }),
+        "lenses().ensure" => op(|o| async move { c.lenses().ensure(o).await }),
         "lenses().list" => op(|o| async move { c.lenses().list(o).await }),
         "lenses().create" => op(|o| async move { c.lenses().create(o).await }),
         "lenses().retrieve" => op(|o| async move { c.lenses().retrieve(o).await }),
@@ -150,7 +150,7 @@ fn declared(client: &ServerClient, name: &str) -> Option<Declared> {
         "authors().delete_avatar" => op(|o| async move { c.authors().delete_avatar(o).await }),
         "authors().update_profile" => op(|o| async move { c.authors().update_profile(o).await }),
         "authors().end_sessions" => op(|o| async move { c.authors().end_sessions(o).await }),
-        "projects().import_discussions" => op(|o| async move { c.projects().import_discussions(o).await }),
+        "discussions().import" => op(|o| async move { c.discussions().import(o).await }),
         "domains().list" => op(|o| async move { c.domains().list(o).await }),
         "domains().create" => op(|o| async move { c.domains().create(o).await }),
         "domains().retrieve" => op(|o| async move { c.domains().retrieve(o).await }),
@@ -186,9 +186,9 @@ fn declared(client: &ServerClient, name: &str) -> Option<Declared> {
         "uploaders().update" => op(|o| async move { c.uploaders().update(o).await }),
         "uploaders().ensure" => op(|o| async move { c.uploaders().ensure(o).await }),
         "uploaders().delete" => op(|o| async move { c.uploaders().delete(o).await }),
-        "project_settings().retrieve" => op0(|| async move { c.project_settings().retrieve().await }),
-        "project_settings().replace" => op(|o| async move { c.project_settings().replace(o).await }),
-        "project_settings().update" => op(|o| async move { c.project_settings().update(o).await }),
+        "projects().retrieve_settings" => op0(|| async move { c.projects().retrieve_settings().await }),
+        "projects().replace_settings" => op(|o| async move { c.projects().replace_settings(o).await }),
+        "projects().update_settings" => op(|o| async move { c.projects().update_settings(o).await }),
         "metadata_fields().list" => op0(|| async move { c.metadata_fields().list().await }),
         "metadata_fields().retrieve" => op(|o| async move { c.metadata_fields().retrieve(o).await }),
         "metadata_fields().create" => op(|o| async move { c.metadata_fields().create(o).await }),

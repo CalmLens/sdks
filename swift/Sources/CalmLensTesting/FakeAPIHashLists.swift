@@ -34,7 +34,7 @@ extension FakeAPI {
     return respond(201, item.copy())
   }
 
-  /// `/hash-lists/:id[/entries]`.
+  /// `/hash-lists/:id[/entries[/:entryId]]`.
   func hashList(_ method: String, _ parts: [String], _ query: J, _ json: J) throws -> Reply {
     let id = parts.count > 1 ? parts[1] : ""
     let item = try checkHashList(id)
@@ -49,7 +49,11 @@ extension FakeAPI {
     case ("GET", ["entries"]):
       return .json(try page(state.hashListEntries.values.filter { $0["hashListId"].string == id }, query, id))
     case ("POST", ["entries"]): return try addHashListEntry(item, json)
-    default: try fail(ErrorCodes.hashListNotFound, "Not found")
+    default:
+      if method == "DELETE", rest.count == 2, rest[0] == "entries" {
+        return .json(try removeHashListEntry(hashListId: id, entryId: rest[1]))
+      }
+      try fail(ErrorCodes.hashListNotFound, "Not found")
     }
   }
 
@@ -97,13 +101,12 @@ extension FakeAPI {
     return .http(respond(201, entry.copy()))
   }
 
-  func removeHashListEntry(_ method: String, _ parts: [String]) throws -> J {
-    let id = parts.count > 1 ? parts[1] : ""
-    let entry = state.hashListEntries[id]
-    let found = method == "DELETE" && parts.count == 2 && !entry.isNull && entry["projectId"].string == projectId
+  func removeHashListEntry(hashListId: String, entryId: String) throws -> J {
+    let entry = state.hashListEntries[entryId]
+    let found = !entry.isNull && entry["projectId"].string == projectId && entry["hashListId"].string == hashListId
     if !found { try fail(ErrorCodes.hashListEntryNotFound) }
 
-    state.hashListEntries.delete(id)
+    state.hashListEntries.delete(entryId)
     return J.object()
   }
 

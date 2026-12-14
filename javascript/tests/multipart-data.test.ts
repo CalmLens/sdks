@@ -310,7 +310,7 @@ describe("multipart binary field names", () => {
     for (const [index, payloadCase] of payloadCases.entries()) {
       const request = requests[index + payloadCases.length * 2]!;
       const url = new URL(request.url);
-      expect(url.pathname).toBe(`/v1/assets/${assetId}/part`);
+      expect(url.pathname).toBe(`/v1/assets/${assetId}/parts`);
       expect(url.searchParams.get("partNumber")).toBe(String(index + 1));
       expect(url.searchParams.get("isFinal")).toBe("true");
       // Whether to wait, chosen at the start of the upload, is saved by the API.
@@ -382,7 +382,7 @@ describe("multipart binary field names", () => {
       wait: true,
       part: { data: oneByteStream(), partNumber: 2, isFinal: true, sizeInBytes: 1 },
     });
-    expect(urls[3]!.pathname).toBe(`/v1/assets/${assetId}/part`);
+    expect(urls[3]!.pathname).toBe(`/v1/assets/${assetId}/parts`);
     expect(urls[3]!.searchParams.get("wait")).toBe("true");
   });
 });

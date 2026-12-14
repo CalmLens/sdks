@@ -99,7 +99,7 @@ never used as that listing's decision. OCR is metered separately from image mode
 normal text moderation. Restarting the app clears only local state; it does **not** delete
 live assets.
 
-The first allowed photo preview calls `ensureLens` for the `calmmarket-card` lens (a 640×480
+The first allowed photo preview calls `lenses().ensure` for the `calmmarket-card` lens (a 640×480
 WebP crop). Each preview retrieves the photo's current decision again before calling
 `cdn.signAssetUrl`, which signs the photo's URL for 60 seconds and appends the `rendered`
 resource with the card lens, and redirecting to it. If the refresh fails, the photo is hidden.

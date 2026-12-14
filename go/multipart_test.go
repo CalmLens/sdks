@@ -94,7 +94,7 @@ func TestContentLargerThanPartSizeIsSentInPartsWithDerivedKeys(t *testing.T) {
 	for _, call := range h.calls {
 		paths = append(paths, call.URL.EscapedPath())
 	}
-	equal(t, "paths", paths, []string{"/v1/projects/p%20%2F%3F/assets", "/v1/assets/asset-1/part", "/v1/assets/asset-1/part"})
+	equal(t, "paths", paths, []string{"/v1/projects/p%20%2F%3F/assets", "/v1/assets/asset-1/parts", "/v1/assets/asset-1/parts"})
 	equal(t, "keys", sentKeys(h), []string{"upload-1", "upload-1:part-2", "upload-1:part-3"})
 	equal(t, "partNumber", sentQuery(h, "partNumber"), []string{"1", "2", "3"})
 	equal(t, "isFinal", sentQuery(h, "isFinal"), []string{"false", "false", "true"})

@@ -320,6 +320,7 @@ def _operation(operation: str | None) -> Callable[[_Function], _Function]:
                 if deadline_token is not None:
                     _DEADLINE.reset(deadline_token)
                 _CALL.reset(token)
+        setattr(call, "_operation", operation)
         return cast(_Function, call)
     return decorate
 
@@ -328,7 +329,7 @@ def _resource(namespace: str) -> Callable[[_Resource], _Resource]:
     """Give every public method of a resource class its operation (``assets.listChildren``)."""
     def decorate(cls: _Resource) -> _Resource:
         for name, value in list(vars(cls).items()):
-            if not name.startswith("_") and inspect.isfunction(value):
+            if not name.startswith("_") and inspect.isfunction(value) and not hasattr(value, "_operation"):
                 setattr(cls, name, _operation(f"{namespace}.{_camel(name)}")(value))
         return cls
     return decorate
@@ -1547,11 +1548,11 @@ class CalmLensServerClient:
     def _bind(self) -> None:
         self.assets, self.folders, self.hash_lists = Assets(self), Folders(self), HashLists(self)
         self.client_tokens, self.authors = ClientTokens(self), Authors(self)
-        self.projects = Projects(self)
+        self.projects, self.discussions = Projects(self), Discussions(self)
         self.domains = Domains(self)
         self.threads, self.posts = Threads(self), Posts(self)
         self.policies, self.lenses = Policies(self), Lenses(self)
-        self.uploaders, self.project_settings = Uploaders(self), ProjectSettings(self)
+        self.uploaders = Uploaders(self)
         self.metadata_fields = MetadataFields(self)
         self.text, self.events, self.cdn = Text(self), Events(self), CDN(self)
 
@@ -1784,80 +1785,15 @@ class CalmLensServerClient:
                        trace_id=data.get("traceId") if isinstance(data.get("traceId"), str) else None)
         return cls(error_codes.SDK_HTTP_ERROR, f"HTTP {status}", status=status, headers=headers, body=body)
 
-    @_operation("ensureLens")
-    def ensure_lens(self, *, identifier: str, name: str,
-                    type: LensType, description: str | None = _UNSET,
-                    active: bool = _UNSET, transform: ImageTransformOptions | None = _UNSET,
-                    options: RequestOptions | None = None) -> Lens:
-        """Create one named lens, or change it to this definition (see :meth:`ensure_lenses`).
-        ``active`` defaults to true."""
-        # A lens definition is sent as given: ``description=None`` clears the lens's description.
-        lens = _merge_options(identifier=identifier, name=name, type=type,
-                              description=description, active=active, transform=transform)
-        return self.ensure_lenses(lenses=[cast(LensDefinition, lens)])[0]
-
-    @_operation("ensureLenses")
-    def ensure_lenses(self, *, lenses: list[LensDefinition], options: RequestOptions | None = None) -> list[Lens]:
-        """Create each named lens, or change it to the definition sent, by identifier. Sending the
-        same definition again returns the lens unchanged, from the client's lens cache once it has
-        seen it, so applications can send their lenses every time they start. A definition without
-        ``active`` is served.
-
-        Identical concurrent calls share one request; a changed definition replaces the cached one
-        for that identifier. More than ``ENSURE_LENSES_MAX_PER_REQUEST`` new definitions are sent in
-        consecutive requests, in order; with an ``idempotency_key``, request ``n`` of those carries
-        ``<key>:chunk-<n>``, so the key can be at most 240 characters.
-        """
-        merged = _merge("ensureLenses", lenses=lenses)
-        definitions = merged.get("lenses")
-        if not isinstance(definitions, list) or not definitions or any(
-                not isinstance(lens, Mapping) or not lens.get("identifier") for lens in definitions):
-            raise _invalid("At least one lens with an identifier is required")
-
-        def cache_key(lens: Mapping[str, Any]) -> str:
-            # Absent ``active`` is the API's default, true.
-            return json.dumps({**{k: lens.get(k) for k in ("identifier", "name", "description", "type", "transform")},
-                               "active": lens.get("active", True)}, sort_keys=True, separators=(",", ":"))
-        keys = [cache_key(lens) for lens in definitions]
-        # Serialize ensure calls so identical concurrent definitions use one request.
-        with self._lens_lock:
-            missing = {k: lens for k, lens in zip(keys, definitions) if k not in self._lenses}
-            pending = list(missing.items())
-            resolved = dict(self._lenses)
-            # A key belongs to one request: when the lenses take several, request n carries
-            # ``<key>:chunk-<n>``.
-            call_key = _call_options().get("idempotency_key")
-            split = len(pending) > ENSURE_LENSES_MAX_PER_REQUEST
-            if split and call_key is not None and len(call_key) > _MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH:
-                raise _invalid(f"idempotency_key can have at most {_MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH} characters "
-                               "for lenses sent in several requests")
-            for start in range(0, len(pending), ENSURE_LENSES_MAX_PER_REQUEST):
-                chunk = dict(pending[start:start + ENSURE_LENSES_MAX_PER_REQUEST])
-                key = f"{call_key}:chunk-{start // ENSURE_LENSES_MAX_PER_REQUEST + 1}" \
-                    if split and call_key is not None else call_key
-                result = self._request("PUT", self._project("lenses"), body={"lenses": list(chunk.values())},
-                                       idempotency_key=key)
-                returned = result.get("lenses", []) if isinstance(result, dict) else []
-                if len(returned) != len(chunk):
-                    raise _error(error_codes.SDK_INVALID_RESPONSE, "Unexpected lens response")
-                for key, lens in zip(chunk, returned):
-                    if lens.get("identifier") != chunk[key]["identifier"]:
-                        raise _error(error_codes.SDK_INVALID_RESPONSE, "Unexpected lens identifier")
-                resolved.update(zip(chunk, returned))
-                for key, lens in zip(chunk, returned):
-                    self._forget_lenses("identifier", lens["identifier"])
-                    self._lenses[key] = copy.deepcopy(lens)
-            return [_load(Lens, resolved[key]) for key in keys]
-
     def _forget_lenses(self, field: Literal["id", "identifier"], value: object) -> None:
         """Drop the cached ensure results of the lens whose ``field`` is ``value``, so a lens changed
-        another way is sent again by ``ensure_lens``."""
+        another way is sent again by ``lenses.ensure``."""
         with self._lens_lock:
             for key in [key for key, lens in self._lenses.items() if lens.get(field) == value]:
                 del self._lenses[key]
 
 
-#: The most lens definitions :meth:`CalmLensServerClient.ensure_lenses` sends in one request.
+#: The most lens definitions :meth:`Lenses.ensure` sends in one request.
 ENSURE_LENSES_MAX_PER_REQUEST = 100
 
 _CLIENT_TOKEN_PREFIX = "clct_"
@@ -2685,7 +2621,7 @@ class Assets:
             query["wait"] = wait
         headers = {"X-CalmLens-Upload": "part", "Content-Length": str(body.size)}
         return _expect_asset(self._c._request(
-            "POST", "/assets/" + _id(asset_id, "assetId") + "/part", raw=body, headers=headers, query=query,
+            "POST", "/assets/" + _id(asset_id, "assetId") + "/parts", raw=body, headers=headers, query=query,
             idempotency_key=idempotency_key, timeout=self._c.upload_timeout))
 
     def upload_part(self, *, asset_id: str,
@@ -2798,7 +2734,7 @@ class Assets:
         safely with ``options={"idempotency_key": ...}``; not retried without one."""
         merged = _merge("assets.decide", asset_id=asset_id, decision=decision, note=note, categories=categories,
                         confirm_purge=confirm_purge)
-        path = "/assets/" + _id(merged.get("assetId"), "assetId") + "/decision"
+        path = "/assets/" + _id(merged.get("assetId"), "assetId") + "/decisions"
         return _load(Asset, self._c._request("POST", path, body={k: v for k, v in merged.items() if k != "assetId"}))
 
     def request_review(self, *, asset_id: str, note: str = _UNSET, reporter_id: str = _UNSET,
@@ -2988,11 +2924,11 @@ class Authors:
         return _load(Author, self._c._request("PATCH", self._path(merged.get("authorId")),
                                              body={k: v for k, v in merged.items() if k != "authorId"}))
 
-    def list_signals(self, *, author_id: str, limit: int = _UNSET, options: RequestOptions | None = None) -> AuthorSignalList:
+    def list_signals(self, *, author_id: str, page_size: int = _UNSET, options: RequestOptions | None = None) -> AuthorSignalList:
         """Lists the bot and spam signals CalmLens recorded on the author, newest first: posting
         faster than a person could, or the same content again and again, with what each did.
         Signals never change an upload's decision."""
-        merged = _merge("authors.listSignals", author_id=author_id, limit=limit)
+        merged = _merge("authors.listSignals", author_id=author_id, page_size=page_size)
         return _load(AuthorSignalList, self._c._request("GET", self._path(merged.get("authorId")) + "/signals",
                                                         query=_without(merged, "authorId") or None))
 
@@ -3038,18 +2974,55 @@ def _without(merged: Mapping[str, Any], key: str) -> dict[str, Any]:
 
 @_resource("projects")
 class Projects:
-    """Comment imports."""
+    """``client.projects``: the project's settings, with defaults filled in. Its policy and metadata
+    fields have their own resources."""
 
     def __init__(self, client: CalmLensServerClient):
         self._c = client
 
-    def import_discussions(self, *, posts: List[DiscussionImportLineParams], classify: bool = _UNSET,
-                           update: bool = _UNSET, options: RequestOptions | None = None) -> DiscussionImportResult:
+    def retrieve_settings(self, *, options: RequestOptions | None = None) -> ProjectSettingsResource:
+        """The project's settings and the revision to send back with a change. It takes no options."""
+        _merge("projects.retrieveSettings")
+        return _load(ProjectSettingsResource, self._c._request("GET", self._c._project("settings")))
+
+    def replace_settings(self, *,
+                         settings: PublicProjectSettingsInput, revision: int = _UNSET,
+                         search_indexing_budget_units: float = _UNSET, options: RequestOptions | None = None) -> ProjectSettingsResource:
+        """Replace the settings: those left out return to their defaults. Send the ``revision`` you
+        read to refuse a change made since; unchanged settings keep their revision. Turning on
+        ``aiMediaSearchEnabled`` needs ``search_indexing_budget_units``."""
+        merged = _merge("projects.replaceSettings", settings=settings, revision=revision,
+                        search_indexing_budget_units=search_indexing_budget_units)
+        return _load(ProjectSettingsResource, self._c._request("PUT", self._c._project("settings"), body=merged))
+
+    def update_settings(self, *,
+                        settings: PublicProjectSettingsPatch, revision: int = _UNSET,
+                        search_indexing_budget_units: float = _UNSET, options: RequestOptions | None = None) -> ProjectSettingsResource:
+        """Change some settings: ``settings`` is a JSON Merge Patch, so settings left out are
+        unchanged, ``None`` returns one to its default, objects (such as ``human_review``) merge
+        member by member and a list replaces the whole list. The patched settings are checked
+        whole. Send the ``revision`` you read to refuse a change made since. Turning on
+        ``aiMediaSearchEnabled`` needs ``search_indexing_budget_units``."""
+        merged = _merge("projects.updateSettings", settings=settings, revision=revision,
+                        search_indexing_budget_units=search_indexing_budget_units)
+        return _load(ProjectSettingsResource, self._c._request("PATCH", self._c._project("settings"), body=merged))
+
+
+@_resource("discussions")
+class Discussions:
+    """``client.discussions``: comment imports."""
+
+    def __init__(self, client: CalmLensServerClient):
+        self._c = client
+
+    @_operation("discussions.import")
+    def import_posts(self, *, posts: List[DiscussionImportLineParams], classify: bool = _UNSET,
+                     update: bool = _UNSET, options: RequestOptions | None = None) -> DiscussionImportResult:
         """Import up to 1,000 posts from another discussion system, parents before their replies.
         Posts imported before are skipped, so a failed import can be sent again, or corrected
         with ``update``, which applies their text and status again (an import never brings back a
         post that is down). ``classify`` moderates each one as an upload, billed as one."""
-        merged = _merge("projects.importDiscussions", posts=posts, classify=classify, update=update)
+        merged = _merge("discussions.import", posts=posts, classify=classify, update=update)
         return _load(DiscussionImportResult, self._c._request(
             "POST", self._c._project("discussion-imports"), body=merged))
 
@@ -3275,10 +3248,12 @@ class HashLists:
         return _load(HashListEntry, self._c._request(
             "POST", path, body={k: v for k, v in merged.items() if k != "hashListId"}))
 
-    def remove_entry(self, *, entry_id: str, options: RequestOptions | None = None) -> None:
+    def remove_entry(self, *, hash_list_id: str, entry_id: str, options: RequestOptions | None = None) -> None:
         """Remove one entry from its list."""
-        merged = _merge("hashLists.removeEntry", entry_id=entry_id)
-        self._c._request("DELETE", "/hash-list-entries/" + _id(merged.get("entryId"), "entryId"))
+        merged = _merge("hashLists.removeEntry", hash_list_id=hash_list_id, entry_id=entry_id)
+        path = "/hash-lists/" + _id(merged.get("hashListId"), "hashListId") + "/entries/" + _id(
+            merged.get("entryId"), "entryId")
+        self._c._request("DELETE", path)
 
 
 @_resource("policies")
@@ -3461,42 +3436,6 @@ class Uploaders:
         self._c._request("DELETE", "/uploaders/" + _id(merged.get("uploaderId"), "uploaderId"))
 
 
-@_resource("projectSettings")
-class ProjectSettings:
-    """``client.project_settings``: the project's settings, with defaults filled in. Its policy and
-    metadata fields have their own methods."""
-
-    def __init__(self, client: CalmLensServerClient):
-        self._c = client
-
-    def retrieve(self, *, options: RequestOptions | None = None) -> ProjectSettingsResource:
-        """The project's settings and the revision to send back with a change. It takes no options."""
-        _merge("projectSettings.retrieve")
-        return _load(ProjectSettingsResource, self._c._request("GET", self._c._project("settings")))
-
-    def replace(self, *,
-                settings: PublicProjectSettingsInput, revision: int = _UNSET,
-                search_indexing_budget_units: float = _UNSET, options: RequestOptions | None = None) -> ProjectSettingsResource:
-        """Replace the settings: those left out return to their defaults. Send the ``revision`` you
-        read to refuse a change made since; unchanged settings keep their revision. Turning on
-        ``aiMediaSearchEnabled`` needs ``search_indexing_budget_units``."""
-        merged = _merge("projectSettings.replace", settings=settings, revision=revision,
-                        search_indexing_budget_units=search_indexing_budget_units)
-        return _load(ProjectSettingsResource, self._c._request("PUT", self._c._project("settings"), body=merged))
-
-    def update(self, *,
-               settings: PublicProjectSettingsPatch, revision: int = _UNSET,
-               search_indexing_budget_units: float = _UNSET, options: RequestOptions | None = None) -> ProjectSettingsResource:
-        """Change some settings: ``settings`` is a JSON Merge Patch, so settings left out are
-        unchanged, ``None`` returns one to its default, objects (such as ``human_review``) merge
-        member by member and a list replaces the whole list. The patched settings are checked
-        whole. Send the ``revision`` you read to refuse a change made since. Turning on
-        ``aiMediaSearchEnabled`` needs ``search_indexing_budget_units``."""
-        merged = _merge("projectSettings.update", settings=settings, revision=revision,
-                        search_indexing_budget_units=search_indexing_budget_units)
-        return _load(ProjectSettingsResource, self._c._request("PATCH", self._c._project("settings"), body=merged))
-
-
 @_resource("metadataFields")
 class MetadataFields:
     """``client.metadata_fields``: the project's metadata fields. They share the project settings'
@@ -3558,8 +3497,8 @@ class MetadataFields:
 class Lenses:
     """``client.lenses``: the project's lenses, named image transforms the CDN applies at
     ``/@<identifier>``. The CDN serves files made with each lens's current definition.
-    :meth:`CalmLensServerClient.ensure_lenses` creates or changes lenses by identifier, for
-    applications that declare theirs in code."""
+    :meth:`ensure` creates or changes lenses by identifier, for applications that declare theirs
+    in code."""
 
     def __init__(self, client: CalmLensServerClient):
         self._c = client
@@ -3588,13 +3527,65 @@ class Lenses:
                type: LensType, description: str | None = _UNSET, active: bool = _UNSET,
                transform: ImageTransformOptions | None = _UNSET, options: RequestOptions | None = None) -> Lens:
         """Create a lens, served unless ``active`` is false. Its identifier must be new to the
-        project (``lens/identifier-taken`` otherwise); use :meth:`CalmLensServerClient.ensure_lens` to create or change one by
-        identifier."""
+        project (``lens/identifier-taken`` otherwise); use :meth:`ensure` to create or change
+        lenses by identifier."""
         merged = _merge("lenses.create", identifier=identifier, name=name, type=type, description=description,
                         active=active, transform=transform)
         lens = _load(Lens, self._c._request("POST", self._c._project("lenses"), body=merged))
         self._c._forget_lenses("identifier", lens.identifier)
         return lens
+
+    def ensure(self, *, lenses: List[LensDefinition], options: RequestOptions | None = None) -> List[Lens]:
+        """Create each named lens, or change it to the definition sent, by identifier. Sending the
+        same definition again returns the lens unchanged, from the client's lens cache once it has
+        seen it, so applications can send their lenses every time they start. A definition without
+        ``active`` is served.
+
+        Identical concurrent calls share one request; a changed definition replaces the cached one
+        for that identifier. More than ``ENSURE_LENSES_MAX_PER_REQUEST`` new definitions are sent in
+        consecutive requests, in order; with an ``idempotency_key``, request ``n`` of those carries
+        ``<key>:chunk-<n>``, so the key can be at most 240 characters.
+        """
+        merged = _merge("lenses.ensure", lenses=lenses)
+        definitions = merged.get("lenses")
+        if not isinstance(definitions, list) or not definitions or any(
+                not isinstance(lens, Mapping) or not lens.get("identifier") for lens in definitions):
+            raise _invalid("At least one lens with an identifier is required")
+
+        def cache_key(lens: Mapping[str, Any]) -> str:
+            # Absent ``active`` is the API's default, true.
+            return json.dumps({**{k: lens.get(k) for k in ("identifier", "name", "description", "type", "transform")},
+                               "active": lens.get("active", True)}, sort_keys=True, separators=(",", ":"))
+        keys = [cache_key(lens) for lens in definitions]
+        # Serialize ensure calls so identical concurrent definitions use one request.
+        with self._c._lens_lock:
+            missing = {k: lens for k, lens in zip(keys, definitions) if k not in self._c._lenses}
+            pending = list(missing.items())
+            resolved = dict(self._c._lenses)
+            # A key belongs to one request: when the lenses take several, request n carries
+            # ``<key>:chunk-<n>``.
+            call_key = _call_options().get("idempotency_key")
+            split = len(pending) > ENSURE_LENSES_MAX_PER_REQUEST
+            if split and call_key is not None and len(call_key) > _MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH:
+                raise _invalid(f"idempotency_key can have at most {_MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH} characters "
+                               "for lenses sent in several requests")
+            for start in range(0, len(pending), ENSURE_LENSES_MAX_PER_REQUEST):
+                chunk = dict(pending[start:start + ENSURE_LENSES_MAX_PER_REQUEST])
+                key = f"{call_key}:chunk-{start // ENSURE_LENSES_MAX_PER_REQUEST + 1}" \
+                    if split and call_key is not None else call_key
+                result = self._c._request("PUT", self._c._project("lenses"), body={"lenses": list(chunk.values())},
+                                          idempotency_key=key)
+                returned = result.get("lenses", []) if isinstance(result, dict) else []
+                if len(returned) != len(chunk):
+                    raise _error(error_codes.SDK_INVALID_RESPONSE, "Unexpected lens response")
+                for key, lens in zip(chunk, returned):
+                    if lens.get("identifier") != chunk[key]["identifier"]:
+                        raise _error(error_codes.SDK_INVALID_RESPONSE, "Unexpected lens identifier")
+                resolved.update(zip(chunk, returned))
+                for key, lens in zip(chunk, returned):
+                    self._c._forget_lenses("identifier", lens["identifier"])
+                    self._c._lenses[key] = copy.deepcopy(lens)
+            return [_load(Lens, resolved[key]) for key in keys]
 
     def retrieve(self, *, lens_id: str, options: RequestOptions | None = None) -> Lens:
         """Fetch one of the project's lenses by ID."""

@@ -158,7 +158,7 @@ const messagesProp = optional(Object as PropType<Partial<CalmLensMessages>>);
 export const CalmLensUploader = defineComponent({
   name: "CalmLensUploader",
   props: {
-    project: optional(String),
+    projectId: optional(String),
     uploaderId: optional(String),
     upload: optional(Function as PropType<UploadControllerOptions["upload"]>),
     checkStatus: optional(Function as PropType<UploadControllerOptions["checkStatus"]>),
@@ -201,7 +201,7 @@ export const CalmLensUploader = defineComponent({
           ? { ...defaults?.messages, ...props.messages }
           : undefined;
       return withProvidedOptions(defaults, {
-        project: props.project,
+        projectId: props.projectId,
         uploaderId: props.uploaderId,
         upload: props.upload,
         checkStatus: props.checkStatus,
@@ -258,7 +258,7 @@ export const CalmLensUploader = defineComponent({
         root,
         controller,
         () => uploaderThemeKey({ theme: effectiveTheme.value, font: props.font }),
-        () => controller.value.options.project,
+        () => controller.value.options.projectId,
         () => controller.value.options.uploaderId,
         () => controller.value.options.baseUrl,
         () =>

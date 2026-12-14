@@ -96,12 +96,12 @@ class MockServerChecksTest < Minitest::Test
     mock = CalmLens::MockServerClient.new
     line = { id: 'c1', thread: { key: 'post-1' }, body: 'Hello', created_at: 1_700_000_000_000,
              author: { name: 'Guest', email: 'Guest@Example.com' } }
-    assert_equal 1, mock.projects.import_discussions(posts: [line])['imported']
+    assert_equal 1, mock.discussions.import(posts: [line])['imported']
     authors = mock.authors.list(email: 'guest@example.com').items
     actual = authors.map { |a| [a.author_id.start_with?('athr_'), a.profile&.name] }
     assert_equal [[true, 'Guest']], actual
     error = assert_raises(CalmLens::APIError) do
-      mock.projects.import_discussions(posts: [line.merge(id: 'c2', author: { name: 'Nobody' })])
+      mock.discussions.import(posts: [line.merge(id: 'c2', author: { name: 'Nobody' })])
     end
     assert_equal([['posts.0.author.id', 'validation/invalid-value']],
                  error.details['issues'].map { |issue| issue.values_at('path', 'code') })
@@ -109,30 +109,30 @@ class MockServerChecksTest < Minitest::Test
 
   def test_sites_handle_attachment_settings
     mock = CalmLens::MockServerClient.new
-    resource = mock.project_settings.retrieve
+    resource = mock.projects.retrieve_settings
     assert_nil resource.attachment_uploader_id
     assert_nil resource.avatar_uploader_id
     assert_equal false, resource.settings.discussions.attachments
     assert_equal true,
-                 mock.project_settings.update(settings: { discussions: { attachments: true } }).settings.discussions.attachments
+                 mock.projects.update_settings(settings: { discussions: { attachments: true } }).settings.discussions.attachments
     assert_equal true,
-                 mock.project_settings.update(settings: { discussions: { attachments: true } }).settings.discussions.attachments
+                 mock.projects.update_settings(settings: { discussions: { attachments: true } }).settings.discussions.attachments
 
     bad = assert_raises(CalmLens::APIError) do
-      mock.project_settings.update(settings: { discussions: { attachments: 'yes' } })
+      mock.projects.update_settings(settings: { discussions: { attachments: 'yes' } })
     end
     issues = bad.details['issues'].map { |issue| issue.values_at('path', 'code') }
     assert_equal [['settings.discussions.attachments', 'validation/invalid-type']], issues
 
-    mock.project_settings.update(settings: { discussions: { close_after_days: 7 } })
-    assert_equal 7, mock.project_settings.retrieve.settings.discussions.close_after_days
-    cleared = mock.project_settings.update(settings: { discussions: { close_after_days: nil } })
+    mock.projects.update_settings(settings: { discussions: { close_after_days: 7 } })
+    assert_equal 7, mock.projects.retrieve_settings.settings.discussions.close_after_days
+    cleared = mock.projects.update_settings(settings: { discussions: { close_after_days: nil } })
     assert_nil cleared.settings.discussions.close_after_days
   end
 
   def test_site_theme_palettes_are_validated_and_replaced_whole
     mock = CalmLens::MockServerClient.new
-    theme = mock.project_settings.update(settings: { theme: { dark: { primary: ' #A1B2C3 ', surface: nil } } }).settings.theme
+    theme = mock.projects.update_settings(settings: { theme: { dark: { primary: ' #A1B2C3 ', surface: nil } } }).settings.theme
     assert_equal({ 'primary' => '#A1B2C3', 'surface' => nil }, theme.dark.to_h)
     assert_equal({ 'primary' => nil, 'surface' => nil }, theme.light.to_h)
 
@@ -144,12 +144,12 @@ class MockServerChecksTest < Minitest::Test
       [{ dark: 'black' }, 'settings.theme.dark', 'validation/invalid-type'],
       [{ background: '#ffffff' }, 'settings.theme', 'validation/unknown-field']
     ].each do |value, path, code|
-      bad = assert_raises(CalmLens::APIError) { mock.project_settings.update(settings: { theme: value }) }
+      bad = assert_raises(CalmLens::APIError) { mock.projects.update_settings(settings: { theme: value }) }
       assert_includes bad.details['issues'].map { |issue| issue.values_at('path', 'code') }, [path, code], value.inspect
     end
-    assert_equal '#A1B2C3', mock.project_settings.retrieve.settings.theme.dark.primary
+    assert_equal '#A1B2C3', mock.projects.retrieve_settings.settings.theme.dark.primary
 
-    reset_theme = mock.project_settings.update(
+    reset_theme = mock.projects.update_settings(
       settings: { theme: { dark: { primary: nil, surface: nil }, radius: nil, font_family: nil } }
     ).settings.theme
     assert_equal({ 'primary' => nil, 'surface' => nil }, reset_theme.dark.to_h)
@@ -159,11 +159,11 @@ class MockServerChecksTest < Minitest::Test
 
   def test_discussion_imports_validate_attachments
     mock = CalmLens::MockServerClient.new
-    mock.project_settings.retrieve
+    mock.projects.retrieve_settings
     base = { id: 'c1', thread: { key: 'post-1' }, body: 'Look', created_at: 1_700_000_000_000,
              author: { id: 'u-1', name: 'Ada' } }
     urls = (0...4).map { |n| { url: "https://example.com/#{n}.jpg" } }
-    assert_equal 1, mock.projects.import_discussions(posts: [base.merge(attachments: urls)])['imported']
+    assert_equal 1, mock.discussions.import(posts: [base.merge(attachments: urls)])['imported']
     post = mock.posts.list.items.first
     assert_equal [], post.attachments
     assert_equal [], mock.authors.export(post.author.author_id).posts.first.attachments
@@ -178,7 +178,7 @@ class MockServerChecksTest < Minitest::Test
       [[{ url: 'ftp://example.com/0.jpg' }], 'posts.0.attachments.0.url', 'validation/invalid-format']
     ].each do |attachments, expected_path, expected_code|
       error = assert_raises(CalmLens::APIError) do
-        mock.projects.import_discussions(posts: [base.merge(id: 'c2', attachments: attachments)])
+        mock.discussions.import(posts: [base.merge(id: 'c2', attachments: attachments)])
       end
       issues = error.details['issues'].map { |issue| issue.values_at('path', 'code') }
       assert_equal [[expected_path, expected_code]], issues

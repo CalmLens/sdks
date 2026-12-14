@@ -205,6 +205,7 @@ module CalmLens
     attr_reader folders: Folders
     attr_reader authors: Authors
     attr_reader projects: Projects
+    attr_reader discussions: Discussions
     attr_reader domains: Domains
     attr_reader threads: Threads
     attr_reader posts: Posts
@@ -216,7 +217,6 @@ module CalmLens
     attr_reader cdn: CDN
     attr_reader lenses: Lenses
     attr_reader uploaders: Uploaders
-    attr_reader project_settings: ProjectSettings
     attr_reader metadata_fields: MetadataFields
     attr_reader project_id: String
     attr_reader base_url: String
@@ -231,8 +231,6 @@ module CalmLens
     # A 2xx body whose Content-Type isn't JSON, or that doesn't parse as JSON, is returned as its text.
     def request: (String method, String path, ?query: Hash[String | Symbol, untyped], ?body: Hash[String | Symbol, untyped]?,
                   ?headers: Hash[String, String], ?request_options: request_options) -> (Model | json_value)
-    def ensure_lenses: (lenses: Array[lens_definition], ?request_options: request_options) -> Array[Lens]
-    def ensure_lens: (identifier: String, name: String, type: lens_type, ?active: bool, ?description: String?, ?transform: image_transform_options_input?, ?request_options: request_options) -> Lens
   end
 
   # Your integration's name, version and URL, added to the User-Agent.
@@ -309,7 +307,7 @@ module CalmLens
     def retrieve: (String author_id, ?request_options: request_options) -> Author
     def update: (String author_id, status: author_status, ?status_until: Integer?, ?reason: String?, ?revision: Integer, ?request_options: request_options) -> Author
     def delete: (String author_id, ?request_options: request_options) -> nil
-    def list_signals: (String author_id, ?limit: Integer, ?request_options: request_options) -> AuthorSignalList
+    def list_signals: (String author_id, ?page_size: Integer, ?request_options: request_options) -> AuthorSignalList
     def export: (String author_id, ?request_options: request_options) -> AuthorExport
     def delete_avatar: (String author_id, ?request_options: request_options) -> Author
     def update_profile: (String author_id, reply_emails: bool, ?request_options: request_options) -> Author
@@ -317,7 +315,13 @@ module CalmLens
   end
 
   class Projects < Resource
-    def import_discussions: (posts: Array[discussion_import_line], ?classify: bool, ?update: bool, ?request_options: request_options) -> DiscussionImportResult
+    def retrieve_settings: (?request_options: request_options) -> ProjectSettingsResource
+    def replace_settings: (?revision: Integer, settings: project_settings_input, ?search_indexing_budget_units: number, ?request_options: request_options) -> ProjectSettingsResource
+    def update_settings: (?revision: Integer, settings: project_settings_patch, ?search_indexing_budget_units: number, ?request_options: request_options) -> ProjectSettingsResource
+  end
+
+  class Discussions < Resource
+    def import: (posts: Array[discussion_import_line], ?classify: bool, ?update: bool, ?request_options: request_options) -> DiscussionImportResult
   end
 
   class Domains < Resource
@@ -348,7 +352,7 @@ module CalmLens
     def delete: (String hash_list_id, ?request_options: request_options) -> nil
     def list_entries: (String hash_list_id, ?cursor: String, ?page_size: Integer, ?sort: sort, ?request_options: request_options) -> HashListEntryPage
     def add_entry: (String hash_list_id, ?hash: String, ?quality: number, ?asset_id: String, ?label: String, ?request_options: request_options) -> HashListEntry
-    def remove_entry: (String entry_id, ?request_options: request_options) -> nil
+    def remove_entry: (String hash_list_id, String entry_id, ?request_options: request_options) -> nil
   end
 
   class Policies < Resource
@@ -366,13 +370,11 @@ module CalmLens
   end
 
   class Lenses < Resource
-    # ServerClient#ensure_lenses and #ensure_lens call these.
-    private def ensure_lenses: (lenses: Array[lens_definition], ?request_options: request_options) -> Array[Lens]
-    private def ensure_lens: (identifier: String, name: String, type: lens_type, ?active: bool, ?description: String?, ?transform: image_transform_options_input?, ?request_options: request_options) -> Lens
     def list: (?cursor: String, ?page_size: Integer, ?sort: sort, ?request_options: request_options) -> LensPage
     def create: (identifier: String, name: String, type: lens_type, ?active: bool, ?description: String?, ?transform: image_transform_options_input?, ?request_options: request_options) -> Lens
     def retrieve: (String lens_id, ?request_options: request_options) -> Lens
     def update: (String lens_id, ?name: String, ?description: String?, ?type: lens_type, ?active: bool, ?transform: image_transform_options_input?, ?request_options: request_options) -> Lens
+    def ensure: (lenses: Array[lens_definition], ?request_options: request_options) -> Array[Lens]
     def delete: (String lens_id, ?request_options: request_options) -> nil
   end
 
@@ -383,12 +385,6 @@ module CalmLens
     def update: (String uploader_id, ?revision: Integer, ?name: String, ?access: uploader_access, ?enabled: bool, ?allowed_content_types: Array[String]?, ?max_size_in_bytes: Integer?, ?folder_id: String?, ?policy_id: String?, ?visibility: asset_visibility, ?processing_options: processing_options_input?, ?reveal_decision: bool, ?allow_overwrite: bool, ?daily_upload_limit: Integer?, ?request_options: request_options) -> Uploader
     def ensure: (uploaders: Array[uploader_definition], ?request_options: request_options) -> UploadersEnsured
     def delete: (String uploader_id, ?request_options: request_options) -> nil
-  end
-
-  class ProjectSettings < Resource
-    def retrieve: (?request_options: request_options) -> ProjectSettingsResource
-    def replace: (?revision: Integer, settings: project_settings_input, ?search_indexing_budget_units: number, ?request_options: request_options) -> ProjectSettingsResource
-    def update: (?revision: Integer, settings: project_settings_patch, ?search_indexing_budget_units: number, ?request_options: request_options) -> ProjectSettingsResource
   end
 
   class MetadataFields < Resource

@@ -21,7 +21,7 @@ final class Moderation
     /** Statuses that are decisions. Anything else CalmLens may add later is treated as pending. */
     public const DECIDED = ['allowed', 'limited', 'age-restricted', 'blocked', 'purged'];
 
-    // Lenses are named CDN transformations. ensureLens creates this one, or changes it to this definition.
+    // Lenses are named CDN transformations. lenses->ensure creates this one, or changes it to this definition.
     private const FEED_LENS = [
         'identifier' => 'chirp-feed', 'name' => 'Chirp timeline image', 'description' => null,
         'type' => 'image', 'active' => true,
@@ -48,7 +48,7 @@ final class Moderation
     /** Queues an image and returns at once, before a decision. The SDK streams the file. */
     public function submitImage(string $path, string $type, string $externalId, string $username): array
     {
-        $this->client->ensureLens(self::FEED_LENS);
+        $this->client->lenses->ensure(['lenses' => [self::FEED_LENS]]);
         $file = fopen($path, 'rb');
         try {
             $asset = $this->client->assets->create([

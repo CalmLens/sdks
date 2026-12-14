@@ -71,48 +71,6 @@ module CalmLens
     end
   end
 
-  # The project's settings, including origins, discussions, human check and widget theme, with
-  # defaults filled in. {#update} patches only the settings you send; {#replace} replaces them, and
-  # settings left out return to their defaults. Send the `revision` you read to refuse a change made
-  # since with `project-settings/revision-conflict`. Reach it through {ServerClient#project_settings}.
-  class ProjectSettings < Resource
-    # The prefix of this resource's operations in Internal::OPTION_KEYS.
-    OPERATIONS = 'projectSettings'
-
-    # @return [ProjectSettingsResource] `project_id`, `revision`, uploader IDs and `settings`.
-    def retrieve(**options)
-      call(options, __method__) do |_api, request|
-        build(ProjectSettingsResource, request('GET', project('settings'), request_options: request))
-      end
-    end
-
-    # Replaces the project's settings; unchanged settings keep their revision. The project's policy
-    # and metadata fields have their own methods.
-    # @option options [Integer] :revision the revision you read
-    # @option options [Hash] :settings the complete settings
-    # @option options [Numeric] :search_indexing_budget_units needed when turning on
-    #   `aiMediaSearchEnabled`: the most indexing units you accept for existing media
-    # @return [ProjectSettingsResource] `project_id`, `revision`, uploader IDs and `settings`.
-    def replace(**options)
-      call(options, __method__) do |api, request|
-        build(ProjectSettingsResource, request('PUT', project('settings'), body: api, request_options: request))
-      end
-    end
-
-    # Changes some of the project's settings, as a JSON Merge Patch: the settings sent replace those
-    # stored, `nil` returns a setting to its default, and a list replaces the whole list. The rest are kept.
-    # @option options [Integer] :revision the revision you read
-    # @option options [Hash] :settings the settings to change
-    # @option options [Numeric] :search_indexing_budget_units needed when turning on
-    #   `aiMediaSearchEnabled`: the most indexing units you accept for existing media
-    # @return [ProjectSettingsResource] `project_id`, `revision`, uploader IDs and `settings`.
-    def update(**options)
-      call(options, __method__) do |api, request|
-        build(ProjectSettingsResource, request('PATCH', project('settings'), body: api, request_options: request))
-      end
-    end
-  end
-
   # The project's metadata fields, in display order. They share the project settings' `revision`;
   # {#ensure} creates or replaces fields by ID and keeps the others. Reach it through
   # {ServerClient#metadata_fields}.

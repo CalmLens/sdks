@@ -170,7 +170,7 @@ const mountElement = (
   properties: Partial<CommentsWidgetOptions> = {},
 ) => {
   const element = document.createElement("calmlens-comments");
-  element.setAttribute("project", PROJECT);
+  element.setAttribute("project-id", PROJECT);
   element.setAttribute("thread", THREAD);
   for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
   Object.assign(element, {
@@ -387,7 +387,7 @@ describe("<calmlens-comments>", () => {
 
     const ssoHost = document.body.appendChild(document.createElement("div"));
     const ssoWidget = createCommentsWidget(ssoHost, {
-      project: PROJECT,
+      projectId: PROJECT,
       thread: THREAD,
       fetch: serve({
         "GET /posts": () =>
@@ -1403,7 +1403,7 @@ describe("<calmlens-comments>", () => {
       localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
       const api = serve({
         "GET /posts": () => page([], null, [{}, { avatarUploaderId: UPLOADER }]),
-        "POST /me/avatar/upload-token": () => ({
+        "POST /me/avatar/token": () => ({
           token: mockUploadToken(UPLOADER),
           uploaderId: UPLOADER,
           expiresAt: EXPIRES,
@@ -1432,7 +1432,7 @@ describe("<calmlens-comments>", () => {
       pickPicture(element, new File(["picture"], "me.png", { type: "image/png" }));
 
       await within(element).findByText("msg:avatar-pending");
-      expect(api.find("POST /me/avatar/upload-token")).toHaveLength(1);
+      expect(api.find("POST /me/avatar/token")).toHaveLength(1);
       const uploaded = await clients[0]!.server.assets.list();
       expect(uploaded.items).toHaveLength(1);
       expect(api.find("PUT /me/avatar")[0]?.body).toEqual({ assetId: uploaded.items[0]!.id });
@@ -1450,7 +1450,7 @@ describe("<calmlens-comments>", () => {
       localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
       const api = serve({
         "GET /posts": () => page([], null, [{}, { avatarUploaderId: UPLOADER }]),
-        "POST /me/avatar/upload-token": () => ({
+        "POST /me/avatar/token": () => ({
           token: mockUploadToken(UPLOADER),
           uploaderId: UPLOADER,
           expiresAt: EXPIRES,
@@ -1998,7 +1998,7 @@ describe("fillCommentCounts", () => {
 
 describe("framework components", () => {
   const props = (api: ReturnType<typeof serve>, onCommentPosted = mock()) => ({
-    project: PROJECT,
+    projectId: PROJECT,
     thread: THREAD,
     fetch: api.fetch,
     WebSocket: FakeSocket as unknown as typeof WebSocket,
@@ -2123,7 +2123,7 @@ describe("framework components", () => {
     });
     const root = document.body.appendChild(document.createElement("div"));
     const options: CommentsWidgetOptions = {
-      project: PROJECT,
+      projectId: PROJECT,
       thread: THREAD,
       fetch: api.fetch,
       WebSocket: FakeSocket as unknown as typeof WebSocket,
@@ -2138,7 +2138,7 @@ describe("framework components", () => {
     const article = root.querySelector('[data-cl-comment-id="cmt_1"]')!;
 
     widget.update({
-      project: PROJECT,
+      projectId: PROJECT,
       thread: THREAD,
       fetch: api.fetch,
       WebSocket: FakeSocket as unknown as typeof WebSocket,
@@ -2342,7 +2342,7 @@ describe("framework components", () => {
       flushSync(() => {
         root.render(
           createElement(react.CalmLensComments, {
-            project: PROJECT,
+            projectId: PROJECT,
             thread: THREAD,
             fetch: ssoApi.fetch,
             WebSocket: FakeSocket as unknown as typeof WebSocket,

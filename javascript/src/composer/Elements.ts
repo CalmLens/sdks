@@ -40,7 +40,7 @@ const PROPERTIES = [
   "submitLabel",
   "cancelLabel",
   "attachments",
-  "project",
+  "projectId",
   "uploaderId",
   "token",
   "getToken",
@@ -95,7 +95,7 @@ export class CalmLensComposerElement extends BaseElement {
     "submit-label",
     "cancel-label",
     "no-attachments",
-    "project",
+    "project-id",
     "uploader-id",
     "token",
     "token-url",
@@ -245,11 +245,11 @@ export class CalmLensComposerElement extends BaseElement {
     setBooleanAttr(this, "no-attachments", !value);
   }
 
-  get project(): string | undefined {
-    return this.getAttribute("project") ?? undefined;
+  get projectId(): string | undefined {
+    return this.getAttribute("project-id") ?? undefined;
   }
-  set project(value: string | undefined) {
-    setStringAttr(this, "project", value);
+  set projectId(value: string | undefined) {
+    setStringAttr(this, "project-id", value);
   }
 
   get uploaderId(): string | undefined {
@@ -459,7 +459,7 @@ export class CalmLensComposerElement extends BaseElement {
       submitLabel: attribute("submit-label"),
       cancelLabel: attribute("cancel-label"),
       attachments: !this.hasAttribute("no-attachments"),
-      project: attribute("project"),
+      projectId: attribute("project-id"),
       uploaderId: attribute("uploader-id"),
       token: this.#tokenProp ?? attribute("token"),
       getToken: this.#getToken,
@@ -546,7 +546,8 @@ declare global {
         cancelLabel?: string;
         "no-attachments"?: boolean | string;
         attachments?: boolean;
-        project?: string;
+        "project-id"?: string;
+        projectId?: string;
         "uploader-id"?: string;
         uploaderId?: string;
         token?: string;

@@ -155,7 +155,7 @@ export const readConfigurationState = async (
       config.uploaders ? collect(client.uploaders.list()) : [],
       config.lenses ? collect(client.lenses.list()) : [],
       config.metadataFields ? client.metadataFields.list() : undefined,
-      config.settings ? client.projectSettings.retrieve() : undefined,
+      config.settings ? client.projects.retrieveSettings() : undefined,
     ],
   );
   return {
@@ -436,7 +436,7 @@ export const applyConfiguration = async (
   }
 
   if (changes("settings").length) {
-    await client.projectSettings.update({
+    await client.projects.updateSettings({
       revision,
       settings: config.settings as never,
     });
@@ -445,7 +445,7 @@ export const applyConfiguration = async (
 
   const lenses = changes("lens");
   if (lenses.length) {
-    await client.ensureLenses({
+    await client.lenses.ensure({
       lenses: lenses.map((change) => lensValues(change.name, config.lenses![change.name]!)),
     });
     log(`Saved ${plural(lenses.length, "lens", "lenses")}.`);

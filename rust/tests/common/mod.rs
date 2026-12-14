@@ -102,7 +102,7 @@ pub async fn invoke(
     options: Value,
 ) -> calmlens::Result<Value> {
     match operation.split_once('.').map(|(resource, _)| resource) {
-        Some("projects" | "domains" | "threads" | "posts") => {
+        Some("discussions" | "domains" | "threads" | "posts") => {
             invoke_discussions(client, operation, options).await
         }
         _ => invoke_operation(client, operation, options).await,
@@ -116,9 +116,7 @@ fn invoke_discussions<'a>(
     options: Value,
 ) -> Call<'a> {
     match operation {
-        "projects.importDiscussions" => {
-            call!(client.projects().import_discussions(input(options)?))
-        }
+        "discussions.import" => call!(client.discussions().import(input(options)?)),
         "domains.list" => call!(client.domains().list(input(options)?)),
         "domains.create" => call!(client.domains().create(input(options)?)),
         "domains.retrieve" => call!(client.domains().retrieve(input(options)?)),
@@ -232,9 +230,9 @@ fn invoke_operation<'a>(
         "uploaders.update" => call!(client.uploaders().update(input(options)?)),
         "uploaders.ensure" => call!(client.uploaders().ensure(input(options)?)),
         "uploaders.delete" => call!(client.uploaders().delete(input(options)?)),
-        "projectSettings.retrieve" => call!(client.project_settings().retrieve()),
-        "projectSettings.replace" => call!(client.project_settings().replace(input(options)?)),
-        "projectSettings.update" => call!(client.project_settings().update(input(options)?)),
+        "projects.retrieveSettings" => call!(client.projects().retrieve_settings()),
+        "projects.replaceSettings" => call!(client.projects().replace_settings(input(options)?)),
+        "projects.updateSettings" => call!(client.projects().update_settings(input(options)?)),
         "metadataFields.list" => call!(client.metadata_fields().list()),
         "metadataFields.retrieve" => call!(client.metadata_fields().retrieve(input(options)?)),
         "metadataFields.create" => call!(client.metadata_fields().create(input(options)?)),
@@ -242,7 +240,7 @@ fn invoke_operation<'a>(
         "metadataFields.ensure" => call!(client.metadata_fields().ensure(input(options)?)),
         "metadataFields.delete" => call!(client.metadata_fields().delete(input(options)?)),
         "events.list" => call!(client.events().list(input(options)?)),
-        "ensureLenses" => call!(client.ensure_lenses(input(options)?)),
+        "lenses.ensure" => call!(client.lenses().ensure(input(options)?)),
         "cdn.serve" => boxed(move || async move {
             let response = client.cdn().serve(input(options)?).await?;
             let status = response.status().as_u16();

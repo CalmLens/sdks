@@ -114,7 +114,7 @@ module CalmLens
     # than a person could, or the same content again and again, with what each did. Signals never
     # change an upload's decision.
     # @param author_id [String]
-    # @option options [Integer] :limit 1 to 100, default 50
+    # @option options [Integer] :page_size 1 to 100, default 50
     # @return [AuthorSignalList] enumerable over its `items`
     def list_signals(author_id, **options)
       call(with_ids(options, author_id: author_id), __method__) do |api, request|

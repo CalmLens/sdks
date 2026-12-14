@@ -74,7 +74,7 @@ Treat a status you don't recognise, and a failed request, as not allowed.
 - [Manage the organisation's moderation policies](https://calmlens.com/docs/sdk/python/reference#policies)
   and choose the one each project uses.
 - Keep project configuration in code: `client.uploaders` (`list`, `iter`, `retrieve`, `create`, `update`, `ensure`, `delete`),
-  `client.project_settings` (`retrieve`, `replace`, `update`) and `client.metadata_fields` (`list`, `retrieve`, `create`, `update`, `ensure`, `delete`). `ensure`
+  `client.projects` (`retrieve_settings`, `replace_settings`, `update_settings`) and `client.metadata_fields` (`list`, `retrieve`, `create`, `update`, `ensure`, `delete`). `ensure`
   creates or replaces [uploaders](https://calmlens.com/docs/guides/uploaders) by key and metadata fields by ID.
   Send the `revision` you read to refuse a change made since. Use a thread namespace to keep discussions with the same key separate.
 - Let editors pick from the project's library in the media picker without an API key in the browser.

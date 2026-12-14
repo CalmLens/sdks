@@ -304,7 +304,7 @@ final class MockApi {
       "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update", "folders.delete", "folders.move",
       "authors.list", "authors.retrieve", "authors.listSignals", "authors.update", "authors.delete", "authors.export",
       "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions",
-      "projects.importDiscussions",
+      "discussions.import",
       "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
       "threads.list", "threads.iterate", "threads.retrieve", "threads.update",
       "posts.list", "posts.iterate", "posts.retrieve", "posts.update",
@@ -313,9 +313,9 @@ final class MockApi {
       "policies.list", "policies.iterate", "policies.retrieve", "policies.create", "policies.update", "policies.reset",
       "policies.upgrade", "policies.setAutomaticUpdates", "policies.delete", "policies.retrieveAssigned", "policies.assign",
       "lenses.list", "lenses.iterate", "lenses.create", "lenses.retrieve", "lenses.update", "lenses.delete",
-      "ensureLens", "ensureLenses",
+      "lenses.ensure",
       "uploaders.list", "uploaders.iterate", "uploaders.retrieve", "uploaders.create", "uploaders.update", "uploaders.ensure", "uploaders.delete",
-      "projectSettings.retrieve", "projectSettings.replace", "projectSettings.update",
+      "projects.retrieveSettings", "projects.replaceSettings", "projects.updateSettings",
       "metadataFields.list", "metadataFields.retrieve", "metadataFields.create", "metadataFields.update", "metadataFields.ensure", "metadataFields.delete");
 
   /** A request URL's path after the API or CDN base URL, with its segments decoded. */
@@ -386,22 +386,22 @@ final class MockApi {
         return Set.of("assets.retrieveByExternalId");
       return switch (route) {
         case "GET events" -> Set.of("events.list", "events.pages");
-        case "PUT lenses" -> Set.of("ensureLens", "ensureLenses");
+        case "PUT lenses" -> Set.of("lenses.ensure");
         case "GET lenses" -> Set.of("lenses.list", "lenses.iterate");
         case "POST lenses" -> Set.of("lenses.create");
         case "GET uploaders" -> Set.of("uploaders.list", "uploaders.iterate");
         case "POST uploaders" -> Set.of("uploaders.create");
         case "PUT uploaders" -> Set.of("uploaders.ensure");
-        case "GET settings" -> Set.of("projectSettings.retrieve");
-        case "PUT settings" -> Set.of("projectSettings.replace");
-        case "PATCH settings" -> Set.of("projectSettings.update");
+        case "GET settings" -> Set.of("projects.retrieveSettings");
+        case "PUT settings" -> Set.of("projects.replaceSettings");
+        case "PATCH settings" -> Set.of("projects.updateSettings");
         case "GET metadata-fields" -> Set.of("metadataFields.list");
         case "POST metadata-fields" -> Set.of("metadataFields.create");
         case "PUT metadata-fields" -> Set.of("metadataFields.ensure");
         case "GET folders" -> Set.of("folders.list", "folders.iterate");
         case "POST folders" -> Set.of("folders.create");
         case "GET authors" -> Set.of("authors.list");
-        case "POST discussion-imports" -> Set.of("projects.importDiscussions");
+        case "POST discussion-imports" -> Set.of("discussions.import");
         case "GET threads" -> Set.of("threads.list", "threads.iterate");
         case "GET posts" -> Set.of("posts.list", "posts.iterate");
         case "GET domains" -> Set.of("domains.list", "domains.iterate");
@@ -446,10 +446,10 @@ final class MockApi {
       case "assets POST classify-features" -> Set.of("assets.classifyFeatures");
       case "assets POST retry" -> Set.of("assets.retry");
       case "assets POST complete" -> Set.of("assets.completeBundle");
-      case "assets POST decision" -> Set.of("assets.decide");
+      case "assets POST decisions" -> Set.of("assets.decide");
       case "assets POST review-requests" -> Set.of("assets.requestReview");
       case "assets POST move" -> Set.of("assets.move");
-      case "assets POST part" -> Set.of("assets.uploadPart");
+      case "assets POST parts" -> Set.of("assets.uploadPart");
       case "folders GET " -> Set.of("folders.retrieve");
       case "folders PATCH " -> Set.of("folders.update");
       case "folders DELETE " -> Set.of("folders.delete");
@@ -465,7 +465,7 @@ final class MockApi {
       case "uploaders PATCH " -> Set.of("uploaders.update");
       case "uploaders DELETE " -> Set.of("uploaders.delete");
       case "hash-lists POST entries" -> Set.of("hashLists.addEntry");
-      case "hash-list-entries DELETE " -> Set.of("hashLists.removeEntry");
+      case "hash-lists DELETE entries" -> parts.size() == 4 ? Set.of("hashLists.removeEntry") : Set.of();
       case "domains GET " -> Set.of("domains.retrieve");
       case "domains PATCH " -> Set.of("domains.update");
       case "domains DELETE " -> Set.of("domains.delete");
@@ -905,7 +905,7 @@ final class MockApi {
       }
       if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("signals") && method.equals("GET")) {
         // The mock records no bot or spam signals: a known author has none.
-        coercedWhole(q.get("limit"), "limit", 1, 100);
+        coercedWhole(q.get("pageSize"), "pageSize", 1, 100);
         author(parts.get(3));
         JsonObject signals = new JsonObject();
         signals.add("items", new JsonArray());
@@ -943,6 +943,14 @@ final class MockApi {
     } else if (parts.get(0).equals("policies") && parts.size() == 1) {
       if (method.equals("GET")) return listPolicies(q);
       if (method.equals("POST")) return createPolicy(body, now);
+    } else if (parts.size() == 4 && parts.get(0).equals("hash-lists") && parts.get(2).equals("entries") && method.equals("DELETE")) {
+      hashList(parts.get(1));
+      JsonObject entry = storage.hashListEntries.get(parts.get(3));
+      if (entry == null || !projectId.equals(str(entry, "projectId")) || !parts.get(1).equals(str(entry, "hashListId"))) {
+        throw new Failure(ErrorCodes.HASH_LIST_ENTRY_NOT_FOUND, "Hash list entry not found");
+      }
+      storage.hashListEntries.remove(parts.get(3));
+      return null;
     } else if (parts.size() == 2 || parts.size() == 3) {
       String suffix = parts.size() == 3 ? parts.get(2) : "";
       if (parts.get(0).equals("assets")) return assetRoute(method, parts.get(1), suffix, q, body, raw, now);
@@ -959,12 +967,6 @@ final class MockApi {
           case "DELETE" -> deleteUploader(parts.get(1));
           default -> throw unsupported(method, "/" + String.join("/", parts));
         };
-      }
-      if (parts.get(0).equals("hash-list-entries") && parts.size() == 2 && method.equals("DELETE")) {
-        JsonObject entry = storage.hashListEntries.get(parts.get(1));
-        if (entry == null || !projectId.equals(str(entry, "projectId"))) throw new Failure(ErrorCodes.HASH_LIST_ENTRY_NOT_FOUND, "Hash list entry not found");
-        storage.hashListEntries.remove(parts.get(1));
-        return null;
       }
     }
     throw unsupported(method, "/" + String.join("/", parts));
@@ -2922,7 +2924,7 @@ final class MockApi {
   private static final int MAX_REPORTER_ID_LENGTH = 256;
 
   /**
-   * POST /assets/:id/decision, like the API: the body is validated, an asset still uploading or
+   * POST /assets/:id/decisions, like the API: the body is validated, an asset still uploading or
    * processing is refused, a pending asset can only be blocked or purged, and purged content can
    * only be blocked. The same status settles a review the asset is waiting for, leaving the
    * decision as it is, and is refused when none is waiting. Otherwise the status changes, any
@@ -3352,7 +3354,7 @@ final class MockApi {
         lifecycle("asset.retried", asset, API_KEY_ACTOR, null);
         moderateStored(asset, MockCalmLensServerClient.Trigger.RETRY, null);
         return asset;
-      case "POST decision": {
+      case "POST decisions": {
         JsonObject decided = decide(asset, body, now);
         settleVersion(decided);
         return decided;
@@ -3376,7 +3378,7 @@ final class MockApi {
         moveWithChildren(asset, folderId, now);
         return asset;
       }
-      case "POST part": uploadPart(asset, q, raw, now); return asset;
+      case "POST parts": uploadPart(asset, q, raw, now); return asset;
       case "PATCH ":
         // Like the API: only the given fields change, null clears one, and an externalId stays unique.
         if (body.get("externalId") instanceof JsonPrimitive externalId) {

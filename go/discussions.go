@@ -639,14 +639,14 @@ func (o UpdatePostOptions) MarshalJSON() ([]byte, error) {
 
 // ---- Services -------------------------------------------------------------------------------
 
-// ProjectsService manages discussion imports.
-type ProjectsService struct{ c *ServerClient }
+// DiscussionsService imports posts from another discussion system.
+type DiscussionsService struct{ c *ServerClient }
 
-// ImportDiscussions imports up to 1,000 posts from another discussion system, parents before their
+// Import imports up to 1,000 posts from another discussion system, parents before their
 // replies. Posts imported before are skipped, so a failed import can be sent again, or
 // corrected with Update.
-func (s *ProjectsService) ImportDiscussions(ctx context.Context, options ImportDiscussionsOptions) (*DiscussionImportResult, error) {
-	ctx, paramsErr := withCall(ctx, "projects.importDiscussions", options.Params)
+func (s *DiscussionsService) Import(ctx context.Context, options ImportDiscussionsOptions) (*DiscussionImportResult, error) {
+	ctx, paramsErr := withCall(ctx, "discussions.import", options.Params)
 	if paramsErr != nil {
 		return nil, paramsErr
 	}

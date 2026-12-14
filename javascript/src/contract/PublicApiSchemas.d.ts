@@ -4,8 +4,8 @@ import { t as Folder } from "./Folder-D1CVstEY.js";
 import { t as Author } from "./Author-D33uNJ24.js";
 import { t as CursorPage } from "./Page-CZEyV_4-.js";
 import { f as DiscussionThread, l as DiscussionPost } from "./Discussions-DGBqwAhB.js";
-import { s as EventType } from "./EventCatalog-DHbiz4eo.js";
-import { r as TypedEvent } from "./Event-BCSKXJ2F.js";
+import { s as EventType } from "./EventCatalog-CnKIK8pf.js";
+import { r as TypedEvent } from "./Event-Su6dNfIL.js";
 import * as zod from "zod";
 declare const GET_FOLDERS_QUERY_SCHEMA: zod.ZodObject<{
   parentId: zod.ZodOptional<zod.ZodString>;
@@ -4898,10 +4898,6 @@ declare const GET_AUTHOR_SIGNALS_RESPONSE_SCHEMA: zod.ZodObject<{
   }, zod.core.$strip>>;
 }, zod.core.$strip>;
 type GetAuthorSignalsResponse = zod.infer<typeof GET_AUTHOR_SIGNALS_RESPONSE_SCHEMA>;
-declare const GET_AUTHOR_SIGNALS_QUERY_SCHEMA: zod.ZodObject<{
-  limit: zod.ZodDefault<zod.ZodCoercedNumber<unknown>>;
-}, zod.core.$strip>;
-type GetAuthorSignalsQuery = zod.input<typeof GET_AUTHOR_SIGNALS_QUERY_SCHEMA>;
 declare const PATCH_AUTHOR_PROFILE_BODY_SCHEMA: zod.ZodObject<{
   replyEmails: zod.ZodBoolean;
 }, zod.core.$strict>;
@@ -4963,4 +4959,4 @@ declare const GET_UPLOADERS_QUERY_SCHEMA: zod.ZodObject<{
 }, zod.core.$strict>;
 type GetUploadersQuery = zod.input<typeof GET_UPLOADERS_QUERY_SCHEMA>;
 type GetUploadersResponse = CursorPage<zod.infer<typeof PUBLIC_UPLOADER_SCHEMA>>;
-export type { AssetReviewRequest, AssetTimelineSegment, GetAssetChildrenQuery, GetAssetTimelineQuery, GetAssetsPageQuery, GetAuthorSignalsQuery, GetAuthorSignalsResponse, GetAuthorsQuery, GetAuthorsResponse, GetEventsQuery, GetEventsResponse, GetFoldersQuery, GetFoldersResponse, GetHashListEntriesQuery, GetHashListEntriesResponse, GetHashListsQuery, GetHashListsResponse, GetLensesQuery, GetPostsResponse, GetThreadsResponse, GetUploadersQuery, GetUploadersResponse, ListAssetVersionsQuery, PatchAssetBody, PatchAuthorProfileBody, PatchFolderBody, PatchHashListBody, PatchLensBody, PostAssetBatchOperationResponse, PostAssetDecisionBody, PostAssetReviewRequestBody, PostFolderBody, PostHashListBody, PostHashListEntryBody };
+export type { AssetReviewRequest, AssetTimelineSegment, GetAssetChildrenQuery, GetAssetTimelineQuery, GetAssetsPageQuery, GetAuthorSignalsResponse, GetAuthorsQuery, GetAuthorsResponse, GetEventsQuery, GetEventsResponse, GetFoldersQuery, GetFoldersResponse, GetHashListEntriesQuery, GetHashListEntriesResponse, GetHashListsQuery, GetHashListsResponse, GetLensesQuery, GetPostsResponse, GetThreadsResponse, GetUploadersQuery, GetUploadersResponse, ListAssetVersionsQuery, PatchAssetBody, PatchAuthorProfileBody, PatchFolderBody, PatchHashListBody, PatchLensBody, PostAssetBatchOperationResponse, PostAssetDecisionBody, PostAssetReviewRequestBody, PostFolderBody, PostHashListBody, PostHashListEntryBody };

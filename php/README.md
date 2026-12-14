@@ -87,9 +87,9 @@ An asset is settled once `classification.status` is `completed` or `failed`; whi
   [hash list details](https://calmlens.com/docs/sdk/php/reference#hash-lists).
 - [Manage moderation policies](https://calmlens.com/docs/sdk/php/reference#policies) and choose the one the project uses.
 - [Manage configuration in code](https://calmlens.com/docs/guides/configuration-as-code), each change guarded by a revision:
-  `uploaders->list`, `each`, `ensure` and `delete`, `projectSettings->get` and `update`,
+  `uploaders->list`, `each`, `ensure` and `delete`, `projects->retrieveSettings`, `replaceSettings` and `updateSettings`,
   and `metadataFields->list`, `ensure` and `delete`.
-- Configure web origins and native apps in [platform settings](https://calmlens.com/docs/guides/platform-settings) with `$client->projects->updatePlatformSettings`. Use a thread namespace to keep discussions with the same key separate.
+- Import discussions with `$client->discussions->import`. Use a thread namespace to keep discussions with the same key separate.
 - Let editors pick from the project's library in the media picker without an API key in the browser.
   `$client->clientTokens->sign(['read' => ['folderId' => ..., 'accept' => 'image/*']])`
   signs a short-lived, read-only `clct_…` token locally with no network request.

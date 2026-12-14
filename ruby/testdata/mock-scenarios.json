@@ -22,7 +22,7 @@
           }
         },
         {
-          "operation": "projectSettings.update",
+          "operation": "projects.updateSettings",
           "args": {
             "settings": {
               "retainContent": false
@@ -136,7 +136,7 @@
       "mock": {},
       "steps": [
         {
-          "operation": "projectSettings.update",
+          "operation": "projects.updateSettings",
           "args": {
             "settings": {
               "retainContent": false
@@ -2417,7 +2417,7 @@
       },
       "steps": [
         {
-          "operation": "projectSettings.update",
+          "operation": "projects.updateSettings",
           "args": {
             "settings": {
               "retainContent": false
@@ -2897,7 +2897,7 @@
           }
         },
         {
-          "operation": "projectSettings.update",
+          "operation": "projects.updateSettings",
           "args": {
             "settings": {
               "blockUnmoderatedAssets": false
@@ -2940,7 +2940,7 @@
           }
         },
         {
-          "operation": "projectSettings.update",
+          "operation": "projects.updateSettings",
           "args": {
             "settings": {
               "blockUnmoderatedAssets": true
@@ -4098,7 +4098,7 @@
           }
         },
         {
-          "operation": "projectSettings.update",
+          "operation": "projects.updateSettings",
           "args": {
             "settings": {
               "retainContent": false
@@ -4341,6 +4341,9 @@
         {
           "operation": "hashLists.removeEntry",
           "args": {
+            "hashListId": {
+              "$ref": "list.id"
+            },
             "entryId": {
               "$ref": "entry.id"
             }
@@ -4463,7 +4466,7 @@
           "operation": "authors.listSignals",
           "args": {
             "authorId": "user/42 é",
-            "limit": 10
+            "pageSize": 10
           },
           "expect": {
             "httpStatus": 200,
@@ -4955,7 +4958,7 @@
       "mock": {},
       "steps": [
         {
-          "operation": "projectSettings.update",
+          "operation": "projects.updateSettings",
           "args": {
             "settings": {
               "origins": [
@@ -4988,7 +4991,7 @@
           }
         },
         {
-          "operation": "projectSettings.update",
+          "operation": "projects.updateSettings",
           "args": {
             "revision": 2,
             "settings": {
@@ -5031,7 +5034,7 @@
           }
         },
         {
-          "operation": "projectSettings.update",
+          "operation": "projects.updateSettings",
           "args": {
             "settings": {
               "nativeApps": true
@@ -5047,7 +5050,7 @@
           }
         },
         {
-          "operation": "projectSettings.retrieve",
+          "operation": "projects.retrieveSettings",
           "args": {},
           "expect": {
             "httpStatus": 200,
@@ -5412,7 +5415,7 @@
       "mock": {},
       "steps": [
         {
-          "operation": "projects.importDiscussions",
+          "operation": "discussions.import",
           "args": {
             "posts": [
               {
@@ -5487,7 +5490,7 @@
       "mock": {},
       "steps": [
         {
-          "operation": "projects.importDiscussions",
+          "operation": "discussions.import",
           "args": {
             "posts": [
               {
@@ -5561,7 +5564,7 @@
           }
         },
         {
-          "operation": "projects.importDiscussions",
+          "operation": "discussions.import",
           "args": {
             "posts": [
               {
@@ -6023,7 +6026,7 @@
       "mock": {},
       "steps": [
         {
-          "operation": "projectSettings.update",
+          "operation": "projects.updateSettings",
           "args": {
             "settings": {
               "origins": [
@@ -6043,7 +6046,7 @@
           }
         },
         {
-          "operation": "projectSettings.update",
+          "operation": "projects.updateSettings",
           "args": {
             "settings": {
               "origins": [
@@ -6077,7 +6080,7 @@
       "mock": {},
       "steps": [
         {
-          "operation": "projectSettings.update",
+          "operation": "projects.updateSettings",
           "args": {
             "settings": {
               "origins": [
@@ -6104,7 +6107,7 @@
           }
         },
         {
-          "operation": "projectSettings.update",
+          "operation": "projects.updateSettings",
           "args": {
             "settings": {
               "origins": [],
@@ -6155,7 +6158,7 @@
           }
         },
         {
-          "operation": "projects.importDiscussions",
+          "operation": "discussions.import",
           "args": {
             "posts": []
           },
@@ -6178,7 +6181,7 @@
           }
         },
         {
-          "operation": "projects.importDiscussions",
+          "operation": "discussions.import",
           "args": {
             "posts": [
               {
@@ -6214,7 +6217,7 @@
           }
         },
         {
-          "operation": "projects.importDiscussions",
+          "operation": "discussions.import",
           "args": {
             "posts": [
               {
@@ -6249,7 +6252,7 @@
           }
         },
         {
-          "operation": "projects.importDiscussions",
+          "operation": "discussions.import",
           "args": {
             "posts": [
               {
@@ -6283,7 +6286,7 @@
       "mock": {},
       "steps": [
         {
-          "operation": "projects.importDiscussions",
+          "operation": "discussions.import",
           "args": {
             "posts": [
               {
@@ -6336,7 +6339,7 @@
           }
         },
         {
-          "operation": "projects.importDiscussions",
+          "operation": "discussions.import",
           "args": {
             "update": true,
             "posts": [
@@ -6434,7 +6437,7 @@
           }
         },
         {
-          "operation": "projects.importDiscussions",
+          "operation": "discussions.import",
           "args": {
             "update": true,
             "posts": [
@@ -6463,7 +6466,7 @@
           }
         },
         {
-          "operation": "projects.importDiscussions",
+          "operation": "discussions.import",
           "args": {
             "posts": [
               {
@@ -6491,7 +6494,7 @@
           }
         },
         {
-          "operation": "projects.importDiscussions",
+          "operation": "discussions.import",
           "args": {
             "posts": [
               {
@@ -6772,7 +6775,7 @@
           }
         },
         {
-          "operation": "projectSettings.retrieve",
+          "operation": "projects.retrieveSettings",
           "save": "settings",
           "expect": {
             "httpStatus": 200,
@@ -6784,7 +6787,7 @@
           }
         },
         {
-          "operation": "projectSettings.replace",
+          "operation": "projects.replaceSettings",
           "args": {
             "revision": 1,
             "settings": {
@@ -6801,7 +6804,7 @@
           }
         },
         {
-          "operation": "projectSettings.replace",
+          "operation": "projects.replaceSettings",
           "args": {
             "revision": 1,
             "settings": {}
@@ -6953,7 +6956,7 @@
           }
         },
         {
-          "operation": "projectSettings.retrieve",
+          "operation": "projects.retrieveSettings",
           "expect": {
             "httpStatus": 200,
             "result": {
@@ -10178,7 +10181,7 @@
       },
       "steps": [
         {
-          "operation": "projectSettings.update",
+          "operation": "projects.updateSettings",
           "args": {
             "settings": {
               "retainContent": false
@@ -11299,7 +11302,7 @@
           }
         },
         {
-          "operation": "projectSettings.update",
+          "operation": "projects.updateSettings",
           "args": {
             "settings": {
               "trashRetentionDays": 0
@@ -14615,11 +14618,11 @@
       ]
     },
     {
-      "name": "ensureLenses saves new lenses, returns unchanged ones and changes them in place",
+      "name": "lenses.ensure saves new lenses, returns unchanged ones and changes them in place",
       "mock": {},
       "steps": [
         {
-          "operation": "ensureLenses",
+          "operation": "lenses.ensure",
           "args": {
             "lenses": [
               {
@@ -14654,43 +14657,51 @@
           }
         },
         {
-          "operation": "ensureLens",
+          "operation": "lenses.ensure",
           "args": {
-            "identifier": "thumb",
-            "name": "Thumbnail",
-            "type": "image",
-            "active": true,
-            "description": null,
-            "transform": null
+            "lenses": [
+              {
+                "identifier": "thumb",
+                "name": "Thumbnail",
+                "type": "image",
+                "active": true,
+                "description": null,
+                "transform": null
+              }
+            ]
           },
           "expect": {
             "result": {
-              "id": {
+              "0.id": {
                 "$ref": "first.0.id"
               },
-              "updatedAt": {
+              "0.updatedAt": {
                 "$ref": "first.0.updatedAt"
               }
             }
           }
         },
         {
-          "operation": "ensureLens",
+          "operation": "lenses.ensure",
           "args": {
-            "identifier": "thumb",
-            "name": "Small thumbnail",
-            "type": "image",
-            "active": true,
-            "description": null,
-            "transform": null
+            "lenses": [
+              {
+                "identifier": "thumb",
+                "name": "Small thumbnail",
+                "type": "image",
+                "active": true,
+                "description": null,
+                "transform": null
+              }
+            ]
           },
           "expect": {
             "httpStatus": 200,
             "result": {
-              "id": {
+              "0.id": {
                 "$ref": "first.0.id"
               },
-              "name": "Small thumbnail"
+              "0.name": "Small thumbnail"
             }
           }
         },
@@ -15805,7 +15816,7 @@
       "mock": {},
       "steps": [
         {
-          "operation": "projectSettings.update",
+          "operation": "projects.updateSettings",
           "args": {
             "settings": {
               "retainContent": false
@@ -19711,7 +19722,7 @@
       },
       "steps": [
         {
-          "operation": "projectSettings.update",
+          "operation": "projects.updateSettings",
           "args": {
             "settings": {
               "retainContent": false
@@ -21076,7 +21087,7 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "ensureLenses"
+            "operation": "lenses.ensure"
           }
         },
         {
@@ -21230,7 +21241,7 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "projects.importDiscussions"
+            "operation": "discussions.import"
           }
         },
         {
@@ -21440,21 +21451,21 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "projectSettings.retrieve"
+            "operation": "projects.retrieveSettings"
           }
         },
         {
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "projectSettings.replace"
+            "operation": "projects.replaceSettings"
           }
         },
         {
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "projectSettings.update"
+            "operation": "projects.updateSettings"
           }
         },
         {
@@ -21601,7 +21612,7 @@
       "mock": {},
       "steps": [
         {
-          "operation": "ensureLenses",
+          "operation": "lenses.ensure",
           "args": {
             "lenses": [
               {
@@ -21620,7 +21631,7 @@
           }
         },
         {
-          "operation": "ensureLenses",
+          "operation": "lenses.ensure",
           "args": {
             "lenses": [
               {
@@ -21640,7 +21651,7 @@
           }
         },
         {
-          "operation": "ensureLenses",
+          "operation": "lenses.ensure",
           "args": {
             "lenses": [
               {

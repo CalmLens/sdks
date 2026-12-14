@@ -24,7 +24,7 @@ export function PickerPage() {
       {open ? (
         <div className="picker">
           <CalmLensMediaPicker
-            project={config.projectId}
+            projectId={config.projectId}
             tokenUrl="/api/picker-token"
             accept="image/*"
             multiple

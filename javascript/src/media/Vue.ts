@@ -184,7 +184,7 @@ export const CalmLensVideo = defineComponent({
 export const CalmLensMediaPicker = defineComponent({
   name: "CalmLensMediaPicker",
   props: {
-    project: { type: String, required: true as const },
+    projectId: { type: String, required: true as const },
     initialPage: optional(Object as PropType<PickerPage>),
     token: optional(String),
     getToken: optional(Function as PropType<PickerTokenSource>),

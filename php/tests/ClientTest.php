@@ -86,7 +86,7 @@ final class ClientTest extends TestCase
             'assets.listTimeline' => fn () => $client->assets->listTimeline(['assetId' => 'a', 'sort' => 'createdAt']),
             'cdn.getAssetUrl' => fn () => $client->cdn->getAssetUrl(['assetId' => 'a', 'lenz' => 'thumbnail']),
             'clientTokens.sign' => fn () => $client->clientTokens->sign(['upload' => ['uploaderId' => 'upl_1'], 'external' => 'x']),
-            'ensureLenses' => fn () => $client->ensureLenses(['lens' => [['identifier' => 'thumbnail']]]),
+            'lenses.ensure' => fn () => $client->lenses->ensure(['lens' => [['identifier' => 'thumbnail']]]),
         ];
         foreach ($calls as $operation => $call) {
             $error = $this->error('sdk/invalid-argument', $call);
@@ -227,12 +227,12 @@ final class ClientTest extends TestCase
             return Create::promiseFor(new Response(200, [], json_encode($body)));
         }]));
         $lenses = array_map(fn ($i) => ['identifier' => 'lens-' . $i, 'name' => 'Lens', 'type' => 'image'], range(1, 101));
-        self::assertSame($lenses, array_map(fn ($lens) => $lens->toArray(), $client->ensureLenses(['lenses' => $lenses])));
+        self::assertSame($lenses, array_map(fn ($lens) => $lens->toArray(), $client->lenses->ensure(['lenses' => $lenses])));
         self::assertSame([100, 1], array_map('count', $calls));
-        self::assertSame($lenses, array_map(fn ($lens) => $lens->toArray(), $client->ensureLenses(['lenses' => $lenses])));
+        self::assertSame($lenses, array_map(fn ($lens) => $lens->toArray(), $client->lenses->ensure(['lenses' => $lenses])));
         self::assertCount(2, $calls);
-        $client->ensureLens(['identifier' => 'lens-1', 'name' => 'Renamed', 'type' => 'image']);
-        $client->ensureLens($lenses[0]);
+        $client->lenses->ensure(['lenses' => [['identifier' => 'lens-1', 'name' => 'Renamed', 'type' => 'image']]]);
+        $client->lenses->ensure(['lenses' => [$lenses[0]]]);
         self::assertCount(4, $calls);
         self::assertSame('Renamed', $calls[2][0]['name']);
         self::assertSame('Lens', $calls[3][0]['name']);
@@ -247,16 +247,16 @@ final class ClientTest extends TestCase
             return Create::promiseFor(new Response(200, [], (string) $request->getBody()));
         };
         $lenses = array_map(fn ($i) => ['identifier' => 'lens-' . $i, 'name' => 'Lens', 'type' => 'image'], range(1, 101));
-        (new ServerClient('key', 'p', httpClient: new Client(['handler' => $handler])))->ensureLenses(['lenses' => $lenses], ['idempotencyKey' => 'lenses-1']);
+        (new ServerClient('key', 'p', httpClient: new Client(['handler' => $handler])))->lenses->ensure(['lenses' => $lenses], ['idempotencyKey' => 'lenses-1']);
         self::assertSame(['lenses-1:chunk-1', 'lenses-1:chunk-2'], $keys);
         // One request keeps the key as given.
         $keys = [];
-        (new ServerClient('key', 'p', httpClient: new Client(['handler' => $handler])))->ensureLenses(['lenses' => [$lenses[0]]], ['idempotencyKey' => 'lenses-2']);
+        (new ServerClient('key', 'p', httpClient: new Client(['handler' => $handler])))->lenses->ensure(['lenses' => [$lenses[0]]], ['idempotencyKey' => 'lenses-2']);
         self::assertSame(['lenses-2'], $keys);
         // A key too long to take the suffix is refused before anything is sent.
         $keys = [];
         try {
-            (new ServerClient('key', 'p', httpClient: new Client(['handler' => $handler])))->ensureLenses(['lenses' => $lenses], ['idempotencyKey' => str_repeat('k', 241)]);
+            (new ServerClient('key', 'p', httpClient: new Client(['handler' => $handler])))->lenses->ensure(['lenses' => $lenses], ['idempotencyKey' => str_repeat('k', 241)]);
             self::fail('Expected sdk/invalid-argument');
         } catch (CalmLensException $error) {
             self::assertSame('sdk/invalid-argument', $error->errorCode);
@@ -273,14 +273,14 @@ final class ClientTest extends TestCase
             $sends++;
             return Create::promiseFor(new Response(200, [], json_encode(['lenses' => [['id' => 'lens-1', 'active' => true] + $definition]])));
         }]));
-        $client->ensureLens($definition);
-        $client->ensureLens($definition + ['active' => true]);
+        $client->lenses->ensure(['lenses' => [$definition]]);
+        $client->lenses->ensure(['lenses' => [$definition + ['active' => true]]]);
         self::assertSame(1, $sends);
-        $client->ensureLens($definition + ['active' => false]);
+        $client->lenses->ensure(['lenses' => [$definition + ['active' => false]]]);
         self::assertSame(2, $sends);
     }
 
-    /** A lens changed through `lenses` no longer has the definition `ensureLens` cached, so it is sent again. */
+    /** A lens changed through `lenses` no longer has the definition `lenses->ensure` cached, so it is sent again. */
     public function testLensChangesDropTheEnsureCache(): void
     {
         $definition = ['identifier' => 'thumb', 'name' => 'Thumb', 'type' => 'image', 'active' => true];
@@ -295,17 +295,17 @@ final class ClientTest extends TestCase
             };
             return Create::promiseFor(new Response(200, [], json_encode($body)));
         }]));
-        $client->ensureLens($definition);
-        $client->ensureLens($definition);
+        $client->lenses->ensure(['lenses' => [$definition]]);
+        $client->lenses->ensure(['lenses' => [$definition]]);
         self::assertSame(['PUT'], $methods);
         $client->lenses->update(['lensId' => 'lens-1', 'name' => 'Renamed']);
-        $client->ensureLens($definition);
+        $client->lenses->ensure(['lenses' => [$definition]]);
         self::assertSame(['PUT', 'PATCH', 'PUT'], $methods);
         $client->lenses->delete(['lensId' => 'lens-1']);
-        $client->ensureLens($definition);
+        $client->lenses->ensure(['lenses' => [$definition]]);
         self::assertSame(['PUT', 'PATCH', 'PUT', 'DELETE', 'PUT'], $methods);
         $client->lenses->create($definition);
-        $client->ensureLens($definition);
+        $client->lenses->ensure(['lenses' => [$definition]]);
         self::assertSame(['PUT', 'PATCH', 'PUT', 'DELETE', 'PUT', 'POST', 'PUT'], $methods);
     }
 

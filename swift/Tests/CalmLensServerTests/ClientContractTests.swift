@@ -56,7 +56,7 @@ import Testing
     switch operation {
     case "assets.delete": expected = entry["response"]
     case _ where operation.hasSuffix(".delete") || operation.hasSuffix(".removeEntry") || operation.hasSuffix(".endSessions"): expected = nil
-    case "ensureLenses": expected = entry["response"]?["lenses"]
+    case "lenses.ensure": expected = entry["response"]?["lenses"]
     default: expected = entry.object?["result"] ?? entry["response"]
     }
     #expect(result.json == expected, "\(operation) result: \(jsonDiff(expected, result.json) ?? "")")

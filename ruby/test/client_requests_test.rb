@@ -82,7 +82,7 @@ class ClientRequestsTest < Minitest::Test
     client.policies.update('pol_1', revision: 3, settings: { category_settings: { spam: { action: 'hide' } } })
     assert_equal ['PATCH', { 'revision' => 3, 'settings' => { 'categorySettings' => { 'spam' => { 'action' => 'hide' } } } }],
                  [sent[0].method, JSON.parse(drain(sent[0]))]
-    client.project_settings.update(settings: { human_review: { allowed_sample_percent: nil } }, revision: 1)
+    client.projects.update_settings(settings: { human_review: { allowed_sample_percent: nil } }, revision: 1)
     patch = { 'settings' => { 'humanReview' => { 'allowedSamplePercent' => nil } }, 'revision' => 1 }
     assert_equal ['PATCH', '/v1/projects/project/settings', patch],
                  [sent[1].method, URI(sent[1].url).path, JSON.parse(drain(sent[1]))]
@@ -97,8 +97,8 @@ class ClientRequestsTest < Minitest::Test
     assert_equal ['GET', '/v1/assets/a1/timeline', 'cursor=cur_t&pageSize=5'],
                  [sent[0].method, URI(sent[0].url).path, URI(sent[0].url).query]
 
-    client.authors.list_signals('u1', limit: 25)
-    assert_equal ['GET', '/v1/projects/project/authors/u1/signals', 'limit=25'],
+    client.authors.list_signals('u1', page_size: 25)
+    assert_equal ['GET', '/v1/projects/project/authors/u1/signals', 'pageSize=25'],
                  [sent[1].method, URI(sent[1].url).path, URI(sent[1].url).query]
 
     client.assets.search(query: 'cat', cursor: 'cur_1', folder_id: 'fld_1', accept: 'image/*')

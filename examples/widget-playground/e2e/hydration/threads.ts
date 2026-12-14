@@ -84,10 +84,11 @@ export function threadProps(id: Thread) {
   );
   const initialPage = threads[id];
   // Each example owns its session so signing in cannot alter a neighbouring thread.
-  const project = PROJECT.slice(0, -2) + String(Object.keys(threads).indexOf(id)).padStart(2, "0");
+  const projectId =
+    PROJECT.slice(0, -2) + String(Object.keys(threads).indexOf(id)).padStart(2, "0");
   return {
     baseUrl: "https://upload.invalid/v1",
-    project,
+    projectId,
     thread: id,
     live: false,
     ...(signed ? { token: "test" } : {}),

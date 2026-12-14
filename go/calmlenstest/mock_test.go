@@ -141,7 +141,7 @@ func TestUploaderAppliesToAMultipartFirstPart(t *testing.T) {
 	}
 	ctx := context.Background()
 	limit := int64(10)
-	if _, err = c.ProjectSettings.Retrieve(ctx, calmlens.RetrieveProjectSettingsOptions{}); err != nil {
+	if _, err = c.Projects.RetrieveSettings(ctx, calmlens.RetrieveProjectSettingsOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	uploaders, err := c.Uploaders.Ensure(ctx, calmlens.EnsureUploadersOptions{Uploaders: []calmlens.UploaderDefinition{
@@ -993,8 +993,11 @@ func TestMockHashListEntriesFromAssetsPagesAndCascade(t *testing.T) {
 	if err = c.HashLists.Delete(ctx, calmlens.HashListIDOptions{HashListID: list.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if err = c.HashLists.RemoveEntry(ctx, calmlens.HashListEntryIDOptions{EntryID: second.ID}); calmlens.CodeOf(err) != calmlens.CodeHashListEntryNotFound {
-		t.Fatalf("entry outlived its list: %v", err)
+	if err = c.HashLists.RemoveEntry(ctx, calmlens.HashListEntryIDOptions{HashListID: list.ID, EntryID: second.ID}); calmlens.CodeOf(err) != calmlens.CodeHashListNotFound {
+		t.Fatalf("removed entry of a deleted list: %v", err)
+	}
+	if len(c.DatabaseStorage.HashListEntries) != 0 {
+		t.Fatalf("entry outlived its list: %v", c.DatabaseStorage.HashListEntries)
 	}
 	if _, err = c.HashLists.ListEntries(ctx, calmlens.ListHashListEntriesOptions{HashListID: list.ID}); calmlens.CodeOf(err) != calmlens.CodeHashListNotFound {
 		t.Fatalf("listed entries of a deleted list: %v", err)
@@ -1695,12 +1698,12 @@ func TestMockPatchesProjectSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	if _, err = c.ProjectSettings.Replace(ctx, calmlens.ReplaceProjectSettingsOptions{Settings: calmlens.ProjectSettingsInput{
+	if _, err = c.Projects.ReplaceSettings(ctx, calmlens.ReplaceProjectSettingsOptions{Settings: calmlens.ProjectSettingsInput{
 		RetainContent: calmlens.Ptr(false), HumanReview: &calmlens.HumanReviewSettingsInput{AllowedSamplePercent: calmlens.Ptr(10.0)},
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	patched, err := c.ProjectSettings.Update(ctx, calmlens.UpdateProjectSettingsOptions{Revision: 2, Settings: calmlens.ProjectSettingsPatch{
+	patched, err := c.Projects.UpdateSettings(ctx, calmlens.UpdateProjectSettingsOptions{Revision: 2, Settings: calmlens.ProjectSettingsPatch{
 		StreamingEnabled: calmlens.Set(true),
 		HumanReview:      calmlens.Set(calmlens.HumanReviewSettingsPatch{UncertaintyMarginPercent: calmlens.Set(5.0)}),
 	}})
@@ -1711,11 +1714,11 @@ func TestMockPatchesProjectSettings(t *testing.T) {
 	if patched.Revision != 3 || got.RetainContent || !got.StreamingEnabled || got.HumanReview.AllowedSamplePercent != 10 || got.HumanReview.UncertaintyMarginPercent != 5 {
 		t.Fatalf("%+v", patched)
 	}
-	reset, err := c.ProjectSettings.Update(ctx, calmlens.UpdateProjectSettingsOptions{Settings: calmlens.ProjectSettingsPatch{RetainContent: calmlens.Null[bool]()}})
+	reset, err := c.Projects.UpdateSettings(ctx, calmlens.UpdateProjectSettingsOptions{Settings: calmlens.ProjectSettingsPatch{RetainContent: calmlens.Null[bool]()}})
 	if err != nil || !reset.Settings.RetainContent || !reset.Settings.StreamingEnabled {
 		t.Fatal(reset, err)
 	}
-	if _, err = c.ProjectSettings.Update(ctx, calmlens.UpdateProjectSettingsOptions{Revision: 2, Settings: calmlens.ProjectSettingsPatch{StreamingEnabled: calmlens.Set(false)}}); calmlens.CodeOf(err) != calmlens.CodeProjectSettingsRevisionConflict {
+	if _, err = c.Projects.UpdateSettings(ctx, calmlens.UpdateProjectSettingsOptions{Revision: 2, Settings: calmlens.ProjectSettingsPatch{StreamingEnabled: calmlens.Set(false)}}); calmlens.CodeOf(err) != calmlens.CodeProjectSettingsRevisionConflict {
 		t.Fatal(err)
 	}
 }
@@ -1728,7 +1731,7 @@ func TestMockPatchesAuthorSettingsOntoTheirDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	initial, err := c.ProjectSettings.Retrieve(ctx, calmlens.RetrieveProjectSettingsOptions{})
+	initial, err := c.Projects.RetrieveSettings(ctx, calmlens.RetrieveProjectSettingsOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1743,7 +1746,7 @@ func TestMockPatchesAuthorSettingsOntoTheirDefaults(t *testing.T) {
 	if !repetition.Enabled || repetition.Copies != 5 || repetition.WindowHours != 24 || repetition.AcrossAuthors || repetition.Effect != calmlens.AuthorSignalEffectWatch || repetition.DurationDays != 7 {
 		t.Fatalf("%+v", repetition)
 	}
-	patched, err := c.ProjectSettings.Update(ctx, calmlens.UpdateProjectSettingsOptions{Settings: calmlens.ProjectSettingsPatch{
+	patched, err := c.Projects.UpdateSettings(ctx, calmlens.UpdateProjectSettingsOptions{Settings: calmlens.ProjectSettingsPatch{
 		AuthorRules: calmlens.Set(calmlens.AuthorRulesPatch{Enabled: calmlens.Set(true), Strikes: calmlens.Set(2)}),
 		AuthorSignals: calmlens.Set(calmlens.AuthorSignalRulesPatch{
 			Velocity: calmlens.Set(calmlens.VelocitySignalRulePatch{Enabled: calmlens.Set(true), Uploads: calmlens.Set(5)}),
@@ -1770,7 +1773,7 @@ func TestMockPatchesAuthorSettingsOntoTheirDefaults(t *testing.T) {
 	if signals.Repetition.String() != repetition.String() {
 		t.Fatalf("repetition changed: %+v", signals.Repetition)
 	}
-	cleared, err := c.ProjectSettings.Update(ctx, calmlens.UpdateProjectSettingsOptions{Settings: calmlens.ProjectSettingsPatch{
+	cleared, err := c.Projects.UpdateSettings(ctx, calmlens.UpdateProjectSettingsOptions{Settings: calmlens.ProjectSettingsPatch{
 		AuthorRules: calmlens.Null[calmlens.AuthorRulesPatch](), AuthorSignals: calmlens.Null[calmlens.AuthorSignalRulesPatch](),
 	}})
 	if err != nil {
@@ -2225,7 +2228,7 @@ func TestMockImportsAGuestByEmailAndRefusesAnAuthorWithNeither(t *testing.T) {
 		ID: "c1", Thread: calmlens.DiscussionImportThread{Key: "post-1"}, Body: "Hello", CreatedAt: 1_700_000_000_000,
 		Author: calmlens.DiscussionImportAuthor{Name: "Guest", Email: calmlens.Set("Guest@Example.com")},
 	}
-	result, err := c.Projects.ImportDiscussions(ctx, calmlens.ImportDiscussionsOptions{Posts: []calmlens.DiscussionImportLine{line}})
+	result, err := c.Discussions.Import(ctx, calmlens.ImportDiscussionsOptions{Posts: []calmlens.DiscussionImportLine{line}})
 	if err != nil || result.Imported != 1 {
 		t.Fatalf("import %+v %v", result, err)
 	}
@@ -2244,7 +2247,7 @@ func TestMockImportsAGuestByEmailAndRefusesAnAuthorWithNeither(t *testing.T) {
 	}
 
 	line.ID, line.Author = "c2", calmlens.DiscussionImportAuthor{Name: "Nobody"}
-	_, err = c.Projects.ImportDiscussions(ctx, calmlens.ImportDiscussionsOptions{Posts: []calmlens.DiscussionImportLine{line}})
+	_, err = c.Discussions.Import(ctx, calmlens.ImportDiscussionsOptions{Posts: []calmlens.DiscussionImportLine{line}})
 	var apiErr *calmlens.Error
 	if !errors.As(err, &apiErr) || apiErr.Code != calmlens.CodeValidationInvalidRequest ||
 		!reflect.DeepEqual(withoutIssueMessages(apiErr.Details), issue("validation/invalid-value", "posts.0.author.id")) {
@@ -2259,7 +2262,7 @@ func TestMockDiscussionAttachmentsSettingAndImportValidation(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	project, err := c.ProjectSettings.Retrieve(ctx, calmlens.RetrieveProjectSettingsOptions{})
+	project, err := c.Projects.RetrieveSettings(ctx, calmlens.RetrieveProjectSettingsOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2267,7 +2270,7 @@ func TestMockDiscussionAttachmentsSettingAndImportValidation(t *testing.T) {
 		t.Fatalf("default project attachments = %v uploader = %v, want false / nil", project.Settings.Discussions.Attachments, project.AttachmentUploaderID)
 	}
 
-	updated, err := c.ProjectSettings.Update(ctx, calmlens.UpdateProjectSettingsOptions{
+	updated, err := c.Projects.UpdateSettings(ctx, calmlens.UpdateProjectSettingsOptions{
 		Settings: calmlens.ProjectSettingsPatch{
 			Discussions: calmlens.Set(calmlens.DiscussionSettingsPatch{Attachments: calmlens.Set(true)}),
 		},
@@ -2292,7 +2295,7 @@ func TestMockDiscussionAttachmentsSettingAndImportValidation(t *testing.T) {
 			{URL: "https://example.com/4.webp"},
 		},
 	}
-	result, err := c.Projects.ImportDiscussions(ctx, calmlens.ImportDiscussionsOptions{Posts: []calmlens.DiscussionImportLine{line}})
+	result, err := c.Discussions.Import(ctx, calmlens.ImportDiscussionsOptions{Posts: []calmlens.DiscussionImportLine{line}})
 	if err != nil || result.Imported != 1 {
 		t.Fatalf("import with 4 attachments: %+v %v", result, err)
 	}
@@ -2322,13 +2325,13 @@ func TestMockDiscussionAttachmentsSettingAndImportValidation(t *testing.T) {
 	tooMany := line
 	tooMany.ID = "c2"
 	tooMany.Attachments = append(slices.Clone(line.Attachments), calmlens.DiscussionImportAttachment{URL: "https://example.com/5.png"})
-	_, err = c.Projects.ImportDiscussions(ctx, calmlens.ImportDiscussionsOptions{Posts: []calmlens.DiscussionImportLine{tooMany}})
+	_, err = c.Discussions.Import(ctx, calmlens.ImportDiscussionsOptions{Posts: []calmlens.DiscussionImportLine{tooMany}})
 	expectValidation("too many attachments", err, "validation/too-big", "posts.0.attachments")
 
 	badScheme := line
 	badScheme.ID = "c3"
 	badScheme.Attachments = []calmlens.DiscussionImportAttachment{{URL: "ftp://example.com/1.png"}}
-	_, err = c.Projects.ImportDiscussions(ctx, calmlens.ImportDiscussionsOptions{Posts: []calmlens.DiscussionImportLine{badScheme}})
+	_, err = c.Discussions.Import(ctx, calmlens.ImportDiscussionsOptions{Posts: []calmlens.DiscussionImportLine{badScheme}})
 	expectValidation("non-http attachment url", err, "validation/invalid-format", "posts.0.attachments.0.url")
 
 	_, err = c.Request(ctx, calmlens.RequestOptions{
@@ -2371,7 +2374,7 @@ func TestMockUnifiedProjectSettingsReplaceAndUpdate(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	initial, err := c.ProjectSettings.Retrieve(ctx, calmlens.RetrieveProjectSettingsOptions{})
+	initial, err := c.Projects.RetrieveSettings(ctx, calmlens.RetrieveProjectSettingsOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2386,7 +2389,7 @@ func TestMockUnifiedProjectSettingsReplaceAndUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	replaced, err := c.ProjectSettings.Replace(ctx, calmlens.ReplaceProjectSettingsOptions{
+	replaced, err := c.Projects.ReplaceSettings(ctx, calmlens.ReplaceProjectSettingsOptions{
 		Revision: initial.Revision,
 		Settings: calmlens.ProjectSettingsInput{
 			Origins:         []string{"https://App.Example.com"},
@@ -2421,7 +2424,7 @@ func TestMockUnifiedProjectSettingsReplaceAndUpdate(t *testing.T) {
 		t.Fatalf("unexpected replaced settings: %+v", replaced.Settings)
 	}
 
-	patched, err := c.ProjectSettings.Update(ctx, calmlens.UpdateProjectSettingsOptions{
+	patched, err := c.Projects.UpdateSettings(ctx, calmlens.UpdateProjectSettingsOptions{
 		Revision: replaced.Revision,
 		Settings: calmlens.ProjectSettingsPatch{
 			DefaultFolderID: calmlens.Null[string](),
@@ -2446,7 +2449,7 @@ func TestMockUnifiedProjectSettingsReplaceAndUpdate(t *testing.T) {
 		t.Fatalf("unexpected patched settings: %+v", patched.Settings)
 	}
 
-	if _, err = c.ProjectSettings.Update(ctx, calmlens.UpdateProjectSettingsOptions{
+	if _, err = c.Projects.UpdateSettings(ctx, calmlens.UpdateProjectSettingsOptions{
 		Settings: calmlens.ProjectSettingsPatch{DefaultFolderID: calmlens.Set("fldr_00000000000000000000")},
 	}); calmlens.CodeOf(err) != calmlens.CodeFolderNotFound {
 		t.Fatalf("missing default folder: %v", err)
@@ -2716,12 +2719,12 @@ func TestMockTimelineRouteSearchCursorAndSignalsLimit(t *testing.T) {
 		t.Fatalf("timeline path %q, want /assets/%s/timeline", lastReq.Path, assets[0].ID)
 	}
 
-	signals, err := c.Authors.ListSignals(ctx, calmlens.ListAuthorSignalsOptions{AuthorID: "author-signals-1", Limit: 25})
+	signals, err := c.Authors.ListSignals(ctx, calmlens.ListAuthorSignalsOptions{AuthorID: "author-signals-1", PageSize: 25})
 	if err != nil || len(signals.Items) != 0 {
 		t.Fatalf("signals: %+v %v", signals, err)
 	}
-	if _, err = c.Authors.ListSignals(ctx, calmlens.ListAuthorSignalsOptions{AuthorID: "author-signals-1", Limit: 101}); calmlens.CodeOf(err) != calmlens.CodeValidationInvalidRequest {
-		t.Fatalf("expected limit>100 validation error, got %v", err)
+	if _, err = c.Authors.ListSignals(ctx, calmlens.ListAuthorSignalsOptions{AuthorID: "author-signals-1", PageSize: 101}); calmlens.CodeOf(err) != calmlens.CodeValidationInvalidRequest {
+		t.Fatalf("expected pageSize>100 validation error, got %v", err)
 	}
 
 	page1, err := c.Assets.Search(ctx, calmlens.SearchAssetsOptions{Query: "alpha", PageSize: 2, Mode: calmlens.SearchModeKeyword})

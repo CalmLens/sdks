@@ -109,7 +109,7 @@ async fn content_over_the_part_size_is_split_and_joined_in_order() {
     // A fresh key sends part 1 straight away, with no check for stored parts.
     assert_eq!(mock.requests().len(), 3);
     let paths: Vec<String> = sent(&mock).iter().map(|r| r.path.clone()).collect();
-    let part_path = format!("/assets/{}/part", asset.id);
+    let part_path = format!("/assets/{}/parts", asset.id);
     assert_eq!(
         paths,
         ["/projects/project-1/assets", &part_path, &part_path]

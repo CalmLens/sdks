@@ -215,7 +215,7 @@ func (s *AssetsService) Decide(ctx context.Context, options DecideAssetOptions) 
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
-	return s.assetRequest(ctx, "POST", options.AssetID, "/decision", options)
+	return s.assetRequest(ctx, "POST", options.AssetID, "/decisions", options)
 }
 
 // RequestReview sends an asset to the project's human review queue, such as when one of your
@@ -796,8 +796,8 @@ func (s *AuthorsService) ListSignals(ctx context.Context, options ListAuthorSign
 		return nil, err
 	}
 	params, err := query(struct {
-		Limit int `json:"limit,omitempty"`
-	}{options.Limit})
+		PageSize int `json:"pageSize,omitempty"`
+	}{options.PageSize})
 	if err != nil {
 		return nil, err
 	}
@@ -1005,7 +1005,11 @@ func (s *HashListsService) RemoveEntry(ctx context.Context, options HashListEntr
 	if paramsErr != nil {
 		return paramsErr
 	}
-	path, err := resourcePath("hash-list-entries", options.EntryID, "")
+	entryID, err := segment(options.EntryID)
+	if err != nil {
+		return err
+	}
+	path, err := resourcePath("hash-lists", options.HashListID, "/entries/"+entryID)
 	if err != nil {
 		return err
 	}

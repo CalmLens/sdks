@@ -35,15 +35,15 @@ class ProjectConfigurationTest < Minitest::Test
   # settings, defaults included, and nil returns them to their defaults.
   def test_author_rules_and_signals_patch_member_by_member_onto_their_defaults
     mock = CalmLens::MockServerClient.new
-    initial = mock.project_settings.retrieve.to_h['settings']
+    initial = mock.projects.retrieve_settings.to_h['settings']
     assert_equal({ 'enabled' => false, 'strikes' => 3, 'windowDays' => 30, 'status' => 'watched', 'durationDays' => 7 },
                  initial['authorRules'])
     assert_equal({ 'velocity' => { 'enabled' => false, 'uploads' => 30, 'windowMinutes' => 10, 'effect' => 'watch',
                                    'durationDays' => 1 },
                    'repetition' => { 'enabled' => true, 'copies' => 5, 'windowHours' => 24, 'acrossAuthors' => false,
                                      'effect' => 'watch', 'durationDays' => 7 } }, initial['authorSignals'])
-    mock.project_settings.update(settings: { author_rules: { enabled: true, strikes: 2 } })
-    patched = mock.project_settings.update(settings: { author_signals: { velocity: { enabled: true, uploads: 5 } } })
+    mock.projects.update_settings(settings: { author_rules: { enabled: true, strikes: 2 } })
+    patched = mock.projects.update_settings(settings: { author_signals: { velocity: { enabled: true, uploads: 5 } } })
     assert_equal({ 'settings' => { 'authorSignals' => { 'velocity' => { 'enabled' => true, 'uploads' => 5 } } } },
                  mock.requests.last.json)
     expected = JSON.parse(JSON.generate(initial))
@@ -52,21 +52,21 @@ class ProjectConfigurationTest < Minitest::Test
     assert_equal [3, expected], [patched['revision'], patched.to_h['settings']]
     assert_equal [5, 24], [patched.settings.author_signals.velocity.uploads, patched.settings.author_signals.repetition.window_hours]
 
-    cleared = mock.project_settings.update(settings: { author_rules: nil, author_signals: nil })
+    cleared = mock.projects.update_settings(settings: { author_rules: nil, author_signals: nil })
     assert_equal [4, initial], [cleared['revision'], cleared.to_h['settings']]
   end
 
   # Settings and metadata fields share one revision, which only a real change moves.
   def test_settings_and_metadata_fields_share_a_revision_moved_only_by_a_change
     mock = CalmLens::MockServerClient.new
-    changed = mock.project_settings.replace(settings: { block_unmoderated_assets: false, human_review: { allowed_sample_percent: 5 } })
+    changed = mock.projects.replace_settings(settings: { block_unmoderated_assets: false, human_review: { allowed_sample_percent: 5 } })
     assert_equal [2, false, 5, 0], [changed['revision'], changed.to_h.dig('settings', 'blockUnmoderatedAssets'),
                                     changed.to_h.dig('settings', 'humanReview', 'allowedSamplePercent'),
                                     changed.to_h.dig('settings', 'humanReview', 'restrictedSamplePercent')]
-    same = mock.project_settings.replace(settings: { block_unmoderated_assets: false, human_review: { allowed_sample_percent: 5 } })
+    same = mock.projects.replace_settings(settings: { block_unmoderated_assets: false, human_review: { allowed_sample_percent: 5 } })
     assert_equal 2, same['revision']
     # Settings left out return to their defaults.
-    defaults = mock.project_settings.replace(settings: {})
+    defaults = mock.projects.replace_settings(settings: {})
     assert_equal [3, true], [defaults['revision'], defaults.to_h.dig('settings', 'blockUnmoderatedAssets')]
 
     user = { id: 'userId', title: 'User', type: 'string', icon: 'user', color: '#2563eb' }

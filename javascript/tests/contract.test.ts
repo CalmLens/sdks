@@ -385,7 +385,7 @@ const runScenarioStep = async (
         ),
       );
   }
-  // `assets.create` calls client.assets.create; `ensureLens` calls client.ensureLens.
+  // `assets.create` calls client.assets.create; `lenses.ensure` calls client.lenses.ensure.
   const path = operation.split(".");
   const owner = path
     .slice(0, -1)

@@ -3767,7 +3767,7 @@ impl ListEvents {
     }
 }
 
-/// A named lens definition, for [`ServerClient::ensure_lenses`](crate::ServerClient::ensure_lenses)
+/// A named lens definition, for [`LensesClient::ensure`](crate::LensesClient::ensure)
 /// and [`LensesClient::create`](crate::LensesClient::create).
 #[cfg_attr(
     feature = "strict-contract",
@@ -4067,7 +4067,7 @@ impl Responded for LensPage {
     }
 }
 
-/// Options for [`ServerClient::ensure_lenses`](crate::ServerClient::ensure_lenses).
+/// Options for [`LensesClient::ensure`](crate::LensesClient::ensure).
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -8992,7 +8992,7 @@ pub struct ListAuthorSignals {
     pub author_id: String,
     /// Signals per group to return, 1 to 100 (the API's default is 50).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub limit: Option<u32>,
+    pub page_size: Option<u32>,
 }
 impl ListAuthorSignals {
     /// Every field empty, for the constructors to fill in.
@@ -9000,7 +9000,7 @@ impl ListAuthorSignals {
     pub(crate) fn blank() -> Self {
         Self {
             author_id: Default::default(),
-            limit: Default::default(),
+            page_size: Default::default(),
         }
     }
 }
@@ -9013,8 +9013,8 @@ impl ListAuthorSignals {
         }
     }
     /// Signals per group to return, 1 to 100 (the API's default is 50).
-    pub fn limit(mut self, value: u32) -> Self {
-        self.limit = Some(value);
+    pub fn page_size(mut self, value: u32) -> Self {
+        self.page_size = Some(value);
         self
     }
 }
@@ -11134,7 +11134,7 @@ impl HashListId {
     }
 }
 
-/// Identifies a hash list entry.
+/// Identifies an entry on a hash list.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -11143,6 +11143,8 @@ impl HashListId {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct HashListEntryId {
+    /// The hash list ID.
+    pub hash_list_id: String,
     /// The entry ID.
     pub entry_id: String,
 }
@@ -11151,30 +11153,16 @@ impl HashListEntryId {
     #[allow(dead_code)]
     pub(crate) fn blank() -> Self {
         Self {
+            hash_list_id: Default::default(),
             entry_id: Default::default(),
         }
     }
 }
-impl HashListEntryId {}
-impl From<&str> for HashListEntryId {
-    fn from(value: &str) -> Self {
-        Self::new(value)
-    }
-}
-impl From<String> for HashListEntryId {
-    fn from(value: String) -> Self {
-        Self::new(value)
-    }
-}
-impl From<&String> for HashListEntryId {
-    fn from(value: &String) -> Self {
-        Self::new(value)
-    }
-}
 impl HashListEntryId {
-    /// Identifies entry `entry_id`.
-    pub fn new(entry_id: impl Into<String>) -> Self {
+    /// Identifies entry `entry_id` on hash list `hash_list_id`.
+    pub fn new(hash_list_id: impl Into<String>, entry_id: impl Into<String>) -> Self {
         Self {
+            hash_list_id: hash_list_id.into(),
             entry_id: entry_id.into(),
         }
     }
@@ -13400,7 +13388,7 @@ impl Responded for ProjectSettingsResource {
 }
 
 /// A project's complete settings, for
-/// [`ProjectSettingsClient::replace`](crate::ProjectSettingsClient::replace). They replace the
+/// [`ProjectsClient::replace_settings`](crate::ProjectsClient::replace_settings). They replace the
 /// stored settings, so a setting left out (`None` or [`Patch::Missing`]) returns to its default.
 /// To change one setting, convert the [`ProjectSettings`] you read with `From` and change it.
 #[cfg_attr(
@@ -13621,7 +13609,7 @@ impl From<ProjectSettings> for ProjectSettingsDefinition {
 }
 
 /// Changes to a project's settings for
-/// [`ProjectSettingsClient::update`](crate::ProjectSettingsClient::update), as a JSON Merge Patch
+/// [`ProjectsClient::update_settings`](crate::ProjectsClient::update_settings), as a JSON Merge Patch
 /// (RFC 7396): [`Patch::Missing`] members are unchanged, [`Patch::Null`] returns a setting to its
 /// default, objects merge member by member and lists are replaced whole.
 #[cfg_attr(
@@ -14181,7 +14169,7 @@ impl HumanReviewPatch {
     }
 }
 
-/// Options for [`ProjectSettingsClient::update`](crate::ProjectSettingsClient::update).
+/// Options for [`ProjectsClient::update_settings`](crate::ProjectsClient::update_settings).
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -14235,7 +14223,7 @@ impl UpdateProjectSettings {
     }
 }
 
-/// Options for [`ProjectSettingsClient::replace`](crate::ProjectSettingsClient::replace).
+/// Options for [`ProjectsClient::replace_settings`](crate::ProjectsClient::replace_settings).
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)

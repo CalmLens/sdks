@@ -199,7 +199,7 @@ function ArticlePage({
           <CalmLensComments
             // Signing out of the site starts a fresh widget, without the old author session.
             key={signOutCount}
-            project={config.projectId}
+            projectId={config.projectId}
             namespace="articles"
             baseUrl={config.apiUrl}
             thread={article.id}

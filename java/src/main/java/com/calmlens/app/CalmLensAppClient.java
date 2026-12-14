@@ -333,7 +333,7 @@ public final class CalmLensAppClient {
     // resumed upload carries on after them instead of sending every part again.
     if ("completed".equals(first.uploadStatus())) return first;
     Long received = first.partsReceived();
-    String partPath = uploadsPath() + "/" + CdnUrls.id(first.id()) + "/part";
+    String partPath = uploadsPath() + "/" + CdnUrls.id(first.id()) + "/parts";
     UploadedAsset result = first;
     for (int part = received != null && received >= 2 && received < count ? (int) (received + 1) : 2; part <= count; ) {
       long offset = (part - 1) * partSizeBytes;
@@ -407,23 +407,6 @@ public final class CalmLensAppClient {
      * @return this builder
      */
     public Builder tokenUrl(String value) { this.tokenUrl = value; return this; }
-
-    /**
-     * Uses one client token for every upload.
-     *
-     * @param token the token
-     * @return this builder
-     */
-    public Builder uploadToken(String token) { this.token = token; return this; }
-
-    /**
-     * Fetches a fresh client token from your server for each upload, as uploaders that require
-     * tokens need.
-     *
-     * @param provider the token source, called on the upload's thread
-     * @return this builder
-     */
-    public Builder uploadTokens(UploadTokenProvider provider) { this.tokens = provider; return this; }
 
     /**
      * @param value the project whose public asset URLs {@link #getAssetUrl} builds

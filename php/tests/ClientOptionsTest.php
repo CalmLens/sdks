@@ -268,7 +268,7 @@ final class ClientOptionsTest extends TestCase
         });
         $client = new ServerClient('key', 'project-1', httpClient: $http);
         $lenses = array_map(fn ($i) => ['identifier' => "lens-$i", 'name' => 'Lens', 'type' => 'image'], range(1, \CalmLens\Internal\Session::MAX_ENSURED_LENSES + 5));
-        $client->ensureLenses(['lenses' => $lenses]);
+        $client->lenses->ensure(['lenses' => $lenses]);
         $cache = (fn () => $this->session->ensuredLenses)->call($client);
         self::assertCount(\CalmLens\Internal\Session::MAX_ENSURED_LENSES, $cache);
         self::assertSame('lens-' . (\CalmLens\Internal\Session::MAX_ENSURED_LENSES + 5), end($cache)['identifier']);

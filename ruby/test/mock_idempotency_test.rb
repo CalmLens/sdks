@@ -39,14 +39,14 @@ class MockIdempotencyTest < Minitest::Test
     assert_equal 3, mock.requests.size
   end
 
-  def test_ensure_lenses_gives_each_request_of_a_keyed_call_its_own_key
+  def test_lenses_ensure_gives_each_request_of_a_keyed_call_its_own_key
     mock = CalmLens::MockServerClient.new
     lenses = Array.new(101) { |n| { identifier: "lens-#{n}", name: "Lens #{n}", type: 'image', transform: { width: 100 + n } } }
-    assert_equal 101, mock.ensure_lenses(lenses: lenses, request_options: { idempotency_key: 'lenses-1' }).size
+    assert_equal 101, mock.lenses.ensure(lenses: lenses, request_options: { idempotency_key: 'lenses-1' }).size
     assert_equal(%w[lenses-1:chunk-1 lenses-1:chunk-2], mock.requests.map { |r| r.headers['idempotency-key'] })
     more = lenses.map { |lens| lens.merge(identifier: "other-#{lens[:identifier]}") }
     error = assert_raises(CalmLens::InvalidArgumentError) do
-      mock.ensure_lenses(lenses: more, request_options: { idempotency_key: 'k' * 241 })
+      mock.lenses.ensure(lenses: more, request_options: { idempotency_key: 'k' * 241 })
     end
     assert_equal CalmLens::SdkErrorCodes::INVALID_ARGUMENT, error.code
     assert_equal 2, mock.requests.size

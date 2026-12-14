@@ -147,7 +147,7 @@ class TypeContractTest < Minitest::Test
     case fixture['operation']
     when 'assets.delete' then fixture['response']
     when /\.(delete|removeEntry|endSessions)\z/ then nil
-    when 'ensureLenses' then fixture['response']['lenses']
+    when 'lenses.ensure' then fixture['response']['lenses']
     else fixture.fetch('result', fixture['response'])
     end
   end

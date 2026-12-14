@@ -43,8 +43,8 @@ extension CalmLensServerClient {
   public struct Policies: Sendable { let client: ClientCore }
   /// Uploaders: the rules browser uploads follow.
   public struct Uploaders: Sendable { let client: ClientCore }
-  /// The project's settings.
-  public struct ProjectSettings: Sendable { let client: ClientCore }
+  /// Discussion imports for this project.
+  public struct Discussions: Sendable { let client: ClientCore }
   /// The project's metadata fields.
   public struct MetadataFields: Sendable { let client: ClientCore }
 }
@@ -582,7 +582,7 @@ extension CalmLensServerClient.Assets {
     if let wait { query.append(("wait", String(wait))) }
     return try await expectAsset(
       client.request(
-        "POST", "/assets/\(try PathSegment.encode(assetId))/part", query: query, body: .bytes(data),
+        "POST", "/assets/\(try PathSegment.encode(assetId))/parts", query: query, body: .bytes(data),
         headers: ["Content-Type": "application/octet-stream", "X-CalmLens-Upload": "part"], requestOptions: requestOptions, idempotent: true,
         upload: true))
   }
@@ -632,7 +632,18 @@ extension CalmLensServerClient.Text {
 // MARK: Lenses and events
 
 extension CalmLensServerClient.Lenses {
-  /// Creates a lens. Prefer ``CalmLensServerClient/ensureLenses(_:requestOptions:)``, which creates or updates lenses by identifier.
+  /// Creates named lenses (saved transforms), or changes them to these definitions, and returns
+  /// them in the given order. Definitions this client already saved are not sent again, and sending
+  /// the same definition again returns the lens unchanged. More than 100 new definitions are sent in
+  /// consecutive requests; with an idempotency key, request n carries `<key>:chunk-<n>`.
+  @discardableResult
+  public func ensure(_ options: LensesEnsureOptions, requestOptions: RequestOptions = .init()) async throws -> [Lens] {
+    try await client.call("lenses.ensure", requestOptions) { options_ in
+      try await self.client.ensureLenses(options.lenses.map { try JSONCoding.value(of: $0) }, requestOptions: options_)
+    }
+  }
+
+  /// Creates a lens. Prefer ``ensure(_:requestOptions:)``, which creates or updates lenses by identifier.
   /// `POST /lenses`
   public func create(_ options: LensesCreateOptions, requestOptions: RequestOptions = .init()) async throws -> Lens {
     let lens: Lens = try await client.send(

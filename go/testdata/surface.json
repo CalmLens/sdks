@@ -431,18 +431,18 @@
       }
     },
     {
-      "id": "ensureLenses",
+      "id": "lenses.ensure",
       "kind": "method",
       "description": "Create each lens, or change it to the definition sent, by identifier. An unchanged lens is returned as it is, so applications can send their lenses every time they start.",
       "names": {
-        "javascript": "ensureLenses",
-        "python": "ensure_lenses",
-        "go": "EnsureLenses",
-        "rust": "ensure_lenses",
-        "java": "ensureLenses",
-        "ruby": "ensure_lenses",
-        "php": "ensureLenses",
-        "swift": "ensureLenses"
+        "javascript": "lenses.ensure",
+        "python": "lenses.ensure",
+        "go": "Lenses.Ensure",
+        "rust": "lenses().ensure",
+        "java": "lenses().ensure",
+        "ruby": "lenses.ensure",
+        "php": "lenses->ensure",
+        "swift": "lenses.ensure"
       }
     },
     {
@@ -761,18 +761,18 @@
       }
     },
     {
-      "id": "projects.importDiscussions",
+      "id": "discussions.import",
       "kind": "method",
       "description": "Import up to 1,000 posts from another discussion system, with their threads, replies and authors. Send a large export in batches, parents first; posts imported before are skipped, or updated with `update`.",
       "names": {
-        "javascript": "projects.importDiscussions",
-        "python": "projects.import_discussions",
-        "go": "Projects.ImportDiscussions",
-        "rust": "projects().import_discussions",
-        "java": "projects().importDiscussions",
-        "ruby": "projects.import_discussions",
-        "php": "projects->importDiscussions",
-        "swift": "projects.importDiscussions"
+        "javascript": "discussions.import",
+        "python": "discussions.import_posts",
+        "go": "Discussions.Import",
+        "rust": "discussions().import",
+        "java": "discussions().importPosts",
+        "ruby": "discussions.import",
+        "php": "discussions->import",
+        "swift": "discussions.import"
       }
     },
     {
@@ -1211,48 +1211,48 @@
       }
     },
     {
-      "id": "projectSettings.retrieve",
+      "id": "projects.retrieveSettings",
       "kind": "method",
       "description": "Get the project's settings, including origins, discussions, human check and theme defaults filled in, and the revision to send back with a change.",
       "names": {
-        "javascript": "projectSettings.retrieve",
-        "python": "project_settings.retrieve",
-        "go": "ProjectSettings.Retrieve",
-        "rust": "project_settings().retrieve",
-        "java": "projectSettings().retrieve",
-        "ruby": "project_settings.retrieve",
-        "php": "projectSettings->retrieve",
-        "swift": "projectSettings.retrieve"
+        "javascript": "projects.retrieveSettings",
+        "python": "projects.retrieve_settings",
+        "go": "Projects.RetrieveSettings",
+        "rust": "projects().retrieve_settings",
+        "java": "projects().retrieveSettings",
+        "ruby": "projects.retrieve_settings",
+        "php": "projects->retrieveSettings",
+        "swift": "projects.retrieveSettings"
       }
     },
     {
-      "id": "projectSettings.replace",
+      "id": "projects.replaceSettings",
       "kind": "method",
       "description": "Replace the project's settings. Settings left out return to their defaults. Unchanged settings keep their revision. The project's policy and metadata fields have their own endpoints.",
       "names": {
-        "javascript": "projectSettings.replace",
-        "python": "project_settings.replace",
-        "go": "ProjectSettings.Replace",
-        "rust": "project_settings().replace",
-        "java": "projectSettings().replace",
-        "ruby": "project_settings.replace",
-        "php": "projectSettings->replace",
-        "swift": "projectSettings.replace"
+        "javascript": "projects.replaceSettings",
+        "python": "projects.replace_settings",
+        "go": "Projects.ReplaceSettings",
+        "rust": "projects().replace_settings",
+        "java": "projects().replaceSettings",
+        "ruby": "projects.replace_settings",
+        "php": "projects->replaceSettings",
+        "swift": "projects.replaceSettings"
       }
     },
     {
-      "id": "projectSettings.update",
+      "id": "projects.updateSettings",
       "kind": "method",
       "description": "Change some of the project's settings, leaving the rest as they are. The body's `settings` is a JSON Merge Patch: `null` returns a setting to its default. Unchanged settings keep their revision.",
       "names": {
-        "javascript": "projectSettings.update",
-        "python": "project_settings.update",
-        "go": "ProjectSettings.Update",
-        "rust": "project_settings().update",
-        "java": "projectSettings().update",
-        "ruby": "project_settings.update",
-        "php": "projectSettings->update",
-        "swift": "projectSettings.update"
+        "javascript": "projects.updateSettings",
+        "python": "projects.update_settings",
+        "go": "Projects.UpdateSettings",
+        "rust": "projects().update_settings",
+        "java": "projects().updateSettings",
+        "ruby": "projects.update_settings",
+        "php": "projects->updateSettings",
+        "swift": "projects.updateSettings"
       }
     },
     {
@@ -1583,21 +1583,6 @@
         "ruby": "events.retrieve_asset",
         "php": "events->retrieveAsset",
         "swift": "events.retrieveAsset"
-      }
-    },
-    {
-      "id": "ensureLens",
-      "kind": "method",
-      "description": "Creates or updates one lens through ensureLenses (PUT /projects/:projectId/lenses), answered from the lens cache when unchanged.",
-      "names": {
-        "javascript": "ensureLens",
-        "python": "ensure_lens",
-        "go": "EnsureLens",
-        "rust": "ensure_lens",
-        "java": "ensureLens",
-        "ruby": "ensure_lens",
-        "php": "ensureLens",
-        "swift": "ensureLens"
       }
     },
     {
@@ -4123,7 +4108,7 @@
       "value": 100,
       "description": "ensureLenses sends new definitions in consecutive requests of at most this many, in order.",
       "observedBy": [
-        "ensureLenses sends 101 definitions as batches of 100 and 1"
+        "lenses.ensure sends 101 definitions as batches of 100 and 1"
       ]
     },
     {

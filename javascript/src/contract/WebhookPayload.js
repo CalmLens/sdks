@@ -156,7 +156,8 @@ const CONNECTION_PLATFORMS = [
 	"sanity",
 	"contentful",
 	"ghost",
-	"sendbird"
+	"sendbird",
+	"cloudinary"
 ];
 const CONNECTION_PLATFORM_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(CONNECTION_PLATFORMS));
 /** Why a connection needs attention. */
@@ -707,7 +708,8 @@ const CONNECTION_PLATFORM_LABELS = {
 	sanity: msg("Sanity"),
 	contentful: msg("Contentful"),
 	ghost: msg("Ghost"),
-	sendbird: msg("Sendbird")
+	sendbird: msg("Sendbird"),
+	cloudinary: msg("Cloudinary")
 };
 /** The facts every connection event carries. */
 const connectionFields = {

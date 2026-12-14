@@ -194,9 +194,13 @@ impl ServerClient {
     pub fn authors(&self) -> AuthorsClient<'_> {
         AuthorsClient(self)
     }
-    /// Site operations. See [`crate::ProjectsClient`].
+    /// Project settings operations. See [`crate::ProjectsClient`].
     pub fn projects(&self) -> ProjectsClient<'_> {
         ProjectsClient(self)
+    }
+    /// Discussion import operations. See [`crate::DiscussionsClient`].
+    pub fn discussions(&self) -> DiscussionsClient<'_> {
+        DiscussionsClient(self)
     }
     /// Custom domain operations. See [`crate::DomainsClient`].
     pub fn domains(&self) -> DomainsClient<'_> {
@@ -222,10 +226,6 @@ impl ServerClient {
     pub fn uploaders(&self) -> UploadersClient<'_> {
         UploadersClient(self)
     }
-    /// The project's settings.
-    pub fn project_settings(&self) -> ProjectSettingsClient<'_> {
-        ProjectSettingsClient(self)
-    }
     /// The project's metadata fields.
     pub fn metadata_fields(&self) -> MetadataFieldsClient<'_> {
         MetadataFieldsClient(self)
@@ -249,14 +249,6 @@ impl ServerClient {
     /// Scoped client tokens (`clct_…`) for browsers and apps, signed locally.
     pub fn client_tokens(&self) -> ClientTokensClient<'_> {
         ClientTokensClient(self)
-    }
-    /// See [`crate::ServerClient::ensure_lens`].
-    pub fn ensure_lens(&self, lens: LensDefinition) -> Result<Lens> {
-        self.wait(self.client.ensure_lens(lens))
-    }
-    /// See [`crate::ServerClient::ensure_lenses`].
-    pub fn ensure_lenses(&self, options: EnsureLenses) -> Result<Vec<Lens>> {
-        self.wait(self.client.ensure_lenses(options))
     }
 }
 
@@ -419,12 +411,24 @@ blocking_methods!(AuthorsClient => authors {
     fn end_sessions(options: AuthorId) -> Result<()>;
 });
 
-/// Site operations. See [`crate::ProjectsClient`].
+/// Project settings operations. See [`crate::ProjectsClient`].
 #[derive(Debug, Clone, Copy)]
 pub struct ProjectsClient<'a>(&'a ServerClient);
 blocking_methods!(ProjectsClient => projects {
-    /// See [`crate::ProjectsClient::import_discussions`].
-    fn import_discussions(options: ImportDiscussions) -> Result<DiscussionImportResult>;
+    /// See [`crate::ProjectsClient::retrieve_settings`].
+    fn retrieve_settings() -> Result<ProjectSettingsResource>;
+    /// See [`crate::ProjectsClient::replace_settings`].
+    fn replace_settings(options: ReplaceProjectSettings) -> Result<ProjectSettingsResource>;
+    /// See [`crate::ProjectsClient::update_settings`].
+    fn update_settings(options: UpdateProjectSettings) -> Result<ProjectSettingsResource>;
+});
+
+/// Discussion import operations. See [`crate::DiscussionsClient`].
+#[derive(Debug, Clone, Copy)]
+pub struct DiscussionsClient<'a>(&'a ServerClient);
+blocking_methods!(DiscussionsClient => discussions {
+    /// See [`crate::DiscussionsClient::import`].
+    fn import(options: ImportDiscussions) -> Result<DiscussionImportResult>;
 });
 
 /// Custom domain operations. See [`crate::DomainsClient`].
@@ -575,18 +579,6 @@ impl UploadersClient<'_> {
     }
 }
 
-/// Project settings operations. See [`crate::ProjectSettingsClient`].
-#[derive(Debug, Clone, Copy)]
-pub struct ProjectSettingsClient<'a>(&'a ServerClient);
-blocking_methods!(ProjectSettingsClient => project_settings {
-    /// See [`crate::ProjectSettingsClient::retrieve`].
-    fn retrieve() -> Result<ProjectSettingsResource>;
-    /// See [`crate::ProjectSettingsClient::replace`].
-    fn replace(options: ReplaceProjectSettings) -> Result<ProjectSettingsResource>;
-    /// See [`crate::ProjectSettingsClient::update`].
-    fn update(options: UpdateProjectSettings) -> Result<ProjectSettingsResource>;
-});
-
 /// Metadata field operations. See [`crate::MetadataFieldsClient`].
 #[derive(Debug, Clone, Copy)]
 pub struct MetadataFieldsClient<'a>(&'a ServerClient);
@@ -609,6 +601,8 @@ blocking_methods!(MetadataFieldsClient => metadata_fields {
 #[derive(Debug, Clone, Copy)]
 pub struct LensesClient<'a>(&'a ServerClient);
 blocking_methods!(LensesClient => lenses {
+    /// See [`crate::LensesClient::ensure`].
+    fn ensure(options: EnsureLenses) -> Result<Vec<Lens>>;
     /// See [`crate::LensesClient::list`].
     fn list(options: ListLenses) -> Result<LensPage>;
     /// See [`crate::LensesClient::create`].

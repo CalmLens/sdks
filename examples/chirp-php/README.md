@@ -81,7 +81,7 @@ browser. No API key is sent to the browser.
 Images are uploaded as **public** assets with `retainContent`, so allowed images
 can be served from their public CDN URL. The CDN serves a public asset while it is still
 pending, so Chirp never puts an image URL in a page until the image is decided. Images use the
-`chirp-feed` lens (resized WebP), created on first upload with `ensureLens`.
+`chirp-feed` lens (resized WebP), created on first upload with `lenses->ensure`.
 
 ### Webhooks
 

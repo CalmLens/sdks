@@ -9,7 +9,7 @@ const emit = defineEmits<{ picked: [assets: PickedAsset[]]; close: [] }>();
 
 <template>
   <CalmLensMediaPicker
-    :project="projectId"
+    :project-id="projectId"
     token-url="/api/calmlens/picker-token"
     accept="image/*"
     multiple

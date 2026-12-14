@@ -62,10 +62,6 @@ const invoke = async (
   switch (operation) {
     case "events.iterate":
       return collect(client.events.list(anyArgs, requestOptions));
-    case "ensureLens":
-      return client.ensureLens(anyArgs, requestOptions);
-    case "ensureLenses":
-      return client.ensureLenses(anyArgs, requestOptions);
     case "request": {
       const { method, path, ...rest } = args as { method: never; path: string };
       return client.request(method, path, rest, requestOptions);
@@ -135,7 +131,7 @@ describe("request fixtures", () => {
       });
       const result = await invoke(client, operation, options);
       expect(sent).toEqual([request]);
-      // Deletes other than an asset's return nothing; ensureLenses returns the lenses; everything
+      // Deletes other than an asset's return nothing; lenses.ensure returns the lenses; everything
       // else the body.
       const expected =
         returned !== undefined
@@ -144,7 +140,7 @@ describe("request fixtures", () => {
               operation === "hashLists.removeEntry" ||
               operation === "authors.endSessions"
             ? undefined
-            : operation === "ensureLenses"
+            : operation === "lenses.ensure"
               ? (response as { lenses: Json }).lenses
               : response;
       expect(result).toEqual(expected);

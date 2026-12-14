@@ -57,8 +57,8 @@ export interface PostedComment {
 }
 
 export interface CalmLensCommentsProps {
-  /** The project ID. Enable Native apps in the project’s platform settings. */
-  project: string;
+  /** The project ID. Enable Native apps in your project settings. */
+  projectId: string;
   /** The thread's key, such as the article's ID. */
   thread: string;
   /** Namespaces separate discussions that share a thread key. Defaults to `default`. */
@@ -127,7 +127,7 @@ export interface UploadFailure {
 
 export interface CalmLensUploaderProps {
   /** The project ID (`proj_…`), used to load the project theme and human check. */
-  project?: string;
+  projectId?: string;
   uploaderId: string;
   /** A client token (`clct_…`) your server signed (`clientTokens.sign`), when the uploader needs one. */
   token?: string;
@@ -180,7 +180,7 @@ export interface PickedAsset {
 
 export interface CalmLensMediaPickerProps {
   /** The project whose assets are listed. */
-  project: string;
+  projectId: string;
   /** A client token (`clct_…`) with `read` (and optional `upload`) capability from your server (`clientTokens.sign`). */
   token?: string;
   /** Fetches a fresh client token from your server, when there's no `token` and once it expires. */
@@ -394,7 +394,7 @@ export function CalmLensMediaPicker({
   style,
   ...props
 }: CalmLensMediaPickerProps): ReactNode {
-  const tokenSource = resolveTokenSource(getToken, tokenUrl, { projectId: props.project });
+  const tokenSource = resolveTokenSource(getToken, tokenUrl, { projectId: props.projectId });
   return (
     <NativeMediaPicker
       {...props}
@@ -433,7 +433,7 @@ export function CalmLensComments({
   ...props
 }: CalmLensCommentsProps): ReactNode {
   const { resolvedToken, pending } = useResolvedCommentsToken({
-    project: props.project,
+    projectId: props.projectId,
     token,
     getToken,
     tokenUrl,
@@ -471,12 +471,12 @@ type CommentsTokenState = {
  * before mounting as signed-out, and keeps the latest `getToken` callback in a ref.
  */
 function useResolvedCommentsToken({
-  project,
+  projectId,
   token,
   getToken,
   tokenUrl,
 }: {
-  project: string;
+  projectId: string;
   token: string | null | undefined;
   getToken: (() => Promise<string | null>) | undefined;
   tokenUrl: string | undefined;
@@ -500,7 +500,7 @@ function useResolvedCommentsToken({
         getterRef.current
           ? getterRef.current()
           : tokenUrl
-            ? fetchTokenFromUrl(tokenUrl, { projectId: project })
+            ? fetchTokenFromUrl(tokenUrl, { projectId })
             : null,
       )
       .then(
@@ -514,7 +514,7 @@ function useResolvedCommentsToken({
     return () => {
       current = false;
     };
-  }, [hasAsyncSource, project, tokenUrl]);
+  }, [hasAsyncSource, projectId, tokenUrl]);
 
   if (!hasAsyncSource) {
     return { resolvedToken: token ?? null, pending: false };
@@ -541,7 +541,7 @@ export function CalmLensUploader({
   const tokenSource = resolveTokenSource(
     getToken,
     tokenUrl,
-    props.project ? { projectId: props.project, uploaderId: props.uploaderId } : { uploaderId: props.uploaderId },
+    props.projectId ? { projectId: props.projectId, uploaderId: props.uploaderId } : { uploaderId: props.uploaderId },
   );
   return (
     <NativeUploader
@@ -763,7 +763,7 @@ export interface CalmLensComposerProps {
   multiple?: boolean;
   maxFiles?: number;
   attachments?: boolean;
-  project?: string;
+  projectId?: string;
   uploaderId?: string;
   token?: string;
   getToken?: () => Promise<string>;
@@ -790,7 +790,7 @@ export function CalmLensComposer({
   const tokenSource = resolveTokenSource(
     getToken,
     tokenUrl,
-    props.project ? { projectId: props.project } : { uploaderId: props.uploaderId },
+    props.projectId ? { projectId: props.projectId } : { uploaderId: props.uploaderId },
   );
   return (
     <NativeComposer

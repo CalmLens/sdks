@@ -22,7 +22,7 @@ final class CommentsElementTest extends TestCase
     public function testAVisitorGetsTheThreadWithoutAToken(): void
     {
         $attributes = CommentsElement::attributes('proj_abc', 'node-12', 'https://example.com/node/12', 'Hello', null, new ClientTokens(self::API_KEY, 'proj_abc'));
-        self::assertSame(['project' => 'proj_abc', 'thread' => 'node-12', 'url' => 'https://example.com/node/12', 'page-title' => 'Hello'], $attributes);
+        self::assertSame(['project-id' => 'proj_abc', 'thread' => 'node-12', 'url' => 'https://example.com/node/12', 'page-title' => 'Hello'], $attributes);
     }
 
     public function testASignedInUserGetsATokenForTheirDrupalAccount(): void

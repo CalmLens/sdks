@@ -154,8 +154,11 @@ class MockTest < Minitest::Test
 
     mock.hash_lists.delete(list['id'])
     assert_empty mock.state.hash_list_entries
-    error = assert_raises(CalmLens::APIError) { mock.hash_lists.remove_entry(entry['id']) }
-    assert_equal ['hash-list-entry/not-found', 404], [error.code, error.status]
+    error = assert_raises(CalmLens::APIError) { mock.hash_lists.remove_entry(list['id'], entry['id']) }
+    assert_equal ['hash-list/not-found', 404], [error.code, error.status]
+    other = mock.hash_lists.create(name: 'Other', action: 'flag')
+    entry_error = assert_raises(CalmLens::APIError) { mock.hash_lists.remove_entry(other['id'], entry['id']) }
+    assert_equal ['hash-list-entry/not-found', 404], [entry_error.code, entry_error.status]
     error = assert_raises(CalmLens::APIError) { mock.hash_lists.list_entries(list['id']) }
     assert_equal 'hash-list/not-found', error.code
   end
@@ -487,19 +490,19 @@ class MockCleanupsTest < Minitest::Test
     mock.metadata_fields.create(id: 'source', title: 'Source', type: 'url')
   end
 
-  def test_authors_list_signals_limit_and_asset_timeline_route
+  def test_authors_list_signals_page_size_and_asset_timeline_route
     mock = CalmLens::MockServerClient.new
     a1 = mock.assets.classify(name: 'a1.txt', author_id: 'u1', content: { data: 'a', type: 'text/plain' })
     mock.assets.classify(name: 'a2.txt', author_id: 'u1', content: { data: 'b', type: 'text/plain' })
     mock.decide(a1.id, 'blocked')
 
     mock.clear_requests
-    signals = mock.authors.list_signals('u1', limit: 1)
-    assert_equal 'limit=1', URI(mock.requests.last.url).query
+    signals = mock.authors.list_signals('u1', page_size: 1)
+    assert_equal 'pageSize=1', URI(mock.requests.last.url).query
     assert_operator signals.items.size, :<=, 1
 
-    assert_raises(CalmLens::BadRequestError) { mock.authors.list_signals('u1', limit: 0) }
-    assert_raises(CalmLens::BadRequestError) { mock.authors.list_signals('u1', limit: 101) }
+    assert_raises(CalmLens::BadRequestError) { mock.authors.list_signals('u1', page_size: 0) }
+    assert_raises(CalmLens::BadRequestError) { mock.authors.list_signals('u1', page_size: 101) }
 
     mock.clear_requests
     timeline = mock.assets.list_timeline(a1.id)

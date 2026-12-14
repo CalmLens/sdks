@@ -315,7 +315,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
       },
     });
     mounted = binding.mount("picker", {
-      project: PROJECT,
+      projectId: PROJECT,
       initialPage: TOP,
       token: "clct_1",
       messages,
@@ -334,7 +334,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
   it("lists the project's assets and folders with the client token", async () => {
     const api = fakeApi({ null: TOP });
     mounted = binding.mount("picker", {
-      project: PROJECT,
+      projectId: PROJECT,
       token: "clct_1",
       messages,
       fetch: api.fetch,
@@ -362,7 +362,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
       },
     });
     mounted = binding.mount("picker", {
-      project: PROJECT,
+      projectId: PROJECT,
       token: "clct_1",
       messages,
       fetch: api.fetch,
@@ -388,7 +388,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
       },
     });
     mounted = binding.mount("picker", {
-      project: PROJECT,
+      projectId: PROJECT,
       token: "clct_1",
       messages,
       fetch: api.fetch,
@@ -403,7 +403,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
     const onSelect = mock((_assets: PickedAsset[]) => {});
     const api = fakeApi({ null: TOP });
     mounted = binding.mount("picker", {
-      project: PROJECT,
+      projectId: PROJECT,
       token: "clct_1",
       messages,
       fetch: api.fetch,
@@ -435,7 +435,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
     const onSelect = mock((_assets: PickedAsset[]) => {});
     const api = fakeApi({ null: TOP });
     mounted = binding.mount("picker", {
-      project: PROJECT,
+      projectId: PROJECT,
       token: "clct_1",
       messages,
       multiple: true,
@@ -469,7 +469,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
       shoe: { items: [asset("ast_shoe", "fldr_products")], folders: [], nextCursor: null },
     });
     mounted = binding.mount("picker", {
-      project: PROJECT,
+      projectId: PROJECT,
       token: "clct_1",
       messages,
       fetch: api.fetch,
@@ -491,7 +491,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
       page2: { items: [asset("ast_d")], folders: [], nextCursor: null },
     });
     mounted = binding.mount("picker", {
-      project: PROJECT,
+      projectId: PROJECT,
       token: "clct_1",
       messages,
       fetch: api.fetch,
@@ -510,7 +510,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
       token === "clct_old" ? "client-token/expired" : undefined,
     );
     mounted = binding.mount("picker", {
-      project: PROJECT,
+      projectId: PROJECT,
       token: "clct_old",
       getToken,
       messages,
@@ -537,7 +537,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
       url === "/api/client-token" ? Response.json({ token: "clct_fresh" }) : api.fetch(url, init),
     );
     mounted = binding.mount("picker", {
-      project: PROJECT,
+      projectId: PROJECT,
       token: "clct_old",
       tokenUrl: "/api/client-token",
       messages,
@@ -558,7 +558,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
     let refuse = true;
     const api = fakeApi({ null: TOP }, () => (refuse ? "client-token/invalid" : undefined));
     mounted = binding.mount("picker", {
-      project: PROJECT,
+      projectId: PROJECT,
       token: "clct_1",
       messages,
       fetch: api.fetch,
@@ -578,7 +578,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
     const onCancel = mock(() => {});
     const api = fakeApi({ null: TOP });
     mounted = binding.mount("picker", {
-      project: PROJECT,
+      projectId: PROJECT,
       token: "clct_1",
       messages,
       fetch: api.fetch,
@@ -588,7 +588,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
     expect(onCancel).toHaveBeenCalledTimes(1);
     mounted.unmount();
     mounted = binding.mount("picker", {
-      project: PROJECT,
+      projectId: PROJECT,
       token: "clct_1",
       messages,
       fetch: api.fetch,
@@ -601,7 +601,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
   it("updates tile selection in place without recreating tile elements", async () => {
     const api = fakeApi({ null: TOP });
     mounted = binding.mount("picker", {
-      project: PROJECT,
+      projectId: PROJECT,
       initialPage: TOP,
       token: "clct_1",
       multiple: true,
@@ -632,7 +632,7 @@ describe("createMediaPicker remount", () => {
     };
     const selected: PickedAsset[][] = [];
     const first = createMediaPicker(host, {
-      project: PROJECT,
+      projectId: PROJECT,
       token: "clct_1",
       initialPage: page,
       messages,
@@ -645,7 +645,7 @@ describe("createMediaPicker remount", () => {
     expect(host.childElementCount).toBe(0);
 
     const second = createMediaPicker(host, {
-      project: PROJECT,
+      projectId: PROJECT,
       token: "clct_1",
       initialPage: page,
       messages,

@@ -957,10 +957,10 @@ async fn hash_list_entries_come_from_assets_and_go_with_their_list() {
 
     lists.delete(HashListId::new(&list.id)).await.unwrap();
     let removed = lists
-        .remove_entry(HashListEntryId::new(&entry.id))
+        .remove_entry(HashListEntryId::new(&list.id, &entry.id))
         .await
         .unwrap_err();
-    assert_eq!(removed.code(), &ErrorCode::HashListEntryNotFound);
+    assert_eq!(removed.code(), &ErrorCode::HashListNotFound);
     assert!(mock.with_storage(|storage| storage.hash_list_entries.is_empty()));
 }
 
@@ -1119,9 +1119,9 @@ async fn iterating_uploaders_pages_oldest_first_and_fails_with_the_listing() {
 #[tokio::test]
 async fn updating_settings_replaces_them_and_only_a_real_change_moves_the_revision() {
     let mock = MockServerClient::in_memory(options()).unwrap();
-    let settings = mock.project_settings();
-    let changed = settings
-        .replace(ReplaceProjectSettings::new(
+    let projects = mock.projects();
+    let changed = projects
+        .replace_settings(ReplaceProjectSettings::new(
             ProjectSettingsDefinition::new()
                 .store_sensitive_metadata(true)
                 .remote_url_rule(RemoteUrlRule::new(
@@ -1134,11 +1134,11 @@ async fn updating_settings_replaces_them_and_only_a_real_change_moves_the_revisi
         .unwrap();
     assert_eq!(changed.revision, 2);
 
-    let read = settings.retrieve().await.unwrap();
+    let read = projects.retrieve_settings().await.unwrap();
     let mut definition = ProjectSettingsDefinition::from(read.settings.clone());
     definition.streaming_enabled = Some(true);
-    let kept = settings
-        .replace(ReplaceProjectSettings::new(definition.clone()).revision(read.revision))
+    let kept = projects
+        .replace_settings(ReplaceProjectSettings::new(definition.clone()).revision(read.revision))
         .await
         .unwrap();
     assert_eq!(kept.revision, 3);
@@ -1147,14 +1147,14 @@ async fn updating_settings_replaces_them_and_only_a_real_change_moves_the_revisi
     assert_eq!(kept.settings.remote_url_rule, read.settings.remote_url_rule);
     assert_eq!(kept.settings.human_review.allowed_sample_percent, 2.5);
 
-    let unchanged = settings
-        .replace(ReplaceProjectSettings::new(definition))
+    let unchanged = projects
+        .replace_settings(ReplaceProjectSettings::new(definition))
         .await
         .unwrap();
     assert_eq!(unchanged.revision, 3);
 
-    let reset = settings
-        .replace(ReplaceProjectSettings::new(
+    let reset = projects
+        .replace_settings(ReplaceProjectSettings::new(
             ProjectSettingsDefinition::default(),
         ))
         .await
@@ -1705,7 +1705,7 @@ async fn retries_a_keyed_folder_rename() {
     assert_eq!(error.code(), &ErrorCode::ServerInternalError);
 }
 
-/// `ensure_lenses` sends more lenses than one request takes in several, each with a key of its
+/// `lenses().ensure` sends more lenses than one request takes in several, each with a key of its
 /// own.
 #[tokio::test]
 async fn ensure_lenses_keys_each_request() {
@@ -1714,7 +1714,8 @@ async fn ensure_lenses_keys_each_request() {
         .map(|index| LensDefinition::new(format!("lens-{index}"), "Lens", "image"))
         .collect();
     mock.with_options(calmlens::RequestOptions::new().idempotency_key("lenses-1"))
-        .ensure_lenses(EnsureLenses::new(lenses))
+        .lenses()
+        .ensure(EnsureLenses::new(lenses))
         .await
         .unwrap();
     let keys: Vec<_> = mock
@@ -1975,13 +1976,13 @@ async fn project_settings_patch_keeps_what_it_leaves_out() {
     let full = ProjectSettingsDefinition::new()
         .retain_content(true)
         .block_unmoderated_assets(true);
-    mock.project_settings()
-        .replace(ReplaceProjectSettings::new(full))
+    mock.projects()
+        .replace_settings(ReplaceProjectSettings::new(full))
         .await
         .unwrap();
     let patched = mock
-        .project_settings()
-        .update(UpdateProjectSettings::new(
+        .projects()
+        .update_settings(UpdateProjectSettings::new(
             ProjectSettingsPatch::new().block_unmoderated_assets(false),
         ))
         .await
@@ -2004,7 +2005,12 @@ async fn project_settings_patch_keeps_what_it_leaves_out() {
 #[tokio::test]
 async fn project_settings_author_signals_merge_with_their_defaults() {
     let mock = MockServerClient::in_memory(options()).unwrap();
-    let initial = mock.project_settings().retrieve().await.unwrap().settings;
+    let initial = mock
+        .projects()
+        .retrieve_settings()
+        .await
+        .unwrap()
+        .settings;
     assert_eq!(
         (
             initial.author_rules.enabled,
@@ -2015,8 +2021,8 @@ async fn project_settings_author_signals_merge_with_their_defaults() {
         (false, 3, false, 5)
     );
     let patched = mock
-        .project_settings()
-        .update(UpdateProjectSettings::new(
+        .projects()
+        .update_settings(UpdateProjectSettings::new(
             ProjectSettingsPatch::new()
                 .author_rules(AuthorRulesPatch::new().enabled(true).strikes(2))
                 .author_signals(
@@ -2042,8 +2048,8 @@ async fn project_settings_author_signals_merge_with_their_defaults() {
     assert_eq!(patched, expected);
     // `null` returns them to their defaults.
     let cleared = mock
-        .project_settings()
-        .update(UpdateProjectSettings::new(
+        .projects()
+        .update_settings(UpdateProjectSettings::new(
             ProjectSettingsPatch::new()
                 .clear_author_rules()
                 .clear_author_signals(),
@@ -2442,8 +2448,8 @@ async fn uploader_uploads_enforce_project_origins_and_native_apps() {
         .unwrap();
     assert_eq!(first.uploader_id.as_deref(), Some(avatar.as_str()));
 
-    mock.project_settings()
-        .update(UpdateProjectSettings::new(
+    mock.projects()
+        .update_settings(UpdateProjectSettings::new(
             ProjectSettingsPatch::new()
                 .origins(["https://app.example.com", "http://localhost:*"])
                 .native_apps(false),
@@ -2504,8 +2510,8 @@ async fn uploader_uploads_enforce_project_origins_and_native_apps() {
     }
 
     // Enabling native_apps allows omitted origin while still refusing disallowed browser origins.
-    mock.project_settings()
-        .update(UpdateProjectSettings::new(
+    mock.projects()
+        .update_settings(UpdateProjectSettings::new(
             ProjectSettingsPatch::new().native_apps(true),
         ))
         .await
@@ -2547,8 +2553,8 @@ async fn imports_a_guest_by_email_and_refuses_an_author_with_neither() {
     };
     let guest = DiscussionImportAuthor::guest("Guest", "Guest@Example.com");
     let imported = mock
-        .projects()
-        .import_discussions(ImportDiscussions::new(vec![line("c1", guest)]))
+        .discussions()
+        .import(ImportDiscussions::new(vec![line("c1", guest)]))
         .await
         .unwrap();
     assert_eq!(imported.imported, 1);
@@ -2574,8 +2580,8 @@ async fn imports_a_guest_by_email_and_refuses_an_author_with_neither() {
     let mut nobody = DiscussionImportAuthor::guest("Nobody", "x@example.com");
     nobody.email = Default::default();
     let error = mock
-        .projects()
-        .import_discussions(ImportDiscussions::new(vec![line("c2", nobody)]))
+        .discussions()
+        .import(ImportDiscussions::new(vec![line("c2", nobody)]))
         .await
         .unwrap_err();
     assert_eq!(
@@ -2596,13 +2602,13 @@ async fn imports_a_guest_by_email_and_refuses_an_author_with_neither() {
 #[tokio::test]
 async fn discussion_attachments_setting_and_import_validation() {
     let mock = MockServerClient::in_memory(MockOptions::new()).unwrap();
-    let site = mock.project_settings().retrieve().await.unwrap();
+    let site = mock.projects().retrieve_settings().await.unwrap();
     assert!(!site.settings.discussions.attachments);
     assert_eq!(site.attachment_uploader_id, None);
 
     let updated = mock
-        .project_settings()
-        .update(UpdateProjectSettings::new(
+        .projects()
+        .update_settings(UpdateProjectSettings::new(
             ProjectSettingsPatch::new().discussions(DiscussionSettingsPatch::new().attachments(true)),
         ))
         .await
@@ -2627,8 +2633,8 @@ async fn discussion_attachments_setting_and_import_validation() {
         .attachments(attachments)
     };
     let imported = mock
-        .projects()
-        .import_discussions(ImportDiscussions::new(vec![import_line(
+        .discussions()
+        .import(ImportDiscussions::new(vec![import_line(
             "c1",
             four.clone(),
         )]))
@@ -2667,15 +2673,15 @@ async fn discussion_attachments_setting_and_import_validation() {
     let mut five = four;
     five.push(DiscussionImportAttachment::new("https://example.com/5.png"));
     let err = mock
-        .projects()
-        .import_discussions(ImportDiscussions::new(vec![import_line("c2", five)]))
+        .discussions()
+        .import(ImportDiscussions::new(vec![import_line("c2", five)]))
         .await
         .unwrap_err();
     expect_issue(err, "posts.0.attachments", ErrorCode::ValidationTooBig);
 
     let err = mock
-        .projects()
-        .import_discussions(ImportDiscussions::new(vec![import_line(
+        .discussions()
+        .import(ImportDiscussions::new(vec![import_line(
             "c3",
             vec![DiscussionImportAttachment::new("ftp://example.com/1.png")],
         )]))
@@ -2923,10 +2929,10 @@ async fn timeline_route_events_since_zero_search_cursor_signals_and_webhooks() {
     assert!(!page2.has_more);
     assert_eq!(page2.next_cursor, None);
 
-    // Authors signals take ListAuthorSignals and send limit.
+    // Authors signals take ListAuthorSignals and send pageSize.
     let signals = mock
         .authors()
-        .list_signals(ListAuthorSignals::new("author-1").limit(10))
+        .list_signals(ListAuthorSignals::new("author-1").page_size(10))
         .await
         .unwrap();
     assert!(signals.items.is_empty());

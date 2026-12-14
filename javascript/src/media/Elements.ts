@@ -63,7 +63,7 @@ const VIDEO_PROPERTIES = [
 ] as const;
 
 const PICKER_PROPERTIES = [
-  "project",
+  "projectId",
   "token",
   "tokenUrl",
   "multiple",
@@ -521,9 +521,9 @@ export class CalmLensVideoElement extends BaseElement {
 }
 
 /**
- * `<calmlens-media-picker project="proj_…" token-url="/api/client-token">` lists a project's folders
+ * `<calmlens-media-picker project-id="proj_…" token-url="/api/client-token">` lists a project's folders
  * and assets for your users to choose from, and dispatches `calmlens-select` with the chosen
- * assets (`{ id, url, … }[]`). Attributes: `project`, `token`, `token-url`, `multiple`,
+ * assets (`{ id, url, … }[]`). Attributes: `project-id`, `token`, `token-url`, `multiple`,
  * `max-selected`, `accept`, `folder-id`, `base-url`, and `name` (form-associated). Properties:
  * `getToken`, `messages`, `theme`, `fetch` and `selected`. Also dispatches `calmlens-cancel`
  * (from the cancel button, shown when `cancelable` is set) and `calmlens-selection-change`.
@@ -532,7 +532,7 @@ export class CalmLensMediaPickerElement extends BaseElement {
   static formAssociated = true;
 
   static observedAttributes = [
-    "project",
+    "project-id",
     "token",
     "token-url",
     "multiple",
@@ -575,11 +575,11 @@ export class CalmLensMediaPickerElement extends BaseElement {
     setBooleanAttr(this, "disabled", value);
   }
 
-  get project(): string {
-    return this.getAttribute("project") ?? "";
+  get projectId(): string {
+    return this.getAttribute("project-id") ?? "";
   }
-  set project(value: string) {
-    setStringAttr(this, "project", value);
+  set projectId(value: string) {
+    setStringAttr(this, "project-id", value);
   }
 
   get token(): string | undefined {
@@ -707,7 +707,7 @@ export class CalmLensMediaPickerElement extends BaseElement {
 
   #options(): MediaPickerOptions {
     return {
-      project: this.project,
+      projectId: this.projectId,
       initialPage: this.initialPage,
       token: this.token,
       tokenUrl: this.tokenUrl,
@@ -750,7 +750,7 @@ export class CalmLensMediaPickerElement extends BaseElement {
   }
 
   #update() {
-    if (!this.isConnected || !this.project) return;
+    if (!this.isConnected || !this.projectId) return;
     if (this.#picker) this.#picker.update(this.#options());
     else {
       this.#picker = createMediaPicker(this, this.#options());
@@ -829,7 +829,8 @@ declare global {
       "calmlens-media-picker": CustomElementAttributes<{
         name?: string;
         disabled?: boolean | string;
-        project: string;
+        "project-id"?: string;
+        projectId?: string;
         token?: string;
         "token-url"?: string;
         tokenUrl?: string;

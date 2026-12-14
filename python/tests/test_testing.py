@@ -211,8 +211,11 @@ class MockTests(unittest.TestCase):
         c.hash_lists.delete(hash_list_id=hash_list["id"])
         self.assertEqual(list(c.database_storage.hash_list_entries), [kept["id"]])
         with self.assertRaises(CalmLensAPIError) as raised:
-            c.hash_lists.remove_entry(entry_id=added["id"])
+            c.hash_lists.remove_entry(hash_list_id=other["id"], entry_id=added["id"])
         self.assertEqual(raised.exception.code, error_codes.HASH_LIST_ENTRY_NOT_FOUND)
+        with self.assertRaises(CalmLensAPIError) as raised:
+            c.hash_lists.remove_entry(hash_list_id=hash_list["id"], entry_id=added["id"])
+        self.assertEqual(raised.exception.code, error_codes.HASH_LIST_NOT_FOUND)
 
     def test_a_declared_perceptual_hash_makes_a_copy_a_near_match_of_a_listed_image(self):
         def flip(value, bits):
@@ -969,12 +972,12 @@ class MockConfigurationAndCaptureTests(unittest.TestCase):
         c = MockCalmLensServerClient()
         lenses = [{"identifier": f"lens-{n}", "name": f"Lens {n}", "type": "image",
                    "transform": {"width": 100 + n}} for n in range(101)]
-        ensured = c.ensure_lenses(lenses=lenses, options={"idempotency_key": "lenses-1"})
+        ensured = c.lenses.ensure(lenses=lenses, options={"idempotency_key": "lenses-1"})
         self.assertEqual(len(ensured), 101)
         self.assertEqual([r.get_header("Idempotency-Key") for r in c.requests], ["lenses-1:chunk-1", "lenses-1:chunk-2"])
         more = [{**lens, "identifier": f"other-{n}"} for n, lens in enumerate(lenses)]
         with self.assertRaises(CalmLensError) as raised:
-            c.ensure_lenses(lenses=more, options={"idempotency_key": "k" * 241})
+            c.lenses.ensure(lenses=more, options={"idempotency_key": "k" * 241})
         self.assertEqual(raised.exception.code, error_codes.SDK_INVALID_ARGUMENT)
         self.assertEqual(len(c.requests), 2)
 
@@ -1038,18 +1041,18 @@ class MockProjectConfigurationTests(unittest.TestCase):
     def test_an_imported_guest_with_only_an_email_is_an_author_by_that_email(self) -> None:
         line = {"id": "c1", "thread": {"key": "post-1"}, "body": "Hello", "created_at": 1_700_000_000_000,
                 "author": {"name": "Guest", "email": "Guest@Example.com"}}
-        self.assertEqual(self.client.projects.import_discussions(posts=[line])["imported"], 1)
+        self.assertEqual(self.client.discussions.import_posts(posts=[line])["imported"], 1)
         authors = self.client.authors.list(email="guest@example.com")["items"]
         self.assertEqual([(author["authorId"].startswith("athr_"), author["profile"]["name"]) for author in authors],
                          [(True, "Guest")])
         with self.assertRaises(CalmLensAPIError) as raised:
-            self.client.projects.import_discussions(posts=[
+            self.client.discussions.import_posts(posts=[
                 {**line, "id": "c2", "author": {"name": "Nobody"}}])
         self.assertEqual([(issue["path"], issue["code"]) for issue in raised.exception.details["issues"]],
                          [("posts.0.author.id", "validation/invalid-value")])
 
     def test_site_theme_palettes_are_validated_and_replaced_whole(self) -> None:
-        theme = self.client.project_settings.update(
+        theme = self.client.projects.update_settings(
             settings={"theme": {"dark": {"primary": " #A1B2C3 ", "surface": None}}}).settings.theme
         self.assertEqual(theme.dark.to_dict(), {"primary": "#A1B2C3", "surface": None})
         self.assertEqual(theme.light.to_dict(), {"primary": None, "surface": None})
@@ -1065,25 +1068,25 @@ class MockProjectConfigurationTests(unittest.TestCase):
         for value, path, code in theme_cases:
             with self.subTest(theme=value):
                 with self.assertRaises(CalmLensAPIError) as raised:
-                    self.client.project_settings.replace(settings={"theme": value})
+                    self.client.projects.replace_settings(settings={"theme": value})
                 self.assertIn((path, code), [(i["path"], i["code"]) for i in raised.exception.details["issues"]])
-        self.assertEqual(self.client.project_settings.retrieve().settings.theme.dark.primary, "#A1B2C3")
+        self.assertEqual(self.client.projects.retrieve_settings().settings.theme.dark.primary, "#A1B2C3")
 
     def test_project_settings_and_discussion_imports_handle_attachments(self) -> None:
-        created = self.client.project_settings.retrieve()
+        created = self.client.projects.retrieve_settings()
         self.assertIsNone(created.avatar_uploader_id)
         self.assertIsNone(created.attachment_uploader_id)
         self.assertFalse(created.settings.discussions.attachments)
-        updated = self.client.project_settings.update(settings={"discussions": {"attachments": True}})
+        updated = self.client.projects.update_settings(settings={"discussions": {"attachments": True}})
         self.assertTrue(updated.settings.discussions.attachments)
         with self.assertRaises(CalmLensAPIError) as raised:
-            self.client.project_settings.update(settings={"discussions": {"attachments": "yes"}})  # type: ignore[typeddict-item]
+            self.client.projects.update_settings(settings={"discussions": {"attachments": "yes"}})  # type: ignore[typeddict-item]
         self.assertEqual([(i["path"], i["code"]) for i in raised.exception.details["issues"]],
                          [("settings.discussions.attachments", "validation/invalid-type")])
 
         base = {"id": "c1", "thread": {"key": "post-1"}, "body": "Look", "created_at": 1_700_000_000_000,
                 "author": {"id": "u-1", "name": "Ada"}}
-        self.assertEqual(self.client.projects.import_discussions(
+        self.assertEqual(self.client.discussions.import_posts(
             posts=[{**base, "attachments": [{"url": f"https://example.com/{n}.jpg"} for n in range(4)]}])["imported"], 1)
         post = self.client.posts.list().items[0]
         self.assertEqual(post.attachments, [])
@@ -1101,7 +1104,7 @@ class MockProjectConfigurationTests(unittest.TestCase):
         ]
         for attachments, expected_path, expected_code in bad_cases:
             with self.subTest(attachments=attachments), self.assertRaises(CalmLensAPIError) as raised:
-                self.client.projects.import_discussions(posts=[{**base, "id": "c2", "attachments": attachments}])
+                self.client.discussions.import_posts(posts=[{**base, "id": "c2", "attachments": attachments}])
             self.assertEqual([(i["path"], i["code"]) for i in raised.exception.details["issues"]],
                              [(expected_path, expected_code)])
 
@@ -1222,27 +1225,27 @@ class MockProjectConfigurationTests(unittest.TestCase):
         self.assertTrue(newest["hasMore"])
 
     def test_settings_left_out_return_to_their_defaults_and_unchanged_settings_keep_the_revision(self) -> None:
-        settings = self.client.project_settings
-        changed = settings.replace(settings={"blockUnmoderatedAssets": False, "humanReview": {"allowedSamplePercent": 5}})
+        projects = self.client.projects
+        changed = projects.replace_settings(settings={"blockUnmoderatedAssets": False, "humanReview": {"allowedSamplePercent": 5}})
         self.assertEqual((changed["revision"], changed["settings"]["blockUnmoderatedAssets"]), (2, False))
         self.assertEqual(changed["settings"]["humanReview"]["allowedSamplePercent"], 5)
         self.assertEqual(changed["settings"]["humanReview"]["restrictedSamplePercent"], 0)
-        self.assertEqual(settings.replace(settings=changed["settings"])["revision"], 2)
-        reset = settings.replace(settings={})
+        self.assertEqual(projects.replace_settings(settings=changed["settings"])["revision"], 2)
+        reset = projects.replace_settings(settings={})
         self.assertEqual((reset["revision"], reset["settings"]["blockUnmoderatedAssets"]), (3, True))
         self.assertEqual(reset["settings"]["humanReview"]["allowedSamplePercent"], 0)
 
     def test_author_rules_and_signals_patch_member_by_member_onto_their_defaults(self) -> None:
-        settings = self.client.project_settings
-        initial = to_json(settings.retrieve()["settings"])
+        projects = self.client.projects
+        initial = to_json(projects.retrieve_settings()["settings"])
         self.assertEqual(initial["authorRules"], {"enabled": False, "strikes": 3, "windowDays": 30,
                                                   "status": "watched", "durationDays": 7})
         self.assertEqual(initial["authorSignals"], {
             "velocity": {"enabled": False, "uploads": 30, "windowMinutes": 10, "effect": "watch", "durationDays": 1},
             "repetition": {"enabled": True, "copies": 5, "windowHours": 24, "acrossAuthors": False,
                            "effect": "watch", "durationDays": 7}})
-        settings.update(settings={"author_rules": {"enabled": True, "strikes": 2}})
-        patched = settings.update(settings={"author_signals": {"velocity": {"enabled": True, "uploads": 5}}})
+        projects.update_settings(settings={"author_rules": {"enabled": True, "strikes": 2}})
+        patched = projects.update_settings(settings={"author_signals": {"velocity": {"enabled": True, "uploads": 5}}})
         self.assertEqual(self.client.requests[-1].body,
                          {"settings": {"authorSignals": {"velocity": {"enabled": True, "uploads": 5}}}})
         expected = json.loads(json.dumps(initial))
@@ -1250,11 +1253,11 @@ class MockProjectConfigurationTests(unittest.TestCase):
         expected["authorSignals"]["velocity"].update(enabled=True, uploads=5)
         self.assertEqual((patched["revision"], to_json(patched["settings"])), (3, expected))
         # ``None`` returns them to their defaults.
-        cleared = settings.update(settings={"author_rules": None, "author_signals": None})
+        cleared = projects.update_settings(settings={"author_rules": None, "author_signals": None})
         self.assertEqual((cleared["revision"], to_json(cleared["settings"])), (4, initial))
 
     def test_the_indexing_budget_is_sent_beside_the_settings(self) -> None:
-        self.client.project_settings.replace(settings={"aiMediaSearchEnabled": True}, search_indexing_budget_units=12)
+        self.client.projects.replace_settings(settings={"aiMediaSearchEnabled": True}, search_indexing_budget_units=12)
         self.assertEqual(self.client.requests[-1].body, {"settings": {"aiMediaSearchEnabled": True},
                                                          "searchIndexingBudgetUnits": 12})
 
@@ -1391,12 +1394,12 @@ class MockProjectConfigurationTests(unittest.TestCase):
         # events.list defaults to since=0 when neither cursor nor since is supplied.
         self.assertGreaterEqual(len(self.client.events.list().items), 2)
 
-        # authors.list_signals validates limit 1..100.
+        # authors.list_signals validates page_size 1..100.
         self.client.assets.classify(name="authored.txt", content={"plainText": "hi"}, author_id="author-1")
-        self.assertEqual(self.client.authors.list_signals(author_id="author-1", limit=10).items, [])
+        self.assertEqual(self.client.authors.list_signals(author_id="author-1", page_size=10).items, [])
         for bad_limit, code in ((0, "validation/too-small"), (101, "validation/too-big")):
             with self.assertRaises(CalmLensAPIError) as raised:
-                self.client.authors.list_signals(author_id="author-1", limit=bad_limit)
+                self.client.authors.list_signals(author_id="author-1", page_size=bad_limit)
             self.assertEqual(raised.exception.details["issues"][0]["code"], code)
 
 

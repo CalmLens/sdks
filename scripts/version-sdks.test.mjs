@@ -40,7 +40,7 @@ test("version synchronization updates every native SDK without changing dependen
       "integrations/nodebb/package.json",
       "integrations/nodebb/library.js",
       "integrations/drupal/calmlens.info.yml",
-      ...["strapi", "ghost", "sanity", "contentful"].map(
+      ...["strapi", "ghost", "sanity", "contentful", "cloudinary"].map(
         (name) => `integrations/${name}/package.json`,
       ),
     ]) {
@@ -136,7 +136,7 @@ test("version synchronization updates every native SDK without changing dependen
       readFileSync(join(root, "integrations/nodebb/library.js"), "utf8"),
       /^const VERSION = "2\.3\.4";$/m,
     );
-    for (const name of ["strapi", "ghost", "sanity", "contentful", "nodebb"])
+    for (const name of ["strapi", "ghost", "sanity", "contentful", "cloudinary", "nodebb"])
       assert.equal(
         JSON.parse(readFileSync(join(root, "integrations", name, "package.json"), "utf8")).version,
         "2.3.4",

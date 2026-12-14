@@ -1,4 +1,4 @@
-// Packs the CMS integrations (integrations/{strapi,ghost,sanity,contentful}) as npm package tarballs for
+// Packs the CMS/media integrations (integrations/{strapi,ghost,sanity,contentful,cloudinary}) as npm package tarballs for
 // their `cms/v<version>` GitHub release. Each is released with the JavaScript SDK and takes its
 // version (version-sdks.mjs keeps them on it); a release tag, when passed, must be
 // `cms/v<that version>`. Each package is installed from its own lockfile, linked against this
@@ -13,7 +13,7 @@ import { appendFileSync, mkdirSync, readFileSync, rmSync, symlinkSync } from "no
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const INTEGRATIONS = ["strapi", "ghost", "sanity", "contentful"];
+export const INTEGRATIONS = ["strapi", "ghost", "sanity", "contentful", "cloudinary"];
 export const TAG_PREFIX = "cms/v";
 
 const versionOf = (directory) =>

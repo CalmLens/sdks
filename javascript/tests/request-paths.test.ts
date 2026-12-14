@@ -73,6 +73,6 @@ describe("request paths", () => {
       assetId: "a/../b?c",
       part: { plainText: "final", partNumber: 2, isFinal: true },
     });
-    expect(requests.map(({ url }) => url.pathname)).toEqual(["/v1/assets/a%2F..%2Fb%3Fc/part"]);
+    expect(requests.map(({ url }) => url.pathname)).toEqual(["/v1/assets/a%2F..%2Fb%3Fc/parts"]);
   });
 });

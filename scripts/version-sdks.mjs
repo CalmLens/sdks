@@ -31,10 +31,10 @@ const cargoLock = /(\[\[package\]\]\nname = "calmlens"\nversion = ")[^"]+(")/;
  * SDK version before versioning, and `--check` reports the message when it does not.
  */
 export const companions = {
-  // The CMS integrations (integrations/{strapi,ghost,sanity,contentful}) are released with the
+  // The CMS/media integrations (integrations/{strapi,ghost,sanity,contentful,cloudinary}) are released with the
   // JavaScript SDK, as npm package tarballs on a `cms/v<version>` GitHub release (release-cms.yml).
   javascript: [
-    ...["strapi", "ghost", "sanity", "contentful"].map((name) => [
+    ...["strapi", "ghost", "sanity", "contentful", "cloudinary"].map((name) => [
       `integrations/${name}/package.json`,
       /^( {2}"version": ")[^"]+(")/m,
       `The ${name} integration's version disagrees with the JavaScript SDK version`,

@@ -201,6 +201,7 @@ public final class CalmLensServerClient implements AutoCloseable {
   private final FolderService folders = new FolderService();
   private final AuthorService authors = new AuthorService();
   private final ProjectService projects = new ProjectService();
+  private final DiscussionService discussions = new DiscussionService();
   private final CustomDomainService domains = new CustomDomainService();
   private final ThreadService threads = new ThreadService();
   private final PostService posts = new PostService();
@@ -209,7 +210,6 @@ public final class CalmLensServerClient implements AutoCloseable {
   private final PolicyService policies = new PolicyService();
   private final LensService lenses = new LensService();
   private final UploaderService uploaders = new UploaderService();
-  private final ProjectSettingsService projectSettings = new ProjectSettingsService();
   private final MetadataFieldService metadataFields = new MetadataFieldService();
   private final EventService events = new EventService();
   private final CdnService cdn = new CdnService();
@@ -222,8 +222,10 @@ public final class CalmLensServerClient implements AutoCloseable {
   public FolderService folders() { return folders; }
   /** @return the project's authors: each {@code authorId} its uploads name, and each reader of hosted Comments, with strikes and a status */
   public AuthorService authors() { return authors; }
-  /** @return platform settings and discussion imports */
+  /** @return the project's settings */
   public ProjectService projects() { return projects; }
+  /** @return discussion imports for this project */
+  public DiscussionService discussions() { return discussions; }
   /** @return the project's custom domains: hostnames of your own that serve its assets */
   public CustomDomainService domains() { return domains; }
   /** @return a project's discussion threads */
@@ -240,8 +242,6 @@ public final class CalmLensServerClient implements AutoCloseable {
   public LensService lenses() { return lenses; }
   /** @return the project's uploaders */
   public UploaderService uploaders() { return uploaders; }
-  /** @return the project's settings */
-  public ProjectSettingsService projectSettings() { return projectSettings; }
   /** @return the project's metadata fields */
   public MetadataFieldService metadataFields() { return metadataFields; }
   /** @return the events feed */
@@ -1779,7 +1779,7 @@ public final class CalmLensServerClient implements AutoCloseable {
       UploadForm.Built form = UploadForm.build(fields, type, first);
       asset = decode(upload(project("assets"), query, form.body(), form.contentType(), "part", base, false), Asset.class);
     }
-    String path = "/assets/" + id(asset.getId()) + "/part";
+    String path = "/assets/" + id(asset.getId()) + "/parts";
     // Later parts are uploadPart's requests, as request listeners, logs and the mock name them.
     CalmLensServerClient parts = with(null, "assets.uploadPart", false);
     // Part 1 is stored by now: carry on after the last part the API has.
@@ -1828,7 +1828,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
   /** A later part of a multipart upload, sent without a {@code Content-Type}, as the API reads it. */
   private Asset sendPart(String assetId, @Nullable AssetUploadPartParams options, @Nullable String key) {
-    String path = "/assets/" + id(assetId) + "/part";
+    String path = "/assets/" + id(assetId) + "/parts";
     if (options == null || options.getPart().isEmpty()) throw argument("Part params are required");
     JsonObject o = encode(options);
     JsonObject part = o.getAsJsonObject("part");
@@ -2582,7 +2582,7 @@ public final class CalmLensServerClient implements AutoCloseable {
      */
     public Asset decide(String assetId, AssetDecideParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "assets.decide");
-      return c.decode(c.json("POST", "/assets/" + id(assetId) + "/decision", null, encode(required(params))), Asset.class);
+      return c.decode(c.json("POST", "/assets/" + id(assetId) + "/decisions", null, encode(required(params))), Asset.class);
     }
 
     /**
@@ -3153,7 +3153,7 @@ public final class CalmLensServerClient implements AutoCloseable {
      * Lists the bot and spam signals CalmLens recorded on the author, newest first.
      *
      * @param authorId the {@code authorId} your uploads name
-     * @param params optional limit on how many signals to return, or null
+     * @param params optional page size, or null
      * @return the author's signals
      */
     public AuthorSignalList listSignals(String authorId, @Nullable AuthorListSignalsParams params) { return listSignals(authorId, params, null); }
@@ -3171,7 +3171,7 @@ public final class CalmLensServerClient implements AutoCloseable {
      * Lists the bot and spam signals CalmLens recorded on the author, newest first.
      *
      * @param authorId the {@code authorId} your uploads name
-     * @param params optional limit on how many signals to return, or null
+     * @param params optional page size, or null
      * @param requestOptions deadlines, retries and headers for this call
      * @return the author's signals
      */
@@ -3310,21 +3310,75 @@ public final class CalmLensServerClient implements AutoCloseable {
   }
 
   /**
-   * Project comment imports. Reached through {@link CalmLensServerClient#projects()}.
+   * The project's settings, with defaults filled in. {@link #replaceSettings} replaces them: settings left
+   * out return to their defaults. Send the {@code revision} you read to refuse a change made since.
+   * Reached through {@link CalmLensServerClient#projects()}.
    */
   public final class ProjectService {
     private ProjectService() {}
 
+    /** @return the project's settings and their revision */
+    public ProjectSettingsResource retrieveSettings() { return retrieveSettings(null); }
+
+    /**
+     * @param requestOptions deadlines, retries and headers for this call
+     * @return the project's settings and their revision
+     */
+    public ProjectSettingsResource retrieveSettings(@Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "projects.retrieveSettings");
+      return c.decode(c.json("GET", project("settings"), null, null), ProjectSettingsResource.class);
+    }
+
+    /** @param params the complete settings and, optionally, the revision you read @return the saved settings */
+    public ProjectSettingsResource replaceSettings(ProjectSettingsReplaceParams params) { return replaceSettings(params, null); }
+
+    /**
+     * @param params the complete settings and, optionally, the revision you read
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the saved settings
+     */
+    public ProjectSettingsResource replaceSettings(ProjectSettingsReplaceParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "projects.replaceSettings");
+      return c.decode(c.json("PUT", project("settings"), null, encode(required(params))), ProjectSettingsResource.class);
+    }
+
+    /**
+     * Changes some of the project's settings: {@code settings} is a JSON Merge Patch, so only the
+     * settings you set change, nested objects merge option by option, lists replace the current one
+     * whole, and a cleared setting returns to its default.
+     *
+     * @param params the changes and, optionally, the revision you read
+     * @return the saved settings
+     */
+    public ProjectSettingsResource updateSettings(ProjectSettingsUpdateParams params) { return updateSettings(params, null); }
+
+    /**
+     * @param params the changes and, optionally, the revision you read
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the saved settings
+     */
+    public ProjectSettingsResource updateSettings(ProjectSettingsUpdateParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "projects.updateSettings");
+      return c.decode(c.json("PATCH", project("settings"), null, encode(required(params))), ProjectSettingsResource.class);
+    }
+  }
+
+  /**
+   * Discussion imports for this project. Reached through {@link CalmLensServerClient#discussions()}.
+   */
+  public final class DiscussionService {
+    private DiscussionService() {}
+
     /** @param params up to 1,000 posts, parents before their replies @return how many were imported, updated and skipped, and which failed */
-    public DiscussionImportResult importDiscussions(DiscussionImportParams params) { return importDiscussions(params, null); }
+    public DiscussionImportResult importPosts(DiscussionImportParams params) { return importPosts(params, null); }
 
     /**
      * @param params up to 1,000 posts, parents before their replies
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return how many were imported, updated and skipped, and which failed
      */
-    public DiscussionImportResult importDiscussions(DiscussionImportParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "projects.importDiscussions");
+    public DiscussionImportResult importPosts(DiscussionImportParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "discussions.import");
       return c.decode(c.json("POST", project("discussion-imports"), null, encode(required(params))), DiscussionImportResult.class);
     }
   }
@@ -3732,18 +3786,24 @@ public final class CalmLensServerClient implements AutoCloseable {
       return c.decode(c.json("POST", "/hash-lists/" + id(hashListId) + "/entries", null, encode(required(params))), HashListEntry.class);
     }
 
-    /** Removes a hash from its list; later uploads no longer match it. @param entryId the entry */
-    public void removeEntry(String entryId) { removeEntry(entryId, null); }
+    /**
+     * Removes a hash from its list; later uploads no longer match it.
+     *
+     * @param hashListId the hash list
+     * @param entryId the entry
+     */
+    public void removeEntry(String hashListId, String entryId) { removeEntry(hashListId, entryId, null); }
 
     /**
      * Removes a hash from its list; later uploads no longer match it.
      *
+     * @param hashListId the hash list
      * @param entryId the entry
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      */
-    public void removeEntry(String entryId, @Nullable RequestOptions requestOptions) {
+    public void removeEntry(String hashListId, String entryId, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "hashLists.removeEntry");
-      success(c.json("DELETE", "/hash-list-entries/" + id(entryId), null, null));
+      success(c.json("DELETE", "/hash-lists/" + id(hashListId) + "/entries/" + id(entryId), null, null));
     }
   }
 
@@ -4065,60 +4125,6 @@ public final class CalmLensServerClient implements AutoCloseable {
     public void delete(String uploaderId, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "uploaders.delete");
       success(c.json("DELETE", "/uploaders/" + id(uploaderId), null, null));
-    }
-  }
-
-  /**
-   * The project's settings, with defaults filled in. {@link #replace} replaces them: settings left
-   * out return to their defaults. Send the {@code revision} you read to refuse a change made since.
-   * Reached through {@link CalmLensServerClient#projectSettings()}.
-   */
-  public final class ProjectSettingsService {
-    private ProjectSettingsService() {}
-
-    /** @return the project's settings and their revision */
-    public ProjectSettingsResource retrieve() { return retrieve(null); }
-
-    /**
-     * @param requestOptions deadlines, retries and headers for this call
-     * @return the project's settings and their revision
-     */
-    public ProjectSettingsResource retrieve(@Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "projectSettings.retrieve");
-      return c.decode(c.json("GET", project("settings"), null, null), ProjectSettingsResource.class);
-    }
-
-    /** @param params the complete settings and, optionally, the revision you read @return the saved settings */
-    public ProjectSettingsResource replace(ProjectSettingsReplaceParams params) { return replace(params, null); }
-
-    /**
-     * @param params the complete settings and, optionally, the revision you read
-     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
-     * @return the saved settings
-     */
-    public ProjectSettingsResource replace(ProjectSettingsReplaceParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "projectSettings.replace");
-      return c.decode(c.json("PUT", project("settings"), null, encode(required(params))), ProjectSettingsResource.class);
-    }
-
-    /**
-     * Changes some of the project's settings: {@code settings} is a JSON Merge Patch, so only the
-     * settings you set change, nested objects merge option by option, lists replace the current one
-     * whole, and a cleared setting returns to its default.
-     *
-     * @param params the changes and, optionally, the revision you read
-     * @return the saved settings
-     */
-    public ProjectSettingsResource update(ProjectSettingsUpdateParams params) { return update(params, null); }
-
-    /**
-     * @param params the changes and, optionally, the revision you read
-     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
-     * @return the saved settings
-     */
-    public ProjectSettingsResource update(ProjectSettingsUpdateParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "projectSettings.update");
-      return c.decode(c.json("PATCH", project("settings"), null, encode(required(params))), ProjectSettingsResource.class);
     }
   }
 
@@ -4612,14 +4618,14 @@ public final class CalmLensServerClient implements AutoCloseable {
 
   /**
    * The project's lenses: named image transforms the CDN applies at {@code /@<identifier>}. The CDN
-   * serves files made with each lens's current definition. {@link #ensureLenses} creates or changes
+   * serves files made with each lens's current definition. {@link #ensure} creates or changes
    * lenses by identifier, for applications that declare theirs in code. Reached through {@link
    * CalmLensServerClient#lenses()}.
    */
   public final class LensService {
     private LensService() {}
 
-    /** A lens changed here no longer has the definition {@code ensureLens} cached for it. */
+    /** A lens changed here no longer has the definition {@code ensure} cached for it. */
     private void forget(java.util.function.Predicate<Lens> matches) {
       lensCache.ensured.values().removeIf(matches);
     }
@@ -4724,89 +4730,80 @@ public final class CalmLensServerClient implements AutoCloseable {
       success(c.json("DELETE", "/lenses/" + id(lensId), null, null));
       forget(cached -> cached.getId().equals(lensId));
     }
-  }
 
-  /**
-   * Creates a named lens, or changes it to this definition. Sending the same definition again
-   * returns the lens unchanged, from this client's lens cache once it has seen it.
-   *
-   * @param params the lens definition
-   * @return the lens
-   */
-  public Lens ensureLens(LensCreateParams params) { return ensureLenses(List.of(required(params))).get(0); }
+    /**
+     * Creates or changes lenses by identifier.
+     *
+     * @param lenses the lens definitions
+     * @return the lenses, in the order given
+     * @see #ensure(List, RequestOptions)
+     */
+    public List<Lens> ensure(List<LensCreateParams> lenses) { return ensure(lenses, null); }
 
-  /** The most lens definitions {@link #ensureLenses} sends in one request. */
-  public static final int ENSURE_LENSES_MAX_PER_REQUEST = 100;
-
-  /**
-   * Creates or changes lenses by identifier, as {@link #ensureLens} does.
-   *
-   * @param lenses the lens definitions
-   * @return the lenses, in the order given
-   * @see #ensureLenses(List, RequestOptions)
-   */
-  public List<Lens> ensureLenses(List<LensCreateParams> lenses) { return ensureLenses(lenses, null); }
-
-  /**
-   * Creates or changes lenses by identifier, as {@link #ensureLens} does. Definitions already
-   * ensured by this client (or a client derived from it with {@link #withRequestOptions}) are not
-   * sent again, and concurrent calls for the same new definitions share one request. More than
-   * {@link #ENSURE_LENSES_MAX_PER_REQUEST} new definitions are sent in consecutive requests, in
-   * order; with an idempotency key, request {@code n} of those carries {@code <key>:chunk-<n>}, so
-   * the key can be at most 240 characters.
-   *
-   * @param lenses the lens definitions
-   * @param requestOptions deadlines, retries, headers and an idempotency key for each request
-   * @return the lenses, in the order given
-   */
-  public List<Lens> ensureLenses(List<LensCreateParams> lenses, @Nullable RequestOptions requestOptions) {
-    CalmLensServerClient c = with(requestOptions, "ensureLenses");
-    if (lenses == null || lenses.isEmpty()) throw argument("At least one lens is required");
-    JsonArray definitions = Json.GSON.toJsonTree(lenses).getAsJsonArray();
-    LinkedHashMap<String, JsonObject> missing = new LinkedHashMap<>();
-    List<String> keys = new ArrayList<>();
-    for (JsonElement lens : definitions) {
-      if (!lens.isJsonObject() || str(lens.getAsJsonObject(), "identifier", "").isEmpty()) throw argument("Lens identifier is required");
-      JsonObject value = lens.getAsJsonObject();
-      String key = lensCacheKey(value);
-      keys.add(key);
-      if (!lensCache.ensured.containsKey(key)) missing.putIfAbsent(key, value);
-    }
-    if (!missing.isEmpty()) {
-      String batch = Json.write(Json.GSON.toJsonTree(new java.util.TreeSet<>(missing.keySet())));
-      java.util.concurrent.CompletableFuture<Void> mine = new java.util.concurrent.CompletableFuture<>();
-      java.util.concurrent.CompletableFuture<Void> running = lensCache.pending.putIfAbsent(batch, mine);
-      if (running == null) {
-        try {
-          c.submitLenses(new ArrayList<>(missing.values()));
-          mine.complete(null);
-        } catch (RuntimeException failure) {
-          mine.completeExceptionally(failure);
-          throw failure;
-        } finally {
-          lensCache.pending.remove(batch, mine);
-        }
-      } else {
-        try {
-          running.get();
-        } catch (InterruptedException interrupted) {
-          Thread.currentThread().interrupt();
-          throw CalmLensException.of(ErrorCodes.SDK_CANCELLED, "Interrupted while waiting for lenses", interrupted);
-        } catch (java.util.concurrent.ExecutionException failed) {
-          if (failed.getCause() instanceof RuntimeException cause) throw cause;
-          throw new IllegalStateException(failed.getCause());
+    /**
+     * Creates or changes lenses by identifier. Definitions already
+     * ensured by this client (or a client derived from it with {@link #withRequestOptions}) are not
+     * sent again, and concurrent calls for the same new definitions share one request. More than
+     * {@link CalmLensServerClient#ENSURE_LENSES_MAX_PER_REQUEST} new definitions are sent in consecutive requests, in
+     * order; with an idempotency key, request {@code n} of those carries {@code <key>:chunk-<n>}, so
+     * the key can be at most 240 characters.
+     *
+     * @param lenses the lens definitions
+     * @param requestOptions deadlines, retries, headers and an idempotency key for each request
+     * @return the lenses, in the order given
+     */
+    public List<Lens> ensure(List<LensCreateParams> lenses, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "lenses.ensure");
+      if (lenses == null || lenses.isEmpty()) throw argument("At least one lens is required");
+      JsonArray definitions = Json.GSON.toJsonTree(lenses).getAsJsonArray();
+      LinkedHashMap<String, JsonObject> missing = new LinkedHashMap<>();
+      List<String> keys = new ArrayList<>();
+      for (JsonElement lens : definitions) {
+        if (!lens.isJsonObject() || str(lens.getAsJsonObject(), "identifier", "").isEmpty()) throw argument("Lens identifier is required");
+        JsonObject value = lens.getAsJsonObject();
+        String key = lensCacheKey(value);
+        keys.add(key);
+        if (!lensCache.ensured.containsKey(key)) missing.putIfAbsent(key, value);
+      }
+      if (!missing.isEmpty()) {
+        String batch = Json.write(Json.GSON.toJsonTree(new java.util.TreeSet<>(missing.keySet())));
+        java.util.concurrent.CompletableFuture<Void> mine = new java.util.concurrent.CompletableFuture<>();
+        java.util.concurrent.CompletableFuture<Void> running = lensCache.pending.putIfAbsent(batch, mine);
+        if (running == null) {
+          try {
+            c.submitLenses(new ArrayList<>(missing.values()));
+            mine.complete(null);
+          } catch (RuntimeException failure) {
+            mine.completeExceptionally(failure);
+            throw failure;
+          } finally {
+            lensCache.pending.remove(batch, mine);
+          }
+        } else {
+          try {
+            running.get();
+          } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw CalmLensException.of(ErrorCodes.SDK_CANCELLED, "Interrupted while waiting for lenses", interrupted);
+          } catch (java.util.concurrent.ExecutionException failed) {
+            if (failed.getCause() instanceof RuntimeException cause) throw cause;
+            throw new IllegalStateException(failed.getCause());
+          }
         }
       }
+      List<Lens> result = new ArrayList<>();
+      for (int i = 0; i < keys.size(); i++) {
+        Lens lens = lensCache.ensured.get(keys.get(i));
+        // Another call may have replaced this definition with a changed one meanwhile.
+        if (lens == null) throw CalmLensException.of(ErrorCodes.SDK_INVALID_RESPONSE, "CalmLens did not return lens \"" + str(definitions.get(i).getAsJsonObject(), "identifier", "") + "\"");
+        result.add(lens);
+      }
+      return List.copyOf(result);
     }
-    List<Lens> result = new ArrayList<>();
-    for (int i = 0; i < keys.size(); i++) {
-      Lens lens = lensCache.ensured.get(keys.get(i));
-      // Another call may have replaced this definition with a changed one meanwhile.
-      if (lens == null) throw CalmLensException.of(ErrorCodes.SDK_INVALID_RESPONSE, "CalmLens did not return lens \"" + str(definitions.get(i).getAsJsonObject(), "identifier", "") + "\"");
-      result.add(lens);
-    }
-    return List.copyOf(result);
   }
+
+  /** The most lens definitions {@link LensService#ensure} sends in one request. */
+  public static final int ENSURE_LENSES_MAX_PER_REQUEST = 100;
 
   /** A definition's cache key: without {@code active} it is the same as an active lens. */
   private static String lensCacheKey(JsonObject definition) {

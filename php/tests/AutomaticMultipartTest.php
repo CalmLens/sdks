@@ -102,7 +102,7 @@ final class AutomaticMultipartTest extends TestCase
         // A first call with its key sends part 1 at once: there's no earlier upload to check for.
         $requests = $mock->requests();
         self::assertSame(['', '', ''], array_map(fn (RecordedRequest $request) => $request->request->getHeaderLine('Idempotency-Replay-Only'), $requests));
-        self::assertSame(['/projects/project-1/assets', "/assets/{$asset['id']}/part", "/assets/{$asset['id']}/part"],
+        self::assertSame(['/projects/project-1/assets', "/assets/{$asset['id']}/parts", "/assets/{$asset['id']}/parts"],
             array_map(fn (RecordedRequest $request) => $request->path, $requests));
         self::assertSame(['upload-1', 'upload-1:part-2', 'upload-1:part-3'],
             array_map(fn (RecordedRequest $request) => $request->request->getHeaderLine('Idempotency-Key'), $requests));
@@ -225,14 +225,14 @@ final class AutomaticMultipartTest extends TestCase
     public function testAFinalPartThatFindsTheUploadCompletedReadsTheAssetBack(): void
     {
         $sent = [];
-        $client = self::scripted($sent, fn (array $request) => str_ends_with($request['path'], '/part')
+        $client = self::scripted($sent, fn (array $request) => str_ends_with($request['path'], '/parts')
             ? self::apiError(ErrorCodes::UPLOAD_NOT_OPEN)
             : (str_ends_with($request['path'], '/assets/asset-1') ? new Response(200, [], json_encode(self::asset('completed', null))) : null),
             partSizeBytes: ServerClient::DEFAULT_PART_SIZE_BYTES);
         $asset = $client->assets->create(['name' => 'clip.mp4', 'content' => ['bytes' => self::fileOf(9 * self::MIB), 'type' => 'video/mp4']]);
 
         self::assertSame('completed', $asset['upload']['status']);
-        self::assertSame(['/v1/projects/project-1/assets', '/v1/assets/asset-1/part', '/v1/assets/asset-1'], array_column($sent, 'path'));
+        self::assertSame(['/v1/projects/project-1/assets', '/v1/assets/asset-1/parts', '/v1/assets/asset-1'], array_column($sent, 'path'));
         // Without a caller's key, the parts share a generated one.
         self::assertSame("{$sent[0]['key']}:part-2", $sent[1]['key']);
         self::assertSame('', $sent[2]['key']);

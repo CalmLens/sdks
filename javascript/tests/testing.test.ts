@@ -606,10 +606,10 @@ describe("MockCalmLensServerClient", () => {
       transform: { fit: "scale-down", width: 2048, format: "png" },
     };
 
-    const [created, uhd] = await client.ensureLenses({
+    const [created, uhd] = await client.lenses.ensure({
       lenses: [initialDefinition, uhdDefinition],
     });
-    const [repeated] = await client.ensureLenses({
+    const [repeated] = await client.lenses.ensure({
       lenses: [
         {
           ...initialDefinition,
@@ -621,7 +621,9 @@ describe("MockCalmLensServerClient", () => {
     expect(repeated).toEqual(created);
     expect(uhd.identifier).toBe("picmagic-uhd");
 
-    const updated = await client.ensureLens({ ...initialDefinition, name: "PicMagic updated" });
+    const [updated] = await client.lenses.ensure({
+      lenses: [{ ...initialDefinition, name: "PicMagic updated" }],
+    });
     expect(updated).toMatchObject({ id: created.id, name: "PicMagic updated" });
     const { items } = await client.lenses.list();
     expect(items.map(({ identifier, name }) => [identifier, name]).sort()).toEqual([
@@ -1258,9 +1260,9 @@ describe("MockCalmLensServerClient", () => {
       type: "imageTransform",
       active: true,
     } as const;
-    await client.ensureLenses({ lenses: [lens] });
+    await client.lenses.ensure({ lenses: [lens] });
     // The lens cache answers this one without a request.
-    await client.ensureLens(lens);
+    await client.lenses.ensure({ lenses: [lens] });
     const { nextCursor } = await client.events.list();
     await client.events.list({ cursor: nextCursor, pageSize: 10 });
     await client.folders.create({ name: "Inbox" });
@@ -1271,7 +1273,7 @@ describe("MockCalmLensServerClient", () => {
     ).toEqual([
       ["text.classify", "POST", `/projects/${projectId}/assets`, 200],
       ["assets.retrieve", "GET", `/assets/${moderated.id}`, 200],
-      ["ensureLenses", "PUT", `/projects/${projectId}/lenses`, 200],
+      ["lenses.ensure", "PUT", `/projects/${projectId}/lenses`, 200],
       ["events.list", "GET", `/projects/${projectId}/events`, 200],
       ["events.list", "GET", `/projects/${projectId}/events`, 200],
       ["folders.create", "POST", `/projects/${projectId}/folders`, 201],
@@ -1295,7 +1297,7 @@ describe("MockCalmLensServerClient", () => {
       waitFor: "decision",
       waitTimeout: "30",
     });
-    expect(client.callsTo("ensureLens")).toEqual(client.callsTo("ensureLenses"));
+    expect(client.callsTo("lenses.ensure")).toHaveLength(1);
     expect(client.callsTo("events.list")[1]?.query).toEqual({ cursor: nextCursor, pageSize: "10" });
     expect(client.callsTo("folders.create")[0]?.body).toEqual({ name: "Inbox" });
   });
@@ -1608,7 +1610,7 @@ describe("MockCalmLensAppClient", () => {
       moderate: ({ asset }) => (asset.name.startsWith("blocked") ? "blocked" : "allowed"),
     });
     const folder = await server.folders.create({ name: "Visitors" });
-    await server.projectSettings.update({
+    await server.projects.updateSettings({
       settings: { origins: [], defaultFolderId: folder.id },
     });
     const {
@@ -1783,7 +1785,7 @@ describe("MockCalmLensServerClient trash, versions and batch edits", () => {
 
   it("deletes at once in a project that keeps no trash", async () => {
     const client = counterClient();
-    await client.projectSettings.update({ settings: { trashRetentionDays: 0 } });
+    await client.projects.updateSettings({ settings: { trashRetentionDays: 0 } });
     const asset = await upload(client, { name: "gone.png" });
 
     await client.assets.delete({ assetId: asset.id });
@@ -1956,7 +1958,7 @@ describe("MockCalmLensServerClient trash, versions and batch edits", () => {
 describe("MockCalmLensServerClient project settings", () => {
   it("reads the author rule and signals with their defaults and patches them member by member", async () => {
     const client = createClient();
-    const initial = (await client.projectSettings.retrieve()).settings;
+    const initial = (await client.projects.retrieveSettings()).settings;
     expect([initial.authorRules, initial.authorSignals]).toEqual([
       { enabled: false, strikes: 3, windowDays: 30, status: "watched", durationDays: 7 },
       {
@@ -1978,7 +1980,7 @@ describe("MockCalmLensServerClient project settings", () => {
       },
     ]);
 
-    const patched = await client.projectSettings.update({
+    const patched = await client.projects.updateSettings({
       settings: {
         authorRules: { enabled: true, strikes: 2 },
         authorSignals: { velocity: { enabled: true, uploads: 5 } },
@@ -1993,7 +1995,7 @@ describe("MockCalmLensServerClient project settings", () => {
       },
     });
 
-    const cleared = await client.projectSettings.update({
+    const cleared = await client.projects.updateSettings({
       settings: { authorRules: null, authorSignals: null },
     });
     expect(cleared.settings).toEqual(initial);
@@ -2003,13 +2005,13 @@ describe("MockCalmLensServerClient project settings", () => {
 describe("MockCalmLensServerClient discussion attachments and import validation", () => {
   it("tracks project discussions.attachments setting and validates import line attachments", async () => {
     const client = createClient({ createId: undefined });
-    const settings = await client.projectSettings.update({
+    const settings = await client.projects.updateSettings({
       settings: { origins: [], discussions: { attachments: true } },
     });
     expect(settings.attachmentUploaderId).toBeNull();
     expect(settings.settings.discussions.attachments).toBe(true);
 
-    const updated = await client.projectSettings.update({
+    const updated = await client.projects.updateSettings({
       settings: { discussions: { attachments: false } },
     });
     expect(updated.settings.discussions.attachments).toBe(false);
@@ -2021,7 +2023,7 @@ describe("MockCalmLensServerClient discussion attachments and import validation"
       body: "Hello",
       createdAt: 1_699_000_000_000,
     };
-    const imported = await client.projects.importDiscussions({
+    const imported = await client.discussions.import({
       posts: [
         {
           ...baseLine,
@@ -2041,8 +2043,8 @@ describe("MockCalmLensServerClient discussion attachments and import validation"
     expect(exported.posts).toMatchObject([{ body: "Hello", attachments: [] }]);
 
     const issueFor = (attachments: unknown) =>
-      client.projects
-        .importDiscussions({
+      client.discussions
+        .import({
           posts: [{ ...baseLine, id: "imp_bad", attachments }] as never,
         })
         .catch((error: CalmLensError) => [

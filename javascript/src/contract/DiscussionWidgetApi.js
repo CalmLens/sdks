@@ -68,7 +68,7 @@ const discussionWidgetPaths = (projectId) => {
 		meExport: `${base}/me/export`,
 		/**
 		* PUT `{ assetId }` (session) → `WidgetAuthor`: makes a picture the author uploaded through the
-		* project's avatar uploader, with a token from `avatarUploadToken`, their picture; the one it
+		* project's avatar uploader, with a token from `avatarToken`, their picture; the one it
 		* replaces is deleted. DELETE (session) → `WidgetAuthor`: removes their picture.
 		*/
 		avatar: `${base}/me/avatar`,
@@ -77,7 +77,7 @@ const discussionWidgetPaths = (projectId) => {
 		* the project's avatar uploader, refused with `author-avatar/uploads-disabled` when the project
 		* doesn't let authors upload one.
 		*/
-		avatarUploadToken: `${base}/me/avatar/upload-token`
+		avatarUploadToken: `${base}/me/avatar/token`
 	};
 };
 export { DISCUSSION_WIDGET_TURNSTILE_HEADER, discussionWidgetPaths };

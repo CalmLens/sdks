@@ -41,7 +41,7 @@ final class Session
     public \Closure $wallClock;
     /** Content larger than this that the client can read again is uploaded in parts of this size. */
     public int $partSizeBytes = 8 * 1024 * 1024;
-    /** @var array<string, array> The lenses `ensureLenses` saw, by definition, so an unchanged one sends nothing. */
+    /** @var array<string, array> The lenses `lenses->ensure` saw, by definition, so an unchanged one sends nothing. */
     public array $ensuredLenses = [];
     /** The most lens definitions the cache keeps; the oldest go first. */
     public const MAX_ENSURED_LENSES = 1000;
@@ -106,7 +106,7 @@ final class Session
 
     public function __debugInfo(): array { return ['projectId' => $this->projectId]; }
 
-    /** Caches a lens definition `ensureLenses` saw, dropping the oldest beyond `MAX_ENSURED_LENSES`. */
+    /** Caches a lens definition `lenses->ensure` saw, dropping the oldest beyond `MAX_ENSURED_LENSES`. */
     public function rememberLens(string $key, array $lens): void
     {
         unset($this->ensuredLenses[$key]);

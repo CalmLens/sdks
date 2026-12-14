@@ -229,7 +229,7 @@ describe("Vue 3 ergonomics", () => {
                 onSubmit: () => {},
               }),
               h(vue.CalmLensComments, {
-                project: "proj_1",
+                projectId: "proj_1",
                 thread: "thr_1",
                 live: false,
                 class: "extra-comments",

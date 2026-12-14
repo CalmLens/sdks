@@ -28,14 +28,14 @@ func TestLensLockRespectsDeadline(t *testing.T) {
 	lens := EnsureLensOptions{Identifier: "thumb"}
 	done := make(chan error, 1)
 	go func() {
-		_, err := client.EnsureLens(context.Background(), lens)
+		_, err := client.Lenses.Ensure(context.Background(), EnsureLensesOptions{Lenses: []EnsureLensOptions{lens}})
 		done <- err
 	}()
 	<-entered
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer cancel()
 	start := time.Now()
-	_, err = client.EnsureLens(ctx, EnsureLensOptions{Identifier: "other"})
+	_, err = client.Lenses.Ensure(ctx, EnsureLensesOptions{Lenses: []EnsureLensOptions{{Identifier: "other"}}})
 	if !errors.Is(err, context.DeadlineExceeded) || CodeOf(err) != CodeSDKTimeout || time.Since(start) > time.Second {
 		t.Fatalf("waiting for the lens lock ignored the deadline: %v", err)
 	}

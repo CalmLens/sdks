@@ -91,24 +91,24 @@ module CalmLens
                               wait_for_decision remove_content delete restore rollback batch],
                    folders: %i[list retrieve create update delete move],
                    authors: %i[list retrieve update delete list_signals export delete_avatar update_profile end_sessions],
-                   projects: %i[import_discussions],
+                   projects: %i[retrieve_settings replace_settings update_settings],
+                   discussions: %i[import],
                    domains: %i[list create retrieve update delete],
                    threads: %i[list retrieve update],
                    posts: %i[list retrieve update],
                    hash_lists: %i[list retrieve create update delete list_entries add_entry remove_entry],
                    policies: %i[list retrieve retrieve_assigned create update reset upgrade set_automatic_updates delete
                                 assign],
-                   lenses: %i[list create retrieve update delete],
+                   lenses: %i[list create retrieve update delete ensure],
                    uploaders: %i[list retrieve create update ensure delete],
-                   project_settings: %i[retrieve replace update],
                    metadata_fields: %i[list retrieve create update ensure delete],
                    text: %i[classify], events: %i[list retrieve_asset],
                    cdn: %i[serve get_asset_info] }.freeze
     private_constant :OPERATIONS
     # The operation names {#fail_next_request} accepts, in their camelCase form.
-    OPERATION_NAMES = (OPERATIONS.flat_map do |resource, methods|
+    OPERATION_NAMES = OPERATIONS.flat_map do |resource, methods|
       methods.map { |name| "#{Internal.camelize(resource)}.#{Internal.camelize(name)}" }
-    end + %w[ensureLens ensureLenses]).freeze
+    end.freeze
     private_constant :OPERATION_NAMES
 
     # A mock API key carrying permission grants, such as
@@ -309,7 +309,7 @@ module CalmLens
     #   (`sdk/timeout`), an API error code such as `upload/limit-exceeded` (answered with its HTTP
     #   status), or an exception for the transport to raise.
     # @param operation [String, nil] a method such as `assets.create`, `assets.upload_part`,
-    #   `cdn.serve` or `ensure_lens` (JavaScript names such as `assets.uploadPart` work too).
+    #   `cdn.serve` or `lenses.ensure` (JavaScript names such as `assets.uploadPart` work too).
     # @param times [Integer] how many requests it fails, 1 unless given.
     # @param details [Hash, nil] the API error's `details`, for an API error code.
     # @param retry_after [Integer, nil] whole seconds for the API error's `Retry-After` header.

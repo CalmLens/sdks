@@ -271,7 +271,9 @@ export function HashListsPage() {
                   label="Remove"
                   kind="danger"
                   onRun={async () => {
-                    await call(`/api/hash-list-entries/${entry.id}`, { method: "DELETE" });
+                    await call(`/api/hash-lists/${list.id}/entries/${entry.id}`, {
+                      method: "DELETE",
+                    });
                     lists.reload();
                   }}
                 />

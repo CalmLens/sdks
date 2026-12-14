@@ -28,7 +28,7 @@ import {
 import type { WidgetIcons } from "../ui/Icons";
 
 const PROPERTIES = [
-  "project",
+  "projectId",
   "thread",
   "namespace",
   "url",
@@ -63,8 +63,8 @@ export interface CalmLensCommentsEvents {
 }
 
 /**
- * `<calmlens-comments project="proj_…" thread="article-1842">` shows a page's comment thread.
- * Attributes: `project`, `thread`, `namespace`, `url` and `page-title` (the page's, for reply emails), `token` (a
+ * `<calmlens-comments project-id="proj_…" thread="article-1842">` shows a page's comment thread.
+ * Attributes: `project-id`, `thread`, `namespace`, `url` and `page-title` (the page's, for reply emails), `token` (a
  * commenter token your server signed), `sort`, `heading-level`, `base-url`, `cdn-base-url` and `no-live`.
  * Set the `getToken` and `messages` properties from script. It dispatches
  * `calmlens-comment-posted`, `calmlens-session-change`, `calmlens-count-change`,
@@ -72,7 +72,7 @@ export interface CalmLensCommentsEvents {
  */
 export class CalmLensCommentsElement extends BaseElement {
   static observedAttributes = [
-    "project",
+    "project-id",
     "thread",
     "namespace",
     "url",
@@ -95,11 +95,11 @@ export class CalmLensCommentsElement extends BaseElement {
   #WebSocket?: typeof WebSocket;
   #createUploadClient?: CommentsWidgetOptions["createUploadClient"];
 
-  get project(): string {
-    return this.getAttribute("project") ?? "";
+  get projectId(): string {
+    return this.getAttribute("project-id") ?? "";
   }
-  set project(value: string) {
-    setStringAttr(this, "project", value);
+  set projectId(value: string) {
+    setStringAttr(this, "project-id", value);
   }
 
   get thread(): string {
@@ -264,12 +264,12 @@ export class CalmLensCommentsElement extends BaseElement {
   }
 
   #render() {
-    const project = this.getAttribute("project");
+    const projectId = this.getAttribute("project-id");
     const thread = this.getAttribute("thread");
-    if (!this.isConnected || !project || !thread) return;
+    if (!this.isConnected || !projectId || !thread) return;
     const attribute = (name: string) => this.getAttribute(name) || undefined;
     const options: CommentsWidgetOptions = {
-      project,
+      projectId,
       thread,
       namespace: this.getAttribute("namespace") ?? undefined,
       url: attribute("url"),
@@ -322,7 +322,8 @@ declare global {
   namespace JSX {
     interface IntrinsicElements {
       "calmlens-comments": CustomElementAttributes<{
-        project: string;
+        "project-id"?: string;
+        projectId?: string;
         thread: string;
         namespace?: string;
         url?: string;

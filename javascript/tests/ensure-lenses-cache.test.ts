@@ -43,23 +43,27 @@ describe("ensureLenses cache", () => {
     });
 
     await Promise.all([
-      client.ensureLenses({ lenses: [normalLens, uhdLens] }),
-      client.ensureLenses({ lenses: [uhdLens, normalLens] }),
+      client.lenses.ensure({ lenses: [normalLens, uhdLens] }),
+      client.lenses.ensure({ lenses: [uhdLens, normalLens] }),
     ]);
     expect(requestUrls).toEqual([`https://api.calmlens.com/v1/projects/${projectId}/lenses`]);
 
-    await client.ensureLens({
-      ...normalLens,
-      description: null,
-      transform: { format: "png", width: 1024, fit: "scale-down" },
+    await client.lenses.ensure({
+      lenses: [
+        {
+          ...normalLens,
+          description: null,
+          transform: { format: "png", width: 1024, fit: "scale-down" },
+        },
+      ],
     });
     expect(requestUrls).toHaveLength(1);
 
     const normalLensV2 = { ...normalLens, name: "PicMagic normal v2" };
-    await client.ensureLenses({ lenses: [normalLensV2] });
+    await client.lenses.ensure({ lenses: [normalLensV2] });
     expect(requestUrls).toHaveLength(2);
 
-    await client.ensureLens(normalLens);
+    await client.lenses.ensure({ lenses: [normalLens] });
     expect(requestUrls).toHaveLength(3);
   });
 
@@ -84,7 +88,7 @@ describe("ensureLenses cache", () => {
       (_, i) => `lens-${i}`,
     );
 
-    const lenses = await client.ensureLenses({
+    const lenses = await client.lenses.ensure({
       lenses: identifiers.map((identifier) => ({ ...normalLens, identifier })),
     });
 
@@ -98,7 +102,7 @@ describe("ensureLenses cache", () => {
     );
   });
 
-  test("a lens changed through lenses.update is sent again by ensureLens", async () => {
+  test("a lens changed through lenses.update is sent again by lenses.ensure", async () => {
     const methods: string[] = [];
     const fetchImpl: typeof fetch = async (input, init) => {
       const request = input instanceof Request ? input : new Request(input, init);
@@ -113,11 +117,11 @@ describe("ensureLenses cache", () => {
       projectId,
       fetch: fetchImpl,
     });
-    await client.ensureLens(normalLens);
-    await client.ensureLens(normalLens);
+    await client.lenses.ensure({ lenses: [normalLens] });
+    await client.lenses.ensure({ lenses: [normalLens] });
     expect(methods).toEqual(["PUT"]);
     await client.lenses.update({ lensId: `lens-${normalLens.identifier}`, name: "Renamed" });
-    await client.ensureLens(normalLens);
+    await client.lenses.ensure({ lenses: [normalLens] });
     expect(methods).toEqual(["PUT", "PATCH", "PUT"]);
   });
 });

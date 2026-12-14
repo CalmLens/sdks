@@ -508,7 +508,7 @@ describe("MockCalmLensServerClient idempotency keys on every write", () => {
     ).toMatchObject({ code: "folder/not-found", status: 404 });
   });
 
-  it("gives each request of a split ensureLenses its own key", async () => {
+  it("gives each request of a split lenses.ensure its own key", async () => {
     const client = createClient();
     const lenses = Array.from({ length: 101 }, (_, i) => ({
       identifier: `lens-${i}`,
@@ -516,11 +516,11 @@ describe("MockCalmLensServerClient idempotency keys on every write", () => {
       type: "image" as const,
       transform: { width: 100 + i },
     }));
-    const ensured = await client.ensureLenses({ lenses }, { idempotencyKey: "lenses-1" });
+    const ensured = await client.lenses.ensure({ lenses }, { idempotencyKey: "lenses-1" });
     expect(ensured.map(({ identifier }) => identifier)).toEqual(lenses.map((l) => l.identifier));
-    expect(client.callsTo("ensureLenses").map(({ headers }) => headers["idempotency-key"])).toEqual(
-      ["lenses-1:chunk-1", "lenses-1:chunk-2"],
-    );
+    expect(
+      client.callsTo("lenses.ensure").map(({ headers }) => headers["idempotency-key"]),
+    ).toEqual(["lenses-1:chunk-1", "lenses-1:chunk-2"]);
   });
 
   it("refuses a key reused for a different write", async () => {
@@ -561,8 +561,8 @@ describe("MockCalmLensServerClient CDN", () => {
 describe("MockCalmLensServerClient project settings update", () => {
   it("changes only the settings sent, replaces arrays whole and resets a null one", async () => {
     const client = createClient();
-    const before = await client.projectSettings.retrieve();
-    const patched = await client.projectSettings.update({
+    const before = await client.projects.retrieveSettings();
+    const patched = await client.projects.updateSettings({
       revision: before.revision,
       settings: {
         humanReview: { uncertaintyMarginPercent: 5 },
@@ -574,16 +574,16 @@ describe("MockCalmLensServerClient project settings update", () => {
       uncertaintyMarginPercent: 5,
     });
     expect(patched.settings.retainContent).toBe(before.settings.retainContent);
-    const replaced = await client.projectSettings.update({
+    const replaced = await client.projects.updateSettings({
       settings: { remoteUrlRule: { domains: ["c.example"] } },
     });
     expect(replaced.settings.remoteUrlRule).toEqual({ mode: "deny", domains: ["c.example"] });
-    const reset = await client.projectSettings.update({ settings: { remoteUrlRule: null } });
+    const reset = await client.projects.updateSettings({ settings: { remoteUrlRule: null } });
     expect(reset.settings.remoteUrlRule).toEqual(before.settings.remoteUrlRule);
     expect(reset.settings.humanReview.uncertaintyMarginPercent).toBe(5);
     expect(
       await caught(
-        client.projectSettings.update({
+        client.projects.updateSettings({
           revision: before.revision,
           settings: { retainContent: true },
         }),

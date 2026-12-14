@@ -4303,6 +4303,7 @@ declare const EVENT_TYPE_INFO: {
     fields: {
       connectionId: EventFieldDefinition<zod.ZodString>;
       platform: EventFieldDefinition<zod.ZodEnum<{
+        cloudinary: "cloudinary";
         contentful: "contentful";
         discord: "discord";
         ghost: "ghost";
@@ -4318,7 +4319,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       connectionId: string;
-      platform: "contentful" | "discord" | "ghost" | "kick" | "sanity" | "sendbird" | "telegram" | "twitch" | "youtube-live";
+      platform: "cloudinary" | "contentful" | "discord" | "ghost" | "kick" | "sanity" | "sendbird" | "telegram" | "twitch" | "youtube-live";
       connectionName: string;
     }>;
     factInfo: {
@@ -4345,6 +4346,7 @@ declare const EVENT_TYPE_INFO: {
     values: zod.ZodObject<{
       connectionId: zod.ZodString;
       platform: zod.ZodEnum<{
+        cloudinary: "cloudinary";
         contentful: "contentful";
         discord: "discord";
         ghost: "ghost";
@@ -4381,6 +4383,7 @@ declare const EVENT_TYPE_INFO: {
     fields: {
       connectionId: EventFieldDefinition<zod.ZodString>;
       platform: EventFieldDefinition<zod.ZodEnum<{
+        cloudinary: "cloudinary";
         contentful: "contentful";
         discord: "discord";
         ghost: "ghost";
@@ -4402,7 +4405,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       connectionId: string;
-      platform: "contentful" | "discord" | "ghost" | "kick" | "sanity" | "sendbird" | "telegram" | "twitch" | "youtube-live";
+      platform: "cloudinary" | "contentful" | "discord" | "ghost" | "kick" | "sanity" | "sendbird" | "telegram" | "twitch" | "youtube-live";
       connectionName: string;
       reason: "api-key-revoked" | "bot-removed" | "disconnected" | "missing-permissions" | "token-revoked";
     }>;
@@ -4430,6 +4433,7 @@ declare const EVENT_TYPE_INFO: {
     values: zod.ZodObject<{
       connectionId: zod.ZodString;
       platform: zod.ZodEnum<{
+        cloudinary: "cloudinary";
         contentful: "contentful";
         discord: "discord";
         ghost: "ghost";
@@ -4472,6 +4476,7 @@ declare const EVENT_TYPE_INFO: {
     fields: {
       connectionId: EventFieldDefinition<zod.ZodString>;
       platform: EventFieldDefinition<zod.ZodEnum<{
+        cloudinary: "cloudinary";
         contentful: "contentful";
         discord: "discord";
         ghost: "ghost";
@@ -4498,7 +4503,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       connectionId: string;
-      platform: "contentful" | "discord" | "ghost" | "kick" | "sanity" | "sendbird" | "telegram" | "twitch" | "youtube-live";
+      platform: "cloudinary" | "contentful" | "discord" | "ghost" | "kick" | "sanity" | "sendbird" | "telegram" | "twitch" | "youtube-live";
       connectionName: string;
       actions: ("content-held" | "content-released" | "member-timed-out" | "message-deleted")[];
       channelId: string;
@@ -4531,6 +4536,7 @@ declare const EVENT_TYPE_INFO: {
     values: zod.ZodObject<{
       connectionId: zod.ZodString;
       platform: zod.ZodEnum<{
+        cloudinary: "cloudinary";
         contentful: "contentful";
         discord: "discord";
         ghost: "ghost";

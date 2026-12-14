@@ -647,9 +647,9 @@ impl MockServerClient {
     /// queued failure or the API.
     ///
     /// The operation is its API name, as [`on_attempt`](crate::ServerClientBuilder::on_attempt)
-    /// reports it, such as `assets.create`, `assets.uploadPart`, `cdn.serve` or `ensureLenses`;
+    /// reports it, such as `assets.create`, `assets.uploadPart`, `cdn.serve` or `lenses.ensure`;
     /// a helper fails with the request it sends (`assets.waitForDecision` and
-    /// `events.retrieveAsset` with `assets.retrieve`, `ensureLens` with `ensureLenses`,
+    /// `events.retrieveAsset` with `assets.retrieve`,
     /// iterators and `events.pages` with their list). A text upload is `text.classify`'s
     /// request alone, and a file or URL upload `assets.classify`'s. Fails with `sdk/invalid-argument`,
     /// queueing nothing, for an unknown operation, `times` of 0, or `details` or `retry_after`

@@ -93,9 +93,9 @@ final class Authors extends Resource
     /**
      * Lists the bot and spam signals CalmLens recorded on the author, newest first: posting faster
      * than a person could, or the same content again and again, with what each did. Signals never
-     * change an upload's decision. Pass `limit` (1 to 100, 50 by default) to bound the result count.
+     * change an upload's decision. Pass `pageSize` (1 to 100, 50 by default) to bound the result count.
      *
-     * @param array{authorId: string, limit?: int} $params
+     * @param array{authorId: string, pageSize?: int} $params
      * @param RequestOptions $requestOptions
      * @return AuthorSignalList
      */

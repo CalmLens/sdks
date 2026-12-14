@@ -544,16 +544,16 @@ class ClientTest {
     Transport transport = request -> { keys.add(request.headers().get("Idempotency-Key")); return lensReply(request); };
     List<LensCreateParams> many = java.util.stream.IntStream.rangeClosed(1, CalmLensServerClient.ENSURE_LENSES_MAX_PER_REQUEST + 1)
         .mapToObj(i -> LensCreateParams.builder().setIdentifier("lens-" + i).setName("Lens " + i).setType(LensType.IMAGE).build()).toList();
-    client(transport).ensureLenses(many, RequestOptions.builder().setIdempotencyKey("lenses-1").build());
+    client(transport).lenses().ensure(many, RequestOptions.builder().setIdempotencyKey("lenses-1").build());
     assertEquals(List.of("lenses-1:chunk-1", "lenses-1:chunk-2"), keys);
     // One request keeps the key as given.
     keys.clear();
-    client(transport).ensureLenses(List.of(thumb(true)), RequestOptions.builder().setIdempotencyKey("lenses-2").build());
+    client(transport).lenses().ensure(List.of(thumb(true)), RequestOptions.builder().setIdempotencyKey("lenses-2").build());
     assertEquals(List.of("lenses-2"), keys);
     // A key too long to take the suffix is refused before anything is sent.
     keys.clear();
     assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(InvalidArgumentException.class,
-        () -> client(transport).ensureLenses(many, RequestOptions.builder().setIdempotencyKey("k".repeat(241)).build())).getCode());
+        () -> client(transport).lenses().ensure(many, RequestOptions.builder().setIdempotencyKey("k".repeat(241)).build())).getCode());
     assertEquals(List.of(), keys);
   }
 
@@ -569,10 +569,10 @@ class ClientTest {
     List<LensCreateParams> definition = List.of(thumb(true));
     java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newFixedThreadPool(2);
     try {
-      var first = executor.submit(() -> client.ensureLenses(definition));
+      var first = executor.submit(() -> client.lenses().ensure(definition));
       assertTrue(inRequest.await(5, TimeUnit.SECONDS));
       Thread[] second = {null};
-      var waiting = executor.submit(() -> { second[0] = Thread.currentThread(); return client.ensureLenses(definition); });
+      var waiting = executor.submit(() -> { second[0] = Thread.currentThread(); return client.lenses().ensure(definition); });
       // Let the second call reach the in-flight request (or, without sharing, a request of its own).
       long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
       while ((second[0] == null || second[0].getState() != Thread.State.WAITING && second[0].getState() != Thread.State.TIMED_WAITING) && System.nanoTime() < deadline)
@@ -591,11 +591,11 @@ class ClientTest {
       sent.add(JsonParser.parseString(new String(Fixtures.body(request), StandardCharsets.UTF_8)).getAsJsonObject());
       return lensReply(request);
     });
-    Lens lens = client.ensureLens(thumb(null));
+    Lens lens = client.lenses().ensure(List.of(thumb(null))).get(0);
     assertFalse(sent.get(0).getAsJsonArray("lenses").get(0).getAsJsonObject().has("active"));
-    assertEquals(lens, client.ensureLens(thumb(true)));
+    assertEquals(lens, client.lenses().ensure(List.of(thumb(true))).get(0));
     assertEquals(1, sent.size());
-    client.ensureLens(thumb(false));
+    client.lenses().ensure(List.of(thumb(false)));
     assertEquals(2, sent.size());
   }
 
@@ -608,17 +608,17 @@ class ClientTest {
           : "{\"id\":\"id-thumb\",\"identifier\":\"thumb\",\"name\":\"Renamed\",\"type\":\"image\",\"active\":true,\"createdAt\":1700000000000}");
     });
     LensCreateParams thumb = thumb(true);
-    client.ensureLens(thumb);
-    client.ensureLens(thumb);
+    client.lenses().ensure(List.of(thumb));
+    client.lenses().ensure(List.of(thumb));
     assertEquals(List.of("PUT"), methods);
     client.lenses().update("id-thumb", LensUpdateParams.builder().setName("Renamed").build());
-    client.ensureLens(thumb);
+    client.lenses().ensure(List.of(thumb));
     assertEquals(List.of("PUT", "PATCH", "PUT"), methods);
     client.lenses().delete("id-thumb");
-    client.ensureLens(thumb);
+    client.lenses().ensure(List.of(thumb));
     assertEquals(List.of("PUT", "PATCH", "PUT", "DELETE", "PUT"), methods);
     client.lenses().create(thumb);
-    client.ensureLens(thumb);
+    client.lenses().ensure(List.of(thumb));
     assertEquals(List.of("PUT", "PATCH", "PUT", "DELETE", "PUT", "POST", "PUT"), methods);
   }
 
@@ -632,8 +632,8 @@ class ClientTest {
     assertEquals(503, assertThrows(ServerException.class, () -> patient.assets().retrieve("a")).getStatus());
     assertEquals(List.of("GET"), methods);
     List<LensCreateParams> definition = List.of(thumb(true));
-    Lens lens = client.ensureLenses(definition).get(0);
-    assertEquals(lens, patient.ensureLenses(definition).get(0));
+    Lens lens = client.lenses().ensure(definition).get(0);
+    assertEquals(lens, patient.lenses().ensure(definition).get(0));
     assertEquals(List.of("GET", "PUT"), methods);
     assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(InvalidArgumentException.class,
         () -> client.withRequestOptions(RequestOptions.builder().setIdempotencyKey("one-call").build())).getCode());

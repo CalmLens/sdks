@@ -69,7 +69,7 @@ func TestClientRetriesAKeyedFolderCreate(t *testing.T) {
 	}
 }
 
-// EnsureLenses sends more lenses than one request takes in several, each with a key of its own.
+// Lenses.Ensure sends more lenses than one request takes in several, each with a key of its own.
 func TestEnsureLensesKeysEachRequest(t *testing.T) {
 	c, err := NewServerClient(Options{})
 	if err != nil {
@@ -79,7 +79,7 @@ func TestEnsureLensesKeysEachRequest(t *testing.T) {
 	for i := range lenses {
 		lenses[i] = calmlens.EnsureLensOptions{Identifier: fmt.Sprintf("lens-%d", i), Name: "Lens", Type: calmlens.LensTypeImage, Transform: calmlens.JSON{"width": 100}}
 	}
-	if _, err = c.EnsureLenses(context.Background(), calmlens.EnsureLensesOptions{Lenses: lenses, Params: calmlens.Params{IdempotencyKey: "lenses-1"}}); err != nil {
+	if _, err = c.Lenses.Ensure(context.Background(), calmlens.EnsureLensesOptions{Lenses: lenses, Params: calmlens.Params{IdempotencyKey: "lenses-1"}}); err != nil {
 		t.Fatal(err)
 	}
 	keys := []string{}

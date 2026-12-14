@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace CalmLens;
 
+use CalmLens\Internal\Values;
 use CalmLens\Model\Lens;
 
 /**
  * The project's lenses: named image transforms the CDN applies at `/@<identifier>`. The CDN serves
- * files made with each lens's current definition. `ServerClient::ensureLenses` creates or changes
- * lenses by identifier, for applications that declare theirs in code.
+ * files made with each lens's current definition. `ensure` creates or changes lenses by identifier,
+ * for applications that declare theirs in code.
  *
  * @phpstan-import-type LensType from Types
  * @phpstan-import-type RequestOptions from Types
@@ -98,6 +99,78 @@ final class Lenses extends Resource
     }
 
     /**
+     * Creates or changes several named lenses; `active` is true unless it says otherwise. New
+     * definitions are sent in one request, or in consecutive requests of at most
+     * `ServerClient::ENSURE_LENSES_BATCH_SIZE`, in order; with an `idempotencyKey`, request n of
+     * those carries `<idempotencyKey>:chunk-<n>`, so the key can be at most 240 characters. Sending
+     * the same definition again returns the lens unchanged, from the client's lens cache once it
+     * has seen it.
+     *
+     * @param array{
+     *     lenses: list<array{
+     *         identifier: string, name: string, description?: ?string, type: LensType, active?: bool,
+     *         transform?: array<string, mixed>|null,
+     *     }>,
+     * } $params
+     * @param RequestOptions $requestOptions
+     * @return list<Lens>
+     */
+    public function ensure(array $params, array $requestOptions = []): array
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $definitions = $api['lenses'] ?? null;
+        if (!is_array($definitions) || !array_is_list($definitions) || $definitions === []) {
+            Values::invalid('Supply a non-empty list of lenses');
+        }
+        $keys = [];
+        $missing = [];
+        foreach ($definitions as $definition) {
+            if (!is_array($definition) || !is_string($definition['identifier'] ?? null) || $definition['identifier'] === '') {
+                Values::invalid('Every lens needs an identifier');
+            }
+            // The API takes a lens without `active` as active, so both name the same definition.
+            $key = Values::json(Values::canonical($definition + ['active' => true]));
+            $keys[] = $key;
+            if (!isset($this->session->ensuredLenses[$key])) {
+                $missing[$key] = $definition;
+            }
+        }
+        $resolved = $this->session->ensuredLenses;
+        // A key belongs to one request: when the lenses take several, request n carries `<key>:chunk-<n>`.
+        $chunks = array_chunk($missing, ServerClient::ENSURE_LENSES_BATCH_SIZE, true);
+        $idempotencyKey = $request['idempotencyKey'] ?? null;
+        $split = is_string($idempotencyKey) && count($chunks) > 1;
+        if ($split && strlen($idempotencyKey) > Assets::MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH) {
+            Values::invalid('idempotencyKey can be at most ' . Assets::MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH . ' characters for lenses sent in more than one request');
+        }
+        foreach ($chunks as $position => $chunk) {
+            $sent = array_values($chunk);
+            $options = $split ? ['idempotencyKey' => $idempotencyKey . ':chunk-' . ($position + 1)] + $request : $request;
+            $response = $this->session->request('PUT', $this->session->project('lenses'), body: ['lenses' => $sent], options: $options);
+            $returned = is_array($response['lenses'] ?? null) && array_is_list($response['lenses']) ? $response['lenses'] : [];
+            if (count($returned) !== count($sent)) {
+                throw CalmLensException::create('sdk/invalid-response', 'Unexpected lens response');
+            }
+            foreach ($sent as $index => $definition) {
+                if (($returned[$index]['identifier'] ?? null) !== $definition['identifier']) {
+                    throw CalmLensException::create('sdk/invalid-response', 'Unexpected lens identifier');
+                }
+            }
+            foreach (array_keys($chunk) as $index => $key) {
+                foreach ($this->session->ensuredLenses as $oldKey => $old) {
+                    if ($old['identifier'] === $returned[$index]['identifier']) {
+                        unset($this->session->ensuredLenses[$oldKey]);
+                    }
+                }
+                $resolved[$key] = $returned[$index];
+                $this->session->rememberLens($key, $returned[$index]);
+            }
+        }
+        $last = $missing === [] ? null : $this->session->lastResponse;
+        return array_map(fn ($key) => Lens::constructFrom($resolved[$key])->withLastResponse($last), $keys);
+    }
+
+    /**
      * Deletes a lens. URLs that select it stop being served; files the CDN already delivered may
      * stay in caches until they expire.
      *
@@ -112,7 +185,7 @@ final class Lenses extends Resource
         $this->forget(fn (array $cached) => ($cached['id'] ?? null) === $lensId);
     }
 
-    /** A lens changed here no longer has the definition `ensureLens` cached for it. */
+    /** A lens changed here no longer has the definition `lenses->ensure` cached for it. */
     private function forget(callable $matches): void
     {
         $this->session->ensuredLenses = array_filter($this->session->ensuredLenses, fn (array $lens) => !$matches($lens));

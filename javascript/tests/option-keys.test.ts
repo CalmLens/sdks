@@ -71,10 +71,10 @@ describe("unknown option keys", () => {
         "setting",
         () => client.policies.update({ policyId: "p", revision: 1, setting: {} } as never),
       ],
-      ensureLens: [
+      "lenses.ensure": [
         "identifer",
         () =>
-          client.ensureLenses({
+          client.lenses.ensure({
             lenses: [{ identifier: "thumb", name: "Thumb", type: "image", identifer: "x" }],
           } as never),
       ],

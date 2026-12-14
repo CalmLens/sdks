@@ -3,7 +3,7 @@ package com.calmlens.params;
 import com.calmlens.internal.Required;
 import org.jspecify.annotations.Nullable;
 
-/** Options for {@code projectSettings().update}. */
+/** Options for {@code projects().updateSettings}. */
 public final class ProjectSettingsUpdateParams extends ApiParams {
   private final @Nullable Integer revision;
   @Required private final @Nullable ProjectSettingsValuesPatchParams settings;

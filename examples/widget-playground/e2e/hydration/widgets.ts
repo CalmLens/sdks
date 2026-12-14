@@ -47,7 +47,7 @@ const reply = comment("two", {
 const thread = page([
   comment("one", { body: "The light looks great.", replyCount: 1, replies: [reply] }),
 ]);
-const comments = { project: PROJECT, thread: "studio", live: false, initialPage: thread };
+const comments = { projectId: PROJECT, thread: "studio", live: false, initialPage: thread };
 const buttons = { retry: "Retry upload", chooseFile: "Choose file" };
 export const widgets = {
   CalmLensImage: { src, alt: "Cat", width: 280, eager: true },
@@ -56,7 +56,7 @@ export const widgets = {
   CalmLensComments: comments,
   CalmLensTextViewer: { src, asset, text },
   CalmLensAsset: { src, info: asset },
-  CalmLensMediaPicker: { project: PROJECT, initialPage: pickerPage },
+  CalmLensMediaPicker: { projectId: PROJECT, initialPage: pickerPage },
   CalmLensSpreadsheetViewer: {
     src,
     asset: info("multimedia-document", grid),
@@ -144,7 +144,7 @@ export const component = (name: Scenario): Widget =>
 
 function picker(name: Scenario) {
   return {
-    project: PROJECT,
+    projectId: PROJECT,
     token: "test",
     multiple: true,
     fetch: async (url: string) => {

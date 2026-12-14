@@ -240,7 +240,7 @@ public final class MockServerClient: @unchecked Sendable {
   /// - Parameters:
   ///   - failure: `transport-error` (`sdk/transport-error`), `timeout` (`sdk/timeout`) or an API error
   ///     code such as `upload/limit-exceeded` (answered with its HTTP status).
-  ///   - operation: a method such as `assets.create`, `assets.uploadPart`, `cdn.serve` or `ensureLens`.
+  ///   - operation: a method such as `assets.create`, `assets.uploadPart`, `cdn.serve` or `lenses.ensure`.
   ///   - details: the API error's `details`, for an API error code.
   ///   - retryAfter: whole seconds for the API error's `Retry-After` header.
   /// - Throws: `sdk/invalid-argument` for an unknown failure or operation, or a `times` below 1.
@@ -353,19 +353,19 @@ public final class MockServerClient: @unchecked Sendable {
       ],
       "folders": ["list", "retrieve", "create", "update", "delete", "move"],
       "authors": ["list", "retrieve", "update", "delete", "listSignals", "export", "deleteAvatar", "updateProfile", "endSessions"],
-      "projects": ["importDiscussions"],
+      "projects": ["retrieveSettings", "replaceSettings", "updateSettings"],
+      "discussions": ["import"],
       "domains": ["list", "create", "retrieve", "update", "delete"],
       "threads": ["list", "retrieve", "update"],
       "posts": ["list", "retrieve", "update"],
       "hashLists": ["list", "retrieve", "create", "update", "delete", "listEntries", "addEntry", "removeEntry"],
       "policies": ["list", "retrieve", "retrieveAssigned", "create", "update", "reset", "upgrade", "setAutomaticUpdates", "delete", "assign"],
-      "lenses": ["list", "create", "retrieve", "update", "delete"],
+      "lenses": ["ensure", "list", "create", "retrieve", "update", "delete"],
       "uploaders": ["list", "retrieve", "create", "update", "ensure", "delete"],
-      "projectSettings": ["retrieve", "replace", "update"],
       "metadataFields": ["list", "retrieve", "create", "update", "ensure", "delete"],
       "text": ["classify"], "events": ["list", "retrieveAsset"], "cdn": ["serve", "getAssetInfo"],
     ]
-    return Set(operations.flatMap { resource, methods in methods.map { "\(resource).\($0)" } } + ["ensureLens", "ensureLenses"])
+    return Set(operations.flatMap { resource, methods in methods.map { "\(resource).\($0)" } })
   }()
 
   private func queueFailure(_ failure: String?, _ error: (any Error)?, operation: String?, times: Int, details: [String: JSONValue]?, retryAfter: Int?)

@@ -75,7 +75,7 @@ final class Plugin
     public static function element(\WP_Post $post): string
     {
         $attributes = [
-            'project' => Settings::projectId(),
+            'project-id' => Settings::projectId(),
             'thread' => (string) $post->ID,
             'url' => (string) get_permalink($post),
             'page-title' => wp_strip_all_tags(get_the_title($post)),

@@ -453,9 +453,12 @@ class StatefulMockTest {
     assertEquals(List.of(entry.getId()), next.getItems().stream().map(HashListEntry::getId).toList());
     assertFalse(next.getHasMore());
 
-    mock.client().hashLists().delete(list.getId());
+    mock.client().hashLists().removeEntry(list.getId(), second.getId());
     assertEquals(ErrorCodes.HASH_LIST_ENTRY_NOT_FOUND, assertThrows(ApiException.class,
-        () -> mock.client().hashLists().removeEntry(entry.getId())).getCode());
+        () -> mock.client().hashLists().removeEntry(list.getId(), second.getId())).getCode());
+    mock.client().hashLists().delete(list.getId());
+    assertEquals(ErrorCodes.HASH_LIST_NOT_FOUND, assertThrows(ApiException.class,
+        () -> mock.client().hashLists().removeEntry(list.getId(), entry.getId())).getCode());
     assertEquals(List.of(), mock.client().hashLists().list().getItems());
   }
 
@@ -830,7 +833,7 @@ class StatefulMockTest {
   @Test void aBrowserUploadJoinsTheBundleItsTokenNames() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     Folder folder = mock.client().folders().create(FolderCreateParams.builder().setName("Avatars").build());
-    mock.client().projectSettings().update(ProjectSettingsUpdateParams.builder()
+    mock.client().projects().updateSettings(ProjectSettingsUpdateParams.builder()
         .setSettings(ProjectSettingsValuesPatchParams.builder().setOrigins(List.of("https://app.example")).build()).build());
     Uploader preset = mock.client().uploaders().ensure(List.of(UploaderParams.builder().setKey("avatars").setName("Avatars")
         .setFolderId(folder.getId()).build())).getUploaders().get(0);
@@ -864,7 +867,7 @@ class StatefulMockTest {
   @Test void aBrowserUploadThroughAnUploaderArrivesWithItsTokensRules() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     Folder folder = mock.client().folders().create(FolderCreateParams.builder().setName("Avatars").build());
-    mock.client().projectSettings().update(ProjectSettingsUpdateParams.builder()
+    mock.client().projects().updateSettings(ProjectSettingsUpdateParams.builder()
         .setSettings(ProjectSettingsValuesPatchParams.builder().setOrigins(List.of("https://app.example")).build()).build());
     Uploader preset = mock.client().uploaders().ensure(List.of(UploaderParams.builder().setKey("avatars").setName("Avatars")
         .setFolderId(folder.getId()).build())).getUploaders().get(0);
@@ -947,7 +950,7 @@ class StatefulMockTest {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     Folder inbox = mock.client().folders().create(FolderCreateParams.builder().setName("Inbox").build());
     Folder avatars = mock.client().folders().create(FolderCreateParams.builder().setName("Avatars").build());
-    ProjectSettings settings = mock.client().projectSettings().update(ProjectSettingsUpdateParams.builder()
+    ProjectSettings settings = mock.client().projects().updateSettings(ProjectSettingsUpdateParams.builder()
         .setSettings(ProjectSettingsValuesPatchParams.builder().setDefaultFolderId(inbox.getId()).build()).build()).getSettings();
     assertEquals(Optional.of(inbox.getId()), settings.getDefaultFolderId());
     List<Uploader> uploaders = mock.client().uploaders().ensure(List.of(
@@ -960,11 +963,11 @@ class StatefulMockTest {
     assertEquals(Optional.of(avatars.getId()), mock.receiveBrowserUpload(uploaders.get(1).getId(), photo).getFolderId());
 
     // Cleared, the project's uploads go to the project's root.
-    ProjectSettings cleared = mock.client().projectSettings().update(ProjectSettingsUpdateParams.builder()
+    ProjectSettings cleared = mock.client().projects().updateSettings(ProjectSettingsUpdateParams.builder()
         .setSettings(ProjectSettingsValuesPatchParams.builder().clearDefaultFolderId().build()).build()).getSettings();
     assertEquals(Optional.empty(), cleared.getDefaultFolderId());
     assertEquals(Optional.empty(), mock.receiveBrowserUpload(uploaders.get(0).getId(), photo).getFolderId());
-    assertEquals(ErrorCodes.FOLDER_NOT_FOUND, assertThrows(ApiException.class, () -> mock.client().projectSettings().update(
+    assertEquals(ErrorCodes.FOLDER_NOT_FOUND, assertThrows(ApiException.class, () -> mock.client().projects().updateSettings(
         ProjectSettingsUpdateParams.builder()
             .setSettings(ProjectSettingsValuesPatchParams.builder().setDefaultFolderId("fldr_7Wb3Xm9Rk2Lq4Vt8Np6C").build()).build())).getCode());
   }
@@ -993,7 +996,7 @@ class StatefulMockTest {
     java.time.Instant postedAt = java.time.Instant.ofEpochMilli(1_600_000_000_000L);
     DiscussionImportLineParams.Builder line = DiscussionImportLineParams.builder().setThread(DiscussionImportThreadParams.builder().setKey("post-1").setUrl("https://example.com/post-1").build())
         .setAuthor(DiscussionImportAuthorParams.builder().setId("user-7").setName("Ada").setEmail("ada@example.com").build());
-    mock.client().projects().importDiscussions(DiscussionImportParams.builder().setPosts(List.of(
+    mock.client().discussions().importPosts(DiscussionImportParams.builder().setPosts(List.of(
         line.setId("c1").setBody("First").setCreatedAt(postedAt).build(),
         line.setId("c2").setBody("Second").setCreatedAt(postedAt.plusSeconds(60)).build())).build());
     DiscussionPost post = mock.client().posts().list().getItems().get(0);
@@ -1030,7 +1033,7 @@ class StatefulMockTest {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     DiscussionImportLineParams.Builder line = DiscussionImportLineParams.builder().setId("c1").setBody("Hi")
         .setThread(DiscussionImportThreadParams.builder().setKey("post-1").build()).setCreatedAt(java.time.Instant.ofEpochMilli(1_600_000_000_000L));
-    mock.client().projects().importDiscussions(DiscussionImportParams.builder().setPosts(List.of(
+    mock.client().discussions().importPosts(DiscussionImportParams.builder().setPosts(List.of(
         line.setAuthor(DiscussionImportAuthorParams.builder().setName("Guest").setEmail("Guest@Example.com").build()).build())).build());
     String expected = "email:" + java.util.HexFormat.of().formatHex(
         java.security.MessageDigest.getInstance("SHA-256").digest("guest@example.com".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
@@ -1041,7 +1044,7 @@ class StatefulMockTest {
     AuthorProfile profile = mock.client().authors().retrieve(authorId).getProfile().orElseThrow();
     assertEquals(Optional.of("guest@example.com"), profile.getEmail());
 
-    CalmLensException refused = assertThrows(CalmLensException.class, () -> mock.client().projects().importDiscussions(DiscussionImportParams.builder()
+    CalmLensException refused = assertThrows(CalmLensException.class, () -> mock.client().discussions().importPosts(DiscussionImportParams.builder()
         .setPosts(List.of(line.setId("c2").setAuthor(DiscussionImportAuthorParams.builder().setName("Nobody").build()).build())).build()));
     assertEquals(ErrorCodes.VALIDATION_INVALID_REQUEST, refused.getCode());
     assertEquals(List.of(List.of("posts.0.author.id", "validation/invalid-value")), ((List<?>) refused.getDetails().get("issues")).stream()
@@ -1111,11 +1114,11 @@ class StatefulMockTest {
   /** Projects start with attachments off and no attachment uploader, and imported posts validate up to four attachment URLs. */
   @Test void postAttachmentsAreValidatedOnImportAndDefaultOffOnProjects() throws Exception {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
-    ProjectSettingsResource settings = mock.client().projectSettings().retrieve();
+    ProjectSettingsResource settings = mock.client().projects().retrieveSettings();
     assertEquals(Optional.empty(), settings.getAttachmentUploaderId());
     assertFalse(settings.getSettings().getDiscussions().getAttachments());
 
-    ProjectSettingsResource enabled = mock.client().projectSettings().update(ProjectSettingsUpdateParams.builder()
+    ProjectSettingsResource enabled = mock.client().projects().updateSettings(ProjectSettingsUpdateParams.builder()
         .setSettings(ProjectSettingsValuesPatchParams.builder()
             .setDiscussions(DiscussionSettingsPatchParams.builder().setAttachments(true).build()).build()).build());
     assertTrue(enabled.getSettings().getDiscussions().getAttachments());
@@ -1127,7 +1130,7 @@ class StatefulMockTest {
         .setAuthor(DiscussionImportAuthorParams.builder().setId("user-1").setName("Ada").build())
         .setBody("With photo")
         .setCreatedAt(postedAt);
-    DiscussionImportResult result = mock.client().projects().importDiscussions(DiscussionImportParams.builder()
+    DiscussionImportResult result = mock.client().discussions().importPosts(DiscussionImportParams.builder()
         .setPosts(List.of(baseLine.setId("c1")
             .setAttachments(List.of(DiscussionImportAttachmentParams.of("https://example.com/photo.jpg"))).build()))
         .build());
@@ -1144,11 +1147,11 @@ class StatefulMockTest {
         DiscussionImportAttachmentParams.of("https://example.com/3.jpg"),
         DiscussionImportAttachmentParams.of("https://example.com/4.jpg"),
         DiscussionImportAttachmentParams.of("https://example.com/5.jpg"));
-    ApiException tooMany = assertThrows(ApiException.class, () -> mock.client().projects().importDiscussions(
+    ApiException tooMany = assertThrows(ApiException.class, () -> mock.client().discussions().importPosts(
         DiscussionImportParams.builder().setPosts(List.of(baseLine.setId("c2").setAttachments(five).build())).build()));
     assertIssue(JsonParser.parseString(tooMany.getBody().orElseThrow()).getAsJsonObject(), "posts.0.attachments", "validation/too-big");
 
-    ApiException badUrl = assertThrows(ApiException.class, () -> mock.client().projects().importDiscussions(
+    ApiException badUrl = assertThrows(ApiException.class, () -> mock.client().discussions().importPosts(
         DiscussionImportParams.builder().setPosts(List.of(baseLine.setId("c3")
             .setAttachments(List.of(DiscussionImportAttachmentParams.of("ftp://example.com/a.jpg"))).build())).build()));
     assertIssue(JsonParser.parseString(badUrl.getBody().orElseThrow()).getAsJsonObject(), "posts.0.attachments.0.url", "validation/invalid-format");
@@ -1221,11 +1224,11 @@ class StatefulMockTest {
     EventsPage feed = mock.client().events().list();
     assertFalse(feed.getItems().isEmpty());
 
-    // authors().listSignals accepts limit parameter and rejects out-of-range limits.
-    assertEquals(List.of(), mock.client().authors().listSignals("author-1", AuthorListSignalsParams.builder().setLimit(10).build()).getItems());
-    assertEquals("10", mock.requests().get(mock.requests().size() - 1).query().get("limit"));
+    // authors().listSignals accepts pageSize parameter and rejects out-of-range page sizes.
+    assertEquals(List.of(), mock.client().authors().listSignals("author-1", AuthorListSignalsParams.builder().setPageSize(10).build()).getItems());
+    assertEquals("10", mock.requests().get(mock.requests().size() - 1).query().get("pageSize"));
     assertEquals(ErrorCodes.VALIDATION_INVALID_REQUEST, assertThrows(BadRequestException.class, () -> mock.client().authors().listSignals(
-        "author-1", AuthorListSignalsParams.builder().setLimit(101).build())).getCode());
+        "author-1", AuthorListSignalsParams.builder().setPageSize(101).build())).getCode());
 
     // assets().search supports cursor pagination and reports nextCursor / hasMore.
     Asset third = mock.client().assets().create(kept("photo-2.png").build());

@@ -108,7 +108,7 @@ class ContractTest {
 
   /**
    * Each request fixture sends the recorded request and returns the response: nothing for deletes,
-   * the lenses for {@code ensureLenses}, the typed body otherwise, compared with {@link
+   * the lenses for {@code lenses.ensure}, the typed body otherwise, compared with {@link
    * Fixtures#assertMatches}.
    */
   @TestFactory Stream<DynamicTest> requestContracts() throws Exception {
@@ -125,12 +125,12 @@ class ContractTest {
       // A fixture's result is what the method returns when it isn't the response body.
       JsonElement response = fixture.has("result") ? fixture.get("result") : fixture.get("response");
       JsonElement expected = operation.endsWith(".delete") && !operation.equals("assets.delete") || operation.equals("hashLists.removeEntry") || operation.equals("authors.endSessions") ? JsonNull.INSTANCE
-          : operation.equals("ensureLenses") ? response.getAsJsonObject().get("lenses") : response;
+          : operation.equals("lenses.ensure") ? response.getAsJsonObject().get("lenses") : response;
       // The same request and result through the synchronous client and its asynchronous form.
       for (boolean async : new boolean[] {false, true}) {
         captured[0] = null;
         String label = async ? "async result" : "result";
-        // A fresh client each time, so ensureLenses' cache doesn't answer the second call.
+        // A fresh client each time, so lenses.ensure's cache doesn't answer the second call.
         Object result = Fixtures.invoke(client(transport), operation, fixture.getAsJsonObject("options"), async && !Fixtures.isIterator(operation));
         assertEquals(fixture.get("request"), captured[0], label + " request");
         Fixtures.assertMatches(expected, Fixtures.isIterator(operation) ? collect((Iterable<?>) result) : Fixtures.typed(result), label);
@@ -1455,9 +1455,9 @@ class ContractTest {
       "Behind ENABLE_AI_GENERATED_DETECTION (packages/shared/src/SharedConstants.ts), which is off, so the API hides the result",
       "policies.update options : not a Patch, but this PATCH clears it with null",
       REQUIRED_AFTER_MERGE + " (the patched settings must define every category, each with its action and rule lists)",
-      "projectSettings.update options settings.remoteUrlRule.mode: not a Patch",
+      "projects.updateSettings options settings.remoteUrlRule.mode: not a Patch",
       REQUIRED_AFTER_MERGE + " (a rule needs its mode; clearRemoteUrlRule removes the whole rule)",
-      "projectSettings.update options settings.remoteUrlRule.domains: not a Patch",
+      "projects.updateSettings options settings.remoteUrlRule.domains: not a Patch",
       REQUIRED_AFTER_MERGE + " (a rule needs its domains; clearRemoteUrlRule removes the whole rule)");
 
   private static final String CATEGORY_KEYS = "Maps keyed by moderation category keep String keys: an EnumMap can't hold"

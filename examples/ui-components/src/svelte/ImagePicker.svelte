@@ -10,7 +10,7 @@
 </script>
 
 <CalmLensMediaPicker
-  project={projectId}
+  projectId={projectId}
   tokenUrl="/api/calmlens/picker-token"
   accept="image/*"
   multiple

@@ -10,9 +10,9 @@ use crate::messages::Failure;
 use calmlens::models::Content;
 use calmlens::models::{
     Asset, AssetId, AssetModerationDecision, AssetPage, AssetSearchResponse, CdnResource,
-    CreateFolder, DeleteAsset, Folder, FolderId, ImageTransformOptions, LensDefinition, ListAssets,
-    ListFolders, MoveAsset, MoveFolder, Patch, ProcessingOptions, SearchAssets,
-    SignAssetUrlOptions, SubmitAsset, UpdateAsset, UpdateFolder, Visibility,
+    CreateFolder, DeleteAsset, EnsureLenses, Folder, FolderId, ImageTransformOptions,
+    LensDefinition, ListAssets, ListFolders, MoveAsset, MoveFolder, Patch, ProcessingOptions,
+    SearchAssets, SignAssetUrlOptions, SubmitAsset, UpdateAsset, UpdateFolder, Visibility,
 };
 use calmlens::{Bytes, ServerClient};
 use serde_json::{Map, Value};
@@ -327,7 +327,10 @@ impl Library {
                     .into_iter()
                     .find(|definition| definition.identifier == lens)
                 {
-                    client.ensure_lens(definition).await?;
+                    client
+                        .lenses()
+                        .ensure(EnsureLenses::new(vec![definition]))
+                        .await?;
                 }
                 let signed = client.cdn().sign_asset_url(
                     SignAssetUrlOptions::new()

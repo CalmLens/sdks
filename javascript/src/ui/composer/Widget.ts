@@ -63,7 +63,7 @@ export interface ComposerOptions {
   cancelLabel?: string;
   /** Whether to show attachment picking & drag/drop. Defaults to `true`. */
   attachments?: boolean;
-  project?: string;
+  projectId?: string;
   uploaderId?: string;
   token?: UploadControllerOptions<File>["token"];
   getToken?: UploadControllerOptions<File>["getToken"];
@@ -103,7 +103,7 @@ export const COMPOSER_OPTION_NAMES = [
   "submitLabel",
   "cancelLabel",
   "attachments",
-  "project",
+  "projectId",
   "uploaderId",
   "token",
   "getToken",
@@ -312,7 +312,7 @@ class ComposerWidgetView implements ComposerWidget {
     file?: Pick<File, "name" | "type" | "size">,
   ): UploadClient {
     const {
-      project,
+      projectId,
       uploaderId,
       token,
       getToken,
@@ -327,12 +327,12 @@ class ComposerWidgetView implements ComposerWidget {
     const resolvedHumanCheck =
       humanCheck ??
       browserDefaultHumanCheck(
-        { uploaderId, project, cdnBaseUrl, element: () => this.#root },
+        { uploaderId, projectId, cdnBaseUrl, element: () => this.#root },
         signal,
       );
     const clientOptions = {
       uploaderId: uploaderId ?? "",
-      projectId: project,
+      projectId,
       token: resolvedToken as string | (() => Promise<string>) | undefined,
       baseUrl,
       cdnBaseUrl,
@@ -385,7 +385,7 @@ class ComposerWidgetView implements ComposerWidget {
 
   #syncTheme(): void {
     const projectId =
-      this.#options.project ??
+      this.#options.projectId ??
       (typeof this.#options.token === "string"
         ? decodeClientToken(this.#options.token)?.claims.p
         : undefined);
@@ -413,7 +413,7 @@ class ComposerWidgetView implements ComposerWidget {
     const o = this.#options;
     const autoUpload = this.#autoUpload;
     return {
-      project: o.project,
+      projectId: o.projectId,
       uploaderId: override?.uploaderId ?? o.uploaderId,
       upload: o.upload,
       token: override?.token ?? o.token,

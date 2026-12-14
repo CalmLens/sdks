@@ -167,9 +167,9 @@ type PresetId = NonNullable<Extract<CreatePolicyOptions, { presetId: unknown }>[
 
 /** Add the app's origin without overwriting other project settings. */
 const configureOrigin = async (client: CalmLensServerClient, origin: string) => {
-  const { revision, settings } = await client.projectSettings.retrieve();
+  const { revision, settings } = await client.projects.retrieveSettings();
   if (!settings.origins.includes(origin)) {
-    await client.projectSettings.update({
+    await client.projects.updateSettings({
       revision,
       settings: { origins: [...settings.origins, origin] },
     });
@@ -230,7 +230,7 @@ const ensureSetup = async (client: CalmLensServerClient, origin: string): Promis
       return [kind, uploader.id];
     }),
   ) as Record<UploaderKind, string>;
-  await client.ensureLenses({
+  await client.lenses.ensure({
     lenses: [
       {
         identifier: LENSES.thumbnail,
@@ -269,10 +269,10 @@ const ensureSetup = async (client: CalmLensServerClient, origin: string): Promis
     ],
   });
   // Automatic tags and alt text are a project setting as well as an uploader feature.
-  const { revision, settings } = await client.projectSettings.retrieve();
+  const { revision, settings } = await client.projects.retrieveSettings();
   if (!settings.autoTaggingEnabled) {
-    await client.projectSettings
-      .update({ revision, settings: { autoTaggingEnabled: true } })
+    await client.projects
+      .updateSettings({ revision, settings: { autoTaggingEnabled: true } })
       .catch((error: unknown) => console.warn("Couldn't turn on automatic tagging:", error));
   }
   return { uploaders: ids };
@@ -553,7 +553,7 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
   route("GET", "/api/platform-settings", async (_match, _request, calmlens) => {
     await resolveSetup(calmlens);
     const [current, uploaders, assets] = await Promise.all([
-      calmlens.projectSettings.retrieve(),
+      calmlens.projects.retrieveSettings(),
       calmlens.uploaders.list(),
       calmlens.assets.list({ pageSize: 12 }),
     ]);
@@ -581,8 +581,8 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
       theme?: Partial<ProjectSettingsResource["settings"]["theme"]>;
     }>(request);
     await resolveSetup(calmlens);
-    const current = await calmlens.projectSettings.retrieve();
-    const updated = await calmlens.projectSettings.update({
+    const current = await calmlens.projects.retrieveSettings();
+    const updated = await calmlens.projects.updateSettings({
       revision: current.revision,
       settings: {
         ...(change.humanCheck ? { humanCheck: change.humanCheck } : {}),
@@ -763,10 +763,17 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
     });
     return json(summarize(asset));
   });
-  route("DELETE", "/api/hash-list-entries/:entryId", async (match, _request, calmlens) => {
-    await calmlens.hashLists.removeEntry({ entryId: param(match, "entryId") });
-    return json({ ok: true });
-  });
+  route(
+    "DELETE",
+    "/api/hash-lists/:hashListId/entries/:entryId",
+    async (match, _request, calmlens) => {
+      await calmlens.hashLists.removeEntry({
+        hashListId: param(match, "hashListId"),
+        entryId: param(match, "entryId"),
+      });
+      return json({ ok: true });
+    },
+  );
 
   // ---- Lenses
   route("GET", "/api/lenses", async (_match, _request, calmlens) => {

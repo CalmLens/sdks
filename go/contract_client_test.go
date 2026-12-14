@@ -536,8 +536,8 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Domains.Update(ctx, into[UpdateDomainOptions](t, args)))
 	case "domains.delete":
 		return fixtureCall{}, c.Domains.Delete(ctx, into[DomainIDOptions](t, args))
-	case "projects.importDiscussions":
-		return one(c.Projects.ImportDiscussions(ctx, into[ImportDiscussionsOptions](t, args)))
+	case "discussions.import":
+		return one(c.Discussions.Import(ctx, into[ImportDiscussionsOptions](t, args)))
 	case "threads.list":
 		return one(c.Threads.List(ctx, into[ListThreadsOptions](t, args)))
 	case "threads.iterate":
@@ -614,12 +614,12 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Uploaders.Ensure(ctx, into[EnsureUploadersOptions](t, args)))
 	case "uploaders.delete":
 		return fixtureCall{}, c.Uploaders.Delete(ctx, into[UploaderIDOptions](t, args))
-	case "projectSettings.retrieve":
-		return one(c.ProjectSettings.Retrieve(ctx, RetrieveProjectSettingsOptions{}))
-	case "projectSettings.replace":
-		return one(c.ProjectSettings.Replace(ctx, into[ReplaceProjectSettingsOptions](t, args)))
-	case "projectSettings.update":
-		return one(c.ProjectSettings.Update(ctx, into[UpdateProjectSettingsOptions](t, args)))
+	case "projects.retrieveSettings":
+		return one(c.Projects.RetrieveSettings(ctx, RetrieveProjectSettingsOptions{}))
+	case "projects.replaceSettings":
+		return one(c.Projects.ReplaceSettings(ctx, into[ReplaceProjectSettingsOptions](t, args)))
+	case "projects.updateSettings":
+		return one(c.Projects.UpdateSettings(ctx, into[UpdateProjectSettingsOptions](t, args)))
 	case "metadataFields.list":
 		return one(c.MetadataFields.List(ctx, ListMetadataFieldsOptions{}))
 	case "metadataFields.retrieve":
@@ -632,10 +632,8 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.MetadataFields.Ensure(ctx, into[EnsureMetadataFieldsOptions](t, args)))
 	case "metadataFields.delete":
 		return fixtureCall{}, c.MetadataFields.Delete(ctx, into[DeleteMetadataFieldOptions](t, args))
-	case "ensureLens":
-		return one(c.EnsureLens(ctx, into[EnsureLensOptions](t, args)))
-	case "ensureLenses":
-		return one(c.EnsureLenses(ctx, into[EnsureLensesOptions](t, args)))
+	case "lenses.ensure":
+		return one(c.Lenses.Ensure(ctx, into[EnsureLensesOptions](t, args)))
 	case "assets.iterate", "assets.iterateChildren", "assets.iterateVersions":
 		var it *AssetIterator
 		switch operation {
@@ -865,7 +863,7 @@ func TestRequestFixtures(t *testing.T) {
 				want = fixture.Result
 			case strings.HasSuffix(fixture.Operation, ".delete") && fixture.Operation != "assets.delete", fixture.Operation == "hashLists.removeEntry", fixture.Operation == "authors.endSessions":
 				want = json.RawMessage("null")
-			case fixture.Operation == "ensureLenses":
+			case fixture.Operation == "lenses.ensure":
 				var response struct{ Lenses json.RawMessage }
 				_ = json.Unmarshal(fixture.Response, &response)
 				want = response.Lenses

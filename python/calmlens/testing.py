@@ -368,7 +368,7 @@ _MAX_UPLOAD_PARTS = 10_000
 _CONTEXT_USED_ITEMS = 10
 _CONTEXT_USED_CHARACTERS = 8_000
 _CONTEXT_MAX_ITEM_CHARACTERS = 2_000
-_INT_QUERY = {"pageSize", "partNumber", "sizeInBytes", "totalSizeInBytes", "revision", "since", "waitTimeout", "limit"}
+_INT_QUERY = {"pageSize", "partNumber", "sizeInBytes", "totalSizeInBytes", "revision", "since", "waitTimeout"}
 _BOOL_QUERY = {"wait", "isFinal", "trashed", "includeTrashed", "permanent"}
 #: The asset fields an upload carries in its body: the API refuses them in the query string.
 _UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "altText", "authorId",
@@ -1045,16 +1045,16 @@ _OPERATIONS = frozenset({
     "authors.delete", "authors.export", "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions",
     "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create",
     "hashLists.update", "hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
-    "hashLists.removeEntry", "projects.importDiscussions",
+    "hashLists.removeEntry", "discussions.import",
     "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
     "threads.list", "threads.iterate", "threads.retrieve",
     "threads.update", "posts.list", "posts.iterate", "posts.retrieve", "posts.update",
     "policies.list", "policies.iterate", "policies.retrieve", "policies.create",
     "policies.update", "policies.reset", "policies.upgrade", "policies.setAutomaticUpdates", "policies.delete",
     "policies.retrieveAssigned", "policies.assign", "lenses.list", "lenses.iterate", "lenses.create",
-    "lenses.retrieve", "lenses.update", "lenses.delete", "ensureLens", "ensureLenses", "uploaders.list",
+    "lenses.retrieve", "lenses.update", "lenses.delete", "lenses.ensure", "uploaders.list",
     "uploaders.iterate", "uploaders.retrieve", "uploaders.create", "uploaders.update", "uploaders.ensure",
-    "uploaders.delete", "projectSettings.retrieve", "projectSettings.replace", "projectSettings.update",
+    "uploaders.delete", "projects.retrieveSettings", "projects.replaceSettings", "projects.updateSettings",
     "metadataFields.list", "metadataFields.retrieve", "metadataFields.create", "metadataFields.update",
     "metadataFields.ensure", "metadataFields.delete"})
 
@@ -2230,7 +2230,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         failure that matches it, using up one of its ``times``, so a client retry takes it again
         until it is used up, then the next queued failure or the API.
 
-        A request counts for every method that sends it: ``ensureLens`` as ``ensureLenses``, ``assets.waitForDecision`` polls
+        A request counts for every method that sends it: ``assets.waitForDecision`` polls
         and ``events.retrieveAsset`` as ``assets.retrieve``, and ``assets.iterate`` pages as ``assets.list``. A text upload is
         ``text.classify``'s request alone, and a file or URL upload ``assets.classify``'s. An unknown
         operation, ``times`` that isn't a positive whole number, or ``details`` or ``retry_after``
@@ -2594,7 +2594,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             {"key": "note", "value": note}])
 
     def _decide_request(self, asset: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
-        """``POST /assets/:id/decision`` as the API validates and applies it. An asset still
+        """``POST /assets/:id/decisions`` as the API validates and applies it. An asset still
         uploading or processing is refused with ``asset/processing``."""
         decision = body.get("decision", _ABSENT)
         if decision not in _REVIEW_DECISIONS:
@@ -2810,14 +2810,14 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return ["events.list", "events.pages"]
             if route == "lenses":
                 return {"GET": ["lenses.list", "lenses.iterate"], "POST": ["lenses.create"]}.get(
-                    method, ["ensureLenses", "ensureLens"])
+                    method, ["lenses.ensure"])
             if route in ("folders", "hash-lists"):
                 kind = {"folders": "folders", "hash-lists": "hashLists"}[route]
                 return [f"{kind}.list", f"{kind}.iterate"] if method == "GET" else [f"{kind}.create"]
             if route == "authors":
                 return ["authors.list"]
             if route == "discussion-imports":
-                return ["projects.importDiscussions"]
+                return ["discussions.import"]
             if route == "posts":
                 return ["posts.list", "posts.iterate"]
             if route == "threads":
@@ -2836,8 +2836,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return {"GET": ["uploaders.list", "uploaders.iterate"], "POST": ["uploaders.create"]}.get(
                     method, ["uploaders.ensure"])
             if route == "settings":
-                return {"GET": ["projectSettings.retrieve"], "PATCH": ["projectSettings.update"]}.get(
-                    method, ["projectSettings.replace"])
+                return {"GET": ["projects.retrieveSettings"], "PATCH": ["projects.updateSettings"]}.get(
+                    method, ["projects.replaceSettings"])
             if route == "metadata-fields":
                 return {"GET": ["metadataFields.list"], "POST": ["metadataFields.create"]}.get(
                     method, ["metadataFields.ensure"])
@@ -2878,10 +2878,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return ["folders.move"] if suffix == "move" else ["folders." + by_method.get(method, "")]
         if resource == "hash-lists":
             if suffix == "entries":
-                return ["hashLists.listEntries", "hashLists.iterateEntries"] if method == "GET" else ["hashLists.addEntry"]
+                if len(parts) == 4 and method == "DELETE":
+                    return ["hashLists.removeEntry"]
+                if len(parts) == 3:
+                    return ["hashLists.listEntries", "hashLists.iterateEntries"] if method == "GET" else ["hashLists.addEntry"]
+                return []
             return ["hashLists." + by_method.get(method, "")]
-        if resource == "hash-list-entries":
-            return ["hashLists.removeEntry"]
         if resource in ("threads", "posts"):
             return [] if suffix else [f"{resource}." + by_method.get(method, "")]
         if resource != "assets":
@@ -2893,9 +2895,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "versions": ["assets.listVersions", "assets.iterateVersions"],
                 "children": ["assets.listChildren", "assets.iterateChildren"],
                 "timeline": ["assets.listTimeline", "assets.iterateTimeline"],
-                "similar": ["assets.findSimilar"], "part": ["assets.uploadPart"], "move": ["assets.move"],
+                "similar": ["assets.findSimilar"], "parts": ["assets.uploadPart"], "move": ["assets.move"],
                 "classify-features": ["assets.classifyFeatures"], "retry": ["assets.retry"], "complete": ["assets.completeBundle"],
-                "decision": ["assets.decide"], "review-requests": ["assets.requestReview"]}.get(suffix, [])
+                "decisions": ["assets.decide"], "review-requests": ["assets.requestReview"]}.get(suffix, [])
 
     def _serve(self, request: TransportRequest, timeout: float) -> _Response:
         if self._completes_processing:
@@ -2990,7 +2992,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         # and an upload form by its options and query (which declares its size), not its body.
         form = bool(upload) and content_type.lower().startswith("multipart/form-data")
         options_text: str | None = None
-        if form and parts[-1] != "part":
+        if form and parts[-1] != "parts":
             try:
                 options_text = _upload_form(raw, content_type)[0]
             except _Failure:
@@ -3001,7 +3003,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         # A first part's replay-only check sends the original options with an empty file: it reads
         # the asset that key started, as it is now, and never starts an upload.
         replay_only = next((v for k, v in headers.items() if k.lower() == "idempotency-replay-only"), "") == "true"
-        if replay_only and (key is None or upload != "part" or not form or parts[-1] == "part"
+        if replay_only and (key is None or upload != "part" or not form or parts[-1] == "parts"
                             or str(query.get("partNumber")) != "1"):
             return self._failure_response(_Failure(error_codes.VALIDATION_INVALID_REQUEST))
         with self._state_lock:
@@ -3097,7 +3099,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if resource == "assets":
             return self._dispatch_asset(method, identifier, suffix, query, body, raw)
         if resource == "hash-lists":
-            return self._dispatch_hash_list(method, identifier, suffix, query, body)
+            if len(parts) > 4 or (len(parts) == 4 and (suffix != "entries" or method != "DELETE")):
+                raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
+            return self._dispatch_hash_list(method, identifier, suffix, query, body,
+                                            parts[3] if len(parts) == 4 else None)
         if resource in ("threads", "posts"):
             return self._dispatch_discussions(method, parts, query, body)
         if resource == "domains":
@@ -3114,14 +3119,6 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if method == "GET":
                 return self._find_uploader(identifier)
             return self._update_uploader(identifier, body) if method == "PATCH" else self._delete_uploader(identifier)
-        if resource == "hash-list-entries":
-            if method != "DELETE" or suffix:
-                raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
-            entry = self.database_storage.hash_list_entries.get(identifier)
-            if not entry or entry["projectId"] != self.project_id:
-                raise _Failure(error_codes.HASH_LIST_ENTRY_NOT_FOUND)
-            del self.database_storage.hash_list_entries[identifier]
-            return None
         return self._dispatch_folder(method, identifier, suffix, body)
 
     def _dispatch_project(self, method: str, parts: list[str], query: dict[str, Any], body: dict[str, Any],
@@ -3185,7 +3182,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return self._list_authors(query)
             if len(parts) == 3 and parts[2] == "signals" and method == "GET":
                 # The mock records no bot or spam signals: a known author has none.
-                _bounded_int(query.get("limit", 50), "limit", 100, coerce=True)
+                _bounded_int(query.get("pageSize", 50), "pageSize", 100, coerce=True)
                 self._author(parts[1])
                 return {"items": []}
             if len(parts) == 3 and parts[2] == "export" and method == "GET":
@@ -4192,7 +4189,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             self._lifecycle_event("asset.retried", asset)
             self._moderate_stored(asset, "retry")
             return asset
-        if suffix == "decision":
+        if suffix == "decisions":
             return self._decide_request(asset, body)
         if suffix == "review-requests":
             return self._request_review(asset, note, reporter_id, now)
@@ -4203,7 +4200,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if body["folderId"]:
                 self._folder(body["folderId"])
             self._move_with_children(asset, body["folderId"], now)
-        elif suffix == "part":
+        elif suffix == "parts":
             self._upload_part(asset, query, raw, now)
             return asset
         elif method == "PATCH":
@@ -5044,7 +5041,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return hash_list
 
     def _dispatch_hash_list(self, method: str, identifier: str, suffix: str, query: dict[str, Any],
-                            body: dict[str, Any]) -> Any:
+                            body: dict[str, Any], entry_id: str | None = None) -> Any:
         # Like the API, an update is checked against the schema before the list is looked up.
         name = None
         if method == "PATCH" and not suffix:
@@ -5055,6 +5052,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
         hash_list = self._hash_list(identifier)
         entries = self.database_storage.hash_list_entries
         if suffix == "entries":
+            if entry_id is not None:
+                entry = entries.get(entry_id)
+                if not entry or entry["projectId"] != self.project_id or entry["hashListId"] != hash_list["id"]:
+                    raise _Failure(error_codes.HASH_LIST_ENTRY_NOT_FOUND)
+                del entries[entry_id]
+                return None
             if method == "GET":
                 items = [e for e in entries.values() if e["hashListId"] == identifier]
                 return self._page(items, query, [identifier])

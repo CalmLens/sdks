@@ -150,8 +150,6 @@ type ServerClient struct {
 	Lenses *LensesService
 	// Uploaders manages the project's uploaders.
 	Uploaders *UploadersService
-	// ProjectSettings reads, changes and replaces the project's settings.
-	ProjectSettings *ProjectSettingsService
 	// MetadataFields manages the project's metadata fields.
 	MetadataFields *MetadataFieldsService
 	// Events reads the project event feed.
@@ -160,7 +158,10 @@ type ServerClient struct {
 	CDN *CDNService
 	// ClientTokens signs scoped client tokens (`clct_…`) locally for browsers and apps.
 	ClientTokens *ClientTokensService
-	Projects     *ProjectsService
+	// Projects reads, replaces and updates the project's settings.
+	Projects *ProjectsService
+	// Discussions imports posts from another discussion system.
+	Discussions *DiscussionsService
 	// Domains manages the project's custom domains: hostnames of your own that serve its assets.
 	Domains *DomainsService
 	// Threads manages a project's discussion threads.
@@ -295,9 +296,9 @@ func (c *ServerClient) services() {
 	c.Folders, c.Events, c.CDN = &FoldersService{c}, &EventsService{c}, &CDNService{c}
 	c.ClientTokens, c.HashLists, c.Policies = &ClientTokensService{c}, &HashListsService{c}, &PoliciesService{c}
 	c.Lenses, c.Authors = &LensesService{c}, &AuthorsService{c}
-	c.Projects, c.Threads, c.Posts = &ProjectsService{c}, &ThreadsService{c}, &PostsService{c}
+	c.Projects, c.Discussions, c.Threads, c.Posts = &ProjectsService{c}, &DiscussionsService{c}, &ThreadsService{c}, &PostsService{c}
 	c.Domains = &DomainsService{c}
-	c.Uploaders, c.ProjectSettings, c.MetadataFields = &UploadersService{c}, &ProjectSettingsService{c}, &MetadataFieldsService{c}
+	c.Uploaders, c.MetadataFields = &UploadersService{c}, &MetadataFieldsService{c}
 }
 
 // defaultTransport bounds connecting and waiting for headers, never the body transfer.
@@ -765,20 +766,6 @@ func decodeJSON(data []byte, out any) error {
 	return nil
 }
 
-// EnsureLens creates a lens, or changes it to this definition, by identifier and returns it.
-// See EnsureLenses.
-func (c *ServerClient) EnsureLens(ctx context.Context, options EnsureLensOptions) (*Lens, error) {
-	ctx, paramsErr := withCall(ctx, "ensureLens", options.Params)
-	if paramsErr != nil {
-		return nil, paramsErr
-	}
-	lenses, err := c.EnsureLenses(ctx, EnsureLensesOptions{Lenses: []EnsureLensOptions{options}})
-	if err != nil {
-		return nil, err
-	}
-	return &lenses[0], nil
-}
-
 // lensCache holds the lenses a client has ensured, by definition. lock serializes ensures, so
 // concurrent identical calls send the definition once.
 type lensCache struct {
@@ -786,115 +773,8 @@ type lensCache struct {
 	lock   chan struct{}
 }
 
-// EnsureLensesMaxPerRequest is the most lens definitions EnsureLenses sends in one request.
+// EnsureLensesMaxPerRequest is the most lens definitions Lenses.Ensure sends in one request.
 const EnsureLensesMaxPerRequest = 100
-
-// EnsureLenses creates each lens, or changes it to the definition sent, by identifier. An
-// unchanged lens is returned as it is, so applications can send their lenses every time they
-// start. Definitions are cached per client: repeated and concurrent calls with the same
-// definitions are sent once, until Lenses.Create, Lenses.Update or Lenses.Delete changes the
-// lens. More than EnsureLensesMaxPerRequest new definitions are sent in consecutive requests, in
-// order; with Params.IdempotencyKey, request n of those carries "<key>:chunk-<n>", so the key can
-// have at most 240 characters.
-func (c *ServerClient) EnsureLenses(ctx context.Context, options EnsureLensesOptions) ([]Lens, error) {
-	ctx, paramsErr := withCall(ctx, "ensureLenses", options.Params)
-	if paramsErr != nil {
-		return nil, paramsErr
-	}
-	// A key belongs to one request: when the lenses take several, request n carries
-	// "<key>:chunk-<n>".
-	baseKey := paramsOf(ctx).IdempotencyKey
-	ctx = withoutIdempotencyKey(ctx)
-	if len(options.Lenses) == 0 {
-		return nil, invalid(CodeSDKInvalidArgument, "At least one lens is required")
-	}
-	keys := make([]string, len(options.Lenses))
-	for i, lens := range options.Lenses {
-		if lens.Identifier == "" {
-			return nil, invalid(CodeSDKInvalidArgument, "Lens identifier is required")
-		}
-		// A lens sent without Active is served, so both spellings are one definition.
-		if lens.Active == nil {
-			lens.Active = Ptr(true)
-		}
-		encoded, err := json.Marshal(lens)
-		if err != nil {
-			return nil, argumentError("Could not encode the lens", err)
-		}
-		keys[i] = string(encoded)
-	}
-	cache := c.lenses
-	select {
-	case cache.lock <- struct{}{}:
-	case <-ctx.Done():
-		return nil, transportError(ctx.Err())
-	}
-	defer func() { <-cache.lock }()
-	missing := []EnsureLensOptions{}
-	missingKeys := []string{}
-	seen := map[string]bool{}
-	for i, key := range keys {
-		if _, ok := cache.lenses[key]; !ok && !seen[key] {
-			missing = append(missing, options.Lenses[i])
-			missingKeys = append(missingKeys, key)
-			seen[key] = true
-		}
-	}
-	resolved := map[string]Lens{}
-	for key, lens := range cache.lenses {
-		resolved[key] = lens
-	}
-	split := len(missing) > EnsureLensesMaxPerRequest
-	if split && len(baseKey) > maxSplitIdempotencyKeyLength {
-		return nil, invalid(CodeSDKInvalidArgument, fmt.Sprintf("IdempotencyKey can have at most %d characters for lenses sent in several requests", maxSplitIdempotencyKeyLength))
-	}
-	for start := 0; start < len(missing); start += EnsureLensesMaxPerRequest {
-		end := min(start+EnsureLensesMaxPerRequest, len(missing))
-		chunk, chunkKeys := missing[start:end], missingKeys[start:end]
-		var response struct {
-			Lenses []Lens `json:"lenses"`
-		}
-		key := baseKey
-		if key != "" && split {
-			key = fmt.Sprintf("%s:chunk-%d", baseKey, start/EnsureLensesMaxPerRequest+1)
-		}
-		err := c.send(ctx, call{method: "PUT", path: c.project("lenses"), body: EnsureLensesOptions{Lenses: chunk}, idempotencyKey: key}, &response)
-		if err != nil {
-			return nil, err
-		}
-		if len(response.Lenses) != len(chunk) {
-			return nil, invalid(CodeSDKInvalidResponse, "Unexpected lens response")
-		}
-		for i, lens := range response.Lenses {
-			if lens.Identifier != chunk[i].Identifier {
-				return nil, invalid(CodeSDKInvalidResponse, "Unexpected lens identifier")
-			}
-		}
-		for i, lens := range response.Lenses {
-			for key, old := range cache.lenses {
-				if old.Identifier == lens.Identifier {
-					delete(cache.lenses, key)
-				}
-			}
-			cache.lenses[chunkKeys[i]] = lens
-			resolved[chunkKeys[i]] = lens
-		}
-	}
-	result := make([]Lens, len(keys))
-	for i, key := range keys {
-		result[i] = resolved[key]
-	}
-	// Do not let callers mutate cached transform options through returned maps.
-	encoded, err := json.Marshal(result)
-	if err != nil {
-		return nil, &Error{Code: CodeSDKInvalidResponse, Message: "Could not copy lenses", Cause: err}
-	}
-	var cloned []Lens
-	if err = decodeJSON(encoded, &cloned); err != nil {
-		return nil, &Error{Code: CodeSDKInvalidResponse, Message: "Could not copy lenses", Cause: err}
-	}
-	return cloned, nil
-}
 
 // validIdempotencyKey reports whether the API accepts key as an Idempotency-Key: 1 to 255
 // printable ASCII characters once HTTP has trimmed spaces and tabs at either end. The client

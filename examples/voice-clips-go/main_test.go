@@ -194,7 +194,7 @@ func TestMultipartAboveThreshold(t *testing.T) {
 	}
 	for i, r := range requests[1:] {
 		final := strconv.FormatBool(i == 1)
-		if r.Path != "/assets/"+item.ID+"/part" || r.Query.Get("partNumber") != strconv.Itoa(i+2) || r.Query.Get("isFinal") != final {
+		if r.Path != "/assets/"+item.ID+"/parts" || r.Query.Get("partNumber") != strconv.Itoa(i+2) || r.Query.Get("isFinal") != final {
 			t.Fatalf("part %d: %s %v", i+2, r.Path, r.Query)
 		}
 	}

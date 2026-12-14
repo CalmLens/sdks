@@ -226,11 +226,9 @@ func dispatch(_ client: CalmLensServerClient, _ operation: String, _ args: JSONV
   case "text.classify":
     let text = try take(&args, "text")
     return returned(try await client.text.classify(text, try decodeOptions(TextClassifyOptions.self, args), requestOptions: requestOptions))
-  case "ensureLenses":
-    let lenses = try await client.ensureLenses(try decodeOptions(EnsureLensesOptions.self, args), requestOptions: requestOptions)
+  case "lenses.ensure":
+    let lenses = try await client.lenses.ensure(try decodeOptions(LensesEnsureOptions.self, args), requestOptions: requestOptions)
     return .value(.array(lenses.map(\.json)))
-  case "ensureLens":
-    return returned(try await client.ensureLens(try decodeOptions(LensDefinition.self, args), requestOptions: requestOptions))
   case "lenses.create":
     return returned(try await client.lenses.create(try decodeOptions(LensesCreateOptions.self, args), requestOptions: requestOptions))
   case "lenses.update":

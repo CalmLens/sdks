@@ -174,7 +174,17 @@ import { isBrowserRuntime, isReactNativeRuntime } from "./CalmLensVersion";
 import { verifyWebhookSignature } from "./CalmLensWebhooks";
 import { type CdnResponse, parseServedAssetInfo } from "./ServedAssetInfo";
 
-/** The most lens definitions ensureLenses() sends in one request. */
+/** Option keys allowed on each lens object passed to `lenses.ensure`. */
+const ENSURE_LENS_ITEM_KEYS = [
+  "active",
+  "description",
+  "identifier",
+  "name",
+  "transform",
+  "type",
+] as const;
+
+/** The most lens definitions lenses.ensure() sends in one request. */
 export const ENSURE_LENSES_MAX_PER_REQUEST = 100;
 
 const getEnsureLensCacheKey = (options: EnsureLensOptions): string =>
@@ -475,7 +485,7 @@ export default class CalmLensServerClient {
     if ("content" in body && splitsIntoParts(body.content, connection.partSizeBytes)) {
       return expectAsset(
         await connection.submitInParts(uploadsPath, body, wait, {
-          partPath: (assetId) => `/assets/${encodeURIComponent(assetId)}/part`,
+          partPath: (assetId) => `/assets/${encodeURIComponent(assetId)}/parts`,
           resumes: true,
           retrieve: (assetId, read) =>
             read.json("GET", `/assets/${requireId(assetId, "Asset ID")}`),
@@ -836,7 +846,7 @@ export default class CalmLensServerClient {
         const { assetId, ...options } = checked("assets.uploadPart", partOptions);
         const encodedAssetId = requireId(assetId, "Asset ID");
         const connection = this.#connection.forCall("assets.uploadPart", requestOptions);
-        return expectAsset(await connection.uploadPart(`/assets/${encodedAssetId}/part`, options));
+        return expectAsset(await connection.uploadPart(`/assets/${encodedAssetId}/parts`, options));
       },
 
       /** Moves an asset into a folder, or to the project root with `folderId: null`. */
@@ -966,7 +976,7 @@ export default class CalmLensServerClient {
           "assets.decide",
           requestOptions,
           "POST",
-          `/assets/${requireId(assetId, "Asset ID")}/decision`,
+          `/assets/${requireId(assetId, "Asset ID")}/decisions`,
           { body },
         );
       },
@@ -1276,20 +1286,71 @@ export default class CalmLensServerClient {
     };
   }
 
-  /** Comments imports for this project. */
+  /**
+   * The project's shared settings (origins, native access, default folder, human check, discussions,
+   * theme, human review, author rules and signals). Changes send the `revision` read with them.
+   */
   get projects() {
+    return {
+      retrieveSettings: async (
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<ProjectSettingsResource>> =>
+        this.#send(
+          "projects.retrieveSettings",
+          requestOptions,
+          "GET",
+          `${this.#projectPath}/settings`,
+        ),
+
+      replaceSettings: async (
+        options: ReplaceProjectSettingsOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<ProjectSettingsResource>> =>
+        this.#send(
+          "projects.replaceSettings",
+          requestOptions,
+          "PUT",
+          `${this.#projectPath}/settings`,
+          {
+            body: checked("projects.replaceSettings", options),
+          },
+        ),
+
+      /**
+       * Changes some settings and keeps the rest: `settings` is a JSON Merge Patch, where objects
+       * merge member by member, arrays are replaced whole and `null` returns a setting to its
+       * default.
+       */
+      updateSettings: async (
+        options: UpdateProjectSettingsOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<ProjectSettingsResource>> =>
+        this.#send(
+          "projects.updateSettings",
+          requestOptions,
+          "PATCH",
+          `${this.#projectPath}/settings`,
+          {
+            body: checked("projects.updateSettings", options),
+          },
+        ),
+    };
+  }
+
+  /** Discussion imports for this project. */
+  get discussions() {
     return {
       /**
        * Imports up to 1,000 discussion posts from another system, parents before their replies.
        * Posts imported before are skipped, so a failed import can be sent again.
        */
-      importDiscussions: async (
+      import: async (
         options: ImportDiscussionsOptions,
         requestOptions?: RequestOptions,
       ): Promise<CalmLensResponse<DiscussionImportResult>> => {
-        const body = checked("projects.importDiscussions", options);
+        const body = checked("discussions.import", options);
         return this.#send(
-          "projects.importDiscussions",
+          "discussions.import",
           requestOptions,
           "POST",
           `${this.#projectPath}/discussion-imports`,
@@ -1685,12 +1746,12 @@ export default class CalmLensServerClient {
         options: HashListEntryIdOptions,
         requestOptions?: RequestOptions,
       ): Promise<void> => {
-        const { entryId } = checked("hashLists.removeEntry", options);
+        const { hashListId, entryId } = checked("hashLists.removeEntry", options);
         await this.#send(
           "hashLists.removeEntry",
           requestOptions,
           "DELETE",
-          `/hash-list-entries/${requireId(entryId, "Hash list entry ID")}`,
+          `/hash-lists/${requireId(hashListId, "Hash list ID")}/entries/${requireId(entryId, "Hash list entry ID")}`,
         );
       },
     };
@@ -1908,59 +1969,6 @@ export default class CalmLensServerClient {
   }
 
   /**
-   * The project's settings, including origins, discussions, human check and widget theme, with
-   * defaults filled in. `update` patches only the settings you send; `replace` replaces them,
-   * and settings left out return to their defaults. Send the `revision` you read to refuse a
-   * change made since.
-   */
-  get projectSettings() {
-    return {
-      retrieve: async (
-        requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<ProjectSettingsResource>> =>
-        this.#send(
-          "projectSettings.retrieve",
-          requestOptions,
-          "GET",
-          `${this.#projectPath}/settings`,
-        ),
-
-      replace: async (
-        options: ReplaceProjectSettingsOptions,
-        requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<ProjectSettingsResource>> =>
-        this.#send(
-          "projectSettings.replace",
-          requestOptions,
-          "PUT",
-          `${this.#projectPath}/settings`,
-          {
-            body: checked("projectSettings.replace", options),
-          },
-        ),
-
-      /**
-       * Changes some settings and keeps the rest: `settings` is a JSON Merge Patch, where objects
-       * merge member by member, arrays are replaced whole and `null` returns a setting to its
-       * default.
-       */
-      update: async (
-        options: UpdateProjectSettingsOptions,
-        requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<ProjectSettingsResource>> =>
-        this.#send(
-          "projectSettings.update",
-          requestOptions,
-          "PATCH",
-          `${this.#projectPath}/settings`,
-          {
-            body: checked("projectSettings.update", options),
-          },
-        ),
-    };
-  }
-
-  /**
    * The project's metadata fields. They share the project settings' `revision`; `ensure` creates
    * or replaces fields by ID and keeps the others.
    */
@@ -2052,12 +2060,12 @@ export default class CalmLensServerClient {
 
   /**
    * The project's lenses: named image transforms the CDN applies at `/@<identifier>`. The CDN
-   * serves files made with each lens's current definition. `ensureLenses` creates or changes
+   * serves files made with each lens's current definition. `lenses.ensure` creates or changes
    * lenses by identifier, for applications that declare theirs in code.
    */
   get lenses() {
     const lensPath = (lensId: string) => `/lenses/${requireId(lensId, "Lens ID")}`;
-    // A lens changed here no longer has the definition ensureLens cached for it.
+    // A lens changed here no longer has the definition `lenses.ensure` cached for it.
     const forget = (matches: (lens: Lens) => boolean) => {
       for (const [cacheKey, lens] of this.#lenses.ensuredLenses)
         if (matches(lens)) this.#lenses.ensuredLenses.delete(cacheKey);
@@ -2120,6 +2128,65 @@ export default class CalmLensServerClient {
         return lens;
       },
 
+      /**
+       * Creates or updates named lenses. New definitions are sent in one API request, or in
+       * consecutive requests of at most {@link ENSURE_LENSES_MAX_PER_REQUEST} definitions, in
+       * order; identical definitions are returned from the client's lens cache once seen.
+       */
+      ensure: async (
+        options: EnsureLensesOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<Lens[]> => {
+        validateCallOptions(requestOptions);
+        const { lenses } = checked("lenses.ensure", options);
+        if (!Array.isArray(lenses) || lenses.length === 0) {
+          throw invalidArgument("At least one lens is required");
+        }
+        if (lenses.some((option) => !option?.identifier)) {
+          throw invalidArgument("Lens identifier is required");
+        }
+        for (const lens of lenses) {
+          checkOptionKeys(lens, "lenses.ensure", { "lenses.ensure": ENSURE_LENS_ITEM_KEYS });
+        }
+        const { ensuredLenses, pendingEnsureLenses } = this.#lenses;
+
+        const missingOptions: EnsureLensOptions[] = [];
+        const missingKeys = new Set<string>();
+        for (const option of lenses) {
+          const cacheKey = getEnsureLensCacheKey(option);
+          if (!ensuredLenses.has(cacheKey) && !missingKeys.has(cacheKey)) {
+            missingKeys.add(cacheKey);
+            missingOptions.push(option);
+          }
+        }
+
+        if (missingOptions.length > 0) {
+          const batchCacheKey = JSON.stringify([...missingKeys].sort());
+          let pending = pendingEnsureLenses.get(batchCacheKey);
+          if (!pending) {
+            // A call that joins one already sending shares its request, and its request options.
+            pending = this.#submitEnsureLenses(missingOptions, requestOptions);
+            pendingEnsureLenses.set(batchCacheKey, pending);
+            void pending.then(
+              () => pendingEnsureLenses.delete(batchCacheKey),
+              () => pendingEnsureLenses.delete(batchCacheKey),
+            );
+          }
+          await pending;
+        }
+
+        return lenses.map((option) => {
+          const lens = ensuredLenses.get(getEnsureLensCacheKey(option));
+          if (!lens) {
+            // Another call replaced this definition with a newer version while we waited.
+            throw new CalmLensError(SDK_ERROR_CODES.INVALID_RESPONSE, {
+              message: `CalmLens did not return lens "${option.identifier}"`,
+            });
+          }
+          return lens;
+        });
+      },
+
       /** Deletes a lens; URLs that select it stop being served. */
       delete: async (options: LensIdOptions, requestOptions?: RequestOptions): Promise<void> => {
         const { lensId } = checked("lenses.delete", options);
@@ -2127,74 +2194,6 @@ export default class CalmLensServerClient {
         forget((cached) => cached.id === lensId);
       },
     };
-  }
-
-  /**
-   * Creates a named lens, or changes it to this definition. Sending the same definition again
-   * returns the lens unchanged, from the client's lens cache once it has seen it.
-   */
-  async ensureLens(options: EnsureLensOptions, requestOptions?: RequestOptions): Promise<Lens> {
-    checked("ensureLens", options);
-    if (!options?.identifier) throw invalidArgument("Lens identifier is required");
-    const [lens] = await this.ensureLenses({ lenses: [options] }, requestOptions);
-    return lens!;
-  }
-
-  /**
-   * Create or update several named lenses. New definitions are sent in one API request, or in
-   * consecutive requests of at most {@link ENSURE_LENSES_MAX_PER_REQUEST} definitions, in order.
-   * Each lens is created or changed as ensureLens() does.
-   */
-  async ensureLenses(
-    options: EnsureLensesOptions,
-    requestOptions?: RequestOptions,
-  ): Promise<Lens[]> {
-    validateCallOptions(requestOptions);
-    const { lenses } = checked("ensureLenses", options);
-    if (!Array.isArray(lenses) || lenses.length === 0) {
-      throw invalidArgument("At least one lens is required");
-    }
-    if (lenses.some((option) => !option?.identifier)) {
-      throw invalidArgument("Lens identifier is required");
-    }
-    for (const lens of lenses) checked("ensureLens", lens);
-    const { ensuredLenses, pendingEnsureLenses } = this.#lenses;
-
-    const missingOptions: EnsureLensOptions[] = [];
-    const missingKeys = new Set<string>();
-    for (const option of lenses) {
-      const cacheKey = getEnsureLensCacheKey(option);
-      if (!ensuredLenses.has(cacheKey) && !missingKeys.has(cacheKey)) {
-        missingKeys.add(cacheKey);
-        missingOptions.push(option);
-      }
-    }
-
-    if (missingOptions.length > 0) {
-      const batchCacheKey = JSON.stringify([...missingKeys].sort());
-      let pending = pendingEnsureLenses.get(batchCacheKey);
-      if (!pending) {
-        // A call that joins one already sending shares its request, and its request options.
-        pending = this.#submitEnsureLenses(missingOptions, requestOptions);
-        pendingEnsureLenses.set(batchCacheKey, pending);
-        void pending.then(
-          () => pendingEnsureLenses.delete(batchCacheKey),
-          () => pendingEnsureLenses.delete(batchCacheKey),
-        );
-      }
-      await pending;
-    }
-
-    return lenses.map((option) => {
-      const lens = ensuredLenses.get(getEnsureLensCacheKey(option));
-      if (!lens) {
-        // Another call replaced this definition with a newer version while we waited.
-        throw new CalmLensError(SDK_ERROR_CODES.INVALID_RESPONSE, {
-          message: `CalmLens did not return lens "${option.identifier}"`,
-        });
-      }
-      return lens;
-    });
   }
 
   async #submitEnsureLenses(
@@ -2226,7 +2225,7 @@ export default class CalmLensServerClient {
     requestOptions: RequestOptions | undefined,
   ): Promise<void> {
     const result = await this.#send<{ lenses?: Lens[] }>(
-      "ensureLenses",
+      "lenses.ensure",
       requestOptions,
       "PUT",
       `${this.#projectPath}/lenses`,

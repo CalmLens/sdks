@@ -117,7 +117,7 @@ describe("public widget content", () => {
     CalmLensAsset: { src: SRC, info: asset },
     CalmLensUploader: { uploaderId: "upload", token, messages: { chooseFile: "Browse" } },
     CalmLensComments: {
-      project: PROJECT,
+      projectId: PROJECT,
       thread: "thread",
       live: false,
       token,
@@ -136,7 +136,7 @@ describe("public widget content", () => {
       token,
     },
     CalmLensMediaPicker: {
-      project: "project",
+      projectId: "project",
       token,
       initialPage: { items: [], folders: [{ id: "fldr_album", name: text }], nextCursor: null },
     },

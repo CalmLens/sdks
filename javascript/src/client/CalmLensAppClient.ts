@@ -262,7 +262,7 @@ export default class CalmLensAppClient {
       const data = await this.withHumanPass(requestOptions, (passHeaders) =>
         connection.submitInParts(this.uploadsPath, prepared, wait, {
           authHeaders: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...passHeaders },
-          partPath: (assetId) => `${this.uploadsPath}/${encodeURIComponent(assetId)}/part`,
+          partPath: (assetId) => `${this.uploadsPath}/${encodeURIComponent(assetId)}/parts`,
           onStarted: (assetId) => {
             if (token) this.#uploadTokens.set(assetId, token);
           },
@@ -340,7 +340,7 @@ export default class CalmLensAppClient {
         const encodedAssetId = encodePathSegment(assetId, "Asset ID");
         const connection = this.#connection.forCall("assets.uploadPart", requestOptions);
         const data = await connection.uploadPart(
-          `${this.uploadsPath}/${encodedAssetId}/part`,
+          `${this.uploadsPath}/${encodedAssetId}/parts`,
           options,
           this.authHeaders(assetId),
         );

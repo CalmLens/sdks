@@ -1107,7 +1107,8 @@ type T_shared_60 = {
     | "sanity"
     | "contentful"
     | "ghost"
-    | "sendbird";
+    | "sendbird"
+    | "cloudinary";
   url?: string;
 };
 type T_shared_63 = {
@@ -2669,7 +2670,7 @@ export function checkTypes(): void {
   >();
   noMismatches<
     InputDifferences<
-      Options<CalmLensServerClient["ensureLenses"]>,
+      Options<CalmLensServerClient["lenses"]["ensure"]>,
       {
         lenses: {
           identifier: string;
@@ -2680,7 +2681,7 @@ export function checkTypes(): void {
           transform?: { [key: string]: any } | null;
         }[];
       },
-      "ensureLenses options $"
+      "lenses.ensure options $"
     >
   >();
   noMismatches<
@@ -4029,7 +4030,7 @@ export function checkTypes(): void {
   noMismatches<
     InputDifferences<
       Options<CalmLensServerClient["authors"]["listSignals"]>,
-      { authorId: string; limit?: number },
+      { authorId: string; pageSize?: number },
       "authors.listSignals options $"
     >
   >();
@@ -4216,7 +4217,7 @@ export function checkTypes(): void {
   >();
   noMismatches<
     InputDifferences<
-      Options<CalmLensServerClient["projects"]["importDiscussions"]>,
+      Options<CalmLensServerClient["discussions"]["import"]>,
       {
         posts: {
           id: string;
@@ -4231,19 +4232,19 @@ export function checkTypes(): void {
         update?: boolean;
         classify?: boolean;
       },
-      "projects.importDiscussions options $"
+      "discussions.import options $"
     >
   >();
   noMismatches<
     Differences<
-      Result<CalmLensServerClient["projects"]["importDiscussions"]>,
+      Result<CalmLensServerClient["discussions"]["import"]>,
       {
         imported: number;
         updated: number;
         skipped: number;
         failed: { id: string; code: string }[];
       },
-      "projects.importDiscussions result $"
+      "discussions.import result $"
     >
   >();
   noMismatches<
@@ -4409,7 +4410,7 @@ export function checkTypes(): void {
   noMismatches<
     InputDifferences<
       Options<CalmLensServerClient["hashLists"]["removeEntry"]>,
-      { entryId: string },
+      { hashListId: string; entryId: string },
       "hashLists.removeEntry options $"
     >
   >();
@@ -4691,14 +4692,14 @@ export function checkTypes(): void {
   >();
   noMismatches<
     Differences<
-      Result<CalmLensServerClient["projectSettings"]["retrieve"]>,
+      Result<CalmLensServerClient["projects"]["retrieveSettings"]>,
       T_shared_79,
-      "projectSettings.retrieve result $"
+      "projects.retrieveSettings result $"
     >
   >();
   noMismatches<
     InputDifferences<
-      Options<CalmLensServerClient["projectSettings"]["replace"]>,
+      Options<CalmLensServerClient["projects"]["replaceSettings"]>,
       {
         revision?: number;
         settings: {
@@ -4727,19 +4728,19 @@ export function checkTypes(): void {
         };
         searchIndexingBudgetUnits?: number;
       },
-      "projectSettings.replace options $"
+      "projects.replaceSettings options $"
     >
   >();
   noMismatches<
     Differences<
-      Result<CalmLensServerClient["projectSettings"]["replace"]>,
+      Result<CalmLensServerClient["projects"]["replaceSettings"]>,
       T_shared_79,
-      "projectSettings.replace result $"
+      "projects.replaceSettings result $"
     >
   >();
   noMismatches<
     Differences<
-      Options<CalmLensServerClient["projectSettings"]["update"]>,
+      Options<CalmLensServerClient["projects"]["updateSettings"]>,
       {
         revision?: number;
         settings: {
@@ -4808,14 +4809,14 @@ export function checkTypes(): void {
         };
         searchIndexingBudgetUnits?: number;
       },
-      "projectSettings.update options $"
+      "projects.updateSettings options $"
     >
   >();
   noMismatches<
     Differences<
-      Result<CalmLensServerClient["projectSettings"]["update"]>,
+      Result<CalmLensServerClient["projects"]["updateSettings"]>,
       T_shared_79,
-      "projectSettings.update result $"
+      "projects.updateSettings result $"
     >
   >();
   noMismatches<

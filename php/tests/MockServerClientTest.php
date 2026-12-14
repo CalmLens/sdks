@@ -751,7 +751,14 @@ final class MockServerClientTest extends TestCase
         $client->hashLists->delete(['hashListId' => $list['id']]);
         self::assertSame([], $mock->hashListEntries);
         try {
-            $client->hashLists->removeEntry(['entryId' => $entry['id']]);
+            $client->hashLists->removeEntry(['hashListId' => $list['id'], 'entryId' => $entry['id']]);
+            self::fail('Expected hash-list/not-found');
+        } catch (Exception\NotFoundException $error) {
+            self::assertSame(ErrorCodes::HASH_LIST_NOT_FOUND, $error->errorCode);
+        }
+        $other = $client->hashLists->create(['name' => 'Other', 'action' => 'flag']);
+        try {
+            $client->hashLists->removeEntry(['hashListId' => $other->id, 'entryId' => $entry['id']]);
             self::fail('Expected hash-list/entry-not-found');
         } catch (Exception\NotFoundException $error) {
             self::assertSame(ErrorCodes::HASH_LIST_ENTRY_NOT_FOUND, $error->errorCode);
@@ -1029,9 +1036,9 @@ final class MockServerClientTest extends TestCase
         yield ['uploaders.update', fn ($client) => $client->uploaders->update(['uploaderId' => 'upl_1', 'name' => 'A'])];
         yield ['uploaders.ensure', fn ($client) => $client->uploaders->ensure(['uploaders' => [['key' => 'a', 'name' => 'A']]])];
         yield ['uploaders.delete', fn ($client) => $client->uploaders->delete(['uploaderId' => 'upl_1'])];
-        yield ['projectSettings.retrieve', fn ($client) => $client->projectSettings->retrieve()];
-        yield ['projectSettings.replace', fn ($client) => $client->projectSettings->replace(['settings' => []])];
-        yield ['projectSettings.update', fn ($client) => $client->projectSettings->update(['settings' => []])];
+        yield ['projects.retrieveSettings', fn ($client) => $client->projects->retrieveSettings()];
+        yield ['projects.replaceSettings', fn ($client) => $client->projects->replaceSettings(['settings' => []])];
+        yield ['projects.updateSettings', fn ($client) => $client->projects->updateSettings(['settings' => []])];
         yield ['metadataFields.list', fn ($client) => $client->metadataFields->list()];
         yield ['metadataFields.retrieve', fn ($client) => $client->metadataFields->retrieve(['fieldId' => 'a'])];
         yield ['metadataFields.create', fn ($client) => $client->metadataFields->create(['id' => 'a', 'title' => 'A', 'type' => 'string'])];
@@ -1057,7 +1064,7 @@ final class MockServerClientTest extends TestCase
     public function testEmptyProjectSettingsAreSentAsAnObject(): void
     {
         $mock = new MockServerClient();
-        $mock->client()->projectSettings->replace(['settings' => []]);
+        $mock->client()->projects->replaceSettings(['settings' => []]);
         $requests = $mock->requests();
         self::assertSame('{"settings":{}}', (string) end($requests)->request->getBody());
     }
@@ -1083,12 +1090,12 @@ final class MockServerClientTest extends TestCase
         $mock = new MockServerClient();
         $client = $mock->client();
         // Sending the defaults changes nothing.
-        self::assertSame(1, $client->projectSettings->replace(['settings' => ['blockUnmoderatedAssets' => true, 'humanReview' => ['allowedSamplePercent' => 0]]])['revision']);
-        $review = $client->projectSettings->replace(['settings' => ['humanReview' => ['allowedSamplePercent' => 5]]]);
+        self::assertSame(1, $client->projects->replaceSettings(['settings' => ['blockUnmoderatedAssets' => true, 'humanReview' => ['allowedSamplePercent' => 0]]])['revision']);
+        $review = $client->projects->replaceSettings(['settings' => ['humanReview' => ['allowedSamplePercent' => 5]]]);
         self::assertSame([2, ['allowedSamplePercent' => 5, 'restrictedSamplePercent' => 0, 'uncertaintyMarginPercent' => 0, 'reviewMissingEvidence' => false]],
             [$review->revision, $review->settings->humanReview->toArray()]);
         // Settings left out return to their defaults.
-        self::assertSame([3, 0], [($reset = $client->projectSettings->replace(['settings' => []]))['revision'], $reset['settings']['humanReview']['allowedSamplePercent']]);
+        self::assertSame([3, 0], [($reset = $client->projects->replaceSettings(['settings' => []]))['revision'], $reset['settings']['humanReview']['allowedSamplePercent']]);
 
         $user = ['id' => 'userId', 'title' => 'User', 'type' => 'string'];
         $order = ['id' => 'orderId', 'title' => 'Order', 'type' => 'string'];
@@ -1101,7 +1108,7 @@ final class MockServerClientTest extends TestCase
         self::assertSame(ErrorCodes::PROJECT_SETTINGS_REVISION_CONFLICT, self::code(fn () => $client->metadataFields->delete(['fieldId' => 'userId', 'revision' => 4])));
         self::assertSame(['userId', 'orderId'], array_column($client->metadataFields->list()['fields'], 'id'));
         $client->metadataFields->delete(['fieldId' => 'userId', 'revision' => 5]);
-        self::assertSame([6, 6], [$client->metadataFields->list()['revision'], $client->projectSettings->retrieve()['revision']]);
+        self::assertSame([6, 6], [$client->metadataFields->list()['revision'], $client->projects->retrieveSettings()['revision']]);
     }
 
     /** Every asset leaving the mock carries the `resource.sequence` of its latest event, or 0 before its first. */
@@ -1325,8 +1332,8 @@ final class MockServerClientTest extends TestCase
     {
         $mock = new MockServerClient();
         $client = $mock->client();
-        $before = $client->projectSettings->retrieve()->toArray();
-        $patched = $client->projectSettings->update(['settings' => ['streamingEnabled' => !$before['settings']['streamingEnabled'],
+        $before = $client->projects->retrieveSettings()->toArray();
+        $patched = $client->projects->updateSettings(['settings' => ['streamingEnabled' => !$before['settings']['streamingEnabled'],
             'humanReview' => ['uncertaintyMarginPercent' => 7]]])->toArray();
         $sent = $mock->requests()[array_key_last($mock->requests())];
         self::assertSame(['PATCH', ['settings' => ['streamingEnabled' => !$before['settings']['streamingEnabled'], 'humanReview' => ['uncertaintyMarginPercent' => 7]]]],
@@ -1337,7 +1344,7 @@ final class MockServerClientTest extends TestCase
         self::assertEquals($expected, $patched['settings']);
         // Null returns a setting to its default.
         self::assertSame($before['settings']['streamingEnabled'],
-            $client->projectSettings->update(['settings' => ['streamingEnabled' => null]])->toArray()['settings']['streamingEnabled']);
+            $client->projects->updateSettings(['settings' => ['streamingEnabled' => null]])->toArray()['settings']['streamingEnabled']);
     }
 
     /** The author rule and bot and spam signals start at the API's defaults, a patch merges into them member by member at every level, and null resets them. */
@@ -1345,7 +1352,7 @@ final class MockServerClientTest extends TestCase
     {
         $mock = new MockServerClient();
         $client = $mock->client();
-        $initial = $client->projectSettings->retrieve();
+        $initial = $client->projects->retrieveSettings();
         self::assertSame([false, 3, 30, AuthorRules::STATUS_WATCHED, 7], [$initial->settings->authorRules->enabled, $initial->settings->authorRules->strikes,
             $initial->settings->authorRules->windowDays, $initial->settings->authorRules->status, $initial->settings->authorRules->durationDays]);
         $velocity = $initial->settings->authorSignals->velocity;
@@ -1355,7 +1362,7 @@ final class MockServerClientTest extends TestCase
         self::assertSame([true, 5, 24, false, AuthorSignalRules::EFFECT_WATCH, 7],
             [$repetition->enabled, $repetition->copies, $repetition->windowHours, $repetition->acrossAuthors, $repetition->effect, $repetition->durationDays]);
         $before = $initial->toArray()['settings'];
-        $patched = $client->projectSettings->update(['settings' => ['authorRules' => ['enabled' => true, 'strikes' => 2],
+        $patched = $client->projects->updateSettings(['settings' => ['authorRules' => ['enabled' => true, 'strikes' => 2],
             'authorSignals' => ['velocity' => ['enabled' => true, 'uploads' => 5]]]])->toArray()['settings'];
         $sent = $mock->requests()[array_key_last($mock->requests())];
         self::assertSame(['settings' => ['authorRules' => ['enabled' => true, 'strikes' => 2], 'authorSignals' => ['velocity' => ['enabled' => true, 'uploads' => 5]]]],
@@ -1367,7 +1374,7 @@ final class MockServerClientTest extends TestCase
         $expected['authorSignals']['velocity']['uploads'] = 5;
         self::assertEquals($expected, $patched);
         // Null returns them to their defaults.
-        self::assertEquals($before, $client->projectSettings->update(['settings' => ['authorRules' => null, 'authorSignals' => null]])->toArray()['settings']);
+        self::assertEquals($before, $client->projects->updateSettings(['settings' => ['authorRules' => null, 'authorSignals' => null]])->toArray()['settings']);
     }
 
     public function testUpdatingAPolicyMergesItsSettings(): void
@@ -1456,7 +1463,7 @@ final class MockServerClientTest extends TestCase
         $mock = new MockServerClient();
         $client = $mock->client();
         $folder = $client->folders->create(['name' => 'Avatars']);
-        $client->projectSettings->update(['settings' => ['origins' => ['https://app.example']]]);
+        $client->projects->updateSettings(['settings' => ['origins' => ['https://app.example']]]);
         $preset = $client->uploaders->ensure(['uploaders' => [['key' => 'avatars',  'name' => 'Avatars',
             'folderId' => $folder['id']]]])['uploaders'][0];
         $token = $client->clientTokens->sign(['upload' => ['uploaderId' => $preset['id'], 'externalId' => 'avatar-1'], 'author' => ['id' => 'user-7']])['token'];
@@ -1500,7 +1507,7 @@ final class MockServerClientTest extends TestCase
         $mock = new MockServerClient();
         $client = $mock->client();
         $folder = $client->folders->create(['name' => 'Uploads']);
-        $client->projectSettings->update(['settings' => ['origins' => []]]);
+        $client->projects->updateSettings(['settings' => ['origins' => []]]);
         $preset = $client->uploaders->ensure(['uploaders' => [['key' => 'posts',  'name' => 'Posts',
             'folderId' => $folder['id']]]])['uploaders'][0];
         $bundle = $client->assets->create(['type' => 'bundle', 'name' => 'Post', 'visibility' => 'private', 'authorId' => 'user-7']);
@@ -1524,7 +1531,7 @@ final class MockServerClientTest extends TestCase
     {
         $mock = new MockServerClient();
         $client = $mock->client();
-        $client->projectSettings->update(['settings' => ['origins' => ['http://localhost:*']]]);
+        $client->projects->updateSettings(['settings' => ['origins' => ['http://localhost:*']]]);
         $preset = $client->uploaders->ensure(['uploaders' => [['key' => 'dev',  'name' => 'Dev', 'access' => 'anyone', 'dailyUploadLimit' => 100]]])['uploaders'][0];
         $photo = ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png'];
         foreach (['http://localhost:5173', 'http://localhost', 'HTTP://LOCALHOST:65535'] as $origin) {
@@ -1596,7 +1603,7 @@ final class MockServerClientTest extends TestCase
         $now = 1_700_000_000_000;
         $mock = new MockServerClient(now: function () use (&$now): int { return $now; });
         $client = $mock->client();
-        $client->projectSettings->update(['settings' => ['origins' => []]]);
+        $client->projects->updateSettings(['settings' => ['origins' => []]]);
         $preset = $client->uploaders->ensure(['uploaders' => [['key' => 'avatars',  'name' => 'Avatars']]])['uploaders'][0];
         $token = MockServerClient::signClientToken('mock-key', ['projectId' => 'project-1', 'upload' => ['uploaderId' => $preset['id']], 'expiresIn' => 3600], $now + 120_000)['token'];
         $error = self::error(fn () => $mock->receiveBrowserUpload($preset['id'], ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png', 'token' => $token]));
@@ -1689,7 +1696,7 @@ final class MockServerClientTest extends TestCase
         $open = $client->assets->create(['name' => 'a.mp4', 'part' => $part]);
         $other = $client->assets->create(['name' => 'b.mp4', 'part' => $part]);
         $client->assets->uploadPart(['assetId' => $other['id'], 'part' => ['data' => 'end', 'partNumber' => 2, 'isFinal' => true]]);
-        self::assertSame([400, ErrorCodes::UPLOAD_PAYLOAD_INVALID], $resend('/v1/assets/' . $open['id'] . '/part'));
+        self::assertSame([400, ErrorCodes::UPLOAD_PAYLOAD_INVALID], $resend('/v1/assets/' . $open['id'] . '/parts'));
         $still = $client->assets->retrieve(['assetId' => $open['id']]);
         self::assertSame(['uploading', 1], [$still['upload']['status'], $still['upload']['partsReceived']]);
     }
@@ -1698,7 +1705,7 @@ final class MockServerClientTest extends TestCase
     public function testABrowserUploadNeedsNoTokenWhenAnyoneMayUpload(): void
     {
         $mock = new MockServerClient();
-        $mock->client()->projectSettings->update(['settings' => ['origins' => []]]);
+        $mock->client()->projects->updateSettings(['settings' => ['origins' => []]]);
         $preset = $mock->client()->uploaders->ensure(['uploaders' => [['key' => 'open',  'name' => 'Open',
             'access' => 'anyone', 'dailyUploadLimit' => 100]]])['uploaders'][0];
         self::assertSame($preset['id'], $mock->receiveBrowserUpload($preset['id'], ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png',
@@ -1712,13 +1719,13 @@ final class MockServerClientTest extends TestCase
     {
         $mock = new MockServerClient();
         $client = $mock->client();
-        $client->projectSettings->update(['settings' => ['origins' => []]]);
+        $client->projects->updateSettings(['settings' => ['origins' => []]]);
         $line = ['id' => 'c-1', 'thread' => ['key' => 'a'], 'author' => ['name' => 'Guest', 'email' => 'Guest@Example.com'],
             'body' => 'Hello', 'createdAt' => 1765000000000];
-        self::assertSame(1, $client->projects->importDiscussions(['posts' => [$line]])['imported']);
+        self::assertSame(1, $client->discussions->import(['posts' => [$line]])['imported']);
         $authors = $client->authors->list(['email' => 'guest@example.com'])->items;
         self::assertSame([[true, 'Guest']], array_map(fn ($author) => [str_starts_with($author->authorId, 'athr_'), $author->profile?->name], $authors));
-        $error = self::error(fn () => $client->projects->importDiscussions([
+        $error = self::error(fn () => $client->discussions->import([
             'posts' => [['author' => ['name' => 'Nobody'], 'id' => 'c-2'] + $line]]));
         self::assertSame([['path' => 'posts.0.author.id', 'code' => ErrorCodes::VALIDATION_INVALID_VALUE]],
             array_map(fn ($found) => ['path' => $found['path'], 'code' => $found['code']], $error->details['issues']));
@@ -1729,8 +1736,8 @@ final class MockServerClientTest extends TestCase
     {
         $mock = new MockServerClient();
         $client = $mock->client();
-        $client->projectSettings->update(['settings' => ['origins' => []]]);
-        $client->projects->importDiscussions(['posts' => [
+        $client->projects->updateSettings(['settings' => ['origins' => []]]);
+        $client->discussions->import(['posts' => [
             ['id' => 'c-1', 'thread' => ['key' => 'a'], 'author' => ['id' => 'u-1', 'name' => 'Priya'], 'body' => 'One', 'createdAt' => 1765000000000],
             ['id' => 'c-2', 'thread' => ['key' => 'a'], 'author' => ['id' => 'u-2', 'name' => 'Sam'], 'body' => 'Two', 'createdAt' => 1765000001000],
             ['id' => 'c-3', 'thread' => ['key' => 'a'], 'author' => ['id' => 'u-1', 'name' => 'Priya'], 'body' => 'Three', 'createdAt' => 1765000002000],
@@ -1755,22 +1762,22 @@ final class MockServerClientTest extends TestCase
     {
         $mock = new MockServerClient();
         $client = $mock->client();
-        $site = $client->projectSettings->retrieve();
+        $site = $client->projects->retrieveSettings();
         self::assertNull($site->attachmentUploaderId);
         self::assertFalse($site->settings->discussions->attachments);
-        $updated = $client->projectSettings->update(['settings' => ['discussions' => ['attachments' => true]]]);
+        $updated = $client->projects->updateSettings(['settings' => ['discussions' => ['attachments' => true]]]);
         self::assertTrue($updated->settings->discussions->attachments);
-        $enabled = $client->projectSettings->update(['settings' => ['origins' => [], 'discussions' => ['attachments' => true]]]);
+        $enabled = $client->projects->updateSettings(['settings' => ['origins' => [], 'discussions' => ['attachments' => true]]]);
         self::assertTrue($enabled->settings->discussions->attachments);
 
-        $badSetting = self::error(fn () => $client->projectSettings->update(['settings' => ['discussions' => ['attachments' => 'yes']]]));
+        $badSetting = self::error(fn () => $client->projects->updateSettings(['settings' => ['discussions' => ['attachments' => 'yes']]]));
         self::assertSame([['path' => 'settings.discussions.attachments', 'code' => ErrorCodes::VALIDATION_INVALID_TYPE]],
             array_map(fn ($found) => ['path' => $found['path'], 'code' => $found['code']], $badSetting->details['issues']));
 
         $base = ['id' => 'c-1', 'thread' => ['key' => 'a'], 'author' => ['id' => 'u-1', 'name' => 'Ada'],
             'body' => 'Look', 'createdAt' => 1765000000000];
         $urls = array_map(fn (int $n) => ['url' => "https://example.com/$n.jpg"], range(0, 3));
-        self::assertSame(1, $client->projects->importDiscussions(['posts' => [$base + ['attachments' => $urls]]])->imported);
+        self::assertSame(1, $client->discussions->import(['posts' => [$base + ['attachments' => $urls]]])->imported);
         $post = $client->posts->list([])->items[0];
         self::assertSame([], $post->attachments);
         $exported = $client->authors->export(['authorId' => $post->author->authorId]);
@@ -1786,7 +1793,7 @@ final class MockServerClientTest extends TestCase
             [[['url' => 'ftp://example.com/0.jpg']], 'posts.0.attachments.0.url', ErrorCodes::VALIDATION_INVALID_FORMAT],
         ];
         foreach ($badCases as [$attachments, $expectedPath, $expectedCode]) {
-            $error = self::error(fn () => $client->projects->importDiscussions([
+            $error = self::error(fn () => $client->discussions->import([
                 'posts' => [['id' => 'c-2', 'attachments' => $attachments] + $base],
             ]));
             self::assertSame([['path' => $expectedPath, 'code' => $expectedCode]],
@@ -1799,7 +1806,7 @@ final class MockServerClientTest extends TestCase
         $mock = new MockServerClient();
         $client = $mock->client();
         $folder = $client->folders->create(['name' => 'DefaultUploads']);
-        $initial = $client->projectSettings->retrieve();
+        $initial = $client->projects->retrieveSettings();
         self::assertNull($initial->avatarUploaderId);
         self::assertNull($initial->attachmentUploaderId);
         self::assertSame([], $initial->settings->origins);
@@ -1807,7 +1814,7 @@ final class MockServerClientTest extends TestCase
         self::assertFalse($initial->settings->nativeApps);
         self::assertTrue($initial->settings->discussions->signIn->sso);
 
-        $updated = $client->projectSettings->update(['settings' => [
+        $updated = $client->projects->updateSettings(['settings' => [
             'origins' => ['https://App.Example'],
             'defaultFolderId' => $folder->id,
             'humanCheck' => 'always',
@@ -1825,7 +1832,7 @@ final class MockServerClientTest extends TestCase
         self::assertSame(['colorScheme' => 'dark', 'light' => ['primary' => '#112233', 'surface' => null], 'dark' => ['primary' => null, 'surface' => null], 'radius' => 8, 'fontFamily' => 'Inter'],
             $updated->settings->theme->toArray());
 
-        $cleared = $client->projectSettings->update(['settings' => [
+        $cleared = $client->projects->updateSettings(['settings' => [
             'origins' => null,
             'defaultFolderId' => null,
             'humanCheck' => null,
@@ -1905,7 +1912,7 @@ final class MockServerClientTest extends TestCase
         $client->assets->batch(['assetIds' => [$emptyMetaAsset->id], 'operation' => Assets::BATCH_SET_VISIBILITY, 'visibility' => 'public']);
         self::assertSame(Asset::VISIBILITY_PUBLIC, $client->assets->retrieve(['assetId' => $emptyMetaAsset->id])->visibility);
 
-        // `authors->listSignals` passes optional `limit` and checks 1..100.
+        // `authors->listSignals` passes optional `pageSize` and checks 1..100.
         $withAuthor = $client->assets->classify(['name' => 'auth-post', 'content' => ['plainText' => 'hi'], 'authorId' => 'author-1', 'altText' => 'Post note']);
         self::assertSame('Post note', $withAuthor->altText);
 
@@ -1914,10 +1921,10 @@ final class MockServerClientTest extends TestCase
         self::assertCount(1, $feedStart->items);
         self::assertTrue($feedStart->hasMore);
 
-        $signals = $client->authors->listSignals(['authorId' => 'author-1', 'limit' => 25]);
+        $signals = $client->authors->listSignals(['authorId' => 'author-1', 'pageSize' => 25]);
         self::assertSame([], $signals->items);
-        self::assertSame('limit=25', $mock->requests()[array_key_last($mock->requests())]->request->getUri()->getQuery());
-        self::assertSame(ErrorCodes::VALIDATION_INVALID_REQUEST, self::code(fn () => $client->authors->listSignals(['authorId' => 'author-1', 'limit' => 101])));
+        self::assertSame('pageSize=25', $mock->requests()[array_key_last($mock->requests())]->request->getUri()->getQuery());
+        self::assertSame(ErrorCodes::VALIDATION_INVALID_REQUEST, self::code(fn () => $client->authors->listSignals(['authorId' => 'author-1', 'pageSize' => 101])));
 
         // `assets->search` paginates with `cursor`, `nextCursor`, `hasMore`, `folderId` and `accept`.
         $folder = $client->folders->create(['name' => 'SearchFolder']);

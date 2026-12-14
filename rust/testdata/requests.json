@@ -3796,7 +3796,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/decision",
+      "path": "/v1/assets/asset-1/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -3881,7 +3881,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/decision",
+      "path": "/v1/assets/asset-1/decisions",
       "query": {},
       "body": {
         "decision": "purged",
@@ -4923,7 +4923,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/part",
+      "path": "/v1/assets/asset-1/parts",
       "query": {
         "partNumber": "2",
         "isFinal": "true",
@@ -5012,7 +5012,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/part",
+      "path": "/v1/assets/asset-1/parts",
       "query": {
         "partNumber": "2",
         "isFinal": "true",
@@ -5422,13 +5422,13 @@
     "operation": "authors.listSignals",
     "options": {
       "authorId": "user/42 é",
-      "limit": 25
+      "pageSize": 25
     },
     "request": {
       "method": "GET",
       "path": "/v1/projects/project-1/authors/user%2F42%20%C3%A9/signals",
       "query": {
-        "limit": "25"
+        "pageSize": "25"
       },
       "body": null
     },
@@ -5605,7 +5605,7 @@
     "response": {}
   },
   {
-    "operation": "projects.importDiscussions",
+    "operation": "discussions.import",
     "options": {
       "posts": [
         {
@@ -6468,11 +6468,12 @@
   {
     "operation": "hashLists.removeEntry",
     "options": {
+      "hashListId": "list-1",
       "entryId": "entry-1"
     },
     "request": {
       "method": "DELETE",
-      "path": "/v1/hash-list-entries/entry-1",
+      "path": "/v1/hash-lists/list-1/entries/entry-1",
       "query": {},
       "body": null
     },
@@ -8098,7 +8099,7 @@
     "response": {}
   },
   {
-    "operation": "projectSettings.retrieve",
+    "operation": "projects.retrieveSettings",
     "request": {
       "method": "GET",
       "path": "/v1/projects/project-1/settings",
@@ -8188,7 +8189,7 @@
     }
   },
   {
-    "operation": "projectSettings.replace",
+    "operation": "projects.replaceSettings",
     "options": {
       "revision": 4,
       "settings": {
@@ -8293,7 +8294,7 @@
     }
   },
   {
-    "operation": "projectSettings.replace",
+    "operation": "projects.replaceSettings",
     "options": {
       "settings": {
         "aiMediaSearchEnabled": true
@@ -8394,7 +8395,7 @@
     }
   },
   {
-    "operation": "projectSettings.update",
+    "operation": "projects.updateSettings",
     "options": {
       "revision": 4,
       "settings": {
@@ -8782,7 +8783,7 @@
     }
   },
   {
-    "operation": "ensureLenses",
+    "operation": "lenses.ensure",
     "options": {
       "lenses": [
         {
@@ -104583,7 +104584,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/decision",
+      "path": "/v1/assets/asset-1/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -105056,7 +105057,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/decision",
+      "path": "/v1/assets/asset-1/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -105529,7 +105530,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/decision",
+      "path": "/v1/assets/asset-1/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -106002,7 +106003,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/decision",
+      "path": "/v1/assets/asset-1/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -106475,7 +106476,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/decision",
+      "path": "/v1/assets/asset-1/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -106948,7 +106949,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/decision",
+      "path": "/v1/assets/asset-1/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -107421,7 +107422,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/decision",
+      "path": "/v1/assets/asset-1/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -107894,7 +107895,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/decision",
+      "path": "/v1/assets/asset-1/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -108367,7 +108368,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/decision",
+      "path": "/v1/assets/asset-1/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -108840,7 +108841,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/decision",
+      "path": "/v1/assets/asset-1/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -109313,7 +109314,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/decision",
+      "path": "/v1/assets/asset-1/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -109786,7 +109787,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/decision",
+      "path": "/v1/assets/asset-1/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -110259,7 +110260,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/decision",
+      "path": "/v1/assets/asset-1/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -110732,7 +110733,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/decision",
+      "path": "/v1/assets/asset-1/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -144162,7 +144163,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/part",
+      "path": "/v1/assets/asset-1/parts",
       "query": {
         "partNumber": "2",
         "isFinal": "true",
@@ -144639,7 +144640,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/part",
+      "path": "/v1/assets/asset-1/parts",
       "query": {
         "partNumber": "2",
         "isFinal": "true",
@@ -145116,7 +145117,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/part",
+      "path": "/v1/assets/asset-1/parts",
       "query": {
         "partNumber": "2",
         "isFinal": "true",
@@ -145593,7 +145594,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/part",
+      "path": "/v1/assets/asset-1/parts",
       "query": {
         "partNumber": "2",
         "isFinal": "true",
@@ -146070,7 +146071,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/part",
+      "path": "/v1/assets/asset-1/parts",
       "query": {
         "partNumber": "2",
         "isFinal": "true",
@@ -146547,7 +146548,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/part",
+      "path": "/v1/assets/asset-1/parts",
       "query": {
         "partNumber": "2",
         "isFinal": "true",
@@ -147024,7 +147025,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/part",
+      "path": "/v1/assets/asset-1/parts",
       "query": {
         "partNumber": "2",
         "isFinal": "true",
@@ -147501,7 +147502,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/part",
+      "path": "/v1/assets/asset-1/parts",
       "query": {
         "partNumber": "2",
         "isFinal": "true",
@@ -147978,7 +147979,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/part",
+      "path": "/v1/assets/asset-1/parts",
       "query": {
         "partNumber": "2",
         "isFinal": "true",
@@ -148455,7 +148456,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/part",
+      "path": "/v1/assets/asset-1/parts",
       "query": {
         "partNumber": "2",
         "isFinal": "true",
@@ -148932,7 +148933,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/part",
+      "path": "/v1/assets/asset-1/parts",
       "query": {
         "partNumber": "2",
         "isFinal": "true",
@@ -149409,7 +149410,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/part",
+      "path": "/v1/assets/asset-1/parts",
       "query": {
         "partNumber": "2",
         "isFinal": "true",
@@ -149886,7 +149887,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/part",
+      "path": "/v1/assets/asset-1/parts",
       "query": {
         "partNumber": "2",
         "isFinal": "true",
@@ -150363,7 +150364,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset-1/part",
+      "path": "/v1/assets/asset-1/parts",
       "query": {
         "partNumber": "2",
         "isFinal": "true",
@@ -151525,13 +151526,13 @@
     "operation": "authors.listSignals",
     "options": {
       "authorId": "user/42 é",
-      "limit": 25
+      "pageSize": 25
     },
     "request": {
       "method": "GET",
       "path": "/v1/projects/project-1/authors/user%2F42%20%C3%A9/signals",
       "query": {
-        "limit": "25"
+        "pageSize": "25"
       },
       "body": null
     },
@@ -151552,13 +151553,13 @@
     "operation": "authors.listSignals",
     "options": {
       "authorId": "user/42 é",
-      "limit": 25
+      "pageSize": 25
     },
     "request": {
       "method": "GET",
       "path": "/v1/projects/project-1/authors/user%2F42%20%C3%A9/signals",
       "query": {
-        "limit": "25"
+        "pageSize": "25"
       },
       "body": null
     },
@@ -151579,13 +151580,13 @@
     "operation": "authors.listSignals",
     "options": {
       "authorId": "user/42 é",
-      "limit": 25
+      "pageSize": 25
     },
     "request": {
       "method": "GET",
       "path": "/v1/projects/project-1/authors/user%2F42%20%C3%A9/signals",
       "query": {
-        "limit": "25"
+        "pageSize": "25"
       },
       "body": null
     },
@@ -152306,7 +152307,7 @@
     "fullModel": true
   },
   {
-    "operation": "projects.importDiscussions",
+    "operation": "discussions.import",
     "options": {
       "posts": [
         {
@@ -166847,7 +166848,7 @@
     "fullModel": true
   },
   {
-    "operation": "projectSettings.retrieve",
+    "operation": "projects.retrieveSettings",
     "request": {
       "method": "GET",
       "path": "/v1/projects/project-1/settings",
@@ -166943,7 +166944,7 @@
     "fullModel": true
   },
   {
-    "operation": "projectSettings.retrieve",
+    "operation": "projects.retrieveSettings",
     "request": {
       "method": "GET",
       "path": "/v1/projects/project-1/settings",
@@ -167039,7 +167040,7 @@
     "fullModel": true
   },
   {
-    "operation": "projectSettings.retrieve",
+    "operation": "projects.retrieveSettings",
     "request": {
       "method": "GET",
       "path": "/v1/projects/project-1/settings",
@@ -167135,7 +167136,7 @@
     "fullModel": true
   },
   {
-    "operation": "projectSettings.replace",
+    "operation": "projects.replaceSettings",
     "options": {
       "revision": 4,
       "settings": {
@@ -167246,7 +167247,7 @@
     "fullModel": true
   },
   {
-    "operation": "projectSettings.replace",
+    "operation": "projects.replaceSettings",
     "options": {
       "revision": 4,
       "settings": {
@@ -167357,7 +167358,7 @@
     "fullModel": true
   },
   {
-    "operation": "projectSettings.replace",
+    "operation": "projects.replaceSettings",
     "options": {
       "revision": 4,
       "settings": {
@@ -167468,7 +167469,7 @@
     "fullModel": true
   },
   {
-    "operation": "projectSettings.update",
+    "operation": "projects.updateSettings",
     "options": {
       "revision": 4,
       "settings": {
@@ -167597,7 +167598,7 @@
     "fullModel": true
   },
   {
-    "operation": "projectSettings.update",
+    "operation": "projects.updateSettings",
     "options": {
       "revision": 4,
       "settings": {
@@ -167726,7 +167727,7 @@
     "fullModel": true
   },
   {
-    "operation": "projectSettings.update",
+    "operation": "projects.updateSettings",
     "options": {
       "revision": 4,
       "settings": {
@@ -183715,7 +183716,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decision",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -183807,7 +183808,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decision",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -183896,7 +183897,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decision",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decisions",
       "query": {},
       "body": {
         "decision": "purged",
@@ -183985,7 +183986,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decision",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -184076,7 +184077,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decision",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -184170,7 +184171,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decision",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -184264,7 +184265,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decision",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -184358,7 +184359,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decision",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -184452,7 +184453,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decision",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -184546,7 +184547,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decision",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -184640,7 +184641,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decision",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -184734,7 +184735,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decision",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -184828,7 +184829,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decision",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decisions",
       "query": {},
       "body": {
         "decision": "blocked",
@@ -184920,7 +184921,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decision",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/decisions",
       "query": {},
       "body": {
         "decision": "purged",
@@ -186699,7 +186700,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/part",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/parts",
       "query": {
         "partNumber": "2",
         "isFinal": "true",
@@ -186793,7 +186794,7 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/part",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/parts",
       "query": {
         "partNumber": "2",
         "isFinal": "true",
@@ -188165,13 +188166,13 @@
     "operation": "authors.listSignals",
     "options": {
       "authorId": "example",
-      "limit": 25
+      "pageSize": 25
     },
     "request": {
       "method": "GET",
       "path": "/v1/projects/project-1/authors/example/signals",
       "query": {
-        "limit": "25"
+        "pageSize": "25"
       },
       "body": null
     },
@@ -188195,13 +188196,13 @@
     "operation": "authors.listSignals",
     "options": {
       "authorId": "example",
-      "limit": 1
+      "pageSize": 1
     },
     "request": {
       "method": "GET",
       "path": "/v1/projects/project-1/authors/example/signals",
       "query": {
-        "limit": "1"
+        "pageSize": "1"
       },
       "body": null
     },
@@ -188217,7 +188218,7 @@
       ]
     },
     "inputContract": {
-      "field": "limit",
+      "field": "pageSize",
       "location": "query"
     }
   },
@@ -188638,7 +188639,7 @@
     }
   },
   {
-    "operation": "projects.importDiscussions",
+    "operation": "discussions.import",
     "options": {
       "posts": [
         {
@@ -188729,7 +188730,7 @@
     }
   },
   {
-    "operation": "projects.importDiscussions",
+    "operation": "discussions.import",
     "options": {
       "posts": [
         {
@@ -188810,7 +188811,7 @@
     }
   },
   {
-    "operation": "projects.importDiscussions",
+    "operation": "discussions.import",
     "options": {
       "posts": [
         {
@@ -188891,7 +188892,7 @@
     }
   },
   {
-    "operation": "projects.importDiscussions",
+    "operation": "discussions.import",
     "options": {
       "posts": [
         {
@@ -188972,7 +188973,7 @@
     }
   },
   {
-    "operation": "projects.importDiscussions",
+    "operation": "discussions.import",
     "options": {
       "posts": [
         {
@@ -189065,7 +189066,7 @@
     }
   },
   {
-    "operation": "projects.importDiscussions",
+    "operation": "discussions.import",
     "options": {
       "posts": [
         {
@@ -191965,11 +191966,12 @@
   {
     "operation": "hashLists.removeEntry",
     "options": {
+      "hashListId": "hl_5Xk3Rm9Lq2Vt8Wb4Np7C",
       "entryId": "hle_8Qm4Xk2Rt9Lv3Wb7Np5C"
     },
     "request": {
       "method": "DELETE",
-      "path": "/v1/hash-list-entries/hle_8Qm4Xk2Rt9Lv3Wb7Np5C",
+      "path": "/v1/hash-lists/hl_5Xk3Rm9Lq2Vt8Wb4Np7C/entries/hle_8Qm4Xk2Rt9Lv3Wb7Np5C",
       "query": {},
       "body": null
     },
@@ -191977,6 +191979,7 @@
     "inputContract": {
       "minimal": true,
       "requiredKeys": [
+        "hashListId",
         "entryId"
       ]
     }
@@ -191984,11 +191987,30 @@
   {
     "operation": "hashLists.removeEntry",
     "options": {
+      "hashListId": "hl_5Xk3Rm9Lq2Vt8Wb4Np7C",
       "entryId": "hle_8Qm4Xk2Rt9Lv3Wb7Np5C"
     },
     "request": {
       "method": "DELETE",
-      "path": "/v1/hash-list-entries/hle_8Qm4Xk2Rt9Lv3Wb7Np5C",
+      "path": "/v1/hash-lists/hl_5Xk3Rm9Lq2Vt8Wb4Np7C/entries/hle_8Qm4Xk2Rt9Lv3Wb7Np5C",
+      "query": {},
+      "body": null
+    },
+    "response": {},
+    "inputContract": {
+      "field": "hashListId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "hashLists.removeEntry",
+    "options": {
+      "hashListId": "hl_5Xk3Rm9Lq2Vt8Wb4Np7C",
+      "entryId": "hle_8Qm4Xk2Rt9Lv3Wb7Np5C"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/hash-lists/hl_5Xk3Rm9Lq2Vt8Wb4Np7C/entries/hle_8Qm4Xk2Rt9Lv3Wb7Np5C",
       "query": {},
       "body": null
     },
@@ -198860,7 +198882,7 @@
     }
   },
   {
-    "operation": "projectSettings.retrieve",
+    "operation": "projects.retrieveSettings",
     "options": {},
     "request": {
       "method": "GET",
@@ -198955,7 +198977,7 @@
     }
   },
   {
-    "operation": "projectSettings.replace",
+    "operation": "projects.replaceSettings",
     "options": {
       "settings": {
         "retainContent": false,
@@ -199064,7 +199086,7 @@
     }
   },
   {
-    "operation": "projectSettings.replace",
+    "operation": "projects.replaceSettings",
     "options": {
       "revision": 1,
       "settings": {
@@ -199173,7 +199195,7 @@
     }
   },
   {
-    "operation": "projectSettings.replace",
+    "operation": "projects.replaceSettings",
     "options": {
       "revision": 4,
       "settings": {
@@ -199432,7 +199454,7 @@
     }
   },
   {
-    "operation": "projectSettings.replace",
+    "operation": "projects.replaceSettings",
     "options": {
       "revision": 4,
       "settings": {
@@ -199691,7 +199713,7 @@
     }
   },
   {
-    "operation": "projectSettings.replace",
+    "operation": "projects.replaceSettings",
     "options": {
       "revision": 4,
       "settings": {
@@ -199950,7 +199972,7 @@
     }
   },
   {
-    "operation": "projectSettings.replace",
+    "operation": "projects.replaceSettings",
     "options": {
       "revision": 4,
       "settings": {
@@ -200061,7 +200083,7 @@
     }
   },
   {
-    "operation": "projectSettings.update",
+    "operation": "projects.updateSettings",
     "options": {
       "settings": {
         "humanCheck": "off",
@@ -200188,7 +200210,7 @@
     }
   },
   {
-    "operation": "projectSettings.update",
+    "operation": "projects.updateSettings",
     "options": {
       "revision": 1,
       "settings": {
@@ -200315,7 +200337,7 @@
     }
   },
   {
-    "operation": "projectSettings.update",
+    "operation": "projects.updateSettings",
     "options": {
       "revision": 4,
       "settings": {
@@ -200574,7 +200596,7 @@
     }
   },
   {
-    "operation": "projectSettings.update",
+    "operation": "projects.updateSettings",
     "options": {
       "revision": 4,
       "settings": {
@@ -200833,7 +200855,7 @@
     }
   },
   {
-    "operation": "projectSettings.update",
+    "operation": "projects.updateSettings",
     "options": {
       "revision": 4,
       "settings": {
@@ -201092,7 +201114,7 @@
     }
   },
   {
-    "operation": "projectSettings.update",
+    "operation": "projects.updateSettings",
     "options": {
       "revision": 4,
       "settings": {
@@ -204327,7 +204349,7 @@
     }
   },
   {
-    "operation": "ensureLenses",
+    "operation": "lenses.ensure",
     "options": {
       "lenses": [
         {
@@ -204379,7 +204401,7 @@
     }
   },
   {
-    "operation": "ensureLenses",
+    "operation": "lenses.ensure",
     "options": {
       "lenses": [
         {
@@ -204438,7 +204460,7 @@
     }
   },
   {
-    "operation": "ensureLenses",
+    "operation": "lenses.ensure",
     "options": {
       "lenses": [
         {
@@ -204497,7 +204519,7 @@
     }
   },
   {
-    "operation": "ensureLenses",
+    "operation": "lenses.ensure",
     "options": {
       "lenses": [
         {
@@ -204556,7 +204578,7 @@
     }
   },
   {
-    "operation": "ensureLenses",
+    "operation": "lenses.ensure",
     "options": {
       "lenses": [
         {
@@ -204615,7 +204637,7 @@
     }
   },
   {
-    "operation": "ensureLenses",
+    "operation": "lenses.ensure",
     "options": {
       "lenses": [
         {

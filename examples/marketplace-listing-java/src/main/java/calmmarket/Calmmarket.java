@@ -786,7 +786,7 @@ public final class Calmmarket {
         }
       }
       if (!lensReady.get()) {
-        client.ensureLens(CARD_LENS_DEFINITION); // idempotent; cached by the client
+        client.lenses().ensure(List.of(CARD_LENS_DEFINITION)); // idempotent; cached by the client
         lensReady.set(true);
       }
       // The grant covers the photo; the rendered resource and the card lens are appended beneath it.

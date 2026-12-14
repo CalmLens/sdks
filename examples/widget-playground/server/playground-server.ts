@@ -120,7 +120,7 @@ const answer = (response: ServerResponse, status: number, upload: UploadedAsset)
 
 const mockApi = async (request: IncomingMessage, response: ServerResponse, url: URL) => {
   const route = url.pathname.match(
-    /^\/mock-api\/v1\/uploaders\/([^/]+)\/assets(?:\/([^/]+)(\/part)?)?$/,
+    /^\/mock-api\/v1\/uploaders\/([^/]+)\/assets(?:\/([^/]+)(\/parts)?)?$/,
   );
   if (!route || route[1] !== MOCK_PRESET_ID)
     return json(response, 404, { code: "uploader/not-found" });
@@ -129,7 +129,7 @@ const mockApi = async (request: IncomingMessage, response: ServerResponse, url: 
     const query = url.searchParams;
     const idempotencyKey = request.headers["idempotency-key"]?.toString();
     // The upload widget sends files larger than a part (8 MiB) in parts: the first creates the
-    // upload, the rest go to its `/part` endpoint, and the final one completes it.
+    // upload, the rest go to its `/parts` endpoint, and the final one completes it.
     const part = () => ({
       partNumber: Number(query.get("partNumber")),
       isFinal: query.get("isFinal") === "true",

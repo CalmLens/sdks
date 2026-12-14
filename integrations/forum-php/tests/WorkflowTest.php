@@ -166,7 +166,7 @@ final class WorkflowTest extends TestCase
 
         self::assertSame('blocked', $this->decision($assetId));
         self::assertSame(['POST'], array_map(static fn ($request) => $request->method, array_values(array_filter(
-            $this->mock->requests(), static fn ($request) => str_ends_with($request->path, '/decision')))));
+            $this->mock->requests(), static fn ($request) => str_ends_with($request->path, '/decisions')))));
     }
 
     public function testDecisionsOnPostsCalmLensDidNotHoldAreNotRecorded(): void

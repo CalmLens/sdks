@@ -109,7 +109,7 @@ impl MockFailureOptions {
     }
     /// Fails only requests of `operation`: its API operation name, as
     /// [`on_attempt`](crate::ServerClientBuilder::on_attempt) reports it, such as
-    /// `assets.create`, `assets.uploadPart`, `cdn.serve` or `ensureLenses`.
+    /// `assets.create`, `assets.uploadPart`, `cdn.serve` or `lenses.ensure`.
     pub fn operation(mut self, operation: impl Into<String>) -> Self {
         self.operation = Some(operation.into());
         self
@@ -161,10 +161,10 @@ pub(super) struct QueuedFailure {
 
 /// The operation names [`MockServerClient::fail_next_request`](super::MockServerClient::fail_next_request)
 /// takes: the API operation names, as [`on_attempt`](crate::ServerClientBuilder::on_attempt)
-/// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
+/// reports them (`assets.create`, `assets.uploadPart`, `lenses.ensure`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 110] = [
+pub(super) const OPERATIONS: [&str; 109] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -210,7 +210,7 @@ pub(super) const OPERATIONS: [&str; 110] = [
     "authors.deleteAvatar",
     "authors.updateProfile",
     "authors.endSessions",
-    "projects.importDiscussions",
+    "discussions.import",
     "domains.list",
     "domains.iterate",
     "domains.create",
@@ -259,9 +259,9 @@ pub(super) const OPERATIONS: [&str; 110] = [
     "uploaders.update",
     "uploaders.ensure",
     "uploaders.delete",
-    "projectSettings.retrieve",
-    "projectSettings.replace",
-    "projectSettings.update",
+    "projects.retrieveSettings",
+    "projects.replaceSettings",
+    "projects.updateSettings",
     "metadataFields.list",
     "metadataFields.retrieve",
     "metadataFields.create",
@@ -271,8 +271,7 @@ pub(super) const OPERATIONS: [&str; 110] = [
     "events.list",
     "events.pages",
     "events.retrieveAsset",
-    "ensureLens",
-    "ensureLenses",
+    "lenses.ensure",
     "cdn.serve",
     "cdn.getAssetInfo",
 ];
@@ -2036,7 +2035,7 @@ impl Backend {
         self.push_event("asset.review-completed", "low", asset, actor, facts.into());
     }
 
-    /// Answers `POST /assets/:id/decision` like the API: the body is validated first (a known
+    /// Answers `POST /assets/:id/decisions` like the API: the body is validated first (a known
     /// decision, a trimmed note of 1 to 1499 characters, `confirmPurge: true` to purge), then the
     /// asset must exist and have finished uploading and processing (`asset/processing`). An
     /// undecided asset (whose processing failed) can only be blocked or purged, and purged
@@ -3077,7 +3076,7 @@ impl Backend {
         // Like the API, raw uploads are compared by query, content type and length, not bytes,
         // and an upload form by its options and query (which declares its size), not its body.
         let form = (!header(headers, "x-calmlens-upload").is_empty()
-            && !url.path().ends_with("/part"))
+            && !url.path().ends_with("/parts"))
         .then(|| read_upload_form(content_type, raw).ok())
         .flatten();
         let fingerprint = format!(
@@ -3298,7 +3297,7 @@ impl Backend {
                 timeline_page(self.own_asset(id, false)?, q)
             }
             [scope, id, suffix]
-                if scope == "assets" && method == "POST" && suffix == "decision" =>
+                if scope == "assets" && method == "POST" && suffix == "decisions" =>
             {
                 self.decide_asset(id, body)
             }
@@ -3325,20 +3324,6 @@ impl Backend {
             [scope, id] if scope == "uploaders" && method == "DELETE" => self.delete_uploader(id),
             [scope, id, suffix @ ..] if scope == "hash-lists" => {
                 self.hash_list_route(method, id, &suffix.join("/"), body, q, now)
-            }
-            [scope, id] if scope == "hash-list-entries" && method == "DELETE" => {
-                let project = self.options.project_id.as_str();
-                let before = self.storage.hash_list_entries.len();
-                self.storage
-                    .hash_list_entries
-                    .retain(|entry| !(entry["id"] == id.as_str() && entry["projectId"] == project));
-                if self.storage.hash_list_entries.len() == before {
-                    return Err(fail(
-                        ErrorCode::HashListEntryNotFound,
-                        "Hash list entry not found",
-                    ));
-                }
-                Ok(json!({}))
             }
             _ => Err(unknown_route()),
         }
@@ -4650,7 +4635,7 @@ impl Backend {
     /// `GET /projects/:projectId/authors/:authorId/signals`: the mock records no bot or spam
     /// signals, so a known author's list is empty.
     fn list_author_signals(&self, author_id: &str, q: &HashMap<String, String>) -> Outcome<Value> {
-        let _limit = bounded(q.get("limit"), 50, 1, 100, "limit")?;
+        let _limit = bounded(q.get("pageSize"), 50, 1, 100, "pageSize")?;
         self.author_index(author_id)?;
         Ok(json!({ "items": [] }))
     }
@@ -4874,6 +4859,27 @@ impl Backend {
                 keyset_page(entries, &ordering, q.get("cursor"), &scope, size)
             }
             ("POST", "entries") => self.add_hash_list_entry(id, body, now),
+            ("DELETE", suffix)
+                if suffix
+                    .strip_prefix("entries/")
+                    .is_some_and(|entry| !entry.is_empty() && !entry.contains('/')) =>
+            {
+                let entry_id = suffix.strip_prefix("entries/").expect("entries prefix");
+                let project = self.options.project_id.as_str();
+                let before = self.storage.hash_list_entries.len();
+                self.storage.hash_list_entries.retain(|entry| {
+                    !(entry["id"] == entry_id
+                        && entry["hashListId"] == id
+                        && entry["projectId"] == project)
+                });
+                if self.storage.hash_list_entries.len() == before {
+                    return Err(fail(
+                        ErrorCode::HashListEntryNotFound,
+                        "Hash list entry not found",
+                    ));
+                }
+                Ok(json!({}))
+            }
             _ => Err(unknown_route()),
         }
     }
@@ -5187,7 +5193,7 @@ impl Backend {
             failure.details = json!({ "mimeType": mime, "source": "calmlens" });
             return Err(failure);
         }
-        // Later parts go to `POST /assets/:id/part`.
+        // Later parts go to `POST /assets/:id/parts`.
         if multipart && part_number != 1 {
             return Err(fail(
                 ErrorCode::UploadUseUploadPart,
@@ -5746,7 +5752,7 @@ impl Backend {
                 asset["updatedAt"] = now.into();
             }
             ("DELETE", "content") => return Ok(self.remove_content(asset, now, None)),
-            ("POST", "part") => {
+            ("POST", "parts") => {
                 let (received, is_final) = self.check_part(&asset, q, raw)?;
                 let part: u64 = q["partNumber"].parse().unwrap_or(0);
                 let upload = self.uploads.get(id).expect("open upload");
@@ -6615,7 +6621,7 @@ impl Backend {
             .any(|(key, value)| key == "wait" && value == "false");
         Some(match (method.as_str(), parts.as_slice()) {
             ("GET", ["projects", _, "events"]) => "events.list",
-            ("PUT", ["projects", _, "lenses"]) => "ensureLenses",
+            ("PUT", ["projects", _, "lenses"]) => "lenses.ensure",
             ("GET", ["projects", _, "lenses"]) => "lenses.list",
             ("POST", ["projects", _, "lenses"]) => "lenses.create",
             ("GET", ["lenses", _]) => "lenses.retrieve",
@@ -6645,10 +6651,10 @@ impl Backend {
             ("POST", ["assets", _, "classify-features"]) => "assets.classifyFeatures",
             ("POST", ["assets", _, "retry"]) => "assets.retry",
             ("POST", ["assets", _, "complete"]) => "assets.completeBundle",
-            ("POST", ["assets", _, "decision"]) => "assets.decide",
+            ("POST", ["assets", _, "decisions"]) => "assets.decide",
             ("POST", ["assets", _, "review-requests"]) => "assets.requestReview",
             ("POST", ["assets", _, "move"]) => "assets.move",
-            ("POST", ["assets", _, "part"]) => "assets.uploadPart",
+            ("POST", ["assets", _, "parts"]) => "assets.uploadPart",
             ("GET", ["folders", _]) => "folders.retrieve",
             ("PATCH", ["folders", _]) => "folders.update",
             ("DELETE", ["folders", _]) => "folders.delete",
@@ -6662,7 +6668,7 @@ impl Backend {
             ("DELETE", ["projects", _, "authors", _, "avatar"]) => "authors.deleteAvatar",
             ("PATCH", ["projects", _, "authors", _, "profile"]) => "authors.updateProfile",
             ("DELETE", ["projects", _, "authors", _, "sessions"]) => "authors.endSessions",
-            ("POST", ["projects", _, "discussion-imports"]) => "projects.importDiscussions",
+            ("POST", ["projects", _, "discussion-imports"]) => "discussions.import",
             ("GET", ["projects", _, "domains"]) => "domains.list",
             ("POST", ["projects", _, "domains"]) => "domains.create",
             ("GET", ["domains", _]) => "domains.retrieve",
@@ -6681,7 +6687,7 @@ impl Backend {
             ("DELETE", ["hash-lists", _]) => "hashLists.delete",
             ("GET", ["hash-lists", _, "entries"]) => "hashLists.listEntries",
             ("POST", ["hash-lists", _, "entries"]) => "hashLists.addEntry",
-            ("DELETE", ["hash-list-entries", _]) => "hashLists.removeEntry",
+            ("DELETE", ["hash-lists", _, "entries", _]) => "hashLists.removeEntry",
             ("GET", ["policies"]) => "policies.list",
             ("POST", ["policies"]) => "policies.create",
             ("GET", ["policies", _]) => "policies.retrieve",
@@ -6698,9 +6704,9 @@ impl Backend {
             ("GET", ["uploaders", _]) => "uploaders.retrieve",
             ("PATCH", ["uploaders", _]) => "uploaders.update",
             ("DELETE", ["uploaders", _]) => "uploaders.delete",
-            ("GET", ["projects", _, "settings"]) => "projectSettings.retrieve",
-            ("PUT", ["projects", _, "settings"]) => "projectSettings.replace",
-            ("PATCH", ["projects", _, "settings"]) => "projectSettings.update",
+            ("GET", ["projects", _, "settings"]) => "projects.retrieveSettings",
+            ("PUT", ["projects", _, "settings"]) => "projects.replaceSettings",
+            ("PATCH", ["projects", _, "settings"]) => "projects.updateSettings",
             ("GET", ["projects", _, "metadata-fields"]) => "metadataFields.list",
             ("POST", ["projects", _, "metadata-fields"]) => "metadataFields.create",
             ("PUT", ["projects", _, "metadata-fields"]) => "metadataFields.ensure",
@@ -6743,7 +6749,6 @@ fn covers(target: &str, operation: &str) -> bool {
                 | ("lenses.iterate", "lenses.list")
                 | ("uploaders.iterate", "uploaders.list")
                 | ("events.pages", "events.list")
-                | ("ensureLens", "ensureLenses")
         )
 }
 

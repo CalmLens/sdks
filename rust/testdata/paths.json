@@ -183,6 +183,15 @@
     {
       "operation": "hashLists.removeEntry",
       "options": {
+        "hashListId": "..",
+        "entryId": "entry-1"
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "operation": "hashLists.removeEntry",
+      "options": {
+        "hashListId": "list-1",
         "entryId": ".."
       },
       "error": "sdk/invalid-argument"

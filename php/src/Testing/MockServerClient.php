@@ -181,16 +181,16 @@ final class MockServerClient
         'assets.restore', 'assets.rollback', 'assets.listVersions', 'assets.eachVersion', 'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'authors.list',
         'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'authors.export', 'authors.deleteAvatar', 'authors.updateProfile', 'authors.endSessions',
-        'projects.importDiscussions', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
+        'discussions.import', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
         'domains.update', 'domains.delete', 'threads.list', 'threads.each', 'threads.retrieve',
         'threads.update', 'posts.list', 'posts.each', 'posts.retrieve', 'posts.update', 'hashLists.list', 'hashLists.each',
         'hashLists.retrieve', 'hashLists.create', 'hashLists.update', 'hashLists.delete', 'hashLists.listEntries', 'hashLists.eachEntry',
         'hashLists.addEntry', 'hashLists.removeEntry', 'policies.list', 'policies.each', 'policies.retrieve', 'policies.create',
         'policies.update', 'policies.reset', 'policies.upgrade', 'policies.setAutomaticUpdates', 'policies.delete',
         'policies.retrieveAssigned', 'policies.assign', 'lenses.list', 'lenses.each', 'lenses.create', 'lenses.retrieve',
-        'lenses.update', 'lenses.delete', 'ensureLens', 'ensureLenses', 'uploaders.list', 'uploaders.each',
+        'lenses.update', 'lenses.delete', 'lenses.ensure', 'uploaders.list', 'uploaders.each',
         'uploaders.retrieve', 'uploaders.create', 'uploaders.update', 'uploaders.ensure', 'uploaders.delete',
-        'projectSettings.retrieve', 'projectSettings.replace', 'projectSettings.update',
+        'projects.retrieveSettings', 'projects.replaceSettings', 'projects.updateSettings',
         'metadataFields.list', 'metadataFields.retrieve', 'metadataFields.create', 'metadataFields.update', 'metadataFields.ensure', 'metadataFields.delete'];
     private const ACTIVE_CONTENT_TYPES = ['image/svg+xml', 'application/xhtml+xml', 'text/html', 'application/xml', 'text/xml'];
     /** Content types a URL upload stores nothing for: the URL is a web page, a `website` asset. */
@@ -1057,13 +1057,13 @@ final class MockServerClient
             $route = $method . ' ' . implode('/', array_slice($parts, 2));
             return match ($route) {
                 'GET events' => ['events.list'],
-                'PUT lenses' => ['ensureLenses', 'ensureLens'],
+                'PUT lenses' => ['lenses.ensure'],
                 'GET lenses' => ['lenses.list', 'lenses.each'],
                 'POST lenses' => ['lenses.create'],
                 'GET folders' => ['folders.list', 'folders.each'],
                 'POST folders' => ['folders.create'],
                 'GET authors' => ['authors.list'],
-                'POST discussion-imports' => ['projects.importDiscussions'],
+                'POST discussion-imports' => ['discussions.import'],
                 'GET threads' => ['threads.list', 'threads.each'],
                 'GET posts' => ['posts.list', 'posts.each'],
                 'GET domains' => ['domains.list', 'domains.each'],
@@ -1075,9 +1075,9 @@ final class MockServerClient
                 'GET uploaders' => ['uploaders.list', 'uploaders.each'],
                 'POST uploaders' => ['uploaders.create'],
                 'PUT uploaders' => ['uploaders.ensure'],
-                'GET settings' => ['projectSettings.retrieve'],
-                'PUT settings' => ['projectSettings.replace'],
-                'PATCH settings' => ['projectSettings.update'],
+                'GET settings' => ['projects.retrieveSettings'],
+                'PUT settings' => ['projects.replaceSettings'],
+                'PATCH settings' => ['projects.updateSettings'],
                 'GET metadata-fields' => ['metadataFields.list'],
                 'POST metadata-fields' => ['metadataFields.create'],
                 'PUT metadata-fields' => ['metadataFields.ensure'],
@@ -1107,15 +1107,15 @@ final class MockServerClient
             return $name === null ? [] : ["lenses.$name"];
         }
         if ($resource === 'hash-lists' && isset($parts[1])) {
+            if ($suffix === 'entries' && isset($parts[3]) && !isset($parts[4]) && $method === 'DELETE') {
+                return ['hashLists.removeEntry'];
+            }
             $name = ['GET ' => 'retrieve', 'PATCH ' => 'update', 'DELETE ' => 'delete', 'GET entries' => 'listEntries', 'POST entries' => 'addEntry'][$method . ' ' . $suffix] ?? null;
             return $name === null ? [] : ($name === 'listEntries' ? ['hashLists.listEntries', 'hashLists.eachEntry'] : ["hashLists.$name"]);
         }
         if ($resource === 'domains' && isset($parts[1]) && !isset($parts[2])) {
             $name = ['GET' => 'retrieve', 'PATCH' => 'update', 'DELETE' => 'delete'][$method] ?? null;
             return $name === null ? [] : ["domains.$name"];
-        }
-        if ($resource === 'hash-list-entries' && isset($parts[1])) {
-            return $method === 'DELETE' && $suffix === '' ? ['hashLists.removeEntry'] : [];
         }
         if (in_array($resource, ['threads', 'posts'], true) && isset($parts[1]) && count($parts) <= 3) {
             $name = match ($resource) {
@@ -1126,7 +1126,7 @@ final class MockServerClient
         }
         $names = ['GET ' => 'retrieve', 'PATCH ' => 'update', 'DELETE ' => 'delete', 'POST move' => 'move',
             'GET children' => 'listChildren', 'GET versions' => 'listVersions', 'GET timeline' => 'listTimeline', 'POST restore' => 'restore', 'POST rollback' => 'rollback', 'GET similar' => 'findSimilar', 'DELETE content' => 'removeContent', 'POST classify-features' => 'classifyFeatures', 'POST retry' => 'retry',
-            'POST complete' => 'completeBundle', 'POST decision' => 'decide', 'POST review-requests' => 'requestReview', 'POST part' => 'uploadPart'];
+            'POST complete' => 'completeBundle', 'POST decisions' => 'decide', 'POST review-requests' => 'requestReview', 'POST parts' => 'uploadPart'];
         $name = $names[$method . ' ' . $suffix] ?? null;
         if ($name === null || !in_array($resource, ['assets', 'folders'], true)) {
             return [];
@@ -1221,7 +1221,7 @@ final class MockServerClient
         // Like the API, an upload form is told apart by its options and query (which declares its
         // size), not its file or boundary.
         $form = null;
-        if ($request->hasHeader('X-CalmLens-Upload') && end($parts) !== 'part') {
+        if ($request->hasHeader('X-CalmLens-Upload') && end($parts) !== 'parts') {
             try {
                 $form = UploadForm::parse($request->getHeaderLine('Content-Type'), $body);
             } catch (\UnexpectedValueException) {
@@ -1554,7 +1554,7 @@ final class MockServerClient
                 return null;
             }
             if (self::isAuthorSignalsRoute($method, $parts)) {
-                self::size($query, 'limit', 50, 100, true);
+                self::size($query, 'pageSize', 50, 100, true);
                 // Like the API; the mock records no signals, so a known author has none.
                 $this->author($parts[3]);
                 return ['items' => []];
@@ -1621,7 +1621,7 @@ final class MockServerClient
             return $this->folderRoute($method, $parts[1], $parts[2] ?? '', $json);
         }
         if (($parts[0] ?? null) === 'hash-lists' && isset($parts[1])) {
-            return $this->hashListRoute($method, $parts[1], $parts[2] ?? '', $query, $json);
+            return $this->hashListRoute($method, $parts, $query, $json);
         }
         if (($parts[0] ?? null) === 'domains' && isset($parts[1]) && !isset($parts[2])) {
             return $this->domainRoute($method, $parts[1], $json);
@@ -1631,13 +1631,6 @@ final class MockServerClient
         }
         if (($parts[0] ?? null) === 'posts' && isset($parts[1]) && !isset($parts[2])) {
             return $this->postRoute($method, $parts[1], $json);
-        }
-        if (($parts[0] ?? null) === 'hash-list-entries' && isset($parts[1]) && !isset($parts[2]) && $method === 'DELETE') {
-            if (!isset($this->hashListEntries[$parts[1]])) {
-                self::fail(ErrorCodes::HASH_LIST_ENTRY_NOT_FOUND, null, 'Hash list entry not found.');
-            }
-            unset($this->hashListEntries[$parts[1]]);
-            return null;
         }
         if (($parts[0] ?? null) !== 'assets' || !isset($parts[1])) {
             throw new \LogicException("MockServerClient does not emulate $method /" . implode('/', $parts) . '; enqueue a response for it');
@@ -1757,7 +1750,7 @@ final class MockServerClient
                 return $this->moderateStored($asset, MockModerationInput::RETRY);
             case 'POST complete':
                 return $this->completeBundle($asset);
-            case 'POST decision':
+            case 'POST decisions':
                 return $this->reviewerDecision($asset, $json);
             case 'POST review-requests':
                 return $this->requestReview($asset, $json);
@@ -1771,7 +1764,7 @@ final class MockServerClient
                     $this->folder($folderId);
                 }
                 return $this->moveWithChildren($asset, $folderId);
-            case 'POST part':
+            case 'POST parts':
                 return $this->uploadPart($asset, $query, $body);
         }
         throw new \LogicException("MockServerClient does not emulate $route for an asset; enqueue a response for it");
@@ -2900,7 +2893,7 @@ final class MockServerClient
      * `asset.content-removed` event is recorded either way.
      */
     /**
-     * POST /assets/:id/decision, like the API: the body is validated, an asset still uploading or
+     * POST /assets/:id/decisions, like the API: the body is validated, an asset still uploading or
      * processing is refused, a pending asset can only be blocked or purged, and purged content can
      * only be blocked. The same status settles a review the asset is waiting for, recorded as a
      * `decided` entry that leaves the decision as it is, and is refused when none is waiting.
@@ -5344,9 +5337,22 @@ final class MockServerClient
     }
 
     /** GET, PATCH and DELETE /hash-lists/:id and its entries, like the API. Deleting a list deletes its entries. */
-    private function hashListRoute(string $method, string $id, string $suffix, array $query, array $json): ?array
+    private function hashListRoute(string $method, array $parts, array $query, array $json): ?array
     {
+        $id = $parts[1];
+        $suffix = $parts[2] ?? '';
         $list = $this->hashList($id);
+        if ($method === 'DELETE' && $suffix === 'entries' && isset($parts[3]) && !isset($parts[4])) {
+            $entry = $this->hashListEntries[$parts[3]] ?? null;
+            if ($entry === null || $entry['hashListId'] !== $id) {
+                self::fail(ErrorCodes::HASH_LIST_ENTRY_NOT_FOUND, null, 'Hash list entry not found.');
+            }
+            unset($this->hashListEntries[$parts[3]]);
+            return null;
+        }
+        if (isset($parts[3])) {
+            throw new \LogicException("MockServerClient does not emulate $method /" . implode('/', $parts) . '; enqueue a response for it');
+        }
         switch ($method . ' ' . $suffix) {
             case 'GET ':
                 return $list;

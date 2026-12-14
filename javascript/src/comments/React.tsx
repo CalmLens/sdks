@@ -78,7 +78,7 @@ export const CalmLensComments = /* @__PURE__ */ forwardRef<
     () =>
       initialPage && {
         page: initialPage,
-        project: props.project,
+        projectId: props.projectId,
         namespace: props.namespace,
         thread: props.thread,
         sort: props.sort,
@@ -86,7 +86,7 @@ export const CalmLensComments = /* @__PURE__ */ forwardRef<
   );
   const showing =
     preview &&
-    preview.project === props.project &&
+    preview.projectId === props.projectId &&
     preview.namespace === props.namespace &&
     preview.thread === props.thread &&
     preview.sort === props.sort;

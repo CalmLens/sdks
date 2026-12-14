@@ -93,8 +93,8 @@ describe("automatic multipart uploads", () => {
     expect(result.upload.status).toBe("completed");
     expect(sent.map(({ path }) => path)).toEqual([
       `/v1/projects/${projectId}/assets`,
-      "/v1/assets/asset-1/part",
-      "/v1/assets/asset-1/part",
+      "/v1/assets/asset-1/parts",
+      "/v1/assets/asset-1/parts",
     ]);
     expect(sent.map(({ key }) => key)).toEqual(["upload-1", "upload-1:part-2", "upload-1:part-3"]);
     expect(sent.map(({ query }) => query.get("partNumber"))).toEqual(["1", "2", "3"]);
@@ -239,7 +239,7 @@ describe("automatic multipart uploads", () => {
     let fail = true;
     const { sent, fetch } = scripted(
       (request) => {
-        if (request.path.endsWith("/part") && fail) {
+        if (request.path.endsWith("/parts") && fail) {
           fail = false;
           return apiError("internal/error", 500);
         }
@@ -262,7 +262,7 @@ describe("automatic multipart uploads", () => {
 
   test("a final part that finds the upload completed reads the asset back", async () => {
     const { sent, fetch } = scripted((request) =>
-      request.path.endsWith("/part")
+      request.path.endsWith("/parts")
         ? apiError("upload/not-open", 409)
         : request.query.get("partNumber") === "1"
           ? uploadResponse(request)
@@ -276,7 +276,7 @@ describe("automatic multipart uploads", () => {
     expect(result.upload.status).toBe("completed");
     expect(sent.map(({ path }) => path)).toEqual([
       `/v1/projects/${projectId}/assets`,
-      "/v1/assets/asset-1/part",
+      "/v1/assets/asset-1/parts",
       "/v1/assets/asset-1",
     ]);
     // Without a caller's key, the parts share a generated one.
@@ -297,8 +297,8 @@ describe("automatic multipart uploads", () => {
     });
     expect(sent.map(({ path }) => path)).toEqual([
       "/v1/uploaders/preset-1/assets",
-      "/v1/uploaders/preset-1/assets/asset-1/part",
-      "/v1/uploaders/preset-1/assets/asset-1/part",
+      "/v1/uploaders/preset-1/assets/asset-1/parts",
+      "/v1/uploaders/preset-1/assets/asset-1/parts",
     ]);
     expect(sent.map(({ authorization }) => authorization)).toEqual([
       "Bearer token-1",

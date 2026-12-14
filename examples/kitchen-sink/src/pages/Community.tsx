@@ -151,7 +151,7 @@ export function CommentsPage() {
         <CalmLensComments
           // A new session or thread starts a fresh widget.
           key={`${thread.id}-${session.reader?.id ?? "signed-out"}`}
-          project={config.projectId}
+          projectId={config.projectId}
           thread={thread.id}
           title={thread.title}
           url={`${window.location.origin}/comments#${thread.id}`}
@@ -172,7 +172,7 @@ export function CommentsPage() {
           <>
             The project's theme (colour scheme, primary colour, corner radius and font) styles both
             the comments and the uploader;{" "}
-            <code>projectSettings.update({"{ settings: { theme } }"})</code> changes it for every
+            <code>projects.updateSettings({"{ settings: { theme } }"})</code> changes it for every
             page that shows them. Reload the widget to see it.
           </>
         }

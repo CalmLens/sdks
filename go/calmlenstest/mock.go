@@ -847,7 +847,7 @@ func (m *MockServerClient) moderatedEntry(a calmlens.JSON) calmlens.JSON {
 // units as JavaScript counts string length.
 const maxDecisionNote = 1499
 
-// decideAsset answers POST /assets/:id/decision like the API: the body is validated first
+// decideAsset answers POST /assets/:id/decisions like the API: the body is validated first
 // (a known decision, a trimmed note of 1 to 1499 characters, confirmPurge: true to purge), then
 // the asset must exist and have finished uploading and processing (asset/processing). An
 // undecided asset (whose processing failed) can only be blocked or purged, and purged content can
@@ -1623,7 +1623,7 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		case route == "lenses" && method == "POST":
 			return []string{"lenses.create"}
 		case route == "lenses":
-			return []string{"ensureLenses", "ensureLens"}
+			return []string{"lenses.ensure"}
 		case route == "folders" && method == "GET":
 			return []string{"folders.list", "folders.iterate"}
 		case route == "folders":
@@ -1651,7 +1651,7 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		case route == "hash-lists":
 			return []string{"hashLists.create"}
 		case route == "discussion-imports":
-			return []string{"projects.importDiscussions"}
+			return []string{"discussions.import"}
 		case route == "threads":
 			return []string{"threads.list", "threads.iterate"}
 		case route == "posts":
@@ -1667,11 +1667,11 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		case route == "uploaders":
 			return []string{"uploaders.ensure"}
 		case route == "settings" && method == "GET":
-			return []string{"projectSettings.retrieve"}
+			return []string{"projects.retrieveSettings"}
 		case route == "settings" && method == "PATCH":
-			return []string{"projectSettings.update"}
+			return []string{"projects.updateSettings"}
 		case route == "settings":
-			return []string{"projectSettings.replace"}
+			return []string{"projects.replaceSettings"}
 		case route == "metadata-fields" && method == "GET":
 			return []string{"metadataFields.list"}
 		case route == "metadata-fields" && method == "POST":
@@ -1748,7 +1748,7 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"uploaders.update"}
 	case parts[0] == "uploaders" && len(parts) == 2:
 		return []string{"uploaders.delete"}
-	case parts[0] == "hash-list-entries":
+	case parts[0] == "hash-lists" && len(parts) == 4 && parts[2] == "entries" && method == "DELETE":
 		return []string{"hashLists.removeEntry"}
 	case parts[0] == "hash-lists" && suffix == "entries" && method == "GET":
 		return []string{"hashLists.listEntries", "hashLists.iterateEntries"}
@@ -1805,9 +1805,9 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"assets.rollback"}
 	case suffix == "similar":
 		return []string{"assets.findSimilar"}
-	case suffix == "part":
+	case suffix == "parts":
 		return []string{"assets.uploadPart"}
-	case suffix == "decision":
+	case suffix == "decisions":
 		return []string{"assets.decide"}
 	case suffix == "review-requests":
 		return []string{"assets.requestReview"}
@@ -1838,7 +1838,7 @@ var mockOperations = []string{
 	"events.list", "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve",
 	"folders.create", "folders.update", "folders.delete", "folders.move", "authors.list",
 	"authors.retrieve", "authors.update", "authors.delete", "authors.listSignals", "authors.export", "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions",
-	"projects.importDiscussions",
+	"discussions.import",
 	"domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
 	"threads.list", "threads.iterate", "threads.retrieve", "threads.update",
 	"posts.list", "posts.iterate", "posts.retrieve", "posts.update",
@@ -1849,9 +1849,9 @@ var mockOperations = []string{
 	"policies.create", "policies.update", "policies.reset", "policies.upgrade",
 	"policies.setAutomaticUpdates", "policies.delete", "policies.retrieveAssigned",
 	"policies.assign", "lenses.list", "lenses.iterate", "lenses.create", "lenses.retrieve",
-	"lenses.update", "lenses.delete", "ensureLens", "ensureLenses", "uploaders.list",
+	"lenses.update", "lenses.delete", "lenses.ensure", "uploaders.list",
 	"uploaders.iterate", "uploaders.retrieve", "uploaders.create", "uploaders.update", "uploaders.ensure", "uploaders.delete",
-	"projectSettings.retrieve", "projectSettings.replace", "projectSettings.update",
+	"projects.retrieveSettings", "projects.replaceSettings", "projects.updateSettings",
 	"metadataFields.list", "metadataFields.retrieve", "metadataFields.create", "metadataFields.update", "metadataFields.ensure",
 	"metadataFields.delete",
 }
@@ -2328,7 +2328,7 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 	suffix := strings.Join(parts[2:], "/")
 	switch parts[0] {
 	case "assets":
-		if method == "POST" && suffix == "decision" {
+		if method == "POST" && suffix == "decisions" {
 			return m.decideAsset(id, body)
 		}
 		if method == "POST" && suffix == "review-requests" {
@@ -2352,16 +2352,6 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 		return m.threadRoute(method, id, suffix, body)
 	case "posts":
 		return m.postRoute(method, id, suffix, body, now)
-	case "hash-list-entries":
-		entry := m.DatabaseStorage.HashListEntries[id]
-		if method != "DELETE" || suffix != "" {
-			return nil, errUnknownRoute
-		}
-		if entry == nil || entry["projectId"] != m.options.ProjectID {
-			return nil, fail(calmlens.CodeHashListEntryNotFound)
-		}
-		delete(m.DatabaseStorage.HashListEntries, id)
-		return calmlens.JSON{}, nil
 	}
 	return nil, errUnknownRoute
 }
@@ -4626,7 +4616,7 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 			}
 		}
 		m.moveWithChildren(a, body["folderId"], now)
-	case method == "POST" && suffix == "part":
+	case method == "POST" && suffix == "parts":
 		if err := m.uploadPart(a, id, q, raw, now); err != nil {
 			return nil, err
 		}
@@ -5958,7 +5948,7 @@ func (m *MockServerClient) authorRoute(method, authorID string, body calmlens.JS
 // listAuthorSignals answers GET /authors/:authorId/signals. The mock detects no bots or spam, so a
 // known author has no signals.
 func (m *MockServerClient) listAuthorSignals(authorID string, q url.Values) (any, error) {
-	if _, err := coercedIntRange(q, "limit", 50, 1, 100); err != nil {
+	if _, err := coercedIntRange(q, "pageSize", 50, 1, 100); err != nil {
 		return nil, err
 	}
 	if _, err := m.findAuthor(authorID); err != nil {
@@ -6163,6 +6153,14 @@ func (m *MockServerClient) hashListRoute(method, id, suffix string, body calmlen
 		return m.listHashListEntries(id, q)
 	case method == "POST" && suffix == "entries":
 		return m.addHashListEntry(id, body, now)
+	case method == "DELETE" && strings.HasPrefix(suffix, "entries/") && !strings.Contains(suffix[len("entries/"):], "/"):
+		entryID := suffix[len("entries/"):]
+		entry := m.DatabaseStorage.HashListEntries[entryID]
+		if entry == nil || entry["hashListId"] != id || entry["projectId"] != m.options.ProjectID {
+			return nil, fail(calmlens.CodeHashListEntryNotFound)
+		}
+		delete(m.DatabaseStorage.HashListEntries, entryID)
+		return calmlens.JSON{}, nil
 	default:
 		return nil, errUnknownRoute
 	}

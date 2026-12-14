@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CalmLens;
 
+use CalmLens\Internal\Values;
 use CalmLens\Model\HashList;
 use CalmLens\Model\HashListEntry;
 
@@ -144,12 +145,13 @@ final class HashLists extends Resource
     /**
      * Removes a hash from its list; later uploads no longer match it.
      *
-     * @param array{entryId: string} $params
+     * @param array{hashListId: string, entryId: string} $params
      * @param RequestOptions $requestOptions
      */
     public function removeEntry(array $params, array $requestOptions = []): void
     {
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
-        $this->session->request('DELETE', $this->path($api, 'hash-list-entries', 'entryId'), options: $request);
+        $path = $this->path($api, 'hash-lists', 'hashListId') . '/entries/' . Values::segment($api['entryId'] ?? null);
+        $this->session->request('DELETE', $path, options: $request);
     }
 }

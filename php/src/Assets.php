@@ -108,7 +108,7 @@ final class Assets extends Resource
     /** The largest image the API takes in parts, in bytes. */
     public const MAX_MULTIPART_IMAGE_BYTES = 20 * 1024 * 1024;
     /**
-     * The longest `idempotencyKey` of an upload sent in parts, or of lenses `ensureLenses` sends in
+     * The longest `idempotencyKey` of an upload sent in parts, or of lenses `lenses->ensure` sends in
      * more than one request: each part's key adds `:part-<n>`, and each request's `:chunk-<n>`.
      */
     public const MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH = 240;
@@ -362,7 +362,7 @@ final class Assets extends Resource
     {
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
         $path = $this->path($api, 'assets', 'assetId');
-        return $this->model(Asset::class, $this->session->request('POST', $path . '/decision', body: (object) $api, options: $request));
+        return $this->model(Asset::class, $this->session->request('POST', $path . '/decisions', body: (object) $api, options: $request));
     }
 
     /**
@@ -796,7 +796,7 @@ final class Assets extends Resource
             return $existing;
         }
         $asset = $existing ?? $this->sendForm($fields, $query, $mime, $piece(1), true, ['idempotencyKey' => $key] + $request);
-        $path = '/assets/' . Values::segment($asset['id']) . '/part';
+        $path = '/assets/' . Values::segment($asset['id']) . '/parts';
         // Part 1 is stored by now: carry on after the last part the API has.
         $received = $asset['upload']['partsReceived'] ?? null;
         // Later parts are uploadPart's requests, as onAttempt, logs and the mock name them.
@@ -852,7 +852,7 @@ final class Assets extends Resource
             }
             $query['wait'] = $api['wait'];
         }
-        return Asset::constructFrom(self::asset($this->session->request('POST', $path . '/part', query: $query, raw: $body,
+        return Asset::constructFrom(self::asset($this->session->request('POST', $path . '/parts', query: $query, raw: $body,
             headers: ['X-CalmLens-Upload' => 'part'], idempotent: true, options: $request, upload: true)))->withLastResponse($this->session->lastResponse);
     }
 

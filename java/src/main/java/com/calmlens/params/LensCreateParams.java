@@ -6,7 +6,7 @@ import com.calmlens.models.ImageTransformOptions;
 import com.calmlens.models.LensType;
 import org.jspecify.annotations.Nullable;
 
-/** A lens: options for {@code lenses().create}, {@code ensureLens} and {@code ensureLenses}. */
+/** A lens: options for {@code lenses().create} and {@code lenses().ensure}. */
 public final class LensCreateParams extends ApiParams {
   @Required private final @Nullable String identifier;
   @Required private final @Nullable String name;

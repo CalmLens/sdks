@@ -75,9 +75,9 @@ pub use webhooks::*;
 #[cfg(feature = "async")]
 #[cfg_attr(docsrs, doc(cfg(feature = "async")))]
 pub use client::{
-    AssetsClient, AuthorsClient, CdnClient, CdnResponse, ClientTokensClient, DomainsClient,
-    EventsClient, FoldersClient, HashListsClient, LensesClient, MetadataFieldsClient,
-    PoliciesClient, PostsClient, ProjectSettingsClient, ProjectsClient, RequestOptions,
+    AssetsClient, AuthorsClient, CdnClient, CdnResponse, ClientTokensClient, DiscussionsClient,
+    DomainsClient, EventsClient, FoldersClient, HashListsClient, LensesClient,
+    MetadataFieldsClient, PoliciesClient, PostsClient, ProjectsClient, RequestOptions,
     ServerClient, ServerClientBuilder, TextClient, ThreadsClient, UploadersClient,
     ASSET_BATCH_MAX_ASSETS, DECISION_POLL_FIRST_INTERVAL, DECISION_POLL_INTERVAL_FACTOR,
     DECISION_POLL_MAX_INTERVAL, DEFAULT_BASE_URL, DEFAULT_CDN_BASE_URL, DEFAULT_CLIENT_TOKEN_SECONDS,

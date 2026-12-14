@@ -57,7 +57,7 @@ module CalmLens
     # semantic search.
     # @api private
     class FakeAPI
-      JSON_QUERY = %w[wait isFinal sizeInBytes totalSizeInBytes partNumber pageSize since limit waitTimeout].freeze
+      JSON_QUERY = %w[wait isFinal sizeInBytes totalSizeInBytes partNumber pageSize since waitTimeout].freeze
       # Keyword search fields, in the order matches are reported, and where each value sits in the
       # asset; `content.extractedText` follows them, from the asset's retained text.
       SEARCH_FIELDS = { 'name' => %w[name], 'id' => %w[id], 'externalId' => %w[externalId],
@@ -692,7 +692,7 @@ module CalmLens
         item['classification']['moderation']['decision'] != 'purged' && item['content']['status'] != 'removed'
       end
 
-      # `POST /assets/:id/decision` as the API validates and applies it, with the API key as its
+      # `POST /assets/:id/decisions` as the API validates and applies it, with the API key as its
       # events' actor. An asset still uploading or processing is refused with `asset/processing`.
       def decide_request(item, json)
         decision = json['decision']
@@ -1062,7 +1062,7 @@ module CalmLens
       # A first part's replay-only check sends the original options with an empty file: it reads the
       # asset that key started, as it is now, and never starts an upload.
       def check_replay_only(parts, request, form)
-        return if request[:upload] == 'part' && form && parts.last != 'part' && request[:query]['partNumber'].to_s == '1'
+        return if request[:upload] == 'part' && form && parts.last != 'parts' && request[:query]['partNumber'].to_s == '1'
 
         raise Failure.new(ErrorCodes::VALIDATION_INVALID_REQUEST, "A replay-only check must be an upload's first part")
       end
@@ -1096,7 +1096,6 @@ module CalmLens
                when 'assets' then asset(method, parts, query, json, body)
                when 'folders' then folder(method, parts, json)
                when 'hash-lists' then hash_list(method, parts, query, json)
-               when 'hash-list-entries' then remove_hash_list_entry(method, parts)
                when 'domains' then domain(method, parts, json)
                when 'threads' then discussion_thread(method, parts, json)
                when 'posts' then discussion_post(method, parts, json)
@@ -2973,10 +2972,10 @@ module CalmLens
         in ['POST', 'classify-features'] then classify_features(item, json)
         in ['POST', 'retry'] then retry_asset(item)
         in ['POST', 'complete'] then complete_bundle(item)
-        in ['POST', 'decision'] then decide_request(item, json)
+        in ['POST', 'decisions'] then decide_request(item, json)
         in ['POST', 'review-requests'] then request_review(item, json)
         in ['POST', 'move'] then move_asset(item, json)
-        in ['POST', 'part'] then part(item, query, body)
+        in ['POST', 'parts'] then part(item, query, body)
         else route_not_found!(method, parts)
         end
       end
@@ -3505,7 +3504,7 @@ module CalmLens
       # `GET /projects/:projectId/authors/:authorId/signals`: the mock gives no bot or spam signals,
       # so an author it knows has none.
       def author_signals(author_id, query)
-        check_range(query.fetch('limit', 50), 'limit', 100)
+        check_range(query.fetch('pageSize', 50), 'pageSize', 100)
         find_author(author_id)
         { 'items' => [] }
       end
@@ -4141,6 +4140,7 @@ module CalmLens
           {}
         in ['GET', ['entries']] then page(@state.hash_list_entries.values.select { |entry| entry['hashListId'] == id }, query, id)
         in ['POST', ['entries']] then add_hash_list_entry(item, json)
+        in ['DELETE', ['entries', String => entry_id]] then remove_hash_list_entry(id, entry_id)
         else fail!(ErrorCodes::HASH_LIST_NOT_FOUND, 'Not found')
         end
       end
@@ -4186,12 +4186,12 @@ module CalmLens
         respond(201, deep_copy(entry))
       end
 
-      def remove_hash_list_entry(method, parts)
-        entry = @state.hash_list_entries[parts[1]]
-        found = method == 'DELETE' && parts.size == 2 && entry && entry['projectId'] == @project_id
+      def remove_hash_list_entry(hash_list_id, entry_id)
+        entry = @state.hash_list_entries[entry_id]
+        found = entry && entry['projectId'] == @project_id && entry['hashListId'] == hash_list_id
         fail!(ErrorCodes::HASH_LIST_ENTRY_NOT_FOUND) unless found
 
-        @state.hash_list_entries.delete(parts[1])
+        @state.hash_list_entries.delete(entry_id)
         {}
       end
 

@@ -28,7 +28,7 @@ Add the Expo config plugin to `app.json` so your Android build includes the Calm
 }
 ```
 
-Native apps send no browser `Origin` header, so enable **Native apps** in your project's [platform settings](https://calmlens.com/docs/guides/platform-settings).
+Native apps send no browser `Origin` header, so enable **Native apps** in your project's [project settings](https://calmlens.com/docs/guides/project-settings).
 
 ## Components
 
@@ -54,7 +54,7 @@ Pass a client token (`clct_…`) with `author` capability, an async `getToken` c
 import { CalmLensComments } from "@calmlens/react-native";
 
 <CalmLensComments
-  project="proj_…"
+  projectId="proj_…"
   thread={String(post.id)}
   namespace="posts"
   getToken={() => api.fetchClientToken()}
@@ -70,7 +70,7 @@ Provide an `uploaderId` and `getToken` (or `tokenUrl` / `token`) so each uploade
 import { CalmLensUploader } from "@calmlens/react-native";
 
 <CalmLensUploader
-  project="proj_…"
+  projectId="proj_…"
   uploaderId="upl_…"
   getToken={() => api.fetchClientToken()}
   multiple
@@ -90,7 +90,7 @@ Browse folders, search project assets, and optionally upload new files from `"ca
 import { CalmLensMediaPicker } from "@calmlens/react-native";
 
 <CalmLensMediaPicker
-  project="proj_…"
+  projectId="proj_…"
   getToken={() => api.fetchClientToken()}
   uploaderId="upl_…"
   multiple

@@ -106,7 +106,7 @@ class AppCasesTest {
   private static Caller uploader(JsonObject options, Script script, HumanCheck humanCheck, String baseUrl, String cdnBaseUrl) {
     CalmLensAppClient.Builder builder = CalmLensAppClient.builder(string(options, "uploaderId"))
         .baseUrl(baseUrl).cdnBaseUrl(cdnBaseUrl).transport(script).humanCheck(humanCheck);
-    if (string(options, "uploadToken") != null) builder.uploadToken(string(options, "uploadToken"));
+    if (string(options, "uploadToken") != null) builder.token(string(options, "uploadToken"));
     if (string(options, "projectId") != null) builder.projectId(string(options, "projectId"));
     if (options.has("partSizeBytes")) builder.partSizeBytes(options.get("partSizeBytes").getAsLong());
     CalmLensAppClient client = builder.build();

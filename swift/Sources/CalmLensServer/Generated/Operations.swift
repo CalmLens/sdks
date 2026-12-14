@@ -188,10 +188,10 @@ extension CalmLensServerClient.Assets {
   }
 
   /// Record a reviewer's decision on an asset, replacing the policy's. The asset's `classification.moderation.decision` becomes the decision, the matching `asset.<status>` event is sent with the request's `actor` (the API key, or the person an assistant's key acts for), and the decision, note and categories are added to its `history`. The decision also settles a review the asset is waiting for, as a reviewer's in the queue would: the review leaves the queue, is listed with the reviewed ones under the API key (or the person an assistant's key acts for), and `asset.review-completed` is sent; a decision matching the current status then settles the review, is recorded in the history without changing the decision, and with no review waiting it is refused with `asset/decision-unchanged`. An asset still pending moderation can only be blocked or purged. Purging also needs `assets:delete` and permanently deletes the stored content.
-  /// `POST /assets/:assetId/decision`
+  /// `POST /assets/:assetId/decisions`
   public func decide(_ assetId: String, _ options: AssetsDecideOptions, requestOptions: RequestOptions = .init()) async throws -> Asset {
     try await client.send(
-      "assets.decide", method: "POST", path: "/assets/\(try PathSegment.encode(assetId))/decision",
+      "assets.decide", method: "POST", path: "/assets/\(try PathSegment.encode(assetId))/decisions",
       options: options, query: [], body: true,
       requestOptions: requestOptions)
   }
@@ -257,7 +257,7 @@ extension CalmLensServerClient.Authors {
   public func listSignals(_ authorId: String, _ options: AuthorsListSignalsOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> AuthorSignalList {
     try await client.send(
       "authors.listSignals", method: "GET", path: "/projects/\(try client.projectSegment())/authors/\(try PathSegment.encode(authorId))/signals",
-      options: options, query: ["limit"], body: false,
+      options: options, query: ["pageSize"], body: false,
       requestOptions: requestOptions)
   }
 
@@ -295,6 +295,17 @@ extension CalmLensServerClient.Authors {
       "authors.endSessions", method: "DELETE", path: "/projects/\(try client.projectSegment())/authors/\(try PathSegment.encode(authorId))/sessions",
       options: NoOptions(), query: [], body: false,
       requestOptions: requestOptions, as: EmptyResponse.self).discard()
+  }
+}
+
+extension CalmLensServerClient.Discussions {
+  /// Import up to 1,000 posts from another discussion system, with their threads, replies and authors. Send a large export in batches, parents first; posts imported before are skipped, or updated with `update`.
+  /// `POST /discussion-imports`
+  public func `import`(_ options: DiscussionsImportOptions, requestOptions: RequestOptions = .init()) async throws -> DiscussionImportResult {
+    try await client.send(
+      "discussions.import", method: "POST", path: "/projects/\(try client.projectSegment())/discussion-imports",
+      options: options, query: [], body: true,
+      requestOptions: requestOptions)
   }
 }
 
@@ -506,10 +517,10 @@ extension CalmLensServerClient.HashLists {
   }
 
   /// Remove a hash from its hash list. Later uploads no longer match it.
-  /// `DELETE /hash-list-entries/:entryId`
-  public func removeEntry(_ entryId: String, requestOptions: RequestOptions = .init()) async throws {
+  /// `DELETE /hash-lists/:hashListId/entries/:entryId`
+  public func removeEntry(_ hashListId: String, entryId: String, requestOptions: RequestOptions = .init()) async throws {
     try await client.send(
-      "hashLists.removeEntry", method: "DELETE", path: "/hash-list-entries/\(try PathSegment.encode(entryId))",
+      "hashLists.removeEntry", method: "DELETE", path: "/hash-lists/\(try PathSegment.encode(hashListId))/entries/\(try PathSegment.encode(entryId))",
       options: NoOptions(), query: [], body: false,
       requestOptions: requestOptions, as: EmptyResponse.self).discard()
   }
@@ -742,41 +753,30 @@ extension CalmLensServerClient.Posts {
   }
 }
 
-extension CalmLensServerClient.ProjectSettings {
+extension CalmLensServerClient.Projects {
   /// Get the project's settings, including origins, discussions, human check and theme defaults filled in, and the revision to send back with a change.
   /// `GET /settings`
-  public func retrieve(requestOptions: RequestOptions = .init()) async throws -> ProjectSettingsResource {
+  public func retrieveSettings(requestOptions: RequestOptions = .init()) async throws -> ProjectSettingsResource {
     try await client.send(
-      "projectSettings.retrieve", method: "GET", path: "/projects/\(try client.projectSegment())/settings",
+      "projects.retrieveSettings", method: "GET", path: "/projects/\(try client.projectSegment())/settings",
       options: NoOptions(), query: [], body: false,
       requestOptions: requestOptions)
   }
 
   /// Replace the project's settings. Settings left out return to their defaults. Unchanged settings keep their revision. The project's policy and metadata fields have their own endpoints.
   /// `PUT /settings`
-  public func replace(_ options: ProjectSettingsReplaceOptions, requestOptions: RequestOptions = .init()) async throws -> ProjectSettingsResource {
+  public func replaceSettings(_ options: ProjectsReplaceSettingsOptions, requestOptions: RequestOptions = .init()) async throws -> ProjectSettingsResource {
     try await client.send(
-      "projectSettings.replace", method: "PUT", path: "/projects/\(try client.projectSegment())/settings",
+      "projects.replaceSettings", method: "PUT", path: "/projects/\(try client.projectSegment())/settings",
       options: options, query: [], body: true,
       requestOptions: requestOptions)
   }
 
   /// Change some of the project's settings, leaving the rest as they are. The body's `settings` is a JSON Merge Patch: `null` returns a setting to its default. Unchanged settings keep their revision.
   /// `PATCH /settings`
-  public func update(_ options: ProjectSettingsUpdateOptions, requestOptions: RequestOptions = .init()) async throws -> ProjectSettingsResource {
+  public func updateSettings(_ options: ProjectsUpdateSettingsOptions, requestOptions: RequestOptions = .init()) async throws -> ProjectSettingsResource {
     try await client.send(
-      "projectSettings.update", method: "PATCH", path: "/projects/\(try client.projectSegment())/settings",
-      options: options, query: [], body: true,
-      requestOptions: requestOptions)
-  }
-}
-
-extension CalmLensServerClient.Projects {
-  /// Import up to 1,000 posts from another discussion system, with their threads, replies and authors. Send a large export in batches, parents first; posts imported before are skipped, or updated with `update`.
-  /// `POST /discussion-imports`
-  public func importDiscussions(_ options: ProjectsImportDiscussionsOptions, requestOptions: RequestOptions = .init()) async throws -> DiscussionImportResult {
-    try await client.send(
-      "projects.importDiscussions", method: "POST", path: "/projects/\(try client.projectSegment())/discussion-imports",
+      "projects.updateSettings", method: "PATCH", path: "/projects/\(try client.projectSegment())/settings",
       options: options, query: [], body: true,
       requestOptions: requestOptions)
   }

@@ -72,7 +72,7 @@ test("apply makes what the file lists, then plan finds nothing to change", async
   ]);
   expect((await client.lenses.list()).items.map(({ identifier }) => identifier)).toEqual(["card"]);
   expect((await client.metadataFields.list()).fields.map(({ id }) => id)).toEqual(["userId"]);
-  expect((await client.projectSettings.retrieve()).settings.blockUnmoderatedAssets).toBe(false);
+  expect((await client.projects.retrieveSettings()).settings.blockUnmoderatedAssets).toBe(false);
 
   const again = planConfiguration(config, await readConfigurationState(client, config));
   expect(again.changes).toEqual([]);

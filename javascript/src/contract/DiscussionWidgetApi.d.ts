@@ -65,7 +65,7 @@ export declare const discussionWidgetPaths: (projectId: string) => {
   meExport: string;
   /**
    * PUT `{ assetId }` (session) → `WidgetAuthor`: makes a picture the author uploaded through the
-   * project's avatar uploader, with a token from `avatarUploadToken`, their picture; the one it
+   * project's avatar uploader, with a token from `avatarToken`, their picture; the one it
    * replaces is deleted. DELETE (session) → `WidgetAuthor`: removes their picture.
    */
   avatar: string;

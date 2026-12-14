@@ -126,7 +126,7 @@ interface UploadRow {
 }
 
 const UPLOADER_PROPERTIES = [
-  "project",
+  "projectId",
   "uploaderId",
   "tokenUrl",
   "accept",
@@ -166,7 +166,7 @@ export class CalmLensUploaderElement extends BaseElement {
   static formAssociated = true;
 
   static observedAttributes = [
-    "project",
+    "project-id",
     "uploader-id",
     "token-url",
     "accept",
@@ -217,11 +217,11 @@ export class CalmLensUploaderElement extends BaseElement {
     setStringAttr(this, "name", value || undefined);
   }
 
-  get project(): string | undefined {
-    return this.getAttribute("project") ?? undefined;
+  get projectId(): string | undefined {
+    return this.getAttribute("project-id") ?? undefined;
   }
-  set project(value: string | undefined) {
-    setStringAttr(this, "project", value);
+  set projectId(value: string | undefined) {
+    setStringAttr(this, "project-id", value);
   }
 
   get uploaderId(): string | undefined {
@@ -403,9 +403,9 @@ export class CalmLensUploaderElement extends BaseElement {
   #syncTheme() {
     if (!this.isConnected) return;
     const options = { theme: this.#theme, font: this.#font };
-    const { project, uploaderId, baseUrl, token } = this.controller.options;
+    const { projectId, uploaderId, baseUrl, token } = this.controller.options;
     const tokenKey = typeof token === "string" ? token : "";
-    const key = `${uploaderThemeKey(options)} ${project} ${uploaderId} ${baseUrl} ${tokenKey}`;
+    const key = `${uploaderThemeKey(options)} ${projectId} ${uploaderId} ${baseUrl} ${tokenKey}`;
     if (this.#themeApplied?.key === key) return;
     this.#themeApplied?.remove();
     const controller = this.controller;
@@ -471,7 +471,7 @@ export class CalmLensUploaderElement extends BaseElement {
       detail: CalmLensElementEvents[K],
     ) => dispatchElementEvent(this, type, detail);
     return {
-      project: this.getAttribute("project") ?? undefined,
+      projectId: this.getAttribute("project-id") ?? undefined,
       uploaderId: this.getAttribute("uploader-id") ?? undefined,
       upload: this.upload,
       checkStatus: this.checkStatus,
@@ -1501,7 +1501,8 @@ declare global {
     interface IntrinsicElements {
       "calmlens-uploader": CustomElementAttributes<{
         name?: string;
-        project?: string;
+        "project-id"?: string;
+        projectId?: string;
         "uploader-id"?: string;
         uploaderId?: string;
         "token-url"?: string;

@@ -231,7 +231,7 @@ class TransportErrorTest {
       assertEquals(ErrorCodes.SDK_INVALID_RESPONSE, assertThrows(InvalidResponseException.class, () -> client.assets().classify(text)).getCode(), body);
       assertEquals(ErrorCodes.SDK_INVALID_RESPONSE, assertThrows(InvalidResponseException.class, () -> client.folders().list()).getCode(), body);
       LensCreateParams lens = LensCreateParams.builder().setIdentifier("thumb").setName("Thumb").setType(LensType.IMAGE).build();
-      assertEquals(ErrorCodes.SDK_INVALID_RESPONSE, assertThrows(InvalidResponseException.class, () -> client.ensureLens(lens)).getCode(), body);
+      assertEquals(ErrorCodes.SDK_INVALID_RESPONSE, assertThrows(InvalidResponseException.class, () -> client.lenses().ensure(List.of(lens))).getCode(), body);
     }
   }
 

@@ -43,7 +43,7 @@ final class CommentsElement
         ?ClientTokens $tokens,
         string $baseUrl = CalmLens::DEFAULT_BASE_URL,
     ): array {
-        $attributes = ['project' => $projectId, 'thread' => $threadId, 'url' => $url, 'page-title' => $title];
+        $attributes = ['project-id' => $projectId, 'thread' => $threadId, 'url' => $url, 'page-title' => $title];
         if ($baseUrl !== CalmLens::DEFAULT_BASE_URL) {
             $attributes['base-url'] = $baseUrl;
         }

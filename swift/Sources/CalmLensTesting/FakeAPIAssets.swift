@@ -1582,14 +1582,14 @@ extension FakeAPI {
       return .json(item)
     case ("POST", "retry"): return .json(try retryAsset(item))
     case ("POST", "complete"): return .json(try completeBundle(item))
-    case ("POST", "decision"): return .json(try decideRequest(item, json))
+    case ("POST", "decisions"): return .json(try decideRequest(item, json))
     case ("POST", "review-requests"): return .http(try requestReview(item, json))
     case ("POST", "move"):
       // Like the API, a child asset stays in its parent's folder, moving only with it.
       if item["parentId"].truthy { try fail(ErrorCodes.assetChildNotMovable) }
       if json["folderId"].truthy { try checkFolder(assetsIdText(json["folderId"])) }
       return .json(moveWithChildren(item, json["folderId"].string))
-    case ("POST", "part"): return .json(try part(item, query, body))
+    case ("POST", "parts"): return .json(try part(item, query, body))
     default: try routeNotFound(method, parts)
     }
   }

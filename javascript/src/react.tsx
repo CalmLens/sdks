@@ -160,7 +160,7 @@ export type CalmLensUploaderProps<F extends UploadFile = File> = UploaderProps<F
   };
 
 const UPLOADER_CONTROLLER_OPTION_NAMES = /* @__PURE__ */ new Set<string>([
-  "project",
+  "projectId",
   "uploaderId",
   "upload",
   "checkStatus",
@@ -236,14 +236,14 @@ export const CalmLensUploader = /* @__PURE__ */ forwardRef<
   const input = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const { controller } = upload;
-  const { project, uploaderId, baseUrl, token } = controller.options;
+  const { projectId, uploaderId, baseUrl, token } = controller.options;
   const tokenKey = typeof token === "string" ? token : "";
   // The theme applies again only when its values, or the project whose own it reads, change.
   useEffect(() => {
     const element = root.current;
     if (!element) return;
     return syncUploaderTheme(element, { theme, font }, () => controller.loadTheme());
-  }, [uploaderThemeKey({ theme, font }), project, uploaderId, baseUrl, tokenKey, controller]);
+  }, [uploaderThemeKey({ theme, font }), projectId, uploaderId, baseUrl, tokenKey, controller]);
 
   const openPicker = () => {
     if (!disabled) input.current?.click();

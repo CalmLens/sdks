@@ -30,7 +30,7 @@ module CalmLens
     # The smallest and largest `part_size_bytes`: every part but the last is at least 5 MiB.
     MIN_PART_SIZE_BYTES = 5 * 1024 * 1024
     MAX_PART_SIZE_BYTES = 64 * 1024 * 1024
-    # The most lens definitions {#ensure_lenses} sends in one request.
+    # The most lens definitions {Lenses#ensure} sends in one request.
     ENSURE_LENSES_MAX_PER_REQUEST = 100
 
     # @return [Assets]
@@ -41,6 +41,8 @@ module CalmLens
     attr_reader :authors
     # @return [Projects]
     attr_reader :projects
+    # @return [Discussions]
+    attr_reader :discussions
     # @return [Domains]
     attr_reader :domains
     # @return [Threads]
@@ -63,8 +65,6 @@ module CalmLens
     attr_reader :lenses
     # @return [Uploaders]
     attr_reader :uploaders
-    # @return [ProjectSettings]
-    attr_reader :project_settings
     # @return [MetadataFields]
     attr_reader :metadata_fields
 
@@ -158,20 +158,6 @@ module CalmLens
       @session.close
       nil
     end
-
-    # Creates named lenses (saved transforms), or changes them to these definitions, and returns
-    # them. Definitions this client already saved are not sent again, and sending the same
-    # definition again returns the lens unchanged. More than 100 new definitions are sent in
-    # consecutive requests, in order; with an `idempotency_key`, request n of those carries
-    # `<idempotency_key>:chunk-<n>`, so the key can be at most 240 characters. {#lenses} manages
-    # lenses one by one.
-    # @option options [Array<Hash>] :lenses `[{identifier:, name:, type:, transform:, ...}]`, each served unless `active: false`
-    # @return [Array<Lens>] the saved lenses, in the given order.
-    def ensure_lenses(**) = @lenses.__send__(:ensure_lenses, **)
-
-    # Creates or updates one lens. Takes one lens definition as keywords; see {#ensure_lenses}.
-    # @return [Lens] the saved lens
-    def ensure_lens(**) = @lenses.__send__(:ensure_lens, **)
 
     # Sends a request to any API path with the client's authentication, retries and error mapping,
     # for endpoints this release has no method for. Reads are retried; writes only with
@@ -270,6 +256,7 @@ module CalmLens
       @folders = Folders.new(@session)
       @authors = Authors.new(@session)
       @projects = Projects.new(@session)
+      @discussions = Discussions.new(@session)
       @domains = Domains.new(@session)
       @threads = Threads.new(@session)
       @posts = Posts.new(@session)
@@ -281,7 +268,6 @@ module CalmLens
       @cdn = CDN.new(@session, api_key)
       @lenses = Lenses.new(@session)
       @uploaders = Uploaders.new(@session)
-      @project_settings = ProjectSettings.new(@session)
       @metadata_fields = MetadataFields.new(@session)
     end
 

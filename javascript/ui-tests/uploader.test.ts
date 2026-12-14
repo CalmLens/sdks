@@ -460,7 +460,7 @@ for (const binding of BINDINGS) {
         apiKey: createMockApiKey(),
         projectId: "proj_8fK2mQx7Lp4NvB3tRz9Y",
       });
-      await server.projectSettings.update({
+      await server.projects.updateSettings({
         settings: {
           origins: [],
           theme: {
@@ -476,11 +476,11 @@ for (const binding of BINDINGS) {
         uploaders: [{ key: "photos", name: "Photos", access: "token" }],
       });
       return {
-        project: "proj_8fK2mQx7Lp4NvB3tRz9Y",
+        projectId: "proj_8fK2mQx7Lp4NvB3tRz9Y",
         uploaderId: uploader!.id,
         createClient: (options: ConstructorParameters<typeof MockCalmLensAppClient>[0]) =>
           new MockCalmLensAppClient({ ...options, mockOptions: { server } }),
-      } satisfies Pick<UploaderProps, "project" | "uploaderId" | "createClient">;
+      } satisfies Pick<UploaderProps, "projectId" | "uploaderId" | "createClient">;
     };
 
     it("draws with its site's theme when given none", async () => {
@@ -616,7 +616,7 @@ describe("the site's human check", () => {
     }) as typeof fetch;
     const attempts: RequestAttempt[] = [];
     const controller = createUploadController({
-      project: PROJECT,
+      projectId: PROJECT,
       uploaderId: PRESET_ID,
       baseUrl: "https://api.test/v1",
       multiple: true,
@@ -701,7 +701,7 @@ describe("a site whose theme says it checks uploads", () => {
       });
     }) as typeof fetch;
     const controller = createUploadController({
-      project: PROJECT,
+      projectId: PROJECT,
       uploaderId: UPLOADER,
       baseUrl: "https://api.test/v1",
       multiple: true,
@@ -784,7 +784,7 @@ describe("a site whose theme says it checks uploads", () => {
 
     const mountUploader = () => {
       const el = document.createElement("calmlens-uploader");
-      el.setAttribute("project", PROJECT);
+      el.setAttribute("project-id", PROJECT);
       el.setAttribute("uploader-id", UPLOADER);
       el.setAttribute("base-url", BASE_URL);
       document.body.append(el);
@@ -867,7 +867,7 @@ describe("a human check that can't finish", () => {
         { status: 403 },
       )) as typeof fetch;
     const controller = createUploadController({
-      project: "proj_failingCheck",
+      projectId: "proj_failingCheck",
       uploaderId: PRESET_ID,
       // Its own API: the page shares one check per API and uploader.
       baseUrl: "https://failing-check.api.test/v1",

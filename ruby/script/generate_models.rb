@@ -31,7 +31,7 @@ module CalmLens
       'events.list' => 'EventPage',
       'authors.list' => 'AuthorPage', 'authors.retrieve' => 'Author', 'authors.listSignals' => 'AuthorSignalList',
       'authors.export' => 'AuthorExport', 'authors.deleteAvatar' => 'Author', 'authors.updateProfile' => 'Author',
-      'projects.importDiscussions' => 'DiscussionImportResult',
+      'discussions.import' => 'DiscussionImportResult',
       'domains.list' => 'CustomDomainPage', 'domains.retrieve' => 'CustomDomain',
       'threads.list' => 'DiscussionThreadPage', 'threads.retrieve' => 'DiscussionThread',
       'posts.list' => 'DiscussionPostPage', 'posts.retrieve' => 'DiscussionPost',
@@ -39,7 +39,7 @@ module CalmLens
       'hashLists.listEntries' => 'HashListEntryPage', 'hashLists.addEntry' => 'HashListEntry',
       'policies.list' => 'PolicyPage', 'policies.retrieve' => 'Policy',
       'uploaders.list' => 'UploaderPage', 'uploaders.ensure' => 'UploadersEnsured',
-      'projectSettings.retrieve' => 'ProjectSettingsResource', 'metadataFields.list' => 'MetadataFieldsResource'
+      'projects.retrieveSettings' => 'ProjectSettingsResource', 'metadataFields.list' => 'MetadataFieldsResource'
     }.freeze
 
     # Class names for fields whose derived name (parent class + field) would mislead:

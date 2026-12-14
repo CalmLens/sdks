@@ -121,12 +121,12 @@ record = client.authors.retrieve('user-42')
 client.authors.update(record.author_id, status: 'suspended', status_until: 1_767_225_600_000, reason: 'Spam',
                                         revision: record.revision)
 client.authors.update('user-42', status: 'active', reason: nil)
-client.authors.list_signals('user-42', limit: 10).map do |signal|
+client.authors.list_signals('user-42', page_size: 10).map do |signal|
   [signal.kind, signal.outcome, signal.asset_id, signal.created_at]
 end
 client.authors.delete('user-42')
 
-site = client.project_settings.update(
+site = client.projects.update_settings(
   settings: {
     origins: ['https://dailybugle.example'],
     human_check: 'off',
@@ -137,19 +137,19 @@ site = client.project_settings.update(
 site.settings.discussions.sign_in.email
 [site.settings.discussions.avatar_uploads, site.settings.discussions.attachments, site.avatar_uploader_id,
  site.attachment_uploader_id]
-client.project_settings.update(settings: { discussions: { close_after_days: nil } }, revision: site.revision)
-updated_site = client.project_settings.update(settings: { human_check: 'always', native_apps: true })
+client.projects.update_settings(settings: { discussions: { close_after_days: nil } }, revision: site.revision)
+updated_site = client.projects.update_settings(settings: { human_check: 'always', native_apps: true })
 [updated_site.settings.human_check, updated_site.settings.native_apps]
-client.project_settings.retrieve.settings.origins
-imported = client.projects.import_discussions(posts: [
-                                                { id: 'c-1', thread: { key: 'article-1', url: 'https://dailybugle.example/1' },
-                                                  author: { id: 'u-7', name: 'Priya', email: nil }, body: 'Great piece.',
-                                                  created_at: 1_765_000_000_000,
-                                                  attachments: [{ url: 'https://dailybugle.example/pic.jpg' }] },
-                                                { id: 'c-2', parent_id: 'c-1', thread: { key: 'article-1' },
-                                                  author: { id: 'u-8', name: 'Sam' }, body: 'Agreed.', created_at: 1_765_000_001_000,
-                                                  status: 'removed' }
-                                              ], classify: false)
+client.projects.retrieve_settings.settings.origins
+imported = client.discussions.import(posts: [
+                                       { id: 'c-1', thread: { key: 'article-1', url: 'https://dailybugle.example/1' },
+                                         author: { id: 'u-7', name: 'Priya', email: nil }, body: 'Great piece.',
+                                         created_at: 1_765_000_000_000,
+                                         attachments: [{ url: 'https://dailybugle.example/pic.jpg' }] },
+                                       { id: 'c-2', parent_id: 'c-1', thread: { key: 'article-1' },
+                                         author: { id: 'u-8', name: 'Sam' }, body: 'Agreed.', created_at: 1_765_000_001_000,
+                                         status: 'removed' }
+                                     ], classify: false)
 imported.failed.map(&:code)
 thread = client.threads.list(status: 'open', key: 'article-1').items.first
 client.threads.update(thread.id, status: 'closed', premoderation: nil, title: 'Council votes', url: nil) if thread
@@ -189,12 +189,12 @@ entry = client.hash_lists.add_entry(hash_list.id, hash: '0' * 64, quality: 90, l
 client.hash_lists.add_entry(hash_list.id, asset_id: 'asset-1')
 entries = client.hash_lists.list_entries(hash_list.id, page_size: 50)
 entries.each_page { |entries_page| entries_page.map { |item| item[:hash] } }
-client.hash_lists.remove_entry(entry.id)
+client.hash_lists.remove_entry(hash_list.id, entry.id)
 client.hash_lists.delete(hash_list.id)
 
-lenses = client.ensure_lenses(lenses: [{ identifier: 'thumb', name: 'Thumb', type: 'image', active: true,
+lenses = client.lenses.ensure(lenses: [{ identifier: 'thumb', name: 'Thumb', type: 'image', active: true,
                                          transform: { width: 128, format: 'webp' } }])
-lens = client.ensure_lens(identifier: 'small', name: 'Small', type: 'image')
+lens = client.lenses.ensure(lenses: [{ identifier: 'small', name: 'Small', type: 'image' }]).first
 lens_width = lenses.first&.dig(:transform, 'width')
 card = client.lenses.create(identifier: 'card', name: 'Card', type: 'image', active: true, description: nil,
                             transform: { width: 600 })
@@ -230,10 +230,10 @@ client.uploaders.update(created_uploader.id, name: 'Documents', revision: create
 client.uploaders.list(page_size: 10, sort: '-createdAt').map(&:key)
 client.uploaders.list.auto_paging_each.map(&:revision)
 client.uploaders.delete(avatars&.id || 'upl_1')
-project_settings = client.project_settings.retrieve
-client.project_settings.replace(revision: project_settings.revision, settings: { block_unmoderated_assets: false, remote_url_rule: nil })
-client.project_settings.replace(settings: { ai_media_search_enabled: true }, search_indexing_budget_units: 120)
-author_settings = client.project_settings.update(
+project_settings = client.projects.retrieve_settings
+client.projects.replace_settings(revision: project_settings.revision, settings: { block_unmoderated_assets: false, remote_url_rule: nil })
+client.projects.replace_settings(settings: { ai_media_search_enabled: true }, search_indexing_budget_units: 120)
+author_settings = client.projects.update_settings(
   settings: { author_rules: { enabled: true, status: 'suspended' }, author_signals: { velocity: { uploads: 50 } } }
 ).settings
 [author_settings.author_signals.velocity.window_minutes, author_settings.author_signals.repetition.copies].sum

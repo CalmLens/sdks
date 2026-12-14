@@ -193,7 +193,7 @@ const MOCK_OPERATIONS = [
   "folders.delete",
   "folders.move",
   "authors.list",
-  "projects.importDiscussions",
+  "discussions.import",
   "domains.list",
   "domains.create",
   "domains.retrieve",
@@ -235,18 +235,17 @@ const MOCK_OPERATIONS = [
   "lenses.create",
   "lenses.retrieve",
   "lenses.update",
+  "lenses.ensure",
   "lenses.delete",
-  "ensureLens",
-  "ensureLenses",
   "uploaders.list",
   "uploaders.retrieve",
   "uploaders.create",
   "uploaders.update",
   "uploaders.ensure",
   "uploaders.delete",
-  "projectSettings.retrieve",
-  "projectSettings.replace",
-  "projectSettings.update",
+  "projects.retrieveSettings",
+  "projects.replaceSettings",
+  "projects.updateSettings",
   "metadataFields.list",
   "metadataFields.retrieve",
   "metadataFields.create",
@@ -259,10 +258,10 @@ export type MockCalmLensOperation = (typeof MOCK_OPERATIONS)[number];
 
 /**
  * One request a mock client sent, as the in-memory API received it. `operation` is the client
- * method that sends it; requests several methods send are recorded under the first: `ensureLens`
- * as `ensureLenses`, `assets.waitForDecision` polls and `events.retrieveAsset` as `assets.retrieve`, and so on. `callsTo`
+ * method that sends it; requests several methods send are recorded under the first: `assets.waitForDecision`
+ * polls and `events.retrieveAsset` as `assets.retrieve`, and so on. `callsTo`
  * matches all of them. A text upload is `text.classify`'s and a file or URL upload
- * `assets.classify`'s, never both. Methods that send nothing, such as `clientTokens.sign` or a cached `ensureLens`, are not
+ * `assets.classify`'s, never both. Methods that send nothing, such as `clientTokens.sign` or a cached `lenses.ensure`, are not
  * recorded.
  */
 export interface MockCalmLensCall {
@@ -1573,7 +1572,7 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
           ? ["lenses.list"]
           : method === "POST"
             ? ["lenses.create"]
-            : ["ensureLenses", "ensureLens"];
+            : ["lenses.ensure"];
       case "folders":
         return method === "GET" ? ["folders.list"] : ["folders.create"];
       case "authors":
@@ -1582,7 +1581,7 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
       case "human-check":
         return [];
       case "discussion-imports":
-        return ["projects.importDiscussions"];
+        return ["discussions.import"];
       case "threads":
         return ["threads.list"];
       case "posts":
@@ -1601,10 +1600,10 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
             : ["uploaders.ensure"];
       case "settings":
         return method === "GET"
-          ? ["projectSettings.retrieve"]
+          ? ["projects.retrieveSettings"]
           : method === "PATCH"
-            ? ["projectSettings.update"]
-            : ["projectSettings.replace"];
+            ? ["projects.updateSettings"]
+            : ["projects.replaceSettings"];
       case "metadata-fields":
         return method === "GET"
           ? ["metadataFields.list"]
@@ -1686,11 +1685,11 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
         : ["uploaders.delete"];
   }
   if (root === "uploaders") {
-    // App clients: `/uploaders/:id/assets[/:assetId[/part]]`.
+    // App clients: `/uploaders/:id/assets[/:assetId[/parts]]`.
     if (segments[3] === undefined) {
       return [query.get("wait") === "false" ? "assets.create" : "assets.classify"];
     }
-    return segments[4] === "part" ? ["assets.uploadPart"] : ["assets.retrieve"];
+    return segments[4] === "parts" ? ["assets.uploadPart"] : ["assets.retrieve"];
   }
   const id = segments[1];
   const action = segments[2];
@@ -1704,6 +1703,7 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
   }
   if (root === "hash-lists" && id !== undefined) {
     if (action === "entries") {
+      if (segments[3] !== undefined && method === "DELETE") return ["hashLists.removeEntry"];
       return method === "GET" ? ["hashLists.listEntries"] : ["hashLists.addEntry"];
     }
     return method === "GET"
@@ -1712,7 +1712,6 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
         ? ["hashLists.update"]
         : ["hashLists.delete"];
   }
-  if (root === "hash-list-entries" && id !== undefined) return ["hashLists.removeEntry"];
   if (root === "threads" && id !== undefined)
     return method === "GET" ? ["threads.retrieve"] : ["threads.update"];
   if (root === "posts" && id !== undefined)
@@ -1739,7 +1738,7 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
       return ["assets.listChildren"];
     case "similar":
       return ["assets.findSimilar"];
-    case "part":
+    case "parts":
       return ["assets.uploadPart"];
     case "move":
       return ["assets.move"];
@@ -1749,7 +1748,7 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
       return ["assets.retry"];
     case "complete":
       return ["assets.completeBundle"];
-    case "decision":
+    case "decisions":
       return ["assets.decide"];
     case "review-requests":
       return ["assets.requestReview"];
@@ -2841,9 +2840,9 @@ export class MockCalmLensApi {
         method === "GET"
       ) {
         // The mock gives no bot or spam signals: an author it knows has none.
-        const limit = this.integer(request.query, "limit", 50);
-        if (limit < 1) throw invalidField("validation/too-small", "limit", limit);
-        if (limit > 100) throw invalidField("validation/too-big", "limit", limit);
+        const pageSize = this.integer(request.query, "pageSize", 50);
+        if (pageSize < 1) throw invalidField("validation/too-small", "pageSize", pageSize);
+        if (pageSize > 100) throw invalidField("validation/too-big", "pageSize", pageSize);
         this.findAuthor(itemId);
         return [200, { items: [] }];
       }
@@ -2940,7 +2939,7 @@ export class MockCalmLensApi {
           return [200, await this.listChildren(id, request.query)];
         case "GET similar":
           return [200, await this.findSimilar(id, request.query)];
-        case "POST part":
+        case "POST parts":
           return [200, await this.uploadPart(id, request)];
         case "POST move":
           return [200, await this.moveAsset(id, this.json(request))];
@@ -2973,7 +2972,7 @@ export class MockCalmLensApi {
           return [200, await this.retryAsset(id)];
         case "POST complete":
           return [200, await this.completeBundle(id)];
-        case "POST decision":
+        case "POST decisions":
           return [200, await this.decideAsset(id, this.json(request))];
         case "POST review-requests":
           return this.requestReview(id, this.json(request));
@@ -3015,6 +3014,21 @@ export class MockCalmLensApi {
           return this.addHashListEntry(id, this.json(request));
       }
     }
+    if (
+      root === "hash-lists" &&
+      id !== undefined &&
+      action === "entries" &&
+      rest.length === 1 &&
+      method === "DELETE"
+    ) {
+      this.findHashList(id);
+      const entry = this.hashListEntries.get(rest[0]!);
+      if (!entry || entry.hashListId !== id) {
+        throw fail(API_ERROR_CODES.HASH_LIST_ENTRY_NOT_FOUND);
+      }
+      this.hashListEntries.delete(rest[0]!);
+      return [200, {}];
+    }
     if (root === "threads" && id !== undefined && !action) {
       if (method === "GET") return [200, this.toThread(this.findThread(id))];
       if (method === "PATCH") return [200, this.updateThread(id, this.json(request))];
@@ -3022,10 +3036,6 @@ export class MockCalmLensApi {
     if (root === "posts" && id !== undefined && !action) {
       if (method === "GET") return [200, this.toPost(this.findPost(id))];
       if (method === "PATCH") return [200, this.updatePost(id, this.json(request))];
-    }
-    if (root === "hash-list-entries" && id !== undefined && method === "DELETE" && !action) {
-      if (!this.hashListEntries.delete(id)) throw fail(API_ERROR_CODES.HASH_LIST_ENTRY_NOT_FOUND);
-      return [200, {}];
     }
     throw fail(API_ERROR_CODES.REQUEST_ROUTE_NOT_FOUND, {
       message: `No route for ${method} /${segments.join("/")}`,
@@ -5266,12 +5276,15 @@ export class MockCalmLensApi {
       if (body.altText !== undefined && body.altText !== null && typeof body.altText !== "string") {
         throw invalidField("validation/invalid-type", "altText", body.altText);
       }
-      const { content, part, sizeInBytes, totalSizeInBytes, ...fields } = body as Record<
-        string,
-        unknown
-      > & {
+      const { content, part, totalSizeInBytes, ...fields } = body as Record<string, unknown> & {
         content?: { plainText?: unknown; type?: unknown };
-        part?: { plainText?: unknown; type?: unknown; partNumber?: unknown; isFinal?: unknown };
+        part?: {
+          plainText?: unknown;
+          type?: unknown;
+          partNumber?: unknown;
+          isFinal?: unknown;
+          sizeInBytes?: unknown;
+        };
         totalSizeInBytes?: unknown;
       };
       const text = content ?? part;
@@ -5298,7 +5311,7 @@ export class MockCalmLensApi {
               partNumber: partNumber ?? 1,
               isFinal: part.isFinal === true,
               totalSizeInBytes: typeof totalSizeInBytes === "number" ? totalSizeInBytes : undefined,
-              sizeInBytes: typeof sizeInBytes === "number" ? sizeInBytes : undefined,
+              sizeInBytes: typeof part.sizeInBytes === "number" ? part.sizeInBytes : undefined,
             }
           : undefined,
       };
@@ -6507,7 +6520,7 @@ export class MockCalmLensApi {
       // Only this client's uploads can be checked or continued.
       if (!session.uploads.has(assetId)) throw fail(API_ERROR_CODES.ASSET_NOT_FOUND);
       const asset = await this.findOwnAsset(assetId);
-      if (request.method === "POST" && action === "part") {
+      if (request.method === "POST" && action === "parts") {
         return toUploaded(await this.uploadPart(assetId, request));
       }
       if (request.method === "GET" && action === undefined) return toUploaded(asset);

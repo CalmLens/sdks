@@ -1002,7 +1002,7 @@ export type UpdateAuthorProfileOptions = PatchAuthorProfileBody & AuthorIdOption
 export type { AuthorSignal };
 export type ListAuthorSignalsOptions = AuthorIdOptions & {
   /** Maximum number of signals to return, newest first, 1 to 100. Defaults to 50. */
-  limit?: number;
+  pageSize?: number;
 };
 /** The bot and spam signals recorded on an author, newest first. */
 export type AuthorSignalList = GetAuthorSignalsResponse;
@@ -1068,6 +1068,7 @@ export type HashListEntryPage = GetHashListEntriesResponse;
 /** Send `hash` (and `quality` when you know it) or `assetId`, an image asset in the project. */
 export type AddHashListEntryOptions = PostHashListEntryBody & HashListIdOptions;
 export interface HashListEntryIdOptions {
+  hashListId: string;
   entryId: string;
 }
 /** A policy's settings: every category's action, allowances and restrictions. */
@@ -1297,8 +1298,6 @@ export type PreparedSubmitAssetOptions =
     })
   | (SubmitAssetCommonOptions & {
       part: CreateMultipartUploadPartOptions;
-      /** @deprecated The first part's size; use `part.sizeInBytes`. */
-      sizeInBytes?: number;
       /**
        * The size of the whole file, when known. CalmLens then rejects an upload that could
        * never finish before storing it, and a part that would overshoot the declared size.

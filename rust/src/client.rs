@@ -21,7 +21,7 @@ use std::{
 pub const DEFAULT_BASE_URL: &str = "https://api.calmlens.com/v1";
 /// The production CDN base URL.
 pub const DEFAULT_CDN_BASE_URL: &str = "https://cdn.calmlens.com/v1";
-/// The most lens definitions [`ServerClient::ensure_lenses`] sends in one request.
+/// The most lens definitions [`LensesClient::ensure`] sends in one request.
 pub const ENSURE_LENSES_MAX_PER_REQUEST: usize = 100;
 /// The longest signed asset URL lifetime the API accepts, in seconds: 24 hours.
 pub const MAX_SIGNED_URL_EXPIRES_IN: u64 = 24 * 60 * 60;
@@ -522,7 +522,7 @@ pub struct RequestOptions {
     /// The `Idempotency-Key` of writes (POST, PUT, PATCH and DELETE requests) that have none of
     /// their own, which also makes them retryable: every write honours the key, and CalmLens runs
     /// a repeated key once and returns the first response. Uploads use their `idempotency_key`
-    /// option first. When [`ServerClient::ensure_lenses`] sends several requests, request `n`
+    /// option first. When [`LensesClient::ensure`] sends several requests, request `n`
     /// carries `<key>:chunk-<n>`, so the key can be at most 240 characters.
     pub idempotency_key: Option<String>,
     /// Extra request headers. The SDK's `X-Api-Key`, `User-Agent`, `X-CalmLens-Client` and
@@ -714,10 +714,13 @@ impl ServerClient {
     pub fn authors(&self) -> AuthorsClient<'_> {
         AuthorsClient(self)
     }
-    /// Site operations: the websites and apps the project serves, with their origins and
-    /// CalmLens Comments settings.
+    /// Project settings operations.
     pub fn projects(&self) -> ProjectsClient<'_> {
         ProjectsClient(self)
+    }
+    /// Discussion import operations.
+    pub fn discussions(&self) -> DiscussionsClient<'_> {
+        DiscussionsClient(self)
     }
     /// Custom domain operations: hostnames of your own that serve the project's assets.
     pub fn domains(&self) -> DomainsClient<'_> {
@@ -742,10 +745,6 @@ impl ServerClient {
     /// The project's uploaders: the rules for uploads from browsers and apps.
     pub fn uploaders(&self) -> UploadersClient<'_> {
         UploadersClient(self)
-    }
-    /// The project's settings.
-    pub fn project_settings(&self) -> ProjectSettingsClient<'_> {
-        ProjectSettingsClient(self)
     }
     /// The project's metadata fields.
     pub fn metadata_fields(&self) -> MetadataFieldsClient<'_> {
@@ -772,28 +771,6 @@ impl ServerClient {
         ClientTokensClient(self)
     }
 
-    /// Creates a named lens, or changes it to this definition, and returns it. See
-    /// [`ServerClient::ensure_lenses`].
-    pub async fn ensure_lens(&self, lens: LensDefinition) -> Result<Lens> {
-        let mut lenses = self
-            .ensure_lenses(EnsureLenses { lenses: vec![lens] })
-            .await?;
-        lenses
-            .pop()
-            .ok_or_else(|| Error::new(ErrorCode::InvalidResponse, "Unexpected lens response"))
-    }
-    /// Creates each named lens, or changes it to the definition sent, by identifier, and returns
-    /// them in request order. An unchanged lens is returned as it is, so applications can send
-    /// their lenses every time they start. Definitions this client has already ensured are
-    /// answered from its cache without a request, and
-    /// concurrent calls wait for each other, so one definition is sent once. More than
-    /// [`ENSURE_LENSES_MAX_PER_REQUEST`] new definitions are sent in consecutive requests, in order;
-    /// with [`RequestOptions::idempotency_key`], request `n` of those carries `<key>:chunk-<n>`.
-    /// A response that does not return each definition's lens at its position fails with
-    /// `sdk/invalid-response`.
-    pub async fn ensure_lenses(&self, options: EnsureLenses) -> Result<Vec<Lens>> {
-        self.for_call()?.ensure_lenses_in_call(options).await
-    }
     async fn ensure_lenses_in_call(&self, options: EnsureLenses) -> Result<Vec<Lens>> {
         if options.lenses.is_empty() {
             return Err(invalid_argument("At least one lens is required"));
@@ -848,7 +825,7 @@ impl ServerClient {
         }
         for (index, chunk) in missing.chunks(ENSURE_LENSES_MAX_PER_REQUEST).enumerate() {
             let mut request = self.prepare_for(
-                "ensureLenses",
+                "lenses.ensure",
                 Method::PUT,
                 &self.project_path("lenses")?,
                 &[],
@@ -924,7 +901,7 @@ impl ServerClient {
         }
         Ok(self.inner.transport.now().checked_add(deadline))
     }
-    /// This handle for one call that sends several requests (a multipart upload, `ensure_lenses`'
+    /// This handle for one call that sends several requests (a multipart upload, [`LensesClient::ensure`]'s
     /// batches, `wait_for_decision`'s checks): its deadline starts now, once, and a call made
     /// within another keeps the earlier one.
     fn for_call(&self) -> Result<Self> {
@@ -1379,7 +1356,7 @@ impl ServerClient {
     }
 
     async fn upload_part(&self, options: UploadPart) -> Result<Asset> {
-        let path = format!("/assets/{}/part", id(&options.asset_id)?);
+        let path = format!("/assets/{}/parts", id(&options.asset_id)?);
         let part_number = options.part.part_number.unwrap_or(0);
         let is_final = options.part.is_final.unwrap_or(false);
         let deadline = upload_deadline(&options.part.payload);
@@ -1399,7 +1376,7 @@ impl ServerClient {
         .await
     }
 
-    /// Sends part `number` of a multipart upload to `path` (`/assets/{id}/part`).
+    /// Sends part `number` of a multipart upload to `path` (`/assets/{id}/parts`).
     async fn send_part(
         &self,
         path: &str,
@@ -1519,7 +1496,7 @@ impl ServerClient {
         F: Fn(u32) -> P,
         P: std::future::Future<Output = Result<Bytes>>,
     {
-        let path = format!("/assets/{}/part", id(&asset.id)?);
+        let path = format!("/assets/{}/parts", id(&asset.id)?);
         // Part 1 is stored by now: carry on after the last part the API has.
         let mut number = match asset.upload.parts_received {
             Some(received) if (2..count).contains(&received) => received + 1,
@@ -2221,7 +2198,7 @@ impl AssetsClient<'_> {
     /// only be blocked or purged. Purging needs `confirm_purge` and the `assets:delete`
     /// permission, and permanently deletes the stored content.
     pub async fn decide(&self, options: DecideAsset) -> Result<Asset> {
-        let path = format!("/assets/{}/decision", id(&options.asset_id)?);
+        let path = format!("/assets/{}/decisions", id(&options.asset_id)?);
         let request = self
             .0
             .prepare_for("assets.decide", Method::POST, &path, &[])?
@@ -2575,7 +2552,7 @@ impl AuthorsClient<'_> {
     pub async fn list_signals(&self, options: ListAuthorSignals) -> Result<AuthorSignalList> {
         let path = format!("{}/signals", self.path(&options.author_id)?);
         let mut query = Query::default();
-        query.opt("limit", options.limit);
+        query.opt("pageSize", options.page_size);
         self.0
             .call(
                 self.0
@@ -2645,21 +2622,65 @@ impl AuthorsClient<'_> {
     }
 }
 
-/// Project platform operations. Get them from [`ServerClient::projects`].
+/// Project settings operations. Get them from [`ServerClient::projects`].
 #[derive(Debug, Clone, Copy)]
 pub struct ProjectsClient<'a>(&'a ServerClient);
 impl ProjectsClient<'_> {
+    /// The project's settings, with every default filled in, and the revision to send back with
+    /// a change.
+    pub async fn retrieve_settings(&self) -> Result<ProjectSettingsResource> {
+        let path = self.0.project_path("settings")?;
+        self.0
+            .call(
+                self.0
+                    .prepare_for("projects.retrieveSettings", Method::GET, &path, &[])?,
+            )
+            .await
+    }
+    /// Replaces the project's settings: settings left out return to their defaults. Unchanged
+    /// settings keep their revision. Send the `revision` you read to refuse a change made since.
+    pub async fn replace_settings(
+        &self,
+        options: ReplaceProjectSettings,
+    ) -> Result<ProjectSettingsResource> {
+        let path = self.0.project_path("settings")?;
+        let request = self
+            .0
+            .prepare_for("projects.replaceSettings", Method::PUT, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
+    }
+    /// Changes some of the project's settings, as a JSON Merge Patch (`PATCH`): settings you
+    /// leave [`Patch::Missing`] keep their values, [`Patch::Null`] returns one to its default,
+    /// objects such as `human_review` merge member by member and lists are replaced whole. The
+    /// patched settings are checked whole, and the response is the same as
+    /// [`retrieve_settings`](Self::retrieve_settings)'s. Send the `revision` you read to refuse a
+    /// change made since.
+    pub async fn update_settings(
+        &self,
+        options: UpdateProjectSettings,
+    ) -> Result<ProjectSettingsResource> {
+        let path = self.0.project_path("settings")?;
+        let request = self
+            .0
+            .prepare_for("projects.updateSettings", Method::PATCH, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
+    }
+}
+
+/// Discussion import operations. Get them from [`ServerClient::discussions`].
+#[derive(Debug, Clone, Copy)]
+pub struct DiscussionsClient<'a>(&'a ServerClient);
+impl DiscussionsClient<'_> {
     /// Imports up to 1,000 posts from another system, with their threads, replies
     /// and authors, parents before their replies. Posts imported before are skipped, so a
     /// failed import can be sent again, or corrected with `update`.
-    pub async fn import_discussions(
-        &self,
-        options: ImportDiscussions,
-    ) -> Result<DiscussionImportResult> {
+    pub async fn import(&self, options: ImportDiscussions) -> Result<DiscussionImportResult> {
         let path = self.0.project_path("discussion-imports")?;
         let request = self
             .0
-            .prepare_for("projects.importDiscussions", Method::POST, &path, &[])?
+            .prepare_for("discussions.import", Method::POST, &path, &[])?
             .json(&options)?;
         self.0.call(request).await
     }
@@ -3041,7 +3062,11 @@ impl HashListsClient<'_> {
     }
     /// Removes a hash from its hash list.
     pub async fn remove_entry(&self, options: HashListEntryId) -> Result<()> {
-        let path = format!("/hash-list-entries/{}", id(&options.entry_id)?);
+        let path = format!(
+            "/hash-lists/{}/entries/{}",
+            id(&options.hash_list_id)?,
+            id(&options.entry_id)?
+        );
         self.0
             .call_empty(
                 self.0
@@ -3294,46 +3319,6 @@ impl UploadersClient<'_> {
     }
 }
 
-/// The project's settings. Get it from [`ServerClient::project_settings`].
-#[derive(Debug, Clone, Copy)]
-pub struct ProjectSettingsClient<'a>(&'a ServerClient);
-impl ProjectSettingsClient<'_> {
-    /// The project's settings, with every default filled in, and the revision to send back with
-    /// a change.
-    pub async fn retrieve(&self) -> Result<ProjectSettingsResource> {
-        let path = self.0.project_path("settings")?;
-        self.0
-            .call(
-                self.0
-                    .prepare_for("projectSettings.retrieve", Method::GET, &path, &[])?,
-            )
-            .await
-    }
-    /// Replaces the project's settings: settings left out return to their defaults. Unchanged
-    /// settings keep their revision. Send the `revision` you read to refuse a change made since.
-    pub async fn replace(&self, options: ReplaceProjectSettings) -> Result<ProjectSettingsResource> {
-        let path = self.0.project_path("settings")?;
-        let request = self
-            .0
-            .prepare_for("projectSettings.replace", Method::PUT, &path, &[])?
-            .json(&options)?;
-        self.0.call(request).await
-    }
-    /// Changes some of the project's settings, as a JSON Merge Patch (`PATCH`): settings you
-    /// leave [`Patch::Missing`] keep their values, [`Patch::Null`] returns one to its default,
-    /// objects such as `human_review` merge member by member and lists are replaced whole. The
-    /// patched settings are checked whole, and the response is the same as
-    /// [`retrieve`](Self::retrieve)'s. Send the `revision` you read to refuse a change made since.
-    pub async fn update(&self, options: UpdateProjectSettings) -> Result<ProjectSettingsResource> {
-        let path = self.0.project_path("settings")?;
-        let request = self
-            .0
-            .prepare_for("projectSettings.update", Method::PATCH, &path, &[])?
-            .json(&options)?;
-        self.0.call(request).await
-    }
-}
-
 /// The project's metadata fields, which share the project settings' `revision`. Get it from
 /// [`ServerClient::metadata_fields`].
 #[derive(Debug, Clone, Copy)]
@@ -3412,16 +3397,16 @@ impl MetadataFieldsClient<'_> {
 
 /// The project's lenses: named image transforms the CDN applies at `/@<identifier>`. Get it from
 /// [`ServerClient::lenses`]. The CDN serves files made with each lens's current definition;
-/// [`ServerClient::ensure_lenses`] creates or changes lenses by identifier, for applications that
-/// declare theirs in code.
+/// [`LensesClient::ensure`] creates or changes lenses by identifier, for applications that declare
+/// theirs in code.
 #[derive(Debug, Clone, Copy)]
 pub struct LensesClient<'a>(&'a ServerClient);
 impl LensesClient<'_> {
     fn path(lens_id: &str) -> Result<String> {
         Ok(format!("/lenses/{}", id(lens_id)?))
     }
-    /// Drops the lenses `ensure_lens` cached that `changed` matches: a lens changed here no
-    /// longer has the definition cached for it.
+    /// Drops the lenses [`ensure`](Self::ensure) cached that `changed` matches: a lens changed
+    /// here no longer has the definition cached for it.
     fn forget(&self, changed: impl Fn(&Lens) -> bool) {
         let mut cache = self
             .0
@@ -3430,6 +3415,17 @@ impl LensesClient<'_> {
             .lock()
             .unwrap_or_else(|e| e.into_inner());
         cache.retain(|_, cached| !changed(cached));
+    }
+    /// Creates each named lens, or changes it to the definition sent, by identifier, and returns
+    /// them in request order. An unchanged lens is returned as it is, so applications can send
+    /// their lenses every time they start. Definitions this client has already ensured are
+    /// answered from its cache without a request, and concurrent calls wait for each other, so one
+    /// definition is sent once. More than [`ENSURE_LENSES_MAX_PER_REQUEST`] new definitions are
+    /// sent in consecutive requests, in order; with [`RequestOptions::idempotency_key`], request
+    /// `n` of those carries `<key>:chunk-<n>`. A response that does not return each definition's
+    /// lens at its position fails with `sdk/invalid-response`.
+    pub async fn ensure(&self, options: EnsureLenses) -> Result<Vec<Lens>> {
+        self.0.for_call()?.ensure_lenses_in_call(options).await
     }
     /// One page of the project's lenses, newest first unless `sort` says otherwise. The
     /// built-in lenses are always available and aren't listed.

@@ -201,15 +201,19 @@ describe("responses", () => {
     });
   });
 
-  test("ensureLenses fails when the API returns fewer lenses than requested", async () => {
+  test("lenses.ensure fails when the API returns fewer lenses than requested", async () => {
     const { fetchImpl } = recordingFetch(() => Response.json({ lenses: [] }));
     const client = new CalmLensServerClient({ apiKey, projectId, fetch: fetchImpl });
     await expect(
-      client.ensureLens({
-        identifier: "thumb",
-        name: "Thumb",
-        type: "image",
-        active: true,
+      client.lenses.ensure({
+        lenses: [
+          {
+            identifier: "thumb",
+            name: "Thumb",
+            type: "image",
+            active: true,
+          },
+        ],
       }),
     ).rejects.toMatchObject({ code: "sdk/invalid-response" });
   });

@@ -819,18 +819,18 @@ func (p HumanReviewSettingsPatch) MarshalJSON() ([]byte, error) {
 	return json.Marshal(body)
 }
 
-// ProjectSettingsService reads, changes and replaces the project's settings.
-type ProjectSettingsService struct{ c *ServerClient }
+// ProjectsService reads, changes and replaces the project's settings.
+type ProjectsService struct{ c *ServerClient }
 
-// RetrieveProjectSettingsOptions holds the per-call Params of ProjectSettingsService.Retrieve.
+// RetrieveProjectSettingsOptions holds the per-call Params of ProjectsService.RetrieveSettings.
 type RetrieveProjectSettingsOptions struct {
 	Params `json:"-"`
 }
 
-// Retrieve returns the project's settings, with every default filled in, and the revision to send back
-// with a change.
-func (s *ProjectSettingsService) Retrieve(ctx context.Context, options RetrieveProjectSettingsOptions) (*ProjectSettingsResource, error) {
-	ctx, paramsErr := withCall(ctx, "projectSettings.retrieve", options.Params)
+// RetrieveSettings returns the project's settings, with every default filled in, and the revision
+// to send back with a change.
+func (s *ProjectsService) RetrieveSettings(ctx context.Context, options RetrieveProjectSettingsOptions) (*ProjectSettingsResource, error) {
+	ctx, paramsErr := withCall(ctx, "projects.retrieveSettings", options.Params)
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
@@ -841,10 +841,10 @@ func (s *ProjectSettingsService) Retrieve(ctx context.Context, options RetrieveP
 	return &result, nil
 }
 
-// Replace replaces the project's settings: settings left out return to their defaults. Unchanged
-// settings keep their revision.
-func (s *ProjectSettingsService) Replace(ctx context.Context, options ReplaceProjectSettingsOptions) (*ProjectSettingsResource, error) {
-	ctx, paramsErr := withCall(ctx, "projectSettings.replace", options.Params)
+// ReplaceSettings replaces the project's settings: settings left out return to their defaults.
+// Unchanged settings keep their revision.
+func (s *ProjectsService) ReplaceSettings(ctx context.Context, options ReplaceProjectSettingsOptions) (*ProjectSettingsResource, error) {
+	ctx, paramsErr := withCall(ctx, "projects.replaceSettings", options.Params)
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
@@ -855,10 +855,10 @@ func (s *ProjectSettingsService) Replace(ctx context.Context, options ReplacePro
 	return &result, nil
 }
 
-// Update changes some of the project's settings, leaving the rest as they are. The patched
+// UpdateSettings changes some of the project's settings, leaving the rest as they are. The patched
 // settings are checked whole. Unchanged settings keep their revision.
-func (s *ProjectSettingsService) Update(ctx context.Context, options UpdateProjectSettingsOptions) (*ProjectSettingsResource, error) {
-	ctx, paramsErr := withCall(ctx, "projectSettings.update", options.Params)
+func (s *ProjectsService) UpdateSettings(ctx context.Context, options UpdateProjectSettingsOptions) (*ProjectSettingsResource, error) {
+	ctx, paramsErr := withCall(ctx, "projects.updateSettings", options.Params)
 	if paramsErr != nil {
 		return nil, paramsErr
 	}

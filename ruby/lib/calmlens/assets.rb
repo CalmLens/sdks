@@ -236,7 +236,7 @@ module CalmLens
     # @return [Asset]
     def decide(asset_id, **options)
       call(with_ids(options, asset_id: asset_id), __method__) do |api, request|
-        build(Asset, request('POST', "#{asset_path(api)}/decision", body: without(api, 'assetId'), request_options: request))
+        build(Asset, request('POST', "#{asset_path(api)}/decisions", body: without(api, 'assetId'), request_options: request))
       end
     end
 
@@ -713,9 +713,9 @@ module CalmLens
       query = { 'partNumber' => number, 'isFinal' => final, 'sizeInBytes' => body.size }
       query['wait'] = wait unless wait.nil?
       headers = { 'Content-Type' => 'application/octet-stream', 'X-CalmLens-Upload' => 'part' }
-      expect_asset(request('POST', "/assets/#{Internal.segment(asset_id)}/part", query: query, raw: body, idempotent: true,
-                                                                                 request_options: request_options, upload: true,
-                                                                                 headers: headers))
+      expect_asset(request('POST', "/assets/#{Internal.segment(asset_id)}/parts", query: query, raw: body, idempotent: true,
+                                                                                  request_options: request_options, upload: true,
+                                                                                  headers: headers))
     end
 
     # The transport values of a first multipart part: its number (1 unless one is given, for the

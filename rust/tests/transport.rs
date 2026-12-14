@@ -449,11 +449,14 @@ async fn concurrent_ensure_lenses_send_a_definition_once() {
         .base_url(&url)
         .build()
         .unwrap();
-    let ensure = || {
-        client.ensure_lenses(EnsureLenses::new(vec![LensDefinition::new(
-            "thumb", "thumb", "image",
-        )
-        .active(true)]))
+    let ensure = || async {
+        client
+            .lenses()
+            .ensure(EnsureLenses::new(vec![LensDefinition::new(
+                "thumb", "thumb", "image",
+            )
+            .active(true)]))
+            .await
     };
     let (first, second) = tokio::join!(ensure(), ensure());
     assert_eq!(first.unwrap()[0].id, "lens-thumb");

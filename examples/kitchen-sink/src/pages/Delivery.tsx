@@ -184,7 +184,7 @@ function Lenses() {
       note={
         <>
           A lens is a named transform the CDN serves at <code>/rendered/@identifier</code>. The
-          server keeps the app's lenses in code with <code>ensureLenses</code> on start (it skips
+          server keeps the app's lenses in code with <code>lenses.ensure</code> on start (it skips
           ones that haven't changed), and <code>lenses.list</code> lists the project's own.
         </>
       }

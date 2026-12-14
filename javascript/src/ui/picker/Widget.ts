@@ -22,7 +22,7 @@ import {
 
 export interface MediaPickerOptions {
   /** The project's ID, `proj_…`, whose assets are listed. */
-  project: string;
+  projectId: string;
   /** A first page already authorized for this reader, project, folder and filter. */
   initialPage?: PickerPage;
   /** A client token (`clct_…`) with `read` capability from your server (`clientTokens.sign`). */
@@ -60,7 +60,7 @@ export interface MediaPickerOptions {
 
 /** Every option the picker reads; the bindings pass anything else to the element. */
 export const MEDIA_PICKER_OPTION_NAMES = [
-  "project",
+  "projectId",
   "initialPage",
   "token",
   "getToken",
@@ -193,7 +193,7 @@ class Picker implements MediaPicker {
 
   #apiKeyOf(options: MediaPickerOptions) {
     return JSON.stringify([
-      options.project,
+      options.projectId,
       options.token,
       options.tokenUrl,
       options.baseUrl,
@@ -202,9 +202,9 @@ class Picker implements MediaPicker {
   }
 
   #createApi() {
-    const { project, token, tokenUrl, baseUrl, fetch } = this.#options;
+    const { projectId, token, tokenUrl, baseUrl, fetch } = this.#options;
     return new PickerApi({
-      projectId: project,
+      projectId,
       token,
       tokenUrl,
       baseUrl,

@@ -8,10 +8,10 @@ import type { CommentsWidgetOptions } from "./Widget";
 
 type UploadOptions = Pick<
   CommentsWidgetOptions,
-  "project" | "baseUrl" | "cdnBaseUrl" | "createUploadClient"
+  "projectId" | "baseUrl" | "cdnBaseUrl" | "createUploadClient"
 >;
-const uploadOptions = ({ project, baseUrl, cdnBaseUrl, createUploadClient }: UploadOptions) => ({
-  project,
+const uploadOptions = ({ projectId, baseUrl, cdnBaseUrl, createUploadClient }: UploadOptions) => ({
+  projectId,
   baseUrl,
   cdnBaseUrl,
   createClient: createUploadClient,

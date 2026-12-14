@@ -99,7 +99,7 @@ describe("CalmLensAppClient", () => {
 
     expect(sent.map(({ method, path, upload }) => `${method} ${path} ${upload}`)).toEqual([
       `POST /v1/uploaders/${PRESET_ID}/assets part`,
-      `POST /v1/uploaders/${PRESET_ID}/assets/${started.id}/part part`,
+      `POST /v1/uploaders/${PRESET_ID}/assets/${started.id}/parts part`,
       `GET /v1/uploaders/${PRESET_ID}/assets/${started.id} null`,
     ]);
     expect(new Set(sent.map(({ authorization }) => authorization))).toEqual(

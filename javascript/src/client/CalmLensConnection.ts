@@ -729,9 +729,6 @@ export class CalmLensConnection {
         ? {
             ...fields,
             part: text,
-            ...(multipartOptions.sizeInBytes === undefined
-              ? {}
-              : { sizeInBytes: multipartOptions.sizeInBytes }),
             ...(multipartOptions.totalSizeInBytes === undefined
               ? {}
               : { totalSizeInBytes: multipartOptions.totalSizeInBytes }),
@@ -758,7 +755,6 @@ export class CalmLensConnection {
       const part = payload as CreateMultipartUploadPartOptions;
       query.set("partNumber", String(part.partNumber ?? 1));
       query.set("isFinal", String(part.isFinal ?? false));
-      setOptionalQueryValue(query, "sizeInBytes", part.sizeInBytes ?? multipartOptions.sizeInBytes);
       setOptionalQueryValue(query, "totalSizeInBytes", multipartOptions.totalSizeInBytes);
     }
     const form = await toUploadForm(fields, payload);

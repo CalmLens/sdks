@@ -6972,17 +6972,17 @@
       }
     },
     {
-      "id": "ensureLenses",
+      "id": "lenses.ensure",
       "method": "PUT",
       "names": {
-        "javascript": "ensureLenses",
-        "python": "ensure_lenses",
-        "go": "EnsureLenses",
-        "rust": "ensure_lenses",
-        "java": "ensureLenses",
-        "ruby": "ensure_lenses",
-        "php": "ensureLenses",
-        "swift": "ensureLenses"
+        "javascript": "lenses.ensure",
+        "python": "lenses.ensure",
+        "go": "Lenses.Ensure",
+        "rust": "lenses().ensure",
+        "java": "lenses().ensure",
+        "ruby": "lenses.ensure",
+        "php": "lenses->ensure",
+        "swift": "lenses.ensure"
       },
       "options": {
         "properties": {
@@ -17822,7 +17822,7 @@
               "type": "string"
             }
           },
-          "limit": {
+          "pageSize": {
             "location": "query",
             "schema": {
               "type": "integer"
@@ -18479,17 +18479,17 @@
       }
     },
     {
-      "id": "projects.importDiscussions",
+      "id": "discussions.import",
       "method": "POST",
       "names": {
-        "javascript": "projects.importDiscussions",
-        "python": "projects.import_discussions",
-        "go": "Projects.ImportDiscussions",
-        "rust": "projects().import_discussions",
-        "java": "projects().importDiscussions",
-        "ruby": "projects.import_discussions",
-        "php": "projects->importDiscussions",
-        "swift": "projects.importDiscussions"
+        "javascript": "discussions.import",
+        "python": "discussions.import_posts",
+        "go": "Discussions.Import",
+        "rust": "discussions().import",
+        "java": "discussions().importPosts",
+        "ruby": "discussions.import",
+        "php": "discussions->import",
+        "swift": "discussions.import"
       },
       "options": {
         "properties": {
@@ -19256,6 +19256,12 @@
       },
       "options": {
         "properties": {
+          "hashListId": {
+            "location": "params",
+            "schema": {
+              "type": "string"
+            }
+          },
           "entryId": {
             "location": "params",
             "schema": {
@@ -19264,6 +19270,7 @@
           }
         },
         "required": [
+          "hashListId",
           "entryId"
         ],
         "clientOptions": []
@@ -20403,17 +20410,17 @@
       "result": null
     },
     {
-      "id": "projectSettings.retrieve",
+      "id": "projects.retrieveSettings",
       "method": "GET",
       "names": {
-        "javascript": "projectSettings.retrieve",
-        "python": "project_settings.retrieve",
-        "go": "ProjectSettings.Retrieve",
-        "rust": "project_settings().retrieve",
-        "java": "projectSettings().retrieve",
-        "ruby": "project_settings.retrieve",
-        "php": "projectSettings->retrieve",
-        "swift": "projectSettings.retrieve"
+        "javascript": "projects.retrieveSettings",
+        "python": "projects.retrieve_settings",
+        "go": "Projects.RetrieveSettings",
+        "rust": "projects().retrieve_settings",
+        "java": "projects().retrieveSettings",
+        "ruby": "projects.retrieve_settings",
+        "php": "projects->retrieveSettings",
+        "swift": "projects.retrieveSettings"
       },
       "options": {
         "properties": {},
@@ -20425,17 +20432,17 @@
       }
     },
     {
-      "id": "projectSettings.replace",
+      "id": "projects.replaceSettings",
       "method": "PUT",
       "names": {
-        "javascript": "projectSettings.replace",
-        "python": "project_settings.replace",
-        "go": "ProjectSettings.Replace",
-        "rust": "project_settings().replace",
-        "java": "projectSettings().replace",
-        "ruby": "project_settings.replace",
-        "php": "projectSettings->replace",
-        "swift": "projectSettings.replace"
+        "javascript": "projects.replaceSettings",
+        "python": "projects.replace_settings",
+        "go": "Projects.ReplaceSettings",
+        "rust": "projects().replace_settings",
+        "java": "projects().replaceSettings",
+        "ruby": "projects.replace_settings",
+        "php": "projects->replaceSettings",
+        "swift": "projects.replaceSettings"
       },
       "options": {
         "properties": {
@@ -20578,17 +20585,17 @@
       }
     },
     {
-      "id": "projectSettings.update",
+      "id": "projects.updateSettings",
       "method": "PATCH",
       "names": {
-        "javascript": "projectSettings.update",
-        "python": "project_settings.update",
-        "go": "ProjectSettings.Update",
-        "rust": "project_settings().update",
-        "java": "projectSettings().update",
-        "ruby": "project_settings.update",
-        "php": "projectSettings->update",
-        "swift": "projectSettings.update"
+        "javascript": "projects.updateSettings",
+        "python": "projects.update_settings",
+        "go": "Projects.UpdateSettings",
+        "rust": "projects().update_settings",
+        "java": "projects().updateSettings",
+        "ruby": "projects.update_settings",
+        "php": "projects->updateSettings",
+        "swift": "projects.updateSettings"
       },
       "options": {
         "properties": {
@@ -25745,7 +25752,8 @@
             "sanity",
             "contentful",
             "ghost",
-            "sendbird"
+            "sendbird",
+            "cloudinary"
           ]
         },
         "url": {

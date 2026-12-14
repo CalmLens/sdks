@@ -41,7 +41,7 @@ export type { ClientTokenSource, CommentsThread, CommentsWidget, CommentsWidgetO
 
 /** Every option the comments widget reads; the bindings pass anything else to the element. */
 export const COMMENTS_OPTION_NAMES = [
-  "project",
+  "projectId",
   "thread",
   "namespace",
   "url",

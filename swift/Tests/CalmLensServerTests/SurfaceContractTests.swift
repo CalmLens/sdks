@@ -35,7 +35,7 @@ import Testing
     }
     if operation["result"] == nil || operation["result"] == .null {
       #expect(signature.result == nil, "\(id): result")
-    } else if id != "ensureLenses" {
+    } else if id != "lenses.ensure" {
       #expect(signature.result != nil, "\(id): result")
     }
   }

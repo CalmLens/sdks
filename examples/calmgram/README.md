@@ -213,7 +213,7 @@ like any other text that isn't `allowed` or `limited`.
   [Age-restricted assets](https://calmlens.com/docs/guides/delivering-assets#age-restricted-assets)).
 - **`not-evaluated` is not zero.** Only `evaluated` and `partial` category results have scores.
 - **Lenses** are named image presets. Calmgram defines `calmgram-feed` (1080px WebP)
-  and `calmgram-thumb` (400px square) once with `ensureLenses`, so it needs no image-resizing code.
+  and `calmgram-thumb` (400px square) once with `lenses.ensure`, so it needs no image-resizing code.
 - **Deleting a post deletes the image from CalmLens** with `assets.delete`, because CalmLens holds
   the only copy.
 - **Decisions are tied back to the record they belong to.** A webhook or poll only updates a post or

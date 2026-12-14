@@ -2230,7 +2230,7 @@ class _LensDefinitionRequired(TypedDict):
 
 
 class LensDefinition(_LensDefinitionRequired, total=False):
-    """A lens definition for ``ensure_lens``, ``ensure_lenses`` and ``lenses.create``."""
+    """A lens definition for ``lenses.ensure`` and ``lenses.create``."""
     description: Optional[str]
     #: Whether the CDN serves the lens. Defaults to true.
     active: bool
@@ -2607,7 +2607,7 @@ class HumanReviewSettingsPatch(TypedDict, total=False):
 
 
 class PublicProjectSettingsPatch(TypedDict, total=False):
-    """A JSON Merge Patch (RFC 7396) of the project's settings, as ``project_settings.update`` takes
+    """A JSON Merge Patch (RFC 7396) of the project's settings, as ``projects.update_settings`` takes
     it: settings left out are unchanged, ``None`` returns one to its default, objects merge member
     by member and a list replaces the whole list. The patched settings are checked whole."""
     retain_content: Optional[bool]

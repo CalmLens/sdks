@@ -221,7 +221,7 @@ class ConfigurationTest {
         .setRetainContent(false).setBlockUnmoderatedAssets(false).setStoreSensitiveMetadata(true).setStreamingEnabled(true)
         .setAiMediaSearchEnabled(true).setRemoteUrlRule(RemoteUrlRuleParams.builder().setMode(RemoteUrlMode.ALLOW).setDomains(List.of("example.com")).build())
         .setHumanReview(HumanReviewSettingsParams.builder().setAllowedSamplePercent(1.5).setReviewMissingEvidence(true).build()).build();
-    ProjectSettingsResource saved = mock.client().projectSettings().replace(ProjectSettingsReplaceParams.builder().setSettings(input).setRevision(1)
+    ProjectSettingsResource saved = mock.client().projects().replaceSettings(ProjectSettingsReplaceParams.builder().setSettings(input).setRevision(1)
         .setSearchIndexingBudgetUnits(120.0).build());
     assertEquals(120, lastBody(mock).get("searchIndexingBudgetUnits").getAsInt());
     assertEquals(2, saved.getRevision());
@@ -237,9 +237,9 @@ class ConfigurationTest {
     var review = saved.getSettings().getHumanReview();
     assertEquals(List.of(1.5, 0.0, 0.0, true),
         List.of(review.getAllowedSamplePercent(), review.getRestrictedSamplePercent(), review.getUncertaintyMarginPercent(), review.getReviewMissingEvidence()));
-    assertEquals(2, mock.client().projectSettings().replace(ProjectSettingsReplaceParams.builder().setSettings(input).build()).getRevision());
+    assertEquals(2, mock.client().projects().replaceSettings(ProjectSettingsReplaceParams.builder().setSettings(input).build()).getRevision());
 
-    ProjectSettingsResource reset = mock.client().projectSettings().replace(ProjectSettingsReplaceParams.builder()
+    ProjectSettingsResource reset = mock.client().projects().replaceSettings(ProjectSettingsReplaceParams.builder()
         .setSettings(ProjectSettingsParams.builder().clearRemoteUrlRule().build()).build());
     assertTrue(lastBody(mock).getAsJsonObject("settings").get("remoteUrlRule").isJsonNull());
     assertEquals(3, reset.getRevision());
@@ -251,13 +251,13 @@ class ConfigurationTest {
         List.of(cleared.getAllowedSamplePercent(), cleared.getRestrictedSamplePercent(), cleared.getUncertaintyMarginPercent(), cleared.getReviewMissingEvidence()));
   }
 
-  /** {@code projectSettings().update} sends a JSON merge patch: only the settings it names change, and a cleared one is sent as null. */
+  /** {@code projects().updateSettings} sends a JSON merge patch: only the settings it names change, and a cleared one is sent as null. */
   @Test void patchingSettingsChangesOnlyWhatItNames() {
     MockCalmLensServerClient mock = mock();
-    mock.client().projectSettings().replace(ProjectSettingsReplaceParams.builder().setSettings(ProjectSettingsParams.builder()
+    mock.client().projects().replaceSettings(ProjectSettingsReplaceParams.builder().setSettings(ProjectSettingsParams.builder()
         .setStreamingEnabled(true).setRemoteUrlRule(RemoteUrlRuleParams.builder().setMode(RemoteUrlMode.ALLOW).setDomains(List.of("example.com")).build())
         .setHumanReview(HumanReviewSettingsParams.builder().setAllowedSamplePercent(1.5).setReviewMissingEvidence(true).build()).build()).build());
-    ProjectSettingsResource patched = mock.client().projectSettings().update(ProjectSettingsUpdateParams.builder().setRevision(2)
+    ProjectSettingsResource patched = mock.client().projects().updateSettings(ProjectSettingsUpdateParams.builder().setRevision(2)
         .setSettings(ProjectSettingsValuesPatchParams.builder().setStoreSensitiveMetadata(true).clearRemoteUrlRule()
             .setHumanReview(HumanReviewSettingsPatchParams.builder().setRestrictedSamplePercent(4.0).build())
             .setHumanCheck(ProjectHumanCheck.ALWAYS).setNativeApps(true)
@@ -283,14 +283,14 @@ class ConfigurationTest {
     var review = patched.getSettings().getHumanReview();
     assertEquals(List.of(1.5, 4.0, true), List.of(review.getAllowedSamplePercent(), review.getRestrictedSamplePercent(), review.getReviewMissingEvidence()));
     // A stale revision is refused like a replace.
-    assertEquals(ErrorCodes.PROJECT_SETTINGS_REVISION_CONFLICT, assertThrows(CalmLensException.class, () -> mock.client().projectSettings().update(
+    assertEquals(ErrorCodes.PROJECT_SETTINGS_REVISION_CONFLICT, assertThrows(CalmLensException.class, () -> mock.client().projects().updateSettings(
         ProjectSettingsUpdateParams.builder().setRevision(2).setSettings(ProjectSettingsValuesPatchParams.builder().setStreamingEnabled(false).build()).build())).getCode());
   }
 
   /** The author rule and signals read with the API's defaults; an update merges onto them member by member, and null resets them. */
   @Test void patchingAuthorRulesAndSignalsMergesWithTheirDefaults() {
     MockCalmLensServerClient mock = mock();
-    ProjectSettings initial = mock.client().projectSettings().retrieve().getSettings();
+    ProjectSettings initial = mock.client().projects().retrieveSettings().getSettings();
     AuthorRules rules = initial.getAuthorRules();
     assertEquals(List.of(false, 3, 30, AuthorRuleStatus.WATCHED, 7),
         List.of(rules.getEnabled(), rules.getStrikes(), rules.getWindowDays(), rules.getStatus(), rules.getDurationDays()));
@@ -301,7 +301,7 @@ class ConfigurationTest {
     assertEquals(List.of(true, 5, 24, false, AuthorSignalEffect.WATCH, 7),
         List.of(repetition.getEnabled(), repetition.getCopies(), repetition.getWindowHours(), repetition.getAcrossAuthors(), repetition.getEffect(), repetition.getDurationDays()));
 
-    ProjectSettings patched = mock.client().projectSettings().update(ProjectSettingsUpdateParams.builder()
+    ProjectSettings patched = mock.client().projects().updateSettings(ProjectSettingsUpdateParams.builder()
         .setSettings(ProjectSettingsValuesPatchParams.builder()
             .setAuthorRules(AuthorRulesPatchParams.builder().setEnabled(true).setStrikes(2).setStatus(AuthorRuleStatus.SUSPENDED).build())
             .setAuthorSignals(AuthorSignalRulesPatchParams.builder()
@@ -321,16 +321,16 @@ class ConfigurationTest {
     assertEquals(expected, patched.getRawJsonObject());
 
     // A whole rule in a replace replaces it; null in an update returns both settings to their defaults.
-    ProjectSettings replaced = mock.client().projectSettings().replace(ProjectSettingsReplaceParams.builder().setSettings(ProjectSettingsParams.builder()
+    ProjectSettings replaced = mock.client().projects().replaceSettings(ProjectSettingsReplaceParams.builder().setSettings(ProjectSettingsParams.builder()
         .setAuthorRules(AuthorRulesParams.builder().setEnabled(true).setStrikes(9).setWindowDays(60).setStatus(AuthorRuleStatus.SUSPENDED).setDurationDays(14).build())
         .build()).build()).getSettings();
     assertEquals(List.of(true, 9, 60, AuthorRuleStatus.SUSPENDED, 14), List.of(replaced.getAuthorRules().getEnabled(), replaced.getAuthorRules().getStrikes(),
         replaced.getAuthorRules().getWindowDays(), replaced.getAuthorRules().getStatus(), replaced.getAuthorRules().getDurationDays()));
     assertEquals(initial.getRawJsonObject().get("authorSignals"), replaced.getRawJsonObject().get("authorSignals"));
-    mock.client().projectSettings().update(ProjectSettingsUpdateParams.builder()
+    mock.client().projects().updateSettings(ProjectSettingsUpdateParams.builder()
         .setSettings(ProjectSettingsValuesPatchParams.builder().setAuthorSignals(AuthorSignalRulesPatchParams.builder()
             .setRepetition(RepetitionSignalRulePatchParams.builder().setAcrossAuthors(true).build()).build()).build()).build());
-    ProjectSettings cleared = mock.client().projectSettings().update(ProjectSettingsUpdateParams.builder()
+    ProjectSettings cleared = mock.client().projects().updateSettings(ProjectSettingsUpdateParams.builder()
         .setSettings(ProjectSettingsValuesPatchParams.builder().clearAuthorRules().clearAuthorSignals().build()).build()).getSettings();
     assertEquals(JsonParser.parseString("{\"settings\":{\"authorRules\":null,\"authorSignals\":null}}"), lastBody(mock));
     assertEquals(initial.getRawJsonObject(), cleared.getRawJsonObject());
@@ -365,7 +365,7 @@ class ConfigurationTest {
     assertEquals(3, saved.getRevision());
     assertEquals(fieldsJson(List.of(renamed, order)), fieldsJson(saved.getFields()));
     // The field set shares the settings' revision.
-    assertEquals(3, mock.client().projectSettings().retrieve().getRevision());
+    assertEquals(3, mock.client().projects().retrieveSettings().getRevision());
 
     CalmLensException stale = assertThrows(CalmLensException.class,
         () -> mock.client().metadataFields().delete("userId", MetadataFieldsDeleteParams.builder().setRevision(2).build()));
@@ -407,6 +407,6 @@ class ConfigurationTest {
     assertEquals("Numeric rating", updatedField.getDescription().orElseThrow());
     assertSame(MetadataFieldIcon.HASH, updatedField.getIcon());
     assertEquals("#2563eb", updatedField.getColor());
-    assertEquals(3, mock.client().projectSettings().retrieve().getRevision());
+    assertEquals(3, mock.client().projects().retrieveSettings().getRevision());
   }
 }

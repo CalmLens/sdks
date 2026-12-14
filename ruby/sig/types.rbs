@@ -583,7 +583,7 @@ module CalmLens
     ?radius: Integer?,
     ?font_family: String?
   }
-  # A JSON Merge Patch of the project's settings, as {ProjectSettings#update} takes it: settings left
+  # A JSON Merge Patch of the project's settings, as {Projects#update_settings} takes it: settings left
   # out are unchanged, nil returns one to its default and a list replaces the whole list.
   type project_settings_patch = {
     ?retain_content: bool?,

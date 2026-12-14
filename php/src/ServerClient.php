@@ -6,12 +6,10 @@ namespace CalmLens;
 
 use CalmLens\Internal\Session;
 use CalmLens\Internal\Values;
-use CalmLens\Model\Lens;
 use Psr\Http\Client\ClientInterface;
 use Psr\Log\LoggerInterface;
 
 /**
- * @phpstan-import-type LensType from Types
  * @phpstan-import-type RequestOptions from Types
  */
 final class ServerClient
@@ -32,13 +30,14 @@ final class ServerClient
     /** The smallest and largest `partSizeBytes`: every part but the last is at least 5 MiB. */
     public const MIN_PART_SIZE_BYTES = 5 * 1024 * 1024;
     public const MAX_PART_SIZE_BYTES = 64 * 1024 * 1024;
-    /** ensureLenses sends new definitions in consecutive requests of at most this many. */
+    /** `lenses->ensure` sends new definitions in consecutive requests of at most this many. */
     public const ENSURE_LENSES_BATCH_SIZE = 100;
 
     public readonly Assets $assets;
     public readonly Folders $folders;
     public readonly Authors $authors;
     public readonly Projects $projects;
+    public readonly Discussions $discussions;
     public readonly Domains $domains;
     public readonly Threads $threads;
     public readonly Posts $posts;
@@ -46,7 +45,6 @@ final class ServerClient
     public readonly Policies $policies;
     public readonly Lenses $lenses;
     public readonly Uploaders $uploaders;
-    public readonly ProjectSettings $projectSettings;
     public readonly MetadataFields $metadataFields;
     public readonly Events $events;
     public readonly Text $text;
@@ -127,6 +125,7 @@ final class ServerClient
         $this->folders = new Folders($this->session);
         $this->authors = new Authors($this->session);
         $this->projects = new Projects($this->session);
+        $this->discussions = new Discussions($this->session);
         $this->domains = new Domains($this->session);
         $this->threads = new Threads($this->session);
         $this->posts = new Posts($this->session);
@@ -134,7 +133,6 @@ final class ServerClient
         $this->policies = new Policies($this->session);
         $this->lenses = new Lenses($this->session);
         $this->uploaders = new Uploaders($this->session);
-        $this->projectSettings = new ProjectSettings($this->session);
         $this->metadataFields = new MetadataFields($this->session);
         $this->events = new Events($this->session, $this->assets);
         $this->text = new Text($this->assets);
@@ -190,93 +188,5 @@ final class ServerClient
         $this->session->operation = null;
         $this->session->request($method, $path, query: $query, body: $body, options: $requestOptions, unparsed: true);
         return $this->session->lastResponse ?? throw new \LogicException('A raw request ended without a response');
-    }
-
-    /**
-     * Creates a named lens, or changes it to this definition; `active` is true unless it says
-     * otherwise. Sending the same definition again returns the lens unchanged, from the client's
-     * lens cache once it has seen it.
-     *
-     * @param array{
-     *     identifier: string, name: string, description?: ?string, type: LensType, active?: bool,
-     *     transform?: array<string, mixed>|null,
-     * } $params
-     * @param RequestOptions $requestOptions
-     */
-    public function ensureLens(array $params, array $requestOptions = []): Lens
-    {
-        Values::knownOptions($params, 'ensureLens');
-        return $this->ensureLenses(['lenses' => [$params]], $requestOptions)[0];
-    }
-
-    /**
-     * Creates or changes several named lenses, as `ensureLens` does. New definitions are sent in
-     * one request, or in consecutive requests of at most `ENSURE_LENSES_BATCH_SIZE`, in order; with
-     * an `idempotencyKey`, request n of those carries `<idempotencyKey>:chunk-<n>`, so the key can
-     * be at most 240 characters.
-     *
-     * @param array{
-     *     lenses: list<array{
-     *         identifier: string, name: string, description?: ?string, type: LensType, active?: bool,
-     *         transform?: array<string, mixed>|null,
-     *     }>,
-     * } $params
-     * @param RequestOptions $requestOptions
-     * @return list<Lens>
-     */
-    public function ensureLenses(array $params, array $requestOptions = []): array
-    {
-        Values::knownOptions($params, 'ensureLenses');
-        $this->session->operation = 'ensureLenses';
-        $definitions = $params['lenses'] ?? null;
-        if (!is_array($definitions) || !array_is_list($definitions) || $definitions === []) {
-            Values::invalid('Supply a non-empty list of lenses');
-        }
-        $keys = [];
-        $missing = [];
-        foreach ($definitions as $definition) {
-            if (!is_array($definition) || !is_string($definition['identifier'] ?? null) || $definition['identifier'] === '') {
-                Values::invalid('Every lens needs an identifier');
-            }
-            // The API takes a lens without `active` as active, so both name the same definition.
-            $key = Values::json(Values::canonical($definition + ['active' => true]));
-            $keys[] = $key;
-            if (!isset($this->session->ensuredLenses[$key])) {
-                $missing[$key] = $definition;
-            }
-        }
-        $resolved = $this->session->ensuredLenses;
-        // A key belongs to one request: when the lenses take several, request n carries `<key>:chunk-<n>`.
-        $chunks = array_chunk($missing, self::ENSURE_LENSES_BATCH_SIZE, true);
-        $idempotencyKey = $requestOptions['idempotencyKey'] ?? null;
-        $split = is_string($idempotencyKey) && count($chunks) > 1;
-        if ($split && strlen($idempotencyKey) > Assets::MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH) {
-            Values::invalid('idempotencyKey can be at most ' . Assets::MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH . ' characters for lenses sent in more than one request');
-        }
-        foreach ($chunks as $position => $chunk) {
-            $sent = array_values($chunk);
-            $options = $split ? ['idempotencyKey' => $idempotencyKey . ':chunk-' . ($position + 1)] + $requestOptions : $requestOptions;
-            $response = $this->session->request('PUT', $this->session->project('lenses'), body: ['lenses' => $sent], options: $options);
-            $returned = is_array($response['lenses'] ?? null) && array_is_list($response['lenses']) ? $response['lenses'] : [];
-            if (count($returned) !== count($sent)) {
-                throw CalmLensException::create('sdk/invalid-response', 'Unexpected lens response');
-            }
-            foreach ($sent as $index => $definition) {
-                if (($returned[$index]['identifier'] ?? null) !== $definition['identifier']) {
-                    throw CalmLensException::create('sdk/invalid-response', 'Unexpected lens identifier');
-                }
-            }
-            foreach (array_keys($chunk) as $index => $key) {
-                foreach ($this->session->ensuredLenses as $oldKey => $old) {
-                    if ($old['identifier'] === $returned[$index]['identifier']) {
-                        unset($this->session->ensuredLenses[$oldKey]);
-                    }
-                }
-                $resolved[$key] = $returned[$index];
-                $this->session->rememberLens($key, $returned[$index]);
-            }
-        }
-        $last = $missing === [] ? null : $this->session->lastResponse;
-        return array_map(fn ($key) => Lens::constructFrom($resolved[$key])->withLastResponse($last), $keys);
     }
 }

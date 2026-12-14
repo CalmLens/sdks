@@ -409,7 +409,7 @@ const startUpload = async (request: Request, uploader: string) => {
 
 const pending = new Map<string, DemoAsset>();
 
-/** `POST /v1/uploaders/<uploader>/assets/<asset>/part`: the next part of a file. */
+/** `POST /v1/uploaders/<uploader>/assets/<asset>/parts`: the next part of a file. */
 const uploadPart = async (request: Request, id: string) => {
   const asset = pending.get(id);
   const parts = uploading.get(id);
@@ -515,7 +515,7 @@ const server = Bun.serve({
     }
     if (
       request.method === "POST" &&
-      (match = path.match(/^\/v1\/uploaders\/[^/]+\/assets\/([^/]+)\/part$/))
+      (match = path.match(/^\/v1\/uploaders\/[^/]+\/assets\/([^/]+)\/parts$/))
     ) {
       return uploadPart(request, decodeURIComponent(match[1]!));
     }

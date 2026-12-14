@@ -123,7 +123,7 @@ class AutomaticMultipartTest {
 
     // A first call with a new key sends part 1 at once, without asking for stored parts.
     assertEquals(List.of(false, false, false), each(sent, Sent::replayOnly));
-    assertEquals(List.of("/v1/projects/project-1/assets", "/v1/assets/asset-1/part", "/v1/assets/asset-1/part"), each(sent, Sent::path));
+    assertEquals(List.of("/v1/projects/project-1/assets", "/v1/assets/asset-1/parts", "/v1/assets/asset-1/parts"), each(sent, Sent::path));
     assertEquals(List.of("upload-1", "upload-1:part-2", "upload-1:part-3"), each(sent, Sent::key));
     assertEquals(List.of("1", "2", "3"), each(sent, r -> r.query().get("partNumber")));
     assertEquals(List.of("false", "false", "true"), each(sent, r -> r.query().get("isFinal")));
@@ -181,11 +181,11 @@ class AutomaticMultipartTest {
   @Test void aFinalPartThatFindsTheUploadCompletedReadsTheAssetBack() {
     List<Sent> sent = new ArrayList<>();
     CalmLensServerClient client = CalmLensServerClient.builder().apiKey("key").projectId("project-1")
-        .transport(scripted(sent, (request, index) -> request.path().endsWith("/part") ? apiError(ErrorCodes.UPLOAD_NOT_OPEN, 409, "{}")
+        .transport(scripted(sent, (request, index) -> request.path().endsWith("/parts") ? apiError(ErrorCodes.UPLOAD_NOT_OPEN, 409, "{}")
             : Fixtures.json(200, Fixtures.assetJson("asset-1", "completed", "allowed")))).build();
     Asset result = client.assets().create(upload("clip.mp4", Content.bytes(fileOf(9 * MIB), "video/mp4")));
     assertEquals("asset-1", result.getId());
-    assertEquals(List.of("/v1/projects/project-1/assets", "/v1/assets/asset-1/part", "/v1/assets/asset-1"), each(sent, Sent::path));
+    assertEquals(List.of("/v1/projects/project-1/assets", "/v1/assets/asset-1/parts", "/v1/assets/asset-1"), each(sent, Sent::path));
   }
 
   @Test void refusesAPartSizeOutsideItsRangeAndAnOverLongKey() {

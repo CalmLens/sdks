@@ -86,8 +86,6 @@ public fun CalmLensMediaPicker(
   accept: String? = null,
   folderId: String? = null,
   uploaderId: String? = null,
-  uploadToken: String? = null,
-  uploadTokens: CalmLensAppClient.UploadTokenProvider? = null,
   sources: List<CalmLensFileSource> = CalmLensFileSource.entries,
   baseUrl: String? = LocalCalmLensBaseUrl.current,
   cdnBaseUrl: String = LocalCalmLensCdnBaseUrl.current,
@@ -99,10 +97,6 @@ public fun CalmLensMediaPicker(
   onCancel: (() -> Unit)? = null,
   onSelectionChange: ((List<PickedAsset>) -> Unit)? = null,
 ) {
-  val currentOnSelect by rememberUpdatedState(onSelect)
-  val currentOnCancel by rememberUpdatedState(onCancel)
-  val currentOnSelectionChange by rememberUpdatedState(onSelectionChange)
-
   val resolvedProjectId = projectId ?: decodeClientTokenProjectId(token)
   val client = remember(projectId, token, getToken, tokenUrl, baseUrl, transport) {
     runCatching {
@@ -117,7 +111,7 @@ public fun CalmLensMediaPicker(
     }.getOrNull()
   }
   val webCheck = remember(cdnBaseUrl, resolvedProjectId) { WebViewHumanCheck(cdnBaseUrl, resolvedProjectId) }
-  val uploads = remember(uploaderId, resolvedProjectId, token, getToken, tokenUrl, uploadToken, uploadTokens, baseUrl, cdnBaseUrl, transport, humanCheck) {
+  val uploads = remember(uploaderId, resolvedProjectId, token, getToken, tokenUrl, baseUrl, cdnBaseUrl, transport, humanCheck) {
     uploaderId?.let {
       val builder = CalmLensAppClient.builder(it)
         .projectId(resolvedProjectId)
@@ -125,15 +119,56 @@ public fun CalmLensMediaPicker(
         .cdnBaseUrl(cdnBaseUrl)
         .transport(transport)
         .humanCheck(humanCheck ?: webCheck)
-      val effectiveToken = uploadToken ?: token
-      val effectiveGetToken = uploadTokens ?: getToken?.let { provider -> CalmLensAppClient.UploadTokenProvider { provider.get() } }
-      val effectiveTokenUrl = if (uploadToken == null && uploadTokens == null) tokenUrl else null
-      if (effectiveToken != null) builder.token(effectiveToken)
-      if (effectiveGetToken != null) builder.getToken(effectiveGetToken)
-      if (effectiveTokenUrl != null) builder.tokenUrl(effectiveTokenUrl)
+      if (token != null) builder.token(token)
+      if (getToken != null) builder.getToken { getToken.get() }
+      if (tokenUrl != null) builder.tokenUrl(tokenUrl)
       UploaderState(builder.build())
     }
   }
+  CalmLensMediaPickerContent(
+    onSelect = onSelect,
+    modifier = modifier,
+    resolvedProjectId = resolvedProjectId,
+    client = client,
+    uploads = uploads,
+    webCheck = webCheck,
+    multiple = multiple,
+    maxSelected = maxSelected,
+    accept = accept,
+    folderId = folderId,
+    sources = sources,
+    messages = messages,
+    humanCheck = humanCheck,
+    imageLoader = imageLoader,
+    filePicker = filePicker,
+    onCancel = onCancel,
+    onSelectionChange = onSelectionChange,
+  )
+}
+
+@Composable
+internal fun CalmLensMediaPickerContent(
+  onSelect: (List<PickedAsset>) -> Unit,
+  modifier: Modifier = Modifier,
+  resolvedProjectId: String?,
+  client: CalmLensPickerClient?,
+  uploads: UploaderState?,
+  webCheck: WebViewHumanCheck,
+  multiple: Boolean = false,
+  maxSelected: Int? = null,
+  accept: String? = null,
+  folderId: String? = null,
+  sources: List<CalmLensFileSource> = CalmLensFileSource.entries,
+  messages: CalmLensMessages = CalmLensMessages.uploader,
+  humanCheck: HumanCheck? = null,
+  imageLoader: CalmLensImageLoader = LocalCalmLensImageLoader.current,
+  filePicker: CalmLensFilePicker? = null,
+  onCancel: (() -> Unit)? = null,
+  onSelectionChange: ((List<PickedAsset>) -> Unit)? = null,
+) {
+  val currentOnSelect by rememberUpdatedState(onSelect)
+  val currentOnCancel by rememberUpdatedState(onCancel)
+  val currentOnSelectionChange by rememberUpdatedState(onSelectionChange)
   val context = LocalContext.current
   val types = AcceptedTypes(accept?.split(",") ?: emptyList())
   // The system's pickers offer only what the device has; an app's own picker offers every source.

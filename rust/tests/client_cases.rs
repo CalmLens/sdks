@@ -284,9 +284,6 @@ async fn run(
             options.part = part.unwrap();
             Ok(serde_json::to_value(client.assets().upload_part(options).await?).unwrap())
         }),
-        "ensureLens" => boxed(move || async move {
-            Ok(serde_json::to_value(client.ensure_lens(input(args.clone())?).await?).unwrap())
-        }),
         "assets.waitForDecision" => boxed(move || async move {
             let mut options = WaitForDecision::new(args["assetId"].as_str().unwrap());
             if let Some(timeout) = args["timeoutMs"].as_u64() {

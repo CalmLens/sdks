@@ -70,7 +70,7 @@ class AutomaticMultipartTest < Minitest::Test
                                     request_options: { idempotency_key: 'upload-1' })
 
     assert_equal 'completed', result.to_h.dig('upload', 'status')
-    assert_equal ['/v1/projects/project-1/assets', '/v1/assets/asset-1/part', '/v1/assets/asset-1/part'], sent.map(&:path)
+    assert_equal ['/v1/projects/project-1/assets', '/v1/assets/asset-1/parts', '/v1/assets/asset-1/parts'], sent.map(&:path)
     assert_equal %w[upload-1 upload-1:part-2 upload-1:part-3], sent.map(&:key)
     assert_equal(%w[1 2 3], sent.map { |request| request.query['partNumber'] })
     assert_equal(%w[false false true], sent.map { |request| request.query['isFinal'] })
@@ -135,14 +135,14 @@ class AutomaticMultipartTest < Minitest::Test
 
   def test_a_final_part_that_finds_the_upload_completed_reads_the_asset_back
     client, sent = scripted(lambda do |request|
-      next api_error('upload/not-open', 409) if request.path.end_with?('/part')
+      next api_error('upload/not-open', 409) if request.path.end_with?('/parts')
 
       request.verb == 'GET' ? [200, asset('completed', nil)] : upload_response(request)
     end)
     result = client.assets.create(name: 'clip.mp4', content: { base64: [file_of(9 * MIB)].pack('m0'), type: 'video/mp4' })
 
     assert_equal 'completed', result.to_h.dig('upload', 'status')
-    assert_equal ['/v1/projects/project-1/assets', '/v1/assets/asset-1/part', '/v1/assets/asset-1'], sent.map(&:path)
+    assert_equal ['/v1/projects/project-1/assets', '/v1/assets/asset-1/parts', '/v1/assets/asset-1'], sent.map(&:path)
     assert_nil sent[2].key
   end
 

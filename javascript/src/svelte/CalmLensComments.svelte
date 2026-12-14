@@ -46,7 +46,7 @@
 
   const initial = untrack(() => ({
     page: initialPage,
-    project: partitioned.widgetOptions.project,
+    projectId: partitioned.widgetOptions.projectId,
     namespace: partitioned.widgetOptions.namespace,
     thread: partitioned.widgetOptions.thread,
     sort: partitioned.widgetOptions.sort,
@@ -54,7 +54,7 @@
   let loaded = $state(false);
   const preview = $derived(
     !loaded &&
-      initial.project === partitioned.widgetOptions.project &&
+      initial.projectId === partitioned.widgetOptions.projectId &&
       initial.namespace === partitioned.widgetOptions.namespace &&
       initial.thread === partitioned.widgetOptions.thread &&
       initial.sort === partitioned.widgetOptions.sort &&
