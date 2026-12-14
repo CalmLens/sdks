@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@calmlens/react-native": "file:../../react-native",
+    "calmlens": "file:../../javascript",
     "expo": "~57.0.29",
     "expo-status-bar": "~57.0.1",
     "react": "19.2.3",

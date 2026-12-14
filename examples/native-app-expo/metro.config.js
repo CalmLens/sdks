@@ -7,7 +7,8 @@ const config = getDefaultConfig(__dirname);
 // TypeScript source, and resolve its imports (react, react-native, expo) from this app only, so
 // there's one copy of each. An app outside this repository installs the package and leaves this out.
 const sdk = path.resolve(__dirname, "../../react-native");
-config.watchFolders = [...(config.watchFolders ?? []), sdk];
+const jsSdk = path.resolve(__dirname, "../../javascript");
+config.watchFolders = [...(config.watchFolders ?? []), sdk, jsSdk];
 config.resolver.nodeModulesPaths = [path.join(__dirname, "node_modules")];
 config.resolver.disableHierarchicalLookup = true;
 const resolve = config.resolver.resolveRequest;

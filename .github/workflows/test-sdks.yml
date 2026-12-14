@@ -176,7 +176,7 @@ jobs:
           device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone[^(]*\([0-9A-F-]{36}\)' | grep -oE '[0-9A-F-]{36}')
           xcodebuild test -quiet -scheme CalmLens-Package -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO \
             -resultBundlePath "$RUNNER_TEMP/ios-tests.xcresult"
-          (cd swift/UITests && xcodebuild test -quiet -scheme CalmLensUITests -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO)
+          (cd swift/UITests && xcodebuild test -quiet -scheme CalmLensUITests-Package -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO)
       # xcodebuild names only the failing test function, so list each failing case and its issue.
       - name: iOS test failures
         if: failure()
