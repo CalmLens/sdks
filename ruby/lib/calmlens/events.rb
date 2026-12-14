@@ -12,12 +12,11 @@ module CalmLens
       @assets = assets
     end
 
-    # Lists events after a cursor, oldest first. Without `cursor`, returns no events and a
-    # `next_cursor` for the current time: save it, then pass each page's `next_cursor` as `cursor`.
-    # `types` and `asset_id` narrow the feed to some event types or one asset's events. A cursor
-    # belongs to the filters it was issued with, so pass the same ones with each `cursor`. `since`
-    # starts the feed at a time instead, with the events created then or later; later pages follow
-    # its `next_cursor` alone.
+    # Lists events after a cursor, oldest first. Omit `cursor` and `since` to list retained events
+    # from the beginning (events are kept 90 days), or pass `since` to start from a later timestamp,
+    # then pass each page's `next_cursor` as `cursor`. `types` and `asset_id` narrow the feed to
+    # some event types or one asset's events. A cursor belongs to the filters it was issued with, so
+    # pass the same ones with each `cursor`.
     #
     # {Page#each_page} follows the feed until `has_more` is false; persist each page's
     # `next_cursor` once its events are handled, and resume from it later.

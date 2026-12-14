@@ -481,7 +481,7 @@ describe("the CalmLens side", () => {
     ]);
     expect(red?.name).toBe("red.jpg");
     expect(red?.tags).toEqual(["shoes", "sale"]);
-    expect(red?.metadata).toEqual([{ id: "alt", value: "Red shoes" }]);
+    expect(red?.metadata).toEqual({ alt: "Red shoes" });
     expect(red?.externalUrl).toBe(
       "https://res.cloudinary.com/demo/image/upload/products/shoes/red.jpg",
     );

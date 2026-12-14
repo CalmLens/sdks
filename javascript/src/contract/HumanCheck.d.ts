@@ -29,6 +29,7 @@ export declare const HUMAN_CHECK_REQUIRED_ERROR_CODE = "human-check/required";
 interface HumanCheckRequiredDetails {
   mode: Exclude<HumanCheckMode, "off">;
   action: HumanCheckAction;
+  projectId?: string;
 }
 /** What exchanging a Turnstile token gives: the pass, and when it ends (ms since the epoch). */
 interface HumanPass {

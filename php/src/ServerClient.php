@@ -51,8 +51,7 @@ final class ServerClient
     public readonly Events $events;
     public readonly Text $text;
     public readonly Cdn $cdn;
-    public readonly UploadTokens $uploadTokens;
-    public readonly AuthorTokens $authorTokens;
+    public readonly ClientTokens $clientTokens;
     private Session $session;
     public readonly string $projectId;
 
@@ -140,8 +139,7 @@ final class ServerClient
         $this->events = new Events($this->session, $this->assets);
         $this->text = new Text($this->assets);
         $this->cdn = new Cdn($this->session, $apiKey);
-        $this->uploadTokens = new UploadTokens($apiKey);
-        $this->authorTokens = new AuthorTokens($apiKey, $this->projectId);
+        $this->clientTokens = new ClientTokens($apiKey, $this->projectId);
     }
 
     public function __debugInfo(): array { return ['projectId' => $this->projectId]; }

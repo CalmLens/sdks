@@ -94,8 +94,9 @@ function Uploads() {
     <ScrollView>
       <Text style={styles.title}>Upload</Text>
       <CalmLensUploader
+        project={config.projectId}
         uploaderId={config.uploaderId}
-        uploadTokens={() => fetchToken("upload")}
+        getToken={() => fetchToken("upload")}
         multiple
         accept={["image/*", "video/*", "application/pdf"]}
         baseUrl={config.baseUrl}
@@ -138,13 +139,12 @@ function Library() {
         {/* The sheet fills the screen on Android, so keep the picker clear of the system bars. */}
         <SafeAreaView style={styles.picker}>
           <CalmLensMediaPicker
-            projectId={config.projectId}
-            pickerTokens={() => fetchToken("picker")}
+            project={config.projectId}
+            getToken={() => fetchToken("picker")}
             multiple
             maxSelected={4}
             // New photos and files upload through the uploader, and the picker chooses them once they're allowed.
             uploaderId={config.uploaderId}
-            uploadTokens={() => fetchToken("upload")}
             baseUrl={config.baseUrl}
             cdnBaseUrl={config.cdnBaseUrl}
             onSelect={(assets) => {
@@ -160,14 +160,14 @@ function Library() {
   );
 }
 
-/** A comment thread, signed in when your server signs an author token. */
+/** A comment thread, signed in when your server signs a client token with author capability. */
 function Comments() {
   return (
     <ScrollView>
       <CalmLensComments
-        projectId={config.projectId}
+        project={config.projectId}
         thread={config.thread}
-        authorToken={() => fetchToken("author").catch(() => null)}
+        getToken={() => fetchToken("author").catch(() => null)}
       />
     </ScrollView>
   );

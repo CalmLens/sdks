@@ -158,12 +158,14 @@ const messagesProp = optional(Object as PropType<Partial<CalmLensMessages>>);
 export const CalmLensUploader = defineComponent({
   name: "CalmLensUploader",
   props: {
+    project: optional(String),
     uploaderId: optional(String),
     upload: optional(Function as PropType<UploadControllerOptions["upload"]>),
     checkStatus: optional(Function as PropType<UploadControllerOptions["checkStatus"]>),
     checkUpload: optional(Function as PropType<UploadControllerOptions<File>["checkUpload"]>),
     createClient: optional(Function as PropType<UploadControllerOptions["createClient"]>),
     token: optional([String, Function] as PropType<UploadControllerOptions["token"]>),
+    getToken: optional(Function as PropType<UploadControllerOptions["getToken"]>),
     tokenUrl: optional(String),
     accept: optional(String),
     maxFileSize: optional(Number),
@@ -199,12 +201,14 @@ export const CalmLensUploader = defineComponent({
           ? { ...defaults?.messages, ...props.messages }
           : undefined;
       return withProvidedOptions(defaults, {
+        project: props.project,
         uploaderId: props.uploaderId,
         upload: props.upload,
         checkStatus: props.checkStatus,
         checkUpload: props.checkUpload,
         createClient: props.createClient,
         token: props.token,
+        getToken: props.getToken,
         tokenUrl: props.tokenUrl,
         accept: props.accept,
         maxFileSize: props.maxFileSize,
@@ -254,8 +258,11 @@ export const CalmLensUploader = defineComponent({
         root,
         controller,
         () => uploaderThemeKey({ theme: effectiveTheme.value, font: props.font }),
+        () => controller.value.options.project,
         () => controller.value.options.uploaderId,
         () => controller.value.options.baseUrl,
+        () =>
+          typeof controller.value.options.token === "string" ? controller.value.options.token : "",
       ],
       ([element, current], _previous, onCleanup) => {
         if (!element) return;

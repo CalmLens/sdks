@@ -756,11 +756,25 @@ public final class CalmLensServerClientAsync {
     public CompletableFuture<AuthorSignalList> listSignals(String authorId) { return run(() -> sync.authors().listSignals(authorId)); }
 
     /**
+     * {@link CalmLensServerClient.AuthorService#listSignals(String, AuthorListSignalsParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<AuthorSignalList> listSignals(String authorId, @Nullable AuthorListSignalsParams params) { return run(() -> sync.authors().listSignals(authorId, params)); }
+
+    /**
      * {@link CalmLensServerClient.AuthorService#listSignals(String, RequestOptions)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
     public CompletableFuture<AuthorSignalList> listSignals(String authorId, @Nullable RequestOptions requestOptions) { return run(() -> sync.authors().listSignals(authorId, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.AuthorService#listSignals(String, AuthorListSignalsParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<AuthorSignalList> listSignals(String authorId, @Nullable AuthorListSignalsParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.authors().listSignals(authorId, params, requestOptions)); }
 
     /**
      * {@link CalmLensServerClient.AuthorService#update(String, AuthorUpdateParams)}, run on the async executor.
@@ -850,39 +864,6 @@ public final class CalmLensServerClientAsync {
   /** {@link CalmLensServerClient.ProjectService}, asynchronous. */
   public final class ProjectServiceAsync {
     private ProjectServiceAsync() {}
-
-    /** @return current platform settings */
-    public CompletableFuture<ProjectPlatformSettings> getPlatformSettings() { return run(() -> sync.projects().getPlatformSettings()); }
-
-    /** @param requestOptions per-call options @return current platform settings */
-    public CompletableFuture<ProjectPlatformSettings> getPlatformSettings(@Nullable RequestOptions requestOptions) { return run(() -> sync.projects().getPlatformSettings(requestOptions)); }
-
-    /** @param params the settings to change @return updated platform settings */
-    public CompletableFuture<ProjectPlatformSettings> updatePlatformSettings(ProjectPlatformSettingsUpdateParams params) { return run(() -> sync.projects().updatePlatformSettings(params)); }
-
-    /** @param params the settings to change @param requestOptions per-call options @return updated platform settings */
-    public CompletableFuture<ProjectPlatformSettings> updatePlatformSettings(ProjectPlatformSettingsUpdateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.projects().updatePlatformSettings(params, requestOptions)); }
-
-    /**
-     * {@link CalmLensServerClient.ProjectService#createPickerToken()}, run on the async executor.
-     *
-     * @return the result, or the exception the call throws
-     */
-    public CompletableFuture<PickerToken> createPickerToken() { return run(() -> sync.projects().createPickerToken()); }
-
-    /**
-     * {@link CalmLensServerClient.ProjectService#createPickerToken(PickerTokenCreateParams)}, run on the async executor.
-     *
-     * @return the result, or the exception the call throws
-     */
-    public CompletableFuture<PickerToken> createPickerToken(@Nullable PickerTokenCreateParams params) { return run(() -> sync.projects().createPickerToken(params)); }
-
-    /**
-     * {@link CalmLensServerClient.ProjectService#createPickerToken(PickerTokenCreateParams, RequestOptions)}, run on the async executor.
-     *
-     * @return the result, or the exception the call throws
-     */
-    public CompletableFuture<PickerToken> createPickerToken(@Nullable PickerTokenCreateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.projects().createPickerToken(params, requestOptions)); }
 
     /**
      * {@link CalmLensServerClient.ProjectService#importDiscussions(DiscussionImportParams)}, run on the async executor.
@@ -1487,6 +1468,48 @@ public final class CalmLensServerClientAsync {
     public CompletableFuture<EnsureUploadersResponse> ensure(List<UploaderParams> uploaders, @Nullable RequestOptions requestOptions) { return run(() -> sync.uploaders().ensure(uploaders, requestOptions)); }
 
     /**
+     * {@link CalmLensServerClient.UploaderService#retrieve(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Uploader> retrieve(String uploaderId) { return run(() -> sync.uploaders().retrieve(uploaderId)); }
+
+    /**
+     * {@link CalmLensServerClient.UploaderService#retrieve(String, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Uploader> retrieve(String uploaderId, @Nullable RequestOptions requestOptions) { return run(() -> sync.uploaders().retrieve(uploaderId, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.UploaderService#create(UploaderCreateParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Uploader> create(UploaderCreateParams params) { return run(() -> sync.uploaders().create(params)); }
+
+    /**
+     * {@link CalmLensServerClient.UploaderService#create(UploaderCreateParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Uploader> create(UploaderCreateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.uploaders().create(params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.UploaderService#update(String, UploaderUpdateParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Uploader> update(String uploaderId, UploaderUpdateParams params) { return run(() -> sync.uploaders().update(uploaderId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.UploaderService#update(String, UploaderUpdateParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Uploader> update(String uploaderId, UploaderUpdateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.uploaders().update(uploaderId, params, requestOptions)); }
+
+    /**
      * {@link CalmLensServerClient.UploaderService#delete(String)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
@@ -1506,18 +1529,32 @@ public final class CalmLensServerClientAsync {
     private ProjectSettingsServiceAsync() {}
 
     /**
-     * {@link CalmLensServerClient.ProjectSettingsService#get()}, run on the async executor.
+     * {@link CalmLensServerClient.ProjectSettingsService#retrieve()}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<ProjectSettingsResource> get() { return run(() -> sync.projectSettings().get()); }
+    public CompletableFuture<ProjectSettingsResource> retrieve() { return run(() -> sync.projectSettings().retrieve()); }
 
     /**
-     * {@link CalmLensServerClient.ProjectSettingsService#get(RequestOptions)}, run on the async executor.
+     * {@link CalmLensServerClient.ProjectSettingsService#retrieve(RequestOptions)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<ProjectSettingsResource> get(@Nullable RequestOptions requestOptions) { return run(() -> sync.projectSettings().get(requestOptions)); }
+    public CompletableFuture<ProjectSettingsResource> retrieve(@Nullable RequestOptions requestOptions) { return run(() -> sync.projectSettings().retrieve(requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.ProjectSettingsService#replace(ProjectSettingsReplaceParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<ProjectSettingsResource> replace(ProjectSettingsReplaceParams params) { return run(() -> sync.projectSettings().replace(params)); }
+
+    /**
+     * {@link CalmLensServerClient.ProjectSettingsService#replace(ProjectSettingsReplaceParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<ProjectSettingsResource> replace(ProjectSettingsReplaceParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.projectSettings().replace(params, requestOptions)); }
 
     /**
      * {@link CalmLensServerClient.ProjectSettingsService#update(ProjectSettingsUpdateParams)}, run on the async executor.
@@ -1532,20 +1569,6 @@ public final class CalmLensServerClientAsync {
      * @return the result, or the exception the call throws
      */
     public CompletableFuture<ProjectSettingsResource> update(ProjectSettingsUpdateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.projectSettings().update(params, requestOptions)); }
-
-    /**
-     * {@link CalmLensServerClient.ProjectSettingsService#patch(ProjectSettingsPatchParams)}, run on the async executor.
-     *
-     * @return the result, or the exception the call throws
-     */
-    public CompletableFuture<ProjectSettingsResource> patch(ProjectSettingsPatchParams params) { return run(() -> sync.projectSettings().patch(params)); }
-
-    /**
-     * {@link CalmLensServerClient.ProjectSettingsService#patch(ProjectSettingsPatchParams, RequestOptions)}, run on the async executor.
-     *
-     * @return the result, or the exception the call throws
-     */
-    public CompletableFuture<ProjectSettingsResource> patch(ProjectSettingsPatchParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.projectSettings().patch(params, requestOptions)); }
   }
 
   /** {@link CalmLensServerClient.MetadataFieldService}, asynchronous. */
@@ -1579,6 +1602,48 @@ public final class CalmLensServerClientAsync {
      * @return the result, or the exception the call throws
      */
     public CompletableFuture<MetadataFieldsResource> ensure(MetadataFieldsEnsureParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.metadataFields().ensure(params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.MetadataFieldService#retrieve(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<MetadataField> retrieve(String fieldId) { return run(() -> sync.metadataFields().retrieve(fieldId)); }
+
+    /**
+     * {@link CalmLensServerClient.MetadataFieldService#retrieve(String, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<MetadataField> retrieve(String fieldId, @Nullable RequestOptions requestOptions) { return run(() -> sync.metadataFields().retrieve(fieldId, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.MetadataFieldService#create(MetadataFieldCreateParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<MetadataField> create(MetadataFieldCreateParams params) { return run(() -> sync.metadataFields().create(params)); }
+
+    /**
+     * {@link CalmLensServerClient.MetadataFieldService#create(MetadataFieldCreateParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<MetadataField> create(MetadataFieldCreateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.metadataFields().create(params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.MetadataFieldService#update(String, MetadataFieldUpdateParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<MetadataField> update(String fieldId, MetadataFieldUpdateParams params) { return run(() -> sync.metadataFields().update(fieldId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.MetadataFieldService#update(String, MetadataFieldUpdateParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<MetadataField> update(String fieldId, MetadataFieldUpdateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.metadataFields().update(fieldId, params, requestOptions)); }
 
     /**
      * {@link CalmLensServerClient.MetadataFieldService#delete(String)}, run on the async executor.

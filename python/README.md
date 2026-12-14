@@ -64,22 +64,22 @@ Treat a status you don't recognise, and a failed request, as not allowed.
 - [Stream uploads](https://calmlens.com/docs/sdk/python/reference#uploads), including
   [multipart uploads](https://calmlens.com/docs/sdk/python/reference#multipart-uploads) and uploads from a URL.
 - [Moderate replies with their conversation](https://calmlens.com/docs/sdk/python/reference#replies-in-a-conversation).
-- [Sign upload tokens](https://calmlens.com/docs/sdk/python/reference#upload-tokens) for
-  [uploaders](https://calmlens.com/docs/guides/uploaders) used from browsers.
+- [Sign client tokens](https://calmlens.com/docs/sdk/python/reference#client-tokens) for
+  [uploaders](https://calmlens.com/docs/guides/uploaders), the media picker, and discussions
+  used from browsers.
 - [Manage assets](https://calmlens.com/docs/sdk/python/reference#assets): list, search, update, move, retry,
   page through an audio or video asset's findings timeline, record reviewer decisions and delete content.
 - [Organise assets in folders](https://calmlens.com/docs/sdk/python/reference#folders) and
   [compare uploads with hash lists](https://calmlens.com/docs/sdk/python/reference#hash-lists).
 - [Manage the organisation's moderation policies](https://calmlens.com/docs/sdk/python/reference#policies)
   and choose the one each project uses.
-- Keep project configuration in code: `client.uploaders` (`list`, `iter`, `ensure`, `delete`),
-  `client.project_settings` (`get`, `patch`, `update`) and `client.metadata_fields` (`list`, `ensure`, `delete`). `ensure`
+- Keep project configuration in code: `client.uploaders` (`list`, `iter`, `retrieve`, `create`, `update`, `ensure`, `delete`),
+  `client.project_settings` (`retrieve`, `replace`, `update`) and `client.metadata_fields` (`list`, `retrieve`, `create`, `update`, `ensure`, `delete`). `ensure`
   creates or replaces [uploaders](https://calmlens.com/docs/guides/uploaders) by key and metadata fields by ID.
-  Send the `revision` you read to refuse a change made since.
-- Configure web origins and native apps in [platform settings](https://calmlens.com/docs/guides/platform-settings) with `client.projects.update_platform_settings`. Use a thread namespace to keep discussions with the same key separate.
+  Send the `revision` you read to refuse a change made since. Use a thread namespace to keep discussions with the same key separate.
 - Let editors pick from the project's library in the media picker without an API key in the browser.
-  `client.projects.create_picker_token(expires_in_seconds=..., folder_id=..., accept="image/*")` returns
-  a short-lived, read-only `token` and its `expires_at`. Create one per editor session on your server.
+  `client.client_tokens.sign(read={"folder_id": ..., "accept": "image/*"})` signs a short-lived,
+  read-only `clct_…` token locally with no network request. Create one per editor session on your server.
 - Serve assets from hostnames of your own: `client.domains` (`list`, `iter`, `create`, `retrieve`, `update`,
   `delete`). Add a new domain's `verification_record` (TXT) and `dns_record` (CNAME) at your DNS
   provider; it becomes `active` once both are found and its certificate is issued.

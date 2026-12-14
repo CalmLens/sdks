@@ -99,10 +99,11 @@ export const API_ERROR_CODES = {
   CUSTOM_DOMAIN_LIMIT_REACHED: "custom-domain/limit-reached",
   CUSTOM_DOMAIN_UNAVAILABLE: "custom-domain/unavailable",
   PROJECT_ORIGIN_NOT_ALLOWED: "project/origin-not-allowed",
-  PICKER_TOKEN_REQUIRED: "picker/token-required",
-  PICKER_TOKEN_INVALID: "picker/token-invalid",
-  PICKER_TOKEN_EXPIRED: "picker/token-expired",
-  PICKER_RATE_LIMITED: "picker/rate-limited",
+  CLIENT_TOKEN_REQUIRED: "client-token/required",
+  CLIENT_TOKEN_INVALID: "client-token/invalid",
+  CLIENT_TOKEN_EXPIRED: "client-token/expired",
+  CLIENT_TOKEN_USED: "client-token/used",
+  CLIENT_TOKEN_RATE_LIMITED: "client-token/rate-limited",
   DISCUSSIONS_DISABLED: "discussions/disabled",
   THREAD_NOT_FOUND: "thread/not-found",
   THREAD_CLOSED: "thread/closed",
@@ -111,11 +112,10 @@ export const API_ERROR_CODES = {
   POST_PARENT_NOT_FOUND: "post/parent-not-found",
   POST_EDIT_REFUSED: "post/edit-refused",
   POST_REMOVED_BY_MODERATION: "post/removed-by-moderation",
+  POST_NOT_VISIBLE: "post/not-visible",
   POST_RATE_LIMITED: "post/rate-limited",
   AUTHOR_SESSION_REQUIRED: "author/session-required",
   AUTHOR_SESSION_INVALID: "author/session-invalid",
-  AUTHOR_TOKEN_INVALID: "author/token-invalid",
-  AUTHOR_TOKEN_EXPIRED: "author/token-expired",
   AUTHOR_ERASED: "author/erased",
   AUTHOR_SIGN_IN_DISABLED: "author/sign-in-disabled",
   AUTHOR_EMAIL_CODE_INVALID: "author/email-code-invalid",
@@ -142,7 +142,6 @@ export const API_ERROR_CODES = {
   POLICY_AUTOMATIC_UPDATES_UNAVAILABLE: "policy/automatic-updates-unavailable",
   UPLOADER_NOT_FOUND: "uploader/not-found",
   UPLOADER_DISABLED: "uploader/disabled",
-  UPLOADER_TOKEN_REQUIRED: "uploader/token-required",
   REMOTE_URL_NOT_ALLOWED: "remote-url/not-allowed",
   UPLOAD_RATE_LIMIT_REACHED: "upload/rate-limit-reached",
   UPLOADER_DAILY_LIMIT_REACHED: "uploader/daily-limit-reached",
@@ -156,9 +155,7 @@ export const API_ERROR_CODES = {
   PROJECT_SETTINGS_REVISION_CONFLICT: "project-settings/revision-conflict",
   SEARCH_ESTIMATE_CHANGED: "search/estimate-changed",
   METADATA_FIELD_NOT_FOUND: "metadata-field/not-found",
-  UPLOAD_TOKEN_INVALID: "upload-token/invalid",
-  UPLOAD_TOKEN_EXPIRED: "upload-token/expired",
-  UPLOAD_TOKEN_USED: "upload-token/used",
+  METADATA_FIELD_ALREADY_EXISTS: "metadata-field/already-exists",
   REMOTE_URL_INVALID: "remote-url/invalid",
   REMOTE_URL_UNAVAILABLE: "remote-url/unavailable",
   APPEAL_NOT_FOUND: "appeal/not-found",
@@ -575,21 +572,25 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 403,
     message: "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, in the project's settings.",
   },
-  "picker/token-required": {
+  "client-token/required": {
     status: 401,
-    message: "The media picker needs a picker token. Create one on your server with projects.createPickerToken and send it as `Authorization: Bearer <token>`.",
+    message: "This request needs a client token. Sign one on your server with clientTokens.sign and send it as `Authorization: Bearer <token>`.",
   },
-  "picker/token-invalid": {
+  "client-token/invalid": {
     status: 401,
-    message: "The picker token isn't valid for this project, or the API key or member it acts for can no longer see these assets. Create a new one on your server.",
+    message: "The client token isn't valid for this project, lacks the required capability, or the API key that signed it can no longer access these resources.",
   },
-  "picker/token-expired": {
+  "client-token/expired": {
     status: 401,
-    message: "The picker token has expired. Create a new one on your server.",
+    message: "The client token has expired. Sign a new one on your server.",
   },
-  "picker/rate-limited": {
+  "client-token/used": {
+    status: 409,
+    message: "This single-use client token has already been used for an upload.",
+  },
+  "client-token/rate-limited": {
     status: 429,
-    message: "The media picker is listing too quickly. Wait a minute and try again.",
+    message: "Too many client read requests. Wait a minute and try again.",
   },
   "discussions/disabled": {
     status: 403,
@@ -623,6 +624,10 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 409,
     message: "Moderation removed this post, so its status follows its upload's decision. Allow the upload (`details.assetId`) with a reviewer decision to bring the post back.",
   },
+  "post/not-visible": {
+    status: 409,
+    message: "Only published or limited posts can be featured.",
+  },
   "post/rate-limited": {
     status: 429,
     message: "You're posting too quickly. Wait a minute and try again.",
@@ -634,14 +639,6 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "author/session-invalid": {
     status: 401,
     message: "Your session has ended. Sign in again.",
-  },
-  "author/token-invalid": {
-    status: 401,
-    message: "The author token isn't valid for this project. Sign it with an active API key of the project.",
-  },
-  "author/token-expired": {
-    status: 401,
-    message: "The author token has expired. Sign a new one.",
   },
   "author/erased": {
     status: 409,
@@ -747,10 +744,6 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 403,
     message: "This uploader is paused. Turn it on in the portal to accept uploads.",
   },
-  "uploader/token-required": {
-    status: 401,
-    message: "This uploader only accepts uploads with an upload token. Sign one on your server with uploadTokens.sign and pass it to the client.",
-  },
   "remote-url/not-allowed": {
     status: 403,
     message: "This project doesn't accept URLs from this domain. Change the allowed or blocked domains under Project settings.",
@@ -803,17 +796,9 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 404,
     message: "The project has no metadata field with this ID.",
   },
-  "upload-token/invalid": {
-    status: 401,
-    message: "The upload token is invalid. Sign a new one on your server with an active API key for this project.",
-  },
-  "upload-token/expired": {
-    status: 401,
-    message: "The upload token has expired. Sign a new one on your server.",
-  },
-  "upload-token/used": {
+  "metadata-field/already-exists": {
     status: 409,
-    message: "The upload token has already been used. Each token uploads one asset.",
+    message: "A metadata field with this ID already exists in this project.",
   },
   "remote-url/invalid": {
     status: 400,

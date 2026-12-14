@@ -586,14 +586,16 @@ class StatefulMockTest {
     assertEquals(200, raw(api, "POST", "/projects/project-1/assets", java.util.Map.of(), null, "{\"name\":\"x\",\"url\":\"https://example.com/\"}")
         .get("status").getAsInt());
 
-    JsonObject dict = raw(api, "POST", "/projects/project-1/assets", java.util.Map.of(), null, "{\"name\":\"x\",\"url\":\"https://example.com/\",\"metadata\":{\"a\":1}}");
-    assertIssue(dict, "metadata", "validation/invalid-type");
-    JsonObject options = raw(api, "POST", "/projects/project-1/assets", java.util.Map.of("contentType", "text/plain"), "content", "{\"name\":\"x\",\"metadata\":[{\"id\":\"a\"}]}");
-    assertIssue(options, "metadata.0.value", "validation/invalid-value");
+    JsonObject listMeta = raw(api, "POST", "/projects/project-1/assets", java.util.Map.of(), null,
+        "{\"name\":\"x\",\"url\":\"https://example.com/\",\"metadata\":[{\"id\":\"a\",\"value\":1}]}");
+    assertIssue(listMeta, "metadata", "validation/invalid-type");
+    JsonObject options = raw(api, "POST", "/projects/project-1/assets", java.util.Map.of("contentType", "text/plain"), "content",
+        "{\"name\":\"x\",\"metadata\":{\"a\":[1]}}");
+    assertIssue(options, "metadata.a", "validation/invalid-type");
     // Schema checks come before the asset lookup.
-    JsonObject update = raw(api, "PATCH", "/assets/asset_missing", java.util.Map.of(), null, "{\"metadata\":[{\"id\":7,\"value\":1}]}");
+    JsonObject update = raw(api, "PATCH", "/assets/asset_missing", java.util.Map.of(), null, "{\"metadata\":\"bad\"}");
     assertEquals(400, update.get("status").getAsInt());
-    assertIssue(update, "metadata.0.id", "validation/invalid-type");
+    assertIssue(update, "metadata", "validation/invalid-type");
     JsonObject name = raw(api, "PATCH", "/assets/asset_missing", java.util.Map.of(), null, "{\"name\":null}");
     assertIssue(name, "name", "validation/invalid-type");
   }
@@ -753,7 +755,7 @@ class StatefulMockTest {
   @Test void anExpiredGrantIsRefusedByEveryResourceAndTheInfo() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     Asset asset = mock.client().assets().classify(kept("private.png").setVisibility(Visibility.PRIVATE).build());
-    SignedAssetUrl signed = mock.client().cdn().signAssetUrl(CdnSignAssetUrlParams.builder().setAssetId(asset.getId()).setExpiresIn(1L).build());
+    SignedAssetUrl signed = mock.client().cdn().signAssetUrl(CdnSignAssetUrlParams.builder().setAssetId(asset.getId()).setExpiresIn(1).build());
     try (CdnResponse expired = mock.fetchCdn(signed.getUrl())) {
       assertEquals(403, expired.status());
       assertEquals(ErrorCodes.SIGNED_URL_EXPIRED, JsonParser.parseString(new String(expired.readAllBytes(1 << 16), java.nio.charset.StandardCharsets.UTF_8))
@@ -800,6 +802,7 @@ class StatefulMockTest {
       }
     }
     ApiException held = assertThrows(ApiException.class, () -> mock.client().assets().listTimeline(asset.getId(), null));
+    assertEquals("/assets/" + asset.getId() + "/timeline", mock.requests().get(mock.requests().size() - 1).path());
     assertEquals(ErrorCodes.ASSET_HELD, held.getCode());
     assertEquals(java.util.Map.of("hold", "safety"), held.getDetails());
     // A URL the client signs is refused like every other while the hold lasts.
@@ -827,13 +830,16 @@ class StatefulMockTest {
   @Test void aBrowserUploadJoinsTheBundleItsTokenNames() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     Folder folder = mock.client().folders().create(FolderCreateParams.builder().setName("Avatars").build());
-    mock.client().projects().updatePlatformSettings(ProjectPlatformSettingsUpdateParams.builder().setOrigins(List.of("https://app.example")).build());
+    mock.client().projectSettings().update(ProjectSettingsUpdateParams.builder()
+        .setSettings(ProjectSettingsValuesPatchParams.builder().setOrigins(List.of("https://app.example")).build()).build());
     Uploader preset = mock.client().uploaders().ensure(List.of(UploaderParams.builder().setKey("avatars").setName("Avatars")
         .setFolderId(folder.getId()).build())).getUploaders().get(0);
     Asset bundle = mock.client().assets().create(AssetCreateParams.builder().setType(AssetCreateType.BUNDLE).setName("Post").setAuthorId("user-7").build());
     MockCalmLensServerClient.BrowserUpload photo = MockCalmLensServerClient.BrowserUpload.of("me.png", PNG, "image/png").withOrigin("https://app.example");
 
-    String token = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploaderId(preset.getId()).setParentId(bundle.getId()).build()).getToken();
+    String token = mock.client().clientTokens().sign(ClientTokenSignParams.builder()
+        .setUpload(ClientTokenSignParams.UploadOptions.builder().setUploaderId(preset.getId()).setParentId(bundle.getId()).build())
+        .build()).getToken();
     Asset subAsset = mock.receiveBrowserUpload(preset.getId(), photo.withToken(token));
     assertEquals(Optional.of(bundle.getId()), subAsset.getParentId());
     assertEquals(bundle.getFolderId(), subAsset.getFolderId());
@@ -842,10 +848,13 @@ class StatefulMockTest {
     assertEquals(Optional.empty(), subAsset.getClassification().getModeration().getDecision());
 
     // A token naming an asset that isn't a bundle, or giving the sub-asset an external ID, is refused.
-    String notBundle = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploaderId(preset.getId()).setParentId(subAsset.getId()).build()).getToken();
+    String notBundle = mock.client().clientTokens().sign(ClientTokenSignParams.builder()
+        .setUpload(ClientTokenSignParams.UploadOptions.builder().setUploaderId(preset.getId()).setParentId(subAsset.getId()).build())
+        .build()).getToken();
     assertEquals(ErrorCodes.BUNDLE_NOT_A_BUNDLE, assertThrows(ApiException.class, () -> mock.receiveBrowserUpload(preset.getId(), photo.withToken(notBundle))).getCode());
-    String external = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploaderId(preset.getId()).setParentId(bundle.getId())
-        .setExternalId("photo-1").build()).getToken();
+    String external = mock.client().clientTokens().sign(ClientTokenSignParams.builder()
+        .setUpload(ClientTokenSignParams.UploadOptions.builder().setUploaderId(preset.getId()).setParentId(bundle.getId()).setExternalId("photo-1").build())
+        .build()).getToken();
     ApiException refused = assertThrows(ApiException.class, () -> mock.receiveBrowserUpload(preset.getId(), photo.withToken(external)));
     assertEquals(ErrorCodes.BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, refused.getCode());
     assertEquals("externalId", refused.getDetails().get("field"));
@@ -855,10 +864,14 @@ class StatefulMockTest {
   @Test void aBrowserUploadThroughAnUploaderArrivesWithItsTokensRules() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     Folder folder = mock.client().folders().create(FolderCreateParams.builder().setName("Avatars").build());
-    mock.client().projects().updatePlatformSettings(ProjectPlatformSettingsUpdateParams.builder().setOrigins(List.of("https://app.example")).build());
+    mock.client().projectSettings().update(ProjectSettingsUpdateParams.builder()
+        .setSettings(ProjectSettingsValuesPatchParams.builder().setOrigins(List.of("https://app.example")).build()).build());
     Uploader preset = mock.client().uploaders().ensure(List.of(UploaderParams.builder().setKey("avatars").setName("Avatars")
         .setFolderId(folder.getId()).build())).getUploaders().get(0);
-    String token = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploaderId(preset.getId()).setExternalId("avatar-1").setAuthorId("user-7").build()).getToken();
+    String token = mock.client().clientTokens().sign(ClientTokenSignParams.builder()
+        .setUpload(ClientTokenSignParams.UploadOptions.builder().setUploaderId(preset.getId()).setExternalId("avatar-1").build())
+        .setAuthor(ClientTokenSignParams.AuthorOptions.builder().setId("user-7").build())
+        .build()).getToken();
     MockCalmLensServerClient.BrowserUpload photo = MockCalmLensServerClient.BrowserUpload.of("me.png", PNG, "image/png").withOrigin("https://app.example");
 
     String start = mock.client().events().list().getNextCursor();
@@ -873,18 +886,24 @@ class StatefulMockTest {
     assertSame(EventType.ASSET_UPLOADED, uploaded.getType());
     assertEquals(asset.getId(), uploaded.getResource().orElseThrow().getId());
 
-    // Each token uploads one asset, a token uploader needs one, and only the project's pages may upload.
-    assertEquals(ErrorCodes.UPLOAD_TOKEN_USED, assertThrows(ApiException.class, () -> mock.receiveBrowserUpload(preset.getId(), photo.withToken(token))).getCode());
-    assertEquals(ErrorCodes.UPLOADER_TOKEN_REQUIRED, assertThrows(ApiException.class, () -> mock.receiveBrowserUpload(preset.getId(), photo)).getCode());
-    String fresh = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploaderId(preset.getId()).build()).getToken();
+    // Each single-use token uploads one asset, a token uploader needs one, and only the project's pages may upload.
+    assertEquals(ErrorCodes.CLIENT_TOKEN_USED, assertThrows(ApiException.class, () -> mock.receiveBrowserUpload(preset.getId(), photo.withToken(token))).getCode());
+    assertEquals(ErrorCodes.CLIENT_TOKEN_REQUIRED, assertThrows(ApiException.class, () -> mock.receiveBrowserUpload(preset.getId(), photo)).getCode());
+    String fresh = mock.client().clientTokens().sign(ClientTokenSignParams.builder()
+        .setUpload(ClientTokenSignParams.UploadOptions.builder().setUploaderId(preset.getId()).build())
+        .build()).getToken();
     assertEquals(ErrorCodes.UPLOADER_ORIGIN_NOT_ALLOWED, assertThrows(ApiException.class,
         () -> mock.receiveBrowserUpload(preset.getId(), photo.withToken(fresh).withOrigin("https://other.example"))).getCode());
     // A token another key signed, or signed for another uploader, is invalid; an expired one is expired.
-    String foreign = CalmLensServerClient.builder().apiKey("another-key").projectId("project-1").build().uploadTokens()
-        .sign(UploadTokenSignParams.builder().setUploaderId(preset.getId()).build()).getToken();
-    assertEquals(ErrorCodes.UPLOAD_TOKEN_INVALID, assertThrows(ApiException.class, () -> mock.receiveBrowserUpload(preset.getId(), photo.withToken(foreign))).getCode());
-    String expiring = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploaderId(preset.getId()).setExpiresIn(1).build()).getToken();
-    assertEquals(ErrorCodes.UPLOAD_TOKEN_EXPIRED, assertThrows(ApiException.class, () -> mock.receiveBrowserUpload(preset.getId(), photo.withToken(expiring))).getCode());
+    String foreign = CalmLensServerClient.builder().apiKey("another-key").projectId("project-1").build().clientTokens()
+        .sign(ClientTokenSignParams.builder()
+            .setUpload(ClientTokenSignParams.UploadOptions.builder().setUploaderId(preset.getId()).build())
+            .build()).getToken();
+    assertEquals(ErrorCodes.CLIENT_TOKEN_INVALID, assertThrows(ApiException.class, () -> mock.receiveBrowserUpload(preset.getId(), photo.withToken(foreign))).getCode());
+    String expiring = mock.client().clientTokens().sign(ClientTokenSignParams.builder()
+        .setUpload(ClientTokenSignParams.UploadOptions.builder().setUploaderId(preset.getId()).build())
+        .setExpiresIn(1).build()).getToken();
+    assertEquals(ErrorCodes.CLIENT_TOKEN_EXPIRED, assertThrows(ApiException.class, () -> mock.receiveBrowserUpload(preset.getId(), photo.withToken(expiring))).getCode());
     // A refused upload leaves its token unused.
     assertEquals(ErrorCodes.UPLOAD_UNSUPPORTED_TYPE, assertThrows(ApiException.class,
         () -> mock.receiveBrowserUpload(preset.getId(), MockCalmLensServerClient.BrowserUpload.of("x.exe", PNG, "application/x-msdownload").withOrigin("https://app.example").withToken(fresh))).getCode());
@@ -928,7 +947,8 @@ class StatefulMockTest {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     Folder inbox = mock.client().folders().create(FolderCreateParams.builder().setName("Inbox").build());
     Folder avatars = mock.client().folders().create(FolderCreateParams.builder().setName("Avatars").build());
-    ProjectPlatformSettings settings = mock.client().projects().updatePlatformSettings(ProjectPlatformSettingsUpdateParams.builder().setDefaultFolderId(inbox.getId()).build());
+    ProjectSettings settings = mock.client().projectSettings().update(ProjectSettingsUpdateParams.builder()
+        .setSettings(ProjectSettingsValuesPatchParams.builder().setDefaultFolderId(inbox.getId()).build()).build()).getSettings();
     assertEquals(Optional.of(inbox.getId()), settings.getDefaultFolderId());
     List<Uploader> uploaders = mock.client().uploaders().ensure(List.of(
         UploaderParams.builder().setKey("open").setName("Open").setAccess(UploaderAccess.ANYONE).setDailyUploadLimit(10).build(),
@@ -940,11 +960,13 @@ class StatefulMockTest {
     assertEquals(Optional.of(avatars.getId()), mock.receiveBrowserUpload(uploaders.get(1).getId(), photo).getFolderId());
 
     // Cleared, the project's uploads go to the project's root.
-    ProjectPlatformSettings cleared = mock.client().projects().updatePlatformSettings(ProjectPlatformSettingsUpdateParams.builder().clearDefaultFolderId().build());
+    ProjectSettings cleared = mock.client().projectSettings().update(ProjectSettingsUpdateParams.builder()
+        .setSettings(ProjectSettingsValuesPatchParams.builder().clearDefaultFolderId().build()).build()).getSettings();
     assertEquals(Optional.empty(), cleared.getDefaultFolderId());
     assertEquals(Optional.empty(), mock.receiveBrowserUpload(uploaders.get(0).getId(), photo).getFolderId());
-    assertEquals(ErrorCodes.FOLDER_NOT_FOUND, assertThrows(ApiException.class, () -> mock.client().projects().updatePlatformSettings(
-        ProjectPlatformSettingsUpdateParams.builder().setDefaultFolderId("fldr_7Wb3Xm9Rk2Lq4Vt8Np6C").build())).getCode());
+    assertEquals(ErrorCodes.FOLDER_NOT_FOUND, assertThrows(ApiException.class, () -> mock.client().projectSettings().update(
+        ProjectSettingsUpdateParams.builder()
+            .setSettings(ProjectSettingsValuesPatchParams.builder().setDefaultFolderId("fldr_7Wb3Xm9Rk2Lq4Vt8Np6C").build()).build())).getCode());
   }
 
   @Test void assetsListByUploader() {
@@ -1089,13 +1111,14 @@ class StatefulMockTest {
   /** Projects start with attachments off and no attachment uploader, and imported posts validate up to four attachment URLs. */
   @Test void postAttachmentsAreValidatedOnImportAndDefaultOffOnProjects() throws Exception {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
-    ProjectPlatformSettings settings = mock.client().projects().getPlatformSettings();
+    ProjectSettingsResource settings = mock.client().projectSettings().retrieve();
     assertEquals(Optional.empty(), settings.getAttachmentUploaderId());
-    assertFalse(settings.getDiscussions().getAttachments());
+    assertFalse(settings.getSettings().getDiscussions().getAttachments());
 
-    ProjectPlatformSettings enabled = mock.client().projects().updatePlatformSettings(ProjectPlatformSettingsUpdateParams.builder()
-        .setDiscussions(DiscussionSettingsParams.builder().setAttachments(true).build()).build());
-    assertTrue(enabled.getDiscussions().getAttachments());
+    ProjectSettingsResource enabled = mock.client().projectSettings().update(ProjectSettingsUpdateParams.builder()
+        .setSettings(ProjectSettingsValuesPatchParams.builder()
+            .setDiscussions(DiscussionSettingsPatchParams.builder().setAttachments(true).build()).build()).build());
+    assertTrue(enabled.getSettings().getDiscussions().getAttachments());
     assertEquals(Optional.empty(), enabled.getAttachmentUploaderId());
 
     java.time.Instant postedAt = java.time.Instant.ofEpochMilli(1_600_000_000_000L);
@@ -1129,5 +1152,92 @@ class StatefulMockTest {
         DiscussionImportParams.builder().setPosts(List.of(baseLine.setId("c3")
             .setAttachments(List.of(DiscussionImportAttachmentParams.of("ftp://example.com/a.jpg"))).build())).build()));
     assertIssue(JsonParser.parseString(badUrl.getBody().orElseThrow()).getAsJsonObject(), "posts.0.attachments.0.url", "validation/invalid-format");
+  }
+
+  @Test void metadataMapTypesAndNullsAltTextSetVisibilityEventsAuthorLimitAndSearchCursors() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    mock.client().metadataFields().ensure(MetadataFieldsEnsureParams.builder()
+        .setFields(List.of(
+            MetadataFieldParams.builder().setId("count").setTitle("Count").setType(MetadataFieldType.NUMBER).build(),
+            MetadataFieldParams.builder().setId("published").setTitle("Published").setType(MetadataFieldType.DATE).build(),
+            MetadataFieldParams.builder().setId("source").setTitle("Source").setType(MetadataFieldType.URL).build(),
+            MetadataFieldParams.builder().setId("featured").setTitle("Featured").setType(MetadataFieldType.BOOLEAN).build()))
+        .build());
+
+    java.util.Map<String, Object> validMeta = new java.util.LinkedHashMap<>();
+    validMeta.put("count", 3);
+    validMeta.put("published", "2026-05-01");
+    validMeta.put("source", "https://example.com/item");
+    validMeta.put("featured", true);
+    validMeta.put("ignoredNull", null);
+    Asset created = mock.client().assets().create(kept("photo.png")
+        .setMetadata(validMeta)
+        .setAltText("  Red barn  ")
+        .setAuthorId("author-1")
+        .build());
+    assertEquals(Optional.of("Red barn"), created.getAltText());
+    assertEquals(3L, created.getMetadata().get("count"));
+    assertFalse(created.getMetadata().containsKey("ignoredNull"));
+
+    Asset textAsset = mock.client().text().classify(TextClassifyParams.builder()
+        .setText("hello world")
+        .setAltText("Greeting text")
+        .setMetadata(java.util.Map.of("count", 1))
+        .build());
+    assertEquals(Optional.of("Greeting text"), textAsset.getAltText());
+    assertEquals(1L, textAsset.getMetadata().get("count"));
+
+    // Declared field types are enforced across create, update, and batch.
+    assertEquals(ErrorCodes.VALIDATION_INVALID_REQUEST, assertThrows(BadRequestException.class, () -> mock.client().assets().create(
+        kept("bad.png").setMetadata(java.util.Map.of("count", "three")).build())).getCode());
+    assertEquals(ErrorCodes.VALIDATION_INVALID_REQUEST, assertThrows(BadRequestException.class, () -> mock.client().assets().update(
+        created.getId(), AssetUpdateParams.builder().setMetadata(java.util.Map.of("source", "not-a-url")).build())).getCode());
+    assertEquals(ErrorCodes.VALIDATION_INVALID_REQUEST, assertThrows(BadRequestException.class, () -> mock.client().assets().update(
+        created.getId(), AssetUpdateParams.builder().setMetadata(java.util.Map.of("published", "not-a-date")).build())).getCode());
+
+    // Batch update-metadata sends explicit nulls cleanly and removes those keys.
+    java.util.Map<String, Object> removeCount = new java.util.LinkedHashMap<>();
+    removeCount.put("count", null);
+    removeCount.put("featured", false);
+    mock.client().assets().batch(AssetBatchParams.builder()
+        .setAssetIds(List.of(created.getId()))
+        .setOperation(AssetBatchOperation.UPDATE_METADATA)
+        .setMetadata(removeCount)
+        .build());
+    Asset afterBatchMeta = mock.client().assets().retrieve(created.getId());
+    assertFalse(afterBatchMeta.getMetadata().containsKey("count"));
+    assertEquals(false, afterBatchMeta.getMetadata().get("featured"));
+
+    // Batch set-visibility updates asset visibility.
+    mock.client().assets().batch(AssetBatchParams.builder()
+        .setAssetIds(List.of(created.getId(), textAsset.getId()))
+        .setOperation(AssetBatchOperation.SET_VISIBILITY)
+        .setVisibility(Visibility.PUBLIC)
+        .build());
+    assertSame(Visibility.PUBLIC, mock.client().assets().retrieve(created.getId()).getVisibility());
+    assertSame(Visibility.PUBLIC, mock.client().assets().retrieve(textAsset.getId()).getVisibility());
+
+    // events().list defaults to since=0 when both cursor and since are omitted.
+    EventsPage feed = mock.client().events().list();
+    assertFalse(feed.getItems().isEmpty());
+
+    // authors().listSignals accepts limit parameter and rejects out-of-range limits.
+    assertEquals(List.of(), mock.client().authors().listSignals("author-1", AuthorListSignalsParams.builder().setLimit(10).build()).getItems());
+    assertEquals("10", mock.requests().get(mock.requests().size() - 1).query().get("limit"));
+    assertEquals(ErrorCodes.VALIDATION_INVALID_REQUEST, assertThrows(BadRequestException.class, () -> mock.client().authors().listSignals(
+        "author-1", AuthorListSignalsParams.builder().setLimit(101).build())).getCode());
+
+    // assets().search supports cursor pagination and reports nextCursor / hasMore.
+    Asset third = mock.client().assets().create(kept("photo-2.png").build());
+    AssetSearchResponse page1 = mock.client().assets().search(AssetSearchParams.builder().setQuery("photo").setPageSize(1).build());
+    assertEquals(1, page1.getItems().size());
+    assertTrue(page1.getHasMore());
+    String nextCursor = page1.getNextCursor().orElseThrow();
+    AssetSearchResponse page2 = mock.client().assets().search(AssetSearchParams.builder().setQuery("photo").setPageSize(1).setCursor(nextCursor).build());
+    assertEquals(1, page2.getItems().size());
+    assertFalse(page2.getHasMore());
+    assertTrue(page2.getNextCursor().isEmpty());
+    assertNotEquals(page1.getItems().get(0).getAsset().getId(), page2.getItems().get(0).getAsset().getId());
+    assertTrue(List.of(created.getId(), third.getId()).contains(page2.getItems().get(0).getAsset().getId()));
   }
 }

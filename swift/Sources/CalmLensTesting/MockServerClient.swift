@@ -138,24 +138,16 @@ public final class MockServerClient: @unchecked Sendable {
     return J(grants.items.filter(\.isObject))
   }
 
-  /// Signs an upload token like ``CalmLensServerClient/UploadTokens/sign(uploaderId:expiresIn:externalId:authorId:parentId:)``,
-  /// with the same checks, at a fixed time (epoch milliseconds) and with a fixed nonce, so tests can compare exact tokens.
-  public static func signUploadToken(
-    apiKey: String, uploaderId: String, expiresIn: Int = CalmLensServerClient.UploadTokens.defaultTtlSeconds, externalId: String? = nil,
-    authorId: String? = nil, parentId: String? = nil, now: Int64, nonce: String
+  /// Signs a client token like ``CalmLensServerClient/ClientTokens/sign(read:upload:author:expiresIn:)``,
+  /// with the same checks, at a fixed time (epoch milliseconds) and with a fixed nonce, so tests can
+  /// compare exact tokens.
+  public static func signClientToken(
+    apiKey: String, projectId: String, read: ClientTokenReadOptions? = nil, upload: ClientTokenUploadOptions? = nil,
+    author: ClientTokenAuthorOptions? = nil, expiresIn: Int = CalmLensServerClient.ClientTokens.defaultTtlSeconds, now: Int64,
+    nonce: String = UUID().uuidString.lowercased()
   ) throws -> SignedToken {
-    try CalmLensServerClient.UploadTokens.sign(
-      apiKey: apiKey, uploaderId: uploaderId, expiresIn: expiresIn, externalId: externalId, authorId: authorId, parentId: parentId, now: now,
-      nonce: nonce)
-  }
-
-  /// Signs an author token like ``CalmLensServerClient/AuthorTokens/sign(user:expiresInSeconds:)``,
-  /// with the same checks, at a fixed time (epoch milliseconds), so tests can compare exact tokens.
-  public static func signAuthorToken(
-    apiKey: String, projectId: String, user: AuthorTokenUser, expiresInSeconds: Int = CalmLensServerClient.AuthorTokens.defaultTtlSeconds,
-    now: Int64
-  ) throws -> SignedToken {
-    try CalmLensServerClient.AuthorTokens.sign(apiKey: apiKey, projectId: projectId, user: user, expiresInSeconds: expiresInSeconds, now: now)
+    try CalmLensServerClient.ClientTokens.sign(
+      apiKey: apiKey, projectId: projectId, read: read, upload: upload, author: author, expiresIn: expiresIn, now: now, nonce: nonce)
   }
 
   /// Signs an asset URL like ``CalmLensServerClient/Cdn/signAssetUrl(_:expiresIn:)``, with the same
@@ -209,10 +201,10 @@ public final class MockServerClient: @unchecked Sendable {
   }
 
   /// Receives an upload through an uploader as if a browser sent it, for testing what your server
-  /// does with uploads it never makes itself. An uploader with `access: token` needs an
-  /// `uploadToken`, each token uploads one asset, and the asset takes the token's external ID.
+  /// does with uploads it never makes itself. An uploader with `access: token` needs a client token
+  /// with `upload` capability; single-use tokens upload one asset, and the asset takes the token's external ID.
   /// - Parameter wait: false queues it, as `?wait=false` does.
-  /// - Throws: the API's errors, such as `uploader/token-required` or `upload-token/used`.
+  /// - Throws: the API's errors, such as `client-token/required` or `client-token/used`.
   @discardableResult
   public func receiveUploaderUpload(
     _ uploaderId: String, content: Data, name: String, contentType: String = "application/octet-stream", uploadToken: String? = nil,
@@ -361,16 +353,16 @@ public final class MockServerClient: @unchecked Sendable {
       ],
       "folders": ["list", "retrieve", "create", "update", "delete", "move"],
       "authors": ["list", "retrieve", "update", "delete", "listSignals", "export", "deleteAvatar", "updateProfile", "endSessions"],
-      "projects": ["getPlatformSettings", "updatePlatformSettings", "createPickerToken", "importDiscussions"],
+      "projects": ["importDiscussions"],
       "domains": ["list", "create", "retrieve", "update", "delete"],
       "threads": ["list", "retrieve", "update"],
       "posts": ["list", "retrieve", "update"],
       "hashLists": ["list", "retrieve", "create", "update", "delete", "listEntries", "addEntry", "removeEntry"],
       "policies": ["list", "retrieve", "retrieveAssigned", "create", "update", "reset", "upgrade", "setAutomaticUpdates", "delete", "assign"],
       "lenses": ["list", "create", "retrieve", "update", "delete"],
-      "uploaders": ["list", "ensure", "delete"],
-      "projectSettings": ["get", "update", "patch"],
-      "metadataFields": ["list", "ensure", "delete"],
+      "uploaders": ["list", "retrieve", "create", "update", "ensure", "delete"],
+      "projectSettings": ["retrieve", "replace", "update"],
+      "metadataFields": ["list", "retrieve", "create", "update", "ensure", "delete"],
       "text": ["classify"], "events": ["list", "retrieveAsset"], "cdn": ["serve", "getAssetInfo"],
     ]
     return Set(operations.flatMap { resource, methods in methods.map { "\(resource).\($0)" } } + ["ensureLens", "ensureLenses"])

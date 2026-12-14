@@ -304,7 +304,7 @@ final class MockApi {
       "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update", "folders.delete", "folders.move",
       "authors.list", "authors.retrieve", "authors.listSignals", "authors.update", "authors.delete", "authors.export",
       "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions",
-      "projects.getPlatformSettings", "projects.updatePlatformSettings", "projects.createPickerToken", "projects.importDiscussions",
+      "projects.importDiscussions",
       "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
       "threads.list", "threads.iterate", "threads.retrieve", "threads.update",
       "posts.list", "posts.iterate", "posts.retrieve", "posts.update",
@@ -314,9 +314,9 @@ final class MockApi {
       "policies.upgrade", "policies.setAutomaticUpdates", "policies.delete", "policies.retrieveAssigned", "policies.assign",
       "lenses.list", "lenses.iterate", "lenses.create", "lenses.retrieve", "lenses.update", "lenses.delete",
       "ensureLens", "ensureLenses",
-      "uploaders.list", "uploaders.iterate", "uploaders.ensure", "uploaders.delete",
-      "projectSettings.get", "projectSettings.update", "projectSettings.patch",
-      "metadataFields.list", "metadataFields.ensure", "metadataFields.delete");
+      "uploaders.list", "uploaders.iterate", "uploaders.retrieve", "uploaders.create", "uploaders.update", "uploaders.ensure", "uploaders.delete",
+      "projectSettings.retrieve", "projectSettings.replace", "projectSettings.update",
+      "metadataFields.list", "metadataFields.retrieve", "metadataFields.create", "metadataFields.update", "metadataFields.ensure", "metadataFields.delete");
 
   /** A request URL's path after the API or CDN base URL, with its segments decoded. */
   String relativePath(String url) {
@@ -356,10 +356,14 @@ final class MockApi {
     String method = request.method();
     if (parts.size() >= 3 && parts.get(0).equals("projects")) {
       String route = method + " " + String.join("/", parts.subList(2, parts.size()));
-      if (parts.size() == 5 && parts.get(2).equals("assets") && parts.get(4).equals("timeline") && method.equals("GET"))
-        return Set.of("assets.listTimeline", "assets.iterateTimeline");
-      if (parts.size() == 4 && parts.get(2).equals("metadata-fields") && method.equals("DELETE"))
-        return Set.of("metadataFields.delete");
+      if (parts.size() == 4 && parts.get(2).equals("metadata-fields")) {
+        return switch (method) {
+          case "GET" -> Set.of("metadataFields.retrieve");
+          case "PATCH" -> Set.of("metadataFields.update");
+          case "DELETE" -> Set.of("metadataFields.delete");
+          default -> Set.of();
+        };
+      }
       if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("signals") && method.equals("GET"))
         return Set.of("authors.listSignals");
       if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("export") && method.equals("GET"))
@@ -386,18 +390,17 @@ final class MockApi {
         case "GET lenses" -> Set.of("lenses.list", "lenses.iterate");
         case "POST lenses" -> Set.of("lenses.create");
         case "GET uploaders" -> Set.of("uploaders.list", "uploaders.iterate");
+        case "POST uploaders" -> Set.of("uploaders.create");
         case "PUT uploaders" -> Set.of("uploaders.ensure");
-        case "GET settings" -> Set.of("projectSettings.get");
-        case "PUT settings" -> Set.of("projectSettings.update");
-        case "PATCH settings" -> Set.of("projectSettings.patch");
+        case "GET settings" -> Set.of("projectSettings.retrieve");
+        case "PUT settings" -> Set.of("projectSettings.replace");
+        case "PATCH settings" -> Set.of("projectSettings.update");
         case "GET metadata-fields" -> Set.of("metadataFields.list");
+        case "POST metadata-fields" -> Set.of("metadataFields.create");
         case "PUT metadata-fields" -> Set.of("metadataFields.ensure");
         case "GET folders" -> Set.of("folders.list", "folders.iterate");
         case "POST folders" -> Set.of("folders.create");
         case "GET authors" -> Set.of("authors.list");
-        case "GET platform-settings" -> Set.of("projects.getPlatformSettings");
-        case "PATCH platform-settings" -> Set.of("projects.updatePlatformSettings");
-        case "POST picker-tokens" -> Set.of("projects.createPickerToken");
         case "POST discussion-imports" -> Set.of("projects.importDiscussions");
         case "GET threads" -> Set.of("threads.list", "threads.iterate");
         case "GET posts" -> Set.of("posts.list", "posts.iterate");
@@ -435,6 +438,7 @@ final class MockApi {
       case "assets DELETE " -> Set.of("assets.delete");
       case "assets GET children" -> Set.of("assets.listChildren", "assets.iterateChildren");
       case "assets GET similar" -> Set.of("assets.findSimilar");
+      case "assets GET timeline" -> Set.of("assets.listTimeline", "assets.iterateTimeline");
       case "assets GET versions" -> Set.of("assets.listVersions", "assets.iterateVersions");
       case "assets POST restore" -> Set.of("assets.restore");
       case "assets POST rollback" -> Set.of("assets.rollback");
@@ -457,6 +461,8 @@ final class MockApi {
       case "lenses GET " -> Set.of("lenses.retrieve");
       case "lenses PATCH " -> Set.of("lenses.update");
       case "lenses DELETE " -> Set.of("lenses.delete");
+      case "uploaders GET " -> Set.of("uploaders.retrieve");
+      case "uploaders PATCH " -> Set.of("uploaders.update");
       case "uploaders DELETE " -> Set.of("uploaders.delete");
       case "hash-lists POST entries" -> Set.of("hashLists.addEntry");
       case "hash-list-entries DELETE " -> Set.of("hashLists.removeEntry");
@@ -768,21 +774,86 @@ final class MockApi {
 
   private static JsonElement nullable(String value) { return value == null ? JsonNull.INSTANCE : new JsonPrimitive(value); }
 
-  /**
-   * Refuses {@code metadata} the API's schema refuses: it is null or a list of {@code {id, value}}
-   * objects with a string {@code id} and any JSON {@code value}.
-   */
-  private static void checkMetadata(JsonElement metadata) throws Failure {
-    if (metadata == null || metadata.isJsonNull()) return;
-    if (!metadata.isJsonArray()) throw Failure.validation("validation/invalid-type", "metadata", metadata);
-    JsonArray items = metadata.getAsJsonArray();
-    for (int index = 0; index < items.size(); index++) {
-      JsonElement item = items.get(index);
-      if (!item.isJsonObject()) throw Failure.validation("validation/invalid-type", "metadata." + index, item);
-      JsonElement id = item.getAsJsonObject().get("id");
-      if (id == null || !id.isJsonPrimitive() || !id.getAsJsonPrimitive().isString()) throw Failure.validation("validation/invalid-type", "metadata." + index + ".id", id);
-      if (!item.getAsJsonObject().has("value")) throw Failure.validation("validation/invalid-value", "metadata." + index + ".value", null);
+  private static final int MAX_METADATA_KEYS = 100;
+  private static final int MAX_ALT_TEXT_LENGTH = 500;
+  private static final Pattern ISO_DATE_VALUE = Pattern.compile(
+      "^(\\d{4}-\\d{2}-\\d{2})(?:[T ](\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?)(Z|[+-]\\d{2}:?\\d{2})?)?$",
+      Pattern.CASE_INSENSITIVE);
+
+  /** Validates an asset's {@code metadata} map, its keys, values and any declared field types, returning a copy with nulls removed. */
+  private JsonObject checkMetadata(JsonElement metadata) throws Failure {
+    if (metadata == null || metadata.isJsonNull()) return new JsonObject();
+    if (!metadata.isJsonObject()) throw Failure.validation("validation/invalid-type", "metadata", metadata);
+    JsonObject map = metadata.getAsJsonObject();
+    if (map.size() > MAX_METADATA_KEYS) throw Failure.validation("validation/too-big", "metadata", map);
+    JsonObject cleaned = new JsonObject();
+    for (Map.Entry<String, JsonElement> entry : map.entrySet()) {
+      String key = entry.getKey();
+      if (key.isEmpty()) throw Failure.validation("validation/too-small", "metadata", metadata);
+      if (key.length() > 128) throw Failure.validation("validation/too-big", "metadata." + key, metadata);
+      JsonElement value = entry.getValue();
+      if (value == null || value.isJsonNull()) continue;
+      if (!value.isJsonPrimitive()) throw Failure.validation("validation/invalid-type", "metadata." + key, value);
+      JsonPrimitive primitive = value.getAsJsonPrimitive();
+      if (primitive.isNumber() && !Double.isFinite(primitive.getAsDouble()))
+        throw Failure.validation("validation/invalid-type", "metadata." + key, value);
+      validateMetadataFieldValue(key, primitive);
+      cleaned.add(key, value.deepCopy());
     }
+    return cleaned;
+  }
+
+  /** Enforces any matching declared metadata field type against a non-null primitive value. */
+  private void validateMetadataFieldValue(String key, JsonPrimitive value) throws Failure {
+    JsonObject field = metadataFieldList.stream().filter(f -> key.equals(str(f, "id"))).findFirst().orElse(null);
+    if (field == null) return;
+    String path = "metadata." + key;
+    switch (str(field, "type")) {
+      case "string" -> {
+        if (!value.isString()) throw Failure.validation("validation/invalid-type", path, value);
+      }
+      case "number" -> {
+        if (!value.isNumber() || !Double.isFinite(value.getAsDouble()))
+          throw Failure.validation("validation/invalid-type", path, value);
+      }
+      case "boolean" -> {
+        if (!value.isBoolean()) throw Failure.validation("validation/invalid-type", path, value);
+      }
+      case "date" -> {
+        if (!value.isString()) throw Failure.validation("validation/invalid-type", path, value);
+        String text = value.getAsString();
+        Matcher match = ISO_DATE_VALUE.matcher(text);
+        if (!match.matches()) throw Failure.validation("validation/invalid-value", path, value);
+        try {
+          java.time.LocalDate.parse(match.group(1));
+          if (match.group(2) != null) java.time.LocalTime.parse(match.group(2));
+          if (match.group(3) != null && !match.group(3).equalsIgnoreCase("Z")) java.time.ZoneOffset.of(match.group(3));
+        } catch (RuntimeException invalid) {
+          throw Failure.validation("validation/invalid-value", path, value);
+        }
+      }
+      case "url" -> {
+        if (!value.isString()) throw Failure.validation("validation/invalid-type", path, value);
+        try {
+          java.net.URI uri = new java.net.URI(value.getAsString());
+          String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+          if ((!scheme.equals("http") && !scheme.equals("https")) || uri.getHost() == null || uri.getHost().isEmpty())
+            throw Failure.validation("validation/invalid-value", path, value);
+        } catch (java.net.URISyntaxException invalid) {
+          throw Failure.validation("validation/invalid-value", path, value);
+        }
+      }
+      default -> {}
+    }
+  }
+
+  /** Validates and trims an asset's {@code altText}: blank strings normalize to JSON null. */
+  private static JsonElement checkAltText(JsonElement altText) throws Failure {
+    if (altText == null || altText.isJsonNull()) return JsonNull.INSTANCE;
+    if (!isString(altText)) throw Failure.validation("validation/invalid-type", "altText", altText);
+    String trimmed = altText.getAsString().strip();
+    if (trimmed.length() > MAX_ALT_TEXT_LENGTH) throw Failure.validation("validation/too-big", "altText", altText);
+    return trimmed.isEmpty() ? JsonNull.INSTANCE : new JsonPrimitive(trimmed);
   }
 
   // ------------------------------------------------------------------ Routes
@@ -798,18 +869,17 @@ final class MockApi {
         case "GET lenses": return page(new ArrayList<>(lenses.values()), q, Json.write(new JsonPrimitive(projectId + "/lenses")), null);
         case "POST lenses": return createLens(body);
         case "GET uploaders": return listUploaders(q);
+        case "POST uploaders": created = true; return createUploader(body, now);
         case "PUT uploaders": return ensureUploaders(body, now);
         case "GET settings": return toProjectSettings();
-        case "PUT settings": return updateProjectSettings(body);
+        case "PUT settings": return replaceProjectSettings(body);
         case "PATCH settings": return patchProjectSettings(body);
         case "GET metadata-fields": return toMetadataFields();
+        case "POST metadata-fields": created = true; return createMetadataField(body);
         case "PUT metadata-fields": return ensureMetadataFields(body);
         case "GET folders": return listFolders(q);
         case "POST folders": return createFolder(body, now);
         case "GET authors": return listAuthors(q);
-        case "GET platform-settings": return platformSettings();
-        case "PATCH platform-settings": return updatePlatformSettings(body, now);
-        case "POST picker-tokens": return createPickerToken(body, now);
         case "POST discussion-imports": return importDiscussions(body, now);
         case "GET threads": return listThreads(q);
         case "GET posts": return listPosts(q);
@@ -825,12 +895,17 @@ final class MockApi {
         case "POST assets/batch": return batch(body, now);
         default: break;
       }
-      if (parts.size() == 5 && parts.get(2).equals("assets") && parts.get(4).equals("timeline") && method.equals("GET"))
-        return timeline(asset(parts.get(3)), q);
-      if (parts.size() == 4 && parts.get(2).equals("metadata-fields") && method.equals("DELETE"))
-        return deleteMetadataField(parts.get(3), q);
+      if (parts.size() == 4 && parts.get(2).equals("metadata-fields")) {
+        return switch (method) {
+          case "GET" -> getMetadataField(parts.get(3));
+          case "PATCH" -> updateMetadataField(parts.get(3), body);
+          case "DELETE" -> deleteMetadataField(parts.get(3), q);
+          default -> throw unsupported(method, "/" + String.join("/", parts));
+        };
+      }
       if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("signals") && method.equals("GET")) {
         // The mock records no bot or spam signals: a known author has none.
+        coercedWhole(q.get("limit"), "limit", 1, 100);
         author(parts.get(3));
         JsonObject signals = new JsonObject();
         signals.add("items", new JsonArray());
@@ -877,7 +952,14 @@ final class MockApi {
       if (List.of("threads", "posts").contains(parts.get(0))) return discussionRoute(parts.get(0), method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("policies")) return policyRoute(method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("lenses") && parts.size() == 2) return lensRoute(method, parts.get(1), body);
-      if (parts.get(0).equals("uploaders") && parts.size() == 2 && method.equals("DELETE")) return deleteUploader(parts.get(1));
+      if (parts.get(0).equals("uploaders") && parts.size() == 2) {
+        return switch (method) {
+          case "GET" -> uploader(parts.get(1));
+          case "PATCH" -> updateUploader(parts.get(1), body, now);
+          case "DELETE" -> deleteUploader(parts.get(1));
+          default -> throw unsupported(method, "/" + String.join("/", parts));
+        };
+      }
       if (parts.get(0).equals("hash-list-entries") && parts.size() == 2 && method.equals("DELETE")) {
         JsonObject entry = storage.hashListEntries.get(parts.get(1));
         if (entry == null || !projectId.equals(str(entry, "projectId"))) throw new Failure(ErrorCodes.HASH_LIST_ENTRY_NOT_FOUND, "Hash list entry not found");
@@ -1082,10 +1164,10 @@ final class MockApi {
     if (code != null) throw new Failure(code);
   }
 
-  /** The nonces of the upload tokens that created an asset: each token uploads one. */
+  /** The nonces of single-use client tokens that created an asset: each uploads one. */
   private final Set<String> usedUploadTokens = new HashSet<>();
-  /** The longest a signed upload token lives, in seconds, and the clock difference the API allows. */
-  private static final long UPLOAD_TOKEN_MAX_TTL_MS = 3_600_000L, UPLOAD_TOKEN_CLOCK_SKEW_MS = 60_000L;
+  /** The longest a signed client token lives, in milliseconds, and the clock difference the API allows. */
+  private static final long CLIENT_TOKEN_MAX_TTL_MS = 3_600_000L, CLIENT_TOKEN_CLOCK_SKEW_MS = 60_000L;
 
   /**
    * Whether a project's {@code origins} include {@code origin}: an origin it lists exactly, web-view
@@ -1108,30 +1190,32 @@ final class MockApi {
    * A browser upload through an uploader, as {@code POST /uploaders/:id/assets} receives
    * it (UploaderUploads.ts), in the API's order: the uploader must exist and be on, the page's
    * origin be one of its project's (any origin when the project lists none), the token (when there is
-   * one) verify against the client's API key for this uploader and not be expired, and a {@code
-   * token} uploader needs one. A token uploads one asset, and its external ID is the upload's. The
-   * upload then goes through the uploader like an API-key upload
-   * naming it, queued for processing.
+   * one) verify against the client's API key for this project and uploader and not be expired, and a
+   * {@code token} uploader needs one. A single-use token uploads one asset, and its external ID is
+   * the upload's. The upload then goes through the uploader like an API-key upload naming it, queued
+   * for processing.
    */
   JsonObject uploaderUpload(String uploaderId, String token, String origin, String name, byte[] content, String contentType, boolean queue) throws Failure {
     JsonObject uploader = uploader(uploaderId);
     if (!bool(uploader, "enabled")) throw new Failure(ErrorCodes.UPLOADER_DISABLED);
     // Like the API, a browser must send one of the project's origins, unless it lists none.
-    JsonObject settings = platformSettings();
+    JsonObject settings = toProjectSettings().getAsJsonObject("settings");
     JsonArray origins = settings.getAsJsonArray("origins");
     if (!origins.isEmpty() && (origin == null ? !bool(settings, "nativeApps") : !projectAllowsOrigin(origins, origin.toLowerCase(java.util.Locale.ROOT))))
       throw new Failure(ErrorCodes.UPLOADER_ORIGIN_NOT_ALLOWED);
-    JsonObject claims = token == null ? null : verifyUploadToken(token, uploaderId);
-    if ("token".equals(str(uploader, "access")) && claims == null) throw new Failure(ErrorCodes.UPLOADER_TOKEN_REQUIRED);
-    String nonce = claims == null ? null : str(claims, "n");
-    if (nonce != null && usedUploadTokens.contains(nonce)) throw new Failure(ErrorCodes.UPLOAD_TOKEN_USED);
+    JsonObject claims = token == null ? null : verifyClientUploadToken(token, uploaderId);
+    if ("token".equals(str(uploader, "access")) && claims == null) throw new Failure(ErrorCodes.CLIENT_TOKEN_REQUIRED);
+    JsonObject uploadClaims = claims == null ? null : claims.getAsJsonObject("u");
+    JsonObject authorClaims = claims == null || !(claims.get("a") instanceof JsonObject a) ? null : a;
+    String nonce = uploadClaims == null ? null : str(uploadClaims, "n");
+    if (nonce != null && usedUploadTokens.contains(nonce)) throw new Failure(ErrorCodes.CLIENT_TOKEN_USED);
     JsonObject fields = new JsonObject();
     fields.addProperty("name", name);
     fields.addProperty("uploaderId", uploaderId);
-    if (claims != null && str(claims, "x") != null) fields.addProperty("externalId", str(claims, "x"));
-    if (claims != null && str(claims, "a") != null) fields.addProperty("authorId", str(claims, "a"));
+    if (uploadClaims != null && str(uploadClaims, "x") != null) fields.addProperty("externalId", str(uploadClaims, "x"));
+    if (authorClaims != null && str(authorClaims, "u") != null) fields.addProperty("authorId", str(authorClaims, "u"));
     // Like the API, the upload joins the bundle its token names as one of its sub-assets.
-    if (claims != null && str(claims, "p") != null) fields.addProperty("parentId", str(claims, "p"));
+    if (uploadClaims != null && str(uploadClaims, "p") != null) fields.addProperty("parentId", str(uploadClaims, "p"));
     JsonObject query = new JsonObject();
     query.addProperty("wait", !queue);
     query.addProperty("contentType", contentType);
@@ -1145,32 +1229,37 @@ final class MockApi {
     }
   }
 
-  /** An upload token's claims, when the client's API key signed it for {@code uploaderId} and it is still good. */
-  private JsonObject verifyUploadToken(String token, String uploaderId) throws Failure {
+  /** A client token's claims, when the client's API key signed it for this project and {@code uploaderId} and it is still good. */
+  private JsonObject verifyClientUploadToken(String token, String uploaderId) throws Failure {
     int dot = token.lastIndexOf('.');
-    if (!token.startsWith("clut_") || dot < 5) throw new Failure(ErrorCodes.UPLOAD_TOKEN_INVALID);
+    if (!token.startsWith("clct_") || dot < 5 || token.indexOf('.', 5) != dot) throw new Failure(ErrorCodes.CLIENT_TOKEN_INVALID);
     String body = token.substring(5, dot), signature = token.substring(dot + 1);
+    if (!signature.matches("[0-9a-f]{64}")) throw new Failure(ErrorCodes.CLIENT_TOKEN_INVALID);
     JsonObject claims;
     try {
       claims = com.google.gson.JsonParser.parseString(new String(java.util.Base64.getUrlDecoder().decode(body), StandardCharsets.UTF_8)).getAsJsonObject();
     } catch (RuntimeException unreadable) {
-      throw new Failure(ErrorCodes.UPLOAD_TOKEN_INVALID);
+      throw new Failure(ErrorCodes.CLIENT_TOKEN_INVALID);
     }
-    if (!uploaderId.equals(str(claims, "u")) || !(claims.get("e") instanceof JsonPrimitive e) || !e.isNumber())
-      throw new Failure(ErrorCodes.UPLOAD_TOKEN_INVALID);
+    if (!(claims.get("v") instanceof JsonPrimitive v) || !v.isNumber() || v.getAsDouble() != 1
+        || !projectId.equals(str(claims, "p"))
+        || !(claims.get("u") instanceof JsonObject u)
+        || !uploaderId.equals(str(u, "u"))
+        || !(claims.get("e") instanceof JsonPrimitive e) || !e.isNumber())
+      throw new Failure(ErrorCodes.CLIENT_TOKEN_INVALID);
     long now = now(), expiresAt = e.getAsLong();
-    if (expiresAt <= now) throw new Failure(ErrorCodes.UPLOAD_TOKEN_EXPIRED);
-    if (expiresAt > now + UPLOAD_TOKEN_MAX_TTL_MS + UPLOAD_TOKEN_CLOCK_SKEW_MS) {
-      long max = UPLOAD_TOKEN_MAX_TTL_MS / 1000;
-      throw new Failure(ErrorCodes.UPLOAD_TOKEN_INVALID, ErrorCodes.httpStatus(ErrorCodes.UPLOAD_TOKEN_INVALID).orElse(401), "The upload token lasts longer than "
-          + max + " seconds, the longest an upload token may last. Sign it with a shorter expiresIn.", Map.of("maxExpiresInSeconds", max));
+    if (expiresAt <= now) throw new Failure(ErrorCodes.CLIENT_TOKEN_EXPIRED);
+    if (expiresAt > now + CLIENT_TOKEN_MAX_TTL_MS + CLIENT_TOKEN_CLOCK_SKEW_MS) {
+      long max = CLIENT_TOKEN_MAX_TTL_MS / 1000;
+      throw new Failure(ErrorCodes.CLIENT_TOKEN_INVALID, ErrorCodes.httpStatus(ErrorCodes.CLIENT_TOKEN_INVALID).orElse(401), "The client token lasts longer than "
+          + max + " seconds, the longest a client token may last. Sign it with a shorter expiresIn.", Map.of("maxExpiresInSeconds", max));
     }
     try {
       String secret = java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(clientApiKey.getBytes(StandardCharsets.UTF_8)));
       javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
       mac.init(new javax.crypto.spec.SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-      byte[] expected = java.util.HexFormat.of().formatHex(mac.doFinal(("calmlens-upload-token:v1:" + body).getBytes(StandardCharsets.UTF_8))).getBytes(StandardCharsets.UTF_8);
-      if (!MessageDigest.isEqual(expected, signature.getBytes(StandardCharsets.UTF_8))) throw new Failure(ErrorCodes.UPLOAD_TOKEN_INVALID);
+      byte[] expected = java.util.HexFormat.of().formatHex(mac.doFinal(("calmlens-client-token:v1:" + body).getBytes(StandardCharsets.UTF_8))).getBytes(StandardCharsets.UTF_8);
+      if (!MessageDigest.isEqual(expected, signature.getBytes(StandardCharsets.UTF_8))) throw new Failure(ErrorCodes.CLIENT_TOKEN_INVALID);
     } catch (java.security.GeneralSecurityException impossible) {
       throw new IllegalStateException(impossible);
     }
@@ -1258,7 +1347,8 @@ final class MockApi {
       }
     }
     boolean rawUpload = form || t != q;
-    checkMetadata(o.get("metadata"));
+    JsonObject cleanedMetadata = checkMetadata(o.get("metadata"));
+    JsonElement altTextValue = checkAltText(o.get("altText"));
     // A URL upload fetches the URL: a served URL's content is stored and typed by its content
     // type, as an upload of those bytes would be; an HTML page is a website, as any other URL.
     String url = rawUpload || isBundle ? null : str(o, "url");
@@ -1356,10 +1446,10 @@ final class MockApi {
     // Like the API, only the posts CalmLens uses are kept, and only while the content is held.
     asset.add("context", usedContext(o.get("context")));
     asset.addProperty("type", kind);
-    asset.add("metadata", o.has("metadata") && !o.get("metadata").isJsonNull() ? o.get("metadata").deepCopy() : new JsonArray());
+    asset.add("metadata", cleanedMetadata);
     asset.add("tags", o.has("tags") && !o.get("tags").isJsonNull() ? o.get("tags").deepCopy() : new JsonArray());
     asset.add("autoTags", new JsonArray());
-    asset.add("altText", JsonNull.INSTANCE);
+    asset.add("altText", altTextValue);
     // Written when the asset is decided, when it asks for automatic tagging (withAutoTags).
     asset.add("autoTaggingStatus", asksForAutoTagging(processing.getAsJsonObject()) ? new JsonPrimitive("pending") : JsonNull.INSTANCE);
     processingOptions.put(id, processing.getAsJsonObject().deepCopy());
@@ -1467,7 +1557,7 @@ final class MockApi {
   private JsonObject withUploader(JsonObject fields, String contentType, Long size) throws Failure {
     JsonObject uploader = uploader(str(fields, "uploaderId"));
     if (!bool(uploader, "enabled")) throw new Failure(ErrorCodes.UPLOADER_DISABLED);
-    JsonObject settings = platformSettings();
+    JsonObject settings = toProjectSettings().getAsJsonObject("settings");
     String uploaderFolder = str(uploader, "folderId"), folder = str(fields, "folderId");
     if (uploaderFolder != null && folder != null && !folder.equals(uploaderFolder))
       throw Failure.of(ErrorCodes.UPLOADER_FIELD_NOT_ALLOWED, Map.of("field", "folderId"));
@@ -2441,10 +2531,12 @@ final class MockApi {
 
   /** The argument each batch operation needs (POST_ASSET_BATCH_OPERATION_BODY_SCHEMA); the others take none. */
   private static final Map<String, String> BATCH_ARGUMENTS = Map.of(
-      "add-tags", "tags", "remove-tags", "tags", "move", "folderId", "update-metadata", "metadata");
+      "add-tags", "tags", "remove-tags", "tags", "move", "folderId",
+      "update-metadata", "metadata", "set-visibility", "visibility");
 
   private static final Set<String> BATCH_OPERATIONS = Set.of(
-      "delete", "delete-permanently", "restore", "remove-content", "add-tags", "remove-tags", "move", "update-metadata", "auto-tag");
+      "delete", "delete-permanently", "restore", "remove-content", "add-tags", "remove-tags",
+      "move", "update-metadata", "auto-tag", "set-visibility");
 
   /** The longest a batch tag may be, trimmed, plus one. */
   private static final int BATCH_TAG_LIMIT = 200;
@@ -2478,7 +2570,7 @@ final class MockApi {
     }
     String operation = str(body, "operation");
     if (operation == null || !BATCH_OPERATIONS.contains(operation)) throw Failure.validation("validation/invalid-value", "operation", body.get("operation"));
-    JsonElement tags = body.get("tags"), folderId = body.get("folderId"), metadata = body.get("metadata");
+    JsonElement tags = body.get("tags"), folderId = body.get("folderId"), metadata = body.get("metadata"), visibility = body.get("visibility");
     if (tags != null) {
       if (!tags.isJsonArray()) throw Failure.validation("validation/invalid-type", "tags", tags);
       JsonArray list = tags.getAsJsonArray();
@@ -2497,12 +2589,12 @@ final class MockApi {
     if (metadata != null) {
       if (metadata.isJsonNull()) throw Failure.validation("validation/invalid-type", "metadata", metadata);
       checkMetadata(metadata);
-      if (metadata.getAsJsonArray().isEmpty()) throw Failure.validation("validation/too-small", "metadata", metadata);
-      if (metadata.getAsJsonArray().size() > 100) throw Failure.validation("validation/too-big", "metadata", metadata);
+      if (metadata.getAsJsonObject().size() == 0) throw Failure.validation("validation/too-small", "metadata", metadata);
     }
+    if (visibility != null) checkEnum(visibility, "visibility", List.of("public", "private"));
     String needed = BATCH_ARGUMENTS.get(operation);
     if (needed != null && !body.has(needed)) throw Failure.validation("validation/invalid-value", needed, null);
-    for (String field : List.of("tags", "folderId", "metadata"))
+    for (String field : List.of("tags", "folderId", "metadata", "visibility"))
       if (!field.equals(needed) && body.has(field)) throw Failure.validation("validation/invalid-value", field, body.get(field));
     String target = operation.equals("move") && folderId != null && !folderId.isJsonNull() ? folderId.getAsString() : null;
     if (target != null) folder(target);
@@ -2532,7 +2624,7 @@ final class MockApi {
         case "remove-content" -> removeContent(asset, now, API_KEY_ACTOR, batchId, "requested");
         // Its children move with it.
         case "move" -> moveWithChildren(asset, target, now);
-        default -> { if (batchEdit(asset, operation, tags, metadata)) asset.addProperty("updatedAt", now); }
+        default -> { if (batchEdit(asset, operation, tags, metadata, visibility)) asset.addProperty("updatedAt", now); }
       }
     }
     JsonObject queued = new JsonObject();
@@ -2544,12 +2636,12 @@ final class MockApi {
 
   /**
    * Applies a batch edit as the API does (editedValues): tags added (trimmed, each once, after the
-   * asset's own) or removed keep the asset's others, and metadata items are set by ID, a null value
-   * removing one.
+   * asset's own) or removed keep the asset's others, metadata keys are set by field ID (a null value
+   * removing one), and {@code set-visibility} updates CDN visibility.
    *
    * @return whether the asset changed
    */
-  private static boolean batchEdit(JsonObject asset, String operation, JsonElement tags, JsonElement metadata) {
+  private static boolean batchEdit(JsonObject asset, String operation, JsonElement tags, JsonElement metadata, JsonElement visibility) {
     List<String> current = new ArrayList<>();
     if (asset.get("tags") instanceof JsonArray list) list.forEach(tag -> current.add(tag.getAsString()));
     switch (operation) {
@@ -2571,17 +2663,19 @@ final class MockApi {
         asset.add("tags", kept);
         return true;
       }
+      case "set-visibility": {
+        String target = visibility.getAsString();
+        if (target.equals(str(asset, "visibility"))) return false;
+        asset.addProperty("visibility", target);
+        return true;
+      }
       case "update-metadata": {
-        Map<String, JsonElement> items = new LinkedHashMap<>();
-        if (asset.get("metadata") instanceof JsonArray list) list.forEach(item -> items.put(str(item.getAsJsonObject(), "id"), item));
-        for (JsonElement item : metadata.getAsJsonArray()) {
-          JsonObject entry = item.getAsJsonObject();
-          if (entry.get("value").isJsonNull()) items.remove(str(entry, "id"));
-          else items.put(str(entry, "id"), entry.deepCopy());
+        JsonObject items = asset.get("metadata") instanceof JsonObject existing ? existing.deepCopy() : new JsonObject();
+        for (Map.Entry<String, JsonElement> entry : metadata.getAsJsonObject().entrySet()) {
+          if (entry.getValue().isJsonNull()) items.remove(entry.getKey());
+          else items.add(entry.getKey(), entry.getValue().deepCopy());
         }
-        JsonArray result = new JsonArray();
-        items.values().forEach(result::add);
-        asset.add("metadata", result);
+        asset.add("metadata", items);
         return true;
       }
       default: return false;
@@ -3186,10 +3280,13 @@ final class MockApi {
   private JsonElement assetRoute(String method, String id, String suffix, JsonObject q, JsonObject body, byte[] raw, long now)
       throws Failure, IOException {
     // Like the API's schemas, which are checked before the asset is looked up.
+    JsonObject cleanedPatchMetadata = null;
+    JsonElement patchedAltText = null;
     if (method.equals("PATCH") && suffix.isEmpty()) {
       // PATCH_ASSET_BODY_SCHEMA is strict: a field the asset can't be updated with is refused.
       rejectUnknownKeys(body, "", ASSET_UPDATE_KEYS);
-      checkMetadata(body.get("metadata"));
+      if (body.has("metadata")) cleanedPatchMetadata = checkMetadata(body.get("metadata"));
+      if (body.has("altText")) patchedAltText = checkAltText(body.get("altText"));
       if (body.has("name") && body.get("name").isJsonNull()) throw Failure.validation("validation/invalid-type", "name", JsonNull.INSTANCE);
     }
     boolean includeTrashed = false;
@@ -3220,6 +3317,7 @@ final class MockApi {
       case "GET ": return asset;
       case "GET children": return page(projectAssets().stream().filter(child -> id.equals(str(child, "parentId"))).collect(Collectors.toList()), q, Json.write(new JsonPrimitive(id)), null);
       case "GET similar": return findSimilar(q);
+      case "GET timeline": return timeline(asset, q);
       case "DELETE ": {
         // Like the API: { asset }, the asset in the trash or null once it is deleted for good.
         JsonObject deleted = new JsonObject();
@@ -3285,7 +3383,11 @@ final class MockApi {
           JsonObject holder = externalIdHolder(externalId.getAsString(), str(asset, "id"));
           if (holder != null) throw duplicateExternalId(holder);
         }
-        for (var entry : body.entrySet()) asset.add(entry.getKey(), entry.getValue().deepCopy());
+        for (var entry : body.entrySet()) {
+          if (entry.getKey().equals("metadata")) asset.add("metadata", cleanedPatchMetadata);
+          else if (entry.getKey().equals("altText")) asset.add("altText", patchedAltText);
+          else asset.add(entry.getKey(), entry.getValue().deepCopy());
+        }
         asset.addProperty("updatedAt", now);
         return asset;
       default: throw unsupported(method, "/assets/" + id + "/" + suffix);
@@ -3616,11 +3718,37 @@ final class MockApi {
     if (text.isEmpty()) throw Failure.validation("validation/too-small", "query", q.get("query"));
     if (text.length() > MAX_SEARCH_QUERY_LENGTH) throw Failure.validation("validation/too-big", "query", q.get("query"));
     // Search's pageSize is read with z.coerce.number().
-    long limit = Objects.requireNonNullElse(coercedWhole(q.get("pageSize"), "pageSize", 1, MAX_SEARCH_PAGE_SIZE), 10L);
+    int limit = Objects.requireNonNullElse(coercedWhole(q.get("pageSize"), "pageSize", 1, MAX_SEARCH_PAGE_SIZE), 10L).intValue();
+    String mode = Objects.requireNonNullElse(str(q, "mode"), "hybrid");
+    if (!List.of("keyword", "semantic", "hybrid").contains(mode))
+      throw Failure.validation("validation/invalid-value", "mode", q.get("mode"));
+    String uploaderId = str(q, "uploaderId");
+    JsonArray filterTag = new JsonArray();
+    filterTag.add(text);
+    filterTag.add(mode);
+    filterTag.add(nullable(uploaderId));
+    int offset = 0;
+    String rawCursor = str(q, "cursor");
+    if (q.has("cursor")) {
+      if (rawCursor == null || rawCursor.isEmpty() || rawCursor.length() > 2048)
+        throw new Failure(ErrorCodes.CURSOR_INVALID, "The cursor is invalid or belongs to a different query.");
+      try {
+        JsonElement decoded = JsonParser.parseString(new String(Base64.getUrlDecoder().decode(rawCursor), StandardCharsets.UTF_8));
+        if (!(decoded instanceof JsonObject obj) || !(obj.get("o") instanceof JsonPrimitive pos && isWhole(pos))
+            || !canonical(filterTag).equals(canonical(obj.get("f")))) {
+          throw new Failure(ErrorCodes.CURSOR_INVALID, "The cursor is invalid or belongs to a different query.");
+        }
+        offset = pos.getAsInt();
+        if (offset < 0) throw new Failure(ErrorCodes.CURSOR_INVALID, "The cursor is invalid or belongs to a different query.");
+      } catch (Failure failure) {
+        throw failure;
+      } catch (RuntimeException invalid) {
+        throw new Failure(ErrorCodes.CURSOR_INVALID, "The cursor is invalid or belongs to a different query.");
+      }
+    }
     String normalized = text.toLowerCase(Locale.ROOT);
     List<String> tokens = java.util.Arrays.stream(normalized.split("\\s+")).distinct().limit(MAX_SEARCH_TOKENS).toList();
     List<JsonObject> items = new ArrayList<>();
-    String uploaderId = str(q, "uploaderId");
     for (JsonObject asset : projectAssets()) {
       if (uploaderId != null && !uploaderId.equals(str(asset, "uploaderId"))) continue;
       Map<String, String> values = new LinkedHashMap<>();
@@ -3646,13 +3774,25 @@ final class MockApi {
     }
     items.sort(Comparator.comparingInt((JsonObject item) -> item.get("score").getAsInt())
         .thenComparingLong(item -> item.getAsJsonObject("asset").get("createdAt").getAsLong()).reversed());
+    int start = Math.min(offset, items.size());
+    int end = Math.min(start + limit, items.size());
+    boolean hasMore = end < items.size();
+    String nextCursor = null;
+    if (hasMore) {
+      JsonObject cursorObj = new JsonObject();
+      cursorObj.addProperty("o", end);
+      cursorObj.add("f", filterTag);
+      nextCursor = Base64.getUrlEncoder().withoutPadding().encodeToString(Json.write(cursorObj).getBytes(StandardCharsets.UTF_8));
+    }
     JsonObject result = new JsonObject();
     result.addProperty("query", text);
     JsonArray list = new JsonArray();
-    items.stream().limit(limit).forEach(list::add);
+    items.subList(start, end).forEach(list::add);
     result.add("items", list);
     // The mock has no semantic index, so every search mode is keyword matching.
     result.addProperty("semanticStatus", "disabled");
+    result.add("nextCursor", nullable(nextCursor));
+    result.addProperty("hasMore", hasMore);
     return result;
   }
 
@@ -4261,9 +4401,7 @@ final class MockApi {
   private static final Pattern HTTP_URL = Pattern.compile("^https?://.*", Pattern.DOTALL);
   private static final Pattern HEX_COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
   private static final Pattern EMAIL = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
-  private static final List<String> PLATFORM_SETTINGS_KEYS = List.of("origins", "defaultFolderId", "humanCheck", "nativeApps", "discussions", "theme",
-      "revision");
-  /** How a project checks visitors are people (ProjectPlatformSettings.ts, HUMAN_CHECK_MODES). */
+  /** How a project checks visitors are people (ProjectConfiguration.ts, HUMAN_CHECK_MODES). */
   private static final List<String> HUMAN_CHECK_MODES = List.of("off", "invisible", "always");
   private static final List<String> DISCUSSION_PREMODERATIONS = List.of("off", "new-authors", "all");
   private static final List<String> DISCUSSION_SORTS = List.of("newest", "oldest", "top");
@@ -4344,20 +4482,20 @@ final class MockApi {
   }
 
   /** A project's default folder: null, or one of the project's folders ({@code folder/not-found} otherwise). */
-  private JsonElement checkProjectFolder(JsonElement folderId) throws Failure {
+  private JsonElement checkProjectFolder(JsonElement folderId, String path) throws Failure {
     if (folderId == null || folderId.isJsonNull()) return JsonNull.INSTANCE;
-    if (!isString(folderId)) throw Failure.validation("validation/invalid-type", "defaultFolderId", folderId);
+    if (!isString(folderId)) throw Failure.validation("validation/invalid-type", path, folderId);
     folder(folderId.getAsString());
     return folderId.deepCopy();
   }
 
   /** A project's origins: up to 20, each trimmed and lowercased, a scheme and host with no path. */
-  private static JsonArray checkProjectOrigins(JsonElement origins) throws Failure {
-    if (origins == null || !origins.isJsonArray()) throw Failure.validation("validation/invalid-type", "origins", origins);
+  private static JsonArray checkProjectOrigins(JsonElement origins, String pathPrefix) throws Failure {
+    if (origins == null || !origins.isJsonArray()) throw Failure.validation("validation/invalid-type", pathPrefix, origins);
     JsonArray checked = new JsonArray();
     JsonArray items = origins.getAsJsonArray();
     for (int index = 0; index < items.size(); index++) {
-      String path = "origins." + index;
+      String path = pathPrefix + "." + index;
       JsonElement origin = items.get(index);
       if (!isString(origin)) throw Failure.validation("validation/invalid-type", path, origin);
       String normalized = origin.getAsString().strip().toLowerCase(Locale.ROOT);
@@ -4365,7 +4503,7 @@ final class MockApi {
       if (!PROJECT_ORIGIN.matcher(normalized).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, path, new JsonPrimitive(normalized));
       checked.add(normalized);
     }
-    if (checked.size() > PROJECT_ORIGINS_MAX) throw Failure.validation("validation/too-big", "origins", origins);
+    if (checked.size() > PROJECT_ORIGINS_MAX) throw Failure.validation("validation/too-big", pathPrefix, origins);
     return checked;
   }
 
@@ -4385,51 +4523,58 @@ final class MockApi {
   }
 
   /**
-   * Comments settings to change, as COMMENT_SETTINGS_UPDATE_SCHEMA reads them: every key optional,
-   * {@code signIn} a whole object of its own. Null when left out.
+   * Comments settings to change: every key optional; when {@code allowMergePatchNulls} is true,
+   * any member may be null to return to its default.
    */
-  private static JsonObject checkDiscussionSettings(JsonElement value, String path) throws Failure {
-    if (value == null) return null;
+  private static JsonObject checkDiscussionSettings(JsonElement value, String path, boolean allowMergePatchNulls) throws Failure {
+    if (value == null || (allowMergePatchNulls && value.isJsonNull())) return null;
     JsonObject settings = checkObject(value, path).deepCopy();
     rejectUnknownKeys(settings, path, DISCUSSION_SETTINGS_KEYS);
     for (String key : DISCUSSION_SETTING_BOOLEANS) {
       JsonElement flag = settings.get(key);
-      if (flag != null && !(flag.isJsonPrimitive() && flag.getAsJsonPrimitive().isBoolean()))
+      if (flag != null && !(allowMergePatchNulls && flag.isJsonNull())
+          && !(flag.isJsonPrimitive() && flag.getAsJsonPrimitive().isBoolean()))
         throw Failure.validation("validation/invalid-type", path + "." + key, flag);
     }
-    if (settings.has("signIn")) {
+    if (settings.has("signIn") && !(allowMergePatchNulls && settings.get("signIn").isJsonNull())) {
       JsonObject signIn = checkObject(settings.get("signIn"), path + ".signIn");
       rejectUnknownKeys(signIn, path + ".signIn", List.of("sso", "email"));
       for (String key : List.of("sso", "email")) {
         if (!signIn.has(key)) continue;
         JsonElement flag = signIn.get(key);
+        if (allowMergePatchNulls && flag.isJsonNull()) continue;
         if (!(flag.isJsonPrimitive() && flag.getAsJsonPrimitive().isBoolean()))
           throw Failure.validation("validation/invalid-type", path + ".signIn." + key, flag);
       }
     }
-    if (settings.has("premoderation")) checkEnum(settings.get("premoderation"), path + ".premoderation", DISCUSSION_PREMODERATIONS);
-    if (settings.has("newAuthorPosts")) checkInteger(settings.get("newAuthorPosts"), path + ".newAuthorPosts", 1, 50);
-    if (settings.has("sort")) checkEnum(settings.get("sort"), path + ".sort", DISCUSSION_SORTS);
+    if (settings.has("premoderation") && !(allowMergePatchNulls && settings.get("premoderation").isJsonNull()))
+      checkEnum(settings.get("premoderation"), path + ".premoderation", DISCUSSION_PREMODERATIONS);
+    if (settings.has("newAuthorPosts") && !(allowMergePatchNulls && settings.get("newAuthorPosts").isJsonNull()))
+      checkInteger(settings.get("newAuthorPosts"), path + ".newAuthorPosts", 1, 50);
+    if (settings.has("sort") && !(allowMergePatchNulls && settings.get("sort").isJsonNull()))
+      checkEnum(settings.get("sort"), path + ".sort", DISCUSSION_SORTS);
     if (settings.has("closeAfterDays") && !settings.get("closeAfterDays").isJsonNull())
       checkInteger(settings.get("closeAfterDays"), path + ".closeAfterDays", 1, 3650);
     return settings;
   }
 
   /**
-   * Theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every key optional, and a palette
-   * given is a whole palette with both colours. Null when left out; colours and the font come back trimmed.
+   * Theme values to change: every key optional, colours trimmed; when {@code allowMergePatchNulls}
+   * is true, any member may be null to reset it.
    */
-  private static JsonObject checkSiteTheme(JsonElement value, String path) throws Failure {
-    if (value == null) return null;
+  private static JsonObject checkSiteTheme(JsonElement value, String path, boolean allowMergePatchNulls) throws Failure {
+    if (value == null || (allowMergePatchNulls && value.isJsonNull())) return null;
     JsonObject theme = checkObject(value, path).deepCopy();
     rejectUnknownKeys(theme, path, SITE_THEME_KEYS);
-    if (theme.has("colorScheme")) checkEnum(theme.get("colorScheme"), path + ".colorScheme", List.of("auto", "light", "dark"));
+    if (theme.has("colorScheme") && !(allowMergePatchNulls && theme.get("colorScheme").isJsonNull()))
+      checkEnum(theme.get("colorScheme"), path + ".colorScheme", List.of("auto", "light", "dark"));
     for (String scheme : List.of("light", "dark")) {
-      if (!theme.has(scheme)) continue;
+      if (!theme.has(scheme) || (allowMergePatchNulls && theme.get(scheme).isJsonNull())) continue;
       String palettePath = path + "." + scheme;
       JsonObject palette = checkObject(theme.get(scheme), palettePath);
       rejectUnknownKeys(palette, palettePath, SITE_THEME_COLORS);
       for (String key : SITE_THEME_COLORS) {
+        if (!palette.has(key) && allowMergePatchNulls) continue;
         JsonElement color = palette.get(key);
         if (color != null && color.isJsonNull()) continue;
         if (!isString(color)) throw Failure.validation("validation/invalid-type", palettePath + "." + key, color);
@@ -4447,28 +4592,6 @@ final class MockApi {
       theme.addProperty("fontFamily", checkString(font, path + ".fontFamily", 1, 100));
     }
     return theme;
-  }
-
-  /** resolveSiteTheme (SiteTheme.ts): {@code theme} over {@code base}, key by key. */
-  private static JsonObject resolveSiteTheme(JsonObject theme, JsonObject base) {
-    JsonObject resolved = base.deepCopy();
-    if (theme != null) theme.entrySet().forEach(entry -> resolved.add(entry.getKey(), entry.getValue().deepCopy()));
-    return resolved;
-  }
-
-  /** resolveDiscussionSettings (ProjectPlatformSettings.ts): {@code settings} over {@code base}, {@code signIn} merged a level down. */
-  private static JsonObject resolveDiscussionSettings(JsonObject settings, JsonObject base) {
-    JsonObject resolved = base.deepCopy();
-    if (settings == null) return resolved;
-    for (var entry : settings.entrySet()) {
-      if (entry.getKey().equals("signIn") && entry.getValue().isJsonObject()) {
-        JsonObject merged = resolved.getAsJsonObject(entry.getKey());
-        entry.getValue().getAsJsonObject().entrySet().forEach(inner -> merged.add(inner.getKey(), inner.getValue().deepCopy()));
-      } else {
-        resolved.add(entry.getKey(), entry.getValue().deepCopy());
-      }
-    }
-    return resolved;
   }
 
   /** An import line as DISCUSSION_IMPORT_LINE_SCHEMA reads it: authorId is null for an author with only an email. */
@@ -4576,112 +4699,6 @@ final class MockApi {
     page.getAsJsonArray("items").forEach(item -> views.add(view.apply(item.getAsJsonObject())));
     page.add("items", views);
     return page;
-  }
-
-  private JsonObject platformSettings() {
-    JsonObject settings = storage.platformSettings.get(projectId);
-    if (settings != null) return settings;
-    settings = new JsonObject();
-    long now = now();
-    settings.addProperty("projectId", projectId);
-    settings.add("origins", new JsonArray());
-    settings.add("defaultFolderId", JsonNull.INSTANCE);
-    settings.addProperty("humanCheck", "invisible");
-    settings.addProperty("nativeApps", false);
-    settings.add("discussions", defaultDiscussionSettings());
-    settings.add("theme", defaultSiteTheme());
-    settings.addProperty("avatarUploaderId", createId("upl"));
-    settings.add("attachmentUploaderId", JsonNull.INSTANCE);
-    settings.addProperty("createdAt", now);
-    settings.addProperty("updatedAt", now);
-    settings.addProperty("revision", 1);
-    storage.platformSettings.put(projectId, settings);
-    return settings;
-  }
-
-  /** A platform settings body's {@code nativeApps}, when it has one, must be a boolean. */
-  private static void checkProjectNativeApps(JsonObject body) throws Failure {
-    JsonElement value = body.get("nativeApps");
-    if (body.has("nativeApps") && !(value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()))
-      throw Failure.validation("validation/invalid-type", "nativeApps", value);
-  }
-
-  /**
-   * PATCH project platform settings checks the revision before applying changes.
-   * {@code comments} and {@code theme} change only the values they hold, {@code signIn} included.
-   */
-  private JsonObject updatePlatformSettings(JsonObject body, long now) throws Failure {
-    rejectUnknownKeys(body, "", PLATFORM_SETTINGS_KEYS);
-    JsonArray origins = body.has("origins") ? checkProjectOrigins(body.get("origins")) : null;
-    if (body.has("defaultFolderId") && !body.get("defaultFolderId").isJsonNull() && !isString(body.get("defaultFolderId")))
-      throw Failure.validation("validation/invalid-type", "defaultFolderId", body.get("defaultFolderId"));
-    JsonObject discussions = checkDiscussionSettings(body.get("discussions"), "discussions");
-    JsonObject theme = checkSiteTheme(body.get("theme"), "theme");
-    if (body.has("humanCheck")) checkEnum(body.get("humanCheck"), "humanCheck", HUMAN_CHECK_MODES);
-    checkProjectNativeApps(body);
-    JsonElement revision = body.get("revision");
-    if (revision != null && !(revision instanceof JsonPrimitive number && isWhole(number)))
-      throw Failure.validation("validation/invalid-type", "revision", revision);
-    JsonObject settings = platformSettings();
-    if (revision != null && revision.getAsLong() != settings.get("revision").getAsLong()) throw new Failure(ErrorCodes.PROJECT_PLATFORM_SETTINGS_CHANGED);
-    if (origins != null) settings.add("origins", origins);
-    if (body.has("defaultFolderId")) settings.add("defaultFolderId", checkProjectFolder(body.get("defaultFolderId")));
-    if (body.has("humanCheck")) settings.add("humanCheck", body.get("humanCheck"));
-    if (body.has("nativeApps")) settings.add("nativeApps", body.get("nativeApps"));
-    settings.add("discussions", resolveDiscussionSettings(discussions, settings.getAsJsonObject("discussions")));
-    settings.add("theme", resolveSiteTheme(theme, settings.getAsJsonObject("theme")));
-    settings.addProperty("updatedAt", now);
-    settings.addProperty("revision", settings.get("revision").getAsLong() + 1);
-    return settings;
-  }
-
-  /** A picker token's lifetime by default and at most, in seconds, and the longest {@code accept} it takes. */
-  private static final int PICKER_TOKEN_DEFAULT_TTL_SECONDS = 600, PICKER_TOKEN_MAX_TTL_SECONDS = 3600, PICKER_ACCEPT_MAX_LENGTH = 500;
-  private static final java.util.regex.Pattern PICKER_MIME_PATTERN =
-      java.util.regex.Pattern.compile("^[a-z0-9][a-z0-9!#$&^_.+-]*/(\\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$");
-
-  /** Whether {@code accept} is 1 to 20 distinct MIME types or patterns, comma-separated, as PickerToken.ts parses it. */
-  private static boolean isPickerAccept(String accept) {
-    java.util.Set<String> types = new java.util.LinkedHashSet<>();
-    for (String type : accept.split(",", -1)) {
-      String trimmed = type.strip().toLowerCase(java.util.Locale.ROOT);
-      if (!trimmed.isEmpty()) types.add(trimmed);
-    }
-    if (types.isEmpty() || types.size() > 20) return false;
-    return types.stream().allMatch(type -> PICKER_MIME_PATTERN.matcher(type).matches());
-  }
-
-  /**
-   * POST /projects/:projectId/picker-tokens, as PickerApi.ts checks it: the lifetime (an hour at most, 10
-   * minutes by default), a folder of the project and MIME types. The token is the mock's own: it
-   * names nothing, and nothing serves the picker's list from it.
-   */
-  private JsonObject createPickerToken(JsonObject body, long now) throws Failure {
-    rejectUnknownKeys(body, "", List.of("expiresInSeconds", "folderId", "accept"));
-    JsonElement expiresIn = body.get("expiresInSeconds"), folderId = body.get("folderId"), accept = body.get("accept");
-    long ttl = PICKER_TOKEN_DEFAULT_TTL_SECONDS;
-    if (expiresIn != null) {
-      if (!(expiresIn instanceof JsonPrimitive number && isWhole(number))) throw Failure.validation("validation/invalid-type", "expiresInSeconds", expiresIn);
-      java.math.BigDecimal seconds = expiresIn.getAsBigDecimal();
-      if (seconds.compareTo(java.math.BigDecimal.ONE) < 0) throw Failure.validation("validation/too-small", "expiresInSeconds", expiresIn);
-      if (seconds.compareTo(java.math.BigDecimal.valueOf(PICKER_TOKEN_MAX_TTL_SECONDS)) > 0) throw Failure.validation("validation/too-big", "expiresInSeconds", expiresIn);
-      ttl = seconds.longValueExact();
-    }
-    if (folderId != null) {
-      if (!isString(folderId)) throw Failure.validation("validation/invalid-type", "folderId", folderId);
-      if (!FOLDER_ID_PATTERN.matcher(folderId.getAsString()).matches()) throw Failure.validation("validation/invalid-format", "folderId", folderId);
-    }
-    if (accept != null) {
-      if (!isString(accept)) throw Failure.validation("validation/invalid-type", "accept", accept);
-      if (accept.getAsString().length() > PICKER_ACCEPT_MAX_LENGTH) throw Failure.validation("validation/too-big", "accept", accept);
-      if (!isPickerAccept(accept.getAsString())) throw Failure.validation("validation/invalid-format", "accept", accept);
-    }
-    if (folderId != null) folder(folderId.getAsString());
-    created = true;
-    JsonObject token = new JsonObject();
-    token.addProperty("token", "clpt_mock." + newId("p").substring(2));
-    token.addProperty("expiresAt", now + ttl * 1000L);
-    return token;
   }
 
   /**
@@ -5073,6 +5090,7 @@ final class MockApi {
 
   private final Map<String, JsonObject> configuredUploaders = new LinkedHashMap<>();
   private long settingsRevision = 1;
+  private String projectAvatarUploaderId;
   private JsonObject projectSettingsValues = new JsonObject();
   private List<JsonObject> metadataFieldList = new ArrayList<>();
 
@@ -5113,6 +5131,50 @@ final class MockApi {
     return sent.isJsonPrimitive() && sent.getAsString().equals(String.valueOf(current));
   }
 
+  private static final List<String> UPLOADER_UPDATE_KEYS = List.of(
+      "revision", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes",
+      "folderId", "policyId", "visibility", "processingOptions", "revealDecision",
+      "allowOverwrite", "dailyUploadLimit");
+
+  private static JsonObject normalizeUploaderValues(JsonObject definition, String prefix) throws Failure {
+    String key = str(definition, "key");
+    if (!isString(definition.get("key"))) throw Failure.validation("validation/invalid-type", prefix + "key", definition.get("key"));
+    if (key.isEmpty()) throw Failure.validation("validation/too-small", prefix + "key", definition.get("key"));
+    String name = str(definition, "name");
+    if (!isString(definition.get("name"))) throw Failure.validation("validation/invalid-type", prefix + "name", definition.get("name"));
+    checkSaneName(definition.get("name"), prefix + "name");
+    JsonObject values = new JsonObject();
+    values.addProperty("key", key);
+    values.addProperty("name", name);
+    values.add("access", orDefault(definition, "access", new JsonPrimitive("token")));
+    values.add("enabled", orDefault(definition, "enabled", new JsonPrimitive(true)));
+    values.add("allowedContentTypes", distinctList(definition.get("allowedContentTypes")));
+    values.add("maxSizeInBytes", orNull(definition, "maxSizeInBytes"));
+    values.add("folderId", orNull(definition, "folderId"));
+    values.add("policyId", orNull(definition, "policyId"));
+    values.add("visibility", orDefault(definition, "visibility", new JsonPrimitive("private")));
+    values.add("processingOptions", orNull(definition, "processingOptions"));
+    values.add("revealDecision", orDefault(definition, "revealDecision", new JsonPrimitive(false)));
+    values.add("allowOverwrite", orDefault(definition, "allowOverwrite", new JsonPrimitive(false)));
+    values.add("dailyUploadLimit", orNull(definition, "dailyUploadLimit"));
+    JsonElement limit = values.get("dailyUploadLimit");
+    if ("anyone".equals(str(values, "access")) && (limit.isJsonNull() || limit.getAsDouble() == 0))
+      throw new Failure(ErrorCodes.UPLOADER_DAILY_LIMIT_REQUIRED);
+    return values;
+  }
+
+  private JsonObject buildUploaderRecord(JsonObject values, JsonObject existing, long now) {
+    JsonObject uploader = new JsonObject();
+    uploader.addProperty("id", existing == null ? createId("upl") : str(existing, "id"));
+    uploader.addProperty("projectId", projectId);
+    uploader.add("createdByUserId", JsonNull.INSTANCE);
+    values.entrySet().forEach(entry -> uploader.add(entry.getKey(), entry.getValue()));
+    uploader.addProperty("revision", existing == null ? 1 : existing.get("revision").getAsLong() + 1);
+    uploader.addProperty("createdAt", existing == null ? now : existing.get("createdAt").getAsLong());
+    uploader.addProperty("updatedAt", now);
+    return uploader;
+  }
+
   /**
    * Every uploader revision and its settings are checked before any is saved.
    */
@@ -5122,13 +5184,8 @@ final class MockApi {
     for (int index = 0; index < definitions.size(); index++) {
       JsonObject definition = definitions.get(index);
       String key = str(definition, "key");
-      String at = "uploaders." + index;
-      if (!isString(definition.get("key"))) throw Failure.validation("validation/invalid-type", at + ".key", definition.get("key"));
-      if (key.isEmpty()) throw Failure.validation("validation/too-small", at + ".key", definition.get("key"));
-      String name = str(definition, "name");
-      if (!isString(definition.get("name"))) throw Failure.validation("validation/invalid-type", at + ".name", definition.get("name"));
-      checkSaneName(definition.get("name"), at + ".name");
-      JsonObject existing = configuredUploaders.get(key);
+      String prefix = "uploaders." + index + ".";
+      JsonObject existing = key == null ? null : configuredUploaders.get(key);
       long current = existing == null ? 0 : existing.get("revision").getAsLong();
       JsonElement revision = definition.get("revision");
       if (revision != null && !sameRevision(revision, current)) {
@@ -5137,24 +5194,7 @@ final class MockApi {
         details.put("revision", current);
         throw Failure.of(ErrorCodes.UPLOADER_REVISION_CONFLICT, details);
       }
-      JsonObject values = new JsonObject();
-      values.addProperty("key", key);
-      values.addProperty("name", name);
-      values.add("access", orDefault(definition, "access", new JsonPrimitive("token")));
-      values.add("enabled", orDefault(definition, "enabled", new JsonPrimitive(true)));
-      values.add("allowedContentTypes", distinctList(definition.get("allowedContentTypes")));
-      values.add("maxSizeInBytes", orNull(definition, "maxSizeInBytes"));
-      values.add("folderId", orNull(definition, "folderId"));
-      values.add("policyId", orNull(definition, "policyId"));
-      values.add("visibility", orDefault(definition, "visibility", new JsonPrimitive("private")));
-      values.add("processingOptions", orNull(definition, "processingOptions"));
-      values.add("revealDecision", orDefault(definition, "revealDecision", new JsonPrimitive(false)));
-      values.add("allowOverwrite", orDefault(definition, "allowOverwrite", new JsonPrimitive(false)));
-      values.add("dailyUploadLimit", orNull(definition, "dailyUploadLimit"));
-      JsonElement limit = values.get("dailyUploadLimit");
-      if ("anyone".equals(str(values, "access")) && (limit.isJsonNull() || limit.getAsDouble() == 0))
-        throw new Failure(ErrorCodes.UPLOADER_DAILY_LIMIT_REQUIRED);
-      plans.add(values);
+      plans.add(normalizeUploaderValues(definition, prefix));
     }
     JsonArray saved = new JsonArray();
     for (JsonObject values : plans) {
@@ -5163,20 +5203,48 @@ final class MockApi {
         saved.add(existing);
         continue;
       }
-      JsonObject uploader = new JsonObject();
-      uploader.addProperty("id", existing == null ? createId("upl") : str(existing, "id"));
-      uploader.addProperty("projectId", projectId);
-      uploader.add("createdByUserId", JsonNull.INSTANCE);
-      values.entrySet().forEach(entry -> uploader.add(entry.getKey(), entry.getValue()));
-      uploader.addProperty("revision", existing == null ? 1 : existing.get("revision").getAsLong() + 1);
-      uploader.addProperty("createdAt", existing == null ? now : existing.get("createdAt").getAsLong());
-      uploader.addProperty("updatedAt", now);
+      JsonObject uploader = buildUploaderRecord(values, existing, now);
       configuredUploaders.put(str(values, "key"), uploader);
       saved.add(uploader);
     }
     JsonObject response = new JsonObject();
     response.add("uploaders", saved);
     return response;
+  }
+
+  private JsonObject createUploader(JsonObject body, long now) throws Failure {
+    if (body.has("revision")) throw Failure.unknownField("", "revision");
+    JsonObject values = normalizeUploaderValues(body, "");
+    String key = str(values, "key");
+    if (configuredUploaders.containsKey(key))
+      throw Failure.of(ErrorCodes.UPLOADER_KEY_TAKEN, Map.of("key", key));
+    JsonObject uploader = buildUploaderRecord(values, null, now);
+    configuredUploaders.put(key, uploader);
+    return uploader;
+  }
+
+  private JsonObject updateUploader(String id, JsonObject body, long now) throws Failure {
+    JsonObject existing = uploader(id);
+    rejectUnknownKeys(body, "", UPLOADER_UPDATE_KEYS);
+    JsonElement revision = body.get("revision");
+    long current = existing.get("revision").getAsLong();
+    if (revision != null && !revision.isJsonNull() && !sameRevision(revision, current)) {
+      Map<String, Object> details = new LinkedHashMap<>();
+      details.put("key", str(existing, "key"));
+      details.put("revision", current);
+      throw Failure.of(ErrorCodes.UPLOADER_REVISION_CONFLICT, details);
+    }
+    JsonObject merged = new JsonObject();
+    for (String field : List.of("key", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes",
+        "folderId", "policyId", "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit")) {
+      merged.add(field, body.has(field) ? body.get(field).deepCopy() : existing.get(field).deepCopy());
+    }
+    JsonObject values = normalizeUploaderValues(merged, "");
+    if (values.keySet().stream().allMatch(field -> canonical(values.get(field)).equals(canonical(existing.get(field)))))
+      return existing;
+    JsonObject updated = buildUploaderRecord(values, existing, now);
+    configuredUploaders.put(str(updated, "key"), updated);
+    return updated;
   }
 
   private JsonElement deleteUploader(String id) throws Failure {
@@ -5234,6 +5302,7 @@ final class MockApi {
   }
 
   private JsonObject toProjectSettings() {
+    if (projectAvatarUploaderId == null) projectAvatarUploaderId = createId("upl");
     JsonObject settings = new JsonObject();
     settings.addProperty("retainContent", true);
     settings.addProperty("blockUnmoderatedAssets", true);
@@ -5243,6 +5312,10 @@ final class MockApi {
     settings.addProperty("autoTaggingEnabled", false);
     settings.addProperty("aiMediaSearchEnabled", false);
     settings.add("remoteUrlRule", JsonNull.INSTANCE);
+    settings.add("origins", new JsonArray());
+    settings.add("defaultFolderId", JsonNull.INSTANCE);
+    settings.addProperty("humanCheck", "invisible");
+    settings.addProperty("nativeApps", false);
     projectSettingsValues.deepCopy().entrySet().forEach(entry -> settings.add(entry.getKey(), entry.getValue()));
     JsonObject humanReview = new JsonObject();
     humanReview.addProperty("allowedSamplePercent", 0);
@@ -5256,10 +5329,15 @@ final class MockApi {
     // changes the defaults member by member, at every level.
     settings.add("authorRules", withDefaults(defaultAuthorRules(), projectSettingsValues.get("authorRules")));
     settings.add("authorSignals", withDefaults(defaultAuthorSignals(), projectSettingsValues.get("authorSignals")));
+    settings.add("discussions", withDefaults(defaultDiscussionSettings(), projectSettingsValues.get("discussions")));
+    settings.add("theme", withDefaults(defaultSiteTheme(), projectSettingsValues.get("theme")));
+    normalizePatchedProjectSettings(settings);
     JsonObject resource = new JsonObject();
     resource.addProperty("projectId", projectId);
     resource.addProperty("revision", settingsRevision);
     resource.add("settings", settings);
+    resource.addProperty("avatarUploaderId", projectAvatarUploaderId);
+    resource.add("attachmentUploaderId", JsonNull.INSTANCE);
     return resource;
   }
 
@@ -5268,13 +5346,58 @@ final class MockApi {
       throw new Failure(ErrorCodes.PROJECT_SETTINGS_REVISION_CONFLICT);
   }
 
+  private void validateUnifiedSettingsFields(JsonObject settings, boolean allowMergePatchNulls) throws Failure {
+    if (settings.has("origins")) {
+      JsonElement origins = settings.get("origins");
+      if (!(allowMergePatchNulls && origins.isJsonNull())) settings.add("origins", checkProjectOrigins(origins, "settings.origins"));
+    }
+    if (settings.has("defaultFolderId")) {
+      checkProjectFolder(settings.get("defaultFolderId"), "settings.defaultFolderId");
+    }
+    if (settings.has("humanCheck")) {
+      JsonElement hc = settings.get("humanCheck");
+      if (!(allowMergePatchNulls && hc.isJsonNull())) checkEnum(hc, "settings.humanCheck", HUMAN_CHECK_MODES);
+    }
+    if (settings.has("nativeApps")) {
+      JsonElement na = settings.get("nativeApps");
+      if (!(allowMergePatchNulls && na.isJsonNull()) && !(na instanceof JsonPrimitive p && p.isBoolean()))
+        throw Failure.validation("validation/invalid-type", "settings.nativeApps", na);
+    }
+    if (settings.has("discussions")) {
+      JsonObject checked = checkDiscussionSettings(settings.get("discussions"), "settings.discussions", allowMergePatchNulls);
+      if (checked != null) settings.add("discussions", checked);
+    }
+    if (settings.has("theme")) {
+      JsonObject checked = checkSiteTheme(settings.get("theme"), "settings.theme", allowMergePatchNulls);
+      if (checked != null) settings.add("theme", checked);
+    }
+  }
+
+  private static void normalizePatchedProjectSettings(JsonObject settings) {
+    if (settings.get("discussions") instanceof JsonObject disc && (!disc.has("closeAfterDays") || disc.get("closeAfterDays") == null))
+      disc.add("closeAfterDays", JsonNull.INSTANCE);
+    if (settings.get("theme") instanceof JsonObject theme) {
+      for (String key : List.of("radius", "fontFamily"))
+        if (!theme.has(key) || theme.get(key) == null) theme.add(key, JsonNull.INSTANCE);
+      for (String scheme : List.of("light", "dark")) {
+        if (theme.get(scheme) instanceof JsonObject palette) {
+          for (String color : SITE_THEME_COLORS)
+            if (!palette.has(color) || palette.get(color) == null) palette.add(color, JsonNull.INSTANCE);
+        }
+      }
+    }
+  }
+
   /** Replaces the settings: those left out return to their defaults. Only a real change takes a new revision. */
-  private JsonObject updateProjectSettings(JsonObject body) throws Failure {
+  private JsonObject replaceProjectSettings(JsonObject body) throws Failure {
     checkSettingsRevision(body.get("revision"));
-    if (!(body.get("settings") instanceof JsonObject settings)) throw Failure.validation("validation/invalid-type", "settings", body.get("settings"));
+    if (!(body.get("settings") instanceof JsonObject raw)) throw Failure.validation("validation/invalid-type", "settings", body.get("settings"));
+    JsonObject settings = raw.deepCopy();
+    normalizePatchedProjectSettings(settings);
+    validateUnifiedSettingsFields(settings, false);
     String before = canonical(toProjectSettings().get("settings"));
     JsonObject previous = projectSettingsValues;
-    projectSettingsValues = settings.deepCopy();
+    projectSettingsValues = settings;
     if (canonical(toProjectSettings().get("settings")).equals(before)) projectSettingsValues = previous;
     else settingsRevision += 1;
     return toProjectSettings();
@@ -5286,10 +5409,15 @@ final class MockApi {
    */
   private JsonObject patchProjectSettings(JsonObject body) throws Failure {
     checkSettingsRevision(body.get("revision"));
-    if (!(body.get("settings") instanceof JsonObject patch)) throw Failure.validation("validation/invalid-type", "settings", body.get("settings"));
+    if (!(body.get("settings") instanceof JsonObject raw)) throw Failure.validation("validation/invalid-type", "settings", body.get("settings"));
+    JsonObject patch = raw.deepCopy();
+    validateUnifiedSettingsFields(patch, true);
+    JsonElement merged = mergePatch(toProjectSettings().getAsJsonObject("settings"), patch);
+    if (merged instanceof JsonObject mergedObj) normalizePatchedProjectSettings(mergedObj);
     JsonObject replaced = new JsonObject();
-    replaced.add("settings", mergePatch(projectSettingsValues, patch));
-    return updateProjectSettings(replaced);
+    if (body.has("revision")) replaced.add("revision", body.get("revision").deepCopy());
+    replaced.add("settings", merged);
+    return replaceProjectSettings(replaced);
   }
 
   /** {@code target} with {@code patch} applied as RFC 7396 describes, leaving both unchanged. */
@@ -5303,6 +5431,39 @@ final class MockApi {
     return result;
   }
 
+  private static final Pattern METADATA_FIELD_ID = Pattern.compile("^[a-zA-Z][a-zA-Z0-9._-]*$");
+  private static final List<String> METADATA_FIELD_TYPES = List.of("string", "number", "boolean", "date", "url");
+  private static final List<String> METADATA_FIELD_ICONS = List.of("tag", "hash", "user", "folder", "layers", "photo", "link");
+
+  private static JsonObject normalizeMetadataField(JsonObject raw, String prefix) throws Failure {
+    String id = checkString(raw.get("id"), prefix + "id", 1, 128);
+    if (!METADATA_FIELD_ID.matcher(id).matches()) throw Failure.validation("validation/invalid-format", prefix + "id", raw.get("id"));
+    String title = checkString(raw.get("title"), prefix + "title", 1, 100);
+    JsonElement rawDesc = raw.get("description");
+    String description = rawDesc == null || rawDesc.isJsonNull() ? null : checkString(rawDesc, prefix + "description", 0, 500);
+    checkEnum(raw.get("type"), prefix + "type", METADATA_FIELD_TYPES);
+    JsonElement rawIcon = raw.get("icon");
+    String icon = rawIcon == null || rawIcon.isJsonNull() ? "tag" : str(raw, "icon");
+    checkEnum(new JsonPrimitive(icon == null ? "" : icon), prefix + "icon", METADATA_FIELD_ICONS);
+    JsonElement rawColor = raw.get("color");
+    String color;
+    if (rawColor == null || rawColor.isJsonNull()) {
+      color = "#64748b";
+    } else {
+      if (!isString(rawColor)) throw Failure.validation("validation/invalid-type", prefix + "color", rawColor);
+      color = rawColor.getAsString();
+      if (!HEX_COLOR.matcher(color).matches()) throw Failure.validation("validation/invalid-format", prefix + "color", rawColor);
+    }
+    JsonObject normalized = new JsonObject();
+    normalized.addProperty("id", id);
+    normalized.addProperty("title", title);
+    if (description != null) normalized.addProperty("description", description);
+    normalized.addProperty("type", str(raw, "type"));
+    normalized.addProperty("icon", icon);
+    normalized.addProperty("color", color);
+    return normalized;
+  }
+
   private JsonObject toMetadataFields() {
     JsonArray fields = new JsonArray();
     metadataFieldList.forEach(field -> fields.add(field.deepCopy()));
@@ -5313,10 +5474,57 @@ final class MockApi {
     return resource;
   }
 
+  private JsonObject getMetadataField(String fieldId) throws Failure {
+    return metadataFieldList.stream().filter(f -> fieldId.equals(str(f, "id"))).findFirst()
+        .map(JsonObject::deepCopy)
+        .orElseThrow(() -> Failure.of(ErrorCodes.METADATA_FIELD_NOT_FOUND, Map.of("fieldId", fieldId)));
+  }
+
+  private JsonObject createMetadataField(JsonObject body) throws Failure {
+    rejectUnknownKeys(body, "", List.of("revision", "id", "title", "description", "type", "icon", "color"));
+    checkSettingsRevision(body.get("revision"));
+    JsonObject created = normalizeMetadataField(body, "");
+    String id = str(created, "id");
+    if (metadataFieldList.stream().anyMatch(f -> id.equals(str(f, "id"))))
+      throw Failure.of(ErrorCodes.METADATA_FIELD_ALREADY_EXISTS, Map.of("fieldId", id));
+    metadataFieldList.add(created);
+    settingsRevision += 1;
+    return created.deepCopy();
+  }
+
+  private JsonObject updateMetadataField(String fieldId, JsonObject body) throws Failure {
+    rejectUnknownKeys(body, "", List.of("revision", "title", "description", "type", "icon", "color"));
+    int index = -1;
+    for (int i = 0; i < metadataFieldList.size(); i++) {
+      if (fieldId.equals(str(metadataFieldList.get(i), "id"))) { index = i; break; }
+    }
+    if (index < 0) throw Failure.of(ErrorCodes.METADATA_FIELD_NOT_FOUND, Map.of("fieldId", fieldId));
+    checkSettingsRevision(body.get("revision"));
+    JsonObject existing = metadataFieldList.get(index);
+    JsonObject draft = existing.deepCopy();
+    for (String key : List.of("title", "type", "icon", "color")) {
+      if (body.has(key)) draft.add(key, body.get(key).deepCopy());
+    }
+    if (body.has("description")) {
+      if (body.get("description").isJsonNull()) draft.remove("description");
+      else draft.add("description", body.get("description").deepCopy());
+    }
+    JsonObject merged = normalizeMetadataField(draft, "");
+    if (!canonical(merged).equals(canonical(existing))) {
+      metadataFieldList.set(index, merged);
+      settingsRevision += 1;
+    }
+    return merged.deepCopy();
+  }
+
   /** Creates or replaces fields by ID, keeping the others in order. */
   private JsonObject ensureMetadataFields(JsonObject body) throws Failure {
     checkSettingsRevision(body.get("revision"));
-    List<JsonObject> fields = definitions(body, "fields");
+    List<JsonObject> rawFields = definitions(body, "fields");
+    List<JsonObject> fields = new ArrayList<>();
+    for (int index = 0; index < rawFields.size(); index++) {
+      fields.add(normalizeMetadataField(rawFields.get(index), "fields." + index + "."));
+    }
     Map<String, JsonObject> byId = new HashMap<>();
     fields.forEach(field -> byId.put(str(field, "id"), field));
     Set<String> known = new HashSet<>();
@@ -5694,9 +5902,10 @@ final class MockApi {
     java.util.function.Predicate<JsonObject> matches = event ->
         (types.isEmpty() || types.contains(str(event, "type"))) && (assetId == null || event.get("resource") instanceof JsonObject resource && "asset".equals(str(resource, "kind")) && assetId.equals(str(resource, "id")));
     List<JsonObject> feed = storage.events.stream().filter(e -> projectId.equals(str(e, "projectId"))).collect(Collectors.toList());
-    int position = feed.size();
+    int position = 0;
     String cursor = str(q, "cursor");
-    boolean continuing = cursor != null && !cursor.isEmpty();
+    boolean hasCursor = cursor != null && !cursor.isEmpty();
+    boolean continuing = true;
     // Like the API, since starts the feed at that time (0 reads every event kept), not with a cursor.
     JsonElement sinceValue = q.get("since");
     if (sinceValue != null && !sinceValue.isJsonNull()) {
@@ -5705,12 +5914,10 @@ final class MockApi {
       if (number == null || !isWhole(number)) throw Failure.validation("validation/invalid-type", "since", sinceValue);
       if (number.getAsDouble() < 0) throw Failure.validation("validation/too-small", "since", number);
       long since = number.getAsLong();
-      if (continuing) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "since", number);
-      position = 0;
+      if (hasCursor) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "since", number);
       while (position < feed.size() && feed.get(position).get("createdAt").getAsLong() < since) position++;
-      continuing = true;
     }
-    if (cursor != null && !cursor.isEmpty()) {
+    if (hasCursor) {
       Matcher match = Pattern.compile("mock_(\\d{1,9})~(.*)").matcher(cursor);
       if (!match.matches() || !match.group(2).equals(filter) || Integer.parseInt(match.group(1)) > feed.size())
         throw new Failure(ErrorCodes.CURSOR_INVALID, "The cursor is invalid or belongs to a different query.");

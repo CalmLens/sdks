@@ -7,7 +7,7 @@
 // Fetch (Hono, Next.js route handlers, Bun.serve…).
 
 import { CalmLensServerClient } from "calmlens/server";
-import { generateTestTextCode } from "calmlens/test-inputs";
+import { generateTestTextCode } from "calmlens/testing";
 
 /** The site's readers. A real site has its own accounts; these are synthetic. */
 export const READERS = [
@@ -49,11 +49,11 @@ const readerCookie = (value: string, maxAge: number) =>
 
 /** Register the local web origin once on the example project. */
 const configureOrigin = async (client: CalmLensServerClient, origin: string) => {
-  const current = await client.projects.getPlatformSettings();
-  if (!current.origins.includes(origin)) {
-    await client.projects.updatePlatformSettings({
-      origins: [...current.origins, origin],
-      revision: current.revision,
+  const { revision, settings } = await client.projectSettings.retrieve();
+  if (!settings.origins.includes(origin)) {
+    await client.projectSettings.update({
+      revision,
+      settings: { origins: [...settings.origins, origin] },
     });
   }
 };
@@ -115,8 +115,8 @@ export const createNewsApi = (options: NewsApiOptions) => {
       const reader = readerFrom(request);
       if (!reader) return json({ token: null });
       // Signed locally with the API key; the token lasts ten minutes, long enough to exchange.
-      const { token } = await client.authorTokens.sign({
-        user: { id: reader.id, name: reader.name, email: reader.email },
+      const { token } = await client.clientTokens.sign({
+        author: { id: reader.id, name: reader.name, email: reader.email },
       });
       return json({ token });
     }

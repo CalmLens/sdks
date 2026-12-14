@@ -15,7 +15,7 @@ server. Every name, comment and picture in it is made up or freely licensed
 | Events and webhooks    | The project's event feed, and webhook deliveries forwarded by `calmlens listen` and verified with `parseWebhookEvent`                                                                |
 | Uploaders and settings | The upload widget (`CalmLensUploader`) on an uploader anyone can use and on one that needs a token from the server, the project's human check, and the project's assets              |
 | Delivery and lenses    | `CalmLensImage`, `CalmLensAsset` and `CalmLensVideo`; automatic format and quality, signed transformation URLs, overlays, blur, `/clip` previews, `/preview/time=` stills and lenses |
-| Media picker           | `CalmLensMediaPicker` choosing the project's images, with a read-only token from `projects.createPickerToken`                                                                        |
+| Media picker           | `CalmLensMediaPicker` choosing the project's images, with a read-only client token from `clientTokens.sign`                                                                          |
 | Versions and trash     | New versions under one external ID, the trash and restoring from it                                                                                                                  |
 | Tags and search        | Automatic tags and alt text, your own tags, and keyword and semantic search                                                                                                          |
 | Hash lists             | Adding a removed picture to a hash list, so a new upload of it is blocked                                                                                                            |

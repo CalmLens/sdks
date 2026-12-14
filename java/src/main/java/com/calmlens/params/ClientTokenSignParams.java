@@ -1,0 +1,276 @@
+package com.calmlens.params;
+
+import com.calmlens.internal.Required;
+import org.jspecify.annotations.Nullable;
+
+/** Options for {@code clientTokens().sign}. */
+public final class ClientTokenSignParams extends ApiParams {
+  private final @Nullable ReadOptions read;
+  private final @Nullable UploadOptions upload;
+  private final @Nullable AuthorOptions author;
+  private final @Nullable Integer expiresIn;
+
+  private ClientTokenSignParams(Builder builder) {
+    super(builder);
+    this.read = builder.read;
+    this.upload = builder.upload;
+    this.author = builder.author;
+    this.expiresIn = builder.expiresIn;
+  }
+
+  /** @return a builder with nothing set */
+  public static Builder builder() { return new Builder(); }
+
+  /** @return read/browse grant on {@code /folders}, {@code /assets}, and {@code /assets/search}; empty when unset */
+  public java.util.Optional<ReadOptions> getRead() { return java.util.Optional.ofNullable(read); }
+
+  /** @return upload grant through one configured uploader; empty when unset */
+  public java.util.Optional<UploadOptions> getUpload() { return java.util.Optional.ofNullable(upload); }
+
+  /** @return signed-in user identity for Discussions SSO and upload {@code authorId} attribution; empty when unset */
+  public java.util.Optional<AuthorOptions> getAuthor() { return java.util.Optional.ofNullable(author); }
+
+  /** @return lifetime in seconds, from 1 to 3600 (default 600); empty when unset */
+  public java.util.Optional<Integer> getExpiresIn() { return java.util.Optional.ofNullable(expiresIn); }
+
+  /** Builds {@link ClientTokenSignParams}. */
+  public static final class Builder extends ApiParams.Builder<Builder> {
+    private @Nullable ReadOptions read;
+    private @Nullable UploadOptions upload;
+    private @Nullable AuthorOptions author;
+    private @Nullable Integer expiresIn;
+
+    private Builder() {}
+
+    /**
+     * Enables or clears read/browse access across the whole project.
+     *
+     * @param value true to grant unrestricted read access, false to clear it
+     * @return this builder
+     */
+    public Builder setRead(boolean value) { this.read = value ? ReadOptions.builder().build() : null; return this; }
+
+    /**
+     * Grants scoped read/browse access on {@code /folders}, {@code /assets}, and {@code /assets/search}.
+     *
+     * @param value read scope options, or null to unset
+     * @return this builder
+     */
+    public Builder setRead(@Nullable ReadOptions value) { this.read = value; return this; }
+
+    /**
+     * Grants upload access through one configured uploader.
+     *
+     * @param value upload options, or null to unset
+     * @return this builder
+     */
+    public Builder setUpload(@Nullable UploadOptions value) { this.upload = value; return this; }
+
+    /**
+     * Attaches your signed-in user's identity for Discussions SSO and upload {@code authorId} attribution.
+     *
+     * @param value author identity options, or null to unset
+     * @return this builder
+     */
+    public Builder setAuthor(@Nullable AuthorOptions value) { this.author = value; return this; }
+
+    /**
+     * @param value how long the token lasts, in seconds (1 to 3600; default 600); null unsets it
+     * @return this builder
+     */
+    public Builder setExpiresIn(@Nullable Integer value) { this.expiresIn = value; return this; }
+
+    /** @return the params */
+    public ClientTokenSignParams build() { return checkRequired(new ClientTokenSignParams(this)); }
+  }
+
+  /** Scoped read/browse capability on folders and assets. */
+  public static final class ReadOptions extends ApiParams {
+    private final @Nullable String folderId;
+    private final @Nullable String accept;
+
+    private ReadOptions(Builder builder) {
+      super(builder);
+      this.folderId = builder.folderId;
+      this.accept = builder.accept;
+    }
+
+    /** @return a builder with nothing set */
+    public static Builder builder() { return new Builder(); }
+
+    /** @return folder ID limiting reading to this folder and its subfolders; empty when unset */
+    public java.util.Optional<String> getFolderId() { return java.util.Optional.ofNullable(folderId); }
+
+    /** @return comma-separated MIME types or patterns (e.g. {@code image/*,video/mp4}); empty when unset */
+    public java.util.Optional<String> getAccept() { return java.util.Optional.ofNullable(accept); }
+
+    /** Builds {@link ReadOptions}. */
+    public static final class Builder extends ApiParams.Builder<Builder> {
+      private @Nullable String folderId;
+      private @Nullable String accept;
+
+      private Builder() {}
+
+      /**
+       * @param value limit reading to this folder and its subfolders; null unsets it
+       * @return this builder
+       */
+      public Builder setFolderId(@Nullable String value) { this.folderId = value; return this; }
+
+      /**
+       * @param value limit reading to these MIME types or patterns (e.g. {@code image/*,video/mp4}); null unsets it
+       * @return this builder
+       */
+      public Builder setAccept(@Nullable String value) { this.accept = value; return this; }
+
+      /** @return the read options */
+      public ReadOptions build() { return checkRequired(new ReadOptions(this)); }
+    }
+  }
+
+  /** Upload capability through one configured uploader. */
+  public static final class UploadOptions extends ApiParams {
+    @Required private final @Nullable String uploaderId;
+    private final @Nullable Boolean singleUse;
+    private final @Nullable String externalId;
+    private final @Nullable String parentId;
+
+    private UploadOptions(Builder builder) {
+      super(builder);
+      this.uploaderId = builder.uploaderId;
+      this.singleUse = builder.singleUse;
+      this.externalId = builder.externalId;
+      this.parentId = builder.parentId;
+    }
+
+    /** @return a builder with nothing set */
+    public static Builder builder() { return new Builder(); }
+
+    /** @return the uploader the token uploads through; empty when unset */
+    public java.util.Optional<String> getUploaderId() { return java.util.Optional.ofNullable(uploaderId); }
+
+    /** @return whether the token is single-use (defaults to true); empty when unset */
+    public java.util.Optional<Boolean> getSingleUse() { return java.util.Optional.ofNullable(singleUse); }
+
+    /** @return your external ID applied to the uploaded asset; empty when unset */
+    public java.util.Optional<String> getExternalId() { return java.util.Optional.ofNullable(externalId); }
+
+    /** @return an open bundle ID the upload joins as a sub-asset; empty when unset */
+    public java.util.Optional<String> getParentId() { return java.util.Optional.ofNullable(parentId); }
+
+    /** Builds {@link UploadOptions}. */
+    public static final class Builder extends ApiParams.Builder<Builder> {
+      private @Nullable String uploaderId;
+      private @Nullable Boolean singleUse;
+      private @Nullable String externalId;
+      private @Nullable String parentId;
+
+      private Builder() {}
+
+      /**
+       * @param value the uploader the token uploads through
+       * @return this builder
+       */
+      public Builder setUploaderId(@Nullable String value) { this.uploaderId = value; return this; }
+
+      /**
+       * @param value make the token single-use (defaults to true); set false for reusable upload tokens; null unsets it
+       * @return this builder
+       */
+      public Builder setSingleUse(@Nullable Boolean value) { this.singleUse = value; return this; }
+
+      /**
+       * @param value your ID for the upload, applied to the asset; must not be empty; null unsets it
+       * @return this builder
+       */
+      public Builder setExternalId(@Nullable String value) { this.externalId = value; return this; }
+
+      /**
+       * An open bundle the upload joins as one of its sub-assets. Create the bundle on your server with
+       * {@code assets().create} and type {@code bundle}, sign a token for each sub-asset, and complete the
+       * bundle with {@code assets().completeBundle} once the browser has uploaded them.
+       *
+       * @param value the bundle's ID; must not be empty; null unsets it
+       * @return this builder
+       */
+      public Builder setParentId(@Nullable String value) { this.parentId = value; return this; }
+
+      /**
+       * @return the upload options
+       * @throws com.calmlens.exception.InvalidArgumentException when a required option is unset
+       */
+      public UploadOptions build() { return checkRequired(new UploadOptions(this)); }
+    }
+  }
+
+  /** Signed-in end-user identity, shared across uploads and Discussions SSO. */
+  public static final class AuthorOptions extends ApiParams {
+    @Required private final @Nullable String id;
+    private final @Nullable String name;
+    private final @Nullable String avatarUrl;
+    private final @Nullable String email;
+
+    private AuthorOptions(Builder builder) {
+      super(builder);
+      this.id = builder.id;
+      this.name = builder.name;
+      this.avatarUrl = builder.avatarUrl;
+      this.email = builder.email;
+    }
+
+    /** @return a builder with nothing set */
+    public static Builder builder() { return new Builder(); }
+
+    /** @return your user's ID, 1 to 256 characters: the same ID signs in as the same {@code authorId}; empty when unset */
+    public java.util.Optional<String> getId() { return java.util.Optional.ofNullable(id); }
+
+    /** @return display name readers see (required when signing in to CalmLens Comments); empty when unset */
+    public java.util.Optional<String> getName() { return java.util.Optional.ofNullable(name); }
+
+    /** @return avatar image URL imported once per URL after sign-in; empty when unset */
+    public java.util.Optional<String> getAvatarUrl() { return java.util.Optional.ofNullable(avatarUrl); }
+
+    /** @return an email address for reply notifications; empty when unset */
+    public java.util.Optional<String> getEmail() { return java.util.Optional.ofNullable(email); }
+
+    /** Builds {@link AuthorOptions}. */
+    public static final class Builder extends ApiParams.Builder<Builder> {
+      private @Nullable String id;
+      private @Nullable String name;
+      private @Nullable String avatarUrl;
+      private @Nullable String email;
+
+      private Builder() {}
+
+      /**
+       * @param value your user's ID, 1 to 256 characters: the same ID signs in as the same {@code authorId}
+       * @return this builder
+       */
+      public Builder setId(@Nullable String value) { this.id = value; return this; }
+
+      /**
+       * @param value display name readers see (required when signing in to CalmLens Comments); null unsets it
+       * @return this builder
+       */
+      public Builder setName(@Nullable String value) { this.name = value; return this; }
+
+      /**
+       * @param value avatar image URL imported once per URL after sign-in; null unsets it
+       * @return this builder
+       */
+      public Builder setAvatarUrl(@Nullable String value) { this.avatarUrl = value; return this; }
+
+      /**
+       * @param value an email address for reply notifications; null unsets it
+       * @return this builder
+       */
+      public Builder setEmail(@Nullable String value) { this.email = value; return this; }
+
+      /**
+       * @return the author options
+       * @throws com.calmlens.exception.InvalidArgumentException when a required option is unset
+       */
+      public AuthorOptions build() { return checkRequired(new AuthorOptions(this)); }
+    }
+  }
+}

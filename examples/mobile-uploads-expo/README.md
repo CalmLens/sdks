@@ -12,7 +12,7 @@ never holds an API key: a tiny token server signs a single-use upload token for 
  Phone (Expo app)                     Your token server (server/index.ts)
  ────────────────                     ──────────────────────────────────
  1. Pick a photo
- 2. POST /upload-token  ───────────►  client.uploadTokens.sign({ uploaderId, externalId })
+ 2. POST /upload-token  ───────────►  client.clientTokens.sign({ upload: { uploaderId, externalId } })
                         ◄───────────  { token, expiresAt }   (signed locally, no CalmLens request)
  3. Upload  ── Authorization: Bearer <token> ──►  CalmLens
             ◄── { id, classification: { status: "queued", moderation: { decision: null } } }
@@ -42,7 +42,7 @@ never holds an API key: a tiny token server signs a single-use upload token for 
   **Not allowed** and stay blurred. The uploader only returns the status to the app, never
   the report, so the app gives a general reason.
 - Errors show a message for the person using the app and the error code for you, with
-  **Try again**. The app handles every `uploader/*` and `upload-token/*` code, timeouts,
+  **Try again**. The app handles every `uploader/*` and `client-token/*` code, timeouts,
   network errors and an unreachable token server. Trying again uploads the photo again only when
   the upload never finished; otherwise the queue checks the existing upload.
 

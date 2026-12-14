@@ -6,8 +6,12 @@ import type { UploadControllerOptions, UploadFile } from "../UploadController";
 import type { CommentsApi } from "./Api";
 import type { CommentsWidgetOptions } from "./Widget";
 
-type UploadOptions = Pick<CommentsWidgetOptions, "baseUrl" | "cdnBaseUrl" | "createUploadClient">;
-const uploadOptions = ({ baseUrl, cdnBaseUrl, createUploadClient }: UploadOptions) => ({
+type UploadOptions = Pick<
+  CommentsWidgetOptions,
+  "project" | "baseUrl" | "cdnBaseUrl" | "createUploadClient"
+>;
+const uploadOptions = ({ project, baseUrl, cdnBaseUrl, createUploadClient }: UploadOptions) => ({
+  project,
   baseUrl,
   cdnBaseUrl,
   createClient: createUploadClient,

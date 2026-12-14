@@ -97,7 +97,7 @@ final class Moderator
 
     private function submit(Moderated $item, string $externalId): Asset
     {
-        $metadata = [['id' => 'drupal.entityType', 'value' => $item->entityTypeId()]];
+        $metadata = ['drupal.entityType' => $item->entityTypeId()];
         $file = $item->file();
         if ($file === null) {
             return $this->client->text->classify([

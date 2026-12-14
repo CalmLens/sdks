@@ -218,7 +218,7 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "authorToken": "clat_ui"
+        "authorToken": "clct_ui"
       },
       "exchanges": [
         {
@@ -226,7 +226,7 @@
             "method": "POST",
             "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clat_ui"
+              "token": "clct_ui"
             }
           },
           "response": {
@@ -450,7 +450,7 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "authorToken": "clat_ui"
+        "authorToken": "clct_ui"
       },
       "exchanges": [
         {
@@ -458,7 +458,7 @@
             "method": "POST",
             "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clat_ui"
+              "token": "clct_ui"
             }
           },
           "response": {
@@ -670,7 +670,7 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "authorToken": "clat_ui"
+        "authorToken": "clct_ui"
       },
       "exchanges": [
         {
@@ -678,7 +678,7 @@
             "method": "POST",
             "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clat_ui"
+              "token": "clct_ui"
             }
           },
           "response": {
@@ -858,7 +858,7 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "authorToken": "clat_ui",
+        "authorToken": "clct_ui",
         "humanCheckToken": "turnstile-ui"
       },
       "humanChecks": [
@@ -873,7 +873,7 @@
             "method": "POST",
             "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clat_ui"
+              "token": "clct_ui"
             }
           },
           "response": {
@@ -973,10 +973,13 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/discussions/proj_ui/human-check",
+            "path": "/v1/projects/proj_ui/human-check",
             "headers": {
               "x-turnstile-token": "turnstile-ui",
               "authorization": "Bearer clas_ui"
+            },
+            "json": {
+              "action": "discussion-post"
             }
           },
           "response": {
@@ -1058,7 +1061,7 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "authorToken": "clat_ui"
+        "authorToken": "clct_ui"
       },
       "exchanges": [
         {
@@ -1066,7 +1069,7 @@
             "method": "POST",
             "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clat_ui"
+              "token": "clct_ui"
             }
           },
           "response": {
@@ -1192,7 +1195,7 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "authorToken": "clat_ui"
+        "authorToken": "clct_ui"
       },
       "exchanges": [
         {
@@ -1200,7 +1203,7 @@
             "method": "POST",
             "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clat_ui"
+              "token": "clct_ui"
             }
           },
           "response": {
@@ -1341,7 +1344,7 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "authorToken": "clat_ui"
+        "authorToken": "clct_ui"
       },
       "exchanges": [
         {
@@ -1349,7 +1352,7 @@
             "method": "POST",
             "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clat_ui"
+              "token": "clct_ui"
             }
           },
           "response": {
@@ -1676,7 +1679,7 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "authorToken": "clat_ui"
+        "authorToken": "clct_ui"
       },
       "exchanges": [
         {
@@ -1684,7 +1687,7 @@
             "method": "POST",
             "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clat_ui"
+              "token": "clct_ui"
             }
           },
           "response": {
@@ -1821,7 +1824,7 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "authorToken": "clat_ui"
+        "authorToken": "clct_ui"
       },
       "exchanges": [
         {
@@ -1829,7 +1832,7 @@
             "method": "POST",
             "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clat_ui"
+              "token": "clct_ui"
             }
           },
           "response": {
@@ -1971,7 +1974,7 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "authorToken": "clat_ui"
+        "authorToken": "clct_ui"
       },
       "exchanges": [
         {
@@ -1979,7 +1982,7 @@
             "method": "POST",
             "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clat_ui"
+              "token": "clct_ui"
             }
           },
           "response": {
@@ -3257,7 +3260,7 @@
           "response": {
             "status": 401,
             "body": {
-              "code": "upload-token/expired",
+              "code": "client-token/expired",
               "message": "Token expired"
             }
           }
@@ -3323,7 +3326,7 @@
           "expect": {
             "id": "uploader.file.0.status",
             "text": {
-              "message": "uploader.upload-token/expired"
+              "message": "uploader.client-token/expired"
             }
           }
         },
@@ -3392,7 +3395,8 @@
               "message": "Check",
               "details": {
                 "mode": "always",
-                "action": "upload"
+                "action": "upload",
+                "projectId": "proj_ui"
               }
             }
           }
@@ -3400,9 +3404,12 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/uploaders/upl_ui/human-check",
+            "path": "/v1/projects/proj_ui/human-check",
             "headers": {
               "x-turnstile-token": "turnstile-upload"
+            },
+            "json": {
+              "action": "upload"
             }
           },
           "response": {
@@ -4139,25 +4146,25 @@
       "view": "picker",
       "props": {
         "projectId": "proj_ui",
-        "pickerToken": "pkt_ui"
+        "pickerToken": "clct_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/assets",
             "query": [
               [
-                "folder",
-                "/"
+                "folderId",
+                "null"
               ],
               [
-                "limit",
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
@@ -4172,7 +4179,7 @@
                   "size": 1024,
                   "width": 800,
                   "height": 600,
-                  "folder": "/",
+                  "folderId": null,
                   "createdAt": 1765000000000,
                   "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
@@ -4187,7 +4194,7 @@
                   "size": 1024,
                   "width": 800,
                   "height": 600,
-                  "folder": "/",
+                  "folderId": null,
                   "createdAt": 1765000000000,
                   "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b",
@@ -4195,13 +4202,37 @@
                   "altText": null
                 }
               ],
-              "folders": [
+              "hasMore": false,
+              "nextCursor": null
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/projects/proj_ui/folders",
+            "query": [
+              [
+                "pageSize",
+                "100"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer clct_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [
                 {
-                  "path": "/Photos",
+                  "id": "fldr_photos",
                   "name": "Photos"
                 }
               ],
-              "nextCursor": null
+              "hasMore": false,
+              "nextCursor": null,
+              "ancestors": []
             }
           }
         }
@@ -4290,26 +4321,26 @@
       "view": "picker",
       "props": {
         "projectId": "proj_ui",
-        "pickerToken": "pkt_ui",
+        "pickerToken": "clct_ui",
         "cancellable": true
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/assets",
             "query": [
               [
-                "folder",
-                "/"
+                "folderId",
+                "null"
               ],
               [
-                "limit",
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
@@ -4324,7 +4355,7 @@
                   "size": 1024,
                   "width": 800,
                   "height": 600,
-                  "folder": "/",
+                  "folderId": null,
                   "createdAt": 1765000000000,
                   "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
@@ -4339,7 +4370,7 @@
                   "size": 1024,
                   "width": 800,
                   "height": 600,
-                  "folder": "/",
+                  "folderId": null,
                   "createdAt": 1765000000000,
                   "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b",
@@ -4347,8 +4378,32 @@
                   "altText": null
                 }
               ],
-              "folders": [],
+              "hasMore": false,
               "nextCursor": null
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/projects/proj_ui/folders",
+            "query": [
+              [
+                "pageSize",
+                "100"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer clct_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [],
+              "hasMore": false,
+              "nextCursor": null,
+              "ancestors": []
             }
           }
         }
@@ -4393,7 +4448,7 @@
       "view": "picker",
       "props": {
         "projectId": "proj_ui",
-        "pickerToken": "pkt_ui",
+        "pickerToken": "clct_ui",
         "multiple": true,
         "maxSelected": 2
       },
@@ -4401,19 +4456,19 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/assets",
             "query": [
               [
-                "folder",
-                "/"
+                "folderId",
+                "null"
               ],
               [
-                "limit",
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
@@ -4428,7 +4483,7 @@
                   "size": 1024,
                   "width": 800,
                   "height": 600,
-                  "folder": "/",
+                  "folderId": null,
                   "createdAt": 1765000000000,
                   "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
@@ -4443,7 +4498,7 @@
                   "size": 1024,
                   "width": 800,
                   "height": 600,
-                  "folder": "/",
+                  "folderId": null,
                   "createdAt": 1765000000000,
                   "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b",
@@ -4458,7 +4513,7 @@
                   "size": 1024,
                   "width": 800,
                   "height": 600,
-                  "folder": "/",
+                  "folderId": null,
                   "createdAt": 1765000000000,
                   "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_c",
@@ -4466,8 +4521,32 @@
                   "altText": null
                 }
               ],
-              "folders": [],
+              "hasMore": false,
               "nextCursor": null
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/projects/proj_ui/folders",
+            "query": [
+              [
+                "pageSize",
+                "100"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer clct_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [],
+              "hasMore": false,
+              "nextCursor": null,
+              "ancestors": []
             }
           }
         }
@@ -4527,25 +4606,25 @@
       "view": "picker",
       "props": {
         "projectId": "proj_ui",
-        "pickerToken": "pkt_ui"
+        "pickerToken": "clct_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/assets",
             "query": [
               [
-                "folder",
-                "/"
+                "folderId",
+                "null"
               ],
               [
-                "limit",
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
@@ -4560,7 +4639,7 @@
                   "size": 1024,
                   "width": 800,
                   "height": 600,
-                  "folder": "/",
+                  "folderId": null,
                   "createdAt": 1765000000000,
                   "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
@@ -4568,12 +4647,7 @@
                   "altText": null
                 }
               ],
-              "folders": [
-                {
-                  "path": "/Photos",
-                  "name": "Photos"
-                }
-              ],
+              "hasMore": false,
               "nextCursor": null
             }
           }
@@ -4581,19 +4655,48 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/folders",
             "query": [
               [
-                "folder",
-                "/Photos"
+                "pageSize",
+                "100"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer clct_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [
+                {
+                  "id": "fldr_photos",
+                  "name": "Photos"
+                }
+              ],
+              "hasMore": false,
+              "nextCursor": null,
+              "ancestors": []
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/projects/proj_ui/assets",
+            "query": [
+              [
+                "folderId",
+                "fldr_photos"
               ],
               [
-                "limit",
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
@@ -4608,7 +4711,7 @@
                   "size": 1024,
                   "width": 800,
                   "height": 600,
-                  "folder": "/Photos",
+                  "folderId": "fldr_photos",
                   "createdAt": 1765000000000,
                   "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_p",
@@ -4616,7 +4719,7 @@
                   "altText": null
                 }
               ],
-              "folders": [],
+              "hasMore": false,
               "nextCursor": null
             }
           }
@@ -4624,19 +4727,47 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/folders",
             "query": [
               [
-                "folder",
-                "/"
+                "parentId",
+                "fldr_photos"
               ],
               [
-                "limit",
+                "pageSize",
+                "100"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer clct_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [],
+              "hasMore": false,
+              "nextCursor": null,
+              "ancestors": []
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/projects/proj_ui/assets",
+            "query": [
+              [
+                "folderId",
+                "null"
+              ],
+              [
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
@@ -4651,7 +4782,7 @@
                   "size": 1024,
                   "width": 800,
                   "height": 600,
-                  "folder": "/",
+                  "folderId": null,
                   "createdAt": 1765000000000,
                   "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
@@ -4659,13 +4790,37 @@
                   "altText": null
                 }
               ],
-              "folders": [
+              "hasMore": false,
+              "nextCursor": null
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/projects/proj_ui/folders",
+            "query": [
+              [
+                "pageSize",
+                "100"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer clct_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [
                 {
-                  "path": "/Photos",
+                  "id": "fldr_photos",
                   "name": "Photos"
                 }
               ],
-              "nextCursor": null
+              "hasMore": false,
+              "nextCursor": null,
+              "ancestors": []
             }
           }
         }
@@ -4724,25 +4879,25 @@
       "view": "picker",
       "props": {
         "projectId": "proj_ui",
-        "pickerToken": "pkt_ui"
+        "pickerToken": "clct_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/assets",
             "query": [
               [
-                "folder",
-                "/"
+                "folderId",
+                "null"
               ],
               [
-                "limit",
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
@@ -4757,7 +4912,7 @@
                   "size": 1024,
                   "width": 800,
                   "height": 600,
-                  "folder": "/",
+                  "folderId": null,
                   "createdAt": 1765000000000,
                   "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
@@ -4765,12 +4920,7 @@
                   "altText": null
                 }
               ],
-              "folders": [
-                {
-                  "path": "/Photos",
-                  "name": "Photos"
-                }
-              ],
+              "hasMore": false,
               "nextCursor": null
             }
           }
@@ -4778,31 +4928,54 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/folders",
             "query": [
               [
-                "search",
-                "kite"
-              ],
-              [
-                "limit",
-                "40"
+                "pageSize",
+                "100"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [
+                {
+                  "id": "fldr_photos",
+                  "name": "Photos"
+                }
+              ],
+              "hasMore": false,
+              "nextCursor": null,
+              "ancestors": []
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/projects/proj_ui/assets/search",
+            "query": [
+              [
+                "query",
+                "kite"
+              ],
+              [
+                "pageSize",
+                "20"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
               "items": [],
-              "folders": [
-                {
-                  "path": "/Kites",
-                  "name": "Kites"
-                }
-              ],
               "nextCursor": null
             }
           }
@@ -4848,38 +5021,62 @@
       "view": "picker",
       "props": {
         "projectId": "proj_ui",
-        "pickerToken": "pkt_ui",
+        "pickerToken": "clct_ui",
         "accept": "image/*"
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/assets",
             "query": [
               [
-                "folder",
-                "/"
+                "folderId",
+                "null"
               ],
               [
                 "accept",
                 "image/*"
               ],
               [
-                "limit",
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
               "items": [],
-              "folders": [],
+              "hasMore": false,
               "nextCursor": null
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/projects/proj_ui/folders",
+            "query": [
+              [
+                "pageSize",
+                "100"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer clct_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [],
+              "hasMore": false,
+              "nextCursor": null,
+              "ancestors": []
             }
           }
         }
@@ -4906,25 +5103,25 @@
       "view": "picker",
       "props": {
         "projectId": "proj_ui",
-        "pickerToken": "pkt_ui"
+        "pickerToken": "clct_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/assets",
             "query": [
               [
-                "folder",
-                "/"
+                "folderId",
+                "null"
               ],
               [
-                "limit",
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
@@ -4938,19 +5135,19 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/assets",
             "query": [
               [
-                "folder",
-                "/"
+                "folderId",
+                "null"
               ],
               [
-                "limit",
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
@@ -4965,7 +5162,7 @@
                   "size": 1024,
                   "width": 800,
                   "height": 600,
-                  "folder": "/",
+                  "folderId": null,
                   "createdAt": 1765000000000,
                   "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
@@ -4973,8 +5170,32 @@
                   "altText": null
                 }
               ],
-              "folders": [],
+              "hasMore": false,
               "nextCursor": null
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/projects/proj_ui/folders",
+            "query": [
+              [
+                "pageSize",
+                "100"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer clct_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [],
+              "hasMore": false,
+              "nextCursor": null,
+              "ancestors": []
             }
           }
         }
@@ -5010,25 +5231,25 @@
       "view": "picker",
       "props": {
         "projectId": "proj_ui",
-        "pickerToken": "pkt_ui"
+        "pickerToken": "clct_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/assets",
             "query": [
               [
-                "folder",
-                "/"
+                "folderId",
+                "null"
               ],
               [
-                "limit",
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
@@ -5043,7 +5264,7 @@
                   "size": 1024,
                   "width": 800,
                   "height": 600,
-                  "folder": "/",
+                  "folderId": null,
                   "createdAt": 1765000000000,
                   "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
@@ -5051,7 +5272,7 @@
                   "altText": null
                 }
               ],
-              "folders": [],
+              "hasMore": true,
               "nextCursor": "cur_2"
             }
           }
@@ -5059,23 +5280,47 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/folders",
             "query": [
               [
-                "folder",
-                "/"
+                "pageSize",
+                "100"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer clct_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [],
+              "hasMore": false,
+              "nextCursor": null,
+              "ancestors": []
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/projects/proj_ui/assets",
+            "query": [
+              [
+                "folderId",
+                "null"
               ],
               [
                 "cursor",
                 "cur_2"
               ],
               [
-                "limit",
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
@@ -5090,7 +5335,7 @@
                   "size": 1024,
                   "width": 800,
                   "height": 600,
-                  "folder": "/",
+                  "folderId": null,
                   "createdAt": 1765000000000,
                   "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b",
@@ -5098,7 +5343,7 @@
                   "altText": null
                 }
               ],
-              "folders": [],
+              "hasMore": false,
               "nextCursor": null
             }
           }
@@ -5129,36 +5374,36 @@
       ]
     },
     {
-      "name": "an expired picker token is renewed by the app and the list asked for again",
+      "name": "an expired client token is renewed by the app and the list asked for again",
       "view": "picker",
       "props": {
         "projectId": "proj_ui",
-        "pickerToken": "pkt_ui",
-        "freshPickerToken": "pkt_fresh"
+        "pickerToken": "clct_ui",
+        "freshPickerToken": "clct_fresh"
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/assets",
             "query": [
               [
-                "folder",
-                "/"
+                "folderId",
+                "null"
               ],
               [
-                "limit",
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
             "status": 401,
             "body": {
-              "code": "picker/token-expired",
+              "code": "client-token/expired",
               "message": "Expired"
             }
           }
@@ -5166,19 +5411,19 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/assets",
             "query": [
               [
-                "folder",
-                "/"
+                "folderId",
+                "null"
               ],
               [
-                "limit",
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_fresh"
+              "authorization": "Bearer clct_fresh"
             }
           },
           "response": {
@@ -5193,7 +5438,7 @@
                   "size": 1024,
                   "width": 800,
                   "height": 600,
-                  "folder": "/",
+                  "folderId": null,
                   "createdAt": 1765000000000,
                   "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
@@ -5201,8 +5446,32 @@
                   "altText": null
                 }
               ],
-              "folders": [],
+              "hasMore": false,
               "nextCursor": null
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/projects/proj_ui/folders",
+            "query": [
+              [
+                "pageSize",
+                "100"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer clct_fresh"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [],
+              "hasMore": false,
+              "nextCursor": null,
+              "ancestors": []
             }
           }
         }
@@ -5217,35 +5486,35 @@
       ]
     },
     {
-      "name": "a refused picker token shows its message when the app can't renew it",
+      "name": "a refused client token shows its message when the app can't renew it",
       "view": "picker",
       "props": {
         "projectId": "proj_ui",
-        "pickerToken": "pkt_ui"
+        "pickerToken": "clct_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/assets",
             "query": [
               [
-                "folder",
-                "/"
+                "folderId",
+                "null"
               ],
               [
-                "limit",
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
             "status": 401,
             "body": {
-              "code": "picker/token-invalid",
+              "code": "client-token/invalid",
               "message": "Invalid"
             }
           }
@@ -5256,7 +5525,7 @@
           "expect": {
             "id": "picker.status",
             "text": {
-              "message": "uploader.picker/token-invalid"
+              "message": "uploader.client-token/invalid"
             }
           }
         }
@@ -5267,7 +5536,7 @@
       "view": "picker",
       "props": {
         "projectId": "proj_ui",
-        "pickerToken": "pkt_ui",
+        "pickerToken": "clct_ui",
         "uploaderId": "upl_ui",
         "uploadToken": "upt_ui"
       },
@@ -5275,19 +5544,19 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/assets",
             "query": [
               [
-                "folder",
-                "/"
+                "folderId",
+                "null"
               ],
               [
-                "limit",
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
@@ -5302,7 +5571,7 @@
                   "size": 1024,
                   "width": 800,
                   "height": 600,
-                  "folder": "/",
+                  "folderId": null,
                   "createdAt": 1765000000000,
                   "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
@@ -5310,8 +5579,32 @@
                   "altText": null
                 }
               ],
-              "folders": [],
+              "hasMore": false,
               "nextCursor": null
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/projects/proj_ui/folders",
+            "query": [
+              [
+                "pageSize",
+                "100"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer clct_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [],
+              "hasMore": false,
+              "nextCursor": null,
+              "ancestors": []
             }
           }
         },
@@ -5361,19 +5654,19 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/assets",
             "query": [
               [
-                "ids",
-                "asset_new"
+                "filter",
+                "id=in=(asset_new)"
               ],
               [
-                "limit",
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
@@ -5388,7 +5681,7 @@
                   "size": 1024,
                   "width": 800,
                   "height": 600,
-                  "folder": "/",
+                  "folderId": null,
                   "createdAt": 1765000000000,
                   "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_new",
@@ -5396,7 +5689,7 @@
                   "altText": null
                 }
               ],
-              "folders": [],
+              "hasMore": false,
               "nextCursor": null
             }
           }
@@ -5470,7 +5763,7 @@
       "view": "picker",
       "props": {
         "projectId": "proj_ui",
-        "pickerToken": "pkt_ui",
+        "pickerToken": "clct_ui",
         "uploaderId": "upl_ui",
         "uploadToken": "upt_ui"
       },
@@ -5478,27 +5771,51 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/assets",
             "query": [
               [
-                "folder",
-                "/"
+                "folderId",
+                "null"
               ],
               [
-                "limit",
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
               "items": [],
-              "folders": [],
+              "hasMore": false,
               "nextCursor": null
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/projects/proj_ui/folders",
+            "query": [
+              [
+                "pageSize",
+                "100"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer clct_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [],
+              "hasMore": false,
+              "nextCursor": null,
+              "ancestors": []
             }
           }
         },
@@ -5545,26 +5862,26 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/assets",
             "query": [
               [
-                "ids",
-                "asset_new"
+                "filter",
+                "id=in=(asset_new)"
               ],
               [
-                "limit",
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
               "items": [],
-              "folders": [],
+              "hasMore": false,
               "nextCursor": null
             }
           }
@@ -5618,7 +5935,7 @@
       "view": "picker",
       "props": {
         "projectId": "proj_ui",
-        "pickerToken": "pkt_ui",
+        "pickerToken": "clct_ui",
         "uploaderId": "upl_ui",
         "uploadToken": "upt_ui"
       },
@@ -5626,27 +5943,51 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/projects/proj_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/assets",
             "query": [
               [
-                "folder",
-                "/"
+                "folderId",
+                "null"
               ],
               [
-                "limit",
+                "pageSize",
                 "40"
               ]
             ],
             "headers": {
-              "authorization": "Bearer pkt_ui"
+              "authorization": "Bearer clct_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
               "items": [],
-              "folders": [],
+              "hasMore": false,
               "nextCursor": null
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/projects/proj_ui/folders",
+            "query": [
+              [
+                "pageSize",
+                "100"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer clct_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [],
+              "hasMore": false,
+              "nextCursor": null,
+              "ancestors": []
             }
           }
         },

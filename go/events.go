@@ -144,6 +144,7 @@ const (
 	FactSignal                   EventFactKey = "signal"
 	FactOutcome                  EventFactKey = "outcome"
 	FactAssetID                  EventFactKey = "asset-id"
+	FactExternalID               EventFactKey = "external-id"
 	FactChanges                  EventFactKey = "changes"
 	FactSource                   EventFactKey = "source"
 	FactName                     EventFactKey = "name"

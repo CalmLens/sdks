@@ -31,8 +31,9 @@ final class SignInTest extends TestCase
         $token = self::getTokenValue(Plugin::element(FakeWordPress::post(1)));
 
         self::assertIsString($token);
+        self::assertStringStartsWith('clct_', $token);
         $claims = json_decode(base64_decode(strtr(explode('.', substr($token, 5))[0], '-_', '+/')), true);
-        self::assertSame('wp-user-7', $claims['u']);
+        self::assertSame('wp-user-7', $claims['a']['u']);
         self::assertSame('proj_abc', $claims['p']);
     }
 
@@ -53,7 +54,7 @@ final class SignInTest extends TestCase
         self::assertIsString($token);
         $claims = json_decode(base64_decode(strtr(explode('.', substr($token, 5))[0], '-_', '+/')), true);
         self::assertSame(['default' => '404'], FakeWordPress::$avatarArgs);
-        self::assertSame('https://secure.gravatar.com/avatar/abc?d=404', $claims['a']);
+        self::assertSame('https://secure.gravatar.com/avatar/abc?d=404', $claims['a']['a']);
 
         FakeWordPress::$avatarArgs = null;
         FakeWordPress::$options['show_avatars'] = '0';
@@ -61,6 +62,6 @@ final class SignInTest extends TestCase
         self::assertIsString($noAvatarToken);
         $noAvatarClaims = json_decode(base64_decode(strtr(explode('.', substr($noAvatarToken, 5))[0], '-_', '+/')), true);
         self::assertNull(FakeWordPress::$avatarArgs);
-        self::assertArrayNotHasKey('a', $noAvatarClaims);
+        self::assertArrayNotHasKey('a', $noAvatarClaims['a']);
     }
 }

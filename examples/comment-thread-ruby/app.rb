@@ -284,12 +284,12 @@ module Calmthread
 
     def cursor = @state_lock.synchronize { @cursor }
 
-    # Without a cursor the API returns no events and a cursor for "now". The request runs
-    # outside any lock; the first cursor to arrive wins.
+    # Starts from "now" so earlier events are skipped and returns a cursor for later polling.
+    # The request runs outside any lock; the first cursor to arrive wins.
     def prime(client)
       return if cursor
 
-      fresh = Calmthread.cursor(client.events.list)
+      fresh = Calmthread.cursor(client.events.list(since: (Time.now.to_f * 1000).to_i))
       @state_lock.synchronize { @cursor ||= fresh }
     end
 

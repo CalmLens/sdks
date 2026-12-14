@@ -184,8 +184,8 @@ func (s *AssetsService) CreateBundle(ctx context.Context, options CreateBundleOp
 	bundle, err := s.submit(asOperation(ctx, "assets.create"), SubmitAssetOptions{
 		Type: AssetTypeBundle, Name: options.Name, ProcessingOptions: options.ProcessingOptions,
 		Visibility: options.Visibility, Metadata: options.Metadata, Tags: options.Tags,
-		AuthorID: options.AuthorID, Context: options.Context, ExternalID: options.ExternalID,
-		ExternalURL: options.ExternalURL, FolderID: options.FolderID,
+		AltText: options.AltText, AuthorID: options.AuthorID, Context: options.Context,
+		ExternalID: options.ExternalID, ExternalURL: options.ExternalURL, FolderID: options.FolderID,
 		UploaderID: options.UploaderID, Params: Params{IdempotencyKey: step("bundle")},
 	}, false)
 	if err != nil {
@@ -195,7 +195,7 @@ func (s *AssetsService) CreateBundle(ctx context.Context, options CreateBundleOp
 		_, err := s.submit(asOperation(ctx, "assets.create"), SubmitAssetOptions{
 			Name: subAsset.Name, Content: subAsset.Content, URL: subAsset.URL, ParentID: &bundle.ID,
 			ProcessingOptions: subAsset.ProcessingOptions, Metadata: subAsset.Metadata, Tags: subAsset.Tags,
-			AuthorID: subAsset.AuthorID, Context: subAsset.Context, ExternalURL: subAsset.ExternalURL,
+			AltText: subAsset.AltText, AuthorID: subAsset.AuthorID, Context: subAsset.Context, ExternalURL: subAsset.ExternalURL,
 			Params: Params{IdempotencyKey: step("part-" + strconv.Itoa(index+1))},
 		}, false)
 		if err != nil {
@@ -431,16 +431,16 @@ func (s *AssetsService) Rollback(ctx context.Context, options AssetIDOptions) (*
 
 // Batch runs one operation on up to 500 assets in one request: delete (into the trash, or for
 // good), delete permanently, restore, remove content, add or remove Tags, move into FolderID, set
-// Metadata or ask for automatic tagging. Every asset must exist in the project, and only restoring
-// and deleting permanently find assets in the trash (a plain delete naming one fails with
-// CodeAssetNotFound); the key needs, for each asset's folder, assets:delete to delete or remove
-// content, assets:trash to restore, both to delete permanently, or assets:update to tag, move,
-// edit metadata or auto-tag; and a deletion or restore can't name an asset extracted from another
-// (CodeAssetChildNotDeletable), or nothing is queued. It returns once the operation is queued,
-// with the batch's BatchID; the work runs in the background and records asset.trashed,
-// asset.deleted, asset.restored or asset.content-removed for each asset it deletes, restores or
-// empties, with a FactBatchID fact naming BatchID. Assets under a safety hold are skipped. It is
-// retried only with Params.IdempotencyKey, which makes repeating it safe.
+// Visibility, set Metadata or ask for automatic tagging. Every asset must exist in the project,
+// and only restoring and deleting permanently find assets in the trash (a plain delete naming one
+// fails with CodeAssetNotFound); the key needs, for each asset's folder, assets:delete to delete or
+// remove content, assets:trash to restore, both to delete permanently, or assets:update to tag,
+// move, change visibility, edit metadata or auto-tag; and a deletion or restore can't name an
+// asset extracted from another (CodeAssetChildNotDeletable), or nothing is queued. It returns once
+// the operation is queued, with the batch's BatchID; the work runs in the background and records
+// asset.trashed, asset.deleted, asset.restored or asset.content-removed for each asset it deletes,
+// restores or empties, with a FactBatchID fact naming BatchID. Assets under a safety hold are
+// skipped. It is retried only with Params.IdempotencyKey, which makes repeating it safe.
 func (s *AssetsService) Batch(ctx context.Context, options BatchAssetsOptions) (*BatchAssetsResponse, error) {
 	ctx, paramsErr := withCall(ctx, "assets.batch", options.Params)
 	if paramsErr != nil {
@@ -452,6 +452,9 @@ func (s *AssetsService) Batch(ctx context.Context, options BatchAssetsOptions) (
 		body["tags"] = options.Tags
 	}
 	options.FolderID.put(body, "folderId")
+	if options.Visibility != "" {
+		body["visibility"] = options.Visibility
+	}
 	if options.Metadata != nil {
 		body["metadata"] = options.Metadata
 	}
@@ -562,11 +565,10 @@ func (s *AssetsService) ListTimeline(ctx context.Context, options ListAssetTimel
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
-	asset, err := resourcePath("assets", options.AssetID, "/timeline")
+	path, err := resourcePath("assets", options.AssetID, "/timeline")
 	if err != nil {
 		return nil, err
 	}
-	path := s.c.project(strings.TrimPrefix(asset, "/"))
 	params, err := query(struct {
 		Cursor   string `json:"cursor,omitempty"`
 		PageSize int    `json:"pageSize,omitempty"`
@@ -718,7 +720,7 @@ func (s *TextService) Classify(ctx context.Context, options ClassifyTextOptions)
 		}
 	}
 	// Assets.Classify's upload, sent under this call's text.classify operation.
-	return s.c.Assets.submit(ctx, SubmitAssetOptions{Name: options.Name, Content: &Content{Type: "text/plain", PlainText: &options.Text}, Visibility: options.Visibility, ProcessingOptions: options.ProcessingOptions, Metadata: options.Metadata, Tags: options.Tags, AuthorID: options.AuthorID, Context: options.Context, ExternalID: options.ExternalID, Overwrite: options.Overwrite, ParentID: options.ParentID, ExternalURL: options.ExternalURL, FolderID: options.FolderID, UploaderID: options.UploaderID, Params: options.Params}, true)
+	return s.c.Assets.submit(ctx, SubmitAssetOptions{Name: options.Name, Content: &Content{Type: "text/plain", PlainText: &options.Text}, Visibility: options.Visibility, ProcessingOptions: options.ProcessingOptions, Metadata: options.Metadata, Tags: options.Tags, AltText: options.AltText, AuthorID: options.AuthorID, Context: options.Context, ExternalID: options.ExternalID, Overwrite: options.Overwrite, ParentID: options.ParentID, ExternalURL: options.ExternalURL, FolderID: options.FolderID, UploaderID: options.UploaderID, Params: options.Params}, true)
 }
 
 // AuthorsService manages the project's authors: its record of each authorId its uploads name,
@@ -784,7 +786,7 @@ func (s *AuthorsService) Delete(ctx context.Context, options AuthorIDOptions) er
 // ListSignals lists the bot and spam signals CalmLens recorded on the author, newest first:
 // posting faster than a person could, or the same content again and again, with what each did.
 // Signals never change an upload's decision.
-func (s *AuthorsService) ListSignals(ctx context.Context, options AuthorIDOptions) (*AuthorSignalList, error) {
+func (s *AuthorsService) ListSignals(ctx context.Context, options ListAuthorSignalsOptions) (*AuthorSignalList, error) {
 	ctx, paramsErr := withCall(ctx, "authors.listSignals", options.Params)
 	if paramsErr != nil {
 		return nil, paramsErr
@@ -793,8 +795,14 @@ func (s *AuthorsService) ListSignals(ctx context.Context, options AuthorIDOption
 	if err != nil {
 		return nil, err
 	}
+	params, err := query(struct {
+		Limit int `json:"limit,omitempty"`
+	}{options.Limit})
+	if err != nil {
+		return nil, err
+	}
 	var result AuthorSignalList
-	if err = s.c.request(ctx, "GET", s.c.project("authors/"+authorID+"/signals"), nil, nil, &result); err != nil {
+	if err = s.c.request(ctx, "GET", s.c.project("authors/"+authorID+"/signals"), params, nil, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil

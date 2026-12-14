@@ -49,10 +49,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
       website: "website";
     }>;
     parentPages: zod.ZodArray<zod.ZodNumber>;
-    metadata: zod.ZodArray<zod.ZodObject<{
-      id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
-      value: zod.ZodJSONSchema;
-    }, zod.core.$strip>>;
+    metadata: zod.ZodRecord<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>, zod.ZodJSONSchema>;
     tags: zod.ZodArray<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>;
     autoTags: zod.ZodArray<zod.ZodString>;
     altText: zod.ZodNullable<zod.ZodString>;
@@ -6051,10 +6048,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
         website: "website";
       }>;
       parentPages: zod.ZodArray<zod.ZodNumber>;
-      metadata: zod.ZodArray<zod.ZodObject<{
-        id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
-        value: zod.ZodJSONSchema;
-      }, zod.core.$strip>>;
+      metadata: zod.ZodRecord<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>, zod.ZodJSONSchema>;
       tags: zod.ZodArray<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>;
       autoTags: zod.ZodArray<zod.ZodString>;
       altText: zod.ZodNullable<zod.ZodString>;

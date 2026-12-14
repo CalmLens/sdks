@@ -21,7 +21,7 @@ const UPLOAD_ERRORS: Record<string, string> = {
   "upload/too-large": "Images must be smaller than 10MB.",
   "upload/unsupported-type": "Use a JPEG, PNG, WebP, GIF or HEIC image.",
   "uploader/daily-limit-reached": "Uploads are paused for today. Please try again tomorrow.",
-  "upload-token/expired": "That took too long. Please try again.",
+  "client-token/expired": "That took too long. Please try again.",
 };
 
 /** The Worker's answer to a token request it refused, shown to the visitor as-is. */

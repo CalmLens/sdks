@@ -238,10 +238,10 @@ final class ClientOptionsTest extends TestCase
         $client = $this->client([self::json(['code' => 'server/internal', 'message' => 'x'], 500, ['Retry-After' => '0']),
             self::json(self::FOLDER), self::json(self::FOLDER)], ['logger' => $logger, 'apiKey' => 'clsk_secret_key']);
         $client->folders->retrieve(['folderId' => 'folder-1']);
-        $client->folders->create(['name' => 'Private name'], ['extraQuery' => ['token' => 'clut_secret']]);
+        $client->folders->create(['name' => 'Private name'], ['extraQuery' => ['token' => 'clct_secret']]);
         self::assertSame(['debug', 'info', 'info'], array_column($logger->lines, 0));
         $all = implode("\n", array_column($logger->lines, 1));
-        foreach (['clsk_secret_key', 'clut_secret', 'Private name'] as $secret) {
+        foreach (['clsk_secret_key', 'clct_secret', 'Private name'] as $secret) {
             self::assertStringNotContainsString($secret, $all);
         }
         self::assertStringContainsString('/folders/folder-1', $all);

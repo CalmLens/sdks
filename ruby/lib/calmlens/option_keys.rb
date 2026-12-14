@@ -6,25 +6,25 @@ module CalmLens
   module Internal
     # The camelCase option keys each method takes, besides `request_options`.
     OPTION_KEYS = {
-      'assets.batch' => %w[assetIds folderId metadata operation tags].freeze,
+      'assets.batch' => %w[assetIds folderId metadata operation tags visibility].freeze,
       'assets.classify' => %w[
-        authorId content context externalId externalUrl folderId isFinal metadata name overwrite parentId part
-        processingOptions sizeInBytes tags totalSizeInBytes type uploaderId url visibility
+        altText authorId content context externalId externalUrl folderId isFinal metadata name overwrite
+        parentId part processingOptions sizeInBytes tags totalSizeInBytes type uploaderId url visibility
       ].freeze,
       'assets.classifyFeatures' => %w[assetId features].freeze,
       'assets.completeBundle' => %w[assetId].freeze,
       'assets.create' => %w[
-        authorId content context externalId externalUrl folderId isFinal metadata name overwrite parentId part
-        processingOptions sizeInBytes tags totalSizeInBytes type uploaderId url visibility
+        altText authorId content context externalId externalUrl folderId isFinal metadata name overwrite
+        parentId part processingOptions sizeInBytes tags totalSizeInBytes type uploaderId url visibility
       ].freeze,
       'assets.decide' => %w[assetId categories confirmPurge decision note].freeze,
       'assets.delete' => %w[assetId permanent].freeze,
-      'assets.each' => %w[cursor filter pageSize sort trashed uploaderId].freeze,
+      'assets.each' => %w[accept cursor filter folderId pageSize sort trashed uploaderId].freeze,
       'assets.eachChild' => %w[assetId cursor pageSize sort].freeze,
       'assets.eachTimelineSegment' => %w[assetId cursor pageSize].freeze,
       'assets.eachVersion' => %w[assetId cursor pageSize].freeze,
       'assets.findSimilar' => %w[assetId mode pageSize].freeze,
-      'assets.list' => %w[cursor filter pageSize sort trashed uploaderId].freeze,
+      'assets.list' => %w[accept cursor filter folderId pageSize sort trashed uploaderId].freeze,
       'assets.listChildren' => %w[assetId cursor pageSize sort].freeze,
       'assets.listTimeline' => %w[assetId cursor pageSize].freeze,
       'assets.listVersions' => %w[assetId cursor pageSize].freeze,
@@ -36,7 +36,7 @@ module CalmLens
       'assets.retrieveByExternalId' => %w[externalId].freeze,
       'assets.retry' => %w[assetId].freeze,
       'assets.rollback' => %w[assetId].freeze,
-      'assets.search' => %w[mode pageSize query uploaderId].freeze,
+      'assets.search' => %w[accept cursor folderId mode pageSize query uploaderId].freeze,
       'assets.update' => %w[altText assetId autoTags externalId externalUrl metadata name tags visibility].freeze,
       'assets.uploadPart' => %w[assetId part wait].freeze,
       'authors.delete' => %w[authorId].freeze,
@@ -44,7 +44,7 @@ module CalmLens
       'authors.endSessions' => %w[authorId].freeze,
       'authors.export' => %w[authorId].freeze,
       'authors.list' => %w[cursor email pageSize sort status].freeze,
-      'authors.listSignals' => %w[authorId].freeze,
+      'authors.listSignals' => %w[authorId limit].freeze,
       'authors.retrieve' => %w[authorId].freeze,
       'authors.update' => %w[authorId reason revision status statusUntil].freeze,
       'authors.updateProfile' => %w[authorId replyEmails].freeze,
@@ -84,9 +84,12 @@ module CalmLens
       'lenses.list' => %w[cursor pageSize sort].freeze,
       'lenses.retrieve' => %w[lensId].freeze,
       'lenses.update' => %w[active description lensId name transform type].freeze,
+      'metadataFields.create' => %w[color description icon id revision title type].freeze,
       'metadataFields.delete' => %w[fieldId revision].freeze,
       'metadataFields.ensure' => %w[fields revision].freeze,
       'metadataFields.list' => %w[].freeze,
+      'metadataFields.retrieve' => %w[fieldId].freeze,
+      'metadataFields.update' => %w[color description fieldId icon revision title type].freeze,
       'policies.assign' => %w[policyId].freeze,
       'policies.create' => %w[description name presetId settings].freeze,
       'policies.delete' => %w[policyId].freeze,
@@ -101,26 +104,30 @@ module CalmLens
       'posts.list' => %w[authorId cursor pageSize status threadId].freeze,
       'posts.retrieve' => %w[postId].freeze,
       'posts.update' => %w[featured postId status].freeze,
-      'projects.createPickerToken' => %w[accept expiresInSeconds folderId].freeze,
-      'projects.getPlatformSettings' => %w[].freeze,
       'projects.importDiscussions' => %w[classify posts update].freeze,
-      'projects.updatePlatformSettings' => %w[
-        defaultFolderId discussions humanCheck nativeApps origins revision theme
-      ].freeze,
-      'projectSettings.get' => %w[].freeze,
-      'projectSettings.patch' => %w[revision searchIndexingBudgetUnits settings].freeze,
+      'projectSettings.replace' => %w[revision searchIndexingBudgetUnits settings].freeze,
+      'projectSettings.retrieve' => %w[].freeze,
       'projectSettings.update' => %w[revision searchIndexingBudgetUnits settings].freeze,
       'text.classify' => %w[
-        authorId context externalId externalUrl folderId metadata name overwrite parentId processingOptions
-        tags text uploaderId visibility
+        altText authorId context externalId externalUrl folderId metadata name overwrite parentId
+        processingOptions tags text uploaderId visibility
       ].freeze,
       'threads.list' => %w[cursor key namespace pageSize status].freeze,
       'threads.retrieve' => %w[threadId].freeze,
       'threads.update' => %w[premoderation status threadId title url].freeze,
+      'uploaders.create' => %w[
+        access allowOverwrite allowedContentTypes dailyUploadLimit enabled folderId key maxSizeInBytes name
+        policyId processingOptions revealDecision visibility
+      ].freeze,
       'uploaders.delete' => %w[uploaderId].freeze,
       'uploaders.each' => %w[cursor pageSize sort].freeze,
       'uploaders.ensure' => %w[uploaders].freeze,
-      'uploaders.list' => %w[cursor pageSize sort].freeze
+      'uploaders.list' => %w[cursor pageSize sort].freeze,
+      'uploaders.retrieve' => %w[uploaderId].freeze,
+      'uploaders.update' => %w[
+        access allowOverwrite allowedContentTypes dailyUploadLimit enabled folderId maxSizeInBytes name
+        policyId processingOptions revealDecision revision uploaderId visibility
+      ].freeze
     }.freeze
 
     # The option keys each method sends as null when given nil; any other option given as nil
@@ -128,15 +135,15 @@ module CalmLens
     NULLABLE_OPTION_KEYS = {
       'assets.batch' => %w[folderId].freeze,
       'assets.classify' => %w[
-        authorId context externalId folderId metadata overwrite parentId processingOptions tags uploaderId
-        visibility
+        altText authorId context externalId folderId metadata overwrite parentId processingOptions tags
+        uploaderId visibility
       ].freeze,
       'assets.create' => %w[
-        authorId context externalId folderId metadata overwrite parentId processingOptions tags uploaderId
-        visibility
+        altText authorId context externalId folderId metadata overwrite parentId processingOptions tags
+        uploaderId visibility
       ].freeze,
-      'assets.each' => %w[filter].freeze,
-      'assets.list' => %w[filter].freeze,
+      'assets.each' => %w[filter folderId].freeze,
+      'assets.list' => %w[filter folderId].freeze,
       'assets.move' => %w[folderId].freeze,
       'assets.update' => %w[altText autoTags externalId externalUrl metadata tags visibility].freeze,
       'authors.update' => %w[reason statusUntil].freeze,
@@ -147,12 +154,18 @@ module CalmLens
       'hashLists.update' => %w[description].freeze,
       'lenses.create' => %w[description transform].freeze,
       'lenses.update' => %w[description transform].freeze,
-      'projects.updatePlatformSettings' => %w[defaultFolderId].freeze,
+      'metadataFields.update' => %w[description].freeze,
       'text.classify' => %w[
-        authorId context externalId folderId metadata overwrite parentId processingOptions tags uploaderId
-        visibility
+        altText authorId context externalId folderId metadata overwrite parentId processingOptions tags
+        uploaderId visibility
       ].freeze,
-      'threads.update' => %w[premoderation title url].freeze
+      'threads.update' => %w[premoderation title url].freeze,
+      'uploaders.create' => %w[
+        allowedContentTypes dailyUploadLimit folderId maxSizeInBytes policyId processingOptions
+      ].freeze,
+      'uploaders.update' => %w[
+        allowedContentTypes dailyUploadLimit folderId maxSizeInBytes policyId processingOptions
+      ].freeze
     }.freeze
 
     # The camelCase request options every method takes in `request_options`.

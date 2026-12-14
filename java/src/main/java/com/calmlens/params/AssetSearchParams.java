@@ -11,6 +11,9 @@ public final class AssetSearchParams extends ApiParams {
   private final @Nullable Integer pageSize;
   private final @Nullable SearchMode mode;
   private final @Nullable String uploaderId;
+  private final @Nullable String folderId;
+  private final @Nullable String accept;
+  private final @Nullable String cursor;
 
   private AssetSearchParams(Builder builder) {
     super(builder);
@@ -18,6 +21,9 @@ public final class AssetSearchParams extends ApiParams {
     this.pageSize = builder.pageSize;
     this.mode = builder.mode;
     this.uploaderId = builder.uploaderId;
+    this.folderId = builder.folderId;
+    this.accept = builder.accept;
+    this.cursor = builder.cursor;
   }
 
   /** @return a builder with nothing set */
@@ -35,12 +41,24 @@ public final class AssetSearchParams extends ApiParams {
   /** @return only assets uploaded through this uploader; empty when unset */
   public java.util.Optional<String> getUploaderId() { return java.util.Optional.ofNullable(uploaderId); }
 
+  /** @return folder ID (and its sub-folders) to restrict search results to; empty when unset */
+  public java.util.Optional<String> getFolderId() { return java.util.Optional.ofNullable(folderId); }
+
+  /** @return MIME type or category filter (such as {@code image/*} or {@code .png}); empty when unset */
+  public java.util.Optional<String> getAccept() { return java.util.Optional.ofNullable(accept); }
+
+  /** @return cursor from a previous search response's {@code nextCursor}; empty when unset */
+  public java.util.Optional<String> getCursor() { return java.util.Optional.ofNullable(cursor); }
+
   /** Builds {@link AssetSearchParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable String query;
     private @Nullable Integer pageSize;
     private @Nullable SearchMode mode;
     private @Nullable String uploaderId;
+    private @Nullable String folderId;
+    private @Nullable String accept;
+    private @Nullable String cursor;
 
     private Builder() {}
 
@@ -67,6 +85,24 @@ public final class AssetSearchParams extends ApiParams {
      * @return this builder
      */
     public Builder setUploaderId(@Nullable String value) { this.uploaderId = value; return this; }
+
+    /**
+     * @param value folder ID (and its sub-folders) to restrict search results to; null unsets it
+     * @return this builder
+     */
+    public Builder setFolderId(@Nullable String value) { this.folderId = value; return this; }
+
+    /**
+     * @param value MIME type or category filter (such as {@code image/*} or {@code .png}); null unsets it
+     * @return this builder
+     */
+    public Builder setAccept(@Nullable String value) { this.accept = value; return this; }
+
+    /**
+     * @param value cursor from a previous search response's {@code nextCursor}; null unsets it
+     * @return this builder
+     */
+    public Builder setCursor(@Nullable String value) { this.cursor = value; return this; }
 
     /**
      * @return the params

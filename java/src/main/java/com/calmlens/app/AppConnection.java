@@ -18,6 +18,7 @@ import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -100,6 +101,53 @@ final class AppConnection {
   static CalmLensException invalidResponse(String message) { return CalmLensException.of(ErrorCodes.SDK_INVALID_RESPONSE, message); }
 
   static String newIdempotencyKey() { return UUID.randomUUID().toString(); }
+
+  static String decodeTokenProjectId(String token) {
+    JsonObject claims = decodeTokenClaims(token);
+    return claims == null ? null : JsonValues.string(claims, "p");
+  }
+
+  static String decodeTokenRootFolderId(String token) {
+    JsonObject claims = decodeTokenClaims(token);
+    if (claims == null) return null;
+    JsonObject read = JsonValues.object(claims, "r");
+    return read == null ? null : JsonValues.string(read, "f");
+  }
+
+  private static JsonObject decodeTokenClaims(String token) {
+    if (token == null || !token.startsWith("clct_")) return null;
+    String rest = token.substring("clct_".length());
+    int dot = rest.indexOf('.');
+    if (dot <= 0 || dot == rest.length() - 1 || rest.indexOf('.', dot + 1) >= 0) return null;
+    String body = rest.substring(0, dot);
+    try {
+      String json = new String(Base64.getUrlDecoder().decode(body), StandardCharsets.UTF_8);
+      JsonElement parsed = JsonParser.parseString(json);
+      return parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
+    } catch (RuntimeException ignored) {
+      return null;
+    }
+  }
+
+  static String fetchTokenFromUrl(Transport transport, Duration timeout, String tokenUrl, String projectId) {
+    if (tokenUrl == null || tokenUrl.trim().isEmpty()) throw CalmLensException.of("client-token/missing", "No client token");
+    AppConnection endpoint = new AppConnection(DEFAULT_BASE_URL, transport, timeout, 0, null);
+    JsonObject body = new JsonObject();
+    if (projectId != null && !projectId.trim().isEmpty()) body.addProperty("projectId", projectId);
+    JsonObject response;
+    try {
+      response = endpoint.send("POST", tokenUrl, Map.of("Content-Type", "application/json"),
+          Transport.Body.ofBytes(body.toString().getBytes(StandardCharsets.UTF_8)), false);
+    } catch (CalmLensException e) {
+      throw CalmLensException.of("client-token/refused", "Your token endpoint failed: " + e.getMessage(), e.getDetails(),
+          e.getStatus(), e.getHeaders(), e.getRequestId().orElse(null), e.getTraceId().orElse(null), e.getBody().orElse(null), e);
+    }
+    String token = JsonValues.string(response, "token");
+    if (token == null || token.trim().isEmpty()) {
+      throw CalmLensException.of("client-token/refused", "Your token endpoint answered without a token");
+    }
+    return token;
+  }
 
   /** A JSON request to {@code path} beneath the base URL; the body, when given, is sent as JSON. */
   JsonObject json(String method, String path, JsonElement body, Map<String, String> headers, boolean retryable) {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
-import { createMockApiKey, signAuthorToken } from "calmlens/testing";
+import { createMockApiKey, signClientToken } from "calmlens/testing";
 import { createNewsApi } from "../server/api";
 
 const apiKey = createMockApiKey([
@@ -26,7 +26,7 @@ const signedInCookie = async (handle: ReturnType<typeof api>, readerId: string) 
 afterEach(() => setSystemTime());
 
 describe("news server", () => {
-  test("signs an author token for the signed-in reader with the project's ID", async () => {
+  test("signs a client token for the signed-in reader with the project's ID", async () => {
     const now = Date.UTC(2026, 11, 10, 12);
     setSystemTime(now);
     const handle = api();
@@ -36,11 +36,11 @@ describe("news server", () => {
     );
     expect(response?.status).toBe(200);
     const { token } = (await response!.json()) as { token: string };
-    const expected = await signAuthorToken(
+    const expected = await signClientToken(
       apiKey,
       {
         projectId,
-        user: { id: "reader-sam", name: "Sam Okafor", email: "sam@readers.example" },
+        author: { id: "reader-sam", name: "Sam Okafor", email: "sam@readers.example" },
       },
       { now },
     );

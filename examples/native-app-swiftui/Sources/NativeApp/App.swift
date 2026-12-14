@@ -83,8 +83,8 @@ struct UploadsTab: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 16) {
           CalmLensUploader(
-            uploaderId: config.uploaderId, uploadTokens: config.tokens("upload"), multiple: true, accept: [.image, .movie, .pdf],
-            baseURL: config.baseURL, cdnBaseURL: config.cdnBaseURL ?? WebViewHumanCheck.defaultCDNBaseURL,
+            uploaderId: config.uploaderId, getToken: config.tokens("upload"), projectId: config.projectId, multiple: true,
+            accept: [.image, .movie, .pdf], baseURL: config.baseURL, cdnBaseURL: config.cdnBaseURL ?? WebViewHumanCheck.defaultCDNBaseURL,
             onUploaded: { uploaded.insert($0, at: 0) })
           if config.demo {
             Text("Uploads go to the demo server's Uploads folder, so the Library tab lists them too.")
@@ -131,9 +131,9 @@ struct LibraryTab: View {
       .navigationTitle("Library")
       .sheet(isPresented: $picking) {
         CalmLensMediaPicker(
-          projectId: config.projectId, pickerTokens: config.tokens("picker"), multiple: true, maxSelected: 4,
+          projectId: config.projectId, getToken: config.tokens("picker"), multiple: true, maxSelected: 4,
           // New photos and files upload through the uploader, and the picker chooses them once they're allowed.
-          uploaderId: config.uploaderId, uploadTokens: config.tokens("upload"), baseURL: config.baseURL,
+          uploaderId: config.uploaderId, baseURL: config.baseURL,
           cdnBaseURL: config.cdnBaseURL ?? WebViewHumanCheck.defaultCDNBaseURL,
           onSelect: { assets in
             chosen = assets
@@ -149,19 +149,19 @@ struct LibraryTab: View {
   }
 }
 
-/// A comment thread, signed in when your server signs an author token.
+/// A comment thread, signed in when your server signs a client token with `author` capability.
 struct CommentsTab: View {
   let config: ExampleConfig
-  @State private var authorToken: String?
+  @State private var token: String?
 
   var body: some View {
     NavigationStack {
       ScrollView {
-        CalmLensComments(projectId: config.projectId, thread: config.thread, authorToken: authorToken)
-          .id(authorToken)
+        CalmLensComments(projectId: config.projectId, thread: config.thread, token: token)
+          .id(token)
       }
       .navigationTitle("Comments")
-      .task { authorToken = try? await config.token("author") }
+      .task { token = try? await config.token("author") }
     }
   }
 }

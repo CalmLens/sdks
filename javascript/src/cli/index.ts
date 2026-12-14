@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 import { version } from "../../package.json";
 import { CLASSIFICATION_CATEGORIES } from "../contract/ModerationCategories.js";
 import { CalmLensError, CalmLensServerClient } from "../server";
-import { generateTestTextCode, TEST_INPUT_KEY_PATTERN } from "../test-inputs";
+import { generateTestTextCode, TEST_INPUT_KEY_PATTERN } from "../testing";
 import {
   COMMENT_IMPORT_SOURCES,
   type CommentImportSource,

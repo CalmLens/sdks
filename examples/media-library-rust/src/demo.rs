@@ -17,9 +17,10 @@ use calmlens::models::{
     AssetContentRemovalReason, AssetContentStatus, AssetHistoryActor, AssetHistoryEntry,
     AssetHistoryEntryType, AssetModerationDecision, AssetPage, AssetPreview, AssetRendered,
     AssetRenderedKind, AssetSearchMatch, AssetSearchResponse, ClassificationCategory, Folder,
-    MetadataItem, ModerationDecider, SearchMatchField, Visibility,
+    ModerationDecider, SearchMatchField, Visibility,
 };
 use calmlens::{Bytes, Error, ErrorCode};
+use serde_json::{Map, Value};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// How long a demo upload stays pending before it takes the selected outcome.
@@ -313,7 +314,7 @@ impl DemoStore {
             ]
             .into_iter()
             .filter(|(_, value)| !value.is_empty())
-            .map(|(id, value)| MetadataItem::new(id, value))
+            .map(|(id, value)| (id.to_string(), Value::String(value.to_string())))
             .collect();
             let (bytes, mime) = match photo {
                 Some((bytes, _)) => (Bytes::from_static(bytes), "image/webp"),
@@ -620,7 +621,7 @@ impl DemoStore {
         &mut self,
         id: &str,
         tags: Vec<String>,
-        metadata: Vec<MetadataItem>,
+        metadata: Map<String, Value>,
     ) -> Result<Asset, Failure> {
         let asset = &mut self.entry_mut(id)?.asset;
         asset.tags = tags;
@@ -741,8 +742,8 @@ fn searchable(field: &str, asset: &Asset) -> String {
         "tags" => asset.tags.join(" "),
         _ => asset
             .metadata
-            .iter()
-            .filter_map(|item| item.value.as_str())
+            .values()
+            .filter_map(Value::as_str)
             .collect::<Vec<_>>()
             .join(" "),
     }

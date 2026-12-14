@@ -15,7 +15,7 @@ final class AdminTest extends TestCase
         return new Api('https://api.example/v1/', 'clsk_live_secret', static function () use ($origins, $projectId) {
             return [
                 'status' => 200,
-                'body' => json_encode(['projectId' => $projectId, 'origins' => $origins], JSON_THROW_ON_ERROR),
+                'body' => json_encode(['projectId' => $projectId, 'revision' => 1, 'settings' => ['origins' => $origins]], JSON_THROW_ON_ERROR),
             ];
         });
     }

@@ -37,20 +37,27 @@ class MockUploaderTest < Minitest::Test
                                                    access: 'token' }])['uploaders'][0]
     png = "\x89PNG".b
     error = assert_raises(CalmLens::APIError) { mock.receive_uploader_upload(uploader['id'], png, name: 'a.png', content_type: 'image/png') }
-    assert_equal CalmLens::ErrorCodes::UPLOADER_TOKEN_REQUIRED, error.code
-    token = mock.upload_tokens.sign(uploader_id: uploader['id'], external_id: 'user-7', author_id: 'author-7')['token']
-    asset = mock.receive_uploader_upload(uploader['id'], png, name: 'a.png', content_type: 'image/png', upload_token: token)
+    assert_equal ['client-token/required', 401], [error.code, error.status]
+    token = mock.client_tokens.sign(upload: { uploader_id: uploader['id'], external_id: 'user-7' }, author: { id: 'author-7' })['token']
+    asset = mock.receive_uploader_upload(uploader['id'], png, name: 'a.png', content_type: 'image/png', client_token: token)
     stored = mock.assets.retrieve_by_external_id('user-7')
     assert_equal [asset['id'], uploader['id'], 'public', 'image', 'author-7'],
                  stored.to_h.values_at('id', 'uploaderId', 'visibility', 'type', 'authorId')
     error = assert_raises(CalmLens::APIError) do
-      mock.receive_uploader_upload(uploader['id'], png, name: 'b.png', content_type: 'image/png', upload_token: token)
+      mock.receive_uploader_upload(uploader['id'], png, name: 'b.png', content_type: 'image/png', client_token: token)
     end
-    assert_equal CalmLens::ErrorCodes::UPLOAD_TOKEN_USED, error.code
+    assert_equal ['client-token/used', 409], [error.code, error.status]
+    reusable = mock.client_tokens.sign(upload: { uploader_id: uploader['id'], single_use: false })['token']
+    mock.receive_uploader_upload(uploader['id'], 'one', name: '1.txt', client_token: reusable)
+    mock.receive_uploader_upload(uploader['id'], 'two', name: '2.txt', client_token: reusable)
     foreign = CalmLens::MockServerClient.new(api_key: CalmLens::MockServerClient.create_api_key([{ actions: ['assets:read'] }]))
-                                        .upload_tokens.sign(uploader_id: uploader['id'])['token']
-    error = assert_raises(CalmLens::APIError) { mock.receive_uploader_upload(uploader['id'], 'hello', name: 'c.txt', upload_token: foreign) }
-    assert_equal CalmLens::ErrorCodes::UPLOAD_TOKEN_INVALID, error.code
+                                        .client_tokens.sign(upload: { uploader_id: uploader['id'] })['token']
+    error = assert_raises(CalmLens::APIError) { mock.receive_uploader_upload(uploader['id'], 'hello', name: 'c.txt', client_token: foreign) }
+    assert_equal ['client-token/invalid', 401], [error.code, error.status]
+    other_project = CalmLens::MockServerClient.new(api_key: key, project_id: 'other-proj')
+                                              .client_tokens.sign(upload: { uploader_id: uploader['id'] })['token']
+    error = assert_raises(CalmLens::APIError) { mock.receive_uploader_upload(uploader['id'], 'hello', name: 'd.txt', client_token: other_project) }
+    assert_equal ['client-token/invalid', 401], [error.code, error.status]
   end
 
   def test_a_browser_upload_joins_the_bundle_its_token_names_as_a_queued_sub_asset
@@ -60,23 +67,23 @@ class MockUploaderTest < Minitest::Test
     uploader = mock.uploaders.ensure(uploaders: [{ key: 'photos', name: 'Photos', visibility: 'public',
                                                    access: 'token' }])['uploaders'][0]
     bundle = mock.assets.create(type: 'bundle', name: 'Post', folder_id: folder, visibility: 'private', author_id: 'user-7')
-    token = mock.upload_tokens.sign(uploader_id: uploader['id'], parent_id: bundle.id)['token']
-    sub_asset = mock.receive_uploader_upload(uploader['id'], "\x89PNG".b, name: 'a.png', content_type: 'image/png', upload_token: token)
+    token = mock.client_tokens.sign(upload: { uploader_id: uploader['id'], parent_id: bundle.id })['token']
+    sub_asset = mock.receive_uploader_upload(uploader['id'], "\x89PNG".b, name: 'a.png', content_type: 'image/png', client_token: token)
     # The sub-asset takes the bundle's folder, visibility and author, not the uploader's, and waits for its bundle.
     assert_equal [bundle.id, folder, 'private', 'user-7', 'processing', nil],
                  [sub_asset.parent_id, sub_asset.folder_id, sub_asset.visibility, sub_asset.author_id, sub_asset.classification.status,
                   sub_asset.classification.moderation.decision]
     assert_equal 'completed', mock.assets.complete_bundle(bundle.id).bundle.status
-    late = mock.upload_tokens.sign(uploader_id: uploader['id'], parent_id: bundle.id)['token']
+    late = mock.client_tokens.sign(upload: { uploader_id: uploader['id'], parent_id: bundle.id })['token']
     error = assert_raises(CalmLens::APIError) do
-      mock.receive_uploader_upload(uploader['id'], "\x89PNG".b, name: 'b.png', content_type: 'image/png', upload_token: late)
+      mock.receive_uploader_upload(uploader['id'], "\x89PNG".b, name: 'b.png', content_type: 'image/png', client_token: late)
     end
     assert_equal [CalmLens::ErrorCodes::BUNDLE_CLOSED, { 'status' => 'completed' }], [error.code, error.details]
     # A sub-asset has no external ID of its own, so a token naming one is refused for a bundle.
     open = mock.assets.create(type: 'bundle', name: 'Open')
-    named = mock.upload_tokens.sign(uploader_id: uploader['id'], parent_id: open.id, external_id: 'x')['token']
+    named = mock.client_tokens.sign(upload: { uploader_id: uploader['id'], parent_id: open.id, external_id: 'x' })['token']
     error = assert_raises(CalmLens::APIError) do
-      mock.receive_uploader_upload(uploader['id'], "\x89PNG".b, name: 'c.png', content_type: 'image/png', upload_token: named)
+      mock.receive_uploader_upload(uploader['id'], "\x89PNG".b, name: 'c.png', content_type: 'image/png', client_token: named)
     end
     assert_equal [CalmLens::ErrorCodes::BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, { 'field' => 'externalId' }], [error.code, error.details]
   end

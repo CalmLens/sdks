@@ -484,7 +484,7 @@ describe("UploadController", () => {
         authorization: new Headers(init?.headers).get("authorization"),
         body: typeof init?.body === "string" ? init.body : undefined,
       });
-      if (url.pathname === "/api/upload-token") return Response.json({ token: "clut_signed" });
+      if (url.pathname === "/api/upload-token") return Response.json({ token: "clct_signed" });
       const status = statuses[Math.min(checks++, statuses.length - 1)];
       return Response.json(uploadedAsset(status ?? "allowed"));
     }) as typeof fetch;
@@ -519,7 +519,7 @@ describe("UploadController", () => {
     expect(requests[1]).toMatchObject({
       method: "POST",
       path: `/v1/uploaders/${PRESET_ID}/assets`,
-      authorization: "Bearer clut_signed",
+      authorization: "Bearer clct_signed",
     });
     expect(uploaded.map(({ assetId, status }) => ({ assetId, status }))).toEqual([
       { assetId: "asset-1", status: "allowed" },

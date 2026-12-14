@@ -2,7 +2,7 @@
 // Svelte components mount the same one.
 
 import type {
-  AuthorTokenSource,
+  ClientTokenSource,
   CommentsThread,
   CommentsWidget,
   CommentsWidgetOptions,
@@ -37,7 +37,7 @@ export {
 export { readAuthorSession, writeAuthorSession } from "./Session";
 export { COMMENTS_STYLES } from "./Styles";
 export { createCommentsWidget } from "./Widget";
-export type { AuthorTokenSource, CommentsThread, CommentsWidget, CommentsWidgetOptions };
+export type { ClientTokenSource, CommentsThread, CommentsWidget, CommentsWidgetOptions };
 
 /** Every option the comments widget reads; the bindings pass anything else to the element. */
 export const COMMENTS_OPTION_NAMES = [
@@ -48,6 +48,7 @@ export const COMMENTS_OPTION_NAMES = [
   "title",
   "token",
   "getToken",
+  "tokenUrl",
   "sort",
   "baseUrl",
   "cdnBaseUrl",

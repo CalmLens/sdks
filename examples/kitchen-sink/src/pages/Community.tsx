@@ -115,7 +115,7 @@ export function CommentsPage() {
           <>
             <code>&lt;CalmLensComments&gt;</code> (the React wrapper of{" "}
             <code>&lt;calmlens-comments&gt;</code>) keyed by a thread ID. Signed in to the app, the
-            server signs an author token (<code>authorTokens.sign</code>) and the widget signs in as
+            server signs a client token (<code>clientTokens.sign</code>) and the widget signs in as
             that reader; signed out, readers confirm an email code. Readers react, reply and report,
             every comment is moderated before it appears, and new comments arrive live in every open
             tab. Counts come from <code>getCommentCounts</code>; posting passes the project's human
@@ -172,8 +172,8 @@ export function CommentsPage() {
           <>
             The project's theme (colour scheme, primary colour, corner radius and font) styles both
             the comments and the uploader;{" "}
-            <code>projects.updatePlatformSettings({"{ theme }"})</code> changes it for every page
-            that shows them. Reload the widget to see it.
+            <code>projectSettings.update({"{ settings: { theme } }"})</code> changes it for every
+            page that shows them. Reload the widget to see it.
           </>
         }
       >

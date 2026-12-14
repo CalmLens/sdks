@@ -1,0 +1,74 @@
+export declare const CLIENT_TOKEN_DEFAULT_TTL_SECONDS = 600;
+export declare const CLIENT_TOKEN_MAX_TTL_SECONDS = 3600;
+/** Scoped read/browse capability on folders and assets. */
+interface ClientTokenReadClaims {
+  /** Root folder ID; omits project root access outside this folder subtree. */
+  f?: string;
+  /** Comma-separated MIME types or patterns (`image/*`, `video/mp4`). */
+  t?: string;
+}
+/** Upload capability through one configured uploader. */
+interface ClientTokenUploadClaims {
+  /** Uploader ID (`upl_…`). */
+  u: string;
+  /** Random ID making the token single-use (`singleUse !== false`). */
+  n?: string;
+  /** External ID applied to the uploaded asset. */
+  x?: string;
+  /** Open bundle ID the upload joins as a sub-asset. */
+  p?: string;
+}
+/** Signed-in end-user identity, shared across uploads and Discussions SSO. */
+interface ClientTokenAuthorClaims {
+  /** Your user's ID (used directly as CalmLens `authorId`). */
+  u: string;
+  /** Display name (required to sign in to Discussions). */
+  n?: string;
+  /** Avatar image URL. */
+  a?: string;
+  /** Email address for reply notifications. */
+  m?: string;
+}
+/** Claims encoded in a `clct_…` client token. */
+interface ClientTokenClaims {
+  /** Format version. */
+  v: 1;
+  /** Project ID. */
+  p: string;
+  /** Prefix of the signing API key, or `AUTHOR_CLIENT_TOKEN_SIGNER`. */
+  k: string;
+  /** Expiry, in milliseconds since the Unix epoch. */
+  e: number;
+  /** Read/browse grant. */
+  r?: ClientTokenReadClaims;
+  /** Upload grant. */
+  u?: ClientTokenUploadClaims;
+  /** Author identity grant. */
+  a?: ClientTokenAuthorClaims;
+}
+/**
+ * The MIME patterns of an `accept` list, lower-cased (`image/*`, `video/mp4`, comma-separated).
+ * Returns undefined when empty or when any entry is not a valid MIME type or pattern.
+ */
+export declare const parseClientTokenAccept: (accept: string) => string[] | undefined;
+/** Whether `mimeType` matches one of `patterns`. */
+export declare const clientTokenAcceptsType: (patterns: readonly string[], mimeType: string) => boolean;
+/**
+ * The part of an API key a token names so the backend can find the key's hash. Matches the stored
+ * `keyPrefix`: the fixed `clsk_<region>_` part plus four random characters.
+ */
+export declare const clientTokenKeyPrefix: (apiKey: string) => string;
+/** Signs `claims` with raw `apiKey` and returns the token. */
+export declare const signClientToken: (claims: ClientTokenClaims, apiKey: string) => Promise<string>;
+/**
+ * Reads a client token's claims without checking its signature; returns undefined when malformed.
+ * Verify it with `verifyClientTokenSignature` before trusting the claims.
+ */
+export declare const decodeClientToken: (token: string) => {
+  claims: ClientTokenClaims;
+  body: string;
+  signature: string;
+} | undefined;
+/** Whether `signature` signs `body` with the secret whose hex digest is `secretHex`. */
+export declare const verifyClientTokenSignature: (body: string, signature: string, secretHex: string) => Promise<boolean>;
+export type { ClientTokenClaims };

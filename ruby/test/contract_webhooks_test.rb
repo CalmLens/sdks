@@ -8,9 +8,9 @@ require 'openssl'
 require_relative 'contract_fixtures'
 require_relative 'operation_call'
 
-# Replays the shared webhook and upload token fixtures (testdata/webhooks.json and
-# upload-tokens.json, format in packages/sdk-contract/README.md): signing, verification, header
-# extraction, parsing, test sends and round trips, and exact and real-clock upload tokens.
+# Replays the shared webhook and client token fixtures (testdata/webhooks.json and
+# client-tokens.json, format in packages/sdk-contract/README.md): signing, verification, header
+# extraction, parsing, test sends and round trips, and exact and real-clock client tokens.
 class ContractWebhooksTest < Minitest::Test
   extend ContractFixtures
   include OperationCall
@@ -133,93 +133,90 @@ class ContractWebhooksTest < Minitest::Test
   end
   each_case('webhook_round_trip', WEBHOOKS['roundTrips']) { |entry| entry['name'] }
 
-  # ---- upload-tokens.json ----------------------------------------------------------------------
+  # ---- client-tokens.json ----------------------------------------------------------------------
 
-  UPLOAD_TOKENS = fixture('upload-tokens')
+  CLIENT_TOKENS = fixture('client-tokens')
 
-  def decode_token(token)
-    body, signature = token.delete_prefix(UPLOAD_TOKENS['prefix']).split('.', 2)
-    [JSON.parse("#{body.tr('-_', '+/')}#{'=' * (-body.size % 4)}".unpack1('m0')), body, signature]
+  def decode_client_token(token)
+    return nil unless token.start_with?(CLIENT_TOKENS['prefix'])
+
+    parts = token.delete_prefix(CLIENT_TOKENS['prefix']).split('.', -1)
+    return nil unless parts.size == 2
+
+    body, signature = parts
+    return nil if body.empty? || !signature.match?(/\A[0-9a-f]{64}\z/)
+
+    json = "#{body.tr('-_', '+/')}#{'=' * (-body.size % 4)}".unpack1('m0').force_encoding(Encoding::UTF_8)
+    claims = JSON.parse(json)
+    return nil unless claims.is_a?(Hash) && claims['v'] == 1
+    return nil unless claims['p'].is_a?(String) && !claims['p'].empty?
+    return nil unless claims['k'].is_a?(String) && !claims['k'].empty?
+    return nil unless (claims['e'].is_a?(Integer) || claims['e'].is_a?(Float)) && claims['e'].finite?
+    return nil if %w[r u a].all? { |key| claims[key].nil? }
+
+    [json, claims, body, signature]
+  rescue ArgumentError, JSON::ParserError
+    nil
   end
 
-  def replay_token_signing(entry)
-    signed = CalmLens::MockServerClient.sign_upload_token(entry['apiKey'], entry['options'], now: entry['now'], nonce: entry['nonce'])
-    assert_equal entry['expected'].slice('token', 'expiresAt'), signed.to_h
+  def replay_client_token_signing(entry)
+    assert_equal CalmLens::ClientTokens::TOKEN_PREFIX, CLIENT_TOKENS['prefix']
+    assert_equal CalmLens::ClientTokens::SIGNING_CONTEXT, CLIENT_TOKENS['signingContext']
+    assert_equal CalmLens::ClientTokens::DEFAULT_TTL_SECONDS, CLIENT_TOKENS['defaultExpiresInSeconds']
+    assert_equal CalmLens::ClientTokens::MAX_TTL_SECONDS, CLIENT_TOKENS['maxExpiresInSeconds']
 
-    client = CalmLens::ServerClient.new(api_key: entry['apiKey'], project_id: 'project-1')
-    before = (Time.now.to_f * 1000).to_i
-    signed = call_operation(client, 'uploadTokens.sign', entry['options'])
-    lifetime = entry['expected']['expiresAt'] - entry['now']
-    claims, body, signature = decode_token(signed['token'])
-    assert_equal entry['expected']['claims'].merge('e' => signed['expiresAt'], 'n' => claims['n']), claims
-    refute_equal entry['nonce'], claims['n']
-    assert_operator signed['expiresAt'] - before, :>=, lifetime
-    assert_operator signed['expiresAt'] - (Time.now.to_f * 1000).to_i, :<=, lifetime
-    assert_equal OpenSSL::HMAC.hexdigest('SHA256', entry['expected']['signingSecret'], UPLOAD_TOKENS['signingContext'] + body),
-                 signature
-  end
-  each_case('token_signing', UPLOAD_TOKENS['signing']) { |entry| entry['name'] }
-
-  def replay_token_rejection(entry)
-    client = CalmLens::ServerClient.new(api_key: entry['apiKey'], project_id: 'project-1')
-    [-> { call_operation(client, 'uploadTokens.sign', entry['options']) },
-     -> { CalmLens::MockServerClient.sign_upload_token(entry['apiKey'], entry['options'], now: 0, nonce: 'n') }].each do |sign|
-      assert_equal entry['error'], assert_raises(CalmLens::Error) { sign.call }.code, entry['name']
-    end
-  end
-  each_case('token_rejection', UPLOAD_TOKENS['rejections']) { |entry| entry['name'] }
-
-  # ---- author-tokens.json -------------------------------------------------------------------
-
-  AUTHOR_TOKENS = fixture('author-tokens')
-
-  # A token's claims JSON as signed, its body and its signature.
-  def decode_author_token(token)
-    assert token.start_with?(AUTHOR_TOKENS['prefix'])
-    body, signature = token.delete_prefix(AUTHOR_TOKENS['prefix']).split('.', 2)
-    ["#{body.tr('-_', '+/')}#{'=' * (-body.size % 4)}".unpack1('m0').force_encoding(Encoding::UTF_8), body, signature]
-  end
-
-  # The testing signer gives the exact token; the client signs the same claims at the current time.
-  def replay_author_token_signing(entry)
     expected = entry['expected']
-    signed = CalmLens::MockServerClient.sign_author_token(entry['apiKey'], entry['options'], now: entry['now'])
+    signed = CalmLens::MockServerClient.sign_client_token(
+      entry['apiKey'],
+      entry['options'].merge('projectId' => entry['projectId']),
+      now: entry['now'],
+      nonce: entry['nonce']
+    )
     assert_equal expected.slice('token', 'expiresAt'), signed.to_h
-    json, body, signature = decode_author_token(signed.token)
+    json, claims, body, signature = decode_client_token(signed.token)
     assert_equal [expected['bodyJson'], expected['claims'], expected['body'], expected['signature']],
-                 [json, JSON.parse(json), body, signature]
-    assert_equal OpenSSL::HMAC.hexdigest('SHA256', expected['signingSecret'], AUTHOR_TOKENS['signingContext'] + body), signature
+                 [json, claims, body, signature]
+    assert_equal OpenSSL::HMAC.hexdigest('SHA256', expected['signingSecret'], CLIENT_TOKENS['signingContext'] + body), signature
 
-    client = CalmLens::ServerClient.new(api_key: entry['apiKey'], project_id: entry['options']['projectId'], transport: lambda { |_|
+    client = CalmLens::ServerClient.new(api_key: entry['apiKey'], project_id: entry['projectId'], transport: lambda { |_|
       flunk 'sent a request'
     })
     before = (Time.now.to_f * 1000).to_i
-    signed = call_operation(client, 'authorTokens.sign', entry['options'].except('projectId'), nested: :snake)
+    signed = call_operation(client, 'clientTokens.sign', entry['options'], nested: :snake)
     after = (Time.now.to_f * 1000).to_i
     lifetime = expected['expiresAt'] - entry['now']
-    json, body, signature = decode_author_token(signed.token)
-    assert_equal expected['claims'].merge('e' => signed.expires_at), JSON.parse(json)
+    _, claims, body, signature = decode_client_token(signed.token)
+    expected_claims = JSON.parse(JSON.generate(expected['claims'])).merge('e' => signed.expires_at)
+    if claims['u'].is_a?(Hash) && claims['u'].key?('n')
+      refute_equal entry['nonce'], claims['u']['n']
+      expected_claims['u']['n'] = claims['u']['n']
+    end
+    assert_equal expected_claims, claims
     assert_includes (before + lifetime)..(after + lifetime), signed.expires_at
-    assert_equal OpenSSL::HMAC.hexdigest('SHA256', expected['signingSecret'], AUTHOR_TOKENS['signingContext'] + body), signature
+    assert_equal OpenSSL::HMAC.hexdigest('SHA256', expected['signingSecret'], CLIENT_TOKENS['signingContext'] + body), signature
   end
-  each_case('author_token_signing', AUTHOR_TOKENS['signing']) { |entry| entry['name'] }
+  each_case('client_token_signing', CLIENT_TOKENS['signing']) { |entry| entry['name'] }
 
-  # Every rejection raises before signing, from the client and the testing signer alike.
-  def replay_author_token_rejection(entry)
+  def replay_client_token_rejection(entry)
     client = CalmLens::ServerClient.new(api_key: entry['apiKey'], project_id: entry['options']['projectId'], transport: lambda { |_|
       flunk 'sent a request'
     })
-    [-> { call_operation(client, 'authorTokens.sign', entry['options'].except('projectId'), nested: :snake) },
-     -> { CalmLens::MockServerClient.sign_author_token(entry['apiKey'], entry['options'], now: 0) }].each do |sign|
+    [-> { call_operation(client, 'clientTokens.sign', entry['options'].except('projectId'), nested: :snake) },
+     -> { CalmLens::MockServerClient.sign_client_token(entry['apiKey'], entry['options'], now: 0, nonce: 'n') }].each do |sign|
       assert_equal entry['error'], assert_raises(CalmLens::Error) { sign.call }.code, entry['name']
     end
   end
-  each_case('author_token_rejection', AUTHOR_TOKENS['rejections']) { |entry| entry['name'] }
+  each_case('client_token_rejection', CLIENT_TOKENS['rejections']) { |entry| entry['name'] }
 
-  # The SDK signs tokens but never decodes or verifies them: the server does.
-  UPLOAD_TOKENS['verification'].each_with_index do |entry, index|
-    define_method("test_token_verification_#{index + 1}") do
-      skip "not applicable: the Ruby SDK signs upload tokens but does not decode them (#{entry['name']})"
+  def replay_client_token_verification(entry)
+    decoded = decode_client_token(entry['token'])
+    verified = false
+    if decoded
+      _, _, body, signature = decoded
+      expected = OpenSSL::HMAC.hexdigest('SHA256', Digest::SHA256.hexdigest(entry['apiKey']), CLIENT_TOKENS['signingContext'] + body)
+      verified = OpenSSL.fixed_length_secure_compare(signature, expected)
     end
+    assert_equal entry['decodesAndVerifies'], verified, entry['name']
   end
+  each_case('client_token_verification', CLIENT_TOKENS['verification']) { |entry| entry['name'] }
 end

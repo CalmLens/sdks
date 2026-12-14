@@ -51,8 +51,8 @@ module CalmLens
   # FLAGGED_CONTENT_ACTION_SCHEMA in PolicyRule.ts.
   type flagged_content_action = "allow" | "limit" | "age-restrict" | "block" | "purge"
 
-  # A metadata item to send. Keys inside `metadata` are sent unchanged, so use `id:` and `value:`.
-  type metadata_item_input = { id: String, value: json_input }
+  # Custom metadata values by field ID. Keys inside `metadata` are sent unchanged.
+  type metadata_input = Hash[String | Symbol, json_input]
   # An earlier post in the conversation, as the API returns it: a reference to its asset.
   type moderation_context_item = { "assetId" => String }
   # An earlier post to send: a reference to its asset in the same project.
@@ -123,7 +123,7 @@ module CalmLens
                                   "content.extension" | "content.extractedText" | "classification.moderation.decision" |
                                   "visual" | "transcript"
 
-  type asset_batch_operation = "delete" | "delete-permanently" | "restore" | "remove-content" | "add-tags" | "remove-tags" | "move" | "update-metadata" | "auto-tag"
+  type asset_batch_operation = "delete" | "delete-permanently" | "restore" | "remove-content" | "add-tags" | "remove-tags" | "move" | "set-visibility" | "update-metadata" | "auto-tag"
   # Whether the viewer an asset URL's claims describe can see the content now.
   type asset_availability = "available" | "age-restricted" | "unavailable"
 
@@ -320,21 +320,21 @@ module CalmLens
   # A project's discussions settings to set: those left out take their defaults (create) or keep
   # their values (update). `sign_in` is a whole object of its own.
   type discussion_settings_input = {
-    ?enabled: bool,
-    ?sign_in: { ?sso: bool, ?email: bool },
-    ?premoderation: discussion_premoderation,
+    enabled: bool,
+    sign_in: { sso: bool, email: bool },
+    premoderation: discussion_premoderation,
     # Posts a new author's first posts are held for, 1 to 50.
-    ?new_author_posts: Integer,
-    ?sort: discussion_sort,
-    ?reactions: bool,
-    ?reply_emails: bool,
-    ?avatar_uploads: bool,
+    new_author_posts: Integer,
+    sort: discussion_sort,
+    reactions: bool,
+    reply_emails: bool,
+    avatar_uploads: bool,
     # Whether authors can attach pictures and videos to their posts, up to 4 each.
-    ?attachments: bool,
+    attachments: bool,
     # Days after a thread's first post that it closes, 1 to 3650; nil never closes it.
-    ?close_after_days: Integer?,
+    close_after_days: Integer?,
     # The widget's "Comments by CalmLens" link; turning it off needs a payment method on file.
-    ?branding: bool
+    branding: bool
   }
   # A theme's colours for one colour scheme, given whole: `primary` for buttons, links and
   # highlights; `surface` behind each post, the composer, the uploader's files and menus.
@@ -347,13 +347,13 @@ module CalmLens
   # their values (update); a palette given replaces that whole palette. `color_scheme` picks the
   # palette readers see: `light`, `dark`, or `auto` to follow the page and the visitor's system.
   type site_theme_input = {
-    ?color_scheme: "auto" | "light" | "dark",
+    color_scheme: "auto" | "light" | "dark",
     # Colours in light mode.
-    ?light: site_theme_palette_input,
+    light: site_theme_palette_input,
     # Colours in dark mode.
-    ?dark: site_theme_palette_input,
-    ?radius: Integer?,
-    ?font_family: String?
+    dark: site_theme_palette_input,
+    radius: Integer?,
+    font_family: String?
   }
   # A post to import from another discussion system; its `status` defaults to `published`.
   type discussion_import_line = {
@@ -369,8 +369,12 @@ module CalmLens
     # Up to 4 pictures or videos to fetch from their URLs and moderate with the post.
     ?attachments: Array[{ url: String }]
   }
-  # The signed-in user an author token signs in.
-  type author_token_user = { id: String, name: String, ?avatar_url: String, ?email: String }
+  # Signed-in end-user identity for {ClientTokens#sign}.
+  type sign_client_token_author_options = { id: String, ?name: String, ?avatar_url: String, ?email: String }
+  # Scoped read/browse capability for {ClientTokens#sign}.
+  type sign_client_token_read_options = { ?folder_id: String, ?accept: String }
+  # Upload capability for {ClientTokens#sign}.
+  type sign_client_token_upload_options = { uploader_id: String, ?single_use: bool, ?external_id: String, ?parent_id: String }
 
   # ---- Hash lists (HashList.ts) ----------------------------------------------------------------
 
@@ -429,32 +433,21 @@ module CalmLens
                          | { type: String, data: String | Transport::_Reader, ?is_final: bool, ?size_in_bytes: Integer }
   # One sub-asset of {Assets#create_bundle}: content or a URL, with the fields a sub-asset may have. A sub-asset
   # takes its bundle's folder and visibility and has no external ID of its own.
-  type bundle_sub_asset = { name: String, content: upload_content, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_url: String?, ?processing_options: processing_options_input? }
-                   | { name: String, url: String, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_url: String?, ?processing_options: processing_options_input? }
+  type bundle_sub_asset = { name: String, content: upload_content, ?metadata: metadata_input?, ?tags: Array[String]?, ?alt_text: String?, ?author_id: String, ?context: moderation_context_input, ?external_url: String?, ?processing_options: processing_options_input? }
+                   | { name: String, url: String, ?metadata: metadata_input?, ?tags: Array[String]?, ?alt_text: String?, ?author_id: String, ?context: moderation_context_input, ?external_url: String?, ?processing_options: processing_options_input? }
   # A later part of a multipart upload; part numbers start at 2.
   type upload_part = { part_number: Integer, plain_text: String, ?is_final: bool, ?size_in_bytes: Integer }
                    | { part_number: Integer, base64: String, ?is_final: bool, ?size_in_bytes: Integer }
                    | { part_number: Integer, data: String | Transport::_Reader, ?is_final: bool, ?size_in_bytes: Integer }
 
-  # Options of {UploadTokens#sign}.
-  type sign_upload_token_options = {
-    uploader_id: String,
-    ?external_id: String,
-    # Your ID for the person uploading: the uploaded asset gets it as its `author_id`.
-    ?author_id: String,
-    # An open bundle the upload joins as one of its sub-assets.
-    ?parent_id: String,
-    # Seconds the token can start an upload, 1 to 3600; 600 by default.
-    ?expires_in: Integer,
-    ?request_options: request_options
-  }
-
-  # Options of {AuthorTokens#sign}.
-  type sign_author_token_options = {
+  # Options of {MockServerClient.sign_client_token} and {ClientTokens#sign}.
+  type sign_client_token_options = {
     project_id: String,
-    user: author_token_user,
-    # Seconds the token can sign in, 1 or more; 600 by default, and at most 3600 is signed.
-    ?expires_in_seconds: Integer,
+    ?read: bool | sign_client_token_read_options,
+    ?upload: sign_client_token_upload_options,
+    ?author: sign_client_token_author_options,
+    # Seconds the token lasts, 1 to 3600; 600 by default.
+    ?expires_in: Integer,
     ?request_options: request_options
   }
 
@@ -562,9 +555,35 @@ module CalmLens
       ?restricted_sample_percent: number,
       ?uncertainty_margin_percent: number,
       ?review_missing_evidence: bool
-    }
+    },
+    ?origins: Array[String],
+    ?default_folder_id: String?,
+    ?human_check: human_check_mode,
+    ?native_apps: bool,
+    ?discussions: discussion_settings_input,
+    ?theme: site_theme_input
   }
-  # A JSON Merge Patch of the project's settings, as {ProjectSettings#patch} takes it: settings left
+  type discussion_settings_patch = {
+    ?enabled: bool?,
+    ?sign_in: { ?sso: bool?, ?email: bool? }?,
+    ?premoderation: discussion_premoderation?,
+    ?new_author_posts: Integer?,
+    ?sort: discussion_sort?,
+    ?reactions: bool?,
+    ?reply_emails: bool?,
+    ?avatar_uploads: bool?,
+    ?attachments: bool?,
+    ?close_after_days: Integer?,
+    ?branding: bool?
+  }
+  type site_theme_patch = {
+    ?color_scheme: ("auto" | "light" | "dark")?,
+    ?light: { ?primary: String?, ?surface: String? }?,
+    ?dark: { ?primary: String?, ?surface: String? }?,
+    ?radius: Integer?,
+    ?font_family: String?
+  }
+  # A JSON Merge Patch of the project's settings, as {ProjectSettings#update} takes it: settings left
   # out are unchanged, nil returns one to its default and a list replaces the whole list.
   type project_settings_patch = {
     ?retain_content: bool?,
@@ -606,15 +625,21 @@ module CalmLens
       ?restricted_sample_percent: number?,
       ?uncertainty_margin_percent: number?,
       ?review_missing_evidence: bool?
-    }?
+    }?,
+    ?origins: Array[String]?,
+    ?default_folder_id: String?,
+    ?human_check: human_check_mode?,
+    ?native_apps: bool?,
+    ?discussions: discussion_settings_patch?,
+    ?theme: site_theme_patch?
   }
   type metadata_field_input = {
     id: String,
     title: String,
     ?description: String,
     type: metadata_field_type,
-    icon: metadata_field_icon,
-    color: String
+    ?icon: metadata_field_icon,
+    ?color: String
   }
 
   # Options of {MockServerClient#enqueue_event}. Omitted fields are filled in.

@@ -9,7 +9,7 @@ each article. Larkfield, its news and its readers are made up.
 - **Comment counts on the front page:** one request from the browser for every article's count,
   with `getCommentCounts` from `calmlens/ui`.
 - **Single sign-on for the site's readers:** the site has a pretend sign-in (pick a reader). Its
-  server signs an author token for the signed-in reader with `authorTokens.sign`, and the
+  server signs a client token for the signed-in reader with `clientTokens.sign`, and the
   widget exchanges it, so readers comment as themselves without a second account. Signing out of
   the site signs them out of comments too.
 - **Email-code sign-in as the fallback:** a visitor who isn't signed in to the site can still
@@ -70,7 +70,7 @@ harassment test code, and the article page offers it. It counts only as the whol
 
 | File                                   | What it shows                                                                    |
 | -------------------------------------- | -------------------------------------------------------------------------------- |
-| [`server/api.ts`](server/api.ts)       | The pretend sign-in, `authorTokens.sign` and registering the local origin        |
+| [`server/api.ts`](server/api.ts)       | The pretend sign-in, `clientTokens.sign` and registering the local origin        |
 | [`src/App.tsx`](src/App.tsx)           | `CalmLensComments`, `getCommentCounts` and signing out of comments with the site |
 | [`src/styles.css`](src/styles.css)     | The page's light and dark tokens passed to the widget                            |
 | [`server/plugin.ts`](server/plugin.ts) | Serving the API inside Vite's dev and preview servers                            |

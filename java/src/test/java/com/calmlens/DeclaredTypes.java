@@ -309,6 +309,10 @@ final class DeclaredTypes {
       object(mergeObjects(resolved), declared, path, deeper, result);
       return;
     }
+    if (resolved.stream().allMatch(b -> "object".equals(schemaType(b)) && b.has("additionalProperties") && !b.has("properties"))) {
+      for (JsonObject branch : resolved) compare(branch, declared, path, deeper, result, false);
+      return;
+    }
     Set<String> values = new TreeSet<>();
     boolean allEnums = true;
     for (JsonObject branch : resolved) {

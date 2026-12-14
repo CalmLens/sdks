@@ -2,14 +2,67 @@
 //! naming an uploader takes its settings and keeps to its limits; otherwise the mock keeps these
 //! definitions only: it doesn't check that an uploader's folder and policy exist when saving it, or
 //! apply the settings to assets.
+use super::discussions::{
+    check_discussion_settings, check_enum, check_human_check, check_native_apps,
+    check_site_origins, check_site_theme, check_string, default_discussion_settings,
+    default_site_theme, is_integer, regex, reject_unknown_keys, resolve_discussion_settings,
+    resolve_site_theme,
+};
 use super::Backend;
 use super::{
     bounded, check_sane_name, cursor_ordering, fail, keyset_page, merge_patch, text, validation,
     IssueCode, Outcome,
 };
 use crate::error::ErrorCode;
+use regex_lite::Regex;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
+
+const CREATE_UPLOADER_KEYS: [&str; 13] = [
+    "key",
+    "name",
+    "access",
+    "enabled",
+    "allowedContentTypes",
+    "maxSizeInBytes",
+    "folderId",
+    "policyId",
+    "visibility",
+    "processingOptions",
+    "revealDecision",
+    "allowOverwrite",
+    "dailyUploadLimit",
+];
+const UPDATE_UPLOADER_KEYS: [&str; 13] = [
+    "revision",
+    "name",
+    "access",
+    "enabled",
+    "allowedContentTypes",
+    "maxSizeInBytes",
+    "folderId",
+    "policyId",
+    "visibility",
+    "processingOptions",
+    "revealDecision",
+    "allowOverwrite",
+    "dailyUploadLimit",
+];
+const METADATA_FIELD_TYPES: [&str; 5] = ["string", "number", "boolean", "date", "url"];
+const METADATA_FIELD_ICONS: [&str; 7] =
+    ["tag", "hash", "user", "folder", "layers", "photo", "link"];
+const CREATE_METADATA_FIELD_KEYS: [&str; 7] = [
+    "revision",
+    "id",
+    "title",
+    "description",
+    "type",
+    "icon",
+    "color",
+];
+const UPDATE_METADATA_FIELD_KEYS: [&str; 6] =
+    ["revision", "title", "description", "type", "icon", "color"];
 
 /// The project's configuration. Settings and metadata fields share one revision.
 #[derive(Debug)]
@@ -53,26 +106,27 @@ fn unique_list(value: Option<&Value>) -> Value {
 
 /// A definition's whole set of stored values: fields left out take their defaults. Refuses what
 /// the API refuses before saving anything.
-fn uploader_values(definition: &Value, index: usize) -> Outcome<Map<String, Value>> {
-    let path = format!("uploaders.{index}");
+fn uploader_values(definition: &Value, index: Option<usize>) -> Outcome<Map<String, Value>> {
+    let path = index.map_or_else(String::new, |index| format!("uploaders.{index}"));
+    let at = |name: &str| {
+        if path.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{path}.{name}")
+        }
+    };
     if !definition.is_object() {
         return Err(validation(IssueCode::InvalidType, &path, Some(definition)));
     }
     let key = definition.get("key");
     match key {
         Some(Value::String(value)) if value.is_empty() => {
-            return Err(validation(IssueCode::TooSmall, &format!("{path}.key"), key))
+            return Err(validation(IssueCode::TooSmall, &at("key"), key))
         }
         Some(Value::String(_)) => {}
-        _ => {
-            return Err(validation(
-                IssueCode::InvalidType,
-                &format!("{path}.key"),
-                key,
-            ))
-        }
+        _ => return Err(validation(IssueCode::InvalidType, &at("key"), key)),
     }
-    check_sane_name(&format!("{path}.name"), definition.get("name"))?;
+    check_sane_name(&at("name"), definition.get("name"))?;
     let or = |key: &str, default: Value| match &definition[key] {
         Value::Null => default,
         value => value.clone(),
@@ -176,13 +230,13 @@ impl Backend {
         if uploader["enabled"] != true {
             return Err(error(ErrorCode::UploaderDisabled));
         }
-        let settings = self.discussions.settings.as_ref();
+        let settings = self.full_settings();
         if let Some(origins) = settings
-            .and_then(|site| site.get("origins"))
+            .get("origins")
             .and_then(Value::as_array)
             .filter(|list| !list.is_empty())
         {
-            let native_apps = settings.and_then(|site| site["nativeApps"].as_bool()) == Some(true);
+            let native_apps = settings["nativeApps"].as_bool() == Some(true);
             let allowed = match origin {
                 None => native_apps,
                 Some(origin) => project_allows_origin(origins, &origin.to_lowercase()),
@@ -194,47 +248,59 @@ impl Backend {
         if token.is_none() && uploader["access"] != "token" {
             return Ok((TokenClaims::default(), None));
         }
-        let claims = read_upload_token(token.unwrap_or(""), &self.options.api_key)
+        let raw_token = match token {
+            Some(raw) if !raw.is_empty() => raw,
+            _ => return Err(error(ErrorCode::ClientTokenRequired)),
+        };
+        let claims = read_client_token(raw_token, &self.options.api_key)
             .filter(|claims| {
-                claims["v"] == 1 && claims["u"] == uploader_id && !text(&claims["n"]).is_empty()
+                claims["v"] == 1
+                    && claims["p"] == self.options.project_id
+                    && claims["u"].is_object()
+                    && claims["u"]["u"] == uploader_id
+                    && claims["u"].get("n").is_none_or(|n| {
+                        n.as_str().is_some_and(|value| !value.is_empty())
+                    })
             })
-            .ok_or_else(|| error(ErrorCode::UploadTokenInvalid))?;
+            .ok_or_else(|| error(ErrorCode::ClientTokenInvalid))?;
         let expires = claims["e"].as_u64();
         if expires.is_none_or(|expires| expires <= self.now()) {
-            return Err(error(ErrorCode::UploadTokenExpired));
+            return Err(error(ErrorCode::ClientTokenExpired));
         }
         // Like the API: a token lasts at most an hour, with a minute of clock skew.
         if expires
-            .is_some_and(|expires| expires > self.now() + (UPLOAD_TOKEN_MAX_EXPIRES_IN + 60) * 1000)
+            .is_some_and(|expires| expires > self.now() + (CLIENT_TOKEN_MAX_EXPIRES_IN + 60) * 1000)
         {
             let mut details = Map::new();
             details.insert(
                 "maxExpiresInSeconds".into(),
-                UPLOAD_TOKEN_MAX_EXPIRES_IN.into(),
+                CLIENT_TOKEN_MAX_EXPIRES_IN.into(),
             );
             return Err(crate::Error::new(
-                ErrorCode::UploadTokenInvalid,
+                ErrorCode::ClientTokenInvalid,
                 format!(
-                    "The upload token lasts longer than {UPLOAD_TOKEN_MAX_EXPIRES_IN} seconds, the longest an upload token may last. Sign it with a shorter expiresIn."
+                    "The client token lasts longer than {CLIENT_TOKEN_MAX_EXPIRES_IN} seconds, the longest a client token may last. Sign it with a shorter expiresIn."
                 ),
             )
             .with_details(details)
             .with_http_status(
-                ErrorCode::UploadTokenInvalid
+                ErrorCode::ClientTokenInvalid
                     .http_status()
                     .map_or(400, |status| status.as_u16()),
             ));
         }
-        let nonce = text(&claims["n"]).to_owned();
-        if self.used_upload_tokens.contains(&nonce) {
-            return Err(error(ErrorCode::UploadTokenUsed));
+        let nonce = claims["u"].get("n").and_then(Value::as_str).map(str::to_owned);
+        if let Some(nonce) = &nonce {
+            if self.used_upload_tokens.contains(nonce) {
+                return Err(error(ErrorCode::ClientTokenUsed));
+            }
         }
         let claimed = TokenClaims {
-            external_id: claims["x"].as_str().map(str::to_owned),
-            author_id: claims["a"].as_str().map(str::to_owned),
-            parent_id: claims["p"].as_str().map(str::to_owned),
+            external_id: claims["u"]["x"].as_str().map(str::to_owned),
+            author_id: claims["a"]["u"].as_str().map(str::to_owned),
+            parent_id: claims["u"]["p"].as_str().map(str::to_owned),
         };
-        Ok((claimed, Some(nonce)))
+        Ok((claimed, nonce))
     }
 
     /// An API-key upload through an uploader, as the API applies it: the uploader gives the
@@ -268,7 +334,7 @@ impl Backend {
                 .get(field)
                 .is_some_and(|sent| !sent.is_null() && *sent != uploader[field])
         };
-        let site = self.discussions.settings.clone().unwrap_or_default();
+        let site = self.full_settings();
         let not_allowed = ["folderId", "visibility"]
             .into_iter()
             .filter(|field| !uploader[*field].is_null())
@@ -358,6 +424,104 @@ impl Backend {
         )
     }
 
+    /// Reads one uploader.
+    pub(super) fn retrieve_uploader(&self, id: &str) -> Outcome<Value> {
+        self.configuration
+            .uploaders
+            .iter()
+            .find(|uploader| uploader["id"] == id)
+            .cloned()
+            .ok_or_else(|| fail(ErrorCode::UploaderNotFound, "Uploader not found"))
+    }
+
+    /// Creates one uploader, failing with `uploader/key-taken` if the key already exists.
+    pub(super) fn create_uploader(&mut self, body: &Map<String, Value>, now: u64) -> Outcome<Value> {
+        reject_unknown_keys(body, "", &CREATE_UPLOADER_KEYS)?;
+        let values = uploader_values(&Value::Object(body.clone()), None)?;
+        if self
+            .configuration
+            .uploaders
+            .iter()
+            .any(|uploader| uploader["key"] == values["key"])
+        {
+            let mut failure = fail(
+                ErrorCode::UploaderKeyTaken,
+                "An uploader with this key already exists in this project.",
+            );
+            failure.details = json!({ "key": values["key"] });
+            return Err(failure);
+        }
+        let mut uploader = values;
+        uploader.insert("id".into(), self.create_id("upl").into());
+        uploader.insert("projectId".into(), self.options.project_id.clone().into());
+        uploader.insert("createdByUserId".into(), Value::Null);
+        uploader.insert("revision".into(), 1.into());
+        uploader.insert("createdAt".into(), now.into());
+        uploader.insert("updatedAt".into(), now.into());
+        let uploader = Value::Object(uploader);
+        self.configuration.uploaders.push(uploader.clone());
+        Ok(uploader)
+    }
+
+    /// Updates an uploader's fields, checking `revision` when sent.
+    pub(super) fn update_uploader(
+        &mut self,
+        id: &str,
+        body: &Map<String, Value>,
+        now: u64,
+    ) -> Outcome<Value> {
+        reject_unknown_keys(body, "", &UPDATE_UPLOADER_KEYS)?;
+        let Some(index) = self
+            .configuration
+            .uploaders
+            .iter()
+            .position(|uploader| uploader["id"] == id)
+        else {
+            return Err(fail(ErrorCode::UploaderNotFound, "Uploader not found"));
+        };
+        let existing = self.configuration.uploaders[index].clone();
+        let revision = existing["revision"].as_u64().unwrap_or_default();
+        if let Some(sent) = body.get("revision").filter(|v| !v.is_null()) {
+            if !is_integer(Some(sent)) {
+                return Err(validation(IssueCode::InvalidType, "revision", Some(sent)));
+            }
+            if sent.as_u64() != Some(revision) {
+                let mut failure = fail(
+                    ErrorCode::UploaderRevisionConflict,
+                    "The uploader changed, or was created or deleted, since you read it. Retrieve it again and retry with its current revision.",
+                );
+                failure.details = json!({ "key": existing["key"], "revision": revision });
+                return Err(failure);
+            }
+        }
+        let mut merged = existing
+            .as_object()
+            .cloned()
+            .expect("uploader is an object");
+        for key in UPDATE_UPLOADER_KEYS {
+            if key == "revision" {
+                continue;
+            }
+            if let Some(val) = body.get(key) {
+                merged.insert(key.to_owned(), val.clone());
+            }
+        }
+        let values = uploader_values(&Value::Object(merged), None)?;
+        if values.iter().all(|(key, value)| existing[key] == *value) {
+            return Ok(existing);
+        }
+        let mut uploader = values;
+        uploader.insert("id".into(), existing["id"].clone());
+        uploader.insert("projectId".into(), self.options.project_id.clone().into());
+        uploader.insert("createdByUserId".into(), Value::Null);
+        uploader.insert("revision".into(), (revision + 1).into());
+        uploader.insert("createdAt".into(), existing["createdAt"].clone());
+        uploader.insert("updatedAt".into(), now.into());
+        let uploader = Value::Object(uploader);
+        self.configuration.uploaders[index] = uploader.clone();
+        Ok(uploader)
+    }
+
     /// Like the API: every uploader's revision and settings are checked before any is saved.
     pub(super) fn ensure_uploaders(
         &mut self,
@@ -373,7 +537,7 @@ impl Backend {
         }
         let mut plans = Vec::with_capacity(definitions.len());
         for (index, definition) in definitions.iter().enumerate() {
-            let values = uploader_values(definition, index)?;
+            let values = uploader_values(definition, Some(index))?;
             let existing = self
                 .configuration
                 .uploaders
@@ -480,6 +644,12 @@ impl Backend {
                     "durationDays": 7,
                 },
             },
+            "origins": [],
+            "defaultFolderId": null,
+            "humanCheck": "invisible",
+            "nativeApps": false,
+            "discussions": default_discussion_settings(),
+            "theme": default_site_theme(),
         });
         for (key, value) in &self.configuration.settings {
             if key == "humanReview" {
@@ -490,6 +660,11 @@ impl Backend {
                 // Like the API, which merges a patch with the settings' defaults: what is stored
                 // changes the defaults member by member.
                 merge_patch(&mut settings[key], value);
+            } else if key == "discussions" {
+                settings["discussions"] =
+                    resolve_discussion_settings(value.as_object(), &settings["discussions"]);
+            } else if key == "theme" {
+                settings["theme"] = resolve_site_theme(value.as_object(), &settings["theme"]);
             } else {
                 settings[key] = value.clone();
             }
@@ -501,6 +676,8 @@ impl Backend {
         json!({
             "projectId": self.options.project_id,
             "revision": self.configuration.revision,
+            "avatarUploaderId": null,
+            "attachmentUploaderId": null,
             "settings": self.full_settings(),
         })
     }
@@ -519,12 +696,48 @@ impl Backend {
     /// revision.
     pub(super) fn update_project_settings(&mut self, body: &Map<String, Value>) -> Outcome<Value> {
         self.check_settings_revision(body.get("revision").and_then(Value::as_u64))?;
-        let settings = body
+        let mut settings = body
             .get("settings")
             .and_then(Value::as_object)
-            .ok_or_else(|| validation(IssueCode::InvalidType, "settings", body.get("settings")))?;
+            .ok_or_else(|| validation(IssueCode::InvalidType, "settings", body.get("settings")))?
+            .clone();
+        if let Some(origins) = settings.get("origins") {
+            let checked = check_site_origins(Some(origins), "settings.origins")?;
+            settings.insert("origins".into(), checked.into());
+        }
+        if let Some(folder) = settings.get("defaultFolderId") {
+            let checked = self.check_site_folder_id(Some(folder), "settings.defaultFolderId")?;
+            if let Some(value) = checked {
+                settings.insert("defaultFolderId".into(), value);
+            }
+        }
+        if let Some(human_check) = settings.get("humanCheck") {
+            if let Some(checked) = check_human_check(Some(human_check), "settings.humanCheck")? {
+                settings.insert("humanCheck".into(), checked);
+            }
+        }
+        if let Some(native_apps) = settings.get("nativeApps") {
+            if let Some(checked) = check_native_apps(Some(native_apps), "settings.nativeApps")? {
+                settings.insert("nativeApps".into(), checked.into());
+            }
+        }
+        if let Some(discussions) = settings.get("discussions") {
+            if let Some(checked) =
+                check_discussion_settings(Some(discussions), "settings.discussions", false)?
+            {
+                let resolved =
+                    resolve_discussion_settings(Some(&checked), &default_discussion_settings());
+                settings.insert("discussions".into(), resolved);
+            }
+        }
+        if let Some(theme) = settings.get("theme") {
+            if let Some(checked) = check_site_theme(Some(theme), "settings.theme", false)? {
+                let resolved = resolve_site_theme(Some(&checked), &default_site_theme());
+                settings.insert("theme".into(), resolved);
+            }
+        }
         let before = self.full_settings();
-        let previous = std::mem::replace(&mut self.configuration.settings, settings.clone());
+        let previous = std::mem::replace(&mut self.configuration.settings, settings);
         if self.full_settings() == before {
             self.configuration.settings = previous;
         } else {
@@ -538,16 +751,39 @@ impl Backend {
     /// are checked whole. A real change moves the revision.
     pub(super) fn patch_project_settings(&mut self, body: &Map<String, Value>) -> Outcome<Value> {
         self.check_settings_revision(body.get("revision").and_then(Value::as_u64))?;
-        let patch = body
+        let mut patch = body
             .get("settings")
-            .filter(|patch| patch.is_object())
-            .ok_or_else(|| validation(IssueCode::InvalidType, "settings", body.get("settings")))?;
-        let mut settings = Value::Object(self.configuration.settings.clone());
-        merge_patch(&mut settings, patch);
-        let Value::Object(settings) = settings else {
+            .and_then(Value::as_object)
+            .ok_or_else(|| validation(IssueCode::InvalidType, "settings", body.get("settings")))?
+            .clone();
+        if let Some(origins) = patch.get("origins").filter(|v| !v.is_null()) {
+            let checked = check_site_origins(Some(origins), "settings.origins")?;
+            patch.insert("origins".into(), checked.into());
+        }
+        if let Some(folder) = patch.get("defaultFolderId") {
+            self.check_site_folder_id(Some(folder), "settings.defaultFolderId")?;
+        }
+        if let Some(human_check) = patch.get("humanCheck").filter(|v| !v.is_null()) {
+            check_human_check(Some(human_check), "settings.humanCheck")?;
+        }
+        if let Some(native_apps) = patch.get("nativeApps").filter(|v| !v.is_null()) {
+            check_native_apps(Some(native_apps), "settings.nativeApps")?;
+        }
+        if let Some(discussions) = patch.get("discussions").filter(|v| !v.is_null()) {
+            check_discussion_settings(Some(discussions), "settings.discussions", true)?;
+        }
+        if let Some(theme) = patch.get("theme").filter(|v| !v.is_null()) {
+            if let Some(checked) = check_site_theme(Some(theme), "settings.theme", true)? {
+                patch.insert("theme".into(), Value::Object(checked));
+            }
+        }
+        let mut merged = self.full_settings();
+        merge_patch(&mut merged, &Value::Object(patch));
+        normalize_patched_project_settings(&mut merged);
+        let Value::Object(settings) = merged else {
             unreachable!("a patch of an object is an object");
         };
-        if let Some(rule) = settings.get("remoteUrlRule") {
+        if let Some(rule) = settings.get("remoteUrlRule").filter(|rule| !rule.is_null()) {
             // A missing mode is not one of the modes; missing domains are not a list.
             for (key, code) in [
                 ("mode", IssueCode::InvalidValue),
@@ -572,6 +808,10 @@ impl Backend {
         Ok(self.project_settings_json())
     }
 
+    pub(super) fn metadata_fields(&self) -> &[Value] {
+        &self.configuration.fields
+    }
+
     pub(super) fn metadata_fields_json(&self) -> Value {
         json!({
             "projectId": self.options.project_id,
@@ -580,15 +820,102 @@ impl Backend {
         })
     }
 
+    /// Reads one metadata field.
+    pub(super) fn retrieve_metadata_field(&self, id: &str) -> Outcome<Value> {
+        self.configuration
+            .fields
+            .iter()
+            .find(|field| field["id"] == id)
+            .cloned()
+            .ok_or_else(|| {
+                let mut failure = fail(
+                    ErrorCode::MetadataFieldNotFound,
+                    "The project has no metadata field with this ID.",
+                );
+                failure.details = json!({ "fieldId": id });
+                failure
+            })
+    }
+
+    /// Creates one metadata field.
+    pub(super) fn create_metadata_field(&mut self, body: &Map<String, Value>) -> Outcome<Value> {
+        reject_unknown_keys(body, "", &CREATE_METADATA_FIELD_KEYS)?;
+        self.check_settings_revision(body.get("revision").and_then(Value::as_u64))?;
+        let created = normalize_metadata_field(&Value::Object(body.clone()), "")?;
+        if self
+            .configuration
+            .fields
+            .iter()
+            .any(|field| field["id"] == created["id"])
+        {
+            let mut failure = fail(
+                ErrorCode::MetadataFieldAlreadyExists,
+                "A metadata field with this ID already exists in this project.",
+            );
+            failure.details = json!({ "fieldId": created["id"] });
+            return Err(failure);
+        }
+        self.configuration.fields.push(created.clone());
+        self.configuration.revision += 1;
+        Ok(created)
+    }
+
+    /// Updates one metadata field.
+    pub(super) fn update_metadata_field(
+        &mut self,
+        id: &str,
+        body: &Map<String, Value>,
+    ) -> Outcome<Value> {
+        reject_unknown_keys(body, "", &UPDATE_METADATA_FIELD_KEYS)?;
+        let Some(index) = self
+            .configuration
+            .fields
+            .iter()
+            .position(|field| field["id"] == id)
+        else {
+            let mut failure = fail(
+                ErrorCode::MetadataFieldNotFound,
+                "The project has no metadata field with this ID.",
+            );
+            failure.details = json!({ "fieldId": id });
+            return Err(failure);
+        };
+        self.check_settings_revision(body.get("revision").and_then(Value::as_u64))?;
+        let existing = self.configuration.fields[index].clone();
+        let mut merged = existing.as_object().cloned().expect("field is an object");
+        for key in ["title", "type", "icon", "color"] {
+            if let Some(val) = body.get(key) {
+                merged.insert(key.to_owned(), val.clone());
+            }
+        }
+        if let Some(desc) = body.get("description") {
+            if desc.is_null() {
+                merged.remove("description");
+            } else {
+                merged.insert("description".into(), desc.clone());
+            }
+        }
+        let updated = normalize_metadata_field(&Value::Object(merged), "")?;
+        if updated != existing {
+            self.configuration.fields[index] = updated.clone();
+            self.configuration.revision += 1;
+        }
+        Ok(updated)
+    }
+
     /// Creates or replaces fields by ID, keeping the others in order.
     pub(super) fn ensure_metadata_fields(&mut self, body: &Map<String, Value>) -> Outcome<Value> {
         self.check_settings_revision(body.get("revision").and_then(Value::as_u64))?;
         let sent = body.get("fields");
-        let fields = sent
+        let raw_fields = sent
             .and_then(Value::as_array)
             .ok_or_else(|| validation(IssueCode::InvalidType, "fields", sent))?;
-        if fields.is_empty() {
+        if raw_fields.is_empty() {
             return Err(validation(IssueCode::TooSmall, "fields", sent));
+        }
+        let mut fields = Vec::with_capacity(raw_fields.len());
+        for (index, raw) in raw_fields.iter().enumerate() {
+            fields.push(normalize_metadata_field(raw, &format!("fields.{index}"))?);
         }
         let current = &self.configuration.fields;
         let replaced = current.iter().map(|field| {
@@ -635,16 +962,20 @@ impl Backend {
     }
 }
 
-/// The longest an upload token may last, in seconds, as the API allows.
-const UPLOAD_TOKEN_MAX_EXPIRES_IN: u64 = 3600;
+/// The longest a client token may last, in seconds, as the API allows.
+const CLIENT_TOKEN_MAX_EXPIRES_IN: u64 = 3600;
 
-/// The claims of an upload token signed with `api_key`, or `None` when it isn't one or its
+/// The claims of a client token signed with `api_key`, or `None` when it isn't one or its
 /// signature doesn't match.
-fn read_upload_token(token: &str, api_key: &str) -> Option<Value> {
+fn read_client_token(token: &str, api_key: &str) -> Option<Value> {
     use base64::Engine;
     use hmac::{Hmac, Mac};
     use sha2::{Digest, Sha256};
-    let (body, signature) = token.strip_prefix("clut_")?.split_once('.')?;
+    let (body, signature) = token.strip_prefix("clct_")?.split_once('.')?;
+    if signature.len() != 64 || !signature.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    {
+        return None;
+    }
     let signature: Vec<u8> = (0..signature.len())
         .step_by(2)
         .map(|at| u8::from_str_radix(signature.get(at..at + 2)?, 16).ok())
@@ -654,10 +985,114 @@ fn read_upload_token(token: &str, api_key: &str) -> Option<Value> {
         .map(|byte| format!("{byte:02x}"))
         .collect();
     let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).ok()?;
-    mac.update(format!("calmlens-upload-token:v1:{body}").as_bytes());
+    mac.update(format!("calmlens-client-token:v1:{body}").as_bytes());
     mac.verify_slice(&signature).ok()?;
     let claims = base64::engine::general_purpose::URL_SAFE_NO_PAD
         .decode(body)
         .ok()?;
     serde_json::from_slice(&claims).ok()
+}
+
+fn normalize_patched_project_settings(value: &mut Value) {
+    let Some(settings) = value.as_object_mut() else {
+        return;
+    };
+    if let Some(discussions) = settings
+        .get_mut("discussions")
+        .and_then(Value::as_object_mut)
+    {
+        if !discussions.contains_key("closeAfterDays") {
+            discussions.insert("closeAfterDays".into(), Value::Null);
+        }
+    }
+    if let Some(theme) = settings.get_mut("theme").and_then(Value::as_object_mut) {
+        for key in ["radius", "fontFamily"] {
+            if !theme.contains_key(key) {
+                theme.insert(key.into(), Value::Null);
+            }
+        }
+        for scheme in ["light", "dark"] {
+            if let Some(palette) = theme.get_mut(scheme).and_then(Value::as_object_mut) {
+                for color in ["primary", "surface"] {
+                    if !palette.contains_key(color) {
+                        palette.insert(color.into(), Value::Null);
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn normalize_metadata_field(raw: &Value, prefix: &str) -> Outcome<Value> {
+    static ID: OnceLock<Regex> = OnceLock::new();
+    static COLOR: OnceLock<Regex> = OnceLock::new();
+    if !raw.is_object() {
+        return Err(validation(IssueCode::InvalidType, prefix, Some(raw)));
+    }
+    let at = |name: &str| {
+        if prefix.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{prefix}.{name}")
+        }
+    };
+    let id = match raw.get("id") {
+        Some(Value::String(text)) => {
+            if text.is_empty() {
+                return Err(validation(IssueCode::TooSmall, &at("id"), raw.get("id")));
+            }
+            if text.encode_utf16().count() > 128 {
+                return Err(validation(IssueCode::TooBig, &at("id"), raw.get("id")));
+            }
+            if !regex(&ID, r"^[a-zA-Z][a-zA-Z0-9._-]*$").is_match(text) {
+                return Err(validation(
+                    IssueCode::InvalidFormat,
+                    &at("id"),
+                    raw.get("id"),
+                ));
+            }
+            text.clone()
+        }
+        other => return Err(validation(IssueCode::InvalidType, &at("id"), other)),
+    };
+    let title = check_string(raw.get("title"), &at("title"), 1, 100)?;
+    let description = match raw.get("description") {
+        None | Some(Value::Null) => None,
+        Some(value) => Some(check_string(Some(value), &at("description"), 0, 500)?),
+    };
+    check_enum(raw.get("type"), &at("type"), &METADATA_FIELD_TYPES)?;
+    let icon = match raw.get("icon") {
+        None | Some(Value::Null) => Value::String("tag".into()),
+        Some(value) => {
+            check_enum(Some(value), &at("icon"), &METADATA_FIELD_ICONS)?;
+            value.clone()
+        }
+    };
+    let color = match raw.get("color") {
+        None | Some(Value::Null) => "#64748b".to_owned(),
+        Some(Value::String(text)) => {
+            let trimmed = text.trim();
+            let sent = Value::from(trimmed);
+            if !regex(&COLOR, r"^#[0-9a-fA-F]{6}$").is_match(trimmed) {
+                return Err(validation(
+                    IssueCode::InvalidFormat,
+                    &at("color"),
+                    Some(&sent),
+                ));
+            }
+            trimmed.to_owned()
+        }
+        other => return Err(validation(IssueCode::InvalidType, &at("color"), other)),
+    };
+    let mut field = json!({
+        "id": id,
+        "title": title,
+        "type": raw["type"],
+        "icon": icon,
+        "color": color,
+    });
+    if let Some(description) = description {
+        field["description"] = Value::String(description);
+    }
+    Ok(field)
 }

@@ -25,7 +25,7 @@ import Testing
     let run: (String, [String: JSONValue]) async throws -> JSONValue
     if appCase["client"]?.string == "uploader" {
       let client = try CalmLensAppClient(
-        uploaderId: options.string("uploaderId")!, uploadToken: options.string("uploadToken"), projectId: options.string("projectId"),
+        uploaderId: options.string("uploaderId")!, token: options.string("uploadToken"), projectId: options.string("projectId"),
         baseURL: fixture["baseUrl"]!.string!, cdnBaseURL: fixture["cdnBaseUrl"]!.string!, humanCheck: humanCheck, transport: script,
         partSizeBytes: options.number("partSizeBytes").map { Int($0) } ?? CalmLensAppClient.defaultPartSizeBytes, retryBaseDelay: 0)
       run = { call, args in try await Self.uploader(client, call, args) }
@@ -53,8 +53,9 @@ import Testing
     }
     #expect(script.mismatch == nil, "\(script.mismatch ?? "")")
     #expect(script.index == script.expected, "every exchange happened")
-    let wanted = appCase["humanChecks"]?.array?.map { HumanCheckRequired(mode: $0["mode"]!.string!, action: $0["action"]!.string!) } ?? []
-    #expect(await checks.all == wanted)
+    let wanted = appCase["humanChecks"]?.array?.map { ($0["mode"]!.string!, $0["action"]!.string!) } ?? []
+    let actual = await checks.all.map { ($0.mode, $0.action) }
+    #expect(actual.count == wanted.count && zip(actual, wanted).allSatisfy { $0.0 == $1.0 && $0.1 == $1.1 })
   }
 
   actor Checks {
@@ -111,7 +112,7 @@ import Testing
       ["authorId": .string(author.authorId), "name": .string(author.name), "signedIn": .bool(await client.isSignedIn)]
     }
     switch call {
-    case "signIn": return await reader(try await client.signIn(authorToken: args.string("token")!).author)
+    case "signIn": return await reader(try await client.signIn(token: args.string("token")!).author)
     case "list":
       let page = try await client.list(thread: args.string("thread")!, sort: args.string("sort"), cursor: args.string("cursor"),
         parentId: args.string("parentId"))

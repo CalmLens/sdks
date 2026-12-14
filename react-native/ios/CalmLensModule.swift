@@ -167,10 +167,10 @@ private func parseColor(_ value: String) -> Color? {
 }
 
 final class CalmLensCommentsProps: ExpoSwiftUI.ViewProps {
-  @Field var projectId: String = ""
+  @Field var project: String = ""
   @Field var thread: String = ""
   @Field var namespace: String?
-  @Field var authorToken: String?
+  @Field var token: String?
   @Field var baseUrl: String?
   @Field var cdnBaseUrl: String?
   @Field var live: Bool = true
@@ -224,23 +224,24 @@ struct CalmLensCommentsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   var body: some View {
     VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy) {
       CalmLensComments(
-        projectId: props.projectId, thread: props.thread, namespace: props.namespace,
-        authorToken: props.authorToken, baseURL: props.baseUrl,
+        projectId: props.project, thread: props.thread, namespace: props.namespace,
+        token: props.token, baseURL: props.baseUrl,
         cdnBaseURL: props.cdnBaseUrl ?? WebViewHumanCheck.defaultCDNBaseURL, messages: CalmLensMessages.comments.with(props.messages),
         live: props.live,
         onCommentPosted: { comment in props.onCommentPosted(["id": comment.id, "status": comment.status, "parentId": comment.parentId as Any]) }
       )
-      .id([props.projectId, props.thread, props.namespace ?? "default", props.baseUrl ?? "", props.cdnBaseUrl ?? "", String(props.live)])
+      .id([props.project, props.thread, props.namespace ?? "default", props.baseUrl ?? "", props.cdnBaseUrl ?? "", String(props.live)])
       .calmLensStyle(style(props.theme))
     }
   }
 }
 
 final class CalmLensUploaderProps: ExpoSwiftUI.ViewProps {
+  @Field var project: String?
   @Field var uploaderId: String = ""
-  @Field var uploadToken: String?
-  /// Whether JavaScript supplies a new token for each upload, through onUploadTokenRequest.
-  @Field var requestsUploadTokens: Bool = false
+  @Field var token: String?
+  /// Whether JavaScript supplies a new client token for each upload, through onTokenRequest.
+  @Field var requestsTokens: Bool = false
   /// Whether JavaScript runs the app's picker, through onPickRequest.
   @Field var picksFiles: Bool = false
   @Field var multiple: Bool = false
@@ -252,7 +253,7 @@ final class CalmLensUploaderProps: ExpoSwiftUI.ViewProps {
   var onUploaded = EventDispatcher()
   var onRejected = EventDispatcher()
   var onFailed = EventDispatcher()
-  var onUploadTokenRequest = EventDispatcher()
+  var onTokenRequest = EventDispatcher()
   var onPickRequest = EventDispatcher()
 }
 
@@ -261,19 +262,20 @@ struct CalmLensUploaderView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
 
   var body: some View {
     let types = utTypes(for: props.accept)
-    let request = SendableEventDispatcher(dispatch: props.onUploadTokenRequest)
+    let request = SendableEventDispatcher(dispatch: props.onTokenRequest)
     let pick = SendableEventDispatcher(dispatch: props.onPickRequest)
     VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy) {
       CalmLensUploader(
-        uploaderId: props.uploaderId, uploadToken: props.requestsUploadTokens ? nil : props.uploadToken,
-        uploadTokens: props.requestsUploadTokens ? { @Sendable in try await TextRequests.shared.ask { request($0) } } : nil, multiple: props.multiple,
+        uploaderId: props.uploaderId, token: props.requestsTokens ? nil : props.token,
+        getToken: props.requestsTokens ? { @Sendable in try await TextRequests.shared.ask { request($0) } } : nil,
+        projectId: props.project, multiple: props.multiple,
         accept: types, baseURL: props.baseUrl, cdnBaseURL: props.cdnBaseUrl ?? WebViewHumanCheck.defaultCDNBaseURL,
         messages: CalmLensMessages.uploader.with(props.messages),
         filePicker: props.picksFiles ? JSFilePicker(dispatch: { pick($0) }, multiple: props.multiple, accept: props.accept) : nil,
         onUploaded: { props.onUploaded(Self.payload($0)) }, onRejected: { props.onRejected(Self.payload($0)) },
         onFailed: { props.onFailed(["errorCode": $0.errorCode as Any, "assetId": $0.assetId as Any, "name": $0.file.name, "contentType": $0.file.contentType]) }
       )
-      .id([props.uploaderId, String(props.requestsUploadTokens), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
+      .id([props.project ?? "", props.uploaderId, String(props.requestsTokens), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
       .calmLensStyle(style(props.theme))
     }
   }
@@ -410,19 +412,16 @@ struct JSPlayerHost: View {
 }
 
 final class CalmLensMediaPickerProps: ExpoSwiftUI.ViewProps {
-  @Field var projectId: String = ""
-  @Field var pickerToken: String?
-  /// Whether JavaScript supplies a fresh picker token, through onPickerTokenRequest.
-  @Field var requestsPickerTokens: Bool = false
+  @Field var project: String = ""
+  @Field var token: String?
+  /// Whether JavaScript supplies a fresh client token, through onTokenRequest.
+  @Field var requestsTokens: Bool = false
   @Field var multiple: Bool = false
   @Field var maxSelected: Int?
   @Field var accept: String?
-  @Field var folder: String = "/"
+  @Field var folderId: String?
   @Field var cancellable: Bool = false
   @Field var uploaderId: String?
-  @Field var uploadToken: String?
-  /// Whether JavaScript supplies a new upload token for each upload, through onUploadTokenRequest.
-  @Field var requestsUploadTokens: Bool = false
   /// Where the reader can add files from: `camera`, `photos` and `files`.
   @Field var sources: [String] = CalmLensFileSource.allCases.map(\.rawValue)
   /// Whether JavaScript runs the app's picker, through onPickRequest.
@@ -434,8 +433,7 @@ final class CalmLensMediaPickerProps: ExpoSwiftUI.ViewProps {
   var onChoose = EventDispatcher()
   var onCancel = EventDispatcher()
   var onSelectionChange = EventDispatcher()
-  var onPickerTokenRequest = EventDispatcher()
-  var onUploadTokenRequest = EventDispatcher()
+  var onTokenRequest = EventDispatcher()
   var onPickRequest = EventDispatcher()
 }
 
@@ -444,26 +442,23 @@ struct CalmLensMediaPickerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
 
   var body: some View {
     picker
-      .id([props.projectId, String(props.requestsPickerTokens), String(props.multiple), String(props.maxSelected ?? 0),
-        props.accept ?? "", props.folder, props.uploaderId ?? "", String(props.requestsUploadTokens),
+      .id([props.project, String(props.requestsTokens), String(props.multiple), String(props.maxSelected ?? 0),
+        props.accept ?? "", props.folderId ?? "", props.uploaderId ?? "",
         props.sources.joined(separator: ","), String(props.picksFiles), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
       .calmLensStyle(style(props.theme))
   }
 
   private var picker: some View {
-    let request = SendableEventDispatcher(dispatch: props.onPickerTokenRequest)
+    let request = SendableEventDispatcher(dispatch: props.onTokenRequest)
     let select = props.onChoose
     let cancel = props.onCancel
     let change = props.onSelectionChange
-    let uploadRequest = SendableEventDispatcher(dispatch: props.onUploadTokenRequest)
     let pick = SendableEventDispatcher(dispatch: props.onPickRequest)
     let accept = (props.accept ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     return CalmLensMediaPicker(
-      projectId: props.projectId, pickerToken: props.pickerToken,
-      pickerTokens: props.requestsPickerTokens ? { @Sendable in try await TextRequests.shared.ask { request($0) } } : nil, multiple: props.multiple,
-      maxSelected: props.maxSelected, accept: props.accept, folder: props.folder, uploaderId: props.uploaderId,
-      uploadToken: props.requestsUploadTokens ? nil : props.uploadToken,
-      uploadTokens: props.requestsUploadTokens ? { @Sendable in try await TextRequests.shared.ask { uploadRequest($0) } } : nil,
+      projectId: props.project, token: props.requestsTokens ? nil : props.token,
+      getToken: props.requestsTokens ? { @Sendable in try await TextRequests.shared.ask { request($0) } } : nil, multiple: props.multiple,
+      maxSelected: props.maxSelected, accept: props.accept, folderId: props.folderId, uploaderId: props.uploaderId,
       sources: props.sources.compactMap(CalmLensFileSource.init(rawValue:)), baseURL: props.baseUrl,
       cdnBaseURL: props.cdnBaseUrl ?? WebViewHumanCheck.defaultCDNBaseURL, messages: CalmLensMessages.uploader.with(props.messages),
       filePicker: props.picksFiles ? JSFilePicker(dispatch: { pick($0) }, multiple: props.multiple, accept: accept) : nil,
@@ -473,7 +468,7 @@ struct CalmLensMediaPickerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
 
   static func payload(_ asset: PickedAsset) -> [String: Any] {
     ["id": asset.id, "name": asset.name, "mimeType": asset.mimeType, "kind": asset.kind, "size": asset.size, "width": asset.width as Any,
-      "height": asset.height as Any, "folder": asset.folder, "createdAt": asset.createdAt, "url": asset.url,
+      "height": asset.height as Any, "folderId": asset.folderId as Any, "createdAt": asset.createdAt, "url": asset.url,
       "previewUrl": asset.previewURL as Any, "altText": asset.altText as Any]
   }
 }
@@ -553,9 +548,10 @@ final class CalmLensComposerProps: ExpoSwiftUI.ViewProps {
   @Field var multiple: Bool = true
   @Field var maxFiles: Int = 4
   @Field var attachments: Bool = true
+  @Field var project: String?
   @Field var uploaderId: String?
-  @Field var uploadToken: String?
-  @Field var requestsUploadTokens: Bool = false
+  @Field var token: String?
+  @Field var requestsTokens: Bool = false
   @Field var cancellable: Bool = false
   @Field var baseUrl: String?
   @Field var cdnBaseUrl: String?
@@ -563,14 +559,14 @@ final class CalmLensComposerProps: ExpoSwiftUI.ViewProps {
   @Field var theme: String?
   var onSubmit = EventDispatcher()
   var onCancel = EventDispatcher()
-  var onUploadTokenRequest = EventDispatcher()
+  var onTokenRequest = EventDispatcher()
 }
 
 struct CalmLensComposerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   @ObservedObject var props: CalmLensComposerProps
 
   var body: some View {
-    let uploadRequest = SendableEventDispatcher(dispatch: props.onUploadTokenRequest)
+    let request = SendableEventDispatcher(dispatch: props.onTokenRequest)
     let submit = SendableEventDispatcher(dispatch: props.onSubmit)
     let cancel = props.onCancel
     let acceptValue = props.accept.isEmpty ? nil : props.accept.joined(separator: ",")
@@ -586,8 +582,9 @@ struct CalmLensComposerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         maxFiles: props.maxFiles,
         attachments: props.attachments,
         uploaderId: props.uploaderId,
-        uploadToken: props.requestsUploadTokens ? nil : props.uploadToken,
-        uploadTokens: props.requestsUploadTokens ? { @Sendable in try await TextRequests.shared.ask { uploadRequest($0) } } : nil,
+        token: props.requestsTokens ? nil : props.token,
+        getToken: props.requestsTokens ? { @Sendable in try await TextRequests.shared.ask { request($0) } } : nil,
+        projectId: props.project,
         baseURL: props.baseUrl,
         cdnBaseURL: props.cdnBaseUrl,
         messages: CalmLensMessages.comments.with(props.messages),
@@ -602,7 +599,7 @@ struct CalmLensComposerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
           }
         }
       )
-      .id([props.uploaderId ?? "", String(props.requestsUploadTokens), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
+      .id([props.project ?? "", props.uploaderId ?? "", String(props.requestsTokens), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
       .calmLensStyle(style(props.theme))
     }
   }

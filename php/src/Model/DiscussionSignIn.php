@@ -7,7 +7,7 @@ namespace CalmLens\Model;
 use CalmLens\CalmLensObject;
 
 /**
- * How authors sign in: with your site's own sign-in (an author token) and by email.
+ * How authors sign in: with your site's own sign-in (a client token) and by email.
  *
  * @property-read bool $sso
  * @property-read bool $email

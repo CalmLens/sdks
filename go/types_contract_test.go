@@ -307,8 +307,8 @@ func structFields(t reflect.Type) []field {
 	var fields []field
 	for i := 0; i < t.NumField(); i++ {
 		f := t.Field(i)
-		// Params are the per-call options every options struct embeds, not API fields.
-		if !f.IsExported() || f.Type == reflect.TypeFor[Params]() {
+		// Params and APIResource are SDK per-call/response wrappers, not API fields.
+		if !f.IsExported() || f.Type == reflect.TypeFor[Params]() || f.Type == reflect.TypeFor[APIResource]() {
 			continue
 		}
 		tag, hasTag := f.Tag.Lookup("json")

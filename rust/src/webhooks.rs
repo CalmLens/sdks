@@ -38,13 +38,13 @@ pub fn create_webhook_signature_header(
     format!("v1={hex}")
 }
 
-/// The headers of one signed delivery of the raw `body`, as CalmLens sends them: `content-type`,
+/// The headers of one signed delivery of the raw `payload`, as CalmLens sends them: `content-type`,
 /// [`WEBHOOK_DELIVERY_HEADER`], [`WEBHOOK_TIMESTAMP_HEADER`] (`timestamp`, Unix seconds) and
 /// [`WEBHOOK_SIGNATURE_HEADER`]. Use it to test a webhook handler with the current time, since
 /// handlers reject deliveries more than five minutes old. Fails with `sdk/invalid-argument` when
 /// `delivery_id` is not a valid header value.
 pub fn create_webhook_headers(
-    body: impl AsRef<[u8]>,
+    payload: impl AsRef<[u8]>,
     delivery_id: &str,
     timestamp: u64,
     secret: &str,
@@ -62,7 +62,7 @@ pub fn create_webhook_headers(
     headers.insert(WEBHOOK_TIMESTAMP_HEADER, value(&stamp)?);
     headers.insert(
         WEBHOOK_SIGNATURE_HEADER,
-        value(&create_webhook_signature_header(body, &stamp, secret))?,
+        value(&create_webhook_signature_header(payload, &stamp, secret))?,
     );
     Ok(headers)
 }

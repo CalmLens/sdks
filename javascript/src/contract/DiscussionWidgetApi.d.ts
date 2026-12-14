@@ -32,12 +32,13 @@ export declare const discussionWidgetPaths: (projectId: string) => {
   /** GET `?thread=<key>`, upgraded to a WebSocket: sends `DiscussionLiveMessage`s. */
   live: string;
   /**
-   * POST with a Turnstile token for `discussion-post` in the `x-turnstile-token` header (session)
-   * → `HumanPass`. A project with a human check answers a post POST without a valid pass in the
-   * `x-calmlens-human-pass` header with `human-check/required`.
+   * POST `{ action: "discussion-post" }` to `/v1/projects/:projectId/human-check` with a
+   * Turnstile token in the `x-turnstile-token` header (session) → `HumanPass`. A project with
+   * a human check answers a post POST without a valid pass in the `x-calmlens-human-pass`
+   * header with `human-check/required`.
    */
   humanCheck: string;
-  /** POST `{ token }` → `AuthorSession`: signs in with an author token the project's server signed. */
+  /** POST `{ token }` → `AuthorSession`: signs in with a client token carrying `author` that your server signed. */
   ssoSession: string;
   /** POST `{ email }` with a Turnstile token header → `{}`: emails a six-digit code. */
   emailCode: string;
@@ -56,8 +57,8 @@ export declare const discussionWidgetPaths: (projectId: string) => {
   me: string;
   /**
    * POST `{ token }` (session) → `WidgetAuthor`: refreshes the signed-in author's name and
-   * picture from a newer sign-in token for the same user, keeping the session. Refused with
-   * `author/token-invalid` for another user's token.
+   * picture from a newer client token for the same user, keeping the session. Refused with
+   * `client-token/invalid` for another user's token.
    */
   ssoProfile: string;
   /** GET (session) → `WidgetAuthorExport`. */
@@ -69,7 +70,7 @@ export declare const discussionWidgetPaths: (projectId: string) => {
    */
   avatar: string;
   /**
-   * POST (session) → `{ token, uploaderId, expiresAt }`: an upload token for one picture through
+   * POST (session) → `{ token, uploaderId, expiresAt }`: a client token for one picture through
    * the project's avatar uploader, refused with `author-avatar/uploads-disabled` when the project
    * doesn't let authors upload one.
    */

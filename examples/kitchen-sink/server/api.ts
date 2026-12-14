@@ -12,7 +12,7 @@ import {
   CalmLensError,
   CalmLensServerClient,
   type CreatePolicyOptions,
-  type ProjectPlatformSettings,
+  type ProjectSettingsResource,
   type SubmitAssetOptions,
 } from "calmlens/server";
 import {
@@ -20,7 +20,7 @@ import {
   generateTestTextCode,
   paintTestImage,
   type TestInputSignal,
-} from "calmlens/test-inputs";
+} from "calmlens/testing";
 import {
   buildPdf,
   buildSpeech,
@@ -167,11 +167,11 @@ type PresetId = NonNullable<Extract<CreatePolicyOptions, { presetId: unknown }>[
 
 /** Add the app's origin without overwriting other project settings. */
 const configureOrigin = async (client: CalmLensServerClient, origin: string) => {
-  const settings = await client.projects.getPlatformSettings();
+  const { revision, settings } = await client.projectSettings.retrieve();
   if (!settings.origins.includes(origin)) {
-    await client.projects.updatePlatformSettings({
-      revision: settings.revision,
-      origins: [...settings.origins, origin],
+    await client.projectSettings.update({
+      revision,
+      settings: { origins: [...settings.origins, origin] },
     });
   }
 };
@@ -269,10 +269,10 @@ const ensureSetup = async (client: CalmLensServerClient, origin: string): Promis
     ],
   });
   // Automatic tags and alt text are a project setting as well as an uploader feature.
-  const { revision, settings } = await client.projectSettings.get();
+  const { revision, settings } = await client.projectSettings.retrieve();
   if (!settings.autoTaggingEnabled) {
     await client.projectSettings
-      .patch({ revision, settings: { autoTaggingEnabled: true } })
+      .update({ revision, settings: { autoTaggingEnabled: true } })
       .catch((error: unknown) => console.warn("Couldn't turn on automatic tagging:", error));
   }
   return { uploaders: ids };
@@ -532,9 +532,11 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
     if (kind === "anyone") return json({ code: "upload-token/not-needed" }, { status: 400 });
     const { uploaders } = await resolveSetup(calmlens);
     // Signed locally with the API key: single-use and valid for ten minutes.
-    const { token } = await calmlens.uploadTokens.sign({
-      uploaderId: uploaders[kind],
-      ...(externalId ? { externalId } : {}),
+    const { token } = await calmlens.clientTokens.sign({
+      upload: {
+        uploaderId: uploaders[kind],
+        ...(externalId ? { externalId } : {}),
+      },
     });
     return json({ token });
   });
@@ -542,21 +544,26 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
   // A real CMS checks that the person is a signed-in editor first.
   route("POST", "/api/picker-token", async (_match, _request, calmlens) => {
     await resolveSetup(calmlens);
-    const { token } = await calmlens.projects.createPickerToken({
-      expiresInSeconds: 600,
-      accept: "image/*",
+    const { token } = await calmlens.clientTokens.sign({
+      read: { accept: "image/*" },
+      expiresIn: 600,
     });
     return json({ token });
   });
   route("GET", "/api/platform-settings", async (_match, _request, calmlens) => {
     await resolveSetup(calmlens);
     const [current, uploaders, assets] = await Promise.all([
-      calmlens.projects.getPlatformSettings(),
+      calmlens.projectSettings.retrieve(),
       calmlens.uploaders.list(),
       calmlens.assets.list({ pageSize: 12 }),
     ]);
     return json({
-      settings: current,
+      settings: {
+        projectId: current.projectId,
+        origins: current.settings.origins,
+        humanCheck: current.settings.humanCheck,
+        avatarUploaderId: current.avatarUploaderId,
+      },
       uploaders: uploaders.items.map((item) => ({
         id: item.id,
         key: item.key,
@@ -570,15 +577,17 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
   route("POST", "/api/platform-settings", async (_match, request, calmlens) => {
     // Changes the project's human check or comment theme, sending the revision last read.
     const change = await body<{
-      humanCheck?: ProjectPlatformSettings["humanCheck"];
-      theme?: Partial<ProjectPlatformSettings["theme"]>;
+      humanCheck?: ProjectSettingsResource["settings"]["humanCheck"];
+      theme?: Partial<ProjectSettingsResource["settings"]["theme"]>;
     }>(request);
     await resolveSetup(calmlens);
-    const current = await calmlens.projects.getPlatformSettings();
-    const updated = await calmlens.projects.updatePlatformSettings({
+    const current = await calmlens.projectSettings.retrieve();
+    const updated = await calmlens.projectSettings.update({
       revision: current.revision,
-      ...(change.humanCheck ? { humanCheck: change.humanCheck } : {}),
-      ...(change.theme ? { theme: change.theme } : {}),
+      settings: {
+        ...(change.humanCheck ? { humanCheck: change.humanCheck } : {}),
+        ...(change.theme ? { theme: change.theme } : {}),
+      },
     });
     return json(updated);
   });
@@ -797,8 +806,8 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
     const reader = readerFrom(request);
     if (!reader) return json({ token: null });
     await resolveSetup(calmlens);
-    const { token } = await calmlens.authorTokens.sign({
-      user: { id: reader.id, name: reader.name, email: reader.email },
+    const { token } = await calmlens.clientTokens.sign({
+      author: { id: reader.id, name: reader.name, email: reader.email },
     });
     return json({ token });
   });

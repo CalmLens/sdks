@@ -14,14 +14,14 @@ import java.util.Map;
 
 /**
  * A project's comments, as an app reads and writes them for its signed-in reader. Apps sign readers
- * in with an author token their server signs ({@code authorTokens.sign}): the project needs
+ * in with a client token their server signs ({@code clientTokens.sign}): the project needs
  * native apps turned on and token sign-in on. It never holds an API key. Every method blocks, so
  * call it off the main thread, and throws {@link CalmLensException} on failure, with the API's
  * code, such as {@code thread/closed}.
  *
  * <pre>{@code
  * CalmLensCommentsClient comments = CalmLensCommentsClient.builder("proj_…").build();
- * comments.signIn(myServer.fetchAuthorToken());
+ * comments.signIn(myServer.fetchClientToken());
  * CommentPage page = comments.list("article-1842", null, null);
  * comments.post("article-1842", null, "Great piece!");
  * }</pre>
@@ -97,7 +97,7 @@ public final class CalmLensCommentsClient {
   /**
    * Signs a reader in with an author token your server signed for its signed-in user.
    *
-   * @param authorToken the token ({@code clat_…})
+   * @param authorToken a client token ({@code clct_…}) with an {@code author} grant
    * @return the session; {@link #session()} now holds it
    */
   public AuthorSession signIn(String authorToken) {
@@ -192,8 +192,8 @@ public final class CalmLensCommentsClient {
       String uploader = started.get("uploaderId").getAsString();
       if (tokens.size() < attachments.size()) throw new IllegalArgumentException("Incomplete attachment session");
       for (int i = 0; i < attachments.size(); i++) {
-        CalmLensAppClient.builder(uploader).baseUrl(connection.baseUrl).transport(connection.transport)
-            .humanCheck(humanCheck).uploadToken(tokens.get(i).getAsString()).build().create(attachments.get(i));
+        CalmLensAppClient.builder(uploader).projectId(projectId).baseUrl(connection.baseUrl).transport(connection.transport)
+            .humanCheck(humanCheck).token(tokens.get(i).getAsString()).build().create(attachments.get(i));
       }
       payload.addProperty("bundleId", started.get("bundleId").getAsString());
     }
@@ -204,7 +204,8 @@ public final class CalmLensCommentsClient {
       HumanCheck.Required required = new HumanCheck.Required(
           String.valueOf(refusal.getDetails().getOrDefault("mode", "invisible")),
           String.valueOf(refusal.getDetails().getOrDefault("action", "discussion-post")));
-      humanPass = CalmLensAppClient.exchange(humanCheck, required, refusal, base + "/human-check", sessionHeaders(), connection);
+      humanPass = CalmLensAppClient.exchange(humanCheck, required, refusal,
+          "/projects/" + CdnUrls.encodeComponent(projectId) + "/human-check", sessionHeaders(), connection);
       return Comment.from(connection.json("POST", base + "/posts", payload, postHeaders(), false));
     }
   }

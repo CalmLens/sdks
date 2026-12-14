@@ -48,6 +48,58 @@ final class Uploaders extends Resource
     }
 
     /**
+     * Fetches one uploader (`uploaderId`).
+     *
+     * @param array{uploaderId: string} $params
+     * @param RequestOptions $requestOptions
+     * @return Uploader
+     */
+    public function retrieve(array $params, array $requestOptions = []): Uploader
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        return $this->model(Uploader::class, $this->session->request('GET', $this->path($api, 'uploaders', 'uploaderId'), options: $request));
+    }
+
+    /**
+     * Creates an uploader in the project. Returns HTTP 201 with the stored uploader.
+     *
+     * @param array{
+     *     key: string, name: string, access?: 'token'|'anyone', enabled?: bool,
+     *     allowedContentTypes?: list<string>|null, maxSizeInBytes?: ?int, folderId?: ?string,
+     *     policyId?: ?string, visibility?: 'public'|'private', processingOptions?: ?ProcessingOptionsParams,
+     *     revealDecision?: bool, allowOverwrite?: bool, dailyUploadLimit?: ?int,
+     * } $params
+     * @param RequestOptions $requestOptions
+     * @return Uploader
+     */
+    public function create(array $params, array $requestOptions = []): Uploader
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        return $this->model(Uploader::class, $this->session->request('POST', $this->session->project('uploaders'), body: self::uploaderBody($api), options: $request));
+    }
+
+    /**
+     * Updates an uploader (`uploaderId`). Send its `revision` to refuse a change made since you
+     * read it (`uploader/revision-conflict`).
+     *
+     * @param array{
+     *     uploaderId: string, revision?: int, name?: string,
+     *     access?: 'token'|'anyone', enabled?: bool,
+     *     allowedContentTypes?: list<string>|null, maxSizeInBytes?: ?int, folderId?: ?string,
+     *     policyId?: ?string, visibility?: 'public'|'private', processingOptions?: ?ProcessingOptionsParams,
+     *     revealDecision?: bool, allowOverwrite?: bool, dailyUploadLimit?: ?int,
+     * } $params
+     * @param RequestOptions $requestOptions
+     * @return Uploader
+     */
+    public function update(array $params, array $requestOptions = []): Uploader
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $path = $this->path($api, 'uploaders', 'uploaderId');
+        return $this->model(Uploader::class, $this->session->request('PATCH', $path, body: self::uploaderBody($api), options: $request));
+    }
+
+    /**
      * Creates each uploader in `uploaders`, or replaces it with the definition sent, by `key`.
      * Fields left out return to their
      * defaults; an unchanged uploader keeps its `revision`. Every uploader is checked before any is
@@ -67,6 +119,9 @@ final class Uploaders extends Resource
     public function ensure(array $params, array $requestOptions = []): EnsuredUploaders
     {
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        if (is_array($api['uploaders'] ?? null)) {
+            $api['uploaders'] = array_map(fn ($u) => is_array($u) ? self::uploaderBody($u) : $u, $api['uploaders']);
+        }
         return $this->model(EnsuredUploaders::class, $this->session->request('PUT', $this->session->project('uploaders'), body: (object) $api, options: $request));
     }
 
@@ -80,5 +135,17 @@ final class Uploaders extends Resource
     {
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
         $this->session->request('DELETE', $this->path($api, 'uploaders', 'uploaderId'), options: $request);
+    }
+
+    /** @param array<string, mixed> $uploader */
+    private static function uploaderBody(array $uploader): object
+    {
+        if (is_array($uploader['processingOptions'] ?? null)) {
+            if (is_array($uploader['processingOptions']['features'] ?? null)) {
+                $uploader['processingOptions']['features'] = (object) $uploader['processingOptions']['features'];
+            }
+            $uploader['processingOptions'] = (object) $uploader['processingOptions'];
+        }
+        return (object) $uploader;
     }
 }

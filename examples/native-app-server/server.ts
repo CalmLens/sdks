@@ -17,11 +17,17 @@ const UPLOADER = "upl_demo";
 /** How long an upload is "checked" before its decision, so the views show each stage. */
 const CHECK_MS = 1500;
 
+interface DemoFolder {
+  id: string;
+  name: string;
+  parentId: string | null;
+}
+
 interface DemoAsset {
   id: string;
   name: string;
   mimeType: string;
-  folder: string;
+  folderId: string | null;
   createdAt: number;
   bytes: Uint8Array;
   width: number | null;
@@ -125,16 +131,28 @@ const pdf = (title: string) => {
 
 // ---- The project's assets ------------------------------------------------------------------
 
+const folders: DemoFolder[] = [
+  { id: "fldr_photos", name: "Photos", parentId: null },
+  { id: "fldr_travel", name: "Travel", parentId: "fldr_photos" },
+  { id: "fldr_documents", name: "Documents", parentId: null },
+  { id: "fldr_uploads", name: "Uploads", parentId: null },
+];
+
 const assets: DemoAsset[] = [];
 let nextId = 1;
 const newId = () => `asset_demo${String(nextId++).padStart(3, "0")}`;
 
-const picture = (name: string, folder: string, altText: string, colours: [Rgb, Rgb, Rgb, Rgb]) => {
+const picture = (
+  name: string,
+  folderId: string | null,
+  altText: string,
+  colours: [Rgb, Rgb, Rgb, Rgb],
+) => {
   assets.push({
     id: newId(),
     name,
     mimeType: "image/png",
-    folder,
+    folderId,
     createdAt: Date.now() - assets.length * 3_600_000,
     bytes: landscape(800, 600, ...colours),
     width: 800,
@@ -143,49 +161,49 @@ const picture = (name: string, folder: string, altText: string, colours: [Rgb, R
   });
 };
 
-picture("Sunrise.png", "/", "Pink sky over green hills at sunrise", [
+picture("Sunrise.png", null, "Pink sky over green hills at sunrise", [
   [255, 183, 197],
   [255, 228, 181],
   [76, 140, 74],
   [255, 244, 214],
 ]);
-picture("Midday.png", "/", "A blue sky and a bright sun over rolling hills", [
+picture("Midday.png", null, "A blue sky and a bright sun over rolling hills", [
   [70, 140, 230],
   [170, 210, 255],
   [96, 160, 72],
   [255, 250, 220],
 ]);
-picture("Dusk.png", "/", "A purple dusk over dark hills", [
+picture("Dusk.png", null, "A purple dusk over dark hills", [
   [60, 40, 110],
   [240, 120, 90],
   [40, 50, 70],
   [255, 200, 120],
 ]);
-picture("Harbour.png", "/Photos", "Teal water under a pale sky", [
+picture("Harbour.png", "fldr_photos", "Teal water under a pale sky", [
   [150, 200, 220],
   [230, 240, 245],
   [30, 120, 130],
   [255, 255, 240],
 ]);
-picture("Desert.png", "/Photos", "Orange dunes under a hot sun", [
+picture("Desert.png", "fldr_photos", "Orange dunes under a hot sun", [
   [255, 170, 80],
   [255, 230, 170],
   [210, 130, 60],
   [255, 250, 200],
 ]);
-picture("Night.png", "/Photos", "A moon over black hills", [
+picture("Night.png", "fldr_photos", "A moon over black hills", [
   [10, 15, 40],
   [40, 50, 90],
   [15, 20, 30],
   [240, 240, 220],
 ]);
-picture("Glacier.png", "/Photos/Travel", "Ice-blue mountains", [
+picture("Glacier.png", "fldr_travel", "Ice-blue mountains", [
   [200, 225, 255],
   [240, 248, 255],
   [150, 190, 220],
   [255, 255, 255],
 ]);
-picture("Meadow.png", "/Photos/Travel", "A yellow meadow at noon", [
+picture("Meadow.png", "fldr_travel", "A yellow meadow at noon", [
   [110, 170, 240],
   [200, 230, 255],
   [200, 190, 60],
@@ -195,7 +213,7 @@ assets.push({
   id: newId(),
   name: "Field notes.pdf",
   mimeType: "application/pdf",
-  folder: "/Documents",
+  folderId: "fldr_documents",
   createdAt: Date.now() - 86_400_000,
   bytes: pdf("Field notes"),
   preview: landscape(612, 792, [250, 250, 250], [235, 235, 235], [210, 210, 210], [250, 250, 250]),
@@ -227,7 +245,7 @@ const picked = (request: Request, asset: DemoAsset) => ({
   size: asset.bytes.length,
   width: asset.width,
   height: asset.height,
-  folder: asset.folder,
+  folderId: asset.folderId,
   createdAt: asset.createdAt,
   url: assetUrl(request, asset),
   previewUrl:
@@ -247,47 +265,73 @@ const accepts = (accept: string | null, mimeType: string) =>
 const error = (status: number, code: string, message: string) =>
   Response.json({ code, message }, { status, headers: { "access-control-allow-origin": "*" } });
 
-/**
- * `GET /v1/projects/<project>/picker/assets`: a folder's assets and subfolders, a search's assets, or the
- * assets asked for by ID, such as the files the picker just uploaded.
- */
-const pickerList = (request: Request, project: string) => {
-  if (project !== PROJECT) return error(404, "project/not-found", "No such project");
-  if (!request.headers.get("authorization")?.startsWith("Bearer pkt_demo")) {
-    return error(401, "picker/token-invalid", "The picker token is not valid");
+const checkClientToken = (request: Request) => {
+  if (!request.headers.get("authorization")?.startsWith("Bearer clct_demo")) {
+    return error(401, "client-token/invalid", "The client token is not valid");
   }
+  return null;
+};
+
+/** `GET /v1/projects/<project>/assets`: lists a folder's assets or filters by `id=in=(...)`. */
+const listProjectAssets = (request: Request, project: string) => {
+  if (project !== PROJECT) return error(404, "project/not-found", "No such project");
+  const authError = checkClientToken(request);
+  if (authError) return authError;
   const query = new URL(request.url).searchParams;
-  const search = query.get("search")?.trim().toLowerCase();
-  const ids = query.get("ids")?.split(",");
-  const folder = query.get("folder") ?? "/";
+  const filter = query.get("filter") ?? "";
+  const idMatch = filter.match(/^id=in=\(([^)]*)\)$/);
+  const ids = idMatch ? idMatch[1]!.split(",").filter(Boolean) : null;
+  const rawFolder = query.get("folderId");
+  const folderId = !rawFolder || rawFolder === "null" ? null : rawFolder;
   const accept = query.get("accept");
   const offset = Number(query.get("cursor") ?? 0);
-  const limit = Math.min(Number(query.get("limit") ?? 40), 100);
+  const pageSize = Math.min(Number(query.get("pageSize") ?? 40), 100);
   const matching = assets
-    .filter((asset) =>
-      ids
-        ? ids.includes(asset.id)
-        : search
-          ? asset.name.toLowerCase().includes(search)
-          : asset.folder === folder,
-    )
+    .filter((asset) => (ids ? ids.includes(asset.id) : asset.folderId === folderId))
     .filter((asset) => accepts(accept, asset.mimeType))
     .sort((a, b) => b.createdAt - a.createdAt);
-  const page = matching.slice(offset, offset + limit);
-  const prefix = folder === "/" ? "/" : `${folder}/`;
-  const folders =
-    search || ids
-      ? []
-      : [...new Set(assets.map((asset) => asset.folder))]
-          .filter((path) => path.startsWith(prefix) && path !== folder)
-          .map((path) => prefix + path.slice(prefix.length).split("/")[0])
-          .filter((path, index, all) => all.indexOf(path) === index)
-          .sort()
-          .map((path) => ({ path, name: path.split("/").pop() }));
+  const page = matching.slice(offset, offset + pageSize);
+  const hasMore = offset + pageSize < matching.length;
   return Response.json({
     items: page.map((asset) => picked(request, asset)),
-    folders,
-    nextCursor: offset + limit < matching.length ? String(offset + limit) : null,
+    hasMore,
+    nextCursor: hasMore ? String(offset + pageSize) : null,
+  });
+};
+
+/** `GET /v1/projects/<project>/folders`: lists subfolders of `parentId` (or project root). */
+const listProjectFolders = (request: Request, project: string) => {
+  if (project !== PROJECT) return error(404, "project/not-found", "No such project");
+  const authError = checkClientToken(request);
+  if (authError) return authError;
+  const parentId = new URL(request.url).searchParams.get("parentId") || null;
+  const items = folders
+    .filter((folder) => folder.parentId === parentId)
+    .map(({ id, name }) => ({ id, name }));
+  return Response.json({ items, hasMore: false, nextCursor: null, ancestors: [] });
+};
+
+/** `GET /v1/projects/<project>/assets/search`: searches assets by name. */
+const searchProjectAssets = (request: Request, project: string) => {
+  if (project !== PROJECT) return error(404, "project/not-found", "No such project");
+  const authError = checkClientToken(request);
+  if (authError) return authError;
+  const query = new URL(request.url).searchParams;
+  const term = query.get("query")?.trim().toLowerCase() ?? "";
+  const rawFolder = query.get("folderId");
+  const folderId = !rawFolder || rawFolder === "null" ? null : rawFolder;
+  const accept = query.get("accept");
+  const offset = Number(query.get("cursor") ?? 0);
+  const pageSize = Math.min(Number(query.get("pageSize") ?? 20), 20);
+  const matching = assets
+    .filter((asset) => (!term || asset.name.toLowerCase().includes(term)) && (!rawFolder || asset.folderId === folderId))
+    .filter((asset) => accepts(accept, asset.mimeType))
+    .sort((a, b) => b.createdAt - a.createdAt);
+  const page = matching.slice(offset, offset + pageSize);
+  const hasMore = offset + pageSize < matching.length;
+  return Response.json({
+    items: page.map((asset) => ({ asset: picked(request, asset) })),
+    nextCursor: hasMore ? String(offset + pageSize) : null,
   });
 };
 
@@ -322,9 +366,8 @@ const finish = (asset: DemoAsset, parts: Uint8Array[]) => {
 /** `POST /v1/uploaders/<uploader>/assets`: a whole file, or the first of its parts. */
 const startUpload = async (request: Request, uploader: string) => {
   if (uploader !== UPLOADER) return error(404, "uploader/not-found", "No such uploader");
-  if (!request.headers.get("authorization")?.startsWith("Bearer upt_demo")) {
-    return error(401, "upload-token/invalid", "The upload token is not valid");
-  }
+  const authError = checkClientToken(request);
+  if (authError) return authError;
   const query = new URL(request.url).searchParams;
   // The SDKs send the file part without a filename, which the API accepts but `formData()` reads
   // as text, so give it one first.
@@ -347,7 +390,7 @@ const startUpload = async (request: Request, uploader: string) => {
     id: newId(),
     name: options.name ?? "upload",
     mimeType: contentType,
-    folder: "/Uploads",
+    folderId: "fldr_uploads",
     createdAt: Date.now(),
     bytes: new Uint8Array(),
     width: null,
@@ -439,9 +482,10 @@ const cdn = (asset: DemoAsset, resource: string) => {
 
 /** Your server signs these for the signed-in user with its API key; here they're stand-ins. */
 const tokens: Record<string, string> = {
-  upload: "upt_demo",
-  picker: "pkt_demo",
-  author: "clat_demo",
+  upload: "clct_demo",
+  picker: "clct_demo",
+  author: "clct_demo",
+  client: "clct_demo",
 };
 
 const server = Bun.serve({
@@ -453,11 +497,18 @@ const server = Bun.serve({
     if ((match = path.match(/^\/tokens\/(\w+)$/)) && tokens[match[1]!]) {
       return Response.json({ token: `${tokens[match[1]!]}_${crypto.randomUUID()}` });
     }
-    if (
-      request.method === "GET" &&
-      (match = path.match(/^\/v1\/projects\/([^/]+)\/picker\/assets$/))
-    ) {
-      return pickerList(request, decodeURIComponent(match[1]!));
+    if (request.method === "GET" && (match = path.match(/^\/v1\/projects\/([^/]+)\/theme$/))) {
+      if (decodeURIComponent(match[1]!) !== PROJECT) return error(404, "project/not-found", "No such project");
+      return Response.json({ theme: { colorScheme: "auto" }, font: null, humanCheck: "off" });
+    }
+    if (request.method === "GET" && (match = path.match(/^\/v1\/projects\/([^/]+)\/assets\/search$/))) {
+      return searchProjectAssets(request, decodeURIComponent(match[1]!));
+    }
+    if (request.method === "GET" && (match = path.match(/^\/v1\/projects\/([^/]+)\/assets$/))) {
+      return listProjectAssets(request, decodeURIComponent(match[1]!));
+    }
+    if (request.method === "GET" && (match = path.match(/^\/v1\/projects\/([^/]+)\/folders$/))) {
+      return listProjectFolders(request, decodeURIComponent(match[1]!));
     }
     if (request.method === "POST" && (match = path.match(/^\/v1\/uploaders\/([^/]+)\/assets$/))) {
       return startUpload(request, decodeURIComponent(match[1]!));

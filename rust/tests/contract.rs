@@ -1,5 +1,5 @@
 //! Replays the shared SDK contract fixtures in `testdata/` (packages/sdk-contract/README.md):
-//! requests, paths, webhooks, upload tokens, transform options, mock behaviour scenarios, the
+//! requests, paths, webhooks, client tokens, transform options, mock behaviour scenarios, the
 //! capability surface (its capabilities, errorResponse and retryable errors), refused requests and
 //! declared types (`contract/declared_types.rs`). `client_cases.rs` replays the client cases, errors and surface defaults; each fixture is replayed
 //! in one of the two, read through `common::fixture`. Each fixture case runs on its own and a
@@ -13,10 +13,10 @@ use calmlens::testing::{
     MockResponse, MockServerClient,
 };
 use calmlens::{
-    AssetsClient, AuthorTokensClient, AuthorsClient, CdnClient, DomainsClient, ErrorCode,
+    AssetsClient, AuthorsClient, CdnClient, ClientTokensClient, DomainsClient, ErrorCode,
     EventsClient, FoldersClient, HashListsClient, LensesClient, MetadataFieldsClient,
     PoliciesClient, PostsClient, ProjectSettingsClient, ProjectsClient, ServerClient, TextClient,
-    ThreadsClient, UploadTokensClient, UploadersClient,
+    ThreadsClient, UploadersClient,
 };
 use common::{compare_typed, fixture, input, invoke, iterator, typed, whole_numbers};
 use futures_util::FutureExt;
@@ -771,10 +771,18 @@ fn create_webhook_headers_refuses_a_delivery_id_a_header_cannot_hold() {
     assert_eq!(invalid.code().as_str(), "sdk/invalid-argument");
 }
 
-// upload-tokens.json
+// client-tokens.json
 
-fn token_options(options: &Value) -> Result<SignUploadToken, serde_json::Error> {
-    serde_json::from_value(options.clone())
+fn client_token_options(options: &Value) -> Result<SignClientToken, serde_json::Error> {
+    let mut normalized = options.clone();
+    if let Some(obj) = normalized.as_object_mut() {
+        if obj.get("read") == Some(&Value::Bool(true)) {
+            obj.insert("read".into(), json!({}));
+        } else if obj.get("read") == Some(&Value::Bool(false)) {
+            obj.remove("read");
+        }
+    }
+    serde_json::from_value(normalized)
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -788,7 +796,7 @@ fn hmac_hex(key: &str, message: &str) -> String {
     hex(&mac.finalize().into_bytes())
 }
 
-/// The claims of a well-formed `clut_<body>.<signature>` token, its body and its signature.
+/// The claims of a well-formed `clct_<body>.<signature>` token, its body and its signature.
 fn decode_token(token: &str, prefix: &str) -> Option<(Map<String, Value>, String, String)> {
     use base64::Engine;
     let (body, signature) = token.strip_prefix(prefix)?.split_once('.')?;
@@ -875,128 +883,32 @@ fn asset_url_signing_contracts() {
     }
 }
 
+/// Client tokens are signed locally exactly as the shared reference signs them: the same
+/// token at the same time and nonce, and from the real client the same claims, body encoding, key
+/// hash and signature with the real clock and a fresh nonce.
 #[tokio::test]
-async fn upload_token_signing_contracts() {
-    use sha2::Digest;
-    let file = &fixture("upload-tokens");
-    let (prefix, context) = (
-        file["prefix"].as_str().unwrap(),
-        file["signingContext"].as_str().unwrap(),
-    );
-    each_case(
-        "upload token signing",
-        named(&file["signing"], "name"),
-        |c| async move {
-            let api_key = c["apiKey"].as_str().unwrap();
-            let expected = &c["expected"];
-            let signed = testing::sign_upload_token(
-                api_key,
-                token_options(&c["options"]).unwrap(),
-                c["now"].as_u64().unwrap(),
-                c["nonce"].as_str().unwrap(),
-            )
-            .unwrap();
-            assert_eq!(signed.token, expected["token"].as_str().unwrap());
-            assert_eq!(signed.expires_at, expected["expiresAt"].as_u64().unwrap());
-
-            // The real client: the same claims with a fresh nonce and the real clock.
-            let before = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_millis() as u64;
-            let client = ServerClient::new(api_key, "project-1").unwrap();
-            let live = client
-                .upload_tokens()
-                .sign(token_options(&c["options"]).unwrap())
-                .unwrap();
-            let (claims, body, signature) = decode_token(&live.token, prefix).unwrap();
-            let mut wanted = expected["claims"].as_object().unwrap().clone();
-            wanted.remove("n");
-            wanted.remove("e");
-            let mut compared = claims.clone();
-            compared.remove("n");
-            compared.remove("e");
-            assert_eq!(compared, wanted);
-            assert_ne!(claims["n"], expected["claims"]["n"]);
-            let lifetime = c["options"]["expiresIn"]
-                .as_u64()
-                .unwrap_or(file["defaultExpiresInSeconds"].as_u64().unwrap())
-                * 1000;
-            let expiry = claims["e"].as_u64().unwrap();
-            assert!((before + lifetime..before + lifetime + 5_000).contains(&expiry));
-            let secret = hex(&sha2::Sha256::digest(api_key.as_bytes()));
-            assert_eq!(secret, expected["signingSecret"].as_str().unwrap());
-            assert_eq!(signature, hmac_hex(&secret, &format!("{context}{body}")));
-        },
-    )
-    .await;
-}
-
-/// Lifetimes a `u32` cannot hold, so `SignUploadToken` cannot express them.
-const TOKEN_OPTIONS_REFUSED_BY_TYPE: [(&str, &str); 2] = [
-    ("negative lifetime", "SignUploadToken::expires_in is a u32"),
-    (
-        "fractional lifetime",
-        "SignUploadToken::expires_in is a u32",
-    ),
-];
-
-#[tokio::test]
-async fn upload_token_rejection_contracts() {
-    let file = &fixture("upload-tokens");
-    each_case(
-        "upload token rejections",
-        named(&file["rejections"], "name"),
-        |c| async move {
-            let name = c["name"].as_str().unwrap();
-            let options = token_options(&c["options"]);
-            if let Some((_, reason)) = TOKEN_OPTIONS_REFUSED_BY_TYPE
-                .iter()
-                .find(|(case, _)| *case == name)
-            {
-                assert!(options.is_err(), "{name}: {reason}, yet it decoded");
-                return;
-            }
-            let api_key = c["apiKey"].as_str().unwrap();
-            let client = ServerClient::new(api_key, "project-1").unwrap();
-            let error = client.upload_tokens().sign(options.unwrap()).unwrap_err();
-            assert_eq!(error.code().as_str(), c["error"], "{name}");
-            let error =
-                testing::sign_upload_token(api_key, token_options(&c["options"]).unwrap(), 0, "n")
-                    .unwrap_err();
-            assert_eq!(error.code().as_str(), c["error"], "{name}");
-        },
-    )
-    .await;
-}
-
-fn author_token_options(options: &Value) -> Result<SignAuthorToken, serde_json::Error> {
-    serde_json::from_value(options.clone())
-}
-
-/// Author tokens are signed locally exactly as the shared reference signs them: the same
-/// token at the same time, and from the real client the same claims, body encoding, key hash
-/// and signature with the real clock.
-#[tokio::test]
-async fn author_token_signing_contracts() {
+async fn client_token_signing_contracts() {
     use base64::Engine;
     use sha2::Digest;
-    let file = &fixture("author-tokens");
+    let file = &fixture("client-tokens");
     let (prefix, context) = (
         file["prefix"].as_str().unwrap(),
         file["signingContext"].as_str().unwrap(),
     );
     each_case(
-        "author token signing",
+        "client token signing",
         named(&file["signing"], "name"),
         |c| async move {
             let api_key = c["apiKey"].as_str().unwrap();
+            let project_id = c["projectId"].as_str().unwrap();
             let expected = &c["expected"];
-            let signed = testing::sign_author_token(
+            let options = client_token_options(&c["options"]).unwrap();
+            let signed = testing::sign_client_token(
                 api_key,
-                c["options"]["projectId"].as_str().unwrap(),
-                author_token_options(&c["options"]).unwrap(),
+                project_id,
+                options.clone(),
                 c["now"].as_u64().unwrap(),
+                c["nonce"].as_str().unwrap(),
             )
             .unwrap();
             assert_eq!(signed.token, expected["token"].as_str().unwrap());
@@ -1013,24 +925,30 @@ async fn author_token_signing_contracts() {
             );
             assert_eq!(signature, expected["signature"].as_str().unwrap());
 
-            // The real client: the same claims at the real clock.
+            // The real client: the same claims with a fresh nonce (when single-use) and the real clock.
             let before = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
                 .as_millis() as u64;
-            let client =
-                ServerClient::new(api_key, c["options"]["projectId"].as_str().unwrap()).unwrap();
-            let live = client
-                .author_tokens()
-                .sign(author_token_options(&c["options"]).unwrap())
-                .unwrap();
+            let client = ServerClient::new(api_key, project_id).unwrap();
+            let live = client.client_tokens().sign(options).unwrap();
             let (claims, body, signature) = decode_token(&live.token, prefix).unwrap();
             let mut wanted = expected["claims"].as_object().unwrap().clone();
             wanted.remove("e");
             let mut compared = claims.clone();
             compared.remove("e");
+            if let (Some(Value::Object(got_u)), Some(Value::Object(want_u))) =
+                (compared.get_mut("u"), wanted.get_mut("u"))
+            {
+                if want_u.contains_key("n") {
+                    assert_ne!(got_u.get("n"), want_u.get("n"));
+                    assert!(got_u.get("n").and_then(Value::as_str).is_some_and(|n| !n.is_empty()));
+                    got_u.remove("n");
+                    want_u.remove("n");
+                }
+            }
             assert_eq!(compared, wanted);
-            let lifetime = c["options"]["expiresInSeconds"]
+            let lifetime = c["options"]["expiresIn"]
                 .as_u64()
                 .unwrap_or(file["defaultExpiresInSeconds"].as_u64().unwrap())
                 .min(file["maxExpiresInSeconds"].as_u64().unwrap())
@@ -1046,30 +964,27 @@ async fn author_token_signing_contracts() {
     .await;
 }
 
-/// Lifetimes a `u32` cannot hold, so `SignAuthorToken` cannot express them.
-const AUTHOR_TOKEN_OPTIONS_REFUSED_BY_TYPE: [(&str, &str); 2] = [
-    (
-        "negative lifetime",
-        "SignAuthorToken::expires_in_seconds is a u32",
-    ),
+/// Lifetimes a `u32` cannot hold, so `SignClientToken` cannot express them.
+const CLIENT_TOKEN_OPTIONS_REFUSED_BY_TYPE: [(&str, &str); 2] = [
+    ("negative lifetime", "SignClientToken::expires_in is a u32"),
     (
         "fractional lifetime",
-        "SignAuthorToken::expires_in_seconds is a u32",
+        "SignClientToken::expires_in is a u32",
     ),
 ];
 
 /// Options the reference refuses are `sdk/invalid-argument` from the client and the testing
 /// signer alike, or can't be expressed in the options' types.
 #[tokio::test]
-async fn author_token_rejection_contracts() {
-    let file = &fixture("author-tokens");
+async fn client_token_rejection_contracts() {
+    let file = &fixture("client-tokens");
     each_case(
-        "author token rejections",
+        "client token rejections",
         named(&file["rejections"], "name"),
         |c| async move {
             let name = c["name"].as_str().unwrap();
-            let options = author_token_options(&c["options"]);
-            if let Some((_, reason)) = AUTHOR_TOKEN_OPTIONS_REFUSED_BY_TYPE
+            let options = client_token_options(&c["options"]);
+            if let Some((_, reason)) = CLIENT_TOKEN_OPTIONS_REFUSED_BY_TYPE
                 .iter()
                 .find(|(case, _)| *case == name)
             {
@@ -1077,14 +992,19 @@ async fn author_token_rejection_contracts() {
                 return;
             }
             let api_key = c["apiKey"].as_str().unwrap();
-            let client = ServerClient::new(api_key, "project-1").unwrap();
-            let error = client.author_tokens().sign(options.unwrap()).unwrap_err();
+            let project_id = c["options"]["projectId"].as_str().unwrap();
+            let client = ServerClient::new(api_key, project_id).unwrap();
+            let error = client
+                .client_tokens()
+                .sign(options.unwrap())
+                .unwrap_err();
             assert_eq!(error.code().as_str(), c["error"], "{name}");
-            let error = testing::sign_author_token(
+            let error = testing::sign_client_token(
                 api_key,
-                c["options"]["projectId"].as_str().unwrap(),
-                author_token_options(&c["options"]).unwrap(),
+                project_id,
+                client_token_options(&c["options"]).unwrap(),
                 0,
+                "n",
             )
             .unwrap_err();
             assert_eq!(error.code().as_str(), c["error"], "{name}");
@@ -1096,17 +1016,22 @@ async fn author_token_rejection_contracts() {
 /// A lifetime over an hour is refused rather than shortened, and an email must be an email
 /// address.
 #[test]
-fn author_token_limits() {
-    let user = || AuthorTokenUser::new("user-1", "Priya");
-    let sign = |options: SignAuthorToken| {
-        testing::sign_author_token("clsk_test_key", "project-1", options, 0)
+fn client_token_limits() {
+    let author = || ClientTokenAuthor::new("user-1").name("Priya");
+    let sign = |options: SignClientToken| {
+        testing::sign_client_token("clsk_test_key", "project-1", options, 0, "n")
     };
-    let hour = sign(SignAuthorToken::new(user()).expires_in_seconds(3600)).unwrap();
+    let hour = sign(
+        SignClientToken::new()
+            .author(author())
+            .expires_in(3600),
+    )
+    .unwrap();
     assert_eq!(hour.expires_at, 3_600_000);
     let client = ServerClient::new("clsk_test_key", "project-1").unwrap();
     for ttl in [3601, 7200] {
-        let options = SignAuthorToken::new(user()).expires_in_seconds(ttl);
-        let error = client.author_tokens().sign(options.clone()).unwrap_err();
+        let options = SignClientToken::new().author(author()).expires_in(ttl);
+        let error = client.client_tokens().sign(options.clone()).unwrap_err();
         assert_eq!(error.code().as_str(), "sdk/invalid-argument", "{ttl}");
         let error = sign(options).unwrap_err();
         assert_eq!(error.code().as_str(), "sdk/invalid-argument", "{ttl}");
@@ -1120,10 +1045,10 @@ fn author_token_limits() {
         "a@b@c",
         &long,
     ] {
-        let error = sign(SignAuthorToken::new(user().email(email))).unwrap_err();
+        let error = sign(SignClientToken::new().author(author().email(email))).unwrap_err();
         assert_eq!(error.code().as_str(), "sdk/invalid-argument", "{email}");
     }
-    let signed = sign(SignAuthorToken::new(user().email("priya@example.com"))).unwrap();
+    let signed = sign(SignClientToken::new().author(author().email("priya@example.com"))).unwrap();
     assert_eq!(signed.expires_at, 600_000);
 }
 
@@ -1131,15 +1056,15 @@ fn author_token_limits() {
 /// hash; the Rust SDK signs tokens but never decodes them, so this documents the rules the
 /// tokens it signs must meet.
 #[tokio::test]
-async fn upload_token_verification_contracts() {
+async fn client_token_verification_contracts() {
     use sha2::Digest;
-    let file = &fixture("upload-tokens");
+    let file = &fixture("client-tokens");
     let (prefix, context) = (
         file["prefix"].as_str().unwrap(),
         file["signingContext"].as_str().unwrap(),
     );
     each_case(
-        "upload token verification",
+        "client token verification",
         named(&file["verification"], "name"),
         |c| async move {
             let secret = hex(&sha2::Sha256::digest(
@@ -1147,14 +1072,56 @@ async fn upload_token_verification_contracts() {
             ));
             let verified = decode_token(c["token"].as_str().unwrap(), prefix).is_some_and(
                 |(claims, body, signature)| {
-                    let text = |key: &str| claims.get(key).is_some_and(Value::is_string);
-                    let well_formed = claims.get("v") == Some(&json!(1))
-                        && text("u")
-                        && text("k")
+                    let non_empty = |obj: &Map<String, Value>, key: &str| {
+                        obj.get(key)
+                            .and_then(Value::as_str)
+                            .is_some_and(|s| !s.is_empty())
+                    };
+                    let opt_str = |obj: &Map<String, Value>, key: &str| {
+                        obj.get(key).is_none_or(Value::is_string)
+                    };
+                    let valid_sig = signature.len() == 64
+                        && signature
+                            .bytes()
+                            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+                    let has_cap = claims.contains_key("r")
+                        || claims.contains_key("u")
+                        || claims.contains_key("a");
+                    let valid_u = claims.get("u").is_none_or(|u| {
+                        u.as_object().is_some_and(|obj| {
+                            non_empty(obj, "u")
+                                && obj
+                                    .get("n")
+                                    .is_none_or(|n| n.as_str().is_some_and(|s| !s.is_empty()))
+                                && opt_str(obj, "x")
+                                && opt_str(obj, "p")
+                        })
+                    });
+                    let valid_r = claims.get("r").is_none_or(|r| {
+                        r.as_object().is_some_and(|obj| {
+                            obj.get("f")
+                                .is_none_or(|f| f.as_str().is_some_and(|s| !s.is_empty()))
+                                && opt_str(obj, "t")
+                        })
+                    });
+                    let valid_a = claims.get("a").is_none_or(|a| {
+                        a.as_object().is_some_and(|obj| {
+                            non_empty(obj, "u")
+                                && obj["u"].as_str().unwrap().encode_utf16().count() <= 256
+                                && opt_str(obj, "n")
+                                && opt_str(obj, "a")
+                                && opt_str(obj, "m")
+                        })
+                    });
+                    let well_formed = valid_sig
+                        && claims.get("v") == Some(&json!(1))
+                        && non_empty(&claims, "p")
+                        && non_empty(&claims, "k")
                         && claims.get("e").is_some_and(|e| e.is_u64())
-                        && text("n")
-                        && claims.get("x").is_none_or(Value::is_string)
-                        && claims.get("a").is_none_or(Value::is_string);
+                        && has_cap
+                        && valid_u
+                        && valid_r
+                        && valid_a;
                     well_formed && signature == hmac_hex(&secret, &format!("{context}{body}"))
                 },
             );
@@ -2018,10 +1985,7 @@ fn references() -> BTreeSet<&'static str> {
         "authors().delete_avatar" => ServerClient::authors, AuthorsClient::delete_avatar;
         "authors().update_profile" => ServerClient::authors, AuthorsClient::update_profile;
         "authors().end_sessions" => ServerClient::authors, AuthorsClient::end_sessions;
-        "projects().get_platform_settings" => ServerClient::projects, ProjectsClient::get_platform_settings;
-        "projects().update_platform_settings" => ServerClient::projects, ProjectsClient::update_platform_settings;
         "projects().import_discussions" => ServerClient::projects, ProjectsClient::import_discussions;
-        "projects().create_picker_token" => ServerClient::projects, ProjectsClient::create_picker_token;
         "domains().list" => ServerClient::domains, DomainsClient::list;
         "domains().iterate" => ServerClient::domains, DomainsClient::iterate;
         "domains().create" => ServerClient::domains, DomainsClient::create;
@@ -2036,8 +2000,6 @@ fn references() -> BTreeSet<&'static str> {
         "posts().iterate" => ServerClient::posts, PostsClient::iterate;
         "posts().retrieve" => ServerClient::posts, PostsClient::retrieve;
         "posts().update" => ServerClient::posts, PostsClient::update;
-        "author_tokens().sign" => ServerClient::author_tokens, AuthorTokensClient::sign;
-        "testing::sign_author_token" => testing::sign_author_token;
         "hash_lists().list" => ServerClient::hash_lists, HashListsClient::list;
         "hash_lists().retrieve" => ServerClient::hash_lists, HashListsClient::retrieve;
         "hash_lists().create" => ServerClient::hash_lists, HashListsClient::create;
@@ -2062,12 +2024,18 @@ fn references() -> BTreeSet<&'static str> {
         "lenses().delete" => ServerClient::lenses, LensesClient::delete;
         "uploaders().list" => ServerClient::uploaders, UploadersClient::list;
         "uploaders().iterate" => ServerClient::uploaders, UploadersClient::iterate;
+        "uploaders().retrieve" => ServerClient::uploaders, UploadersClient::retrieve;
+        "uploaders().create" => ServerClient::uploaders, UploadersClient::create;
+        "uploaders().update" => ServerClient::uploaders, UploadersClient::update;
         "uploaders().ensure" => ServerClient::uploaders, UploadersClient::ensure;
         "uploaders().delete" => ServerClient::uploaders, UploadersClient::delete;
-        "project_settings().get" => ServerClient::project_settings, ProjectSettingsClient::get;
+        "project_settings().retrieve" => ServerClient::project_settings, ProjectSettingsClient::retrieve;
+        "project_settings().replace" => ServerClient::project_settings, ProjectSettingsClient::replace;
         "project_settings().update" => ServerClient::project_settings, ProjectSettingsClient::update;
-        "project_settings().patch" => ServerClient::project_settings, ProjectSettingsClient::patch;
         "metadata_fields().list" => ServerClient::metadata_fields, MetadataFieldsClient::list;
+        "metadata_fields().retrieve" => ServerClient::metadata_fields, MetadataFieldsClient::retrieve;
+        "metadata_fields().create" => ServerClient::metadata_fields, MetadataFieldsClient::create;
+        "metadata_fields().update" => ServerClient::metadata_fields, MetadataFieldsClient::update;
         "metadata_fields().ensure" => ServerClient::metadata_fields, MetadataFieldsClient::ensure;
         "metadata_fields().delete" => ServerClient::metadata_fields, MetadataFieldsClient::delete;
         "folders().iterate" => ServerClient::folders, FoldersClient::iterate;
@@ -2112,7 +2080,7 @@ fn references() -> BTreeSet<&'static str> {
         "events().iterate" => ServerClient::events, EventsClient::iterate;
         "events().retrieve_asset" => ServerClient::events, |events: &EventsClient<'_>, event: &Event| drop(events.retrieve_asset(event));
         "text().classify" => ServerClient::text, TextClient::classify;
-        "upload_tokens().sign" => ServerClient::upload_tokens, UploadTokensClient::sign;
+        "client_tokens().sign" => ServerClient::client_tokens, ClientTokensClient::sign;
         "cdn().get_asset_url" => ServerClient::cdn, CdnClient::get_asset_url;
         "cdn().sign_asset_url" => ServerClient::cdn, CdnClient::sign_asset_url;
         "cdn().sign_transform_url" => ServerClient::cdn, CdnClient::sign_transform_url;
@@ -2127,7 +2095,7 @@ fn references() -> BTreeSet<&'static str> {
         "get_event_facts" => |event: &WebhookEventPayload| calmlens::get_event_facts(event);
         "models::WebhookEventPayload::from_event" => WebhookEventPayload::from_event;
         "models::WebhookEventPayload::is_test" => WebhookEventPayload::is_test;
-        "testing::sign_upload_token" => testing::sign_upload_token;
+        "testing::sign_client_token" => testing::sign_client_token;
         "testing::sign_asset_url" => testing::sign_asset_url;
         "CdnRequest::viewer_claims" => |request: &CdnRequest| request.viewer_claims.clone();
         "CdnRequest::external_id" => |request: &CdnRequest| request.external_id.clone();

@@ -52,7 +52,12 @@ describe("webhook payload and headers", () => {
       shared.WEBHOOK_EVENT_PAYLOAD_SCHEMA.parse(builders.toWebhookEventPayload(event)),
     ).toEqual(builders.toWebhookEventPayload(event));
 
-    const options = { secret: "key", body: "{}", deliveryId: "d1", timestampSeconds: 1700000000 };
+    const options = {
+      secret: "key",
+      payload: "{}",
+      deliveryId: "d1",
+      timestampSeconds: 1700000000,
+    };
     expect(await builders.createWebhookHeaders(options)).toEqual(
       await shared.createWebhookHeaders(options),
     );

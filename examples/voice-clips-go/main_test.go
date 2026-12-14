@@ -296,23 +296,24 @@ func startUpload(t *testing.T, a *app, name, contentType string, size int64) (*h
 	return rec, body
 }
 
-// tokenClaims decodes the claims of a signed upload token.
+// tokenClaims decodes the claims of a signed client token.
 func tokenClaims(t *testing.T, token string) map[string]any {
 	t.Helper()
-	body, _, ok := strings.Cut(strings.TrimPrefix(token, "clut_"), ".")
+	body, _, ok := strings.Cut(strings.TrimPrefix(token, "clct_"), ".")
 	raw, err := base64.RawURLEncoding.DecodeString(body)
 	claims := map[string]any{}
-	if !ok || !strings.HasPrefix(token, "clut_") || err != nil || json.Unmarshal(raw, &claims) != nil {
-		t.Fatalf("not an upload token: %q", token)
+	if !ok || !strings.HasPrefix(token, "clct_") || err != nil || json.Unmarshal(raw, &claims) != nil {
+		t.Fatalf("not a client token: %q", token)
 	}
 	return claims
 }
 
 // browserUpload stands in for the page's upload through the preset: the asset gets the
-// externalId the upload token carries.
+// externalId the client token carries.
 func browserUpload(t *testing.T, mock *calmlenstest.MockServerClient, token string) *calmlens.Asset {
 	t.Helper()
-	externalID, _ := tokenClaims(t, token)["x"].(string)
+	uploadClaims, _ := tokenClaims(t, token)["u"].(map[string]any)
+	externalID, _ := uploadClaims["x"].(string)
 	size := int64(len(clipBytes))
 	asset, err := mock.ServerClient.Assets.Create(context.Background(), calmlens.SubmitAssetOptions{
 		Name: "note.mp3", Visibility: calmlens.VisibilityPrivate, ExternalID: &externalID,
@@ -420,7 +421,7 @@ func TestTimelineFromTheFindingsTimeline(t *testing.T) {
 		switch r.URL.Path {
 		case "/v1/assets/asset_1":
 			_, _ = w.Write([]byte(asset))
-		case "/v1/projects/project/assets/asset_1/timeline":
+		case "/v1/assets/asset_1/timeline":
 			cursor := r.URL.Query().Get("cursor")
 			mu.Lock()
 			cursors = append(cursors, cursor)
@@ -716,7 +717,8 @@ func TestUploadTokenIsSignedForTheClip(t *testing.T) {
 		t.Fatal(rec.Code, rec.Body.String())
 	}
 	claims := tokenClaims(t, body.Token)
-	if claims["u"] != testPreset || claims["x"] != body.Clip || !strings.HasPrefix(body.Clip, "clip_") {
+	uploadClaims, _ := claims["u"].(map[string]any)
+	if uploadClaims["u"] != testPreset || uploadClaims["x"] != body.Clip || !strings.HasPrefix(body.Clip, "clip_") {
 		t.Fatalf("token not bound to the preset and clip: %v", claims)
 	}
 	expires := int64(claims["e"].(float64))
@@ -739,7 +741,7 @@ func TestUploadTokenIsSignedForTheClip(t *testing.T) {
 			t.Fatal(size, body.Parts)
 		}
 	}
-	if _, other := startUpload(t, a, "clip.mp4", "video/mp4", 1); tokenClaims(t, other.Token)["n"] == claims["n"] {
+	if _, other := startUpload(t, a, "clip.mp4", "video/mp4", 1); tokenClaims(t, other.Token)["u"].(map[string]any)["n"] == uploadClaims["n"] {
 		t.Fatal("tokens are not single-use")
 	}
 }
@@ -761,7 +763,7 @@ func TestUploadStartRejectsInvalidClips(t *testing.T) {
 			c.csrf = a.csrf
 		}
 		rec := post(a, "/uploads/start", url.Values{"csrf": {c.csrf}, "name": {"x"}, "type": {c.contentType}, "size": {c.size}})
-		if rec.Code != c.code || strings.Contains(rec.Body.String(), "clut_") {
+		if rec.Code != c.code || strings.Contains(rec.Body.String(), "clct_") {
 			t.Fatal(c, rec.Code)
 		}
 	}

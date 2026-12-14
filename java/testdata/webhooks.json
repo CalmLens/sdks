@@ -1996,10 +1996,10 @@
     },
     {
       "name": "every event type: asset.replaced",
-      "body": "{\"id\":\"evt_assetreplacedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"asset.replaced\",\"severity\":\"low\",\"title\":\"beach.jpg replaced by a new version\",\"description\":\"A newer upload with the same external ID was approved and took it over. This asset stays as a previous version.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"replaced-by-asset-id\",\"value\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetreplacedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"asset.replaced\",\"severity\":\"low\",\"title\":\"beach.jpg replaced by a new version\",\"description\":\"A newer upload with the same external ID was approved and took it over. This asset stays as a previous version.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"replaced-by-asset-id\",\"value\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\"},{\"key\":\"external-id\",\"value\":\"beach-1\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=3459c23c6854ef06481db5ba0318defa2ff217db7f2b319e7b76b93163a5cf14",
+      "signature": "v1=ede3e8e79e1f9a5e799ce0a74e6e71591d3ba5f88f92cbdc244774cca75fe091",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetreplacedxxxxxxx",
@@ -2025,6 +2025,10 @@
           {
             "key": "replaced-by-asset-id",
             "value": "asset_e5Gm2Rk8XqT3wLp9VbN4"
+          },
+          {
+            "key": "external-id",
+            "value": "beach-1"
           },
           {
             "key": "test",

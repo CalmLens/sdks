@@ -25,7 +25,7 @@ import {
   DECISION_WAIT_MAX_SECONDS,
   DEFAULT_DECISION_TIMEOUT_MS,
 } from "../src/client/CalmLensUtils";
-import { UPLOAD_TOKEN_DEFAULT_TTL_SECONDS } from "../src/contract/UploadToken.js";
+import { CLIENT_TOKEN_DEFAULT_TTL_SECONDS } from "../src/contract/ClientToken.js";
 import * as server from "../src/server";
 import {
   CalmLensError,
@@ -635,7 +635,7 @@ describe("client defaults", () => {
     maxResponseBytes: DEFAULT_MAX_RESPONSE_BYTES,
     partSizeBytes: DEFAULT_PART_SIZE_BYTES,
     signedUrlExpiresIn: DEFAULT_SIGNED_URL_EXPIRES_IN,
-    uploadTokenExpiresInSeconds: UPLOAD_TOKEN_DEFAULT_TTL_SECONDS,
+    clientTokenExpiresInSeconds: CLIENT_TOKEN_DEFAULT_TTL_SECONDS,
     waitForDecisionTimeoutMs: DEFAULT_DECISION_TIMEOUT_MS,
     waitForDecisionFirstIntervalMs: DECISION_POLL_FIRST_DELAY_MS,
     waitForDecisionIntervalFactor: DECISION_POLL_DELAY_FACTOR,

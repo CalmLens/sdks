@@ -37,8 +37,10 @@
     const composerOptions: ComposerOptions = {
       ...raw,
       value,
+      project: raw.project ?? provided?.project,
       uploaderId: raw.uploaderId ?? provided?.uploaderId,
       token: raw.token ?? provided?.token,
+      getToken: raw.getToken ?? provided?.getToken,
       tokenUrl: raw.tokenUrl ?? provided?.tokenUrl,
       baseUrl: raw.baseUrl ?? provided?.baseUrl,
       cdnBaseUrl: raw.cdnBaseUrl ?? provided?.cdnBaseUrl,

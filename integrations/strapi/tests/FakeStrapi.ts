@@ -220,7 +220,7 @@ export const latestEventRequest = async (
   for await (const item of client.events.list({ since: 0 })) event = item;
   if (!event) throw new Error("no events");
   const raw = JSON.stringify(toWebhookEventPayload(event));
-  const headers = await createWebhookHeaders({ secret, body: raw, deliveryId: event.id });
+  const headers = await createWebhookHeaders({ secret, payload: raw, deliveryId: event.id });
   return { headers, body: { ...JSON.parse(raw), [UNPARSED_BODY]: raw }, event };
 };
 

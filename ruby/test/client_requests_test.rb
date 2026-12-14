@@ -82,10 +82,40 @@ class ClientRequestsTest < Minitest::Test
     client.policies.update('pol_1', revision: 3, settings: { category_settings: { spam: { action: 'hide' } } })
     assert_equal ['PATCH', { 'revision' => 3, 'settings' => { 'categorySettings' => { 'spam' => { 'action' => 'hide' } } } }],
                  [sent[0].method, JSON.parse(drain(sent[0]))]
-    client.project_settings.patch(settings: { human_review: { allowed_sample_percent: nil } }, revision: 1)
+    client.project_settings.update(settings: { human_review: { allowed_sample_percent: nil } }, revision: 1)
     patch = { 'settings' => { 'humanReview' => { 'allowedSamplePercent' => nil } }, 'revision' => 1 }
     assert_equal ['PATCH', '/v1/projects/project/settings', patch],
                  [sent[1].method, URI(sent[1].url).path, JSON.parse(drain(sent[1]))]
+  end
+
+  def test_timeline_signals_search_batch_and_metadata_requests
+    empty_page = JSON.generate('items' => [])
+    client, sent = scripted([200, empty_page], [200, empty_page],
+                            [200, JSON.generate('query' => 'cat', 'items' => [], 'hasMore' => false)],
+                            [200, OK], [200, OK], [200, OK])
+    client.assets.list_timeline('a1', cursor: 'cur_t', page_size: 5)
+    assert_equal ['GET', '/v1/assets/a1/timeline', 'cursor=cur_t&pageSize=5'],
+                 [sent[0].method, URI(sent[0].url).path, URI(sent[0].url).query]
+
+    client.authors.list_signals('u1', limit: 25)
+    assert_equal ['GET', '/v1/projects/project/authors/u1/signals', 'limit=25'],
+                 [sent[1].method, URI(sent[1].url).path, URI(sent[1].url).query]
+
+    client.assets.search(query: 'cat', cursor: 'cur_1', folder_id: 'fld_1', accept: 'image/*')
+    search_query = URI.decode_www_form(URI(sent[2].url).query).to_h
+    assert_equal({ 'query' => 'cat', 'cursor' => 'cur_1', 'folderId' => 'fld_1', 'accept' => 'image/*' }, search_query)
+
+    client.assets.create(url: 'https://example.com/a.jpg', alt_text: 'Cat', metadata: { 'tag' => 'pet' })
+    assert_equal({ 'url' => 'https://example.com/a.jpg', 'altText' => 'Cat', 'metadata' => { 'tag' => 'pet' } },
+                 JSON.parse(drain(sent[3])))
+
+    client.assets.batch(asset_ids: ['a1'], operation: 'set-visibility', visibility: 'public')
+    assert_equal({ 'assetIds' => ['a1'], 'operation' => 'set-visibility', 'visibility' => 'public' },
+                 JSON.parse(drain(sent[4])))
+
+    client.assets.batch(asset_ids: ['a1'], operation: 'update-metadata', metadata: { 'tag' => nil, 'note' => 'ok' })
+    assert_equal({ 'assetIds' => ['a1'], 'operation' => 'update-metadata', 'metadata' => { 'tag' => nil, 'note' => 'ok' } },
+                 JSON.parse(drain(sent[5])))
   end
 
   def test_a_text_asset_is_named_after_its_external_id_unless_named

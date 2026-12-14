@@ -64,18 +64,18 @@ extension FakeAPI {
   func jsLength(_ text: String) -> Int { text.utf16.count }
 
   /// A project's origins: up to `siteOriginsMax`, each trimmed and lowercased, a scheme and host with no path.
-  func checkSiteOrigins(_ origins: J?) throws -> [String] {
-    guard let origins, let list = origins.array else { try invalid("validation/invalid-type", "origins", origins) }
+  func checkSiteOrigins(_ origins: J?, _ basePath: String = "settings.origins") throws -> [String] {
+    guard let origins, let list = origins.array else { try invalid("validation/invalid-type", basePath, origins) }
     var checked: [String] = []
     for (index, origin) in list.enumerated() {
-      let path = "origins.\(index)"
+      let path = "\(basePath).\(index)"
       guard let text = origin.string else { try invalid("validation/invalid-type", path, origin) }
       let normalized = strip(text).lowercased()
       if peopleLength(normalized) > FakeAPI.siteOriginMaxLength { try invalid("validation/too-big", path, J(normalized)) }
       if !matches(normalized, FakeAPI.siteOriginPattern) { try invalid("validation/invalid-format", path, J(normalized)) }
       checked.append(normalized)
     }
-    if checked.count > FakeAPI.siteOriginsMax { try invalid("validation/too-big", "origins", origins) }
+    if checked.count > FakeAPI.siteOriginsMax { try invalid("validation/too-big", basePath, origins) }
     return checked
   }
 
@@ -98,12 +98,9 @@ extension FakeAPI {
     return try checkText(title, path, 0, FakeAPI.threadTitleMaxLength)
   }
 
-  /// Discussions settings to change, as DISCUSSION_SETTINGS_UPDATE_SCHEMA reads them: every key optional,
-  /// `signIn` a whole object of its own. Nil when left out.
-  func checkDiscussionSettings(_ json: J, _ path: String) throws -> J? {
-    guard json.has(path) else { return nil }
-
-    let settings = try checkObject(json[path], path)
+  /// Discussions settings to change, as DISCUSSION_SETTINGS_SCHEMA / merge patch reads them.
+  func checkDiscussionSettings(_ value: J?, _ path: String) throws -> J {
+    let settings = try checkObject(value, path)
     try rejectUnknownKeys(settings, path, FakeAPI.defaultDiscussionSettings.keys)
     for key in FakeAPI.discussionSettingBooleans where settings.has(key) && !settings[key].isBool {
       try invalid("validation/invalid-type", "\(path).\(key)", settings[key])
@@ -128,12 +125,9 @@ extension FakeAPI {
     }
   }
 
-  /// Theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every key optional, a palette
-  /// given whole with both colours `#rrggbb` or nil, trimmed. Nil when left out.
-  func checkSiteTheme(_ json: J, _ path: String) throws -> J? {
-    guard json.has(path) else { return nil }
-
-    let theme = try checkObject(json[path], path).shallowCopy()
+  /// Theme values to change, as SITE_THEME_SCHEMA / merge patch reads them.
+  func checkSiteTheme(_ value: J?, _ path: String, partialPalette: Bool = false) throws -> J {
+    let theme = try checkObject(value, path).shallowCopy()
     try rejectUnknownKeys(theme, path, FakeAPI.defaultSiteTheme.keys)
     if theme.has("colorScheme") { try checkEnum(theme["colorScheme"], "\(path).colorScheme", ["auto", "light", "dark"]) }
     for scheme in ["light", "dark"] where theme.has(scheme) {
@@ -141,6 +135,7 @@ extension FakeAPI {
       try rejectUnknownKeys(palette, "\(path).\(scheme)", FakeAPI.siteThemeColors)
       for key in FakeAPI.siteThemeColors {
         let colorPath = "\(path).\(scheme).\(key)"
+        if partialPalette && !palette.has(key) { continue }
         if palette.has(key) && palette[key].isNull { continue }
 
         guard let text = palette[key].string else { try invalid("validation/invalid-type", colorPath, MockValidation.at(palette, key)) }
@@ -165,6 +160,18 @@ extension FakeAPI {
     return base.merging(given).merging([("signIn", base["signIn"].merging(signIn))]).copy()
   }
 
+  /// Theme merged over `base`, filling palette defaults.
+  func resolveSiteTheme(_ theme: J?, _ base: J = FakeAPI.defaultSiteTheme) -> J {
+    let given = theme ?? J.object()
+    let resolved = base.merging(given).copy()
+    for scheme in ["light", "dark"] {
+      let defaultPalette = FakeAPI.defaultSiteTheme[scheme]
+      let current = given[scheme].isObject ? given[scheme] : (base[scheme].isObject ? base[scheme] : defaultPalette)
+      resolved[scheme] = defaultPalette.merging(current).copy()
+    }
+    return resolved
+  }
+
   /// A cursor list that takes only `cursor`, `pageSize` and `filters` in its query.
   func checkListQuery(_ query: J, _ filters: [String] = []) throws {
     if let unknown = query.keys.first(where: { !["cursor", "pageSize"].contains($0) && !filters.contains($0) }) {
@@ -172,102 +179,17 @@ extension FakeAPI {
     }
   }
 
-  func platformSettings() -> J {
-    if state.platformSettings.has(projectId) { return state.platformSettings[projectId] }
-    let time = now()
-    let site = J([
-      ("projectId", J(projectId)), ("origins", J.array()),
-      ("defaultFolderId", .null), ("humanCheck", J("invisible")),
-      ("nativeApps", J(false)),
-      ("discussions", resolveDiscussionSettings(nil)),
-      ("theme", FakeAPI.defaultSiteTheme.copy()),
-      // The mock makes no avatar uploader: its authors never have pictures.
-      ("avatarUploaderId", .null),
-      // Nor an attachment uploader: its authors attach nothing.
-      ("attachmentUploaderId", .null),
-      ("createdAt", J(time)), ("updatedAt", J(time)), ("revision", J(1)),
-    ])
-    state.platformSettings[projectId] = site
-    return site
-  }
-
-  func checkNativeApps(_ json: J) throws {
-    guard json.has("nativeApps") else { return }
-
-    let nativeApps = json["nativeApps"]
-    if !nativeApps.isBool { try invalid("validation/invalid-type", "nativeApps", nativeApps) }
-  }
-
-  /// `POST /projects/:projectId/picker-tokens`, as PickerApi.ts checks it: the lifetime (an hour at most,
-  /// 10 minutes by default), a folder of the project and MIME types. The token is the mock's own:
-  /// it names nothing, and nothing serves the picker's list from it.
-  func createPickerToken(_ json: J) throws -> HTTPResponse {
-    if !json.isObject { try invalid("validation/invalid-type", "", json) }
-    try rejectUnknownKeys(json, "", ["expiresInSeconds", "folderId", "accept"])
-    var ttl = FakeAPI.defaultPickerTokenExpiresIn
-    if json.has("expiresInSeconds") {
-      ttl = try checkInteger(json["expiresInSeconds"], "expiresInSeconds", 1, FakeAPI.maxPickerTokenExpiresIn)
-    }
-    let folderId = json["folderId"]
-    if json.has("folderId") {
-      guard let text = folderId.string else { try invalid("validation/invalid-type", "folderId", folderId) }
-      if !matches(text, "\\Afldr_[0-9A-Za-z]{20}\\z") { try invalid("validation/invalid-format", "folderId", folderId) }
-    }
-    if json.has("accept") {
-      let accept = json["accept"]
-      guard let text = accept.string else { try invalid("validation/invalid-type", "accept", accept) }
-      if jsLength(text) > FakeAPI.maxPickerAcceptLength { try invalid("validation/too-big", "accept", accept) }
-      if !pickerAccept(text) { try invalid("validation/invalid-format", "accept", accept) }
-    }
-    if let id = folderId.string { try checkFolder(id) }
-    let hex = (0..<16).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
-    return respond(201, J([("token", J("clpt_mock.\(hex)")), ("expiresAt", J(now() + ttl * 1000))]))
-  }
-
-  /// Whether `accept` lists 1 to 20 distinct MIME types or patterns (`image/*`, `video/mp4`),
-  /// comma-separated, as the picker takes them; file extensions aren't.
-  func pickerAccept(_ accept: String) -> Bool {
-    var types: [String] = []
-    for part in accept.split(separator: ",", omittingEmptySubsequences: false) {
-      let type = strip(String(part)).lowercased()
-      if !type.isEmpty && !types.contains(type) { types.append(type) }
-    }
-    return (1...FakeAPI.maxPickerAcceptTypes).contains(types.count)
-      && types.allSatisfy { matches($0, FakeAPI.pickerMimePattern) }
-  }
-
-  /// `PATCH /projects/:projectId/platform-settings`: a `revision` other than the project's is `project/platform-settings-changed`; `discussions`
-  /// and `theme` change only the values they hold, `signIn` included.
-  func updatePlatformSettings(_ json: J) throws -> J {
-    if !json.isObject { try invalid("validation/invalid-type", "", json) }
-    try rejectUnknownKeys(
-      json, "", ["origins", "defaultFolderId", "humanCheck", "nativeApps", "discussions", "theme", "revision"]
-    )
-    let origins: [String]? = try json.has("origins") ? checkSiteOrigins(json["origins"]) : nil
-    let discussions = try checkDiscussionSettings(json, "discussions")
-    let theme = try checkSiteTheme(json, "theme")
-    if json.has("humanCheck") { try checkEnum(json["humanCheck"], "humanCheck", FakeAPI.humanCheckModes) }
-    try checkNativeApps(json)
-    let revision = json["revision"]
-    if json.has("revision") && !wholeNumber(revision) { try invalid("validation/invalid-type", "revision", revision) }
-    let site = platformSettings()
-    if json.has("revision") && revision != site["revision"] { try fail(ErrorCodes.projectPlatformSettingsChanged) }
-    if json.has("defaultFolderId") { site["defaultFolderId"] = try siteFolderId(json["defaultFolderId"]) }
-    if let origins { site["origins"] = J(origins) }
-    if json.has("humanCheck") { site["humanCheck"] = json["humanCheck"] }
-    if json.has("nativeApps") { site["nativeApps"] = json["nativeApps"] }
-    if let theme { site["theme"] = site["theme"].merging(theme) }
-    return site.merge([
-      ("discussions", resolveDiscussionSettings(discussions, site["discussions"])), ("updatedAt", J(now())),
-      ("revision", J((site["revision"].int ?? 0) + 1)),
-    ])
+  func checkNativeApps(_ value: J?, _ path: String = "settings.nativeApps") throws {
+    guard let value else { return }
+    if !value.isBool { try invalid("validation/invalid-type", path, value) }
   }
 
   /// A project's default folder: null (the project's root) or one of the project's folders.
-  func siteFolderId(_ folderId: J) throws -> J {
-    if folderId.isNull { return .null }
-
-    guard let id = folderId.string else { try invalid("validation/invalid-type", "defaultFolderId", folderId) }
+  @discardableResult
+  func checkProjectFolderId(_ folderId: J?, _ path: String = "settings.defaultFolderId") throws -> J {
+    guard let folderId, !folderId.isNull else { return .null }
+    guard let id = folderId.string else { try invalid("validation/invalid-type", path, folderId) }
+    if !matches(id, #"\Afldr_[0-9A-Za-z]{20}\z"#) { try invalid("validation/invalid-format", path, folderId) }
     return try checkFolder(id)["id"]
   }
 

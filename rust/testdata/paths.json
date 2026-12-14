@@ -234,9 +234,37 @@
       "error": "sdk/invalid-argument"
     },
     {
+      "operation": "uploaders.retrieve",
+      "options": {
+        "uploaderId": ".."
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "operation": "uploaders.update",
+      "options": {
+        "uploaderId": ".."
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
       "operation": "uploaders.delete",
       "options": {
         "uploaderId": ".."
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "operation": "metadataFields.retrieve",
+      "options": {
+        "fieldId": "."
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "operation": "metadataFields.update",
+      "options": {
+        "fieldId": "."
       },
       "error": "sdk/invalid-argument"
     },

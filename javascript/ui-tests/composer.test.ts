@@ -163,7 +163,7 @@ describe("createComposer", () => {
       label: "Post",
       submitLabel: "Upload post",
       uploaderId: PRESET_ID,
-      token: "clut_test",
+      token: `clct_${btoa(JSON.stringify({ v: 1, p: "project-1", k: "clsk_mock", e: Date.now() + 3_600_000, u: { u: PRESET_ID } })).replaceAll("=", "")}.${"a".repeat(64)}`,
       multiple: true,
       createUploadClient: (options) =>
         new MockCalmLensAppClient({
@@ -196,7 +196,10 @@ describe("createComposer", () => {
     const startAttachments = mock(async () => ({
       bundleId: "bnd_test_1",
       uploaderId: PRESET_ID,
-      tokens: ["tok_1", "tok_2"],
+      tokens: [1, 2].map(
+        () =>
+          `clct_${btoa(JSON.stringify({ v: 1, p: "project-1", k: "clsk_mock", e: Date.now() + 3_600_000, u: { u: PRESET_ID } })).replaceAll("=", "")}.${"a".repeat(64)}`,
+      ),
     }));
     const submitted: ComposerSubmission[] = [];
 

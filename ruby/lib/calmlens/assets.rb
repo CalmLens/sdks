@@ -19,11 +19,12 @@ module CalmLens
     # The asset fields an upload carries in its body: the JSON body for text, the `options` part of
     # an upload form for files. They never go in the URL, which proxies and servers log, and the
     # API refuses them there.
-    UPLOAD_OPTION_KEYS = %w[name processingOptions visibility metadata tags authorId context externalId overwrite
+    UPLOAD_OPTION_KEYS = %w[name processingOptions visibility metadata tags altText authorId context externalId overwrite
                             parentId externalUrl folderId uploaderId].freeze
     # The options of one of {#create_bundle}'s sub-assets: content or a URL, with the fields a sub-asset may
     # have. A sub-asset takes its bundle's folder and visibility and has no external ID of its own.
-    BUNDLE_SUB_ASSET_OPTION_KEYS = %w[name content url sizeInBytes metadata tags authorId context processingOptions externalUrl].freeze
+    BUNDLE_SUB_ASSET_OPTION_KEYS = %w[name content url sizeInBytes metadata tags altText authorId context processingOptions
+                                      externalUrl].freeze
     # The longest `idempotency_key` of an upload sent in parts: each part's key adds `:part-<n>`.
     MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH = 240
     # The classification statuses of a settled asset: `completed` (with its decision in
@@ -46,10 +47,12 @@ module CalmLens
     # @option options [String] :query
     # @option options [String] :mode `hybrid`, `semantic` or `keyword`
     # @option options [Integer] :page_size how many results, 1 to 20 (default 10)
-
     # @option options [String] :uploader_id only assets uploaded through this uploader
-    # @return [AssetSearchResult] enumerable over its `items` (each with `asset`, `score` and `matched_fields`), with `query` and
-    #   `semantic_status`
+    # @option options [String] :folder_id only assets inside this folder
+    # @option options [String] :accept limit results to these MIME types or patterns (e.g. `image/*,video/mp4`)
+    # @option options [String] :cursor pagination cursor returned by the previous search page's `next_cursor`
+    # @return [AssetSearchResult] enumerable over its `items` (each with `asset`, `score` and `matched_fields`), with `query`,
+    #   `semantic_status`, `next_cursor` and `has_more`
     def search(**options)
       call(options, __method__) do |api, request|
         build(AssetSearchResult, request('GET', project('assets/search'), query: api, request_options: request))
@@ -67,6 +70,8 @@ module CalmLens
     #   otherwise they are left out. Previous versions are never listed: see {#list_versions}.
 
     # @option options [String] :uploader_id only assets uploaded through this uploader
+    # @option options [String] :folder_id only assets inside this folder
+    # @option options [String] :accept limit results to these MIME types or patterns (e.g. `image/*,video/mp4`)
     # @return [AssetPage] {Page#auto_paging_each} fetches the rest.
     def list(**options)
       call(options, __method__) do |api, request|
@@ -124,8 +129,7 @@ module CalmLens
     # @return [AssetTimelinePage] {Page#auto_paging_each} fetches the rest.
     def list_timeline(asset_id, **options)
       call(with_ids(options, asset_id: asset_id), __method__) do |api, request|
-        response = request('GET', project("assets/#{Internal.segment(api['assetId'])}/timeline"), query: without(api, 'assetId'),
-                                                                                                  request_options: request)
+        response = request('GET', "#{asset_path(api)}/timeline", query: without(api, 'assetId'), request_options: request)
         page(AssetTimelinePage, response, options) { list_timeline(asset_id, **_1) }
       end
     end
@@ -329,11 +333,12 @@ module CalmLens
     # @option options [String] :operation `delete` (into the trash, or for good when the project
     #   keeps no trash), `delete-permanently` (for good, from the trash or not), `restore`,
     #   `remove-content`, `add-tags` or `remove-tags` (with `tags`), `move` (with `folder_id`),
-    #   `update-metadata` (with `metadata`) or `auto-tag`
+    #   `set-visibility` (with `visibility`), `update-metadata` (with `metadata`) or `auto-tag`
     # @option options [Array<String>] :tags `add-tags` and `remove-tags` only: 1 to 50 tags
     # @option options [String, nil] :folder_id `move` only: the folder, or `nil` for the root
-    # @option options [Array<Hash>] :metadata `update-metadata` only: `{ id:, value: }` items to set;
-    #   a `nil` value removes the item
+    # @option options [String] :visibility `set-visibility` only: `'public'` or `'private'`
+    # @option options [Hash{String => Object}] :metadata `update-metadata` only: custom metadata
+    #   entries to set by field ID; a `nil` value removes that key
     # @return [AssetBatch] `batch_id`, `status` (`queued`) and `asset_count`
     def batch(**options)
       call(options, __method__) do |api, request|
@@ -341,7 +346,7 @@ module CalmLens
         # The API checks the batch's size, the IDs, the operation and its arguments.
         raise Internal.invalid('asset_ids must be an Array of Strings') unless ids.is_a?(Array) && ids.all?(String)
 
-        body = { 'assetIds' => ids }.merge(api.slice('operation', 'tags', 'folderId', 'metadata'))
+        body = { 'assetIds' => ids }.merge(api.slice('operation', 'tags', 'folderId', 'visibility', 'metadata'))
         build(AssetBatch, request('POST', project('assets/batch'), body: body, request_options: request))
       end
     end

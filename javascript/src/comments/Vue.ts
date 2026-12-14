@@ -11,7 +11,7 @@ import type {
 } from "../ui/comments/Api";
 import type { CommentsMessages } from "../ui/comments/Messages";
 import {
-  type AuthorTokenSource,
+  type ClientTokenSource,
   type CommentsWidget,
   type CommentsWidgetOptions,
   createCommentsWidget,
@@ -58,7 +58,8 @@ export const CalmLensComments = defineComponent({
     url: optional(String),
     title: optional(String),
     token: optional(String),
-    getToken: optional(Function as PropType<AuthorTokenSource>),
+    getToken: optional(Function as PropType<ClientTokenSource>),
+    tokenUrl: optional(String),
     sort: optional(String as PropType<DiscussionSort>),
     headingLevel: optional(Number as PropType<1 | 2 | 3 | 4 | 5 | 6>),
     baseUrl: optional(String),

@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 )
 
-// ---- Platform settings ----------------------------------------------------------------------------------
+// ---- Discussions & themes ------------------------------------------------------------------------
 
 // DiscussionPremoderation is which posts wait for a moderator before they appear.
 type DiscussionPremoderation string
@@ -45,8 +45,8 @@ const (
 // DiscussionSignIn is how authors sign in to participate in discussions.
 type DiscussionSignIn struct {
 	responseJSON
-	// SSO signs authors in with a token your server signs for its signed-in user
-	// (AuthorTokens.Sign).
+	// SSO signs authors in with a client token your server signs for its signed-in user
+	// (ClientTokens.Sign).
 	SSO bool `json:"sso"`
 	// Email signs authors in with a code sent to their email address.
 	Email bool `json:"email"`
@@ -55,8 +55,8 @@ type DiscussionSignIn struct {
 // DiscussionSignInUpdate changes how authors sign in to participate in discussions; fields left
 // unset stay as they are.
 type DiscussionSignInUpdate struct {
-	// SSO signs authors in with a token your server signs for its signed-in user
-	// (AuthorTokens.Sign).
+	// SSO signs authors in with a client token your server signs for its signed-in user
+	// (ClientTokens.Sign).
 	SSO *bool `json:"sso,omitempty"`
 	// Email signs authors in with a code sent to their email address.
 	Email *bool `json:"email,omitempty"`
@@ -222,81 +222,83 @@ const (
 	ProjectHumanCheckAlways ProjectHumanCheck = "always"
 )
 
-// ProjectPlatformSettings configures web and native clients.
-type ProjectPlatformSettings struct {
-	responseJSON
-	ProjectID string `json:"projectId"`
-	// Origins are the scheme, host and port its pages load from, such as
-	// "https://dailybugle.example".
-	Origins []string `json:"origins"`
-	// DefaultFolderID is the folder new uploads from the project's visitors go into, through its
-	// uploaders and discussions, unless an uploader names its own folder; nil puts them in the
-	// project's root.
-	DefaultFolderID *string            `json:"defaultFolderId"`
-	Discussions     DiscussionSettings `json:"discussions"`
-	// Theme is how the project's discussions and uploaders look.
-	Theme SiteTheme `json:"theme"`
-	// HumanCheck is how the project checks visitors are people before they post or start
-	// an upload through one of its uploaders.
-	HumanCheck ProjectHumanCheck `json:"humanCheck"`
-	// NativeApps is whether the project's native and React Native apps, which send no Origin, may
-	// upload and post.
-	NativeApps bool `json:"nativeApps"`
-	// AvatarUploaderID is the uploader authors' profile pictures go through; nil until the
-	// project has one.
-	AvatarUploaderID *string `json:"avatarUploaderId"`
-	// AttachmentUploaderID is the uploader post attachments go through, created when
-	// Discussions.Attachments is first turned on; nil until then.
-	AttachmentUploaderID *string `json:"attachmentUploaderId"`
-	CreatedAt            int64   `json:"createdAt"`
-	UpdatedAt            *int64  `json:"updatedAt"`
-	// Revision increases with every update; send it in UpdatePlatformSettingsOptions.Revision to refuse an
-	// update when the project changed since you read it.
-	Revision int `json:"revision"`
-	APIResource
+// DiscussionSignInPatch changes how authors sign in; Null returns a field to its default.
+type DiscussionSignInPatch struct {
+	SSO   Patch[bool]
+	Email Patch[bool]
 }
 
-// UpdatePlatformSettingsOptions changes a project. Fields left unset (nil) are unchanged, and Discussions and Theme
-// change only the values they set. Send the Revision you last read to refuse the update with
-// project/platform-settings-changed if the project changed since.
-type UpdatePlatformSettingsOptions struct {
-	Origins []string `json:"origins"`
-	// DefaultFolderID changes the folder new uploads from the project's visitors go into:
-	// Set(folderID), or Null to put them in the project's root.
-	DefaultFolderID Patch[string]             `json:"defaultFolderId"`
-	Discussions     *DiscussionSettingsUpdate `json:"discussions"`
-	Theme           *SiteThemeUpdate          `json:"theme"`
-	// HumanCheck changes how the project checks visitors are people; empty leaves it unchanged.
-	HumanCheck ProjectHumanCheck `json:"humanCheck"`
-	// NativeApps turns the project's native apps on or off; nil leaves it unchanged.
-	NativeApps *bool `json:"nativeApps"`
-	Revision   *int  `json:"revision"`
-	Params     `json:"-"`
-}
-
-// MarshalJSON encodes the request body: only the fields that are set. A non-nil
-// empty Origins removes every origin.
-func (o UpdatePlatformSettingsOptions) MarshalJSON() ([]byte, error) {
+// MarshalJSON encodes only the fields that are set.
+func (p DiscussionSignInPatch) MarshalJSON() ([]byte, error) {
 	body := map[string]any{}
-	if o.Origins != nil {
-		body["origins"] = o.Origins
-	}
-	o.DefaultFolderID.put(body, "defaultFolderId")
-	if o.Discussions != nil {
-		body["discussions"] = o.Discussions
-	}
-	if o.Theme != nil {
-		body["theme"] = o.Theme
-	}
-	if o.HumanCheck != "" {
-		body["humanCheck"] = o.HumanCheck
-	}
-	if o.NativeApps != nil {
-		body["nativeApps"] = *o.NativeApps
-	}
-	if o.Revision != nil {
-		body["revision"] = *o.Revision
-	}
+	p.SSO.put(body, "sso")
+	p.Email.put(body, "email")
+	return json.Marshal(body)
+}
+
+// DiscussionSettingsPatch changes some discussion settings; Null returns a setting to its default.
+type DiscussionSettingsPatch struct {
+	Enabled        Patch[bool]
+	SignIn         Patch[DiscussionSignInPatch]
+	Premoderation  Patch[DiscussionPremoderation]
+	NewAuthorPosts Patch[int]
+	Sort           Patch[DiscussionSort]
+	Reactions      Patch[bool]
+	ReplyEmails    Patch[bool]
+	AvatarUploads  Patch[bool]
+	Attachments    Patch[bool]
+	CloseAfterDays Patch[int]
+	Branding       Patch[bool]
+}
+
+// MarshalJSON encodes only the fields that are set.
+func (p DiscussionSettingsPatch) MarshalJSON() ([]byte, error) {
+	body := map[string]any{}
+	p.Enabled.put(body, "enabled")
+	p.SignIn.put(body, "signIn")
+	p.Premoderation.put(body, "premoderation")
+	p.NewAuthorPosts.put(body, "newAuthorPosts")
+	p.Sort.put(body, "sort")
+	p.Reactions.put(body, "reactions")
+	p.ReplyEmails.put(body, "replyEmails")
+	p.AvatarUploads.put(body, "avatarUploads")
+	p.Attachments.put(body, "attachments")
+	p.CloseAfterDays.put(body, "closeAfterDays")
+	p.Branding.put(body, "branding")
+	return json.Marshal(body)
+}
+
+// SiteThemePalettePatch changes a theme palette's colours; Null returns a colour to its default.
+type SiteThemePalettePatch struct {
+	Primary Patch[string]
+	Surface Patch[string]
+}
+
+// MarshalJSON encodes only the fields that are set.
+func (p SiteThemePalettePatch) MarshalJSON() ([]byte, error) {
+	body := map[string]any{}
+	p.Primary.put(body, "primary")
+	p.Surface.put(body, "surface")
+	return json.Marshal(body)
+}
+
+// SiteThemePatch changes some theme settings; Null returns a setting to its default.
+type SiteThemePatch struct {
+	ColorScheme Patch[SiteColorScheme]
+	Light       Patch[SiteThemePalettePatch]
+	Dark        Patch[SiteThemePalettePatch]
+	Radius      Patch[int]
+	FontFamily  Patch[string]
+}
+
+// MarshalJSON encodes only the fields that are set.
+func (p SiteThemePatch) MarshalJSON() ([]byte, error) {
+	body := map[string]any{}
+	p.ColorScheme.put(body, "colorScheme")
+	p.Light.put(body, "light")
+	p.Dark.put(body, "dark")
+	p.Radius.put(body, "radius")
+	p.FontFamily.put(body, "fontFamily")
 	return json.Marshal(body)
 }
 
@@ -385,25 +387,6 @@ type ImportDiscussionsOptions struct {
 	Classify *bool                  `json:"classify,omitempty"`
 	Update   *bool                  `json:"update,omitempty"`
 	Params   `json:"-"`
-}
-
-// CreatePickerTokenOptions configures a picker token. ExpiresInSeconds is its lifetime (10
-// minutes when nil); FolderID limits the picker to that folder and its subfolders; Accept limits
-// it to file types, as MIME types or patterns such as "image/*,video/mp4", comma-separated.
-type CreatePickerTokenOptions struct {
-	ExpiresInSeconds *int    `json:"expiresInSeconds,omitempty"`
-	FolderID         *string `json:"folderId,omitempty"`
-	Accept           *string `json:"accept,omitempty"`
-	Params           `json:"-"`
-}
-
-// PickerToken is a short-lived, read-only token the media picker sends to list one project's
-// assets, with when it expires in Unix milliseconds.
-type PickerToken struct {
-	responseJSON
-	Token     string `json:"token"`
-	ExpiresAt int64  `json:"expiresAt"`
-	APIResource
 }
 
 // DiscussionImportFailure is a post an import couldn't add, by its source ID, with the error
@@ -656,30 +639,8 @@ func (o UpdatePostOptions) MarshalJSON() ([]byte, error) {
 
 // ---- Services -------------------------------------------------------------------------------
 
-// ProjectsService manages platform settings, picker tokens and discussion imports.
+// ProjectsService manages discussion imports.
 type ProjectsService struct{ c *ServerClient }
-
-type GetPlatformSettingsOptions struct {
-	Params `json:"-"`
-}
-
-func (s *ProjectsService) GetPlatformSettings(ctx context.Context, options GetPlatformSettingsOptions) (*ProjectPlatformSettings, error) {
-	return s.settingsRequest(ctx, "projects.getPlatformSettings", "GET", options.Params, nil)
-}
-func (s *ProjectsService) UpdatePlatformSettings(ctx context.Context, options UpdatePlatformSettingsOptions) (*ProjectPlatformSettings, error) {
-	return s.settingsRequest(ctx, "projects.updatePlatformSettings", "PATCH", options.Params, options)
-}
-func (s *ProjectsService) settingsRequest(ctx context.Context, op, method string, params Params, body any) (*ProjectPlatformSettings, error) {
-	ctx, err := withCall(ctx, op, params)
-	if err != nil {
-		return nil, err
-	}
-	var result ProjectPlatformSettings
-	if err = s.c.request(ctx, method, s.c.project("platform-settings"), nil, body, &result); err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
 
 // ImportDiscussions imports up to 1,000 posts from another discussion system, parents before their
 // replies. Posts imported before are skipped, so a failed import can be sent again, or
@@ -696,29 +657,6 @@ func (s *ProjectsService) ImportDiscussions(ctx context.Context, options ImportD
 		Update   *bool                  `json:"update,omitempty"`
 	}{options.Posts, options.Classify, options.Update}
 	var result DiscussionImportResult
-	if err := s.c.request(ctx, "POST", path, nil, body, &result); err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
-
-// CreatePickerToken creates a short-lived, read-only token that lets the media picker on one of
-// the project's pages list the project's allowed assets and folders, without an API key in the browser.
-// The token acts for the API key that created it: the key needs assets:read (in the folder, when
-// you limit the token to one), and the picker stops listing once the key is revoked or loses it.
-// Create one per editor session on your server.
-func (s *ProjectsService) CreatePickerToken(ctx context.Context, options CreatePickerTokenOptions) (*PickerToken, error) {
-	ctx, paramsErr := withCall(ctx, "projects.createPickerToken", options.Params)
-	if paramsErr != nil {
-		return nil, paramsErr
-	}
-	path := s.c.project("picker-tokens")
-	body := struct {
-		ExpiresInSeconds *int    `json:"expiresInSeconds,omitempty"`
-		FolderID         *string `json:"folderId,omitempty"`
-		Accept           *string `json:"accept,omitempty"`
-	}{options.ExpiresInSeconds, options.FolderID, options.Accept}
-	var result PickerToken
 	if err := s.c.request(ctx, "POST", path, nil, body, &result); err != nil {
 		return nil, err
 	}

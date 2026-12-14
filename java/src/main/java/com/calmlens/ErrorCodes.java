@@ -219,14 +219,16 @@ public final class ErrorCodes {
   public static final String CUSTOM_DOMAIN_UNAVAILABLE = "custom-domain/unavailable";
   /** {@code project/origin-not-allowed} (HTTP 403). */
   public static final String PROJECT_ORIGIN_NOT_ALLOWED = "project/origin-not-allowed";
-  /** {@code picker/token-required} (HTTP 401). */
-  public static final String PICKER_TOKEN_REQUIRED = "picker/token-required";
-  /** {@code picker/token-invalid} (HTTP 401). */
-  public static final String PICKER_TOKEN_INVALID = "picker/token-invalid";
-  /** {@code picker/token-expired} (HTTP 401). */
-  public static final String PICKER_TOKEN_EXPIRED = "picker/token-expired";
-  /** {@code picker/rate-limited} (HTTP 429). */
-  public static final String PICKER_RATE_LIMITED = "picker/rate-limited";
+  /** {@code client-token/required} (HTTP 401). */
+  public static final String CLIENT_TOKEN_REQUIRED = "client-token/required";
+  /** {@code client-token/invalid} (HTTP 401). */
+  public static final String CLIENT_TOKEN_INVALID = "client-token/invalid";
+  /** {@code client-token/expired} (HTTP 401). */
+  public static final String CLIENT_TOKEN_EXPIRED = "client-token/expired";
+  /** {@code client-token/used} (HTTP 409). */
+  public static final String CLIENT_TOKEN_USED = "client-token/used";
+  /** {@code client-token/rate-limited} (HTTP 429). */
+  public static final String CLIENT_TOKEN_RATE_LIMITED = "client-token/rate-limited";
   /** {@code discussions/disabled} (HTTP 403). */
   public static final String DISCUSSIONS_DISABLED = "discussions/disabled";
   /** {@code thread/not-found} (HTTP 404). */
@@ -243,16 +245,14 @@ public final class ErrorCodes {
   public static final String POST_PARENT_NOT_FOUND = "post/parent-not-found";
   /** {@code post/removed-by-moderation} (HTTP 409). */
   public static final String POST_REMOVED_BY_MODERATION = "post/removed-by-moderation";
+  /** {@code post/not-visible} (HTTP 409). */
+  public static final String POST_NOT_VISIBLE = "post/not-visible";
   /** {@code post/rate-limited} (HTTP 429). */
   public static final String POST_RATE_LIMITED = "post/rate-limited";
   /** {@code author/session-required} (HTTP 401). */
   public static final String AUTHOR_SESSION_REQUIRED = "author/session-required";
   /** {@code author/session-invalid} (HTTP 401). */
   public static final String AUTHOR_SESSION_INVALID = "author/session-invalid";
-  /** {@code author/token-invalid} (HTTP 401). */
-  public static final String AUTHOR_TOKEN_INVALID = "author/token-invalid";
-  /** {@code author/token-expired} (HTTP 401). */
-  public static final String AUTHOR_TOKEN_EXPIRED = "author/token-expired";
   /** {@code author/erased} (HTTP 409). */
   public static final String AUTHOR_ERASED = "author/erased";
   /** {@code author/sign-in-disabled} (HTTP 403). */
@@ -305,8 +305,6 @@ public final class ErrorCodes {
   public static final String UPLOADER_NOT_FOUND = "uploader/not-found";
   /** {@code uploader/disabled} (HTTP 403). */
   public static final String UPLOADER_DISABLED = "uploader/disabled";
-  /** {@code uploader/token-required} (HTTP 401). */
-  public static final String UPLOADER_TOKEN_REQUIRED = "uploader/token-required";
   /** {@code remote-url/not-allowed} (HTTP 403). */
   public static final String REMOTE_URL_NOT_ALLOWED = "remote-url/not-allowed";
   /** {@code upload/rate-limit-reached} (HTTP 429). */
@@ -333,12 +331,8 @@ public final class ErrorCodes {
   public static final String SEARCH_ESTIMATE_CHANGED = "search/estimate-changed";
   /** {@code metadata-field/not-found} (HTTP 404). */
   public static final String METADATA_FIELD_NOT_FOUND = "metadata-field/not-found";
-  /** {@code upload-token/invalid} (HTTP 401). */
-  public static final String UPLOAD_TOKEN_INVALID = "upload-token/invalid";
-  /** {@code upload-token/expired} (HTTP 401). */
-  public static final String UPLOAD_TOKEN_EXPIRED = "upload-token/expired";
-  /** {@code upload-token/used} (HTTP 409). */
-  public static final String UPLOAD_TOKEN_USED = "upload-token/used";
+  /** {@code metadata-field/already-exists} (HTTP 409). */
+  public static final String METADATA_FIELD_ALREADY_EXISTS = "metadata-field/already-exists";
   /** {@code remote-url/invalid} (HTTP 400). */
   public static final String REMOTE_URL_INVALID = "remote-url/invalid";
   /** {@code remote-url/unavailable} (HTTP 422). */
@@ -495,10 +489,11 @@ public final class ErrorCodes {
       Map.entry(CUSTOM_DOMAIN_LIMIT_REACHED, 409),
       Map.entry(CUSTOM_DOMAIN_UNAVAILABLE, 503),
       Map.entry(PROJECT_ORIGIN_NOT_ALLOWED, 403),
-      Map.entry(PICKER_TOKEN_REQUIRED, 401),
-      Map.entry(PICKER_TOKEN_INVALID, 401),
-      Map.entry(PICKER_TOKEN_EXPIRED, 401),
-      Map.entry(PICKER_RATE_LIMITED, 429),
+      Map.entry(CLIENT_TOKEN_REQUIRED, 401),
+      Map.entry(CLIENT_TOKEN_INVALID, 401),
+      Map.entry(CLIENT_TOKEN_EXPIRED, 401),
+      Map.entry(CLIENT_TOKEN_USED, 409),
+      Map.entry(CLIENT_TOKEN_RATE_LIMITED, 429),
       Map.entry(DISCUSSIONS_DISABLED, 403),
       Map.entry(THREAD_NOT_FOUND, 404),
       Map.entry(THREAD_CLOSED, 409),
@@ -507,11 +502,10 @@ public final class ErrorCodes {
       Map.entry(POST_EDIT_REFUSED, 422),
       Map.entry(POST_PARENT_NOT_FOUND, 422),
       Map.entry(POST_REMOVED_BY_MODERATION, 409),
+      Map.entry(POST_NOT_VISIBLE, 409),
       Map.entry(POST_RATE_LIMITED, 429),
       Map.entry(AUTHOR_SESSION_REQUIRED, 401),
       Map.entry(AUTHOR_SESSION_INVALID, 401),
-      Map.entry(AUTHOR_TOKEN_INVALID, 401),
-      Map.entry(AUTHOR_TOKEN_EXPIRED, 401),
       Map.entry(AUTHOR_ERASED, 409),
       Map.entry(AUTHOR_SIGN_IN_DISABLED, 403),
       Map.entry(AUTHOR_EMAIL_CODE_INVALID, 400),
@@ -538,7 +532,6 @@ public final class ErrorCodes {
       Map.entry(POLICY_AUTOMATIC_UPDATES_UNAVAILABLE, 409),
       Map.entry(UPLOADER_NOT_FOUND, 404),
       Map.entry(UPLOADER_DISABLED, 403),
-      Map.entry(UPLOADER_TOKEN_REQUIRED, 401),
       Map.entry(REMOTE_URL_NOT_ALLOWED, 403),
       Map.entry(UPLOAD_RATE_LIMIT_REACHED, 429),
       Map.entry(UPLOADER_DAILY_LIMIT_REACHED, 429),
@@ -552,9 +545,7 @@ public final class ErrorCodes {
       Map.entry(PROJECT_SETTINGS_REVISION_CONFLICT, 409),
       Map.entry(SEARCH_ESTIMATE_CHANGED, 409),
       Map.entry(METADATA_FIELD_NOT_FOUND, 404),
-      Map.entry(UPLOAD_TOKEN_INVALID, 401),
-      Map.entry(UPLOAD_TOKEN_EXPIRED, 401),
-      Map.entry(UPLOAD_TOKEN_USED, 409),
+      Map.entry(METADATA_FIELD_ALREADY_EXISTS, 409),
       Map.entry(REMOTE_URL_INVALID, 400),
       Map.entry(REMOTE_URL_UNAVAILABLE, 422),
       Map.entry(APPEAL_NOT_FOUND, 404),

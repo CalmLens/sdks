@@ -1,13 +1,13 @@
 import type { AssetInfo } from "../contract/AssetInfo.js";
 import type { Folder } from "../contract/Folder.js";
 import { stringifyJsonCanonical } from "../contract/JsonUtils.js";
-import { signAuthorTokenWithApiKey } from "./CalmLensAuthorTokens";
 import {
   buildAssetUrl,
   getAssetInfo,
   signAssetUrlWithApiKey,
   signTransformedUrl,
 } from "./CalmLensCdn";
+import { signClientTokenWithApiKey } from "./CalmLensClientTokens";
 import {
   CalmLensConnection,
   expectAsset,
@@ -60,8 +60,9 @@ import type {
   CreateFolderOptions,
   CreateHashListOptions,
   CreateLensOptions,
-  CreatePickerTokenOptions,
+  CreateMetadataFieldOptions,
   CreatePolicyOptions,
+  CreateUploaderOptions,
   CustomDomain,
   CustomDomainIdOptions,
   CustomDomainPage,
@@ -100,6 +101,7 @@ import type {
   ListAssetsOptions,
   ListAssetTimelineOptions,
   ListAssetVersionsOptions,
+  ListAuthorSignalsOptions,
   ListAuthorsOptions,
   ListCustomDomainsOptions,
   ListDiscussionPostsOptions,
@@ -111,17 +113,17 @@ import type {
   ListLensesOptions,
   ListPoliciesOptions,
   ListUploadersOptions,
+  MetadataField,
+  MetadataFieldIdOptions,
   MetadataFieldsResource,
   MoveAssetOptions,
   MoveFolderOptions,
-  PatchProjectSettingsOptions,
-  PickerToken,
   Policy,
   PolicyIdOptions,
   PolicyPage,
-  ProjectPlatformSettings,
   ProjectSettingsResource,
   RemoveAssetContentOptions,
+  ReplaceProjectSettingsOptions,
   RequestAssetReviewOptions,
   RequestOptions,
   ResetPolicyOptions,
@@ -132,11 +134,9 @@ import type {
   RollbackAssetOptions,
   SetPolicyAutomaticUpdatesOptions,
   SignAssetUrlOptions,
-  SignAuthorTokenOptions,
+  SignClientTokenOptions,
   SignedAssetUrl,
-  SignedAuthorToken,
-  SignedUploadToken,
-  SignUploadTokenOptions,
+  SignedClientToken,
   SimilarAssets,
   SubmitAssetOptions,
   UpdateAssetOptions,
@@ -148,17 +148,18 @@ import type {
   UpdateFolderOptions,
   UpdateHashListOptions,
   UpdateLensOptions,
-  UpdatePlatformSettingsOptions,
+  UpdateMetadataFieldOptions,
   UpdatePolicyOptions,
   UpdateProjectSettingsOptions,
+  UpdateUploaderOptions,
   UpgradePolicyOptions,
   UploadAssetPartOptions,
+  Uploader,
   UploaderIdOptions,
   UploaderPage,
   VerifyWebhookSignatureOptions,
   WaitForAssetDecisionOptions,
 } from "./CalmLensTypes";
-import { signUploadTokenWithApiKey } from "./CalmLensUploadTokens";
 import {
   checkOptionKeys,
   DECISION_WAIT_MAX_SECONDS,
@@ -614,37 +615,25 @@ export default class CalmLensServerClient {
   }
 
   /**
-   * Signs upload tokens on your server, so a browser or app can upload through an uploader
-   * that requires one. Signing happens locally with your API key: it makes no request.
+   * Signs unified `clct_…` client tokens on your server for browser and native widgets (`read`,
+   * `upload`, `author`). Signing happens locally with your API key: it makes no network request.
    */
-  get uploadTokens() {
+  get clientTokens() {
     return {
       /**
-       * Signs a single-use token for one upload through `uploaderId`. Give `token` to the
-       * browser or app, which passes it to `CalmLensAppClient` as `token`.
+       * Signs a client token (`clct_…`) scoped to `read`, `upload`, and/or `author` for this
+       * project. Pass `token` to `<CalmLensMediaPicker>`, `<CalmLensUploader>`,
+       * `<CalmLensComments>`, or `CalmLensAppClient`.
        */
-      sign: async (options: SignUploadTokenOptions): Promise<SignedUploadToken> => {
-        return signUploadTokenWithApiKey(
+      sign: async (options: SignClientTokenOptions): Promise<SignedClientToken> =>
+        signClientTokenWithApiKey(
           this.#apiKey,
-          checked("uploadTokens.sign", options),
+          {
+            ...checked("clientTokens.sign", options),
+            projectId: this.#settings.projectId,
+          },
           this.#connection.hooks?.uploadTokenTime(),
-        );
-      },
-    };
-  }
-
-  /**
-   * Signs author tokens on your server, so CalmLens Comments signs your signed-in user in
-   * without a second account. Signing happens locally with your API key: it makes no request.
-   */
-  get authorTokens() {
-    return {
-      /** Signs a token for `user` in this project. Give `token` to the comments widget on your page. */
-      sign: async (options: SignAuthorTokenOptions): Promise<SignedAuthorToken> =>
-        signAuthorTokenWithApiKey(this.#apiKey, {
-          ...checked("authorTokens.sign", options),
-          projectId: this.#settings.projectId,
-        }),
+        ),
     };
   }
 
@@ -795,12 +784,15 @@ export default class CalmLensServerClient {
         options: ListAssetTimelineOptions,
         requestOptions?: RequestOptions,
       ): ListPromise<AssetTimelinePage> =>
-        this.#paginate("assets.listTimeline", options, requestOptions, ({ assetId, ...query }) => {
-          const assetPath = `${this.#projectPath}/assets/${requireId(assetId, "Asset ID")}`;
-          return this.#send("assets.listTimeline", requestOptions, "GET", `${assetPath}/timeline`, {
-            query,
-          });
-        }),
+        this.#paginate("assets.listTimeline", options, requestOptions, ({ assetId, ...query }) =>
+          this.#send(
+            "assets.listTimeline",
+            requestOptions,
+            "GET",
+            `/assets/${requireId(assetId, "Asset ID")}/timeline`,
+            { query },
+          ),
+        ),
 
       /**
        * Uploads an asset and returns without waiting for its decision (`wait=false`), with
@@ -1284,40 +1276,9 @@ export default class CalmLensServerClient {
     };
   }
 
-  /** Platform settings, editor access and comments imports for this project. */
+  /** Comments imports for this project. */
   get projects() {
-    const settingsPath = () => `${this.#projectPath}/platform-settings`;
     return {
-      getPlatformSettings: async (
-        requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<ProjectPlatformSettings>> =>
-        this.#send("projects.getPlatformSettings", requestOptions, "GET", settingsPath()),
-      updatePlatformSettings: async (
-        options: UpdatePlatformSettingsOptions,
-        requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<ProjectPlatformSettings>> =>
-        this.#send("projects.updatePlatformSettings", requestOptions, "PATCH", settingsPath(), {
-          body: checked("projects.updatePlatformSettings", options),
-        }),
-      /**
-       * Creates a short-lived, read-only token that lets the media picker on one of the project's
-       * pages list the project's allowed assets and folders, so no API key reaches the browser. It
-       * acts for this client's API key, which needs `assets:read`. Create one per editor session.
-       */
-      createPickerToken: async (
-        options: CreatePickerTokenOptions = {},
-        requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<PickerToken>> => {
-        const body = checked("projects.createPickerToken", options);
-        return this.#send(
-          "projects.createPickerToken",
-          requestOptions,
-          "POST",
-          `${this.#projectPath}/picker-tokens`,
-          { body },
-        );
-      },
-
       /**
        * Imports up to 1,000 discussion posts from another system, parents before their replies.
        * Posts imported before are skipped, so a failed import can be sent again.
@@ -1521,15 +1482,16 @@ export default class CalmLensServerClient {
        * faster than a person could, or the same content again and again, with what each did.
        */
       listSignals: async (
-        options: AuthorIdOptions,
+        options: ListAuthorSignalsOptions,
         requestOptions?: RequestOptions,
       ): Promise<CalmLensResponse<AuthorSignalList>> => {
-        const { authorId } = checked("authors.listSignals", options);
+        const { authorId, ...query } = checked("authors.listSignals", options);
         return this.#send(
           "authors.listSignals",
           requestOptions,
           "GET",
           `${authorPath(authorId)}/signals`,
+          { query },
         );
       },
       /**
@@ -1879,6 +1841,44 @@ export default class CalmLensServerClient {
           }),
         ),
 
+      /** Retrieves an uploader by ID. */
+      retrieve: async (
+        options: UploaderIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Uploader>> => {
+        const { uploaderId } = checked("uploaders.retrieve", options);
+        return this.#send(
+          "uploaders.retrieve",
+          requestOptions,
+          "GET",
+          `/uploaders/${requireId(uploaderId, "Uploader ID")}`,
+        );
+      },
+
+      /** Creates a new uploader in the project. The `key` must be unique within the project. */
+      create: async (
+        options: CreateUploaderOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Uploader>> =>
+        this.#send("uploaders.create", requestOptions, "POST", `${this.#projectPath}/uploaders`, {
+          body: checked("uploaders.create", options),
+        }),
+
+      /** Updates an existing uploader. Send `revision` to guard against concurrent edits. */
+      update: async (
+        options: UpdateUploaderOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Uploader>> => {
+        const { uploaderId, ...body } = checked("uploaders.update", options);
+        return this.#send(
+          "uploaders.update",
+          requestOptions,
+          "PATCH",
+          `/uploaders/${requireId(uploaderId, "Uploader ID")}`,
+          { body },
+        );
+      },
+
       /**
        * Creates each uploader, or replaces it with the definition sent, by key. Every uploader is
        * checked before any is saved. Returns the stored uploaders in the order sent.
@@ -1908,28 +1908,34 @@ export default class CalmLensServerClient {
   }
 
   /**
-   * The project's settings, with defaults filled in. `patch` changes only the settings you send;
-   * `update` replaces them, and settings left out return to their defaults. Send the `revision` you
-   * read to refuse a change made since.
+   * The project's settings, including origins, discussions, human check and widget theme, with
+   * defaults filled in. `update` patches only the settings you send; `replace` replaces them,
+   * and settings left out return to their defaults. Send the `revision` you read to refuse a
+   * change made since.
    */
   get projectSettings() {
     return {
-      get: async (
-        requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<ProjectSettingsResource>> =>
-        this.#send("projectSettings.get", requestOptions, "GET", `${this.#projectPath}/settings`),
-
-      update: async (
-        options: UpdateProjectSettingsOptions,
+      retrieve: async (
         requestOptions?: RequestOptions,
       ): Promise<CalmLensResponse<ProjectSettingsResource>> =>
         this.#send(
-          "projectSettings.update",
+          "projectSettings.retrieve",
+          requestOptions,
+          "GET",
+          `${this.#projectPath}/settings`,
+        ),
+
+      replace: async (
+        options: ReplaceProjectSettingsOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<ProjectSettingsResource>> =>
+        this.#send(
+          "projectSettings.replace",
           requestOptions,
           "PUT",
           `${this.#projectPath}/settings`,
           {
-            body: checked("projectSettings.update", options),
+            body: checked("projectSettings.replace", options),
           },
         ),
 
@@ -1938,17 +1944,17 @@ export default class CalmLensServerClient {
        * merge member by member, arrays are replaced whole and `null` returns a setting to its
        * default.
        */
-      patch: async (
-        options: PatchProjectSettingsOptions,
+      update: async (
+        options: UpdateProjectSettingsOptions,
         requestOptions?: RequestOptions,
       ): Promise<CalmLensResponse<ProjectSettingsResource>> =>
         this.#send(
-          "projectSettings.patch",
+          "projectSettings.update",
           requestOptions,
           "PATCH",
           `${this.#projectPath}/settings`,
           {
-            body: checked("projectSettings.patch", options),
+            body: checked("projectSettings.update", options),
           },
         ),
     };
@@ -1969,6 +1975,49 @@ export default class CalmLensServerClient {
           "GET",
           `${this.#projectPath}/metadata-fields`,
         ),
+
+      retrieve: async (
+        options: MetadataFieldIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<MetadataField>> => {
+        const { fieldId } = checked("metadataFields.retrieve", options);
+        return this.#send(
+          "metadataFields.retrieve",
+          requestOptions,
+          "GET",
+          `${this.#projectPath}/metadata-fields/${requireId(fieldId, "Metadata field ID")}`,
+        );
+      },
+
+      create: async (
+        options: CreateMetadataFieldOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<MetadataField>> =>
+        this.#send(
+          "metadataFields.create",
+          requestOptions,
+          "POST",
+          `${this.#projectPath}/metadata-fields`,
+          {
+            body: checked("metadataFields.create", options),
+          },
+        ),
+
+      update: async (
+        options: UpdateMetadataFieldOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<MetadataField>> => {
+        const { fieldId, ...body } = checked("metadataFields.update", options);
+        return this.#send(
+          "metadataFields.update",
+          requestOptions,
+          "PATCH",
+          `${this.#projectPath}/metadata-fields/${requireId(fieldId, "Metadata field ID")}`,
+          {
+            body,
+          },
+        );
+      },
 
       ensure: async (
         options: EnsureMetadataFieldsOptions,

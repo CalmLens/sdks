@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -74,6 +75,139 @@ func (m *MockServerClient) listUploaders(q url.Values) (any, error) {
 	return keysetPage(items, ordering, q.Get("cursor"), "uploaders:"+m.options.ProjectID, size)
 }
 
+func (m *MockServerClient) parseUploaderDefinition(definition map[string]any, path string, allowRevision bool) (calmlens.JSON, error) {
+	fieldPath := func(name string) string {
+		if path == "" {
+			return name
+		}
+		return path + "." + name
+	}
+	if !allowRevision {
+		if _, sent := definition["revision"]; sent {
+			return nil, unknownField(path, "revision")
+		}
+	}
+	key, isKey := definition["key"].(string)
+	switch {
+	case !isKey:
+		return nil, validation("validation/invalid-type", fieldPath("key"), field(definition, "key"))
+	case key == "":
+		return nil, validation("validation/too-small", fieldPath("key"), key)
+	}
+	name, err := saneName(fieldPath("name"), field(definition, "name"))
+	if err != nil {
+		return nil, err
+	}
+	values := calmlens.JSON{
+		"key":                 key,
+		"name":                name,
+		"access":              orDefault(definition["access"], string(calmlens.UploaderAccessToken)),
+		"enabled":             orDefault(definition["enabled"], true),
+		"allowedContentTypes": uniqueList(definition["allowedContentTypes"]),
+		"maxSizeInBytes":      definition["maxSizeInBytes"],
+		"folderId":            definition["folderId"],
+		"policyId":            definition["policyId"],
+		"visibility":          orDefault(definition["visibility"], string(calmlens.VisibilityPrivate)),
+		"processingOptions":   definition["processingOptions"],
+		"revealDecision":      orDefault(definition["revealDecision"], false),
+		"allowOverwrite":      orDefault(definition["allowOverwrite"], false),
+		"dailyUploadLimit":    definition["dailyUploadLimit"],
+	}
+	if text(values["access"]) == string(calmlens.UploaderAccessAnyone) && number(values["dailyUploadLimit"]) == 0 {
+		return nil, fail(calmlens.CodeUploaderDailyLimitRequired)
+	}
+	return values, nil
+}
+
+// createUploader creates a new uploader in the project, refusing duplicate keys with uploader/key-taken.
+func (m *MockServerClient) createUploader(body calmlens.JSON, now int64) (any, error) {
+	values, err := m.parseUploaderDefinition(body, "", false)
+	if err != nil {
+		return nil, err
+	}
+	key := text(values["key"])
+	if m.config.uploaders[key] != nil {
+		failure := fail(calmlens.CodeUploaderKeyTaken).(*apiError)
+		failure.details = calmlens.JSON{"key": key}
+		return nil, failure
+	}
+	uploader := calmlens.JSON{"id": m.options.CreateID("upl"), "projectId": m.options.ProjectID, "createdByUserId": nil, "revision": 1, "createdAt": now, "updatedAt": now}
+	for k, v := range values {
+		uploader[k] = v
+	}
+	m.config.uploaders[key] = uploader
+	return uploader, nil
+}
+
+// updateUploader updates an existing uploader by ID, checking its revision when sent.
+func (m *MockServerClient) updateUploader(id string, body calmlens.JSON, now int64) (any, error) {
+	var existing calmlens.JSON
+	for _, candidate := range m.config.uploaders {
+		if candidate["id"] == id {
+			existing = candidate
+			break
+		}
+	}
+	if existing == nil {
+		return nil, fail(calmlens.CodeUploaderNotFound)
+	}
+	if err := rejectUnknownKeys(body, "", []string{
+		"revision", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes",
+		"folderId", "policyId", "visibility", "processingOptions", "revealDecision",
+		"allowOverwrite", "dailyUploadLimit",
+	}); err != nil {
+		return nil, err
+	}
+	if revision, sent := body["revision"]; sent && number(revision) != number(existing["revision"]) {
+		failure := fail(calmlens.CodeUploaderRevisionConflict).(*apiError)
+		failure.details = calmlens.JSON{"key": existing["key"], "revision": existing["revision"]}
+		return nil, failure
+	}
+	merged := calmlens.JSON{
+		"key":                 existing["key"],
+		"name":                existing["name"],
+		"access":              existing["access"],
+		"enabled":             existing["enabled"],
+		"allowedContentTypes": existing["allowedContentTypes"],
+		"maxSizeInBytes":      existing["maxSizeInBytes"],
+		"folderId":            existing["folderId"],
+		"policyId":            existing["policyId"],
+		"visibility":          existing["visibility"],
+		"processingOptions":   existing["processingOptions"],
+		"revealDecision":      existing["revealDecision"],
+		"allowOverwrite":      existing["allowOverwrite"],
+		"dailyUploadLimit":    existing["dailyUploadLimit"],
+	}
+	for _, fieldKey := range []string{
+		"name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes",
+		"folderId", "policyId", "visibility", "processingOptions", "revealDecision",
+		"allowOverwrite", "dailyUploadLimit",
+	} {
+		if value, ok := body[fieldKey]; ok {
+			merged[fieldKey] = value
+		}
+	}
+	values, err := m.parseUploaderDefinition(merged, "", false)
+	if err != nil {
+		return nil, err
+	}
+	unchanged := true
+	for k, v := range values {
+		unchanged = unchanged && sameJSON(v, existing[k])
+	}
+	if unchanged {
+		return existing, nil
+	}
+	uploader := maps.Clone(existing)
+	for k, v := range values {
+		uploader[k] = v
+	}
+	uploader["revision"] = number(existing["revision"]) + 1
+	uploader["updatedAt"] = now
+	m.config.uploaders[text(uploader["key"])] = uploader
+	return uploader, nil
+}
+
 // ensureUploaders creates or replaces uploaders by key. Like the API, every uploader's revision and
 // settings are checked before any is saved, and an unchanged uploader keeps its revision.
 func (m *MockServerClient) ensureUploaders(body calmlens.JSON, now int64) (any, error) {
@@ -93,17 +227,11 @@ func (m *MockServerClient) ensureUploaders(body calmlens.JSON, now int64) (any, 
 		if !isObject {
 			return nil, validation("validation/invalid-type", fmt.Sprintf("uploaders.%d", index), value)
 		}
-		key, isKey := definition["key"].(string)
-		switch {
-		case !isKey:
-			return nil, validation("validation/invalid-type", fmt.Sprintf("uploaders.%d.key", index), field(definition, "key"))
-		case key == "":
-			return nil, validation("validation/too-small", fmt.Sprintf("uploaders.%d.key", index), key)
-		}
-		name, err := saneName(fmt.Sprintf("uploaders.%d.name", index), field(definition, "name"))
+		values, err := m.parseUploaderDefinition(definition, fmt.Sprintf("uploaders.%d", index), true)
 		if err != nil {
 			return nil, err
 		}
+		key := text(values["key"])
 		existing := m.config.uploaders[key]
 		current := 0.0
 		if existing != nil {
@@ -113,23 +241,6 @@ func (m *MockServerClient) ensureUploaders(body calmlens.JSON, now int64) (any, 
 			failure := fail(calmlens.CodeUploaderRevisionConflict).(*apiError)
 			failure.details = calmlens.JSON{"key": key, "revision": current}
 			return nil, failure
-		}
-		values := calmlens.JSON{
-			"key": key, "name": name,
-			"access":              orDefault(definition["access"], string(calmlens.UploaderAccessToken)),
-			"enabled":             orDefault(definition["enabled"], true),
-			"allowedContentTypes": uniqueList(definition["allowedContentTypes"]),
-			"maxSizeInBytes":      definition["maxSizeInBytes"],
-			"folderId":            definition["folderId"],
-			"policyId":            definition["policyId"],
-			"visibility":          orDefault(definition["visibility"], string(calmlens.VisibilityPrivate)),
-			"processingOptions":   definition["processingOptions"],
-			"revealDecision":      orDefault(definition["revealDecision"], false),
-			"allowOverwrite":      orDefault(definition["allowOverwrite"], false),
-			"dailyUploadLimit":    definition["dailyUploadLimit"],
-		}
-		if text(values["access"]) == string(calmlens.UploaderAccessAnyone) && number(values["dailyUploadLimit"]) == 0 {
-			return nil, fail(calmlens.CodeUploaderDailyLimitRequired)
 		}
 		plans = append(plans, plan{existing, values})
 	}
@@ -216,7 +327,7 @@ func (m *MockServerClient) applyUploader(options calmlens.JSON, hasContent bool,
 	if uploader["folderId"] != nil {
 		applied["folderId"] = uploader["folderId"]
 	} else if text(options["folderId"]) == "" {
-		applied["folderId"] = m.DatabaseStorage.PlatformSettings[m.options.ProjectID]["defaultFolderId"]
+		applied["folderId"] = asJSON(m.projectSettings()["settings"])["defaultFolderId"]
 	}
 	if applied["processingOptions"] == nil && uploader["processingOptions"] != nil {
 		applied["processingOptions"] = uploader["processingOptions"]
@@ -250,18 +361,32 @@ func acceptedByUploader(name, mime string, allowed []any) bool {
 	})
 }
 
-// uploaderRoute answers /uploaders/:id, of which the mock serves only delete.
-func (m *MockServerClient) uploaderRoute(method, id, suffix string) (any, error) {
-	if method != "DELETE" || suffix != "" {
+// uploaderRoute answers GET, PATCH and DELETE on /uploaders/:id.
+func (m *MockServerClient) uploaderRoute(method, id, suffix string, body calmlens.JSON, now int64) (any, error) {
+	if suffix != "" {
 		return nil, errUnknownRoute
 	}
-	for key, uploader := range m.config.uploaders {
-		if uploader["id"] == id {
-			delete(m.config.uploaders, key)
-			return calmlens.JSON{}, nil
+	switch method {
+	case "GET":
+		for _, uploader := range m.config.uploaders {
+			if uploader["id"] == id {
+				return uploader, nil
+			}
 		}
+		return nil, fail(calmlens.CodeUploaderNotFound)
+	case "PATCH":
+		return m.updateUploader(id, body, now)
+	case "DELETE":
+		for key, uploader := range m.config.uploaders {
+			if uploader["id"] == id {
+				delete(m.config.uploaders, key)
+				return calmlens.JSON{}, nil
+			}
+		}
+		return nil, fail(calmlens.CodeUploaderNotFound)
+	default:
+		return nil, errUnknownRoute
 	}
-	return nil, fail(calmlens.CodeUploaderNotFound)
 }
 
 // projectSettings is the settings resource, with defaults filled in.
@@ -270,6 +395,7 @@ func (m *MockServerClient) projectSettings() calmlens.JSON {
 		"retainContent": true, "blockUnmoderatedAssets": true, "storeSensitiveMetadata": false,
 		"streamingEnabled": false, "autoTaggingEnabled": false, "aiMediaSearchEnabled": false, "remoteUrlRule": nil,
 		"trashRetentionDays": 30,
+		"origins":            []any{}, "defaultFolderId": nil, "humanCheck": "invisible", "nativeApps": false,
 	}
 	for key, value := range m.config.settings {
 		settings[key] = value
@@ -289,7 +415,15 @@ func (m *MockServerClient) projectSettings() calmlens.JSON {
 		}
 		settings[key] = defaults
 	}
-	return calmlens.JSON{"projectId": m.options.ProjectID, "revision": m.config.revision, "settings": settings}
+	settings["discussions"] = resolveDiscussionSettings(asJSON(m.config.settings["discussions"]), defaultDiscussionSettings())
+	settings["theme"] = resolveSiteTheme(asJSON(m.config.settings["theme"]), defaultSiteTheme())
+	return calmlens.JSON{
+		"projectId":            m.options.ProjectID,
+		"revision":             m.config.revision,
+		"avatarUploaderId":     nil,
+		"attachmentUploaderId": nil,
+		"settings":             settings,
+	}
 }
 
 // defaultAuthorSettings are the author rule and bot and spam signal settings a project starts with.
@@ -311,15 +445,114 @@ func (m *MockServerClient) checkSettingsRevision(revision any) error {
 	return nil
 }
 
+func (m *MockServerClient) checkDefaultFolder(value any, path string) error {
+	if value == nil {
+		return nil
+	}
+	id, isText := value.(string)
+	if !isText {
+		return validation("validation/invalid-type", path, value)
+	}
+	if _, err := m.folder(id); err != nil {
+		return err
+	}
+	return nil
+}
+
+// normalizePatchedProjectSettings restores null on nested nullable fields after RFC 7396 mergePatch.
+func normalizePatchedProjectSettings(settings calmlens.JSON) calmlens.JSON {
+	copySettings := maps.Clone(settings)
+	if disc, ok := copySettings["discussions"].(map[string]any); ok {
+		nextDisc := maps.Clone(disc)
+		if _, exists := nextDisc["closeAfterDays"]; !exists {
+			nextDisc["closeAfterDays"] = nil
+		}
+		copySettings["discussions"] = nextDisc
+	}
+	if theme, ok := copySettings["theme"].(map[string]any); ok {
+		nextTheme := maps.Clone(theme)
+		if _, exists := nextTheme["radius"]; !exists {
+			nextTheme["radius"] = nil
+		}
+		if _, exists := nextTheme["fontFamily"]; !exists {
+			nextTheme["fontFamily"] = nil
+		}
+		for _, scheme := range []string{"light", "dark"} {
+			if pal, ok := nextTheme[scheme].(map[string]any); ok {
+				nextPal := calmlens.JSON{"primary": nil, "surface": nil}
+				for k, v := range pal {
+					nextPal[k] = v
+				}
+				nextTheme[scheme] = nextPal
+			}
+		}
+		copySettings["theme"] = nextTheme
+	}
+	return copySettings
+}
+
+func (m *MockServerClient) validateSettingsFields(settings calmlens.JSON, mergePatchMode bool) (calmlens.JSON, error) {
+	checked := maps.Clone(settings)
+	if origins, ok := settings["origins"]; ok && !(mergePatchMode && origins == nil) {
+		normalized, err := checkSiteOrigins(origins, "settings.origins")
+		if err != nil {
+			return nil, err
+		}
+		checked["origins"] = normalized
+	}
+	if folderID, ok := settings["defaultFolderId"]; ok {
+		if err := m.checkDefaultFolder(folderID, "settings.defaultFolderId"); err != nil {
+			return nil, err
+		}
+	}
+	if humanCheck, ok := settings["humanCheck"]; ok && !(mergePatchMode && humanCheck == nil) {
+		if err := checkEnum(humanCheck, "settings.humanCheck", siteHumanChecks); err != nil {
+			return nil, err
+		}
+	}
+	if nativeApps, ok := settings["nativeApps"]; ok && !(mergePatchMode && nativeApps == nil) {
+		if _, isBool := nativeApps.(bool); !isBool {
+			return nil, validation("validation/invalid-type", "settings.nativeApps", nativeApps)
+		}
+	}
+	if discussions, ok := settings["discussions"]; ok && !(mergePatchMode && discussions == nil) {
+		checkedDisc, err := checkDiscussionSettings(discussions, "settings.discussions", mergePatchMode)
+		if err != nil {
+			return nil, err
+		}
+		if mergePatchMode {
+			checked["discussions"] = checkedDisc
+		} else {
+			checked["discussions"] = resolveDiscussionSettings(checkedDisc, defaultDiscussionSettings())
+		}
+	}
+	if theme, ok := settings["theme"]; ok && !(mergePatchMode && theme == nil) {
+		checkedTheme, err := checkSiteTheme(theme, "settings.theme", mergePatchMode)
+		if err != nil {
+			return nil, err
+		}
+		if mergePatchMode {
+			checked["theme"] = checkedTheme
+		} else {
+			checked["theme"] = resolveSiteTheme(checkedTheme, defaultSiteTheme())
+		}
+	}
+	return checked, nil
+}
+
 // updateProjectSettings replaces the settings: those left out return to their defaults. Only a real
 // change moves the revision.
 func (m *MockServerClient) updateProjectSettings(body calmlens.JSON) (any, error) {
 	if err := m.checkSettingsRevision(body["revision"]); err != nil {
 		return nil, err
 	}
-	settings, ok := body["settings"].(map[string]any)
+	rawSettings, ok := body["settings"].(map[string]any)
 	if !ok {
 		return nil, validation("validation/invalid-type", "settings", field(body, "settings"))
+	}
+	settings, err := m.validateSettingsFields(rawSettings, false)
+	if err != nil {
+		return nil, err
 	}
 	before, previous := m.projectSettings()["settings"], m.config.settings
 	m.config.settings = settings
@@ -334,12 +567,21 @@ func (m *MockServerClient) updateProjectSettings(body calmlens.JSON) (any, error
 // patchProjectSettings applies a JSON Merge Patch to the settings: null returns a setting to its
 // default. Only a real change moves the revision.
 func (m *MockServerClient) patchProjectSettings(body calmlens.JSON) (any, error) {
-	patch, ok := body["settings"].(map[string]any)
+	if err := m.checkSettingsRevision(body["revision"]); err != nil {
+		return nil, err
+	}
+	rawPatch, ok := body["settings"].(map[string]any)
 	if !ok {
 		return nil, validation("validation/invalid-type", "settings", field(body, "settings"))
 	}
-	merged, _ := mergePatch(m.config.settings, patch).(map[string]any)
-	return m.updateProjectSettings(calmlens.JSON{"revision": body["revision"], "settings": merged})
+	checkedPatch, err := m.validateSettingsFields(rawPatch, true)
+	if err != nil {
+		return nil, err
+	}
+	current := asJSON(m.projectSettings()["settings"])
+	merged, _ := mergePatch(current, checkedPatch).(map[string]any)
+	normalized := normalizePatchedProjectSettings(merged)
+	return m.updateProjectSettings(calmlens.JSON{"revision": body["revision"], "settings": normalized})
 }
 
 // mergePatch applies patch to target as JSON Merge Patch (RFC 7396) does: objects merge member
@@ -365,9 +607,146 @@ func mergePatch(target, patch any) any {
 	return result
 }
 
+var (
+	metadataFieldIDPattern    = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9._-]*$`)
+	metadataFieldColorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+	metadataFieldTypes        = []string{"string", "number", "boolean", "date", "url"}
+	metadataFieldIcons        = []string{"tag", "hash", "user", "folder", "layers", "photo", "link"}
+)
+
+func normalizeMetadataField(raw map[string]any, path string) (calmlens.JSON, error) {
+	fieldPath := func(name string) string {
+		if path == "" {
+			return name
+		}
+		return path + "." + name
+	}
+	id, err := checkString(field(raw, "id"), fieldPath("id"), 1, 128)
+	if err != nil {
+		return nil, err
+	}
+	if !metadataFieldIDPattern.MatchString(id) {
+		return nil, validation("validation/invalid-format", fieldPath("id"), id)
+	}
+	title, err := checkString(field(raw, "title"), fieldPath("title"), 1, 100)
+	if err != nil {
+		return nil, err
+	}
+	var description any
+	if desc, ok := raw["description"]; ok && desc != nil {
+		trimmed, err := checkString(desc, fieldPath("description"), 0, 500)
+		if err != nil {
+			return nil, err
+		}
+		if trimmed != "" {
+			description = trimmed
+		}
+	}
+	fieldType := field(raw, "type")
+	if err := checkEnum(fieldType, fieldPath("type"), metadataFieldTypes); err != nil {
+		return nil, err
+	}
+	icon := orDefault(raw["icon"], "tag")
+	if err := checkEnum(icon, fieldPath("icon"), metadataFieldIcons); err != nil {
+		return nil, err
+	}
+	colorValue := orDefault(raw["color"], "#64748b")
+	color, isStr := colorValue.(string)
+	if !isStr {
+		return nil, validation("validation/invalid-type", fieldPath("color"), colorValue)
+	}
+	if !metadataFieldColorPattern.MatchString(color) {
+		return nil, validation("validation/invalid-format", fieldPath("color"), color)
+	}
+	normalized := calmlens.JSON{
+		"id":    id,
+		"title": title,
+		"type":  fieldType,
+		"icon":  icon,
+		"color": color,
+	}
+	if description != nil {
+		normalized["description"] = description
+	}
+	return normalized, nil
+}
+
 // metadataFields is the metadata fields resource.
 func (m *MockServerClient) metadataFields() calmlens.JSON {
 	return calmlens.JSON{"projectId": m.options.ProjectID, "revision": m.config.revision, "fields": m.config.fields}
+}
+
+func (m *MockServerClient) getMetadataField(id string) (any, error) {
+	for _, f := range m.config.fields {
+		if text(f["id"]) == id {
+			return f, nil
+		}
+	}
+	failure := fail(calmlens.CodeMetadataFieldNotFound).(*apiError)
+	failure.details = calmlens.JSON{"fieldId": id}
+	return nil, failure
+}
+
+func (m *MockServerClient) createMetadataField(body calmlens.JSON) (any, error) {
+	if err := rejectUnknownKeys(body, "", []string{"revision", "id", "title", "description", "type", "icon", "color"}); err != nil {
+		return nil, err
+	}
+	if err := m.checkSettingsRevision(body["revision"]); err != nil {
+		return nil, err
+	}
+	created, err := normalizeMetadataField(body, "")
+	if err != nil {
+		return nil, err
+	}
+	id := text(created["id"])
+	for _, f := range m.config.fields {
+		if text(f["id"]) == id {
+			failure := fail(calmlens.CodeMetadataFieldAlreadyExists).(*apiError)
+			failure.details = calmlens.JSON{"fieldId": id}
+			return nil, failure
+		}
+	}
+	m.config.fields = append(m.config.fields, created)
+	m.config.revision++
+	return created, nil
+}
+
+func (m *MockServerClient) updateMetadataField(id string, body calmlens.JSON) (any, error) {
+	if err := rejectUnknownKeys(body, "", []string{"revision", "title", "description", "type", "icon", "color"}); err != nil {
+		return nil, err
+	}
+	index := slices.IndexFunc(m.config.fields, func(f calmlens.JSON) bool { return text(f["id"]) == id })
+	if index < 0 {
+		failure := fail(calmlens.CodeMetadataFieldNotFound).(*apiError)
+		failure.details = calmlens.JSON{"fieldId": id}
+		return nil, failure
+	}
+	if err := m.checkSettingsRevision(body["revision"]); err != nil {
+		return nil, err
+	}
+	existing := m.config.fields[index]
+	candidate := maps.Clone(existing)
+	for _, k := range []string{"title", "type", "icon", "color"} {
+		if v, ok := body[k]; ok {
+			candidate[k] = v
+		}
+	}
+	if desc, ok := body["description"]; ok {
+		if desc == nil {
+			delete(candidate, "description")
+		} else {
+			candidate["description"] = desc
+		}
+	}
+	updated, err := normalizeMetadataField(candidate, "")
+	if err != nil {
+		return nil, err
+	}
+	if !sameJSON(updated, existing) {
+		m.config.fields[index] = updated
+		m.config.revision++
+	}
+	return updated, nil
 }
 
 // ensureMetadataFields creates or replaces fields by ID, keeping the others in order and adding new
@@ -383,25 +762,33 @@ func (m *MockServerClient) ensureMetadataFields(body calmlens.JSON) (any, error)
 	if len(sent) == 0 {
 		return nil, validation("validation/too-small", "fields", sent)
 	}
+	normalizedSent := make([]calmlens.JSON, 0, len(sent))
 	byID := map[string]calmlens.JSON{}
-	for _, value := range sent {
-		field, _ := value.(map[string]any)
-		byID[text(field["id"])] = field
+	for index, value := range sent {
+		raw, isObj := value.(map[string]any)
+		if !isObj {
+			return nil, validation("validation/invalid-type", fmt.Sprintf("fields.%d", index), value)
+		}
+		fieldDef, err := normalizeMetadataField(raw, fmt.Sprintf("fields.%d", index))
+		if err != nil {
+			return nil, err
+		}
+		normalizedSent = append(normalizedSent, fieldDef)
+		byID[text(fieldDef["id"])] = fieldDef
 	}
-	merged := make([]calmlens.JSON, 0, len(m.config.fields)+len(sent))
+	merged := make([]calmlens.JSON, 0, len(m.config.fields)+len(normalizedSent))
 	known := map[string]bool{}
-	for _, field := range m.config.fields {
-		id := text(field["id"])
+	for _, f := range m.config.fields {
+		id := text(f["id"])
 		known[id] = true
 		if replacement, ok := byID[id]; ok {
-			field = replacement
+			f = replacement
 		}
-		merged = append(merged, field)
+		merged = append(merged, f)
 	}
-	for _, value := range sent {
-		field, _ := value.(map[string]any)
-		if !known[text(field["id"])] {
-			merged = append(merged, field)
+	for _, f := range normalizedSent {
+		if !known[text(f["id"])] {
+			merged = append(merged, f)
 		}
 	}
 	if !sameJSON(merged, m.config.fields) {

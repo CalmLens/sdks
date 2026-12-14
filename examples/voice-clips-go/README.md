@@ -95,7 +95,7 @@ Local playback accepts HTTP URLs on loopback; deployed playback uses HTTPS.
 
 - **Upload.** Choosing a clip calls `POST /uploads/start` with its name, type and size. The
   server checks the format and size, reserves a slot, and returns a token from
-  `client.UploadTokens.Sign` for the preset, with the clip's ID as `ExternalID` and a
+  `client.ClientTokens.Sign` for the preset, with the clip's ID as `ExternalID` and a
   10-minute expiry. The page then creates
   `new CalmLensAppClient({ uploaderId, token })` and uploads the file straight to
   CalmLens. Clips up to 8 MiB go in one `assets.create` request. Larger clips are a
@@ -185,7 +185,7 @@ listed in the Activity panel and changes nothing.
 ## Read the code
 
 - [main.go](main.go), `startUpload`: the MIME allow-list, the size limit and
-  `UploadTokens.Sign`; `finishUpload`: linking the browser's asset only after a retrieve
+  `ClientTokens.Sign`; `finishUpload`: linking the browser's asset only after a retrieve
   confirms its `externalId`; `sdk`: serving the SDK build.
 - [upload.js](upload.js): the browser upload through the preset, single-request or
   multipart, with per-part progress.

@@ -169,8 +169,14 @@ public final class CalmLensServerClient implements AutoCloseable {
   public static final Duration RETRY_AFTER_MAX = Duration.ofSeconds(60);
   /** {@code cdn.signAssetUrl}'s lifetime when none is given, in seconds: 15 minutes. */
   public static final long DEFAULT_SIGNED_URL_EXPIRES_IN_SECONDS = 900;
-  /** {@code uploadTokens.sign}'s lifetime when none is given, in seconds. */
-  public static final int DEFAULT_UPLOAD_TOKEN_EXPIRES_IN_SECONDS = 600;
+  /** {@code clientTokens.sign}'s lifetime when none is given, in seconds: 10 minutes. */
+  public static final int DEFAULT_CLIENT_TOKEN_EXPIRES_IN_SECONDS = 600;
+  /** The longest a client token lasts, in seconds: 1 hour. */
+  public static final int MAX_CLIENT_TOKEN_EXPIRES_IN_SECONDS = 3600;
+  private static final int CLIENT_TOKEN_ACCEPT_MAX_LENGTH = 500;
+  private static final int CLIENT_TOKEN_ACCEPT_MAX_TYPES = 20;
+  private static final Pattern CLIENT_TOKEN_MIME_PATTERN =
+      Pattern.compile("^[a-z0-9][a-z0-9!#$&^_.+-]*/(\\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$");
   /** {@code assets.waitForDecision}'s timeout when none is given. */
   public static final Duration DEFAULT_DECISION_TIMEOUT = Duration.ofSeconds(60);
   /**
@@ -198,14 +204,13 @@ public final class CalmLensServerClient implements AutoCloseable {
   private final CustomDomainService domains = new CustomDomainService();
   private final ThreadService threads = new ThreadService();
   private final PostService posts = new PostService();
-  private final AuthorTokenService authorTokens = new AuthorTokenService();
+  private final ClientTokenService clientTokens = new ClientTokenService();
   private final HashListService hashLists = new HashListService();
   private final PolicyService policies = new PolicyService();
   private final LensService lenses = new LensService();
   private final UploaderService uploaders = new UploaderService();
   private final ProjectSettingsService projectSettings = new ProjectSettingsService();
   private final MetadataFieldService metadataFields = new MetadataFieldService();
-  private final UploadTokenService uploadTokens = new UploadTokenService();
   private final EventService events = new EventService();
   private final CdnService cdn = new CdnService();
 
@@ -217,7 +222,7 @@ public final class CalmLensServerClient implements AutoCloseable {
   public FolderService folders() { return folders; }
   /** @return the project's authors: each {@code authorId} its uploads name, and each reader of hosted Comments, with strikes and a status */
   public AuthorService authors() { return authors; }
-  /** @return platform settings, picker tokens and imports */
+  /** @return platform settings and discussion imports */
   public ProjectService projects() { return projects; }
   /** @return the project's custom domains: hostnames of your own that serve its assets */
   public CustomDomainService domains() { return domains; }
@@ -225,8 +230,8 @@ public final class CalmLensServerClient implements AutoCloseable {
   public ThreadService threads() { return threads; }
   /** @return a project's discussion posts, in any status, for moderators */
   public PostService posts() { return posts; }
-  /** @return author token signing for CalmLens Comments, done locally */
-  public AuthorTokenService authorTokens() { return authorTokens; }
+  /** @return client token signing for browsers and apps, done locally */
+  public ClientTokenService clientTokens() { return clientTokens; }
   /** @return hash lists that image uploads are compared with */
   public HashListService hashLists() { return hashLists; }
   /** @return moderation policies, shared by the project's organisation */
@@ -239,8 +244,6 @@ public final class CalmLensServerClient implements AutoCloseable {
   public ProjectSettingsService projectSettings() { return projectSettings; }
   /** @return the project's metadata fields */
   public MetadataFieldService metadataFields() { return metadataFields; }
-  /** @return upload token signing, done locally */
-  public UploadTokenService uploadTokens() { return uploadTokens; }
   /** @return the events feed */
   public EventService events() { return events; }
   /** @return CDN URLs and downloads */
@@ -323,12 +326,8 @@ public final class CalmLensServerClient implements AutoCloseable {
         return new CalmLensServerClient(builder, transport, sleeper, nanoTime, defaultMaxRetries);
       }
 
-      @Override public SignedUploadToken signUploadToken(String apiKey, UploadTokenSignParams params, long now, String nonce) {
-        return CalmLensServerClient.signUploadToken(apiKey, params, now, nonce);
-      }
-
-      @Override public SignedAuthorToken signAuthorToken(String apiKey, String projectId, AuthorTokenSignParams params, long now) {
-        return CalmLensServerClient.signAuthorToken(apiKey, projectId, params, now);
+      @Override public SignedClientToken signClientToken(String apiKey, String projectId, ClientTokenSignParams params, long now, String nonce) {
+        return CalmLensServerClient.signClientToken(apiKey, projectId, params, now, nonce);
       }
 
       @Override public String apiKey(CalmLensServerClient client) { return client.apiKey; }
@@ -2030,75 +2029,120 @@ public final class CalmLensServerClient implements AutoCloseable {
     return query < 0 || query == url.length() - 1 ? path + "?" + param : url + "&" + param;
   }
 
-  /**
-   * Signs an upload token at {@code now} (epoch milliseconds) with {@code nonce}. The claims are
-   * written as JavaScript's {@code JSON.stringify} writes them, which the API verifies byte for byte.
-   */
-  static SignedUploadToken signUploadToken(String apiKey, @Nullable UploadTokenSignParams options, long now, String nonce) {
-    if (options == null) throw argument("Params are required");
-    String uploaderId = options.getUploaderId().orElse(null);
-    id(uploaderId);
-    int ttl = options.getExpiresIn().orElse(DEFAULT_UPLOAD_TOKEN_EXPIRES_IN_SECONDS);
-    if (ttl < 1) throw argument("expiresIn must be a whole number of seconds, at least 1");
-    String externalId = options.getExternalId().orElse(null);
-    if (externalId != null && externalId.isEmpty()) throw argument("externalId must be a non-empty string");
-    String authorId = options.getAuthorId().orElse(null);
-    if (authorId != null && authorId.isEmpty()) throw argument("authorId must be a non-empty string");
-    String parentId = options.getParentId().orElse(null);
-    if (parentId != null && parentId.isEmpty()) throw argument("parentId must be a non-empty string");
-    long expiresAt = now + ttl * 1000L;
-    String claims = "{\"v\":1,\"u\":" + jsonString(uploaderId) + ",\"k\":" + jsonString(uploadTokenKeyPrefix(apiKey)) + ",\"e\":" + expiresAt
-        + ",\"n\":" + jsonString(nonce) + (externalId == null ? "" : ",\"x\":" + jsonString(externalId))
-        + (authorId == null ? "" : ",\"a\":" + jsonString(authorId)) + (parentId == null ? "" : ",\"p\":" + jsonString(parentId)) + "}";
-    String body = Base64.getUrlEncoder().withoutPadding().encodeToString(claims.getBytes(StandardCharsets.UTF_8));
-    JsonObject token = new JsonObject();
-    token.addProperty("token", "clut_" + body + "." + keySignature(apiKey, "calmlens-upload-token:v1:" + body));
-    token.addProperty("expiresAt", expiresAt);
-    return Json.GSON.fromJson(token, SignedUploadToken.class);
+  /** Whether {@code accept} is 1 to 20 comma-separated MIME types or patterns. */
+  static boolean isClientTokenAccept(String accept) {
+    if (accept == null || accept.length() > CLIENT_TOKEN_ACCEPT_MAX_LENGTH) return false;
+    java.util.Set<String> types = new java.util.LinkedHashSet<>();
+    for (String entry : accept.split(",", -1)) {
+      String trimmed = entry.strip().toLowerCase(Locale.ROOT);
+      if (!trimmed.isEmpty()) types.add(trimmed);
+    }
+    if (types.isEmpty() || types.size() > CLIENT_TOKEN_ACCEPT_MAX_TYPES) return false;
+    return types.stream().allMatch(type -> CLIENT_TOKEN_MIME_PATTERN.matcher(type).matches());
   }
 
-  /** {@code authorTokens.sign}'s lifetime when none is given, in seconds: 10 minutes. */
-  public static final int DEFAULT_AUTHOR_TOKEN_EXPIRES_IN_SECONDS = 600;
-  /** The longest an author token signs in for, in seconds: a longer lifetime is refused. */
-  public static final int MAX_AUTHOR_TOKEN_EXPIRES_IN_SECONDS = 3600;
-
   /**
-   * Signs an author token at {@code now} (epoch milliseconds): {@code clat_}, the base64url
-   * claims and the hex HMAC-SHA256 of {@code calmlens-author-token:v1:} and the claims, keyed
-   * with the hex SHA-256 of the API key. The claims are written as JavaScript's {@code
-   * JSON.stringify} writes them, which the API verifies byte for byte. An empty avatar URL or email
-   * is left out.
+   * Signs a {@code clct_…} client token at {@code now} (epoch milliseconds) with {@code nonce}:
+   * {@code clct_}, base64url claims, and the hex HMAC-SHA256 of {@code calmlens-client-token:v1:}
+   * and the claims, keyed with the hex SHA-256 of the API key. Claims are written in JavaScript's
+   * {@code JSON.stringify} key order.
    */
-  static SignedAuthorToken signAuthorToken(String apiKey, String projectId, @Nullable AuthorTokenSignParams options, long now) {
+  static SignedClientToken signClientToken(String apiKey, String projectId, @Nullable ClientTokenSignParams options, long now, String nonce) {
     if (options == null) throw argument("Params are required");
     if (projectId == null || projectId.isEmpty()) throw argument("projectId is required");
-    AuthorTokenUser user = options.getUser().orElse(null);
-    if (user == null) throw argument("user is required");
-    String userId = user.getId().orElse(null);
-    if (userId == null || userId.isEmpty() || userId.length() > 256) throw argument("user.id must be a string of 1 to 256 characters");
-    String name = user.getName().orElse(null);
-    if (name == null) throw argument("user.name must be a string");
-    int ttl = options.getExpiresInSeconds().orElse(DEFAULT_AUTHOR_TOKEN_EXPIRES_IN_SECONDS);
-    if (ttl < 1 || ttl > MAX_AUTHOR_TOKEN_EXPIRES_IN_SECONDS)
-      throw argument("expiresInSeconds must be a whole number of seconds, 1 to " + MAX_AUTHOR_TOKEN_EXPIRES_IN_SECONDS);
-    String avatarUrl = user.getAvatarUrl().filter(value -> !value.isEmpty()).orElse(null);
-    String email = user.getEmail().filter(value -> !value.isEmpty()).orElse(null);
-    // One @ with text either side, no whitespace, at most 320 characters.
-    if (email != null && (email.length() > 320 || !email.matches("[^\\s@]+@[^\\s@]+")))
-      throw argument("user.email must be an email address");
+    int ttl = options.getExpiresIn().orElse(DEFAULT_CLIENT_TOKEN_EXPIRES_IN_SECONDS);
+    if (ttl < 1 || ttl > MAX_CLIENT_TOKEN_EXPIRES_IN_SECONDS)
+      throw argument("expiresIn must be a whole number of seconds, 1 to " + MAX_CLIENT_TOKEN_EXPIRES_IN_SECONDS);
+
+    ClientTokenSignParams.ReadOptions read = options.getRead().orElse(null);
+    String readFolderId = null;
+    String readAccept = null;
+    if (read != null) {
+      readFolderId = read.getFolderId().orElse(null);
+      if (readFolderId != null) id(readFolderId);
+      readAccept = read.getAccept().orElse(null);
+      if (readAccept != null && !isClientTokenAccept(readAccept))
+        throw argument("read.accept must be comma-separated MIME types or patterns such as image/* or video/mp4");
+    }
+
+    ClientTokenSignParams.UploadOptions upload = options.getUpload().orElse(null);
+    String uploaderId = null;
+    boolean singleUse = true;
+    String externalId = null;
+    String parentId = null;
+    if (upload != null) {
+      uploaderId = upload.getUploaderId().orElse(null);
+      id(uploaderId);
+      singleUse = !Boolean.FALSE.equals(upload.getSingleUse().orElse(null));
+      if (singleUse && (nonce == null || nonce.isEmpty())) throw argument("nonce is required");
+      externalId = upload.getExternalId().orElse(null);
+      if (externalId != null && externalId.isEmpty()) throw argument("upload.externalId must be a non-empty string");
+      parentId = upload.getParentId().orElse(null);
+      if (parentId != null && parentId.isEmpty()) throw argument("upload.parentId must be a non-empty string");
+    }
+
+    ClientTokenSignParams.AuthorOptions author = options.getAuthor().orElse(null);
+    String authorId = null;
+    String authorName = null;
+    String avatarUrl = null;
+    String email = null;
+    if (author != null) {
+      authorId = author.getId().orElse(null);
+      if (authorId == null || authorId.isEmpty() || authorId.length() > 256)
+        throw argument("author.id must be a string of 1 to 256 characters");
+      authorName = author.getName().orElse(null);
+      avatarUrl = author.getAvatarUrl().filter(value -> !value.isEmpty()).orElse(null);
+      email = author.getEmail().filter(value -> !value.isEmpty()).orElse(null);
+      // One @ with text either side, no whitespace, at most 320 characters.
+      if (email != null && (email.length() > 320 || !email.matches("[^\\s@]+@[^\\s@]+")))
+        throw argument("author.email must be an email address");
+    }
+
+    if (read == null && upload == null && author == null)
+      throw argument("Pass at least one capability: read, upload, or author");
+
     long expiresAt = now + ttl * 1000L;
-    String claims = "{\"v\":1,\"p\":" + jsonString(projectId) + ",\"k\":" + jsonString(uploadTokenKeyPrefix(apiKey)) + ",\"e\":" + expiresAt
-        + ",\"u\":" + jsonString(userId) + ",\"n\":" + jsonString(name) + (avatarUrl == null ? "" : ",\"a\":" + jsonString(avatarUrl))
-        + (email == null ? "" : ",\"m\":" + jsonString(email)) + "}";
-    String body = Base64.getUrlEncoder().withoutPadding().encodeToString(claims.getBytes(StandardCharsets.UTF_8));
+    StringBuilder claims = new StringBuilder();
+    claims.append("{\"v\":1,\"p\":").append(jsonString(projectId))
+        .append(",\"k\":").append(jsonString(clientTokenKeyPrefix(apiKey)))
+        .append(",\"e\":").append(expiresAt);
+    if (read != null) {
+      claims.append(",\"r\":{");
+      boolean first = true;
+      if (readFolderId != null) {
+        claims.append("\"f\":").append(jsonString(readFolderId));
+        first = false;
+      }
+      if (readAccept != null) {
+        if (!first) claims.append(',');
+        claims.append("\"t\":").append(jsonString(readAccept));
+      }
+      claims.append('}');
+    }
+    if (upload != null) {
+      claims.append(",\"u\":{\"u\":").append(jsonString(uploaderId));
+      if (singleUse) claims.append(",\"n\":").append(jsonString(nonce));
+      if (externalId != null) claims.append(",\"x\":").append(jsonString(externalId));
+      if (parentId != null) claims.append(",\"p\":").append(jsonString(parentId));
+      claims.append('}');
+    }
+    if (author != null) {
+      claims.append(",\"a\":{\"u\":").append(jsonString(authorId));
+      if (authorName != null) claims.append(",\"n\":").append(jsonString(authorName));
+      if (avatarUrl != null) claims.append(",\"a\":").append(jsonString(avatarUrl));
+      if (email != null) claims.append(",\"m\":").append(jsonString(email));
+      claims.append('}');
+    }
+    claims.append('}');
+    String body = Base64.getUrlEncoder().withoutPadding().encodeToString(claims.toString().getBytes(StandardCharsets.UTF_8));
     JsonObject token = new JsonObject();
-    token.addProperty("token", "clat_" + body + "." + keySignature(apiKey, "calmlens-author-token:v1:" + body));
+    token.addProperty("token", "clct_" + body + "." + keySignature(apiKey, "calmlens-client-token:v1:" + body));
     token.addProperty("expiresAt", expiresAt);
-    return Json.GSON.fromJson(token, SignedAuthorToken.class);
+    return Json.GSON.fromJson(token, SignedClientToken.class);
   }
 
-  /** The prefix of an API key that upload and author tokens name it by: 13 characters of a {@code clsk_} key, else 8. */
-  private static String uploadTokenKeyPrefix(String apiKey) {
+  /** The prefix of an API key that client tokens name it by: 13 characters of a {@code clsk_} key, else 8. */
+  private static String clientTokenKeyPrefix(String apiKey) {
     return apiKey.substring(0, Math.min(apiKey.length(), apiKey.startsWith("clsk_") ? 13 : 8));
   }
 
@@ -2485,6 +2529,7 @@ public final class CalmLensServerClient implements AutoCloseable {
           .setProcessingOptions(params.getProcessingOptions().orElse(null))
           .setMetadata(params.getMetadata().orElse(null))
           .setTags(params.getTags().orElse(null))
+          .setAltText(params.getAltText().orElse(null))
           .setAuthorId(params.getAuthorId().orElse(null))
           .setContext(params.getContext().orElse(null))
           .setExternalId(params.getExternalId().orElse(null))
@@ -2504,6 +2549,7 @@ public final class CalmLensServerClient implements AutoCloseable {
             .setProcessingOptions(subAsset.getProcessingOptions().orElse(null))
             .setMetadata(subAsset.getMetadata().orElse(null))
             .setTags(subAsset.getTags().orElse(null))
+            .setAltText(subAsset.getAltText().orElse(null))
             .setAuthorId(subAsset.getAuthorId().orElse(null))
             .setContext(subAsset.getContext().orElse(null))
             .setExternalUrl(subAsset.getExternalUrl().orElse(null))
@@ -2853,7 +2899,7 @@ public final class CalmLensServerClient implements AutoCloseable {
      */
     public AssetTimelinePage listTimeline(String assetId, @Nullable AssetListTimelineParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "assets.listTimeline");
-      return c.decode(c.json("GET", project("assets/" + id(assetId) + "/timeline"), encode(params), null), AssetTimelinePage.class);
+      return c.decode(c.json("GET", "/assets/" + id(assetId) + "/timeline", encode(params), null), AssetTimelinePage.class);
     }
 
     /**
@@ -2876,7 +2922,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     public AutoPager<MediaClassificationSegment> iterateTimeline(String assetId, @Nullable AssetListTimelineParams params,
         @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "assets.iterateTimeline");
-      String path = project("assets/" + id(assetId) + "/timeline");
+      String path = "/assets/" + id(assetId) + "/timeline";
       JsonObject query = encode(params);
       return pages(query, cursor -> c.page(path, query, cursor, AssetTimelinePage.class));
     }
@@ -2934,23 +2980,6 @@ public final class CalmLensServerClient implements AutoCloseable {
       AssetCreateParams upload = Json.GSON.fromJson(o, AssetCreateParams.class);
       // assets.classify's upload, reported as this call's text.classify.
       return with(requestOptions, "text.classify").submit(upload, true, key(requestOptions));
-    }
-  }
-
-  /** Tokens that let a browser upload through an uploader. Reached through {@link CalmLensServerClient#uploadTokens()}. */
-  public final class UploadTokenService {
-    private UploadTokenService() {}
-
-    /**
-     * Signs a single-use upload token with this client's API key. Makes no request.
-     *
-     * @param params the uploader, optional external ID, author ID, bundle ({@code parentId}) and lifetime ({@code expiresIn}, 1 to 3600 seconds,
-     *     default 600). The uploaded asset gets the author ID, so moderation counts it towards that
-     *     person's strikes, and the browser can't name another author.
-     * @return the token and when it expires
-     */
-    public SignedUploadToken sign(UploadTokenSignParams params) {
-      return signUploadToken(apiKey, params, currentTimeMillis.getAsLong(), UUID.randomUUID().toString());
     }
   }
 
@@ -3118,7 +3147,16 @@ public final class CalmLensServerClient implements AutoCloseable {
      * @param authorId the {@code authorId} your uploads name
      * @return the author's signals
      */
-    public AuthorSignalList listSignals(String authorId) { return listSignals(authorId, null); }
+    public AuthorSignalList listSignals(String authorId) { return listSignals(authorId, null, null); }
+
+    /**
+     * Lists the bot and spam signals CalmLens recorded on the author, newest first.
+     *
+     * @param authorId the {@code authorId} your uploads name
+     * @param params optional limit on how many signals to return, or null
+     * @return the author's signals
+     */
+    public AuthorSignalList listSignals(String authorId, @Nullable AuthorListSignalsParams params) { return listSignals(authorId, params, null); }
 
     /**
      * Lists the bot and spam signals CalmLens recorded on the author, newest first.
@@ -3127,9 +3165,19 @@ public final class CalmLensServerClient implements AutoCloseable {
      * @param requestOptions deadlines, retries and headers for this call
      * @return the author's signals
      */
-    public AuthorSignalList listSignals(String authorId, @Nullable RequestOptions requestOptions) {
+    public AuthorSignalList listSignals(String authorId, @Nullable RequestOptions requestOptions) { return listSignals(authorId, null, requestOptions); }
+
+    /**
+     * Lists the bot and spam signals CalmLens recorded on the author, newest first.
+     *
+     * @param authorId the {@code authorId} your uploads name
+     * @param params optional limit on how many signals to return, or null
+     * @param requestOptions deadlines, retries and headers for this call
+     * @return the author's signals
+     */
+    public AuthorSignalList listSignals(String authorId, @Nullable AuthorListSignalsParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "authors.listSignals");
-      return c.decode(c.json("GET", path(authorId) + "/signals", null, null), AuthorSignalList.class);
+      return c.decode(c.json("GET", path(authorId) + "/signals", encode(params), null), AuthorSignalList.class);
     }
 
     /**
@@ -3262,61 +3310,10 @@ public final class CalmLensServerClient implements AutoCloseable {
   }
 
   /**
-   * Project platform settings, media picker tokens and comment imports.
+   * Project comment imports. Reached through {@link CalmLensServerClient#projects()}.
    */
   public final class ProjectService {
     private ProjectService() {}
-
-    /** @return the current project platform settings */
-    public ProjectPlatformSettings getPlatformSettings() { return getPlatformSettings(null); }
-
-    /** @param requestOptions per-call options @return the current project platform settings */
-    public ProjectPlatformSettings getPlatformSettings(@Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "projects.getPlatformSettings");
-      return c.decode(c.json("GET", project("platform-settings"), null, null), ProjectPlatformSettings.class);
-    }
-
-    /** @param params the settings to change @return the updated settings */
-    public ProjectPlatformSettings updatePlatformSettings(ProjectPlatformSettingsUpdateParams params) { return updatePlatformSettings(params, null); }
-
-    /** @param params the settings to change @param requestOptions per-call options @return the updated settings */
-    public ProjectPlatformSettings updatePlatformSettings(ProjectPlatformSettingsUpdateParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "projects.updatePlatformSettings");
-      return c.decode(c.json("PATCH", project("platform-settings"), null, encode(required(params))), ProjectPlatformSettings.class);
-    }
-
-    /**
-     * Creates a short-lived, read-only token that lets the media picker on one of the project's pages
-     * list the project's allowed assets and folders, without an API key in the browser. Create one per
-     * editor session on your server.
-     *
-     * @return the token and when it expires, 10 minutes from now
-     * @see #createPickerToken(PickerTokenCreateParams, RequestOptions)
-     */
-    public PickerToken createPickerToken() { return createPickerToken(null, null); }
-
-    /**
-     * @param params the token's lifetime, folder and MIME types, or null
-     * @return the token and when it expires
-     * @see #createPickerToken(PickerTokenCreateParams, RequestOptions)
-     */
-    public PickerToken createPickerToken(@Nullable PickerTokenCreateParams params) { return createPickerToken(params, null); }
-
-    /**
-     * Creates a short-lived, read-only token that lets the media picker on one of the project's pages
-     * list the project's allowed assets and folders, without an API key in the browser. The token acts
-     * for this client's API key: the key needs {@code assets:read} (in the folder, when you limit the
-     * token to one), and the picker stops listing once the key is revoked or loses it. Create one per
-     * editor session on your server.
-     *
-     * @param params the token's lifetime (1 to 3600 seconds, default 600), folder and MIME types, or null
-     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
-     * @return the token and when it expires
-     */
-    public PickerToken createPickerToken(@Nullable PickerTokenCreateParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "projects.createPickerToken");
-      return c.decode(c.json("POST", project("picker-tokens"), null, encode(params)), PickerToken.class);
-    }
 
     /** @param params up to 1,000 posts, parents before their replies @return how many were imported, updated and skipped, and which failed */
     public DiscussionImportResult importDiscussions(DiscussionImportParams params) { return importDiscussions(params, null); }
@@ -3564,21 +3561,23 @@ public final class CalmLensServerClient implements AutoCloseable {
   }
 
   /**
-   * Author tokens sign your signed-in user in to CalmLens Comments, so readers never make a
-   * second account. Reached through {@link CalmLensServerClient#authorTokens()}.
+   * Client tokens grant a browser or app scoped access to this project (reading folders and assets,
+   * uploading through an uploader, and signing in to CalmLens Discussions) without sharing an API
+   * key. Reached through {@link CalmLensServerClient#clientTokens()}.
    */
-  public final class AuthorTokenService {
-    private AuthorTokenService() {}
+  public final class ClientTokenService {
+    private ClientTokenService() {}
 
     /**
-     * Signs an author token for a user on this project with this client's API key. Makes no request.
-     * Give the token to the comments widget on your page.
+     * Signs a {@code clct_…} client token for this project with this client's API key. Makes no
+     * request.
      *
-     * @param params the user and the lifetime ({@code expiresInSeconds}, 1 to 3600, default 600)
+     * @param params the capabilities ({@code read}, {@code upload}, {@code author}) and optional
+     *     lifetime ({@code expiresIn}, 1 to 3600 seconds, default 600)
      * @return the token and when it expires
      */
-    public SignedAuthorToken sign(AuthorTokenSignParams params) {
-      return signAuthorToken(apiKey, projectId, params, currentTimeMillis.getAsLong());
+    public SignedClientToken sign(ClientTokenSignParams params) {
+      return signClientToken(apiKey, projectId, params, currentTimeMillis.getAsLong(), UUID.randomUUID().toString());
     }
   }
 
@@ -4014,6 +4013,46 @@ public final class CalmLensServerClient implements AutoCloseable {
       return c.decode(c.json("PUT", project("uploaders"), null, body), EnsureUploadersResponse.class);
     }
 
+    /** @param uploaderId the uploader @return the uploader */
+    public Uploader retrieve(String uploaderId) { return retrieve(uploaderId, null); }
+
+    /**
+     * @param uploaderId the uploader
+     * @param requestOptions deadlines, retries and headers for this call
+     * @return the uploader
+     */
+    public Uploader retrieve(String uploaderId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "uploaders.retrieve");
+      return c.decode(c.json("GET", "/uploaders/" + id(uploaderId), null, null), Uploader.class);
+    }
+
+    /** @param params uploader configuration @return the created uploader */
+    public Uploader create(UploaderCreateParams params) { return create(params, null); }
+
+    /**
+     * @param params uploader configuration
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the created uploader
+     */
+    public Uploader create(UploaderCreateParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "uploaders.create");
+      return c.decode(c.json("POST", project("uploaders"), null, encode(required(params))), Uploader.class);
+    }
+
+    /** @param uploaderId the uploader @param params fields to update @return the updated uploader */
+    public Uploader update(String uploaderId, UploaderUpdateParams params) { return update(uploaderId, params, null); }
+
+    /**
+     * @param uploaderId the uploader
+     * @param params fields to update
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the updated uploader
+     */
+    public Uploader update(String uploaderId, UploaderUpdateParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "uploaders.update");
+      return c.decode(c.json("PATCH", "/uploaders/" + id(uploaderId), null, encode(required(params))), Uploader.class);
+    }
+
     /** Deletes an uploader; assets already uploaded through it stay. @param uploaderId the uploader */
     public void delete(String uploaderId) { delete(uploaderId, null); }
 
@@ -4030,7 +4069,7 @@ public final class CalmLensServerClient implements AutoCloseable {
   }
 
   /**
-   * The project's settings, with defaults filled in. {@link #update} replaces them: settings left
+   * The project's settings, with defaults filled in. {@link #replace} replaces them: settings left
    * out return to their defaults. Send the {@code revision} you read to refuse a change made since.
    * Reached through {@link CalmLensServerClient#projectSettings()}.
    */
@@ -4038,47 +4077,47 @@ public final class CalmLensServerClient implements AutoCloseable {
     private ProjectSettingsService() {}
 
     /** @return the project's settings and their revision */
-    public ProjectSettingsResource get() { return get(null); }
+    public ProjectSettingsResource retrieve() { return retrieve(null); }
 
     /**
      * @param requestOptions deadlines, retries and headers for this call
      * @return the project's settings and their revision
      */
-    public ProjectSettingsResource get(@Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "projectSettings.get");
+    public ProjectSettingsResource retrieve(@Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "projectSettings.retrieve");
       return c.decode(c.json("GET", project("settings"), null, null), ProjectSettingsResource.class);
     }
 
     /** @param params the complete settings and, optionally, the revision you read @return the saved settings */
-    public ProjectSettingsResource update(ProjectSettingsUpdateParams params) { return update(params, null); }
+    public ProjectSettingsResource replace(ProjectSettingsReplaceParams params) { return replace(params, null); }
 
     /**
      * @param params the complete settings and, optionally, the revision you read
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the saved settings
      */
-    public ProjectSettingsResource update(ProjectSettingsUpdateParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "projectSettings.update");
+    public ProjectSettingsResource replace(ProjectSettingsReplaceParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "projectSettings.replace");
       return c.decode(c.json("PUT", project("settings"), null, encode(required(params))), ProjectSettingsResource.class);
     }
 
     /**
      * Changes some of the project's settings: {@code settings} is a JSON Merge Patch, so only the
-     * settings you set change, {@code humanReview} merges option by option, lists replace the
-     * current one whole, and a cleared setting returns to its default.
+     * settings you set change, nested objects merge option by option, lists replace the current one
+     * whole, and a cleared setting returns to its default.
      *
      * @param params the changes and, optionally, the revision you read
      * @return the saved settings
      */
-    public ProjectSettingsResource patch(ProjectSettingsPatchParams params) { return patch(params, null); }
+    public ProjectSettingsResource update(ProjectSettingsUpdateParams params) { return update(params, null); }
 
     /**
      * @param params the changes and, optionally, the revision you read
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the saved settings
      */
-    public ProjectSettingsResource patch(ProjectSettingsPatchParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "projectSettings.patch");
+    public ProjectSettingsResource update(ProjectSettingsUpdateParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "projectSettings.update");
       return c.decode(c.json("PATCH", project("settings"), null, encode(required(params))), ProjectSettingsResource.class);
     }
   }
@@ -4114,6 +4153,46 @@ public final class CalmLensServerClient implements AutoCloseable {
     public MetadataFieldsResource ensure(MetadataFieldsEnsureParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "metadataFields.ensure");
       return c.decode(c.json("PUT", project("metadata-fields"), null, encode(required(params))), MetadataFieldsResource.class);
+    }
+
+    /** @param fieldId the field @return the metadata field definition */
+    public MetadataField retrieve(String fieldId) { return retrieve(fieldId, null); }
+
+    /**
+     * @param fieldId the field
+     * @param requestOptions deadlines, retries and headers for this call
+     * @return the metadata field definition
+     */
+    public MetadataField retrieve(String fieldId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "metadataFields.retrieve");
+      return c.decode(c.json("GET", project("metadata-fields/" + id(fieldId)), null, null), MetadataField.class);
+    }
+
+    /** @param params field definition and, optionally, the revision you read @return the created metadata field */
+    public MetadataField create(MetadataFieldCreateParams params) { return create(params, null); }
+
+    /**
+     * @param params field definition and, optionally, the revision you read
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the created metadata field
+     */
+    public MetadataField create(MetadataFieldCreateParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "metadataFields.create");
+      return c.decode(c.json("POST", project("metadata-fields"), null, encode(required(params))), MetadataField.class);
+    }
+
+    /** @param fieldId the field @param params fields to update and, optionally, the revision you read @return the updated metadata field */
+    public MetadataField update(String fieldId, MetadataFieldUpdateParams params) { return update(fieldId, params, null); }
+
+    /**
+     * @param fieldId the field
+     * @param params fields to update and, optionally, the revision you read
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the updated metadata field
+     */
+    public MetadataField update(String fieldId, MetadataFieldUpdateParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "metadataFields.update");
+      return c.decode(c.json("PATCH", project("metadata-fields/" + id(fieldId)), null, encode(required(params))), MetadataField.class);
     }
 
     /** Deletes a field definition; assets keep their values. @param fieldId the field */
@@ -4384,7 +4463,7 @@ public final class CalmLensServerClient implements AutoCloseable {
       String project = id(str(o, "projectId", projectId));
       String asset = o.has("assetId") && !o.get("assetId").isJsonNull() ? id(o.get("assetId").getAsString()) : "ext:" + o.get("externalId").getAsString();
       // The grant carries its expiry rounded up to the second; the result reports that second.
-      long expirySeconds = Math.floorDiv(nowMillis + expiresIn * 1000 + 999, 1000);
+      long expirySeconds = Math.floorDiv(nowMillis + expiresIn * 1000L + 999L, 1000L);
       String token = signAssetGrant(apiKey, project, asset, scope, expirySeconds);
       JsonObject signed = new JsonObject();
       String url = cdnBaseUrl + "/assets/" + project + "/" + token + location;
@@ -4811,22 +4890,22 @@ public final class CalmLensServerClient implements AutoCloseable {
   }
 
   /**
-   * The headers of one signed delivery of a body, as CalmLens sends them, for testing a webhook
+   * The headers of one signed delivery of a payload, as CalmLens sends them, for testing a webhook
    * handler. Pass the current time: handlers reject deliveries more than five minutes old.
    *
    * @param secret the webhook signing secret
-   * @param body the exact raw body
+   * @param payload the exact raw payload
    * @param deliveryId the {@link #WEBHOOK_DELIVERY_HEADER} value
    * @param timestampSeconds Unix seconds, such as {@code Instant.now().getEpochSecond()}
    * @return {@code content-type} and the delivery, timestamp and signature headers
    */
-  public static Map<String, String> createWebhookHeaders(String secret, String body, String deliveryId, long timestampSeconds) {
+  public static Map<String, String> createWebhookHeaders(String secret, String payload, String deliveryId, long timestampSeconds) {
     String timestamp = Long.toString(timestampSeconds);
     Map<String, String> headers = new LinkedHashMap<>();
     headers.put("content-type", "application/json");
     headers.put(WEBHOOK_DELIVERY_HEADER, deliveryId);
     headers.put(WEBHOOK_TIMESTAMP_HEADER, timestamp);
-    headers.put(WEBHOOK_SIGNATURE_HEADER, createWebhookSignatureHeader(secret, timestamp, body));
+    headers.put(WEBHOOK_SIGNATURE_HEADER, createWebhookSignatureHeader(secret, timestamp, payload));
     return java.util.Collections.unmodifiableMap(headers);
   }
 

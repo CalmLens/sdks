@@ -101,7 +101,7 @@ export class ContentfulModerator {
   async #moderatePart(kind: Kind, entity: Entity, part: EntityPart): Promise<Outcome> {
     const externalId = externalIdFor(this.contentful, kind, entity.sys.id, part);
     const name = `${kind === "entries" ? "Entry" : "Asset"} ${entity.sys.id}`;
-    const metadata = [{ id: "contentful.id", value: entity.sys.id }];
+    const metadata = { "contentful.id": entity.sys.id };
     try {
       const asset =
         (await this.#existing(externalId)) ??

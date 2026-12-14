@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'date'
 require 'digest'
 require 'json'
 require 'openssl'
@@ -47,7 +48,7 @@ module CalmLens
     # @!attribute posts [Hash{String => Hash}] discussion posts by ID, with their `authorId` and the
     #   source `importId` of an imported one.
     State = Struct.new(:assets, :folders, :content, :events, :lenses, :uploads, :idempotency, :authors, :hash_lists,
-                       :hash_list_entries, :platform_settings, :domains, :threads, :posts, keyword_init: true)
+                       :hash_list_entries, :domains, :threads, :posts, keyword_init: true)
 
     # A stateful stand-in for the CalmLens API and CDN. It stores assets and folders, applies
     # filters and sorting, serves stored bytes, and answers errors with the API's codes, statuses,
@@ -56,7 +57,7 @@ module CalmLens
     # semantic search.
     # @api private
     class FakeAPI
-      JSON_QUERY = %w[wait isFinal sizeInBytes totalSizeInBytes partNumber pageSize since waitTimeout].freeze
+      JSON_QUERY = %w[wait isFinal sizeInBytes totalSizeInBytes partNumber pageSize since limit waitTimeout].freeze
       # Keyword search fields, in the order matches are reported, and where each value sits in the
       # asset; `content.extractedText` follows them, from the asset's retained text.
       SEARCH_FIELDS = { 'name' => %w[name], 'id' => %w[id], 'externalId' => %w[externalId],
@@ -143,26 +144,23 @@ module CalmLens
         'attachments' => false, 'closeAfterDays' => nil, 'branding' => true
       }.freeze
       # A new project's theme (DEFAULT_SITE_THEME).
+      DEFAULT_SITE_THEME_PALETTE = { 'primary' => nil, 'surface' => nil }.freeze
       DEFAULT_SITE_THEME = {
-        'colorScheme' => 'auto', 'light' => { 'primary' => nil, 'surface' => nil }.freeze,
-        'dark' => { 'primary' => nil, 'surface' => nil }.freeze, 'radius' => nil, 'fontFamily' => nil
+        'colorScheme' => 'auto', 'light' => DEFAULT_SITE_THEME_PALETTE,
+        'dark' => DEFAULT_SITE_THEME_PALETTE, 'radius' => nil, 'fontFamily' => nil
       }.freeze
+      ISO_DATE_PATTERN = /\A\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\z/i
+      METADATA_FIELD_TYPES = %w[string number boolean date url].freeze
+      METADATA_FIELD_ICONS = %w[tag hash user folder layers photo link].freeze
       # The actions a policy category takes.
       POLICY_ACTIONS = %w[allow limit age-restrict block purge].freeze
       # How strict each moderation status is, for regional outcomes (Jurisdiction.ts).
       REGIONAL_RANK = { 'allowed' => 0, 'limited' => 1, 'age-restricted' => 2, 'blocked' => 3, 'purged' => 4 }.freeze
       # How far past the longest URL lifetime the CDN accepts a grant's expiry, for clock skew.
       GRANT_CLOCK_SKEW_MS = 60_000
-      # The longest a signed URL and an upload token may last, in seconds.
+      # The longest a signed URL and a client token may last, in seconds.
       MAX_SIGNED_URL_EXPIRES_IN = 24 * 60 * 60
-      MAX_UPLOAD_TOKEN_EXPIRES_IN = 60 * 60
-      # A picker token's lifetime in seconds: 10 minutes by default, an hour at most.
-      DEFAULT_PICKER_TOKEN_EXPIRES_IN = 10 * 60
-      MAX_PICKER_TOKEN_EXPIRES_IN = 60 * 60
-      # The longest picker `accept`, the most types in it, and the form of each.
-      MAX_PICKER_ACCEPT_LENGTH = 500
-      MAX_PICKER_ACCEPT_TYPES = 20
-      PICKER_MIME_PATTERN = %r{\A[a-z0-9][a-z0-9!\#$&^_.+-]*/(\*|[a-z0-9][a-z0-9!\#$&^_.+-]*)\z}
+      MAX_CLIENT_TOKEN_EXPIRES_IN = 60 * 60
       MAX_DECISION_NOTE_LENGTH = 1499
       # The ID of every mock API key ({MockServerClient::API_KEY_ID}).
       API_KEY_ID = 'key_mock0000000000000000'
@@ -296,7 +294,7 @@ module CalmLens
         @moderate = moderate
         @grants = grants
         @state = State.new(assets: {}, folders: {}, content: {}, events: [], lenses: {}, uploads: {}, idempotency: {},
-                           authors: {}, hash_lists: {}, hash_list_entries: {}, platform_settings: {}, domains: {}, threads: {},
+                           authors: {}, hash_lists: {}, hash_list_entries: {}, domains: {}, threads: {},
                            posts: {})
         # Stored policies (the API's shape without `projectIds` and `preset.latestVersion`, plus their
         # reset `baseline`) and the one the project moderates with.
@@ -305,8 +303,8 @@ module CalmLens
         # The project's configuration: uploaders by key, the settings it has set, its metadata
         # fields in display order and the revision the settings and fields share.
         @uploaders = {}
-        # The nonces of the upload tokens {#receive_uploader_upload} used.
-        @used_upload_tokens = Set.new
+        # The nonces of the client tokens {#receive_uploader_upload} used.
+        @used_client_tokens = Set.new
         @project_settings = {}
         @metadata_fields = []
         @settings_revision = 1
@@ -444,19 +442,21 @@ module CalmLens
         uploader = @uploaders.values.find { |item| item['id'] == uploader_id }
         fail!(ErrorCodes::UPLOADER_NOT_FOUND) unless uploader
         fail!(ErrorCodes::UPLOADER_DISABLED) unless uploader['enabled']
-        claims = token.nil? ? nil : upload_token_claims(token, uploader_id)
-        fail!(ErrorCodes::UPLOADER_TOKEN_REQUIRED) if uploader['access'] == 'token' && claims.nil?
+        fail!('client-token/required', status: 401) if uploader['access'] == 'token' && token.nil?
+        claims = token.nil? ? nil : client_upload_token_claims(token, uploader_id)
         fields = { 'name' => name, 'uploaderId' => uploader_id, 'contentType' => type }
-        fields['externalId'] = claims['x'] if claims&.key?('x')
-        fields['authorId'] = claims['a'] if claims&.key?('a')
-        # Like the API, the token's bundle (claim `p`) takes the upload as one of its sub-assets, queued.
-        if claims&.key?('p')
-          fields['parentId'] = claims['p']
+        upload_claims = claims&.dig('u')
+        author_claims = claims&.dig('a')
+        fields['externalId'] = upload_claims['x'] if upload_claims&.key?('x')
+        fields['authorId'] = author_claims['u'] if author_claims&.key?('u')
+        # Like the API, the token's bundle (claim `u.p`) takes the upload as one of its sub-assets, queued.
+        if upload_claims&.key?('p')
+          fields['parentId'] = upload_claims['p']
           bundle_sub_asset?(fields.slice('parentId', 'externalId'))
           queue = true
         end
         asset = create_whole(apply_uploader(fields, data), data, queue)
-        @used_upload_tokens << claims['n'] if claims
+        @used_client_tokens << upload_claims['n'] if upload_claims&.dig('n').is_a?(String)
         deep_copy(asset)
       end
 
@@ -496,27 +496,39 @@ module CalmLens
 
       def request_id = "mock-request-#{@request_count += 1}"
 
-      # An upload token's claims, checked as the API checks them: signed with the mock's key for
-      # this uploader, unexpired and unused.
-      def upload_token_claims(token, uploader_id)
-        match = /\Aclut_([A-Za-z0-9_-]+)\.([0-9a-f]{64})\z/.match(token.to_s)
-        fail!(ErrorCodes::UPLOAD_TOKEN_INVALID) unless match
+      # A client token's claims, checked as the API checks them for an uploader upload: signed
+      # with the mock's key for this project and uploader, unexpired and unused.
+      def client_upload_token_claims(token, uploader_id)
+        match = /\Aclct_([A-Za-z0-9_-]+)\.([0-9a-f]{64})\z/.match(token.to_s)
+        fail!('client-token/invalid', status: 401) unless match
         body, signature = match.captures
-        expected = OpenSSL::HMAC.hexdigest('SHA256', Digest::SHA256.hexdigest(@api_key), UploadTokens::SIGNING_CONTEXT + body)
+        expected = OpenSSL::HMAC.hexdigest('SHA256', Digest::SHA256.hexdigest(@api_key), ClientTokens::SIGNING_CONTEXT + body)
         claims = begin
           JSON.parse("#{body.tr('-_', '+/')}#{'=' * (-body.size % 4)}".unpack1('m0'))
         rescue ArgumentError, JSON::ParserError
           nil
         end
-        unless OpenSSL.fixed_length_secure_compare(signature, expected) && claims.is_a?(Hash) && claims['u'] == uploader_id
-          fail!(ErrorCodes::UPLOAD_TOKEN_INVALID)
+        unless claims.is_a?(Hash) && claims['v'] == 1 && claims['p'] == @project_id &&
+               claims['k'].is_a?(String) && !claims['k'].empty?
+          fail!('client-token/invalid', status: 401)
         end
-        fail!(ErrorCodes::UPLOAD_TOKEN_EXPIRED) unless claims['e'].is_a?(Integer) && claims['e'] > @now.call
-        if claims['e'] > @now.call + (MAX_UPLOAD_TOKEN_EXPIRES_IN * 1000) + GRANT_CLOCK_SKEW_MS
-          fail!(ErrorCodes::UPLOAD_TOKEN_INVALID, 'The upload token lasts longer than an upload token may last',
-                details: { 'maxExpiresInSeconds' => MAX_UPLOAD_TOKEN_EXPIRES_IN })
+        upload = claims['u']
+        fail!('client-token/invalid', status: 401) unless upload.is_a?(Hash) && upload['u'] == uploader_id
+        unless claims['e'].is_a?(Integer) || (claims['e'].is_a?(Float) && claims['e'].finite?)
+          fail!('client-token/invalid', status: 401)
         end
-        fail!(ErrorCodes::UPLOAD_TOKEN_USED) if @used_upload_tokens.include?(claims['n'])
+        fail!('client-token/expired', status: 401) unless claims['e'] > @now.call
+        if claims['e'] > @now.call + (MAX_CLIENT_TOKEN_EXPIRES_IN * 1000) + GRANT_CLOCK_SKEW_MS
+          fail!('client-token/invalid',
+                "The client token lasts longer than #{MAX_CLIENT_TOKEN_EXPIRES_IN} seconds, the longest a client token may last. Sign it with a shorter expiresIn.",
+                details: { 'maxExpiresInSeconds' => MAX_CLIENT_TOKEN_EXPIRES_IN }, status: 401)
+        end
+        fail!('client-token/invalid', status: 401) unless OpenSSL.fixed_length_secure_compare(signature, expected)
+        nonce = upload['n']
+        unless nonce.nil?
+          fail!('client-token/invalid', status: 401) unless nonce.is_a?(String) && !nonce.empty?
+          fail!('client-token/used', status: 409) if @used_client_tokens.include?(nonce)
+        end
         claims
       end
 
@@ -819,7 +831,7 @@ module CalmLens
         add_event('type' => type, 'severity' => 'low', 'assetId' => item['id'], 'actor' => deep_copy(actor), 'facts' => facts)
       end
 
-      def fail!(code, message = nil, details: nil) = raise(Failure.new(code, message, details: details))
+      def fail!(code, message = nil, details: nil, status: nil) = raise(Failure.new(code, message, details: details, status: status))
 
       # `asset/duplicate-external-id`, naming the stored asset that holds the external ID in
       # `details['assetId']`, like the API.
@@ -865,17 +877,85 @@ module CalmLens
         invalid!('validation/invalid-value', 'name', trimmed, variant: 'slash') if trimmed.include?('/')
       end
 
-      # Like the API's schema (METADATA_ITEM_SCHEMA): metadata is nil or a list of `{id, value}`
-      # Hashes with a String `id` and any JSON `value`.
+      # Like the API's schema (ASSET_METADATA_MAP_SCHEMA): metadata is nil or a `{ fieldId => value }`
+      # Hash of at most 100 entries.
       def check_metadata(metadata)
         return if metadata.nil?
 
-        invalid!('validation/invalid-type', 'metadata', metadata) unless metadata.is_a?(Array)
-        metadata.each_with_index do |item, index|
-          invalid!('validation/invalid-type', "metadata.#{index}", item) unless item.is_a?(Hash)
-          invalid!('validation/invalid-type', "metadata.#{index}.id", MockValidation.at(item, 'id')) unless item['id'].is_a?(String)
-          invalid!('validation/invalid-value', "metadata.#{index}.value") unless item.key?('value')
+        invalid!('validation/invalid-type', 'metadata', metadata) unless metadata.is_a?(Hash)
+        invalid!('validation/too-big', 'metadata', metadata) if metadata.size > 100
+      end
+
+      def clean_metadata(metadata)
+        return {} unless metadata.is_a?(Hash)
+
+        metadata.each_with_object({}) { |(key, value), kept| kept[key] = deep_copy(value) unless value.nil? }
+      end
+
+      def assert_valid_metadata(metadata)
+        check_metadata(metadata)
+        return unless metadata.is_a?(Hash) && !@metadata_fields.empty?
+
+        by_id = @metadata_fields.to_h { |field| [field['id'], field] }
+        issues = clean_metadata(metadata).filter_map { |key, value| metadata_issue(key, value, by_id[key]) }
+        return if issues.empty?
+
+        message = if issues.size == 1
+                    "#{issues[0]['path']}: #{issues[0]['message']}"
+                  else
+                    "The request has #{issues.size} problems; details.issues lists each."
+                  end
+        raise Failure.new(ErrorCodes::VALIDATION_INVALID_REQUEST, message, details: { 'issues' => issues }, status: 400)
+      end
+
+      def metadata_issue(key, value, field)
+        return nil unless field
+
+        path = "metadata.#{key}"
+        case field['type']
+        when 'string' then invalid_metadata_type(path, "Expected a string for #{key}") unless value.is_a?(String)
+        when 'number' then invalid_metadata_type(path, "Expected a finite number for #{key}") unless finite_number?(value)
+        when 'boolean' then invalid_metadata_type(path, "Expected a boolean for #{key}") unless boolean?(value)
+        when 'date' then date_metadata_issue(key, path, value)
+        when 'url' then url_metadata_issue(key, path, value)
         end
+      end
+
+      def finite_number?(value) = value.is_a?(Numeric) && !value.is_a?(Complex) && value.to_f.finite?
+      def invalid_metadata_type(path, message) = { 'path' => path, 'message' => message, 'code' => 'validation/invalid-type' }
+      def invalid_metadata_value(path, message) = { 'path' => path, 'message' => message, 'code' => 'validation/invalid-value' }
+
+      def date_metadata_issue(key, path, value)
+        return invalid_metadata_type(path, "Expected an ISO-8601 date string for #{key}") unless value.is_a?(String)
+        return nil if value.match?(ISO_DATE_PATTERN) && valid_iso_date?(value)
+
+        invalid_metadata_value(path, "Expected a valid ISO-8601 date for #{key}")
+      end
+
+      def valid_iso_date?(value)
+        DateTime.parse(value)
+        true
+      rescue Date::Error
+        false
+      end
+
+      def url_metadata_issue(key, path, value)
+        return invalid_metadata_type(path, "Expected a URL string for #{key}") unless value.is_a?(String)
+
+        uri = begin
+          URI.parse(value)
+        rescue URI::InvalidURIError
+          nil
+        end
+        return nil if uri && %w[http https].include?(uri.scheme&.downcase) && uri.host && !uri.host.empty?
+
+        invalid_metadata_value(path, "Expected an HTTP or HTTPS URL for #{key}")
+      end
+
+      def check_alt_text(object)
+        return unless object.key?('altText') && !object['altText'].nil? && !object['altText'].is_a?(String)
+
+        invalid!('validation/invalid-type', 'altText', object['altText'])
       end
 
       # Like the API's schema, checked before the asset is looked up: asset updates take no null
@@ -886,7 +966,8 @@ module CalmLens
 
         # Like the API's strict schema: a field the asset can't be updated with is refused.
         reject_unknown_keys(json, '', ASSET_UPDATE_KEYS)
-        check_metadata(json['metadata'])
+        assert_valid_metadata(json['metadata'])
+        check_alt_text(json)
         invalid!('validation/invalid-type', 'name', nil) if json.key?('name') && json['name'].nil?
       end
 
@@ -902,7 +983,8 @@ module CalmLens
       # Like the API: an upload's metadata is checked, then its MIME type, which must be one the
       # API can moderate (`upload/unsupported-type` with `details.mimeType` and `details.source`).
       def check_upload(options)
-        check_metadata(options['metadata'])
+        assert_valid_metadata(options['metadata'])
+        check_alt_text(options)
         type = options['contentType']
         return if type.nil? || Internal.accepted_upload_mime_type?(type)
 
@@ -1020,7 +1102,7 @@ module CalmLens
                when 'posts' then discussion_post(method, parts, json)
                when 'policies' then policies(method, parts, query, json)
                when 'lenses' then lens(method, parts, json)
-               when 'uploaders' then uploader(method, parts)
+               when 'uploaders' then uploader(method, parts, json)
                else route_not_found!(method, parts)
                end
         data.is_a?(Response) ? data : respond(200, deep_copy(data))
@@ -1038,7 +1120,7 @@ module CalmLens
         in ['POST', ['lenses']] then create_lens(json)
         in ['GET', ['folders']] then folder_page(query)
         in ['POST', ['folders']] then create_folder(json)
-        in [_, ['authors', *] | ['domains' | 'platform-settings' | 'picker-tokens' | 'discussion-imports' | 'threads' | 'posts']]
+        in [_, ['authors', *] | ['domains' | 'discussion-imports' | 'threads' | 'posts']]
           project_people(method, parts, query, json)
         in ['GET', ['hash-lists']] then page(project_hash_lists, query, JSON.generate([@project_id]))
         in ['POST', ['hash-lists']] then create_hash_list(json)
@@ -1047,25 +1129,21 @@ module CalmLens
         in ['GET', ['assets']] then list(query)
         in ['GET', ['assets', 'search']] then search(query)
         in ['GET', ['assets', 'by-external-id', String => external_id]] then by_external_id(external_id)
-        in ['GET', ['assets', String => asset_id, 'timeline']] then timeline(asset_id, query)
         in ['POST', ['assets', 'batch']] then batch(json)
         in ['POST', ['assets']] then create_upload(request)
         else configuration(method, parts, query, json)
         end
       end
 
-      # Project platform settings, comments, authors and domains.
+      # Comments, authors and domains.
       def project_people(method, parts, query, json)
         case [method, parts[2..]]
-        in ['GET', ['platform-settings']] then deep_copy(platform_settings)
-        in ['PATCH', ['platform-settings']] then update_platform_settings(json)
-        in ['POST', ['picker-tokens']] then create_picker_token(json)
         in ['POST', ['discussion-imports']] then import_discussions(@project_id, json)
         in ['GET', ['threads']] then list_threads(@project_id, query)
         in ['GET', ['posts']] then list_posts(@project_id, query)
         in ['GET', ['authors']] then list_authors(query)
         in [_, ['authors', String => author_id]] then author(method, author_id, json)
-        in ['GET', ['authors', String => author_id, 'signals']] then author_signals(author_id)
+        in ['GET', ['authors', String => author_id, 'signals']] then author_signals(author_id, query)
         in ['GET', ['authors', String => author_id, 'export']] then export_author(author_id)
         # The mock keeps no pictures, so there is none to remove.
         in ['DELETE', ['authors', String => author_id, 'avatar']] then show_author(find_author(author_id))
@@ -1099,12 +1177,16 @@ module CalmLens
       def configuration(method, parts, query, json)
         case [method, parts[2..]]
         in ['GET', ['uploaders']] then uploader_page(query)
+        in ['POST', ['uploaders']] then create_uploader(json)
         in ['PUT', ['uploaders']] then ensure_uploaders(json)
         in ['GET', ['settings']] then show_project_settings
-        in ['PUT', ['settings']] then update_project_settings(json)
-        in ['PATCH', ['settings']] then patch_project_settings(json)
+        in ['PUT', ['settings']] then replace_project_settings(json)
+        in ['PATCH', ['settings']] then update_project_settings(json)
         in ['GET', ['metadata-fields']] then show_metadata_fields
+        in ['POST', ['metadata-fields']] then create_metadata_field(json)
         in ['PUT', ['metadata-fields']] then ensure_metadata_fields(json)
+        in ['GET', ['metadata-fields', String => field_id]] then retrieve_metadata_field(field_id)
+        in ['PATCH', ['metadata-fields', String => field_id]] then update_metadata_field(field_id, json)
         in ['DELETE', ['metadata-fields', String => field_id]] then delete_metadata_field(field_id, query)
         else route_not_found!(method, parts)
         end
@@ -1122,10 +1204,10 @@ module CalmLens
 
       # The argument each batch operation needs (POST_ASSET_BATCH_OPERATION_BODY_SCHEMA).
       BATCH_ARGUMENTS = { 'add-tags' => 'tags', 'remove-tags' => 'tags', 'move' => 'folderId',
-                          'update-metadata' => 'metadata' }.freeze
+                          'set-visibility' => 'visibility', 'update-metadata' => 'metadata' }.freeze
       private_constant :BATCH_ARGUMENTS
-      BATCH_OPERATIONS = %w[delete delete-permanently restore remove-content add-tags remove-tags move update-metadata
-                            auto-tag].freeze
+      BATCH_OPERATIONS = %w[delete delete-permanently restore remove-content add-tags remove-tags move set-visibility
+                            update-metadata auto-tag].freeze
       private_constant :BATCH_OPERATIONS
 
       # POST /projects/:id/assets/batch: like the API, every ID must be an asset ID
@@ -1140,8 +1222,8 @@ module CalmLens
       # /assets/:id?permanent=true does; `restore` restores each trashed asset; `auto-tag` has each
       # asset ask for automatic tagging and describes it in place ({#request_auto_tagging});
       # `remove-content` removes the content like DELETE /assets/:id/content; `add-tags`,
-      # `remove-tags`, `move` and `update-metadata` edit each asset and record no event. Each event
-      # carries the batch's `batch-id` fact. Mock assets carry no safety holds.
+      # `remove-tags`, `move`, `set-visibility` and `update-metadata` edit each asset and record no
+      # event. Each event carries the batch's `batch-id` fact. Mock assets carry no safety holds.
       def batch(json)
         ids = MockValidation.at(json, 'assetIds')
         check_batch_ids(ids)
@@ -1151,9 +1233,10 @@ module CalmLens
         # Like the API's schema, each operation takes the one argument it needs and no other.
         needed = BATCH_ARGUMENTS[operation]
         invalid!('validation/invalid-value', needed) if needed && !json.key?(needed)
-        (%w[tags folderId metadata] - [needed]).each do |field|
+        (%w[tags folderId visibility metadata] - [needed]).each do |field|
           invalid!('validation/invalid-value', field, json[field]) if json.key?(field)
         end
+        assert_valid_metadata(json['metadata']) if operation == 'update-metadata'
         check_folder(json['folderId']) if operation == 'move' && json['folderId']
         # Like the API, only restoring and deleting for good see assets in the trash, and both need
         # `assets:trash`: deleting for good bypasses the trash, so wherever the asset is.
@@ -1198,22 +1281,16 @@ module CalmLens
         end
       end
 
-      # Checks a batch's `tags`, `folderId` and `metadata` as the API's schema does, when sent.
+      # Checks a batch's `tags`, `folderId`, `visibility` and `metadata` as the API's schema does, when sent.
       def check_batch_arguments(json)
-        if json.key?('tags')
-          tags = json['tags']
-          invalid!('validation/invalid-type', 'tags', tags) unless tags.is_a?(Array)
-          tags.each_with_index do |tag, index|
-            invalid!('validation/invalid-type', "tags.#{index}", tag) unless tag.is_a?(String)
-            invalid!('validation/invalid-value', "tags.#{index}", tag) if tag.strip.length >= 200
-          end
-          invalid!('validation/too-small', 'tags', tags) if tags.empty?
-          invalid!('validation/too-big', 'tags', tags) if tags.size > 50
-        end
+        check_batch_tags(json['tags']) if json.key?('tags')
         folder_id = json['folderId']
         unless folder_id.nil?
           invalid!('validation/invalid-type', 'folderId', folder_id) unless folder_id.is_a?(String)
           invalid!('validation/invalid-format', 'folderId', folder_id) unless folder_id.match?(/\Afldr_[0-9A-Za-z]{20}\z/)
+        end
+        if json.key?('visibility') && !%w[public private].include?(json['visibility'])
+          invalid!('validation/invalid-value', 'visibility', json['visibility'])
         end
         return unless json.key?('metadata')
 
@@ -1221,12 +1298,21 @@ module CalmLens
         invalid!('validation/invalid-type', 'metadata', metadata) if metadata.nil?
         check_metadata(metadata)
         invalid!('validation/too-small', 'metadata', metadata) if metadata.empty?
-        invalid!('validation/too-big', 'metadata', metadata) if metadata.size > 100
+      end
+
+      def check_batch_tags(tags)
+        invalid!('validation/invalid-type', 'tags', tags) unless tags.is_a?(Array)
+        tags.each_with_index do |tag, index|
+          invalid!('validation/invalid-type', "tags.#{index}", tag) unless tag.is_a?(String)
+          invalid!('validation/invalid-value', "tags.#{index}", tag) if tag.strip.length >= 200
+        end
+        invalid!('validation/too-small', 'tags', tags) if tags.empty?
+        invalid!('validation/too-big', 'tags', tags) if tags.size > 50
       end
 
       # What a batch edit changes on an asset, as the API applies it (editedValues), or nil when it
-      # changes nothing: tags added or removed keep the asset's others, and metadata items are set by
-      # ID, a null value removing one.
+      # changes nothing: tags added or removed keep the asset's others, and metadata keys are set in
+      # the map, a null value removing one.
       def batch_edited_values(item, operation, json)
         tags = item['tags'] || []
         case operation
@@ -1237,12 +1323,12 @@ module CalmLens
           removing = json['tags'].map(&:strip)
           kept = tags.reject { |tag| removing.include?(tag) }
           kept.size == tags.size ? nil : { 'tags' => kept }
+        when 'set-visibility'
+          item['visibility'] == json['visibility'] ? nil : { 'visibility' => json['visibility'] }
         when 'update-metadata'
-          items = (item['metadata'] || []).to_h { |entry| [entry['id'], entry] }
-          json['metadata'].each do |entry|
-            entry['value'].nil? ? items.delete(entry['id']) : items[entry['id']] = deep_copy(entry)
-          end
-          items.values == item['metadata'] ? nil : { 'metadata' => items.values }
+          next_meta = (item['metadata'] || {}).dup
+          json['metadata'].each { |key, value| value.nil? ? next_meta.delete(key) : next_meta[key] = deep_copy(value) }
+          { 'metadata' => next_meta }
         end
       end
 
@@ -1499,11 +1585,10 @@ module CalmLens
 
       def project_folders = @state.folders.values.select { |item| item['projectId'] == @project_id }
 
-      # Like the API: without a cursor, no events and a `nextCursor` for now; with one, up to `pageSize`
-      # events added since, oldest first, of the `types` (comma-separated) and `assetId` asked for;
-      # with `since` (milliseconds, not with a cursor), from the first event created then or later.
-      # `nextCursor` is never nil, and a cursor belongs to the filters it was issued with. The mock's
-      # key holds every permission, so no event type is excluded.
+      # Like the API: omit `cursor` and `since` to list retained events from the beginning, or pass
+      # `since` (milliseconds, not with a cursor) to start from a later time; `nextCursor` continues
+      # from each page. `nextCursor` is never nil, and a cursor belongs to the filters it was issued
+      # with. The mock's key holds every permission, so no event type is excluded.
       def events(query)
         size = check_range(query.fetch('pageSize', DEFAULT_PAGE_SIZE), 'pageSize', MAX_PAGE_SIZE)
         # Like the API, `types` is split at commas (so an empty value is one empty type).
@@ -1521,7 +1606,6 @@ module CalmLens
         }
         feed = @state.events
         position = feed_start(query, filter)
-        return { 'items' => [], 'nextCursor' => "mock_#{feed.size}~#{filter}", 'hasMore' => false, 'excludedTypes' => [] } unless position
 
         taken = []
         following = position
@@ -1535,7 +1619,7 @@ module CalmLens
       end
 
       # Where an events page starts: the first event created at `since` or later, the cursor's
-      # position, or nil for a first request without either.
+      # position, or 0 (`since = 0`) when both are omitted.
       def feed_start(query, filter)
         feed = @state.events
         if query.key?('since')
@@ -1546,7 +1630,7 @@ module CalmLens
           since = since.to_i
           return feed.index { |event| event['createdAt'] >= since } || feed.size
         end
-        return unless query['cursor']
+        return 0 unless query['cursor']
 
         match = query['cursor'].to_s.match(/\Amock_(\d+)~(.*)\z/)
         position = match && match[2] == filter ? Integer(match[1], 10) : nil
@@ -1638,6 +1722,45 @@ module CalmLens
              default: { 'field' => 'createdAt', 'direction' => 'asc' })
       end
 
+      def find_uploader_by_id(uploader_id)
+        @uploaders.values.find { |item| item['id'] == uploader_id } || fail!(ErrorCodes::UPLOADER_NOT_FOUND)
+      end
+
+      UPLOADER_DEFINITION_KEYS = %w[
+        key name access enabled allowedContentTypes maxSizeInBytes folderId policyId visibility
+        processingOptions revealDecision allowOverwrite dailyUploadLimit
+      ].freeze
+      private_constant :UPLOADER_DEFINITION_KEYS
+
+      def parse_uploader_definition(definition, path, allow_revision:)
+        invalid!('validation/invalid-type', path, definition) unless definition.is_a?(Hash)
+        allowed_keys = (allow_revision ? ['revision'] : []) + UPLOADER_DEFINITION_KEYS
+        reject_unknown_keys(definition, path, allowed_keys)
+        check_uploader_names(definition, path)
+        values = uploader_values(definition)
+        limited = ![nil, 0].include?(values['dailyUploadLimit'])
+        fail!(ErrorCodes::UPLOADER_DAILY_LIMIT_REQUIRED) if values['access'] == 'anyone' && !limited
+        values
+      end
+
+      def create_uploader(json)
+        values = parse_uploader_definition(json, '', allow_revision: false)
+        fail!(ErrorCodes::UPLOADER_KEY_TAKEN, details: { 'key' => values['key'] }) if @uploaders.key?(values['key'])
+
+        respond(201, deep_copy(save_uploader(nil, values)))
+      end
+
+      def update_uploader(uploader_id, json)
+        existing = find_uploader_by_id(uploader_id)
+        reject_unknown_keys(json, '', ['revision'] + (UPLOADER_DEFINITION_KEYS - ['key']))
+        if json.key?('revision') && json['revision'] != existing['revision']
+          fail!(ErrorCodes::UPLOADER_REVISION_CONFLICT, details: { 'key' => existing['key'], 'revision' => existing['revision'] })
+        end
+        merged = existing.slice(*UPLOADER_DEFINITION_KEYS).merge(json.slice(*(UPLOADER_DEFINITION_KEYS - ['key'])))
+        values = parse_uploader_definition(merged, '', allow_revision: false)
+        save_uploader(existing, values)
+      end
+
       # Like the API: every uploader's revision and settings are checked before any is saved, and the
       # stored uploaders come back in the order sent.
       def ensure_uploaders(json)
@@ -1646,17 +1769,12 @@ module CalmLens
         invalid!('validation/too-small', 'uploaders', definitions) if definitions.empty?
 
         plans = definitions.each_with_index.map do |definition, index|
-          invalid!('validation/invalid-type', "uploaders.#{index}", definition) unless definition.is_a?(Hash)
-          check_uploader_names(definition, index)
-          existing = @uploaders[definition['key']]
+          values = parse_uploader_definition(definition, "uploaders.#{index}", allow_revision: true)
+          existing = @uploaders[values['key']]
           stored = existing ? existing['revision'] : 0
           if definition.key?('revision') && definition['revision'] != stored
-            fail!(ErrorCodes::UPLOADER_REVISION_CONFLICT, details: { 'key' => definition['key'], 'revision' => stored })
+            fail!(ErrorCodes::UPLOADER_REVISION_CONFLICT, details: { 'key' => values['key'], 'revision' => stored })
           end
-          values = uploader_values(definition)
-          limited = ![nil, 0].include?(values['dailyUploadLimit'])
-          fail!(ErrorCodes::UPLOADER_DAILY_LIMIT_REQUIRED) if values['access'] == 'anyone' && !limited
-
           [existing, values]
         end
         { 'uploaders' => plans.map { |existing, values| save_uploader(existing, values) } }
@@ -1677,7 +1795,7 @@ module CalmLens
 
       # Saves an uploader's values under its key; an unchanged uploader keeps its revision.
       def save_uploader(existing, values)
-        return existing if existing && existing.slice(*values.keys) == values
+        return existing if existing && canonical(existing.slice(*values.keys)) == canonical(values)
 
         now = @now.call
         @uploaders[values['key']] =
@@ -1686,26 +1804,36 @@ module CalmLens
             'createdAt' => existing ? existing['createdAt'] : now, 'updatedAt' => now }
       end
 
-      # DELETE /uploaders/:id.
-      def uploader(method, parts)
-        route_not_found!(method, parts) unless method == 'DELETE' && parts.size == 2
-        uploader = @uploaders.values.find { |item| item['id'] == parts[1] }
-        fail!(ErrorCodes::UPLOADER_NOT_FOUND) unless uploader
-        @uploaders.delete(uploader['key'])
-        {}
+      # GET, PATCH and DELETE /uploaders/:id.
+      def uploader(method, parts, json)
+        route_not_found!(method, parts) unless parts.size == 2
+        case method
+        when 'GET' then find_uploader_by_id(parts[1])
+        when 'PATCH' then update_uploader(parts[1], json)
+        when 'DELETE'
+          item = find_uploader_by_id(parts[1])
+          @uploaders.delete(item['key'])
+          {}
+        else route_not_found!(method, parts)
+        end
       end
 
       def show_project_settings
-        settings = { 'retainContent' => true, 'blockUnmoderatedAssets' => true,
-                     'storeSensitiveMetadata' => false,
-                     'streamingEnabled' => false, 'autoTaggingEnabled' => false, 'aiMediaSearchEnabled' => false,
-                     'remoteUrlRule' => nil, 'trashRetentionDays' => 30 }.merge(@project_settings)
+        settings = {
+          'retainContent' => true, 'blockUnmoderatedAssets' => true, 'trashRetentionDays' => 30,
+          'storeSensitiveMetadata' => false, 'streamingEnabled' => false, 'autoTaggingEnabled' => false,
+          'aiMediaSearchEnabled' => false, 'remoteUrlRule' => nil, 'origins' => [], 'defaultFolderId' => nil,
+          'humanCheck' => 'invisible', 'nativeApps' => false
+        }.merge(@project_settings)
+        settings['discussions'] = resolve_discussion_settings(@project_settings['discussions'])
+        settings['theme'] = resolve_site_theme(@project_settings['theme'])
         settings['humanReview'] = { 'allowedSamplePercent' => 0, 'restrictedSamplePercent' => 0, 'uncertaintyMarginPercent' => 0,
                                     'reviewMissingEvidence' => false }.merge(@project_settings['humanReview'] || {})
         # Like the API, which merges what is stored with the defaults member by member.
         settings['authorRules'] = merge_patch(DEFAULT_AUTHOR_RULES, @project_settings['authorRules'] || {})
         settings['authorSignals'] = merge_patch(DEFAULT_AUTHOR_SIGNALS, @project_settings['authorSignals'] || {})
-        { 'projectId' => @project_id, 'revision' => @settings_revision, 'settings' => settings }
+        { 'projectId' => @project_id, 'revision' => @settings_revision, 'avatarUploaderId' => nil,
+          'attachmentUploaderId' => nil, 'settings' => settings }
       end
 
       # A revision to check, from a body or the query; none refuses nothing.
@@ -1715,23 +1843,32 @@ module CalmLens
         fail!(ErrorCodes::PROJECT_SETTINGS_REVISION_CONFLICT)
       end
 
-      # Like the API's schema: an uploader's `key` is 1 or more characters, it names a `projectId` and
-      # its `name` isn't empty.
-      def check_uploader_names(definition, index)
+      # Like the API's schema: an uploader's `key` is 1 or more characters and its `name` isn't empty.
+      def check_uploader_names(definition, path)
+        prefix = path.empty? ? '' : "#{path}."
         key = MockValidation.at(definition, 'key')
-        invalid!('validation/invalid-type', "uploaders.#{index}.key", key) unless key.is_a?(String)
-        invalid!('validation/too-small', "uploaders.#{index}.key", key) if key.empty?
-        check_sane_name("uploaders.#{index}.name", MockValidation.at(definition, 'name'))
+        invalid!('validation/invalid-type', "#{prefix}key", key) unless key.is_a?(String)
+        invalid!('validation/too-small', "#{prefix}key", key) if key.empty?
+        check_sane_name("#{prefix}name", MockValidation.at(definition, 'name'))
       end
 
       # Replaces the settings: those left out return to their defaults. A real change bumps the revision.
-      def update_project_settings(json)
+      def replace_project_settings(json)
         check_settings_revision(json['revision'])
-        invalid!('validation/invalid-type', 'settings', MockValidation.at(json, 'settings')) unless json['settings'].is_a?(Hash)
+        settings = check_object(MockValidation.at(json, 'settings'), 'settings').dup
+        origins = settings.key?('origins') ? check_site_origins(settings['origins'], 'settings.origins') : nil
+        check_project_folder_id(settings['defaultFolderId'], 'settings.defaultFolderId') if settings.key?('defaultFolderId')
+        check_enum(settings['humanCheck'], 'settings.humanCheck', HUMAN_CHECK_MODES) if settings.key?('humanCheck')
+        check_native_apps(settings['nativeApps'], 'settings.nativeApps') if settings.key?('nativeApps')
+        discussions = settings.key?('discussions') ? check_discussion_settings(settings['discussions'], 'settings.discussions') : nil
+        theme = settings.key?('theme') ? check_site_theme(settings['theme'], 'settings.theme') : nil
 
         before = show_project_settings['settings']
         previous = @project_settings
-        @project_settings = json['settings']
+        settings['origins'] = origins if origins
+        settings['discussions'] = resolve_discussion_settings(discussions) if discussions
+        settings['theme'] = resolve_site_theme(theme) if theme
+        @project_settings = settings
         if show_project_settings['settings'] == before
           @project_settings = previous
         else
@@ -1742,10 +1879,38 @@ module CalmLens
 
       # Like the API: the merge patch applies to the current settings, defaults included, and `nil`
       # returns a setting to its default.
-      def patch_project_settings(json)
-        invalid!('validation/invalid-type', 'settings', MockValidation.at(json, 'settings')) unless json['settings'].is_a?(Hash)
+      def update_project_settings(json)
+        check_settings_revision(json['revision'])
+        settings = check_object(MockValidation.at(json, 'settings'), 'settings')
+        check_site_origins(settings['origins'], 'settings.origins') unless settings['origins'].nil?
+        check_project_folder_id(settings['defaultFolderId'], 'settings.defaultFolderId') if settings.key?('defaultFolderId')
+        check_enum(settings['humanCheck'], 'settings.humanCheck', HUMAN_CHECK_MODES) unless settings['humanCheck'].nil?
+        check_native_apps(settings['nativeApps'], 'settings.nativeApps') unless settings['nativeApps'].nil?
+        check_discussion_settings(settings['discussions'], 'settings.discussions') unless settings['discussions'].nil?
+        check_site_theme(settings['theme'], 'settings.theme') unless settings['theme'].nil?
 
-        update_project_settings(json.merge('settings' => merge_patch(show_project_settings['settings'], json['settings'])))
+        merged = normalize_patched_project_settings(merge_patch(show_project_settings['settings'], settings))
+        replace_project_settings(json.merge('settings' => merged))
+      end
+
+      def normalize_patched_project_settings(value)
+        return value unless value.is_a?(Hash)
+
+        copy = value.dup
+        if copy['discussions'].is_a?(Hash)
+          disc = copy['discussions']
+          copy['discussions'] = disc.merge('closeAfterDays' => disc['closeAfterDays'])
+        end
+        if copy['theme'].is_a?(Hash)
+          theme = copy['theme'].dup
+          theme['radius'] = nil unless theme.key?('radius')
+          theme['fontFamily'] = nil unless theme.key?('fontFamily')
+          SITE_THEME_SCHEMES.each do |scheme|
+            theme[scheme] = DEFAULT_SITE_THEME_PALETTE.merge(theme[scheme]) if theme[scheme].is_a?(Hash)
+          end
+          copy['theme'] = theme
+        end
+        copy
       end
 
       # `patch` applied to `target` as a JSON Merge Patch (RFC 7396): objects merge member by member
@@ -1764,15 +1929,66 @@ module CalmLens
         merged
       end
 
+      def normalize_metadata_field(raw, path = '')
+        prefix = path.empty? ? '' : "#{path}."
+        id = check_text(MockValidation.at(raw, 'id'), "#{prefix}id", 1, 128)
+        invalid!('validation/invalid-format', "#{prefix}id", id) unless id.match?(/\A[a-zA-Z][a-zA-Z0-9._-]*\z/)
+        title = check_text(MockValidation.at(raw, 'title'), "#{prefix}title", 1, 100)
+        description = raw['description'].nil? ? nil : check_text(raw['description'], "#{prefix}description", 0, 500)
+        type = MockValidation.at(raw, 'type')
+        check_enum(type, "#{prefix}type", METADATA_FIELD_TYPES)
+        icon = raw['icon'].nil? ? 'tag' : raw['icon']
+        check_enum(icon, "#{prefix}icon", METADATA_FIELD_ICONS)
+        color = raw['color'].nil? ? '#64748b' : raw['color']
+        invalid!('validation/invalid-type', "#{prefix}color", color) unless color.is_a?(String)
+        invalid!('validation/invalid-format', "#{prefix}color", color) unless color.match?(/\A#[0-9a-fA-F]{6}\z/)
+        { 'id' => id, 'title' => title, 'type' => type, 'icon' => icon, 'color' => color }
+          .merge(description.nil? ? {} : { 'description' => description })
+      end
+
       def show_metadata_fields = { 'projectId' => @project_id, 'revision' => @settings_revision, 'fields' => @metadata_fields }
+
+      def retrieve_metadata_field(field_id)
+        @metadata_fields.find { |field| field['id'] == field_id } ||
+          fail!(ErrorCodes::METADATA_FIELD_NOT_FOUND, details: { 'fieldId' => field_id })
+      end
+
+      def create_metadata_field(json)
+        reject_unknown_keys(json, '', %w[revision id title description type icon color])
+        check_settings_revision(json['revision'])
+        created = normalize_metadata_field(json)
+        if @metadata_fields.any? { |field| field['id'] == created['id'] }
+          fail!(ErrorCodes::METADATA_FIELD_ALREADY_EXISTS, details: { 'fieldId' => created['id'] })
+        end
+        @metadata_fields += [created]
+        @settings_revision += 1
+        respond(201, deep_copy(created))
+      end
+
+      def update_metadata_field(field_id, json)
+        reject_unknown_keys(json, '', %w[revision title description type icon color])
+        index = @metadata_fields.index { |field| field['id'] == field_id }
+        fail!(ErrorCodes::METADATA_FIELD_NOT_FOUND, details: { 'fieldId' => field_id }) unless index
+        check_settings_revision(json['revision'])
+        existing = @metadata_fields[index]
+        description = json.key?('description') ? json['description'] : existing['description']
+        merged = normalize_metadata_field(existing.merge(json.slice('title', 'type', 'icon', 'color'))
+                                                  .merge('description' => description))
+        if canonical(merged) != canonical(existing)
+          @metadata_fields = @metadata_fields.each_with_index.map { |entry, idx| idx == index ? merged : entry }
+          @settings_revision += 1
+        end
+        merged
+      end
 
       # Creates or replaces fields by ID, keeping the others in order. A real change bumps the revision.
       def ensure_metadata_fields(json)
         check_settings_revision(json['revision'])
-        fields = json['fields']
-        invalid!('validation/invalid-type', 'fields', MockValidation.at(json, 'fields')) unless fields.is_a?(Array)
-        invalid!('validation/too-small', 'fields', fields) if fields.empty?
+        raw_fields = json['fields']
+        invalid!('validation/invalid-type', 'fields', MockValidation.at(json, 'fields')) unless raw_fields.is_a?(Array)
+        invalid!('validation/too-small', 'fields', raw_fields) if raw_fields.empty?
 
+        fields = raw_fields.each_with_index.map { |field, index| normalize_metadata_field(field, "fields.#{index}") }
         by_id = fields.to_h { |field| [field['id'], field] }
         known = @metadata_fields.map { |field| field['id'] }
         merged = @metadata_fields.map { |field| by_id.fetch(field['id'], field) } + fields.reject { |field| known.include?(field['id']) }
@@ -1799,20 +2015,88 @@ module CalmLens
       # the others anywhere), including the asset's own text while its content is stored. Results
       # rank by the API's score, then newest first.
       def search(query)
+        text = check_search_query(query)
+        size = query.key?('pageSize') ? MockJsNumber.read(sent_query('pageSize', nil)) : 10
+        limit = check_range(size, 'pageSize', MAX_SEARCH_PAGE_SIZE)
+        mode = query.fetch('mode', 'hybrid')
+        invalid!('validation/invalid-value', 'mode', mode) unless %w[keyword semantic hybrid].include?(mode)
+        subtree = search_folder_subtree(query['folderId'])
+        accept = parse_accept_patterns(query['accept'])
+        cursor_filter = [text, mode, query['uploaderId'], query['folderId'], query['accept']]
+        offset = decode_search_cursor(query, cursor_filter)
+        all_items = search_matching_assets(text, query, subtree, accept)
+        page_items = all_items.slice(offset, limit) || []
+        has_more = offset + limit < all_items.length
+        next_cursor = has_more ? encode_search_cursor([offset + limit, *cursor_filter]) : nil
+        { 'query' => text, 'items' => page_items, 'semanticStatus' => 'disabled', 'nextCursor' => next_cursor,
+          'hasMore' => has_more }
+      end
+
+      def check_search_query(query)
         text = MockValidation.at(query, 'query')
         invalid!('validation/invalid-type', 'query', text) unless text.is_a?(String)
         text = text.strip
         invalid!('validation/too-small', 'query', text) if text.empty?
         invalid!('validation/too-big', 'query', text) if text.length > MAX_SEARCH_QUERY_LENGTH
-        # Search coerces its page size, as JavaScript's Number reads it.
-        size = query.key?('pageSize') ? MockJsNumber.read(sent_query('pageSize', nil)) : 10
-        limit = check_range(size, 'pageSize', MAX_SEARCH_PAGE_SIZE)
+        text
+      end
+
+      def search_folder_subtree(folder_id)
+        return nil unless folder_id && !folder_id.empty?
+
+        check_folder(folder_id)
+        ids = Set[folder_id]
+        loop do
+          added = project_folders.select { |folder| ids.include?(folder['parentId']) && !ids.include?(folder['id']) }
+          break if added.empty?
+
+          added.each { |folder| ids << folder['id'] }
+        end
+        ids
+      end
+
+      def parse_accept_patterns(raw_accept)
+        return nil unless raw_accept && !raw_accept.empty?
+
+        raw_accept.split(',').map { |part| part.strip.downcase }.reject(&:empty?)
+      end
+
+      def accept_matches?(patterns, format)
+        return true unless patterns
+
+        mime = mime_type(format)
+        patterns.any? do |pattern|
+          pattern == '*/*' || (pattern.end_with?('/*') ? mime.start_with?(pattern.delete_suffix('*')) : mime == pattern)
+        end
+      end
+
+      def encode_search_cursor(parts)
+        [JSON.generate(parts)].pack('m0').tr('+/', '-_').delete('=')
+      end
+
+      def decode_search_cursor(query, expected)
+        return 0 unless query.key?('cursor')
+
+        raw = query['cursor']
+        fail!(ErrorCodes::CURSOR_INVALID) unless raw.is_a?(String) && !raw.empty? && raw.length <= 2048
+        padded = raw.tr('-_', '+/') + ('=' * ((4 - (raw.length % 4)) % 4))
+        parsed = JSON.parse(padded.unpack1('m0').force_encoding(Encoding::UTF_8))
+        valid = parsed.is_a?(Array) && parsed.length == 6 && parsed[0].is_a?(Integer) && parsed[0] >= 1 &&
+                parsed[1..] == expected
+        fail!(ErrorCodes::CURSOR_INVALID) unless valid
+        parsed[0]
+      rescue ArgumentError, JSON::ParserError, EncodingError
+        fail!(ErrorCodes::CURSOR_INVALID)
+      end
+
+      def search_matching_assets(text, query, subtree, accept)
         normalized = text.downcase
         tokens = normalized.split(/\s+/).uniq.first(MAX_SEARCH_TOKENS)
         items = project_assets.filter_map do |item|
           next unless from_uploader?(item, query)
+          next if subtree && (!item['folderId'] || !subtree.include?(item['folderId']))
+          next unless accept_matches?(accept, item.dig('content', 'format'))
 
-          # An undecided asset's decision is searched as `pending`, as the API does.
           values = SEARCH_FIELDS.to_h do |field, path|
             value = item.dig(*path)
             value = 'pending' if value.nil? && field == 'classification.moderation.decision'
@@ -1824,9 +2108,7 @@ module CalmLens
           fields = values.filter_map { |field, value| field if tokens.any? { |token| search_match?(field, value, token) } }
           { 'asset' => item, 'score' => search_score(values, normalized), 'matchedFields' => fields }
         end
-        items = items.each_with_index.sort_by { |result, index| [-result['score'], -result['asset']['createdAt'].to_i, index] }
-                     .map(&:first)
-        { 'query' => text, 'items' => items.first(limit), 'semanticStatus' => 'disabled' }
+        items.each_with_index.sort_by { |result, index| [-result['score'], -result['asset']['createdAt'].to_i, index] }.map(&:first)
       end
 
       # The API's keyword score for the whole normalized query.
@@ -1918,12 +2200,12 @@ module CalmLens
                   'trashedAt' => nil, 'versionExternalId' => version_external_id, 'previousAssetId' => nil,
                   'replacedByAssetId' => nil, 'createdAt' => now, 'updatedAt' => now, 'name' => options['name'],
                   'externalId' => external_id, 'externalUrl' => url || options['externalUrl'],
-                  'type' => type || kind(mime, url), 'metadata' => options['metadata'] || [], 'authorId' => options['authorId'],
+                  'type' => type || kind(mime, url), 'metadata' => clean_metadata(options['metadata']), 'authorId' => options['authorId'],
                   # Like the API, only the posts CalmLens uses are kept, and only while the content is held.
                   'context' => context, 'tags' => options['tags'] || [],
                   # Like the API, automatic tags and alt text are empty until automatic tagging runs,
                   # which the mock does when the asset is decided ({#with_auto_tags}).
-                  'autoTags' => [], 'altText' => nil,
+                  'autoTags' => [], 'altText' => normalized_alt_text(options['altText']),
                   'autoTaggingStatus' => asks_for_auto_tagging?(processing) ? 'pending' : nil,
                   'visibility' => options.fetch('visibility', 'private'),
                   # Set as the asset's events are added (add_event).
@@ -2112,7 +2394,7 @@ module CalmLens
         check_uploader_limits(uploader, fields, data)
         retain = fields.dig('processingOptions', 'retainContent')
         retain = uploader.dig('processingOptions', 'retainContent') if retain.nil?
-        default_folder = platform_settings['defaultFolderId']
+        default_folder = show_project_settings['settings']['defaultFolderId']
         fields.merge('folderId' => uploader['folderId'] || fields['folderId'] || default_folder,
                      'visibility' => uploader['visibility'],
                      'processingOptions' => (fields['processingOptions'] || deep_copy(uploader['processingOptions']) || {}).merge(
@@ -2684,6 +2966,7 @@ module CalmLens
         in ['POST', 'restore'] then restore_asset(item)
         in ['POST', 'rollback'] then rollback_version(item)
         in ['GET', 'versions'] then list_versions(item, query)
+        in ['GET', 'timeline'] then timeline(id, query)
         in ['DELETE', 'content'] then remove_content(item)
         in ['GET', 'children'] then page(project_assets.select { |child| child['parentId'] == id }, query, id)
         in ['GET', 'similar'] then find_similar(query)
@@ -2692,14 +2975,24 @@ module CalmLens
         in ['POST', 'complete'] then complete_bundle(item)
         in ['POST', 'decision'] then decide_request(item, json)
         in ['POST', 'review-requests'] then request_review(item, json)
-        in ['POST', 'move']
-          # Like the API, a child asset stays in its parent's folder, moving only with it.
-          fail!(ErrorCodes::ASSET_CHILD_NOT_MOVABLE) if item['parentId']
-          check_folder(json['folderId']) if json['folderId']
-          move_with_children(item, json['folderId'])
+        in ['POST', 'move'] then move_asset(item, json)
         in ['POST', 'part'] then part(item, query, body)
         else route_not_found!(method, parts)
         end
+      end
+
+      def normalized_alt_text(value)
+        return nil unless value.is_a?(String)
+
+        trimmed = value.strip
+        trimmed.empty? ? nil : trimmed
+      end
+
+      def move_asset(item, json)
+        # Like the API, a child asset stays in its parent's folder, moving only with it.
+        fail!(ErrorCodes::ASSET_CHILD_NOT_MOVABLE) if item['parentId']
+        check_folder(json['folderId']) if json['folderId']
+        move_with_children(item, json['folderId'])
       end
 
       # `GET /assets/:assetId` with `waitFor=decision`: the API holds the answer until the decision is
@@ -2749,8 +3042,11 @@ module CalmLens
           holder = external_id_holder(json['externalId'], item['id'])
           duplicate_external_id!(holder) if holder
         end
-        # Like the API, null automatic tags are an empty list.
+        # Like the API, null automatic tags are an empty list, and null metadata is an empty map.
         json = json.merge('autoTags' => []) if json.key?('autoTags') && json['autoTags'].nil?
+        if json.key?('metadata')
+          json = json.merge('metadata' => json['metadata'].nil? ? {} : clean_metadata(json['metadata']))
+        end
         touch(item.merge!(json.except('id', 'projectId', 'upload', 'classification', 'content', 'sequence')))
       end
 
@@ -3208,7 +3504,8 @@ module CalmLens
 
       # `GET /projects/:projectId/authors/:authorId/signals`: the mock gives no bot or spam signals,
       # so an author it knows has none.
-      def author_signals(author_id)
+      def author_signals(author_id, query)
+        check_range(query.fetch('limit', 50), 'limit', 100)
         find_author(author_id)
         { 'items' => [] }
       end
@@ -3324,17 +3621,17 @@ module CalmLens
 
       def js_length(text) = text.encode(Encoding::UTF_16LE).bytesize / 2
 
-      def check_site_origins(origins)
-        invalid!('validation/invalid-type', 'origins', origins) unless origins.is_a?(Array)
+      def check_site_origins(origins, base_path = 'settings.origins')
+        invalid!('validation/invalid-type', base_path, origins) unless origins.is_a?(Array)
         checked = origins.each_with_index.map do |origin, index|
-          path = "origins.#{index}"
+          path = "#{base_path}.#{index}"
           invalid!('validation/invalid-type', path, origin) unless origin.is_a?(String)
           normalized = origin.strip.downcase
           invalid!('validation/too-big', path, normalized) if normalized.length > SITE_ORIGIN_MAX_LENGTH
           invalid!('validation/invalid-format', path, normalized) unless normalized.match?(SITE_ORIGIN_PATTERN)
           normalized
         end
-        invalid!('validation/too-big', 'origins', origins) if checked.size > SITE_ORIGINS_MAX
+        invalid!('validation/too-big', base_path, origins) if checked.size > SITE_ORIGINS_MAX
         checked
       end
 
@@ -3353,15 +3650,12 @@ module CalmLens
       def check_thread_title(title, path) = title.nil? ? nil : check_text(title, path, 0, THREAD_TITLE_MAX_LENGTH)
 
       # Discussions settings to change, as DISCUSSION_SETTINGS_UPDATE_SCHEMA reads them: every key optional,
-      # `signIn` a whole object of its own. nil when left out.
-      def check_discussion_settings(json, path)
-        return nil unless json.key?(path)
-
-        settings = check_object(json[path], path)
+      # `signIn` a whole object of its own.
+      def check_discussion_settings(value, path)
+        settings = check_object(value, path)
         reject_unknown_keys(settings, path, DEFAULT_DISCUSSION_SETTINGS.keys)
         DISCUSSION_SETTING_BOOLEANS.each do |key|
-          invalid!('validation/invalid-type', "#{path}.#{key}", settings[key]) if settings.key?(key) && ![true,
-                                                                                                          false].include?(settings[key])
+          invalid!('validation/invalid-type', "#{path}.#{key}", settings[key]) if settings.key?(key) && !boolean?(settings[key])
         end
         check_sign_in(settings, "#{path}.signIn") if settings.key?('signIn')
         check_enum(settings['premoderation'], "#{path}.premoderation", DISCUSSION_PREMODERATIONS) if settings.key?('premoderation')
@@ -3380,11 +3674,9 @@ module CalmLens
       end
 
       # Theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every key optional, a palette
-      # given is a whole palette, colours `#rrggbb` or nil, trimmed. nil when left out.
-      def check_site_theme(json, path)
-        return nil unless json.key?(path)
-
-        theme = check_object(json[path], path).dup
+      # given is a whole palette, colours `#rrggbb` or nil, trimmed.
+      def check_site_theme(value, path)
+        theme = check_object(value, path).dup
         reject_unknown_keys(theme, path, DEFAULT_SITE_THEME.keys)
         check_enum(theme['colorScheme'], "#{path}.colorScheme", %w[auto light dark]) if theme.key?('colorScheme')
         SITE_THEME_SCHEMES.each do |scheme|
@@ -3421,90 +3713,26 @@ module CalmLens
         deep_copy(base.merge(settings).merge('signIn' => base['signIn'].merge(settings['signIn'] || {})))
       end
 
+      def resolve_site_theme(theme)
+        theme ? deep_copy(DEFAULT_SITE_THEME.merge(theme)) : deep_copy(DEFAULT_SITE_THEME)
+      end
+
       # A cursor list that takes only `cursor`, `pageSize` and `filters` in its query.
       def check_list_query(query, filters = [])
         unknown = query.keys.find { |key| !%w[cursor pageSize].include?(key) && !filters.include?(key) }
         invalid!('validation/unknown-field', '', {}, key: unknown) if unknown
       end
 
-      def platform_settings
-        now = @now.call
-        @state.platform_settings[@project_id] ||= {
-          'projectId' => @project_id, 'origins' => [],
-          'defaultFolderId' => nil, 'humanCheck' => 'invisible',
-          'nativeApps' => false, 'discussions' => resolve_discussion_settings({}),
-          'theme' => deep_copy(DEFAULT_SITE_THEME),
-          # The mock makes no avatar or attachment uploader: its readers never have pictures or attachments.
-          'avatarUploaderId' => nil,
-          'attachmentUploaderId' => nil,
-          'createdAt' => now, 'updatedAt' => now, 'revision' => 1
-        }
-      end
-
-      def check_native_apps(json)
-        return unless json.key?('nativeApps')
-
-        native_apps = json['nativeApps']
-        invalid!('validation/invalid-type', 'nativeApps', native_apps) unless [true, false].include?(native_apps)
-      end
-
-      # `POST /projects/:projectId/picker-tokens`, as PickerApi.ts checks it: the lifetime (an hour at most,
-      # 10 minutes by default), a folder of the project and MIME types. The token is the mock's own:
-      # it names nothing, and nothing serves the picker's list from it.
-      def create_picker_token(json)
-        invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', %w[expiresInSeconds folderId accept])
-        ttl = DEFAULT_PICKER_TOKEN_EXPIRES_IN
-        ttl = check_integer(json['expiresInSeconds'], 'expiresInSeconds', 1, MAX_PICKER_TOKEN_EXPIRES_IN) if json.key?('expiresInSeconds')
-        folder_id = json['folderId']
-        if json.key?('folderId')
-          invalid!('validation/invalid-type', 'folderId', folder_id) unless folder_id.is_a?(String)
-          invalid!('validation/invalid-format', 'folderId', folder_id) unless folder_id.match?(/\Afldr_[0-9A-Za-z]{20}\z/)
-        end
-        if json.key?('accept')
-          accept = json['accept']
-          invalid!('validation/invalid-type', 'accept', accept) unless accept.is_a?(String)
-          invalid!('validation/too-big', 'accept', accept) if js_length(accept) > MAX_PICKER_ACCEPT_LENGTH
-          invalid!('validation/invalid-format', 'accept', accept) unless picker_accept?(accept)
-        end
-        check_folder(folder_id) if folder_id
-        respond(201, { 'token' => "clpt_mock.#{SecureRandom.hex(16)}", 'expiresAt' => @now.call + (ttl * 1000) })
-      end
-
-      # Whether `accept` lists 1 to 20 distinct MIME types or patterns (`image/*`, `video/mp4`),
-      # comma-separated, as the picker takes them; file extensions aren't.
-      def picker_accept?(accept)
-        types = accept.split(',').map { _1.strip.downcase }.reject(&:empty?).uniq
-        types.size.between?(1, MAX_PICKER_ACCEPT_TYPES) && types.all? { _1.match?(PICKER_MIME_PATTERN) }
-      end
-
-      def update_platform_settings(json)
-        invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', %w[origins defaultFolderId humanCheck nativeApps discussions theme
-                                         revision])
-        origins = json.key?('origins') ? check_site_origins(json['origins']) : nil
-        discussions = check_discussion_settings(json, 'discussions')
-        theme = check_site_theme(json, 'theme')
-        check_enum(json['humanCheck'], 'humanCheck', HUMAN_CHECK_MODES) if json.key?('humanCheck')
-        check_native_apps(json)
-        revision = json['revision']
-        invalid!('validation/invalid-type', 'revision', revision) if json.key?('revision') && !whole_number?(revision)
-        site = platform_settings
-        fail!(ErrorCodes::PROJECT_PLATFORM_SETTINGS_CHANGED) if json.key?('revision') && revision != site['revision']
-        site['defaultFolderId'] = site_folder_id(json['defaultFolderId']) if json.key?('defaultFolderId')
-        site['origins'] = origins if origins
-        site['humanCheck'] = json['humanCheck'] if json.key?('humanCheck')
-        site['nativeApps'] = json['nativeApps'] if json.key?('nativeApps')
-        site['theme'] = site['theme'].merge(theme) if theme
-        site.merge!('discussions' => resolve_discussion_settings(discussions, site['discussions']), 'updatedAt' => @now.call,
-                    'revision' => site['revision'] + 1)
+      def check_native_apps(value, path = 'settings.nativeApps')
+        invalid!('validation/invalid-type', path, value) unless boolean?(value)
       end
 
       # A project's default folder: nil (the project's root) or one of the project's folders.
-      def site_folder_id(folder_id)
+      def check_project_folder_id(folder_id, path = 'settings.defaultFolderId')
         return nil if folder_id.nil?
 
-        invalid!('validation/invalid-type', 'defaultFolderId', folder_id) unless folder_id.is_a?(String)
+        invalid!('validation/invalid-type', path, folder_id) unless folder_id.is_a?(String)
+        invalid!('validation/invalid-format', path, folder_id) unless folder_id.match?(/\Afldr_[0-9A-Za-z]{20}\z/)
         check_folder(folder_id)['id']
       end
 

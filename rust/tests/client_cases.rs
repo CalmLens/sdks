@@ -776,8 +776,8 @@ fn defaults_match_javascript() {
             json!(calmlens::DEFAULT_SIGNED_URL_EXPIRES_IN),
         ),
         (
-            "uploadTokenExpiresInSeconds",
-            json!(calmlens::DEFAULT_UPLOAD_TOKEN_SECONDS),
+            "clientTokenExpiresInSeconds",
+            json!(calmlens::DEFAULT_CLIENT_TOKEN_SECONDS),
         ),
         (
             "waitForDecisionTimeoutMs",

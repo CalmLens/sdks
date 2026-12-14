@@ -85,4 +85,13 @@ class MockEventsTest < Minitest::Test
     update = assert_raises(CalmLens::ConflictError) { mock.assets.update(other.id, external_id: 'post-1') }
     assert_equal ['asset/duplicate-external-id', { 'assetId' => holder.id }], [update.code, update.details]
   end
+
+  def test_events_list_defaults_since_to_zero_when_cursor_and_since_are_omitted
+    clock = 1_000
+    mock = CalmLens::MockServerClient.new(now: -> { clock += 100 })
+    asset = mock.assets.classify(name: 'note.txt', content: { data: 'hello', type: 'text/plain' })
+    events = mock.events.list
+    refute_empty events.items
+    assert_includes events.items.map { |event| event.resource&.id }, asset.id
+  end
 end

@@ -31,8 +31,7 @@ module CalmLens
       'events.list' => 'EventPage',
       'authors.list' => 'AuthorPage', 'authors.retrieve' => 'Author', 'authors.listSignals' => 'AuthorSignalList',
       'authors.export' => 'AuthorExport', 'authors.deleteAvatar' => 'Author', 'authors.updateProfile' => 'Author',
-      'projects.getPlatformSettings' => 'ProjectPlatformSettings', 'projects.importDiscussions' => 'DiscussionImportResult',
-      'projects.createPickerToken' => 'PickerToken',
+      'projects.importDiscussions' => 'DiscussionImportResult',
       'domains.list' => 'CustomDomainPage', 'domains.retrieve' => 'CustomDomain',
       'threads.list' => 'DiscussionThreadPage', 'threads.retrieve' => 'DiscussionThread',
       'posts.list' => 'DiscussionPostPage', 'posts.retrieve' => 'DiscussionPost',
@@ -40,7 +39,7 @@ module CalmLens
       'hashLists.listEntries' => 'HashListEntryPage', 'hashLists.addEntry' => 'HashListEntry',
       'policies.list' => 'PolicyPage', 'policies.retrieve' => 'Policy',
       'uploaders.list' => 'UploaderPage', 'uploaders.ensure' => 'UploadersEnsured',
-      'projectSettings.get' => 'ProjectSettingsResource', 'metadataFields.list' => 'MetadataFieldsResource'
+      'projectSettings.retrieve' => 'ProjectSettingsResource', 'metadataFields.list' => 'MetadataFieldsResource'
     }.freeze
 
     # Class names for fields whose derived name (parent class + field) would mislead:
@@ -63,9 +62,8 @@ module CalmLens
       'CategoryReports.sexual' => 'CategoryReport',
       'CategoryReport.qualifiers' => 'QualifierResult',
       'Classification::PersonDetection.people' => 'Classification::PersonDetection::Person',
-      'Asset.metadata' => 'MetadataItem',
-      'ProjectPlatformSettings.discussions' => 'DiscussionSettings',
-      'ProjectPlatformSettings::Theme.light' => 'ProjectPlatformSettings::Theme::Palette',
+      'ProjectSettingsResource::Settings.discussions' => 'DiscussionSettings',
+      'ProjectSettingsResource::Settings::Theme.light' => 'ProjectSettingsResource::Settings::Theme::Palette',
       'DiscussionPost.attachments' => 'PostAttachment',
       'AuthorExport::Post.attachments' => 'PostAttachment',
       'Asset::Content.metadata' => 'Asset::Content::FileMetadata',

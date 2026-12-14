@@ -19,7 +19,7 @@ The demo has no comments, so the Comments tab appears only against a real projec
 ## Run it against CalmLens
 
 1. In the portal, turn on your project's **Native apps** setting, and note the project ID and an uploader ID.
-2. Serve three endpoints on your server for the signed-in user, each answering `{ "token": "…" }`: `GET /upload` (an upload token, `uploadTokens.sign`), `GET /picker` (a picker token, `projects.createPickerToken`) and `GET /author` (an author token, `authorTokens.sign`).
+2. Serve three endpoints on your server for the signed-in user, each answering `{ "token": "…" }`: `GET /upload` (upload capability, `clientTokens.sign({ upload: { uploaderId } })`), `GET /picker` (read capability, `clientTokens.sign({ read: true })`) and `GET /author` (author capability, `clientTokens.sign({ author: user })`).
 3. Run the app with its settings in the environment (in Xcode, the scheme's environment variables):
 
 ```bash

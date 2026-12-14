@@ -82,9 +82,8 @@ type InMemoryDatabaseStorage struct {
 	// post's author and replyCount and an author's profile (from the author's profile fields)
 	// are derived when the mock reads them. A post also holds authorId,
 	// importId (its source ID in an import) and updatedAt.
-	PlatformSettings map[string]calmlens.JSON
-	Threads          map[string]calmlens.JSON
-	Posts            map[string]calmlens.JSON
+	Threads map[string]calmlens.JSON
+	Posts   map[string]calmlens.JSON
 }
 
 // InMemoryImageStorage holds uploaded content by asset ID.
@@ -1300,7 +1299,7 @@ func NewServerClient(options Options) (*MockServerClient, error) {
 	if db.HashListEntries == nil {
 		db.HashListEntries = map[string]calmlens.JSON{}
 	}
-	for _, records := range []*map[string]calmlens.JSON{&db.PlatformSettings, &db.Threads, &db.Posts} {
+	for _, records := range []*map[string]calmlens.JSON{&db.Threads, &db.Posts} {
 		if *records == nil {
 			*records = map[string]calmlens.JSON{}
 		}
@@ -1347,24 +1346,14 @@ func NewServerClient(options Options) (*MockServerClient, error) {
 	return mock, nil
 }
 
-// SignUploadToken signs an upload token with apiKey as UploadTokens.Sign does (with the same
-// checks), but at now and with nonce, so a test can compare exact tokens.
-func SignUploadToken(apiKey string, options calmlens.SignUploadTokenOptions, now time.Time, nonce string) (*calmlens.SignedUploadToken, error) {
-	signed, err := clock.SignUploadToken(apiKey, options, now, nonce)
+// SignClientToken signs a client token with apiKey and projectID as ClientTokens.Sign does (with
+// the same checks), but at now and with nonce, so a test can compare exact tokens.
+func SignClientToken(apiKey, projectID string, options calmlens.SignClientTokenOptions, now time.Time, nonce string) (*calmlens.SignedClientToken, error) {
+	signed, err := clock.SignClientToken(apiKey, projectID, options, now, nonce)
 	if err != nil {
 		return nil, err
 	}
-	return signed.(*calmlens.SignedUploadToken), nil
-}
-
-// SignAuthorToken signs an author token with apiKey as AuthorTokens.Sign does (with the
-// same checks), but at now, so a test can compare exact tokens.
-func SignAuthorToken(apiKey, projectID string, options calmlens.SignAuthorTokenOptions, now time.Time) (*calmlens.SignedAuthorToken, error) {
-	signed, err := clock.SignAuthorToken(apiKey, projectID, options, now)
-	if err != nil {
-		return nil, err
-	}
-	return signed.(*calmlens.SignedAuthorToken), nil
+	return signed.(*calmlens.SignedClientToken), nil
 }
 
 // SignAssetURL signs an asset URL with apiKey as CDN.SignAssetURL does (with the same checks),
@@ -1661,12 +1650,6 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"hashLists.list", "hashLists.iterate"}
 		case route == "hash-lists":
 			return []string{"hashLists.create"}
-		case route == "platform-settings" && method == "GET":
-			return []string{"projects.getPlatformSettings"}
-		case route == "platform-settings":
-			return []string{"projects.updatePlatformSettings"}
-		case route == "picker-tokens":
-			return []string{"projects.createPickerToken"}
 		case route == "discussion-imports":
 			return []string{"projects.importDiscussions"}
 		case route == "threads":
@@ -1679,18 +1662,26 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"domains.create"}
 		case route == "uploaders" && method == "GET":
 			return []string{"uploaders.list", "uploaders.iterate"}
+		case route == "uploaders" && method == "POST":
+			return []string{"uploaders.create"}
 		case route == "uploaders":
 			return []string{"uploaders.ensure"}
 		case route == "settings" && method == "GET":
-			return []string{"projectSettings.get"}
+			return []string{"projectSettings.retrieve"}
 		case route == "settings" && method == "PATCH":
-			return []string{"projectSettings.patch"}
-		case route == "settings":
 			return []string{"projectSettings.update"}
+		case route == "settings":
+			return []string{"projectSettings.replace"}
 		case route == "metadata-fields" && method == "GET":
 			return []string{"metadataFields.list"}
+		case route == "metadata-fields" && method == "POST":
+			return []string{"metadataFields.create"}
 		case route == "metadata-fields":
 			return []string{"metadataFields.ensure"}
+		case len(parts) == 4 && parts[2] == "metadata-fields" && method == "GET":
+			return []string{"metadataFields.retrieve"}
+		case len(parts) == 4 && parts[2] == "metadata-fields" && method == "PATCH":
+			return []string{"metadataFields.update"}
 		case len(parts) == 4 && parts[2] == "metadata-fields":
 			return []string{"metadataFields.delete"}
 		case route == "policy" && method == "GET":
@@ -1703,8 +1694,6 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"assets.search"}
 		case route == "assets/batch":
 			return []string{"assets.batch"}
-		case len(parts) == 5 && parts[2] == "assets" && parts[4] == "timeline":
-			return []string{"assets.listTimeline", "assets.iterateTimeline"}
 		case len(parts) == 5 && parts[2] == "assets" && parts[3] == "by-external-id":
 			return []string{"assets.retrieveByExternalId"}
 		case route == "assets" && q.Get("wait") == "false":
@@ -1753,6 +1742,10 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"lenses.update"}
 	case parts[0] == "lenses":
 		return []string{"lenses.delete"}
+	case parts[0] == "uploaders" && len(parts) == 2 && method == "GET":
+		return []string{"uploaders.retrieve"}
+	case parts[0] == "uploaders" && len(parts) == 2 && method == "PATCH":
+		return []string{"uploaders.update"}
 	case parts[0] == "uploaders" && len(parts) == 2:
 		return []string{"uploaders.delete"}
 	case parts[0] == "hash-list-entries":
@@ -1804,6 +1797,8 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"assets.listChildren", "assets.iterateChildren"}
 	case suffix == "versions":
 		return []string{"assets.listVersions", "assets.iterateVersions"}
+	case suffix == "timeline":
+		return []string{"assets.listTimeline", "assets.iterateTimeline"}
 	case suffix == "restore":
 		return []string{"assets.restore"}
 	case suffix == "rollback":
@@ -1843,7 +1838,7 @@ var mockOperations = []string{
 	"events.list", "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve",
 	"folders.create", "folders.update", "folders.delete", "folders.move", "authors.list",
 	"authors.retrieve", "authors.update", "authors.delete", "authors.listSignals", "authors.export", "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions",
-	"projects.getPlatformSettings", "projects.updatePlatformSettings", "projects.createPickerToken", "projects.importDiscussions",
+	"projects.importDiscussions",
 	"domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
 	"threads.list", "threads.iterate", "threads.retrieve", "threads.update",
 	"posts.list", "posts.iterate", "posts.retrieve", "posts.update",
@@ -1855,8 +1850,9 @@ var mockOperations = []string{
 	"policies.setAutomaticUpdates", "policies.delete", "policies.retrieveAssigned",
 	"policies.assign", "lenses.list", "lenses.iterate", "lenses.create", "lenses.retrieve",
 	"lenses.update", "lenses.delete", "ensureLens", "ensureLenses", "uploaders.list",
-	"uploaders.iterate", "uploaders.ensure", "uploaders.delete", "projectSettings.get",
-	"projectSettings.update", "projectSettings.patch", "metadataFields.list", "metadataFields.ensure",
+	"uploaders.iterate", "uploaders.retrieve", "uploaders.create", "uploaders.update", "uploaders.ensure", "uploaders.delete",
+	"projectSettings.retrieve", "projectSettings.replace", "projectSettings.update",
+	"metadataFields.list", "metadataFields.retrieve", "metadataFields.create", "metadataFields.update", "metadataFields.ensure",
 	"metadataFields.delete",
 }
 
@@ -1882,11 +1878,11 @@ func (m *MockServerClient) jsonResponse(req *http.Request, header http.Header, r
 }
 
 // successStatus is the status the API answers a successful request with: 201 Created for a new
-// folder, hash list, policy, lens, project, custom domain or picker token, 202 Accepted for a queued batch, otherwise 200 OK.
+// folder, hash list, policy, lens, project or custom domain, 202 Accepted for a queued batch, otherwise 200 OK.
 // Adding a hash list entry sets its own status.
 func successStatus(operations []string) int {
 	switch {
-	case contains(operations, "folders.create"), contains(operations, "hashLists.create"), contains(operations, "policies.create"), contains(operations, "lenses.create"), contains(operations, "domains.create"), contains(operations, "projects.createPickerToken"):
+	case contains(operations, "folders.create"), contains(operations, "hashLists.create"), contains(operations, "policies.create"), contains(operations, "lenses.create"), contains(operations, "domains.create"), contains(operations, "uploaders.create"), contains(operations, "metadataFields.create"):
 		return http.StatusCreated
 	case contains(operations, "assets.batch"):
 		return http.StatusAccepted
@@ -1988,29 +1984,144 @@ func number(value any) float64 {
 
 var errUnknownRoute = &apiError{code: calmlens.CodeRequestRouteNotFound, status: http.StatusNotFound}
 
-// checkMetadata refuses metadata the API's schema refuses: it is null or a list of { id, value }
-// objects with a string id and any JSON value.
+const (
+	maxAssetMetadataItems = 100
+	maxMetadataBytes      = 16384
+)
+
+var isoDatePattern = regexp.MustCompile(`(?i)^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$`)
+
+func parseISODate(raw string) bool {
+	if !isoDatePattern.MatchString(raw) {
+		return false
+	}
+	layouts := []string{
+		time.RFC3339Nano,
+		"2006-01-02T15:04:05.999999999-0700",
+		"2006-01-02T15:04:05-0700",
+		"2006-01-02 15:04:05.999999999Z07:00",
+		"2006-01-02 15:04:05Z07:00",
+		"2006-01-02 15:04:05.999999999-0700",
+		"2006-01-02 15:04:05-0700",
+		"2006-01-02T15:04:05.999999999",
+		"2006-01-02 15:04:05.999999999",
+		"2006-01-02T15:04",
+		"2006-01-02 15:04",
+		"2006-01-02",
+	}
+	for _, layout := range layouts {
+		if _, err := time.Parse(layout, raw); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// checkMetadata refuses metadata the API's schema refuses: null or a JSON object of up to 100
+// entries taking up to 16 KiB as JSON.
 func checkMetadata(metadata any) error {
 	if metadata == nil {
 		return nil
 	}
-	items, ok := metadata.([]any)
+	obj, ok := metadata.(map[string]any)
 	if !ok {
 		return validation("validation/invalid-type", "metadata", metadata)
 	}
-	for index, entry := range items {
-		item, ok := entry.(map[string]any)
-		if !ok {
-			return validation("validation/invalid-type", fmt.Sprintf("metadata.%d", index), entry)
-		}
-		if _, ok := item["id"].(string); !ok {
-			return validation("validation/invalid-type", fmt.Sprintf("metadata.%d.id", index), field(item, "id"))
-		}
-		if _, ok := item["value"]; !ok {
-			return validation("validation/invalid-value", fmt.Sprintf("metadata.%d.value", index), absent)
-		}
+	if len(obj) > maxAssetMetadataItems {
+		return validation("validation/too-big", "metadata", metadata)
+	}
+	if encoded, err := json.Marshal(obj); err != nil || len(encoded) > maxMetadataBytes {
+		return validation("validation/too-big", "metadata", metadata)
 	}
 	return nil
+}
+
+// cleanMetadata drops null entries and returns a fresh metadata map.
+func cleanMetadata(metadata any) calmlens.JSON {
+	cleaned := calmlens.JSON{}
+	obj, ok := metadata.(map[string]any)
+	if !ok {
+		return cleaned
+	}
+	for k, v := range obj {
+		if v != nil {
+			cleaned[k] = v
+		}
+	}
+	return cleaned
+}
+
+// assertValidMetadata validates metadata shape, size and declared metadata field types.
+func (m *MockServerClient) assertValidMetadata(metadata any) error {
+	if err := checkMetadata(metadata); err != nil {
+		return err
+	}
+	obj, ok := metadata.(map[string]any)
+	if !ok || len(m.config.fields) == 0 {
+		return nil
+	}
+	fieldsByID := map[string]calmlens.JSON{}
+	for _, f := range m.config.fields {
+		fieldsByID[text(f["id"])] = f
+	}
+	issues := []any{}
+	for _, key := range slices.Sorted(maps.Keys(obj)) {
+		val := obj[key]
+		if val == nil {
+			continue
+		}
+		fieldDef := fieldsByID[key]
+		if fieldDef == nil {
+			continue
+		}
+		path := "metadata." + key
+		switch text(fieldDef["type"]) {
+		case "string":
+			if _, ok := val.(string); !ok {
+				issues = append(issues, calmlens.JSON{"path": path, "message": "Expected a string for " + key, "code": string(calmlens.CodeValidationInvalidType)})
+			}
+		case "number":
+			n, ok := val.(float64)
+			if !ok || math.IsNaN(n) || math.IsInf(n, 0) {
+				issues = append(issues, calmlens.JSON{"path": path, "message": "Expected a finite number for " + key, "code": string(calmlens.CodeValidationInvalidType)})
+			}
+		case "boolean":
+			if _, ok := val.(bool); !ok {
+				issues = append(issues, calmlens.JSON{"path": path, "message": "Expected a boolean for " + key, "code": string(calmlens.CodeValidationInvalidType)})
+			}
+		case "date":
+			s, ok := val.(string)
+			if !ok {
+				issues = append(issues, calmlens.JSON{"path": path, "message": "Expected an ISO-8601 date string for " + key, "code": string(calmlens.CodeValidationInvalidType)})
+			} else if !parseISODate(s) {
+				issues = append(issues, calmlens.JSON{"path": path, "message": "Expected a valid ISO-8601 date for " + key, "code": string(calmlens.CodeValidationInvalidValue)})
+			}
+		case "url":
+			s, ok := val.(string)
+			if !ok {
+				issues = append(issues, calmlens.JSON{"path": path, "message": "Expected a URL string for " + key, "code": string(calmlens.CodeValidationInvalidType)})
+			} else {
+				u, err := url.Parse(s)
+				if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+					issues = append(issues, calmlens.JSON{"path": path, "message": "Expected a valid HTTP(S) URL for " + key, "code": string(calmlens.CodeValidationInvalidValue)})
+				}
+			}
+		}
+	}
+	if len(issues) == 0 {
+		return nil
+	}
+	msg := fmt.Sprintf("The request has %d problems; details.issues lists each.", len(issues))
+	if len(issues) == 1 {
+		first := asJSON(issues[0])
+		msg = text(first["path"]) + ": " + text(first["message"])
+	}
+	return &apiError{
+		code:    calmlens.CodeValidationInvalidRequest,
+		status:  http.StatusBadRequest,
+		message: msg,
+		details: calmlens.JSON{"issues": issues},
+	}
 }
 
 // coercedIntRange is intRange for a field the API reads with z.coerce.number(): the text sent is
@@ -2137,6 +2248,8 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 			return m.projectPolicyRoute(method, body)
 		case route == "uploaders" && method == "GET":
 			return m.listUploaders(q)
+		case route == "uploaders" && method == "POST":
+			return m.createUploader(body, now)
 		case route == "uploaders" && method == "PUT":
 			return m.ensureUploaders(body, now)
 		case route == "settings" && method == "GET":
@@ -2147,8 +2260,14 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 			return m.patchProjectSettings(body)
 		case route == "metadata-fields" && method == "GET":
 			return m.metadataFields(), nil
+		case route == "metadata-fields" && method == "POST":
+			return m.createMetadataField(body)
 		case route == "metadata-fields" && method == "PUT":
 			return m.ensureMetadataFields(body)
+		case len(parts) == 4 && parts[2] == "metadata-fields" && method == "GET":
+			return m.getMetadataField(parts[3])
+		case len(parts) == 4 && parts[2] == "metadata-fields" && method == "PATCH":
+			return m.updateMetadataField(parts[3], body)
 		case len(parts) == 4 && parts[2] == "metadata-fields" && method == "DELETE":
 			return m.deleteMetadataField(parts[3], q)
 		case route == "folders" && method == "GET":
@@ -2160,7 +2279,7 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 		case len(parts) == 4 && parts[2] == "authors":
 			return m.authorRoute(method, parts[3], body, now)
 		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "signals" && method == "GET":
-			return m.listAuthorSignals(parts[3])
+			return m.listAuthorSignals(parts[3], q)
 		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "export" && method == "GET":
 			return m.exportAuthor(parts[3])
 		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "avatar" && method == "DELETE":
@@ -2182,12 +2301,6 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 			return m.listHashLists(q)
 		case route == "hash-lists" && method == "POST":
 			return m.createHashList(body, now)
-		case route == "platform-settings" && method == "GET":
-			return m.platformSettings(now), nil
-		case route == "platform-settings" && method == "PATCH":
-			return m.updatePlatformSettings(body, now)
-		case route == "picker-tokens" && method == "POST":
-			return m.createPickerToken(body, now)
 		case route == "discussion-imports" && method == "POST":
 			return m.importDiscussions(m.options.ProjectID, body, now)
 		case route == "threads" && method == "GET":
@@ -2204,8 +2317,6 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 			return m.search(q)
 		case route == "assets/batch" && method == "POST":
 			return m.batchAssets(body, now)
-		case len(parts) == 5 && parts[2] == "assets" && parts[4] == "timeline" && method == "GET":
-			return m.listTimeline(parts[3], q)
 		case len(parts) == 5 && parts[2] == "assets" && parts[3] == "by-external-id" && method == "GET":
 			return m.findByExternalID(parts[4])
 		case route == "assets" && method == "POST":
@@ -2223,6 +2334,9 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 		if method == "POST" && suffix == "review-requests" {
 			return m.requestReview(id, body)
 		}
+		if method == "GET" && suffix == "timeline" {
+			return m.listTimeline(id, q)
+		}
 		return m.assetRoute(method, id, suffix, body, q, raw, now)
 	case "folders":
 		return m.folderRoute(method, id, suffix, body, now)
@@ -2231,7 +2345,7 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 	case "lenses":
 		return m.lensRoute(method, id, suffix, body, now)
 	case "uploaders":
-		return m.uploaderRoute(method, id, suffix)
+		return m.uploaderRoute(method, id, suffix, body, now)
 	case "domains":
 		return m.domainRoute(method, id, suffix, body, now)
 	case "threads":
@@ -2325,7 +2439,7 @@ func (m *MockServerClient) listEvents(q url.Values) (any, error) {
 			position = len(m.events)
 		}
 	case cursor == "":
-		return calmlens.JSON{"items": []calmlens.JSON{}, "nextCursor": fmt.Sprintf("%d_mock~%s", len(m.events), filters), "hasMore": false, "excludedTypes": []string{}}, nil
+		position = 0
 	default:
 		sequence, rest, ok := strings.Cut(cursor, "_mock~")
 		var err error
@@ -2670,8 +2784,13 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 			}
 		}
 	}
-	if err := checkMetadata(options["metadata"]); err != nil {
+	if err := m.assertValidMetadata(options["metadata"]); err != nil {
 		return nil, err
+	}
+	if altText, ok := options["altText"]; ok && altText != nil {
+		if _, isStr := altText.(string); !isStr {
+			return nil, validation("validation/invalid-type", "altText", altText)
+		}
 	}
 	if _, named := options["name"].(string); !named {
 		return nil, validation("validation/invalid-type", "name", field(options, "name"))
@@ -2823,6 +2942,12 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	if err != nil {
 		return nil, err
 	}
+	var initialAltText any
+	if rawAltText, ok := options["altText"].(string); ok {
+		if trimmed := strings.TrimSpace(rawAltText); trimmed != "" {
+			initialAltText = trimmed
+		}
+	}
 	id := m.options.CreateID("asset")
 	// Fields the API returns as null when they are not set.
 	a := calmlens.JSON{
@@ -2831,8 +2956,8 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		"createdAt": now, "updatedAt": now, "name": options["name"],
 		"externalId": externalID, "externalUrl": externalURL, "versionExternalId": versionExternalID,
 		"trashedAt": nil, "previousAssetId": nil, "replacedByAssetId": nil,
-		"type": kind, "metadata": orEmpty("metadata"), "authorId": orNull("authorId"), "context": used, "tags": orEmpty("tags"),
-		"autoTags": []any{}, "altText": nil, "autoTaggingStatus": nil, "visibility": visibility, "bundle": nil,
+		"type": kind, "metadata": cleanMetadata(options["metadata"]), "authorId": orNull("authorId"), "context": used, "tags": orEmpty("tags"),
+		"autoTags": []any{}, "altText": initialAltText, "autoTaggingStatus": nil, "visibility": visibility, "bundle": nil,
 	}
 	if isBundle {
 		a["bundle"] = calmlens.JSON{"status": string(calmlens.BundleStatusOpen), "expiresAt": now + bundleOpenMs}
@@ -3832,6 +3957,7 @@ var batchArguments = map[calmlens.AssetBatchOperation]string{
 	calmlens.AssetBatchOperationAddTags:        "tags",
 	calmlens.AssetBatchOperationRemoveTags:     "tags",
 	calmlens.AssetBatchOperationMove:           "folderId",
+	calmlens.AssetBatchOperationSetVisibility:  "visibility",
 	calmlens.AssetBatchOperationUpdateMetadata: "metadata",
 }
 
@@ -3874,6 +4000,15 @@ func checkBatchArguments(body calmlens.JSON) error {
 			return validation("validation/invalid-format", "folderId", raw)
 		}
 	}
+	if raw, sent := body["visibility"]; sent {
+		value, isText := raw.(string)
+		if !isText {
+			return validation("validation/invalid-type", "visibility", raw)
+		}
+		if value != string(calmlens.VisibilityPublic) && value != string(calmlens.VisibilityPrivate) {
+			return validation("validation/invalid-value", "visibility", raw)
+		}
+	}
 	if raw, sent := body["metadata"]; sent {
 		if raw == nil {
 			return validation("validation/invalid-type", "metadata", raw)
@@ -3881,12 +4016,9 @@ func checkBatchArguments(body calmlens.JSON) error {
 		if err := checkMetadata(raw); err != nil {
 			return err
 		}
-		items := raw.([]any)
+		items := raw.(map[string]any)
 		if len(items) == 0 {
 			return validation("validation/too-small", "metadata", raw)
-		}
-		if len(items) > 100 {
-			return validation("validation/too-big", "metadata", raw)
 		}
 	}
 	return nil
@@ -3928,7 +4060,8 @@ func (m *MockServerClient) batchAssets(body calmlens.JSON, now int64) (any, erro
 	switch operation {
 	case calmlens.AssetBatchOperationDelete, calmlens.AssetBatchOperationDeletePermanently, calmlens.AssetBatchOperationRestore,
 		calmlens.AssetBatchOperationRemoveContent, calmlens.AssetBatchOperationAddTags, calmlens.AssetBatchOperationRemoveTags,
-		calmlens.AssetBatchOperationMove, calmlens.AssetBatchOperationUpdateMetadata, calmlens.AssetBatchOperationAutoTag:
+		calmlens.AssetBatchOperationMove, calmlens.AssetBatchOperationSetVisibility, calmlens.AssetBatchOperationUpdateMetadata,
+		calmlens.AssetBatchOperationAutoTag:
 	default:
 		return nil, validation("validation/invalid-value", "operation", field(body, "operation"))
 	}
@@ -3940,9 +4073,14 @@ func (m *MockServerClient) batchAssets(body calmlens.JSON, now int64) (any, erro
 	if _, sent := body[needed]; needed != "" && !sent {
 		return nil, validation("validation/invalid-value", needed, absent)
 	}
-	for _, name := range []string{"tags", "folderId", "metadata"} {
+	for _, name := range []string{"tags", "folderId", "visibility", "metadata"} {
 		if value, sent := body[name]; sent && name != needed {
 			return nil, validation("validation/invalid-value", name, value)
+		}
+	}
+	if operation == calmlens.AssetBatchOperationUpdateMetadata {
+		if err := m.assertValidMetadata(body["metadata"]); err != nil {
+			return nil, err
 		}
 	}
 	if folder, isText := body["folderId"].(string); isText && operation == calmlens.AssetBatchOperationMove {
@@ -4042,23 +4180,25 @@ func batchEdit(a calmlens.JSON, operation calmlens.AssetBatchOperation, body cal
 			return false
 		}
 		a["tags"] = kept
+	case calmlens.AssetBatchOperationSetVisibility:
+		if a["visibility"] == body["visibility"] {
+			return false
+		}
+		a["visibility"] = body["visibility"]
 	case calmlens.AssetBatchOperationUpdateMetadata:
-		items, _ := a["metadata"].([]any)
-		updated := slices.Clone(items)
-		for _, entry := range body["metadata"].([]any) {
-			item := entry.(map[string]any)
-			at := slices.IndexFunc(updated, func(existing any) bool { return asJSON(existing)["id"] == item["id"] })
-			switch {
-			case item["value"] == nil && at >= 0:
-				updated = slices.Delete(updated, at, at+1)
-			case item["value"] == nil:
-			case at >= 0:
-				updated[at] = item
-			default:
-				updated = append(updated, item)
+		existing, _ := a["metadata"].(map[string]any)
+		updated := calmlens.JSON{}
+		for k, v := range existing {
+			updated[k] = v
+		}
+		for k, v := range body["metadata"].(map[string]any) {
+			if v == nil {
+				delete(updated, k)
+			} else {
+				updated[k] = v
 			}
 		}
-		if sameJSON(updated, items) {
+		if sameJSON(updated, existing) {
 			return false
 		}
 		a["metadata"] = updated
@@ -4335,11 +4475,16 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 		if err := rejectUnknownKeys(body, "", assetUpdateKeys); err != nil {
 			return nil, err
 		}
-		if err := checkMetadata(body["metadata"]); err != nil {
+		if err := m.assertValidMetadata(body["metadata"]); err != nil {
 			return nil, err
 		}
 		if value, ok := body["name"]; ok && value == nil {
 			return nil, validation("validation/invalid-type", "name", value)
+		}
+		if altText, ok := body["altText"]; ok && altText != nil {
+			if _, isStr := altText.(string); !isStr {
+				return nil, validation("validation/invalid-type", "altText", altText)
+			}
 		}
 	}
 	// GET /assets/:id: a trashed asset is asset/not-found unless includeTrashed=true, which needs
@@ -4425,7 +4570,11 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 			return nil, duplicateExternalID(other)
 		}
 		for key, value := range body {
-			a[key] = value
+			if key == "metadata" {
+				a["metadata"] = cleanMetadata(value)
+			} else {
+				a[key] = value
+			}
 		}
 		// Like the API, null clears the automatic tags to an empty list.
 		if value, ok := body["autoTags"]; ok && value == nil {
@@ -4949,6 +5098,28 @@ func (m *MockServerClient) search(q url.Values) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	mode := "hybrid"
+	if q.Has("mode") {
+		mode = q.Get("mode")
+		if mode != string(calmlens.SearchModeKeyword) && mode != string(calmlens.SearchModeSemantic) && mode != string(calmlens.SearchModeHybrid) {
+			return nil, validation("validation/invalid-value", "mode", mode)
+		}
+	}
+	uploaderID := q.Get("uploaderId")
+	folderID := q.Get("folderId")
+	accept := q.Get("accept")
+	offset := 0
+	if q.Has("cursor") {
+		rawCursor := q.Get("cursor")
+		if rawCursor == "" || len(rawCursor) > 2048 {
+			return nil, fail(calmlens.CodeCursorInvalid)
+		}
+		decoded, ok := decodeAssetSearchCursor(rawCursor, queryText, mode, uploaderID, folderID, accept)
+		if !ok {
+			return nil, fail(calmlens.CodeCursorInvalid)
+		}
+		offset = decoded
+	}
 	normalized := strings.ToLower(queryText)
 	tokens := []string{}
 	for _, word := range strings.Fields(normalized) {
@@ -4962,7 +5133,6 @@ func (m *MockServerClient) search(q url.Values) (any, error) {
 		fields []string
 	}
 	matches := []match{}
-	uploaderID := q.Get("uploaderId")
 	for _, a := range m.DatabaseStorage.Assets {
 		if a["projectId"] != m.options.ProjectID || (uploaderID != "" && a["uploaderId"] != uploaderID) {
 			continue
@@ -5022,14 +5192,68 @@ func (m *MockServerClient) search(q url.Values) (any, error) {
 		}
 		return text(matches[i].asset["id"]) < text(matches[j].asset["id"])
 	})
+	if offset > len(matches) {
+		offset = len(matches)
+	}
+	end := min(offset+limit, len(matches))
 	items := []calmlens.JSON{}
-	for i, found := range matches {
-		if i == limit {
-			break
-		}
+	for _, found := range matches[offset:end] {
 		items = append(items, calmlens.JSON{"asset": found.asset, "score": found.score, "matchedFields": found.fields})
 	}
-	return calmlens.JSON{"query": queryText, "items": items, "semanticStatus": "disabled"}, nil
+	hasMore := end < len(matches)
+	var nextCursor any
+	if hasMore {
+		nextCursor = encodeAssetSearchCursor(end, queryText, mode, uploaderID, folderID, accept)
+	}
+	return calmlens.JSON{"query": queryText, "items": items, "semanticStatus": "disabled", "nextCursor": nextCursor, "hasMore": hasMore}, nil
+}
+
+func nullableCursorString(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+func encodeAssetSearchCursor(offset int, query, mode, uploaderID, folderID, accept string) string {
+	data, _ := json.Marshal([]any{
+		offset,
+		query,
+		mode,
+		nullableCursorString(uploaderID),
+		nullableCursorString(folderID),
+		nullableCursorString(accept),
+	})
+	return base64.RawURLEncoding.EncodeToString(data)
+}
+
+func decodeAssetSearchCursor(token, query, mode, uploaderID, folderID, accept string) (int, bool) {
+	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(token, "="))
+	if err != nil {
+		return 0, false
+	}
+	var tuple []any
+	if err := json.Unmarshal(raw, &tuple); err != nil || len(tuple) != 6 {
+		return 0, false
+	}
+	offsetFloat, ok := tuple[0].(float64)
+	if !ok || offsetFloat < 1 || offsetFloat != math.Trunc(offsetFloat) || math.IsInf(offsetFloat, 0) {
+		return 0, false
+	}
+	if tuple[1] != query || tuple[2] != mode {
+		return 0, false
+	}
+	matchOptional := func(got any, want string) bool {
+		if got == nil {
+			return want == ""
+		}
+		s, isStr := got.(string)
+		return isStr && s == want
+	}
+	if !matchOptional(tuple[3], uploaderID) || !matchOptional(tuple[4], folderID) || !matchOptional(tuple[5], accept) {
+		return 0, false
+	}
+	return int(offsetFloat), true
 }
 
 // searchableText is the text keyword search matches as content.extractedText: a text asset's
@@ -5733,7 +5957,10 @@ func (m *MockServerClient) authorRoute(method, authorID string, body calmlens.JS
 
 // listAuthorSignals answers GET /authors/:authorId/signals. The mock detects no bots or spam, so a
 // known author has no signals.
-func (m *MockServerClient) listAuthorSignals(authorID string) (any, error) {
+func (m *MockServerClient) listAuthorSignals(authorID string, q url.Values) (any, error) {
+	if _, err := coercedIntRange(q, "limit", 50, 1, 100); err != nil {
+		return nil, err
+	}
 	if _, err := m.findAuthor(authorID); err != nil {
 		return nil, err
 	}

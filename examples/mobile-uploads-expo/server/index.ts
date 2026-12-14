@@ -23,9 +23,11 @@ const server = Bun.serve({
     }
     // A real app checks who is signed in here and only signs tokens for them, for example
     // with an externalId that ties the upload to the user or post it belongs to.
-    const { token, expiresAt } = await client.uploadTokens.sign({
-      uploaderId,
-      externalId: `mobile-${crypto.randomUUID()}`,
+    const { token, expiresAt } = await client.clientTokens.sign({
+      upload: {
+        uploaderId,
+        externalId: `mobile-${crypto.randomUUID()}`,
+      },
       expiresIn: 300,
     });
     return Response.json({ token, expiresAt });

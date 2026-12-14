@@ -17,6 +17,31 @@ class MockSearchTest < Minitest::Test
     assert_empty mock.assets.search(query: 'unicycle').to_a
   end
 
+  def test_search_paginates_with_cursors_and_filters_by_folder_and_accept
+    mock = CalmLens::MockServerClient.new
+    folder = mock.folders.create(name: 'Bikes')
+    3.times do |i|
+      mock.assets.classify(name: "bike-#{i}.png", folder_id: folder.id,
+                           content: { data: 'png', type: 'image/png' })
+    end
+    mock.assets.classify(name: 'bike-note.txt', folder_id: folder.id,
+                         content: { data: 'hello', type: 'text/plain' })
+
+    first = mock.assets.search(query: 'bike', folder_id: folder.id, accept: 'image/*', page_size: 2)
+    assert_equal [2, true], [first.items.size, first.has_more]
+    refute_nil first.next_cursor
+
+    second = mock.assets.search(query: 'bike', folder_id: folder.id, accept: 'image/*', page_size: 2,
+                                cursor: first.next_cursor)
+    assert_equal [1, false, nil], [second.items.size, second.has_more, second.next_cursor]
+    assert_equal 3, (first.items + second.items).map { |item| item.asset.id }.uniq.size
+
+    bad = assert_raises(CalmLens::BadRequestError) do
+      mock.assets.search(query: 'other', cursor: first.next_cursor)
+    end
+    assert_equal 'cursor/invalid', bad.code
+  end
+
   def test_find_similar_finds_nothing_and_refuses_what_the_api_refuses
     mock = CalmLens::MockServerClient.new
     asset = mock.assets.classify(name: 'note.txt', content: { data: 'hello', type: 'text/plain' })

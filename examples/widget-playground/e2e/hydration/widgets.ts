@@ -29,13 +29,13 @@ const pickerPage = {
     kind: "image",
     size: 1024,
     ...preview,
-    folder: "/",
+    folderId: null,
     createdAt: 1764547200000,
     url: `${src}/rendered`,
     previewUrl: `${src}_thumb/preview`,
     altText: name,
   })),
-  folders: [{ path: "/studio", name: "Studio" }],
+  folders: [{ id: "fldr_studio", name: "Studio" }],
   nextCursor: null,
 };
 const reply = comment("two", {
@@ -150,11 +150,27 @@ function picker(name: Scenario) {
     fetch: async (url: string) => {
       if (name === "PickerLoading") return new Promise<Response>(() => {});
       if (name === "PickerError")
-        return Response.json({ code: "picker/token-invalid" }, { status: 403 });
+        return Response.json({ code: "client-token/invalid" }, { status: 403 });
       const query = new URL(url).searchParams;
-      if (name === "PickerEmpty" || query.get("search") === "Missing")
+      if (
+        name === "PickerEmpty" ||
+        query.get("query") === "Missing" ||
+        query.get("search") === "Missing"
+      )
         return Response.json({ items: [], folders: [], nextCursor: null });
-      if (query.has("search") || query.get("folder") === "/studio")
+      if (url.includes("/assets/search")) {
+        return Response.json({
+          items: pickerPage.items.slice(1).map((asset) => ({ asset })),
+          nextCursor: null,
+        });
+      }
+      if (url.includes("/folders")) {
+        if (query.get("parentId") === "fldr_studio") {
+          return Response.json({ items: [], hasMore: false, nextCursor: null });
+        }
+        return Response.json({ items: pickerPage.folders, hasMore: false, nextCursor: null });
+      }
+      if (query.get("folderId") === "fldr_studio")
         return Response.json({ ...pickerPage, folders: [], items: pickerPage.items.slice(1) });
       return Response.json(pickerPage);
     },

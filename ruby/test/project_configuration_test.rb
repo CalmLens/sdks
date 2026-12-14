@@ -35,15 +35,15 @@ class ProjectConfigurationTest < Minitest::Test
   # settings, defaults included, and nil returns them to their defaults.
   def test_author_rules_and_signals_patch_member_by_member_onto_their_defaults
     mock = CalmLens::MockServerClient.new
-    initial = mock.project_settings.get.to_h['settings']
+    initial = mock.project_settings.retrieve.to_h['settings']
     assert_equal({ 'enabled' => false, 'strikes' => 3, 'windowDays' => 30, 'status' => 'watched', 'durationDays' => 7 },
                  initial['authorRules'])
     assert_equal({ 'velocity' => { 'enabled' => false, 'uploads' => 30, 'windowMinutes' => 10, 'effect' => 'watch',
                                    'durationDays' => 1 },
                    'repetition' => { 'enabled' => true, 'copies' => 5, 'windowHours' => 24, 'acrossAuthors' => false,
                                      'effect' => 'watch', 'durationDays' => 7 } }, initial['authorSignals'])
-    mock.project_settings.patch(settings: { author_rules: { enabled: true, strikes: 2 } })
-    patched = mock.project_settings.patch(settings: { author_signals: { velocity: { enabled: true, uploads: 5 } } })
+    mock.project_settings.update(settings: { author_rules: { enabled: true, strikes: 2 } })
+    patched = mock.project_settings.update(settings: { author_signals: { velocity: { enabled: true, uploads: 5 } } })
     assert_equal({ 'settings' => { 'authorSignals' => { 'velocity' => { 'enabled' => true, 'uploads' => 5 } } } },
                  mock.requests.last.json)
     expected = JSON.parse(JSON.generate(initial))
@@ -52,21 +52,21 @@ class ProjectConfigurationTest < Minitest::Test
     assert_equal [3, expected], [patched['revision'], patched.to_h['settings']]
     assert_equal [5, 24], [patched.settings.author_signals.velocity.uploads, patched.settings.author_signals.repetition.window_hours]
 
-    cleared = mock.project_settings.patch(settings: { author_rules: nil, author_signals: nil })
+    cleared = mock.project_settings.update(settings: { author_rules: nil, author_signals: nil })
     assert_equal [4, initial], [cleared['revision'], cleared.to_h['settings']]
   end
 
   # Settings and metadata fields share one revision, which only a real change moves.
   def test_settings_and_metadata_fields_share_a_revision_moved_only_by_a_change
     mock = CalmLens::MockServerClient.new
-    changed = mock.project_settings.update(settings: { block_unmoderated_assets: false, human_review: { allowed_sample_percent: 5 } })
+    changed = mock.project_settings.replace(settings: { block_unmoderated_assets: false, human_review: { allowed_sample_percent: 5 } })
     assert_equal [2, false, 5, 0], [changed['revision'], changed.to_h.dig('settings', 'blockUnmoderatedAssets'),
                                     changed.to_h.dig('settings', 'humanReview', 'allowedSamplePercent'),
                                     changed.to_h.dig('settings', 'humanReview', 'restrictedSamplePercent')]
-    same = mock.project_settings.update(settings: { block_unmoderated_assets: false, human_review: { allowed_sample_percent: 5 } })
+    same = mock.project_settings.replace(settings: { block_unmoderated_assets: false, human_review: { allowed_sample_percent: 5 } })
     assert_equal 2, same['revision']
     # Settings left out return to their defaults.
-    defaults = mock.project_settings.update(settings: {})
+    defaults = mock.project_settings.replace(settings: {})
     assert_equal [3, true], [defaults['revision'], defaults.to_h.dig('settings', 'blockUnmoderatedAssets')]
 
     user = { id: 'userId', title: 'User', type: 'string', icon: 'user', color: '#2563eb' }
@@ -82,5 +82,35 @@ class ProjectConfigurationTest < Minitest::Test
     assert_nil mock.metadata_fields.delete('orderId', revision: 5)
     left = mock.metadata_fields.list
     assert_equal [6, %w[userId]], [left['revision'], left['fields'].map { |field| field['id'] }]
+  end
+
+  def test_uploaders_and_metadata_fields_support_single_item_crud
+    mock = CalmLens::MockServerClient.new
+    created = mock.uploaders.create(key: 'avatars', name: 'Avatars', access: 'anyone', daily_upload_limit: 50)
+    assert_equal ['avatars', 'Avatars', 'anyone', 1],
+                 [created.key, created.name, created.access, created.revision]
+    assert_equal created.id, mock.uploaders.retrieve(created.id).id
+
+    dup = assert_raises(CalmLens::APIError) do
+      mock.uploaders.create(key: 'avatars', name: 'Dup', access: 'anyone', daily_upload_limit: 50)
+    end
+    assert_equal CalmLens::ErrorCodes::UPLOADER_KEY_TAKEN, dup.code
+
+    updated = mock.uploaders.update(created.id, name: 'Profile Avatars', revision: 1)
+    assert_equal ['Profile Avatars', 2], [updated.name, updated.revision]
+
+    field = mock.metadata_fields.create(id: 'score', title: 'Score', type: 'number')
+    assert_equal %w[score Score number tag #64748b],
+                 [field.id, field.title, field.type, field.icon, field.color]
+    assert_equal 'score', mock.metadata_fields.retrieve('score').id
+    assert_equal 2, mock.metadata_fields.list.revision
+
+    dup_field = assert_raises(CalmLens::APIError) do
+      mock.metadata_fields.create(id: 'score', title: 'Score 2', type: 'number')
+    end
+    assert_equal CalmLens::ErrorCodes::METADATA_FIELD_ALREADY_EXISTS, dup_field.code
+
+    updated_field = mock.metadata_fields.update('score', title: 'Rating', color: '#2563eb', revision: 2)
+    assert_equal ['Rating', '#2563eb', 3], [updated_field.title, updated_field.color, mock.metadata_fields.list.revision]
   end
 end

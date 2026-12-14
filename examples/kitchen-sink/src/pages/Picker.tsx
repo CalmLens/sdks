@@ -1,5 +1,5 @@
 // The media picker: an editor chooses the project's allowed assets, with a short-lived read-only
-// token the server creates with `projects.createPickerToken`, and the page inserts what they chose.
+// client token the server signs with `clientTokens.sign`, and the page inserts what they chose.
 
 import { CalmLensImage, CalmLensMediaPicker, type PickedAsset } from "calmlens/react";
 import { useState } from "react";
@@ -15,9 +15,9 @@ export function PickerPage() {
       note={
         <>
           <code>CalmLensMediaPicker</code> lists the project's allowed assets, with folders and
-          search. It asks <code>/api/picker-token</code> for a token, which the server creates with{" "}
-          <code>projects.createPickerToken</code>: read-only, for this project, ten minutes, images
-          only. Load the sample photo on the Delivery page first if the library is empty.
+          search. It asks <code>/api/picker-token</code> for a token, which the server signs with{" "}
+          <code>clientTokens.sign</code>: read-only, for this project, ten minutes, images only.
+          Load the sample photo on the Delivery page first if the library is empty.
         </>
       }
     >

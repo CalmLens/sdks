@@ -688,7 +688,7 @@ export const clientTarget = (
           ...(item.tags.length ? { tags: item.tags } : {}),
           ...(Object.keys(item.context).length
             ? {
-                metadata: Object.entries(item.context).map(([id, value]) => ({ id, value })),
+                metadata: { ...item.context },
               }
             : {}),
         };

@@ -27,8 +27,8 @@ final class Events extends Resource
 
     /**
      * One page of events after `cursor` (a previous page's `nextCursor`), oldest first, with
-     * `pageSize` 1 to 100 (50 by default). Without `cursor` the page is empty and its `nextCursor`
-     * is now. `excludedTypes` lists the event types the feed never includes, because the API key
+     * `pageSize` 1 to 100 (50 by default). Without `cursor` or `since`, the feed starts from the
+     * beginning (`since = 0`). `excludedTypes` lists the event types the feed never includes, because the API key
      * lacks the permission to see them. `types` (a list of event types, such as `asset.blocked`)
      * and `assetId` narrow the feed to those types or one asset's events; a cursor belongs to the
      * filters it was issued with, so pass the same ones with each `cursor`. `since` (Unix

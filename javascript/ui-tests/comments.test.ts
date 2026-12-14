@@ -93,7 +93,10 @@ const messages = {
 /** A commenter token for `user`: the widget reads its user ID to tell users apart. */
 const EXPIRES = Date.now() + 3_600_000;
 const token = (user: string, profile: { n?: string; a?: string } = {}) =>
-  `clat_${btoa(JSON.stringify({ v: 1, p: PROJECT, k: "clsk_x", e: EXPIRES, u: user, n: user, ...profile })).replaceAll("=", "")}.${"a".repeat(64)}`;
+  `clct_${btoa(JSON.stringify({ v: 1, p: PROJECT, k: "clsk_x", e: EXPIRES, a: { u: user, n: user, ...profile } })).replaceAll("=", "")}.${"a".repeat(64)}`;
+
+const mockUploadToken = (uploaderId: string) =>
+  `clct_${btoa(JSON.stringify({ v: 1, p: "project-1", k: "clsk_mock", e: EXPIRES, u: { u: uploaderId } })).replaceAll("=", "")}.${"a".repeat(64)}`;
 
 interface Sent {
   method: string;
@@ -110,7 +113,7 @@ const serve = (routes: Record<string, (sent: Sent) => unknown>) => {
     const parsed = new URL(url);
     const request: Sent = {
       method: init.method ?? "GET",
-      path: parsed.pathname.replace(`/v1/discussions/${PROJECT}`, ""),
+      path: parsed.pathname.replace(new RegExp(`^/v1/(?:discussions|projects)/${PROJECT}`), ""),
       query: parsed.searchParams,
       headers: { ...(init.headers as Record<string, string>) },
       body: init.body ? JSON.parse(String(init.body)) : undefined,
@@ -1401,7 +1404,7 @@ describe("<calmlens-comments>", () => {
       const api = serve({
         "GET /posts": () => page([], null, [{}, { avatarUploaderId: UPLOADER }]),
         "POST /me/avatar/upload-token": () => ({
-          token: "clut_avatar",
+          token: mockUploadToken(UPLOADER),
           uploaderId: UPLOADER,
           expiresAt: EXPIRES,
         }),
@@ -1448,7 +1451,7 @@ describe("<calmlens-comments>", () => {
       const api = serve({
         "GET /posts": () => page([], null, [{}, { avatarUploaderId: UPLOADER }]),
         "POST /me/avatar/upload-token": () => ({
-          token: "clut_avatar",
+          token: mockUploadToken(UPLOADER),
           uploaderId: UPLOADER,
           expiresAt: EXPIRES,
         }),
@@ -1579,7 +1582,7 @@ describe("<calmlens-comments>", () => {
         "POST /post-attachments": () => ({
           bundleId: "asset_bundle_1",
           uploaderId: UPLOADER,
-          tokens: ["tok_1", "tok_2", "tok_3", "tok_4"],
+          tokens: [1, 2, 3, 4].map(() => mockUploadToken(UPLOADER)),
           expiresAt: EXPIRES,
         }),
         "POST /posts": ({ body }) =>
@@ -1661,7 +1664,7 @@ describe("<calmlens-comments>", () => {
         "POST /post-attachments": () => ({
           bundleId: "asset_bundle_wait",
           uploaderId: UPLOADER,
-          tokens: ["t1", "t2", "t3", "t4"],
+          tokens: [1, 2, 3, 4].map(() => mockUploadToken(UPLOADER)),
           expiresAt: EXPIRES,
         }),
         "POST /posts": ({ body }) =>
@@ -1711,7 +1714,7 @@ describe("<calmlens-comments>", () => {
         "POST /post-attachments": () => ({
           bundleId: "asset_bundle_full",
           uploaderId: UPLOADER,
-          tokens: ["t1", "t2"],
+          tokens: [1, 2].map(() => mockUploadToken(UPLOADER)),
           expiresAt: EXPIRES,
         }),
       });
@@ -1759,7 +1762,7 @@ describe("<calmlens-comments>", () => {
         "POST /post-attachments": () => ({
           bundleId: "asset_bundle_stale",
           uploaderId: UPLOADER,
-          tokens: ["t1", "t2", "t3", "t4"],
+          tokens: [1, 2, 3, 4].map(() => mockUploadToken(UPLOADER)),
           expiresAt: EXPIRES,
         }),
         "POST /posts": ({ body }) => {

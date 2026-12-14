@@ -10,6 +10,8 @@ public final class AssetListParams extends ApiParams {
   private final @Nullable Integer pageSize;
   private final @Nullable String sort;
   private final @Nullable String filter;
+  private final @Nullable String folderId;
+  private final @Nullable String accept;
   private final @Nullable Boolean trashed;
   private final @Nullable String uploaderId;
 
@@ -19,6 +21,8 @@ public final class AssetListParams extends ApiParams {
     this.pageSize = builder.pageSize;
     this.sort = builder.sort;
     this.filter = builder.filter;
+    this.folderId = builder.folderId;
+    this.accept = builder.accept;
     this.trashed = builder.trashed;
     this.uploaderId = builder.uploaderId;
   }
@@ -38,6 +42,12 @@ public final class AssetListParams extends ApiParams {
   /** @return an RSQL filter such as {@code classification.status==completed}, or {@code folderId==fldr_...} ({@code folderId==null} for the project root); empty when unset */
   public java.util.Optional<String> getFilter() { return java.util.Optional.ofNullable(filter); }
 
+  /** @return folder ID (and its sub-folders) to restrict results to; empty when unset */
+  public java.util.Optional<String> getFolderId() { return java.util.Optional.ofNullable(folderId); }
+
+  /** @return MIME type or category filter (such as {@code image/*} or {@code .png}); empty when unset */
+  public java.util.Optional<String> getAccept() { return java.util.Optional.ofNullable(accept); }
+
   /** @return true to list only the assets in the trash (in the folders where the key holds {@code assets:trash}), false or unset for the others; empty when unset */
   public java.util.Optional<Boolean> getTrashed() { return java.util.Optional.ofNullable(trashed); }
 
@@ -50,6 +60,8 @@ public final class AssetListParams extends ApiParams {
     private @Nullable Integer pageSize;
     private @Nullable String sort;
     private @Nullable String filter;
+    private @Nullable String folderId;
+    private @Nullable String accept;
     private @Nullable Boolean trashed;
     private @Nullable String uploaderId;
 
@@ -78,6 +90,18 @@ public final class AssetListParams extends ApiParams {
      * @return this builder
      */
     public Builder setFilter(@Nullable String value) { this.filter = value; return this; }
+
+    /**
+     * @param value folder ID (and its sub-folders) to restrict results to; null unsets it
+     * @return this builder
+     */
+    public Builder setFolderId(@Nullable String value) { this.folderId = value; return this; }
+
+    /**
+     * @param value MIME type or category filter (such as {@code image/*} or {@code .png}); null unsets it
+     * @return this builder
+     */
+    public Builder setAccept(@Nullable String value) { this.accept = value; return this; }
 
     /**
      * Lists the project's trash instead of its other assets. Assets replaced by a newer version

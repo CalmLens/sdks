@@ -107,21 +107,14 @@
       "path": "metadata",
       "code": "validation/invalid-type",
       "value": "x",
-      "message": "Expected an array of { id, value } metadata items"
+      "message": "Invalid input: expected record, received string"
     },
     {
       "operation": "assets.update",
-      "path": "metadata.0.id",
+      "path": "metadata",
       "code": "validation/invalid-type",
-      "value": 7,
-      "message": "Invalid input: expected string, received number"
-    },
-    {
-      "operation": "assets.update",
-      "path": "metadata.1",
-      "code": "validation/invalid-type",
-      "value": true,
-      "message": "Invalid input: expected object, received boolean"
+      "value": [],
+      "message": "Invalid input: expected record, received array"
     },
     {
       "operation": "assets.batch",

@@ -25,9 +25,9 @@ export interface MediaPickerOptions {
   project: string;
   /** A first page already authorized for this reader, project, folder and filter. */
   initialPage?: PickerPage;
-  /** A picker token from your server (`projects.createPickerToken`). */
+  /** A client token (`clct_…`) with `read` capability from your server (`clientTokens.sign`). */
   token?: string;
-  /** Returns a fresh picker token from your server, when there's no `token` and once it expires. */
+  /** Returns a fresh client token from your server, when there's no `token` and once it expires. */
   getToken?: PickerTokenSource;
   /** An endpoint on your server that answers a `POST` of `{ projectId }` with `{ token }`. */
   tokenUrl?: string;
@@ -37,8 +37,8 @@ export interface MediaPickerOptions {
   maxSelected?: number;
   /** File types to list, as in an `<input accept>`: `image/*`, `video/mp4`. */
   accept?: string;
-  /** The folder shown first, `/` (the top) by default. */
-  folder?: string;
+  /** The folder ID shown first (`fldr_…`). Defaults to the token's root folder or project root. */
+  folderId?: string;
   /** The API's base URL, for local development. */
   baseUrl?: string;
   messages?: Partial<CalmLensMessages>;
@@ -68,7 +68,7 @@ export const MEDIA_PICKER_OPTION_NAMES = [
   "multiple",
   "maxSelected",
   "accept",
-  "folder",
+  "folderId",
   "baseUrl",
   "messages",
   "icons",
@@ -106,17 +106,6 @@ const sameRecord = <T extends Record<string, unknown>>(
   return true;
 };
 
-const normaliseFolder = (folder: string | undefined) => {
-  const parts = (folder ?? "/").split("/").filter(Boolean);
-  return `/${parts.join("/")}`;
-};
-
-/** The folders from the top down to `folder`, for the breadcrumb. */
-const pathOf = (folder: string): PickerFolder[] => {
-  const parts = folder.split("/").filter(Boolean);
-  return parts.map((name, index) => ({ name, path: `/${parts.slice(0, index + 1).join("/")}` }));
-};
-
 let nextPickerId = 0;
 
 /** Placeholder tiles while the first page loads, and while a further page does. */
@@ -150,7 +139,8 @@ class Picker implements MediaPicker {
   #messages: CalmLensMessages;
   readonly #id = `calmlens-picker-${++nextPickerId}`;
 
-  #folder: string;
+  #rootFolderId: string | undefined;
+  #trail: PickerFolder[] = [];
   #search = "";
   #searchInputValue = "";
   #items: PickedAsset[] = [];
@@ -175,7 +165,8 @@ class Picker implements MediaPicker {
     this.#apiKey = this.#apiKeyOf(options);
     this.#themeKey = JSON.stringify(options.theme ?? null);
     this.#iconsSig = JSON.stringify(options.icons ?? null);
-    this.#folder = normaliseFolder(options.folder);
+    this.#rootFolderId = options.folderId;
+    this.#trail = [];
 
     root.setAttribute("data-cl-widget", "picker");
     // Render before a per-instance marker so destroy() + remount on the same element gets a fresh lit-html part.
@@ -239,8 +230,12 @@ class Picker implements MediaPicker {
       this.#selected.clear();
       reload = true;
     }
-    if (normaliseFolder(options.folder) !== normaliseFolder(previous.folder)) {
-      this.#folder = normaliseFolder(options.folder);
+    if (
+      (options.folderId ?? undefined) !== (previous.folderId ?? undefined) ||
+      key !== this.#apiKey
+    ) {
+      this.#rootFolderId = options.folderId;
+      this.#trail = [];
       reload = true;
     }
     if (reload) clearTimeout(this.#searchTimer);
@@ -320,7 +315,7 @@ class Picker implements MediaPicker {
     try {
       const page = await this.#api.list(
         {
-          folder: this.#folder,
+          folderId: this.#trail.at(-1)?.id ?? this.#rootFolderId,
           search: this.#search,
           accept: this.#options.accept,
           cursor: more ? this.#cursor : undefined,
@@ -357,9 +352,9 @@ class Picker implements MediaPicker {
     }
   }
 
-  #open(folder: string, restoreFocusFrom?: "folder" | "crumb") {
+  #openTrail(trail: PickerFolder[], restoreFocusFrom?: "folder" | "crumb") {
     clearTimeout(this.#searchTimer);
-    this.#folder = folder;
+    this.#trail = trail;
     this.#search = "";
     this.#searchInputValue = "";
     void this.#load().then(() => {
@@ -419,7 +414,7 @@ class Picker implements MediaPicker {
     }
 
     const m = this.#messages;
-    const crumbs = [{ name: m.pickerAllFiles, path: "/" }, ...pathOf(this.#folder)];
+    const crumbs = [{ id: this.#rootFolderId ?? null, name: m.pickerAllFiles }, ...this.#trail];
     const error = this.#errorCode;
     const empty = !this.#loading && !error && this.#items.length === 0;
     const statusText = this.#loading
@@ -470,7 +465,7 @@ class Picker implements MediaPicker {
                     type="button"
                     data-cl-part="picker-crumb"
                     aria-current=${current ? "location" : nothing}
-                    @click=${() => this.#open(crumb.path, "crumb")}
+                    @click=${() => this.#openTrail(this.#trail.slice(0, index), "crumb")}
                   >${crumb.name}</button>
                 </li>
               `;
@@ -484,13 +479,13 @@ class Picker implements MediaPicker {
         >
           ${repeat(
             this.#folders,
-            (folder) => folder.path,
+            (folder) => folder.id,
             (folder) => html`
               <li>
                 <button
                   type="button"
                   data-cl-part="picker-folder"
-                  @click=${() => this.#open(folder.path, "folder")}
+                  @click=${() => this.#openTrail([...this.#trail, folder], "folder")}
                 >${pickerIconTemplate("folder", this.#options.icons)}<span>${folder.name}</span></button>
               </li>
             `,

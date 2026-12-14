@@ -2,6 +2,8 @@ package com.calmlens.params;
 
 import com.calmlens.internal.Patch;
 import com.calmlens.internal.Required;
+import com.calmlens.models.ProjectHumanCheck;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /** A project's settings. */
@@ -17,6 +19,12 @@ public final class ProjectSettingsParams extends ApiParams {
   private final @Nullable HumanReviewSettingsParams humanReview;
   private final @Nullable AuthorRulesParams authorRules;
   private final @Nullable AuthorSignalRulesParams authorSignals;
+  private final @Nullable List<String> origins;
+  private final @Nullable Patch<String> defaultFolderId;
+  private final @Nullable ProjectHumanCheck humanCheck;
+  private final @Nullable Boolean nativeApps;
+  private final @Nullable DiscussionSettingsParams discussions;
+  private final @Nullable SiteThemeParams theme;
 
   private ProjectSettingsParams(Builder builder) {
     super(builder);
@@ -31,6 +39,12 @@ public final class ProjectSettingsParams extends ApiParams {
     this.humanReview = builder.humanReview;
     this.authorRules = builder.authorRules;
     this.authorSignals = builder.authorSignals;
+    this.origins = builder.origins;
+    this.defaultFolderId = builder.defaultFolderId;
+    this.humanCheck = builder.humanCheck;
+    this.nativeApps = builder.nativeApps;
+    this.discussions = builder.discussions;
+    this.theme = builder.theme;
   }
 
   /** @return a builder with nothing set */
@@ -69,11 +83,32 @@ public final class ProjectSettingsParams extends ApiParams {
   /** @return (preview) the bot and spam signals (by default repetition on and velocity off); empty when unset */
   public java.util.Optional<AuthorSignalRulesParams> getAuthorSignals() { return java.util.Optional.ofNullable(authorSignals); }
 
+  /** @return allowed web origins for client-side SDK and uploader requests; empty when unset */
+  public java.util.Optional<List<String>> getOrigins() { return java.util.Optional.ofNullable(origins); }
+
+  /** @return default folder ID for new uploads: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<String> getDefaultFolderId() { return java.util.Optional.ofNullable(defaultFolderId == null ? null : defaultFolderId.get()); }
+
+  /** @return how visitors are checked as humans; empty when unset */
+  public java.util.Optional<ProjectHumanCheck> getHumanCheck() { return java.util.Optional.ofNullable(humanCheck); }
+
+  /** @return whether native apps may call without an Origin header; empty when unset */
+  public java.util.Optional<Boolean> getNativeApps() { return java.util.Optional.ofNullable(nativeApps); }
+
+  /** @return CalmLens Discussions settings; empty when unset */
+  public java.util.Optional<DiscussionSettingsParams> getDiscussions() { return java.util.Optional.ofNullable(discussions); }
+
+  /** @return site theme settings; empty when unset */
+  public java.util.Optional<SiteThemeParams> getTheme() { return java.util.Optional.ofNullable(theme); }
+
   /**
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
    */
-  public boolean isCleared(String name) { return name.equals("remoteUrlRule") && remoteUrlRule != null && remoteUrlRule.isClear(); }
+  public boolean isCleared(String name) {
+    return (name.equals("remoteUrlRule") && remoteUrlRule != null && remoteUrlRule.isClear())
+        || (name.equals("defaultFolderId") && defaultFolderId != null && defaultFolderId.isClear());
+  }
 
   /** Builds {@link ProjectSettingsParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
@@ -88,6 +123,12 @@ public final class ProjectSettingsParams extends ApiParams {
     private @Nullable HumanReviewSettingsParams humanReview;
     private @Nullable AuthorRulesParams authorRules;
     private @Nullable AuthorSignalRulesParams authorSignals;
+    private @Nullable List<String> origins;
+    private @Nullable Patch<String> defaultFolderId;
+    private @Nullable ProjectHumanCheck humanCheck;
+    private @Nullable Boolean nativeApps;
+    private @Nullable DiscussionSettingsParams discussions;
+    private @Nullable SiteThemeParams theme;
 
     private Builder() {}
 
@@ -163,6 +204,49 @@ public final class ProjectSettingsParams extends ApiParams {
      * @return this builder
      */
     public Builder setAuthorSignals(@Nullable AuthorSignalRulesParams value) { this.authorSignals = value; return this; }
+
+    /**
+     * @param value allowed web origins for client-side SDK and uploader requests; null unsets it
+     * @return this builder
+     */
+    public Builder setOrigins(@Nullable List<String> value) { this.origins = value == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(value)); return this; }
+
+    /**
+     * @param value default folder ID for new uploads; null unsets it
+     * @return this builder
+     */
+    public Builder setDefaultFolderId(@Nullable String value) { this.defaultFolderId = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for defaultFolderId, putting visitor uploads in the project's root.
+     *
+     * @return this builder
+     */
+    public Builder clearDefaultFolderId() { this.defaultFolderId = Patch.clear(); return this; }
+
+    /**
+     * @param value how visitors are checked as humans; null unsets it
+     * @return this builder
+     */
+    public Builder setHumanCheck(@Nullable ProjectHumanCheck value) { this.humanCheck = value; return this; }
+
+    /**
+     * @param value whether native apps may call without an Origin header; null unsets it
+     * @return this builder
+     */
+    public Builder setNativeApps(@Nullable Boolean value) { this.nativeApps = value; return this; }
+
+    /**
+     * @param value CalmLens Discussions settings; null unsets it
+     * @return this builder
+     */
+    public Builder setDiscussions(@Nullable DiscussionSettingsParams value) { this.discussions = value; return this; }
+
+    /**
+     * @param value site theme settings; null unsets it
+     * @return this builder
+     */
+    public Builder setTheme(@Nullable SiteThemeParams value) { this.theme = value; return this; }
 
     /**
      * @return the params

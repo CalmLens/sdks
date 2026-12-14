@@ -173,13 +173,13 @@ func TestUpdateAssetSendsOnlySetFields(t *testing.T) {
 		Name:       Ptr("renamed"),
 		ExternalID: Null[string](),
 		Tags:       Set([]string{}),
-		Metadata:   Set([]MetadataItem{{ID: "k", Value: 1}}),
+		Metadata:   Set(map[string]any{"k": 1}),
 		Visibility: Set(VisibilityPublic),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"externalId":null,"metadata":[{"id":"k","value":1}],"name":"renamed","tags":[],"visibility":"public"}`
+	want := `{"externalId":null,"metadata":{"k":1},"name":"renamed","tags":[],"visibility":"public"}`
 	if got := string(h.bodies[0]); got != want || h.last().Method != "PATCH" || h.last().URL.EscapedPath() != "/v1/assets/a" {
 		t.Fatalf("got %s %s %s", h.last().Method, h.last().URL.EscapedPath(), got)
 	}

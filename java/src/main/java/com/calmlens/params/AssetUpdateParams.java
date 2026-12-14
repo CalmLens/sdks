@@ -1,9 +1,12 @@
 package com.calmlens.params;
 
+import com.calmlens.internal.Json;
 import com.calmlens.internal.Patch;
 import com.calmlens.internal.Required;
 import com.calmlens.models.Visibility;
+import com.google.gson.annotations.JsonAdapter;
 import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /** Options for {@code assets().update}; unset options keep their value, and {@code clearX()} clears one. */
@@ -11,7 +14,8 @@ public final class AssetUpdateParams extends ApiParams {
   private final @Nullable String name;
   private final @Nullable Patch<String> externalId;
   private final @Nullable Patch<String> externalUrl;
-  private final @Nullable Patch<List<MetadataItemParams>> metadata;
+  @JsonAdapter(value = Json.PatchMetadataMapAdapter.class, nullSafe = false)
+  private final @Nullable Patch<Map<String, @Nullable Object>> metadata;
   private final @Nullable Patch<List<String>> tags;
   private final @Nullable Patch<List<String>> autoTags;
   private final @Nullable Patch<String> altText;
@@ -41,8 +45,8 @@ public final class AssetUpdateParams extends ApiParams {
   /** @return your URL for the asset: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getExternalUrl() { return java.util.Optional.ofNullable(externalUrl == null ? null : externalUrl.get()); }
 
-  /** @return the metadata entries, replacing the current ones: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
-  public java.util.Optional<List<MetadataItemParams>> getMetadata() { return java.util.Optional.ofNullable(metadata == null ? null : metadata.get()); }
+  /** @return metadata map keyed by field ID, replacing the current entries: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<Map<String, @Nullable Object>> getMetadata() { return java.util.Optional.ofNullable(metadata == null ? null : metadata.get()); }
 
   /** @return the tags, replacing the current ones: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<List<String>> getTags() { return java.util.Optional.ofNullable(tags == null ? null : tags.get()); }
@@ -67,7 +71,7 @@ public final class AssetUpdateParams extends ApiParams {
     private @Nullable String name;
     private @Nullable Patch<String> externalId;
     private @Nullable Patch<String> externalUrl;
-    private @Nullable Patch<List<MetadataItemParams>> metadata;
+    private @Nullable Patch<Map<String, @Nullable Object>> metadata;
     private @Nullable Patch<List<String>> tags;
     private @Nullable Patch<List<String>> autoTags;
     private @Nullable Patch<String> altText;
@@ -108,10 +112,10 @@ public final class AssetUpdateParams extends ApiParams {
     public Builder clearExternalUrl() { this.externalUrl = Patch.clear(); return this; }
 
     /**
-     * @param value the metadata entries, replacing the current ones; null unsets it
+     * @param value metadata map keyed by field ID, replacing the current entries; null unsets it
      * @return this builder
      */
-    public Builder setMetadata(@Nullable List<MetadataItemParams> value) { this.metadata = value == null ? null : Patch.value(java.util.Collections.unmodifiableList(new java.util.ArrayList<>(value))); return this; }
+    public Builder setMetadata(@Nullable Map<String, @Nullable Object> value) { this.metadata = value == null ? null : Patch.value(java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(value))); return this; }
 
     /**
      * Sends null for metadata, clearing it.

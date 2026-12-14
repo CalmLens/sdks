@@ -517,7 +517,9 @@ fn search_models_use_typed_mode_status_and_fields() {
     let response: AssetSearchResponse = serde_json::from_value(json!({
         "query": "beach",
         "items": [{ "asset": complete::<Asset>(json!({ "id": "a1" })), "score": 1, "matchedFields": ["externalId", "visual", "audio"] }],
-        "semanticStatus": "indexing"
+        "semanticStatus": "indexing",
+        "nextCursor": null,
+        "hasMore": false
     }))
     .unwrap();
     assert_eq!(response.semantic_status, SemanticStatus::Indexing);
@@ -658,6 +660,30 @@ fn settings_read_convert_to_a_definition_holding_every_setting() {
                 "effect": "watch",
                 "durationDays": 7,
             },
+        },
+        "origins": ["https://example.com"],
+        "defaultFolderId": null,
+        "humanCheck": "always",
+        "nativeApps": true,
+        "discussions": {
+            "enabled": true,
+            "signIn": { "sso": true, "email": false },
+            "premoderation": "all",
+            "newAuthorPosts": 5,
+            "sort": "top",
+            "reactions": false,
+            "replyEmails": false,
+            "avatarUploads": false,
+            "attachments": true,
+            "closeAfterDays": 30,
+            "branding": false,
+        },
+        "theme": {
+            "colorScheme": "dark",
+            "light": { "primary": "#112233", "surface": null },
+            "dark": { "primary": null, "surface": "#0f172a" },
+            "radius": 12,
+            "fontFamily": "Lora",
         },
         "futureSetting": "kept",
     });

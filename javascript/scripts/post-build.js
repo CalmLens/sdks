@@ -47,7 +47,7 @@ const TESTING_EXPORTS = [
   "InMemoryMockImageStorage",
   "toWebhookEventPayload",
   "createWebhookHeaders",
-  "signUploadToken",
+  "signClientToken",
   "generateMediaTestCode",
   "MEDIA_TEST_SIGNALS",
 ];
@@ -87,8 +87,7 @@ const FORBIDDEN_MODULES = {
     /^src\/testing/,
     /CalmLensServerClient\.ts$/,
     /CalmLensWebhooks\.ts$/,
-    /CalmLensUploadTokens\.ts$/,
-    /UploadToken\.ts$/,
+    /CalmLensClientTokens\.ts$/,
     /CryptoUtils\.ts$/,
     ...FORBIDDEN_SCHEMA_MODULES,
   ],

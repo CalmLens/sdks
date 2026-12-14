@@ -53,10 +53,8 @@ module CalmLens
     attr_reader :policies
     # @return [Text]
     attr_reader :text
-    # @return [UploadTokens]
-    attr_reader :upload_tokens
-    # @return [AuthorTokens]
-    attr_reader :author_tokens
+    # @return [ClientTokens]
+    attr_reader :client_tokens
     # @return [Events]
     attr_reader :events
     # @return [CDN]
@@ -278,8 +276,7 @@ module CalmLens
       @hash_lists = HashLists.new(@session)
       @policies = Policies.new(@session)
       @text = Text.new(@session, @assets)
-      @upload_tokens = UploadTokens.new(@session, api_key)
-      @author_tokens = AuthorTokens.new(@session, api_key)
+      @client_tokens = ClientTokens.new(@session, api_key)
       @events = Events.new(@session, @assets)
       @cdn = CDN.new(@session, api_key)
       @lenses = Lenses.new(@session)

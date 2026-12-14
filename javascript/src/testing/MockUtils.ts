@@ -25,11 +25,10 @@ export const parseMetadataSelector = (selector: string): string | undefined =>
  * matching `readAssetMetadataSortValue` in `packages/shared-backend/src/AssetMetadataRsql.ts`.
  */
 export const readMetadataValue = (
-  asset: { metadata?: ReadonlyArray<{ id: string; value: unknown }> | null },
+  asset: { metadata?: Readonly<Record<string, unknown>> | null },
   field: MockMetadataField,
 ): string | number | null => {
-  const entry = asset.metadata?.find((item) => item.id === field.id);
-  const raw = entry?.value;
+  const raw = asset.metadata?.[field.id];
   if (raw === null || raw === undefined) return null;
   if (field.type === "number") {
     if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
@@ -495,7 +494,7 @@ const matchesMetadataComparison = (
   values: FilterValue[],
 ): boolean => {
   const actual = readMetadataValue(
-    item as { metadata?: ReadonlyArray<{ id: string; value: unknown }> | null },
+    item as { metadata?: Readonly<Record<string, unknown>> | null },
     field,
   );
   const [value] = values;
@@ -674,12 +673,12 @@ export const searchAssets = (
   assets: Asset[],
   extractedTexts: ReadonlyMap<string, string>,
   query: string,
-  limit: number,
+  limit?: number,
 ): AssetSearchResult[] => {
   const normalized = query.trim().toLowerCase();
   const tokens = [...new Set(normalized.split(/\s+/).filter(Boolean))].slice(0, MAX_SEARCH_TOKENS);
   if (tokens.length === 0) return [];
-  return assets
+  const sorted = assets
     .map((asset) => {
       const fields = searchFieldValues(asset, extractedTexts.get(asset.id) ?? "").map(
         ([field, value]) => [field, value.toLowerCase()] as [SearchField, string],
@@ -698,8 +697,8 @@ export const searchAssets = (
     })
     .filter((result) => result.matches)
     .sort((a, b) => b.score - a.score || b.asset.createdAt - a.asset.createdAt)
-    .slice(0, limit)
     .map(({ asset, score, matchedFields }) => ({ asset, score, matchedFields }));
+  return limit === undefined ? sorted : sorted.slice(0, limit);
 };
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>

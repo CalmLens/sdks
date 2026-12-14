@@ -69,7 +69,7 @@ const PICKER_PROPERTIES = [
   "multiple",
   "maxSelected",
   "accept",
-  "folder",
+  "folderId",
   "baseUrl",
   "cancelable",
   "name",
@@ -521,10 +521,10 @@ export class CalmLensVideoElement extends BaseElement {
 }
 
 /**
- * `<calmlens-media-picker project="proj_…" token-url="/api/picker-token">` lists a project's folders
+ * `<calmlens-media-picker project="proj_…" token-url="/api/client-token">` lists a project's folders
  * and assets for your users to choose from, and dispatches `calmlens-select` with the chosen
  * assets (`{ id, url, … }[]`). Attributes: `project`, `token`, `token-url`, `multiple`,
- * `max-selected`, `accept`, `folder`, `base-url`, and `name` (form-associated). Properties:
+ * `max-selected`, `accept`, `folder-id`, `base-url`, and `name` (form-associated). Properties:
  * `getToken`, `messages`, `theme`, `fetch` and `selected`. Also dispatches `calmlens-cancel`
  * (from the cancel button, shown when `cancelable` is set) and `calmlens-selection-change`.
  */
@@ -538,7 +538,7 @@ export class CalmLensMediaPickerElement extends BaseElement {
     "multiple",
     "max-selected",
     "accept",
-    "folder",
+    "folder-id",
     "base-url",
     "cancelable",
     "name",
@@ -617,11 +617,11 @@ export class CalmLensMediaPickerElement extends BaseElement {
     setStringAttr(this, "accept", value);
   }
 
-  get folder(): string | undefined {
-    return this.getAttribute("folder") ?? undefined;
+  get folderId(): string | undefined {
+    return this.getAttribute("folder-id") ?? undefined;
   }
-  set folder(value: string | undefined) {
-    setStringAttr(this, "folder", value);
+  set folderId(value: string | undefined) {
+    setStringAttr(this, "folder-id", value);
   }
 
   get baseUrl(): string | undefined {
@@ -715,7 +715,7 @@ export class CalmLensMediaPickerElement extends BaseElement {
       multiple: this.multiple,
       maxSelected: this.maxSelected,
       accept: this.accept,
-      folder: this.folder,
+      folderId: this.folderId,
       baseUrl: this.baseUrl,
       icons: this.#icons,
       messages: this.#messages,
@@ -837,7 +837,8 @@ declare global {
         "max-selected"?: number | string;
         maxSelected?: number;
         accept?: string;
-        folder?: string;
+        "folder-id"?: string;
+        folderId?: string;
         "base-url"?: string;
         baseUrl?: string;
         cancelable?: boolean | string;

@@ -53,10 +53,10 @@ final class Api
         $this->transport = $transport;
     }
 
-    /** `GET /projects/:projectId/platform-settings`: the platform settings, which also checks the API key can read it. */
-    public function getPlatformSettings(string $projectId): array
+    /** `GET /projects/:projectId/settings`: the project settings, which also checks the API key can read them. */
+    public function getProjectSettings(string $projectId): array
     {
-        return $this->request('GET', '/projects/' . rawurlencode($projectId) . '/platform-settings');
+        return $this->request('GET', '/projects/' . rawurlencode($projectId) . '/settings');
     }
 
     /**

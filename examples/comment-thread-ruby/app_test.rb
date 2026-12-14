@@ -405,7 +405,8 @@ class ReviewTest < Minitest::Test
     mock = CalmLens::MockServerClient.new
     gate = Object.new
     gate.define_singleton_method(:events) { entered << true; release.pop; mock.events }
-    feed = Calmthread::ReviewFeed.new(Calmthread::Discussion.new(Calmthread::Moderator.new(client: mock)), cursor: mock.events.list['nextCursor'])
+    feed = Calmthread::ReviewFeed.new(Calmthread::Discussion.new(Calmthread::Moderator.new(client: mock)),
+                                      cursor: mock.events.list(since: (Time.now.to_f * 1000).to_i)['nextCursor'])
     first = Thread.new { feed.sync(gate) }
     entered.pop
     assert_equal :busy, feed.sync(mock)

@@ -2,6 +2,8 @@ package com.calmlens.params;
 
 import com.calmlens.internal.Patch;
 import com.calmlens.internal.Required;
+import com.calmlens.models.ProjectHumanCheck;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /** Changes to a project's settings, as a JSON Merge Patch: only the settings you set change, {@code humanReview}, {@code authorRules} and {@code authorSignals} merge option by option, lists replace the current one whole, and a cleared setting returns to its default. */
@@ -17,6 +19,12 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
   private final @Nullable Patch<HumanReviewSettingsPatchParams> humanReview;
   private final @Nullable Patch<AuthorRulesPatchParams> authorRules;
   private final @Nullable Patch<AuthorSignalRulesPatchParams> authorSignals;
+  private final @Nullable Patch<List<String>> origins;
+  private final @Nullable Patch<String> defaultFolderId;
+  private final @Nullable Patch<ProjectHumanCheck> humanCheck;
+  private final @Nullable Patch<Boolean> nativeApps;
+  private final @Nullable Patch<DiscussionSettingsPatchParams> discussions;
+  private final @Nullable Patch<SiteThemePatchParams> theme;
 
   private ProjectSettingsValuesPatchParams(Builder builder) {
     super(builder);
@@ -31,6 +39,12 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
     this.humanReview = builder.humanReview;
     this.authorRules = builder.authorRules;
     this.authorSignals = builder.authorSignals;
+    this.origins = builder.origins;
+    this.defaultFolderId = builder.defaultFolderId;
+    this.humanCheck = builder.humanCheck;
+    this.nativeApps = builder.nativeApps;
+    this.discussions = builder.discussions;
+    this.theme = builder.theme;
   }
 
   /** @return a builder with nothing set */
@@ -69,11 +83,29 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
   /** @return (preview) changes to the bot and spam signals: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<AuthorSignalRulesPatchParams> getAuthorSignals() { return java.util.Optional.ofNullable(authorSignals == null ? null : authorSignals.get()); }
 
+  /** @return allowed web origins for client-side SDK and uploader requests: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<List<String>> getOrigins() { return java.util.Optional.ofNullable(origins == null ? null : origins.get()); }
+
+  /** @return default folder ID for new uploads: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<String> getDefaultFolderId() { return java.util.Optional.ofNullable(defaultFolderId == null ? null : defaultFolderId.get()); }
+
+  /** @return how visitors are checked as humans: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<ProjectHumanCheck> getHumanCheck() { return java.util.Optional.ofNullable(humanCheck == null ? null : humanCheck.get()); }
+
+  /** @return whether native apps may call without an Origin header: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<Boolean> getNativeApps() { return java.util.Optional.ofNullable(nativeApps == null ? null : nativeApps.get()); }
+
+  /** @return changes to CalmLens Discussions settings: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<DiscussionSettingsPatchParams> getDiscussions() { return java.util.Optional.ofNullable(discussions == null ? null : discussions.get()); }
+
+  /** @return changes to site theme settings: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<SiteThemePatchParams> getTheme() { return java.util.Optional.ofNullable(theme == null ? null : theme.get()); }
+
   /**
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
    */
-  public boolean isCleared(String name) { return name.equals("retainContent") && retainContent != null && retainContent.isClear() || name.equals("blockUnmoderatedAssets") && blockUnmoderatedAssets != null && blockUnmoderatedAssets.isClear() || name.equals("trashRetentionDays") && trashRetentionDays != null && trashRetentionDays.isClear() || name.equals("storeSensitiveMetadata") && storeSensitiveMetadata != null && storeSensitiveMetadata.isClear() || name.equals("streamingEnabled") && streamingEnabled != null && streamingEnabled.isClear() || name.equals("autoTaggingEnabled") && autoTaggingEnabled != null && autoTaggingEnabled.isClear() || name.equals("aiMediaSearchEnabled") && aiMediaSearchEnabled != null && aiMediaSearchEnabled.isClear() || name.equals("remoteUrlRule") && remoteUrlRule != null && remoteUrlRule.isClear() || name.equals("humanReview") && humanReview != null && humanReview.isClear() || name.equals("authorRules") && authorRules != null && authorRules.isClear() || name.equals("authorSignals") && authorSignals != null && authorSignals.isClear(); }
+  public boolean isCleared(String name) { return name.equals("retainContent") && retainContent != null && retainContent.isClear() || name.equals("blockUnmoderatedAssets") && blockUnmoderatedAssets != null && blockUnmoderatedAssets.isClear() || name.equals("trashRetentionDays") && trashRetentionDays != null && trashRetentionDays.isClear() || name.equals("storeSensitiveMetadata") && storeSensitiveMetadata != null && storeSensitiveMetadata.isClear() || name.equals("streamingEnabled") && streamingEnabled != null && streamingEnabled.isClear() || name.equals("autoTaggingEnabled") && autoTaggingEnabled != null && autoTaggingEnabled.isClear() || name.equals("aiMediaSearchEnabled") && aiMediaSearchEnabled != null && aiMediaSearchEnabled.isClear() || name.equals("remoteUrlRule") && remoteUrlRule != null && remoteUrlRule.isClear() || name.equals("humanReview") && humanReview != null && humanReview.isClear() || name.equals("authorRules") && authorRules != null && authorRules.isClear() || name.equals("authorSignals") && authorSignals != null && authorSignals.isClear() || name.equals("origins") && origins != null && origins.isClear() || name.equals("defaultFolderId") && defaultFolderId != null && defaultFolderId.isClear() || name.equals("humanCheck") && humanCheck != null && humanCheck.isClear() || name.equals("nativeApps") && nativeApps != null && nativeApps.isClear() || name.equals("discussions") && discussions != null && discussions.isClear() || name.equals("theme") && theme != null && theme.isClear(); }
 
   /** Builds {@link ProjectSettingsValuesPatchParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
@@ -88,6 +120,12 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
     private @Nullable Patch<HumanReviewSettingsPatchParams> humanReview;
     private @Nullable Patch<AuthorRulesPatchParams> authorRules;
     private @Nullable Patch<AuthorSignalRulesPatchParams> authorSignals;
+    private @Nullable Patch<List<String>> origins;
+    private @Nullable Patch<String> defaultFolderId;
+    private @Nullable Patch<ProjectHumanCheck> humanCheck;
+    private @Nullable Patch<Boolean> nativeApps;
+    private @Nullable Patch<DiscussionSettingsPatchParams> discussions;
+    private @Nullable Patch<SiteThemePatchParams> theme;
 
     private Builder() {}
 
@@ -233,6 +271,84 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
      * @return this builder
      */
     public Builder clearAuthorSignals() { this.authorSignals = Patch.clear(); return this; }
+
+    /**
+     * @param value allowed web origins for client-side SDK and uploader requests; null unsets it
+     * @return this builder
+     */
+    public Builder setOrigins(@Nullable List<String> value) { this.origins = value == null ? null : Patch.value(java.util.Collections.unmodifiableList(new java.util.ArrayList<>(value))); return this; }
+
+    /**
+     * Sends null for origins, returning them to their default.
+     *
+     * @return this builder
+     */
+    public Builder clearOrigins() { this.origins = Patch.clear(); return this; }
+
+    /**
+     * @param value default folder ID for new uploads; null unsets it
+     * @return this builder
+     */
+    public Builder setDefaultFolderId(@Nullable String value) { this.defaultFolderId = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for defaultFolderId, putting visitor uploads in the project's root.
+     *
+     * @return this builder
+     */
+    public Builder clearDefaultFolderId() { this.defaultFolderId = Patch.clear(); return this; }
+
+    /**
+     * @param value how visitors are checked as humans; null unsets it
+     * @return this builder
+     */
+    public Builder setHumanCheck(@Nullable ProjectHumanCheck value) { this.humanCheck = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for humanCheck, returning it to its default.
+     *
+     * @return this builder
+     */
+    public Builder clearHumanCheck() { this.humanCheck = Patch.clear(); return this; }
+
+    /**
+     * @param value whether native apps may call without an Origin header; null unsets it
+     * @return this builder
+     */
+    public Builder setNativeApps(@Nullable Boolean value) { this.nativeApps = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for nativeApps, returning it to its default.
+     *
+     * @return this builder
+     */
+    public Builder clearNativeApps() { this.nativeApps = Patch.clear(); return this; }
+
+    /**
+     * @param value changes to CalmLens Discussions settings, merged option by option; null unsets it
+     * @return this builder
+     */
+    public Builder setDiscussions(@Nullable DiscussionSettingsPatchParams value) { this.discussions = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for discussions, returning them to their defaults.
+     *
+     * @return this builder
+     */
+    public Builder clearDiscussions() { this.discussions = Patch.clear(); return this; }
+
+    /**
+     * @param value changes to site theme settings, merged option by option; null unsets it
+     * @return this builder
+     */
+    public Builder setTheme(@Nullable SiteThemePatchParams value) { this.theme = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for theme, returning it to its defaults.
+     *
+     * @return this builder
+     */
+    public Builder clearTheme() { this.theme = Patch.clear(); return this; }
 
     /**
      * @return the params

@@ -62,9 +62,10 @@ describe("unknown option keys", () => {
         "lenz",
         () => client.cdn.getAssetUrl({ assetId: "a", lenz: "x" } as never),
       ],
-      "uploadTokens.sign": [
+      "clientTokens.sign": [
         "external",
-        () => client.uploadTokens.sign({ uploaderId: "preset_1", external: "x" } as never),
+        () =>
+          client.clientTokens.sign({ upload: { uploaderId: "preset_1" }, external: "x" } as never),
       ],
       "policies.update": [
         "setting",

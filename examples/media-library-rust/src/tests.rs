@@ -579,11 +579,11 @@ async fn live_upload_sends_folder_metadata_catalogue_id_and_keeps_content() {
     assert_eq!(options["visibility"], json!("private"));
     assert_eq!(
         options["metadata"],
-        json!([
-            {"id": "photographer", "value": "Ana Ruiz"},
-            {"id": "licence", "value": "cc-by-4.0"},
-            {"id": "campaign", "value": "Spring launch"}
-        ])
+        json!({
+            "photographer": "Ana Ruiz",
+            "licence": "cc-by-4.0",
+            "campaign": "Spring launch"
+        })
     );
     assert_eq!(options["processingOptions"]["retainContent"], json!(true));
 }
@@ -715,7 +715,7 @@ async fn live_search_sends_the_query_and_shows_matched_fields_and_semantic_statu
     );
     mock.enqueue(
         200,
-        json!({"query": "cyclists at sunrise", "semanticStatus": "indexing", "items": [
+        json!({"query": "cyclists at sunrise", "semanticStatus": "indexing", "nextCursor": null, "hasMore": false, "items": [
             {"asset": asset("asset-7", "allowed"), "score": 0.82, "matchedFields": ["visual"]}
         ]}),
     );
@@ -739,7 +739,7 @@ async fn live_search_sends_the_query_and_shows_matched_fields_and_semantic_statu
     );
     mock.enqueue(
         200,
-        json!({"query": "x", "semanticStatus": "ready", "items": []}),
+        json!({"query": "x", "semanticStatus": "ready", "nextCursor": null, "hasMore": false, "items": []}),
     );
     app.get("/?q=boats&mode=everything").await;
     assert_eq!(mock.requests()[3].query_param("mode"), Some("hybrid"));
@@ -932,7 +932,7 @@ async fn live_edit_and_move_send_the_asset_changes() {
         request.json(),
         Some(json!({
             "tags": ["boats", "harbour"],
-            "metadata": [{"id": "photographer", "value": "Ana"}, {"id": "licence", "value": "staff"}]
+            "metadata": {"photographer": "Ana", "licence": "staff"}
         }))
     );
 

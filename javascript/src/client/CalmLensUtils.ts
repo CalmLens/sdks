@@ -133,6 +133,9 @@ export const validateAppClientOptions = (options: CalmLensAppClientOptions) => {
   configPathSegment(options.uploaderId, "Uploader ID");
   if (options.projectId !== undefined) configPathSegment(options.projectId, "Project ID");
   assertHttpUrl("cdnBaseUrl", options.cdnBaseUrl);
+  if (options.getToken !== undefined && typeof options.getToken !== "function") {
+    throw invalidConfig("getToken must be a function that returns a token");
+  }
   if (
     options.token !== undefined &&
     typeof options.token !== "string" &&
@@ -177,8 +180,7 @@ const LOCAL_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "cdn.getAssetUrl": CDN_LOCATION_KEYS,
   "cdn.signTransformUrl": CDN_LOCATION_KEYS,
   "cdn.serve": [...CDN_LOCATION_KEYS, "init"],
-  "authorTokens.sign": ["expiresInSeconds", "user"],
-  "uploadTokens.sign": ["authorId", "expiresIn", "externalId", "parentId", "uploaderId"],
+  "clientTokens.sign": ["author", "expiresIn", "projectId", "read", "upload"],
 };
 /** Uploads also take an `idempotencyKey`, which the SDK sends as a header. */
 const IDEMPOTENT_OPERATIONS = [

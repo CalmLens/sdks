@@ -262,7 +262,7 @@
       "client": "uploader",
       "options": {
         "uploaderId": "upl_human",
-        "uploadToken": "upt_two",
+        "uploadToken": "clct_two",
         "humanCheckToken": "turnstile-token"
       },
       "humanChecks": [
@@ -320,7 +320,8 @@
               "message": "human-check/required",
               "details": {
                 "mode": "invisible",
-                "action": "upload"
+                "action": "upload",
+                "projectId": "proj_human"
               },
               "requestId": "req-refused",
               "traceId": "trace-refused"
@@ -330,14 +331,16 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/uploaders/upl_human/human-check",
+            "path": "/v1/projects/proj_human/human-check",
             "headers": {
               "x-turnstile-token": "turnstile-token",
               "authorization": {
                 "$absent": true
               }
             },
-            "empty": true
+            "json": {
+              "action": "upload"
+            }
           },
           "response": {
             "status": 200,
@@ -352,7 +355,7 @@
             "method": "POST",
             "path": "/v1/uploaders/upl_human/assets",
             "headers": {
-              "authorization": "Bearer upt_two",
+              "authorization": "Bearer clct_two",
               "x-calmlens-human-pass": "hp_upload",
               "idempotency-key": {
                 "$uuid": "b"
@@ -1153,10 +1156,11 @@
       ]
     },
     {
-      "name": "getTheme reads the uploader's project theme",
+      "name": "getTheme reads the project theme",
       "client": "uploader",
       "options": {
-        "uploaderId": "upl_theme"
+        "uploaderId": "upl_theme",
+        "projectId": "proj_theme"
       },
       "steps": [
         {
@@ -1182,7 +1186,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/uploaders/upl_theme/theme",
+            "path": "/v1/projects/proj_theme/theme",
             "query": [],
             "empty": true
           },
@@ -1304,7 +1308,7 @@
       "exchanges": []
     },
     {
-      "name": "sign in with an author token, then list a thread with the session",
+      "name": "sign in with a client token, then list a thread with the session",
       "client": "comments",
       "options": {
         "projectId": "proj_C"
@@ -1313,7 +1317,7 @@
         {
           "call": "signIn",
           "args": {
-            "token": "clat_token"
+            "token": "clct_token"
           },
           "expect": {
             "result": {
@@ -1374,7 +1378,7 @@
               "content-type": "application/json"
             },
             "json": {
-              "token": "clat_token"
+              "token": "clct_token"
             }
           },
           "response": {
@@ -1740,12 +1744,14 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/discussions/proj_C/human-check",
+            "path": "/v1/projects/proj_C/human-check",
             "headers": {
               "authorization": "Bearer clas_session1",
               "x-turnstile-token": "turnstile-post"
             },
-            "empty": true
+            "json": {
+              "action": "discussion-post"
+            }
           },
           "response": {
             "status": 200,

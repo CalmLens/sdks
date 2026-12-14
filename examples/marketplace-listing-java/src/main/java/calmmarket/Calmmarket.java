@@ -791,7 +791,7 @@ public final class Calmmarket {
       }
       // The grant covers the photo; the rendered resource and the card lens are appended beneath it.
       SignedAssetUrl signed = client.cdn().signAssetUrl(CdnSignAssetUrlParams.builder().setAssetId(photo.assetId)
-          .setExpiresIn((long) SIGNED_URL_SECONDS).setResource(CdnResource.RENDERED).setLens(CARD_LENS).build());
+          .setExpiresIn(SIGNED_URL_SECONDS).setResource(CdnResource.RENDERED).setLens(CARD_LENS).build());
       if (!safePreviewUrl(signed.getUrl())) return text(502, "Invalid preview URL");
       Map<String, String> headers = securityHeaders();
       headers.put("location", signed.getUrl());
@@ -880,8 +880,8 @@ public final class Calmmarket {
     if (!syncLock.tryLock()) throw new Rejected(409, "Review decisions are already being checked. Reload the page in a moment.");
     try {
       if (cursor == null) {
-        // Without a cursor the API returns no events and a cursor for "now".
-        cursor = cursor(feed.events().list());
+        // Start from "now", returning no historical events and a cursor to poll from.
+        cursor = cursor(feed.events().list(EventListParams.builder().setSince(Instant.now()).build()));
         return Redirect.home("watching");
       }
       return Redirect.home(sync(feed) == 0 ? "no-decisions" : "decisions-applied");

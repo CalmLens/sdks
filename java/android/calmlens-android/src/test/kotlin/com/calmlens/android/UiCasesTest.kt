@@ -66,7 +66,8 @@ class UiCasesTest(private val name: String) {
           projectId = props.get("projectId").asString,
           thread = props.get("thread").asString,
           namespace = props.get("namespace")?.asString,
-          authorToken = props.get("authorToken")?.takeUnless { it.isJsonNull }?.asString,
+          token = props.get("token")?.takeUnless { it.isJsonNull }?.asString
+            ?: props.get("authorToken")?.takeUnless { it.isJsonNull }?.asString,
           baseUrl = baseUrl,
           humanCheck = humanCheck,
           transport = script,
@@ -75,7 +76,9 @@ class UiCasesTest(private val name: String) {
         )
         "uploader" -> CalmLensUploader(
           uploaderId = props.get("uploaderId").asString,
-          uploadToken = props.get("uploadToken")?.asString,
+          projectId = props.get("projectId")?.takeUnless { it.isJsonNull }?.asString,
+          token = props.get("token")?.takeUnless { it.isJsonNull }?.asString
+            ?: props.get("uploadToken")?.takeUnless { it.isJsonNull }?.asString,
           baseUrl = baseUrl,
           humanCheck = humanCheck,
           transport = script,
@@ -91,15 +94,18 @@ class UiCasesTest(private val name: String) {
           player = if (props.get("player")?.asBoolean == true) { source -> FakePlayer(source) { player = it } } else null,
         )
         "picker" -> CalmLensMediaPicker(
-          projectId = props.get("projectId").asString,
+          projectId = props.get("projectId")?.takeUnless { it.isJsonNull }?.asString,
           onSelect = { assets -> chosen = assets.map { it.id() } },
-          pickerToken = props.get("pickerToken")?.asString,
-          pickerTokens = props.get("freshPickerToken")?.asString?.let { fresh -> com.calmlens.app.CalmLensPickerClient.TokenProvider { fresh } },
+          token = props.get("token")?.takeUnless { it.isJsonNull }?.asString
+            ?: props.get("pickerToken")?.takeUnless { it.isJsonNull }?.asString,
+          getToken = (props.get("freshToken") ?: props.get("freshPickerToken"))?.takeUnless { it.isJsonNull }?.asString
+            ?.let { fresh -> com.calmlens.app.CalmLensPickerClient.TokenProvider { fresh } },
           multiple = props.get("multiple")?.asBoolean ?: false,
           maxSelected = props.get("maxSelected")?.asInt,
           accept = props.get("accept")?.asString,
+          folderId = props.get("folderId")?.takeUnless { it.isJsonNull }?.asString,
           uploaderId = props.get("uploaderId")?.asString,
-          uploadToken = props.get("uploadToken")?.asString,
+          uploadToken = props.get("uploadToken")?.takeUnless { it.isJsonNull }?.asString,
           baseUrl = baseUrl,
           humanCheck = humanCheck,
           transport = script,
@@ -267,7 +273,13 @@ class UiCasesTest(private val name: String) {
 
   /** Answers each request with the case's next exchange, after checking it is the one expected. */
   private class Script(case: JsonObject) : Transport {
-    private val themePath = case.getAsJsonObject("props")?.get("uploaderId")?.asString?.let { "/v1/uploaders/$it/theme" }
+    private val themePath = run {
+      val props = case.getAsJsonObject("props")
+      val project = props?.get("projectId")?.takeUnless { it.isJsonNull }?.asString
+        ?: props?.get("uploadToken")?.takeUnless { it.isJsonNull }?.asString?.let(::decodeClientTokenProjectId)
+        ?: props?.get("token")?.takeUnless { it.isJsonNull }?.asString?.let(::decodeClientTokenProjectId)
+      project?.let { "/v1/projects/$it/theme" }
+    }
     private val exchanges = case.getAsJsonArray("exchanges").map { it.asJsonObject }
     val expected = exchanges.size
     @Volatile var index = 0

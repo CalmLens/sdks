@@ -94,10 +94,6 @@ public enum ErrorCodes {
   public static let authorSignInDisabled = "author/sign-in-disabled"
   /// HTTP 422.
   public static let authorStatusUntilInvalid = "author/status-until-invalid"
-  /// HTTP 401.
-  public static let authorTokenExpired = "author/token-expired"
-  /// HTTP 401.
-  public static let authorTokenInvalid = "author/token-invalid"
   /// HTTP 409.
   public static let bundleClosed = "bundle/closed"
   /// HTTP 409.
@@ -110,6 +106,16 @@ public enum ErrorCodes {
   public static let bundleSubAssetFieldNotAllowed = "bundle/sub-asset-field-not-allowed"
   /// HTTP 409.
   public static let bundleTooManySubAssets = "bundle/too-many-sub-assets"
+  /// HTTP 401.
+  public static let clientTokenExpired = "client-token/expired"
+  /// HTTP 401.
+  public static let clientTokenInvalid = "client-token/invalid"
+  /// HTTP 429.
+  public static let clientTokenRateLimited = "client-token/rate-limited"
+  /// HTTP 401.
+  public static let clientTokenRequired = "client-token/required"
+  /// HTTP 409.
+  public static let clientTokenUsed = "client-token/used"
   /// HTTP 400.
   public static let contextContentNotRetained = "context/content-not-retained"
   /// HTTP 400.
@@ -168,6 +174,8 @@ public enum ErrorCodes {
   public static let lensNotFound = "lens/not-found"
   /// HTTP 422.
   public static let mediaDurationLimit = "media/duration-limit"
+  /// HTTP 409.
+  public static let metadataFieldAlreadyExists = "metadata-field/already-exists"
   /// HTTP 404.
   public static let metadataFieldNotFound = "metadata-field/not-found"
   /// HTTP 400.
@@ -176,14 +184,6 @@ public enum ErrorCodes {
   public static let paymentBillingRequired = "payment/billing-required"
   /// HTTP 409.
   public static let paymentMethodRequired = "payment/payment-method-required"
-  /// HTTP 429.
-  public static let pickerRateLimited = "picker/rate-limited"
-  /// HTTP 401.
-  public static let pickerTokenExpired = "picker/token-expired"
-  /// HTTP 401.
-  public static let pickerTokenInvalid = "picker/token-invalid"
-  /// HTTP 401.
-  public static let pickerTokenRequired = "picker/token-required"
   /// HTTP 409.
   public static let policyAutomaticUpdatesUnavailable = "policy/automatic-updates-unavailable"
   /// HTTP 409.
@@ -214,6 +214,8 @@ public enum ErrorCodes {
   public static let postNotFound = "post/not-found"
   /// HTTP 403.
   public static let postNotOwn = "post/not-own"
+  /// HTTP 409.
+  public static let postNotVisible = "post/not-visible"
   /// HTTP 422.
   public static let postParentNotFound = "post/parent-not-found"
   /// HTTP 429.
@@ -290,12 +292,6 @@ public enum ErrorCodes {
   public static let uploadRateLimitReached = "upload/rate-limit-reached"
   /// HTTP 400.
   public static let uploadSizeMismatch = "upload/size-mismatch"
-  /// HTTP 401.
-  public static let uploadTokenExpired = "upload-token/expired"
-  /// HTTP 401.
-  public static let uploadTokenInvalid = "upload-token/invalid"
-  /// HTTP 409.
-  public static let uploadTokenUsed = "upload-token/used"
   /// HTTP 413.
   public static let uploadTooLarge = "upload/too-large"
   /// HTTP 415.
@@ -322,8 +318,6 @@ public enum ErrorCodes {
   public static let uploaderOriginNotAllowed = "uploader/origin-not-allowed"
   /// HTTP 409.
   public static let uploaderRevisionConflict = "uploader/revision-conflict"
-  /// HTTP 401.
-  public static let uploaderTokenRequired = "uploader/token-required"
   /// HTTP 403.
   public static let usageFreeUploadsExhausted = "usage/free-uploads-exhausted"
   /// HTTP 402.
@@ -399,14 +393,17 @@ public enum ErrorCodes {
     "author/session-required": 401,
     "author/sign-in-disabled": 403,
     "author/status-until-invalid": 422,
-    "author/token-expired": 401,
-    "author/token-invalid": 401,
     "bundle/closed": 409,
     "bundle/empty": 409,
     "bundle/nested": 400,
     "bundle/not-a-bundle": 409,
     "bundle/sub-asset-field-not-allowed": 400,
     "bundle/too-many-sub-assets": 409,
+    "client-token/expired": 401,
+    "client-token/invalid": 401,
+    "client-token/rate-limited": 429,
+    "client-token/required": 401,
+    "client-token/used": 409,
     "context/content-not-retained": 400,
     "cursor/invalid": 400,
     "custom-domain/hostname-taken": 409,
@@ -436,14 +433,11 @@ public enum ErrorCodes {
     "lens/identifier-taken": 409,
     "lens/not-found": 404,
     "media/duration-limit": 422,
+    "metadata-field/already-exists": 409,
     "metadata-field/not-found": 404,
     "ordering/unsupported-field": 400,
     "payment/billing-required": 409,
     "payment/payment-method-required": 409,
-    "picker/rate-limited": 429,
-    "picker/token-expired": 401,
-    "picker/token-invalid": 401,
-    "picker/token-required": 401,
     "policy/automatic-updates-unavailable": 409,
     "policy/in-use": 409,
     "policy/no-preset": 400,
@@ -459,6 +453,7 @@ public enum ErrorCodes {
     "post/edit-refused": 422,
     "post/not-found": 404,
     "post/not-own": 403,
+    "post/not-visible": 409,
     "post/parent-not-found": 422,
     "post/rate-limited": 429,
     "post/removed-by-moderation": 409,
@@ -497,9 +492,6 @@ public enum ErrorCodes {
     "upload-payload/invalid": 400,
     "upload/rate-limit-reached": 429,
     "upload/size-mismatch": 400,
-    "upload-token/expired": 401,
-    "upload-token/invalid": 401,
-    "upload-token/used": 409,
     "upload/too-large": 413,
     "upload/unsupported-type": 415,
     "upload/use-upload-part": 409,
@@ -513,7 +505,6 @@ public enum ErrorCodes {
     "uploader/not-found": 404,
     "uploader/origin-not-allowed": 403,
     "uploader/revision-conflict": 409,
-    "uploader/token-required": 401,
     "usage/free-uploads-exhausted": 403,
     "usage/uploads-paused": 402,
     "validation/invalid-format": 400,

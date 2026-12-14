@@ -1,6 +1,7 @@
 package com.calmlens.models;
 
 import com.calmlens.internal.Required;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -18,6 +19,12 @@ public final class ProjectSettings extends CalmLensObject {
   @Required private HumanReviewSettings humanReview;
   @Required private AuthorRules authorRules;
   @Required private AuthorSignalRules authorSignals;
+  @Required private List<String> origins;
+  private String defaultFolderId;
+  @Required private ProjectHumanCheck humanCheck;
+  @Required private Boolean nativeApps;
+  @Required private DiscussionSettings discussions;
+  @Required private SiteTheme theme;
 
   private ProjectSettings() {}
 
@@ -59,4 +66,22 @@ public final class ProjectSettings extends CalmLensObject {
    *     watching the author for 7 days, and velocity off)
    */
   public AuthorSignalRules getAuthorSignals() { return required(authorSignals, "authorSignals"); }
+
+  /** @return allowed web origins for client-side SDK and uploader requests */
+  public List<String> getOrigins() { return required(origins, "origins"); }
+
+  /** @return default folder ID for new uploads; empty when none is configured */
+  public Optional<String> getDefaultFolderId() { return Optional.ofNullable(defaultFolderId); }
+
+  /** @return human verification configuration for uploads and client flows */
+  public ProjectHumanCheck getHumanCheck() { return required(humanCheck, "humanCheck"); }
+
+  /** @return whether native mobile apps may access this project */
+  public boolean getNativeApps() { return required(nativeApps, "nativeApps"); }
+
+  /** @return project-wide discussion configuration */
+  public DiscussionSettings getDiscussions() { return required(discussions, "discussions"); }
+
+  /** @return project site theme settings */
+  public SiteTheme getTheme() { return required(theme, "theme"); }
 }

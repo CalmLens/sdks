@@ -426,7 +426,7 @@ class ContractClientTest < Minitest::Test
       'retryAfterMaxMs' => CalmLens::ServerClient::RETRY_AFTER_MAX * 1000,
       'maxResponseBytes' => setting.call(:@max_response_bytes),
       'signedUrlExpiresIn' => CalmLens::CDN::DEFAULT_SIGNED_URL_EXPIRES_IN,
-      'uploadTokenExpiresInSeconds' => CalmLens::UploadTokens::DEFAULT_TTL_SECONDS,
+      'clientTokenExpiresInSeconds' => CalmLens::ClientTokens::DEFAULT_TTL_SECONDS,
       'waitForDecisionTimeoutMs' => CalmLens::Assets::DEFAULT_DECISION_TIMEOUT * 1000,
       'waitForDecisionFirstIntervalMs' => CalmLens::Assets::DECISION_POLL_FIRST_DELAY * 1000,
       'waitForDecisionIntervalFactor' => CalmLens::Assets::DECISION_POLL_FACTOR,

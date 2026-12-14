@@ -20,7 +20,7 @@ public interface HumanCheck {
    * The check a refusal asks for.
    *
    * @param mode {@code invisible} (shown only when Cloudflare needs an interaction) or {@code always}
-   * @param action {@code upload} or {@code comment-post}
+   * @param action {@code upload} or {@code discussion-post}
    */
   record Required(String mode, String action) {}
 }

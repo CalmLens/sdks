@@ -249,13 +249,17 @@ const signAssetUrl = async (
 
 const signToken = async (response: ServerResponse) => {
   if (!live) {
-    const { token } = await mockServer.uploadTokens.sign({ uploaderId: MOCK_PRESET_ID });
+    const { token } = await mockServer.clientTokens.sign({
+      upload: { uploaderId: MOCK_PRESET_ID },
+    });
     return json(response, 200, { token });
   }
   const client = liveClient();
   // A real app checks the signed-in user here and passes the ID of the record being created as
   // `externalId`; see the upload component guide.
-  const { token } = await client.uploadTokens.sign({ uploaderId: env.uploaderId ?? "" });
+  const { token } = await client.clientTokens.sign({
+    upload: { uploaderId: env.uploaderId ?? "" },
+  });
   json(response, 200, { token });
 };
 

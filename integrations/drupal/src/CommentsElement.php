@@ -2,7 +2,7 @@
 
 namespace Drupal\calmlens;
 
-use CalmLens\AuthorTokens;
+use CalmLens\ClientTokens;
 
 /**
  * The `<calmlens-comments>` element for an entity's thread, with a token that signs the Drupal
@@ -12,7 +12,7 @@ final class CommentsElement
 {
     public const SCRIPT_URL = 'https://cdn.calmlens.com/v1/embed/comments.js';
     public const STYLE_URL = 'https://cdn.calmlens.com/v1/embed/comments.css';
-    /** How long an author token lasts; pages that carry one are cached for less. */
+    /** How long a client token lasts; pages that carry one are cached for less. */
     public const TOKEN_SECONDS = 600;
 
     /** The author ID of a Drupal user, which their comments in CalmLens keep. */
@@ -40,7 +40,7 @@ final class CommentsElement
         string $url,
         string $title,
         ?array $user,
-        ?AuthorTokens $tokens,
+        ?ClientTokens $tokens,
         string $baseUrl = CalmLens::DEFAULT_BASE_URL,
     ): array {
         $attributes = ['project' => $projectId, 'thread' => $threadId, 'url' => $url, 'page-title' => $title];
@@ -53,8 +53,8 @@ final class CommentsElement
                 $author['email'] = $user['email'];
             }
             $attributes['token'] = $tokens->sign([
-                'user' => $author,
-                'expiresInSeconds' => self::TOKEN_SECONDS,
+                'author' => $author,
+                'expiresIn' => self::TOKEN_SECONDS,
             ])->token;
         }
         return $attributes;

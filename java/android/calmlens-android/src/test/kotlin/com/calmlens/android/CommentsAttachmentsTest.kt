@@ -91,7 +91,7 @@ class CommentsAttachmentsTest {
         CalmLensComments(
           projectId = "proj_1",
           thread = "article-1",
-          authorToken = null,
+          token = null,
           baseUrl = "https://api.calmlens.test/v1",
           transport = transport,
           liveTransport = { _, _, _ -> Closeable {} },

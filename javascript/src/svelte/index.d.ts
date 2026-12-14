@@ -159,7 +159,7 @@ export declare const CalmLensVideo: Component<
 
 /**
  * Lists a site's folders and assets for your users to choose one or several, with search, and
- * calls `onSelect` with each chosen asset's ID and URL. It needs a picker token from your server:
+ * calls `onSelect` with each chosen asset's ID and URL. It needs a client token from your server:
  * `token`, `getToken` or `tokenUrl`.
  */
 export declare const CalmLensMediaPicker: Component<

@@ -42,15 +42,12 @@ module CalmLens
   class LensPage < Page; end
   class MediaSegment < Model; end
   class MetadataFieldsResource < Model; end
-  class MetadataItem < Model; end
   class Moderation < Model; end
-  class PickerToken < Model; end
   class Policy < Model; end
   class PolicyPage < Page; end
   class PolicyRule < Model; end
   class PolicySettings < Model; end
   class PostAttachment < Model; end
-  class ProjectPlatformSettings < Model; end
   class ProjectSettingsResource < Model; end
   class QualifierResult < Model; end
   class SignedAssetUrl < Model; end
@@ -89,7 +86,6 @@ module CalmLens
   class Moderation::Review < Model; end
   class Moderation::Timeline < Model; end
   class Policy::Preset < Model; end
-  class ProjectPlatformSettings::Theme < Model; end
   class ProjectSettingsResource::Settings < Model; end
   class Uploader::ProcessingOptions < Model; end
   class Asset::Content::Captions < Model; end
@@ -109,11 +105,11 @@ module CalmLens
   class Moderation::Automated::Policy < Model; end
   class Moderation::History::Actor < Model; end
   class Moderation::Raw::HashMatch < Model; end
-  class ProjectPlatformSettings::Theme::Palette < Model; end
   class ProjectSettingsResource::Settings::AuthorRules < Model; end
   class ProjectSettingsResource::Settings::AuthorSignals < Model; end
   class ProjectSettingsResource::Settings::HumanReview < Model; end
   class ProjectSettingsResource::Settings::RemoteUrlRule < Model; end
+  class ProjectSettingsResource::Settings::Theme < Model; end
   class Uploader::ProcessingOptions::Feature < Model; end
   class Uploader::ProcessingOptions::Features < Model; end
   class Asset::Content::FileMetadata::Location < Model; end
@@ -123,6 +119,7 @@ module CalmLens
   class Moderation::Automated::Policy::Preset < Model; end
   class ProjectSettingsResource::Settings::AuthorSignals::Repetition < Model; end
   class ProjectSettingsResource::Settings::AuthorSignals::Velocity < Model; end
+  class ProjectSettingsResource::Settings::Theme::Palette < Model; end
   class Uploader::ProcessingOptions::Features::FaceDetection < Model; end
 
   Asset.declare(
@@ -144,7 +141,7 @@ module CalmLens
     author_id: ["authorId", nil],
     context: ["context", [:model, "CalmLens::Asset::Context"]],
     parent_pages: ["parentPages", [:array, nil]],
-    metadata: ["metadata", [:array, [:model, "CalmLens::MetadataItem"]]],
+    metadata: ["metadata", [:map, nil]],
     tags: ["tags", [:array, nil]],
     auto_tags: ["autoTags", [:array, nil]],
     alt_text: ["altText", nil],
@@ -182,7 +179,9 @@ module CalmLens
   AssetSearchResult.declare(
     query: ["query", nil],
     items: ["items", [:array, [:model, "CalmLens::AssetSearchResult::Item"]]],
-    semantic_status: ["semanticStatus", nil]
+    semantic_status: ["semanticStatus", nil],
+    next_cursor: ["nextCursor", nil],
+    has_more: ["hasMore", nil]
   )
 
   AssetTimelinePage.declare(
@@ -498,11 +497,6 @@ module CalmLens
     fields: ["fields", [:array, [:model, "CalmLens::MetadataFieldsResource::Field"]]]
   )
 
-  MetadataItem.declare(
-    id: ["id", nil],
-    value: ["value", nil]
-  )
-
   Moderation.declare(
     decision: ["decision", nil],
     history: ["history", [:array, [:model, "CalmLens::Moderation::History"]]],
@@ -514,11 +508,6 @@ module CalmLens
     regions: ["regions", [:array, [:model, "CalmLens::Moderation::Region"]]],
     raw: ["raw", [:model, "CalmLens::Moderation::Raw"]],
     timeline: ["timeline", [:model, "CalmLens::Moderation::Timeline"]]
-  )
-
-  PickerToken.declare(
-    token: ["token", nil],
-    expires_at: ["expiresAt", nil]
   )
 
   Policy.declare(
@@ -557,24 +546,11 @@ module CalmLens
     preview_url: ["previewUrl", nil]
   )
 
-  ProjectPlatformSettings.declare(
-    project_id: ["projectId", nil],
-    origins: ["origins", [:array, nil]],
-    default_folder_id: ["defaultFolderId", nil],
-    human_check: ["humanCheck", nil],
-    native_apps: ["nativeApps", nil],
-    avatar_uploader_id: ["avatarUploaderId", nil],
-    attachment_uploader_id: ["attachmentUploaderId", nil],
-    discussions: ["discussions", [:model, "CalmLens::DiscussionSettings"]],
-    theme: ["theme", [:model, "CalmLens::ProjectPlatformSettings::Theme"]],
-    created_at: ["createdAt", nil],
-    updated_at: ["updatedAt", nil],
-    revision: ["revision", nil]
-  )
-
   ProjectSettingsResource.declare(
     project_id: ["projectId", nil],
     revision: ["revision", nil],
+    avatar_uploader_id: ["avatarUploaderId", nil],
+    attachment_uploader_id: ["attachmentUploaderId", nil],
     settings: ["settings", [:model, "CalmLens::ProjectSettingsResource::Settings"]]
   )
 
@@ -854,14 +830,6 @@ module CalmLens
     mode: ["mode", nil]
   )
 
-  ProjectPlatformSettings::Theme.declare(
-    color_scheme: ["colorScheme", nil],
-    light: ["light", [:model, "CalmLens::ProjectPlatformSettings::Theme::Palette"]],
-    dark: ["dark", [:model, "CalmLens::ProjectPlatformSettings::Theme::Palette"]],
-    radius: ["radius", nil],
-    font_family: ["fontFamily", nil]
-  )
-
   ProjectSettingsResource::Settings.declare(
     retain_content: ["retainContent", nil],
     block_unmoderated_assets: ["blockUnmoderatedAssets", nil],
@@ -873,7 +841,13 @@ module CalmLens
     remote_url_rule: ["remoteUrlRule", [:model, "CalmLens::ProjectSettingsResource::Settings::RemoteUrlRule"]],
     human_review: ["humanReview", [:model, "CalmLens::ProjectSettingsResource::Settings::HumanReview"]],
     author_rules: ["authorRules", [:model, "CalmLens::ProjectSettingsResource::Settings::AuthorRules"]],
-    author_signals: ["authorSignals", [:model, "CalmLens::ProjectSettingsResource::Settings::AuthorSignals"]]
+    author_signals: ["authorSignals", [:model, "CalmLens::ProjectSettingsResource::Settings::AuthorSignals"]],
+    origins: ["origins", [:array, nil]],
+    default_folder_id: ["defaultFolderId", nil],
+    human_check: ["humanCheck", nil],
+    native_apps: ["nativeApps", nil],
+    discussions: ["discussions", [:model, "CalmLens::DiscussionSettings"]],
+    theme: ["theme", [:model, "CalmLens::ProjectSettingsResource::Settings::Theme"]]
   )
 
   Uploader::ProcessingOptions.declare(
@@ -990,11 +964,6 @@ module CalmLens
     action: ["action", nil]
   )
 
-  ProjectPlatformSettings::Theme::Palette.declare(
-    primary: ["primary", nil],
-    surface: ["surface", nil]
-  )
-
   ProjectSettingsResource::Settings::AuthorRules.declare(
     enabled: ["enabled", nil],
     strikes: ["strikes", nil],
@@ -1018,6 +987,14 @@ module CalmLens
   ProjectSettingsResource::Settings::RemoteUrlRule.declare(
     mode: ["mode", nil],
     domains: ["domains", [:array, nil]]
+  )
+
+  ProjectSettingsResource::Settings::Theme.declare(
+    color_scheme: ["colorScheme", nil],
+    light: ["light", [:model, "CalmLens::ProjectSettingsResource::Settings::Theme::Palette"]],
+    dark: ["dark", [:model, "CalmLens::ProjectSettingsResource::Settings::Theme::Palette"]],
+    radius: ["radius", nil],
+    font_family: ["fontFamily", nil]
   )
 
   Uploader::ProcessingOptions::Feature.declare(
@@ -1078,6 +1055,11 @@ module CalmLens
     window_minutes: ["windowMinutes", nil],
     effect: ["effect", nil],
     duration_days: ["durationDays", nil]
+  )
+
+  ProjectSettingsResource::Settings::Theme::Palette.declare(
+    primary: ["primary", nil],
+    surface: ["surface", nil]
   )
 
   Uploader::ProcessingOptions::Features::FaceDetection.declare(

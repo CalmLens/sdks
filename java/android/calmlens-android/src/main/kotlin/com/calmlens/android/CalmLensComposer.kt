@@ -76,8 +76,10 @@ public fun CalmLensComposer(
   maxFiles: Int = 4,
   attachments: Boolean = true,
   uploaderId: String? = null,
-  uploadToken: String? = null,
-  uploadTokens: CalmLensAppClient.UploadTokenProvider? = null,
+  token: String? = null,
+  getToken: CalmLensAppClient.UploadTokenProvider? = null,
+  tokenUrl: String? = null,
+  projectId: String? = null,
   baseUrl: String? = LocalCalmLensBaseUrl.current,
   cdnBaseUrl: String = LocalCalmLensCdnBaseUrl.current,
   humanCheck: HumanCheck? = null,
@@ -251,12 +253,15 @@ public fun CalmLensComposer(
                 val assetIds = mutableListOf<String>()
                 if (uploaderId != null && submittedFiles.isNotEmpty()) {
                   val client = CalmLensAppClient.builder(uploaderId)
+                    .projectId(projectId)
                     .baseUrl(baseUrl)
                     .cdnBaseUrl(cdnBaseUrl)
                     .transport(transport)
                     .humanCheck(humanCheck ?: webCheck)
                     .apply {
-                      if (uploadTokens != null) uploadTokens(uploadTokens) else uploadToken(uploadToken)
+                      if (token != null) token(token)
+                      if (getToken != null) getToken(getToken)
+                      if (tokenUrl != null) tokenUrl(tokenUrl)
                     }
                     .build()
                   withContext(Dispatchers.IO) {

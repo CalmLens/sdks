@@ -5,7 +5,7 @@ import Foundation
   import FoundationNetworking
 #endif
 
-/// Signing with the API key: signed asset URLs, transforms, upload and author tokens.
+/// Signing with the API key: signed asset URLs, transforms and client tokens.
 package enum Signing {
   static func hex(_ bytes: some Sequence<UInt8>) -> String { bytes.map { String(format: "%02x", $0) }.joined() }
 
@@ -74,12 +74,30 @@ package enum Signing {
     return path + "?" + (query.isEmpty ? param : "\(query)&\(param)")
   }
 
+  /// Ordered JSON field, preserving exact key order even in nested objects.
+  enum OrderedField {
+    case value(JSONValue)
+    case object([(String, OrderedField)])
+
+    var jsonText: String {
+      switch self {
+      case .value(let json): json.jsonText
+      case .object(let pairs):
+        "{" + pairs.map { "\(JSONValue.quoted($0.0)):\($0.1.jsonText)" }.joined(separator: ",") + "}"
+      }
+    }
+  }
+
   /// Claims as compact JSON in the given key order, as JavaScript's `JSON.stringify` writes them.
   static func orderedJSON(_ pairs: [(String, JSONValue)]) -> String {
     "{" + pairs.map { "\(JSONValue.quoted($0.0)):\($0.1.jsonText)" }.joined(separator: ",") + "}"
   }
 
-  static func seal(apiKey: String, prefix: String, context: String, claims: [(String, JSONValue)]) -> String {
+  static func orderedJSON(_ pairs: [(String, OrderedField)]) -> String {
+    OrderedField.object(pairs).jsonText
+  }
+
+  static func seal(apiKey: String, prefix: String, context: String, claims: [(String, OrderedField)]) -> String {
     let body = base64url(Data(orderedJSON(claims).utf8))
     return prefix + body + "." + hex(hmac(sha256Hex(apiKey), Data((context + body).utf8)))
   }
@@ -275,68 +293,61 @@ public struct SignedToken: Sendable, Hashable {
 }
 
 extension CalmLensServerClient {
-  /// Upload tokens, which let a browser upload through an uploader without the API key.
-  public struct UploadTokens: Sendable {
-    let client: ClientCore
-    public static let defaultTtlSeconds = 600
-  }
-
-  /// Author tokens, which sign your users in to CalmLens Discussions.
-  public struct AuthorTokens: Sendable {
+  /// Client tokens (`clct_…`), short-lived capability tokens your server signs locally for
+  /// browsers and apps.
+  public struct ClientTokens: Sendable {
     let client: ClientCore
     public static let defaultTtlSeconds = 600
     public static let maxTtlSeconds = 3600
   }
 }
 
-extension CalmLensServerClient.UploadTokens {
-  /// Signs an upload token locally for an uploader, for your page to hand to the uploader widget.
-  /// - Parameters:
-  ///   - expiresIn: whole seconds, 600 by default.
-  ///   - externalId: the external ID the upload must carry.
-  ///   - authorId: the author the upload is recorded for.
-  ///   - parentId: an open bundle the upload joins as one of its sub-assets. Open the bundle with
-  ///     ``CalmLensServerClient/Assets/create(_:requestOptions:)``, sign a token for each sub-asset, and
-  ///     complete it with ``CalmLensServerClient/Assets/completeBundle(_:requestOptions:)`` once the
-  ///     browser has uploaded them.
-  public func sign(
-    uploaderId: String, expiresIn: Int = defaultTtlSeconds, externalId: String? = nil, authorId: String? = nil, parentId: String? = nil
-  ) throws -> SignedToken {
-    try Self.sign(
-      apiKey: client.signingKey, uploaderId: uploaderId, expiresIn: expiresIn, externalId: externalId, authorId: authorId, parentId: parentId,
-      now: client.clock.epochMilliseconds(), nonce: UUID().uuidString.lowercased())
+/// Read capability options for ``CalmLensServerClient/ClientTokens/sign(read:upload:author:expiresIn:)``.
+/// Pass `true` (or `.all`) to allow reading across the project, or pass a folder ID and/or accept filter.
+public struct ClientTokenReadOptions: Sendable, Hashable, ExpressibleByBooleanLiteral {
+  public var folderId: String?
+  public var accept: String?
+  var enabled: Bool
+
+  public init(booleanLiteral value: Bool) {
+    self.enabled = value
+    self.folderId = nil
+    self.accept = nil
   }
 
-  package static func sign(
-    apiKey: String, uploaderId: String, expiresIn: Int, externalId: String?, authorId: String?, parentId: String? = nil, now: Int64,
-    nonce: String
-  ) throws -> SignedToken {
-    _ = try PathSegment.encode(uploaderId)
-    guard expiresIn >= 1 else { throw CalmLensError.argument("expiresIn must be a whole number, 1 or more") }
-    if let externalId, externalId.isEmpty { throw CalmLensError.argument("externalId must be a non-empty string") }
-    if let authorId, authorId.isEmpty { throw CalmLensError.argument("authorId must be a non-empty string") }
-    if let parentId, parentId.isEmpty { throw CalmLensError.argument("parentId must be a non-empty string") }
-    let expiresAt = now + Int64(expiresIn) * 1000
-    var claims: [(String, JSONValue)] = [
-      ("v", 1), ("u", .string(uploaderId)), ("k", .string(Signing.keyPrefix(apiKey))), ("e", .number(Double(expiresAt))), ("n", .string(nonce)),
-    ]
-    if let externalId { claims.append(("x", .string(externalId))) }
-    if let authorId { claims.append(("a", .string(authorId))) }
-    if let parentId { claims.append(("p", .string(parentId))) }
-    return SignedToken(
-      token: Signing.seal(apiKey: apiKey, prefix: "clut_", context: "calmlens-upload-token:v1:", claims: claims), expiresAt: expiresAt)
+  public init(folderId: String? = nil, accept: String? = nil) {
+    self.enabled = true
+    self.folderId = folderId
+    self.accept = accept
+  }
+
+  public static let all = ClientTokenReadOptions()
+}
+
+/// Upload capability options for ``CalmLensServerClient/ClientTokens/sign(read:upload:author:expiresIn:)``.
+public struct ClientTokenUploadOptions: Sendable, Hashable {
+  public var uploaderId: String
+  public var singleUse: Bool?
+  public var externalId: String?
+  public var parentId: String?
+
+  public init(uploaderId: String, singleUse: Bool? = nil, externalId: String? = nil, parentId: String? = nil) {
+    self.uploaderId = uploaderId
+    self.singleUse = singleUse
+    self.externalId = externalId
+    self.parentId = parentId
   }
 }
 
-/// The user an author token signs in.
-public struct AuthorTokenUser: Sendable, Hashable {
+/// Author identity options for ``CalmLensServerClient/ClientTokens/sign(read:upload:author:expiresIn:)``.
+public struct ClientTokenAuthorOptions: Sendable, Hashable {
   /// Your ID for the user, 1 to 256 characters.
   public var id: String
-  public var name: String
+  public var name: String?
   public var avatarUrl: String?
   public var email: String?
 
-  public init(id: String, name: String, avatarUrl: String? = nil, email: String? = nil) {
+  public init(id: String, name: String? = nil, avatarUrl: String? = nil, email: String? = nil) {
     self.id = id
     self.name = name
     self.avatarUrl = avatarUrl
@@ -344,33 +355,113 @@ public struct AuthorTokenUser: Sendable, Hashable {
   }
 }
 
-extension CalmLensServerClient.AuthorTokens {
-  /// Signs an author token locally, signing your user in to CalmLens Discussions on a project.
-  /// - Parameter expiresInSeconds: 1 to 3600, 600 by default.
-  public func sign(user: AuthorTokenUser, expiresInSeconds: Int = defaultTtlSeconds) throws -> SignedToken {
-    try Self.sign(apiKey: client.signingKey, projectId: client.projectId, user: user, expiresInSeconds: expiresInSeconds, now: client.clock.epochMilliseconds())
+extension CalmLensServerClient.ClientTokens {
+  private static let acceptMaxLength = 500
+  private static let acceptMaxTypes = 20
+  private static let acceptTypePattern = try! NSRegularExpression(
+    pattern: #"^[a-z0-9][a-z0-9!#$&^_.+-]*/(\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$"#
+  )
+
+  static func isValidAccept(_ accept: String) -> Bool {
+    guard accept.utf16.count <= acceptMaxLength else { return false }
+    var types: [String] = []
+    for part in accept.split(separator: ",", omittingEmptySubsequences: false) {
+      let type = part.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+      if !type.isEmpty && !types.contains(type) { types.append(type) }
+    }
+    guard (1...acceptMaxTypes).contains(types.count) else { return false }
+    return types.allSatisfy {
+      acceptTypePattern.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil
+    }
   }
 
-  package static func sign(apiKey: String, projectId: String, user: AuthorTokenUser, expiresInSeconds: Int, now: Int64) throws -> SignedToken {
+  /// Signs a client token (`clct_…`) locally for browsers and apps.
+  /// - Parameters:
+  ///   - read: allow reading project assets/folders (`true`, or scoped with ``ClientTokenReadOptions``).
+  ///   - upload: allow uploading through an uploader (``ClientTokenUploadOptions``).
+  ///   - author: sign the user in as a discussion author (``ClientTokenAuthorOptions``).
+  ///   - expiresIn: whole seconds, 1 to 3600 (600 by default).
+  public func sign(
+    read: ClientTokenReadOptions? = nil, upload: ClientTokenUploadOptions? = nil, author: ClientTokenAuthorOptions? = nil,
+    expiresIn: Int = defaultTtlSeconds
+  ) throws -> SignedToken {
+    try Self.sign(
+      apiKey: client.signingKey, projectId: client.projectId, read: read, upload: upload, author: author, expiresIn: expiresIn,
+      now: client.clock.epochMilliseconds(), nonce: UUID().uuidString.lowercased())
+  }
+
+  package static func sign(
+    apiKey: String, projectId: String, read: ClientTokenReadOptions? = nil, upload: ClientTokenUploadOptions? = nil,
+    author: ClientTokenAuthorOptions? = nil, expiresIn: Int = defaultTtlSeconds, now: Int64, nonce: String
+  ) throws -> SignedToken {
     guard !projectId.isEmpty else { throw CalmLensError.argument("projectId is required") }
-    guard !user.id.isEmpty, user.id.utf16.count <= 256 else { throw CalmLensError.argument("user.id must be a string of 1 to 256 characters") }
-    guard (1...maxTtlSeconds).contains(expiresInSeconds) else {
-      throw CalmLensError.argument("expiresInSeconds must be a whole number of seconds, 1 to \(maxTtlSeconds)")
+    guard (1...maxTtlSeconds).contains(expiresIn) else {
+      throw CalmLensError.argument("expiresIn must be a whole number of seconds, 1 to \(maxTtlSeconds)")
     }
-    let avatar = user.avatarUrl.flatMap { $0.isEmpty ? nil : $0 }
-    let email = user.email.flatMap { $0.isEmpty ? nil : $0 }
-    if let email, email.count > 320 || email.range(of: "^[^\\s@]+@[^\\s@]+$", options: .regularExpression) == nil {
-      throw CalmLensError.argument("user.email must be an email address")
+
+    var readClaims: [(String, Signing.OrderedField)]?
+    if let read, read.enabled {
+      var pairs: [(String, Signing.OrderedField)] = []
+      if let folderId = read.folderId {
+        _ = try PathSegment.encode(folderId)
+        pairs.append(("f", .value(.string(folderId))))
+      }
+      if let accept = read.accept {
+        guard isValidAccept(accept) else {
+          throw CalmLensError.argument("read.accept must be comma-separated MIME types or patterns such as image/* or video/mp4")
+        }
+        pairs.append(("t", .value(.string(accept))))
+      }
+      readClaims = pairs
     }
-    let expiresAt = now + Int64(expiresInSeconds) * 1000
-    var claims: [(String, JSONValue)] = [
-      ("v", 1), ("p", .string(projectId)), ("k", .string(Signing.keyPrefix(apiKey))), ("e", .number(Double(expiresAt))), ("u", .string(user.id)),
-      ("n", .string(user.name)),
+
+    var uploadClaims: [(String, Signing.OrderedField)]?
+    if let upload {
+      _ = try PathSegment.encode(upload.uploaderId)
+      if let externalId = upload.externalId, externalId.isEmpty {
+        throw CalmLensError.argument("upload.externalId must be a non-empty string")
+      }
+      if let parentId = upload.parentId, parentId.isEmpty {
+        throw CalmLensError.argument("upload.parentId must be a non-empty string")
+      }
+      var pairs: [(String, Signing.OrderedField)] = [("u", .value(.string(upload.uploaderId)))]
+      if upload.singleUse != false { pairs.append(("n", .value(.string(nonce)))) }
+      if let externalId = upload.externalId { pairs.append(("x", .value(.string(externalId)))) }
+      if let parentId = upload.parentId { pairs.append(("p", .value(.string(parentId)))) }
+      uploadClaims = pairs
+    }
+
+    var authorClaims: [(String, Signing.OrderedField)]?
+    if let author {
+      guard !author.id.isEmpty, author.id.utf16.count <= 256 else {
+        throw CalmLensError.argument("author.id must be a string of 1 to 256 characters")
+      }
+      let avatar = author.avatarUrl.flatMap { $0.isEmpty ? nil : $0 }
+      let email = author.email.flatMap { $0.isEmpty ? nil : $0 }
+      if let email, email.count > 320 || email.range(of: "^[^\\s@]+@[^\\s@]+$", options: .regularExpression) == nil {
+        throw CalmLensError.argument("author.email must be an email address")
+      }
+      var pairs: [(String, Signing.OrderedField)] = [("u", .value(.string(author.id)))]
+      if let name = author.name { pairs.append(("n", .value(.string(name)))) }
+      if let avatar { pairs.append(("a", .value(.string(avatar)))) }
+      if let email { pairs.append(("m", .value(.string(email)))) }
+      authorClaims = pairs
+    }
+
+    if readClaims == nil && uploadClaims == nil && authorClaims == nil {
+      throw CalmLensError.argument("Pass at least one capability: read, upload, or author")
+    }
+
+    let expiresAt = now + Int64(expiresIn) * 1000
+    var claims: [(String, Signing.OrderedField)] = [
+      ("v", .value(1)), ("p", .value(.string(projectId))), ("k", .value(.string(Signing.keyPrefix(apiKey)))),
+      ("e", .value(.number(Double(expiresAt)))),
     ]
-    if let avatar { claims.append(("a", .string(avatar))) }
-    if let email { claims.append(("m", .string(email))) }
+    if let readClaims { claims.append(("r", .object(readClaims))) }
+    if let uploadClaims { claims.append(("u", .object(uploadClaims))) }
+    if let authorClaims { claims.append(("a", .object(authorClaims))) }
     return SignedToken(
-      token: Signing.seal(apiKey: apiKey, prefix: "clat_", context: "calmlens-author-token:v1:", claims: claims), expiresAt: expiresAt)
+      token: Signing.seal(apiKey: apiKey, prefix: "clct_", context: "calmlens-client-token:v1:", claims: claims), expiresAt: expiresAt)
   }
 }
 

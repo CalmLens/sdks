@@ -1,8 +1,5 @@
-export { signAuthorTokenWithApiKey as signAuthorToken } from "./client/CalmLensAuthorTokens";
 export { signAssetUrlWithApiKey as signAssetUrl } from "./client/CalmLensCdn";
-export { signUploadTokenWithApiKey as signUploadToken } from "./client/CalmLensUploadTokens";
-
-export { generateMediaTestCode, MEDIA_TEST_SIGNALS } from "./test-inputs";
+export { signClientTokenWithApiKey as signClientToken } from "./client/CalmLensClientTokens";
 export { createMockApiKey, MOCK_API_KEY_ID, MOCK_API_KEY_PREFIX } from "./testing/MockApiKey";
 export type {
   MockCalmLensAppClientOptions,
@@ -47,3 +44,31 @@ export {
   createWebhookSignatureHeader,
   toWebhookEventPayload,
 } from "./testing/MockWebhooks";
+export type {
+  ClassificationTestSignal,
+  CompactTestSignal,
+  TestDetections,
+  TestInput,
+  TestInputSignal,
+} from "./testing/TestInputs";
+export {
+  COMPACT_TEST_SIGNALS,
+  detectTestImage,
+  detectTestTrigger,
+  generateCompactTestCode,
+  generateMediaTestCode,
+  generateTestTextCode,
+  getImageTestCategories,
+  getTestInputQualifiers,
+  MEDIA_TEST_SIGNALS,
+  paintTestImage,
+  TEST_DETECTION_BOX_MAX,
+  TEST_DETECTIONS_MAX,
+  TEST_FACE_AGE_MAX,
+  TEST_FACE_AGE_PRESETS,
+  TEST_INPUT_KEY_PATTERN,
+  TEST_INPUT_PRESETS,
+  TEST_INPUT_QUALIFIER_ERRORS,
+  type TestImage,
+  testInputForSignal,
+} from "./testing/TestInputs";

@@ -29,7 +29,6 @@ import type {
   MetadataFieldsResource,
   Policy,
   PolicyPage,
-  ProjectPlatformSettings,
   ProjectSettingsResource,
   UploadedAsset,
   Uploader,
@@ -43,13 +42,14 @@ import {
   undrawableTransformKeys,
 } from "../client/CalmLensUtils";
 import {
+  type AssetMetadata,
   BUNDLE_OPEN_MS,
   MAX_BUNDLE_SUB_ASSETS,
-  type MetadataItem,
   type ProcessingOptions,
 } from "../contract/Asset.js";
 import { ASSET_BATCH_OPERATIONS } from "../contract/AssetBatchOperations.js";
 import { validateAssetPayload } from "../contract/AssetPayload.js";
+import { decodeAssetSearchCursor, encodeAssetSearchCursor } from "../contract/AssetSearch.js";
 import {
   ASSET_GRANT_MAC_BYTES,
   ASSET_GRANT_TOKEN_PREFIX,
@@ -62,6 +62,14 @@ import {
   signTransform,
   TRANSFORM_SIGNATURE_PARAM,
 } from "../contract/AssetUrlSigning.js";
+import { type ClientAsset, clientAssetKind } from "../contract/ClientAssets.js";
+import {
+  CLIENT_TOKEN_MAX_TTL_SECONDS,
+  type ClientTokenClaims,
+  clientTokenAcceptsType,
+  decodeClientToken,
+  parseClientTokenAccept,
+} from "../contract/ClientToken.js";
 import { CUSTOM_DOMAINS_MAX_PER_PROJECT, isCalmLensHostname } from "../contract/CustomDomain.js";
 import {
   DEFAULT_DISCUSSION_SETTINGS,
@@ -82,14 +90,11 @@ import {
   selectModerationContextItems,
 } from "../contract/ModerationContextLimits.js";
 import { type PermissionAction, type PermissionGrant, permits } from "../contract/Permissions.js";
-import {
-  PICKER_ACCEPT_MAX_LENGTH,
-  PICKER_TOKEN_DEFAULT_TTL_SECONDS,
-  PICKER_TOKEN_MAX_TTL_SECONDS,
-  PICKER_TOKEN_PREFIX,
-  parsePickerAccept,
-} from "../contract/PickerToken.js";
 import { placeholderHashToDataURL } from "../contract/PlaceholderHashDecode.js";
+import {
+  normalizePatchedProjectSettings,
+  validateAssetMetadataAgainstFields,
+} from "../contract/ProjectConfiguration.js";
 import {
   PROJECT_ORIGINS_MAX,
   resolveDiscussionSettings,
@@ -99,8 +104,12 @@ import {
   MAX_IMAGE_UPLOAD_BYTES,
   normalizeUploadMimeType,
 } from "../contract/SharedConstants.js";
-import { DEFAULT_SITE_THEME, resolveSiteTheme, type SiteTheme } from "../contract/SiteTheme.js";
-import { decodeUploadToken, UPLOAD_TOKEN_MAX_TTL_SECONDS } from "../contract/UploadToken.js";
+import {
+  DEFAULT_SITE_THEME,
+  type ProjectTheme,
+  resolveSiteTheme,
+  type SiteTheme,
+} from "../contract/SiteTheme.js";
 import { isFileAccepted } from "../ui/UploadController";
 import { MOCK_API_KEY_ID } from "./MockApiKey";
 import {
@@ -184,9 +193,6 @@ const MOCK_OPERATIONS = [
   "folders.delete",
   "folders.move",
   "authors.list",
-  "projects.getPlatformSettings",
-  "projects.updatePlatformSettings",
-  "projects.createPickerToken",
   "projects.importDiscussions",
   "domains.list",
   "domains.create",
@@ -233,12 +239,18 @@ const MOCK_OPERATIONS = [
   "ensureLens",
   "ensureLenses",
   "uploaders.list",
+  "uploaders.retrieve",
+  "uploaders.create",
+  "uploaders.update",
   "uploaders.ensure",
   "uploaders.delete",
-  "projectSettings.get",
+  "projectSettings.retrieve",
+  "projectSettings.replace",
   "projectSettings.update",
-  "projectSettings.patch",
   "metadataFields.list",
+  "metadataFields.retrieve",
+  "metadataFields.create",
+  "metadataFields.update",
   "metadataFields.ensure",
   "metadataFields.delete",
 ] as const;
@@ -250,7 +262,7 @@ export type MockCalmLensOperation = (typeof MOCK_OPERATIONS)[number];
  * method that sends it; requests several methods send are recorded under the first: `ensureLens`
  * as `ensureLenses`, `assets.waitForDecision` polls and `events.retrieveAsset` as `assets.retrieve`, and so on. `callsTo`
  * matches all of them. A text upload is `text.classify`'s and a file or URL upload
- * `assets.classify`'s, never both. Methods that send nothing, such as `uploadTokens.sign` or a cached `ensureLens`, are not
+ * `assets.classify`'s, never both. Methods that send nothing, such as `clientTokens.sign` or a cached `ensureLens`, are not
  * recorded.
  */
 export interface MockCalmLensCall {
@@ -863,6 +875,7 @@ const UPLOAD_OPTION_KEYS = [
   "visibility",
   "metadata",
   "tags",
+  "altText",
   "authorId",
   "context",
   "externalId",
@@ -941,42 +954,44 @@ const assertNoUploadOptionsInQuery = (query: URLSearchParams) => {
 };
 
 /**
- * Refuses `metadata` the API's schema refuses (METADATA_ITEM_SCHEMA): it is `null` or a list of
- * `{ id, value }` objects with a string `id` and any JSON `value`.
+ * Refuses `metadata` the API's schema refuses (ASSET_METADATA_MAP_SCHEMA): `null` or a plain
+ * `{ [fieldId]: value }` object of at most 100 keys.
  */
 const checkMetadata = (metadata: unknown) => {
   if (metadata === undefined || metadata === null) return;
-  if (!Array.isArray(metadata)) throw invalidField("validation/invalid-type", "metadata", metadata);
-  metadata.forEach((item: unknown, index) => {
-    if (typeof item !== "object" || item === null || Array.isArray(item)) {
-      throw invalidField("validation/invalid-type", `metadata.${index}`, item);
-    }
-    const { id, value } = item as { id?: unknown; value?: unknown };
-    if (typeof id !== "string") {
-      throw invalidField("validation/invalid-type", `metadata.${index}.id`, id);
-    }
-    if (value === undefined) {
-      throw invalidField("validation/invalid-value", `metadata.${index}.value`, value);
-    }
-  });
+  if (!isPlainObject(metadata)) throw invalidField("validation/invalid-type", "metadata", metadata);
+  const keys = Object.keys(metadata);
+  if (keys.length > 100) throw invalidField("validation/too-big", "metadata", metadata);
+};
+
+/** Normalizes input metadata map into stored public metadata (`null`/`undefined` entries omitted). */
+const cleanMetadata = (metadata: unknown): AssetMetadata => {
+  if (!isPlainObject(metadata)) return {};
+  return Object.fromEntries(
+    Object.entries(metadata).filter(([, value]) => value !== undefined && value !== null),
+  ) as AssetMetadata;
 };
 
 /** The argument each batch operation needs (POST_ASSET_BATCH_OPERATION_BODY_SCHEMA). */
-const BATCH_ARGUMENTS: Record<string, "tags" | "folderId" | "metadata" | undefined> = {
-  "add-tags": "tags",
-  "remove-tags": "tags",
-  move: "folderId",
-  "update-metadata": "metadata",
-};
+const BATCH_ARGUMENTS: Record<string, "tags" | "folderId" | "visibility" | "metadata" | undefined> =
+  {
+    "add-tags": "tags",
+    "remove-tags": "tags",
+    move: "folderId",
+    "set-visibility": "visibility",
+    "update-metadata": "metadata",
+  };
 
-/** Checks a batch's `tags`, `folderId` and `metadata` as the API's schema does, when sent. */
+/** Checks a batch's `tags`, `folderId`, `visibility` and `metadata` as the API's schema does, when sent. */
 const checkBatchArguments = ({
   tags,
   folderId,
+  visibility,
   metadata,
 }: {
   tags: unknown;
   folderId: unknown;
+  visibility: unknown;
   metadata: unknown;
 }) => {
   if (tags !== undefined) {
@@ -996,24 +1011,31 @@ const checkBatchArguments = ({
     if (!isId(folderId, "fldr"))
       throw invalidField("validation/invalid-format", "folderId", folderId);
   }
+  if (visibility !== undefined && visibility !== "public" && visibility !== "private") {
+    throw invalidField("validation/invalid-value", "visibility", visibility);
+  }
   if (metadata !== undefined) {
     if (metadata === null) throw invalidField("validation/invalid-type", "metadata", metadata);
     checkMetadata(metadata);
-    const items = metadata as unknown[];
-    if (items.length === 0) throw invalidField("validation/too-small", "metadata", metadata);
-    if (items.length > 100) throw invalidField("validation/too-big", "metadata", metadata);
+    const keys = Object.keys(metadata as Record<string, unknown>);
+    if (keys.length === 0) throw invalidField("validation/too-small", "metadata", metadata);
   }
 };
 
 /**
  * What a batch edit changes on an asset, as the API applies it (editedValues), or `undefined`
- * when it changes nothing: tags added or removed keep the asset's others, and metadata items are
- * set by ID, a `null` value removing one.
+ * when it changes nothing: tags added or removed keep the asset's others, and metadata keys are
+ * set in the map, a `null` value removing one.
  */
 const batchEditedValues = (
   asset: Asset,
   operation: string,
-  data: { tags?: string[]; folderId?: string | null; metadata?: MetadataItem[] },
+  data: {
+    tags?: string[];
+    folderId?: string | null;
+    visibility?: Asset["visibility"];
+    metadata?: Record<string, unknown>;
+  },
 ): Partial<Asset> | undefined => {
   const tags = asset.tags ?? [];
   switch (operation) {
@@ -1030,13 +1052,15 @@ const batchEditedValues = (
       return (asset.folderId ?? null) === (data.folderId ?? null)
         ? undefined
         : { folderId: data.folderId ?? null };
+    case "set-visibility":
+      return asset.visibility === data.visibility ? undefined : { visibility: data.visibility };
     case "update-metadata": {
-      const items = new Map((asset.metadata ?? []).map((item) => [item.id, item]));
-      for (const item of data.metadata ?? []) {
-        if (item.value === null) items.delete(item.id);
-        else items.set(item.id, item);
+      const next: AssetMetadata = { ...(asset.metadata ?? {}) };
+      for (const [key, value] of Object.entries(data.metadata ?? {})) {
+        if (value === null || value === undefined) delete next[key];
+        else next[key] = value as AssetMetadata[string];
       }
-      return { metadata: [...items.values()] };
+      return { metadata: next };
     }
     default:
       return undefined;
@@ -1241,22 +1265,13 @@ const DOMAIN_HOSTNAME_PATTERN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}
 const DOMAIN_HOSTNAME_MAX_LENGTH = 253;
 /** What every domain's CNAME record points to (CustomDomains.ts, customDomainCnameTarget). */
 const DOMAIN_CNAME_TARGET = "domains.calmlens.com";
-const PLATFORM_UPDATE_KEYS: readonly string[] = [
-  "origins",
-  "defaultFolderId",
-  "humanCheck",
-  "nativeApps",
-  "discussions",
-  "theme",
-  "revision",
-];
 const DISCUSSION_PREMODERATIONS = ["off", "new-authors", "all"] as const;
 /** How a project checks visitors are people (HumanCheck.ts); `invisible` when a new project leaves it out. */
 const HUMAN_CHECK_MODES = ["off", "invisible", "always"] as const;
 /** A project body's `nativeApps`: a boolean, or undefined when the body leaves it out. */
-const checkNativeApps = (value: unknown): boolean | undefined => {
+const checkNativeApps = (value: unknown, path = "settings.nativeApps"): boolean | undefined => {
   if (value !== undefined && typeof value !== "boolean")
-    throw invalidField("validation/invalid-type", "nativeApps", value);
+    throw invalidField("validation/invalid-type", path, value);
   return value as boolean | undefined;
 };
 const DISCUSSION_SETTING_BOOLEANS = [
@@ -1324,10 +1339,10 @@ const checkInteger = (value: unknown, path: string, min: number, max: number): n
 };
 
 /** A project's origins: up to 20, each trimmed and lowercased, a scheme and host with no path. */
-const checkProjectOrigins = (origins: unknown): string[] => {
-  if (!Array.isArray(origins)) throw invalidField("validation/invalid-type", "origins", origins);
+const checkProjectOrigins = (origins: unknown, basePath = "settings.origins"): string[] => {
+  if (!Array.isArray(origins)) throw invalidField("validation/invalid-type", basePath, origins);
   const checked = origins.map((origin, index) => {
-    const path = `origins.${index}`;
+    const path = `${basePath}.${index}`;
     if (typeof origin !== "string") throw invalidField("validation/invalid-type", path, origin);
     const normalized = origin.trim().toLowerCase();
     if (normalized.length > SITE_ORIGIN_MAX_LENGTH)
@@ -1342,7 +1357,7 @@ const checkProjectOrigins = (origins: unknown): string[] => {
     return normalized;
   });
   if (checked.length > PROJECT_ORIGINS_MAX)
-    throw invalidField("validation/too-big", "origins", origins);
+    throw invalidField("validation/too-big", basePath, origins);
   return checked;
 };
 
@@ -1563,12 +1578,9 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
         return method === "GET" ? ["folders.list"] : ["folders.create"];
       case "authors":
         return ["authors.list"];
-      case "platform-settings":
-        return method === "GET"
-          ? ["projects.getPlatformSettings"]
-          : ["projects.updatePlatformSettings"];
-      case "picker-tokens":
-        return ["projects.createPickerToken"];
+      case "theme":
+      case "human-check":
+        return [];
       case "discussion-imports":
         return ["projects.importDiscussions"];
       case "threads":
@@ -1582,15 +1594,23 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
       case "policy":
         return method === "GET" ? ["policies.retrieveAssigned"] : ["policies.assign"];
       case "uploaders":
-        return method === "GET" ? ["uploaders.list"] : ["uploaders.ensure"];
+        return method === "GET"
+          ? ["uploaders.list"]
+          : method === "POST"
+            ? ["uploaders.create"]
+            : ["uploaders.ensure"];
       case "settings":
         return method === "GET"
-          ? ["projectSettings.get"]
+          ? ["projectSettings.retrieve"]
           : method === "PATCH"
-            ? ["projectSettings.patch"]
-            : ["projectSettings.update"];
+            ? ["projectSettings.update"]
+            : ["projectSettings.replace"];
       case "metadata-fields":
-        return method === "GET" ? ["metadataFields.list"] : ["metadataFields.ensure"];
+        return method === "GET"
+          ? ["metadataFields.list"]
+          : method === "POST"
+            ? ["metadataFields.create"]
+            : ["metadataFields.ensure"];
       case "assets/search":
         return ["assets.search"];
       case "assets/batch":
@@ -1605,11 +1625,13 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
     if (segments[2] === "assets" && segments[3] === "by-external-id" && segments.length === 5) {
       return ["assets.retrieveByExternalId"];
     }
-    if (segments[2] === "assets" && segments[4] === "timeline" && segments.length === 5) {
-      return ["assets.listTimeline"];
+    if (segments[2] === "metadata-fields" && segments.length === 4) {
+      return method === "GET"
+        ? ["metadataFields.retrieve"]
+        : method === "PATCH"
+          ? ["metadataFields.update"]
+          : ["metadataFields.delete"];
     }
-    if (segments[2] === "metadata-fields" && segments.length === 4)
-      return ["metadataFields.delete"];
     if (segments[2] === "authors" && segments[4] === "signals" && segments.length === 5) {
       return ["authors.listSignals"];
     }
@@ -1656,11 +1678,15 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
         ? ["lenses.update"]
         : ["lenses.delete"];
   }
-  if (root === "uploaders" && segments.length === 2) return ["uploaders.delete"];
+  if (root === "uploaders" && segments.length === 2) {
+    return method === "GET"
+      ? ["uploaders.retrieve"]
+      : method === "PATCH"
+        ? ["uploaders.update"]
+        : ["uploaders.delete"];
+  }
   if (root === "uploaders") {
-    // App clients: `/uploaders/:id/theme`, which anyone may read, and
-    // `/uploaders/:id/assets[/:assetId[/part]]`.
-    if (segments[2] === "theme") return [];
+    // App clients: `/uploaders/:id/assets[/:assetId[/part]]`.
     if (segments[3] === undefined) {
       return [query.get("wait") === "false" ? "assets.create" : "assets.classify"];
     }
@@ -1707,6 +1733,8 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
       return ["assets.rollback"];
     case "versions":
       return ["assets.listVersions"];
+    case "timeline":
+      return ["assets.listTimeline"];
     case "children":
       return ["assets.listChildren"];
     case "similar":
@@ -1763,6 +1791,8 @@ const SUCCESS_STATUS: Partial<Record<MockCalmLensOperation, number>> = {
   "hashLists.create": 201,
   "domains.create": 201,
   "policies.create": 201,
+  "uploaders.create": 201,
+  "metadataFields.create": 201,
   "assets.batch": 202,
 };
 
@@ -1781,6 +1811,7 @@ interface UploadFields {
   visibility?: Asset["visibility"];
   metadata?: Asset["metadata"];
   tags?: Asset["tags"];
+  altText?: Asset["altText"];
   authorId?: string;
   context?: { items: ModerationContextItem[] };
   externalId?: string;
@@ -2616,8 +2647,15 @@ export class MockCalmLensApi {
     session: MockAppSession | undefined,
   ): Promise<Response> {
     const { url, headers } = request;
+    const isClientProjectRoute =
+      request.segments[0] === "projects" &&
+      (request.segments[2] === "theme" ||
+        request.segments[2] === "human-check" ||
+        (!headers.has("x-api-key") &&
+          Boolean(headers.get("authorization")) &&
+          ["assets", "folders", "assets/search"].includes(request.segments.slice(2).join("/"))));
     const isUploaderUpload = request.segments[0] === "uploaders";
-    if (!isUploaderUpload && headers.get("x-api-key") !== this.apiKey) {
+    if (!isUploaderUpload && !isClientProjectRoute && headers.get("x-api-key") !== this.apiKey) {
       return this.failureResponse(fail(API_ERROR_CODES.API_KEY_INVALID), url);
     }
     // HTTP stacks trim header values, so the API sees the key without surrounding whitespace.
@@ -2710,29 +2748,28 @@ export class MockCalmLensApi {
     if (root === "projects") {
       if (id !== this.projectId) throw fail(API_ERROR_CODES.API_KEY_PROJECT_MISMATCH);
       const route = segments.slice(2).join("/");
+      const clientReadClaims = this.readClientReadClaims(request);
       switch (`${method} ${route}`) {
         case "POST assets":
           return [200, await this.createAsset(request)];
         case "GET assets":
-          return [200, await this.listAssets(request.query)];
+          return [200, await this.listAssets(request.query, clientReadClaims)];
         case "GET assets/search":
-          return [200, await this.searchAssets(request.query)];
+          return [200, await this.searchAssets(request.query, clientReadClaims)];
         case "POST assets/batch":
           return [202, await this.batch(this.json(request))];
         case "GET events":
           return [200, this.listEvents(request.query)];
         case "GET folders":
-          return [200, await this.listFolders(request.query)];
+          return [200, await this.listFolders(request.query, clientReadClaims)];
         case "POST folders":
           return [201, await this.createFolder(this.json(request))];
         case "GET authors":
           return [200, await this.listAuthors(request.query)];
-        case "GET platform-settings":
-          return [200, this.platformSettings()];
-        case "PATCH platform-settings":
-          return [200, await this.updatePlatformSettings(this.json(request))];
-        case "POST picker-tokens":
-          return [201, await this.createPickerToken(this.json(request))];
+        case "GET theme":
+          return [200, this.projectTheme()];
+        case "POST human-check":
+          return [200, { pass: "clhp_mock", expiresAt: this.now() + 600_000 }];
         case "POST discussion-imports":
           return [200, this.importDiscussions(this.projectId, this.json(request))];
         case "GET threads":
@@ -2759,16 +2796,20 @@ export class MockCalmLensApi {
           return [200, this.assignPolicy(this.json(request))];
         case "GET uploaders":
           return [200, this.listUploaders(request.query)];
+        case "POST uploaders":
+          return [201, this.createUploader(this.json(request))];
         case "PUT uploaders":
           return [200, this.ensureUploaders(this.json(request))];
         case "GET settings":
           return [200, this.toProjectSettings()];
         case "PUT settings":
-          return [200, this.updateProjectSettings(this.json(request))];
+          return [200, await this.replaceProjectSettings(this.json(request))];
         case "PATCH settings":
-          return [200, this.patchProjectSettings(this.json(request))];
+          return [200, await this.updateProjectSettings(this.json(request))];
         case "GET metadata-fields":
           return [200, this.toMetadataFields()];
+        case "POST metadata-fields":
+          return [201, this.createMetadataField(this.json(request))];
         case "PUT metadata-fields":
           return [200, this.ensureMetadataFields(this.json(request))];
       }
@@ -2783,7 +2824,14 @@ export class MockCalmLensApi {
         return [200, await this.findByExternalId(itemAction)];
       }
       if (collection === "metadata-fields" && itemId !== undefined && itemAction === undefined) {
-        if (method === "DELETE") return [200, this.deleteMetadataField(itemId, request.query)];
+        switch (method) {
+          case "GET":
+            return [200, this.getMetadataField(itemId)];
+          case "PATCH":
+            return [200, this.updateMetadataField(itemId, this.json(request))];
+          case "DELETE":
+            return [200, this.deleteMetadataField(itemId, request.query)];
+        }
       }
       if (
         collection === "authors" &&
@@ -2793,6 +2841,9 @@ export class MockCalmLensApi {
         method === "GET"
       ) {
         // The mock gives no bot or spam signals: an author it knows has none.
+        const limit = this.integer(request.query, "limit", 50);
+        if (limit < 1) throw invalidField("validation/too-small", "limit", limit);
+        if (limit > 100) throw invalidField("validation/too-big", "limit", limit);
         this.findAuthor(itemId);
         return [200, { items: [] }];
       }
@@ -2819,15 +2870,6 @@ export class MockCalmLensApi {
           this.findAuthor(itemId);
           return [200, {}];
         }
-      }
-      if (
-        collection === "assets" &&
-        itemId !== undefined &&
-        itemAction === "timeline" &&
-        more.length === 0 &&
-        method === "GET"
-      ) {
-        return [200, await this.listTimeline(itemId, request.query)];
       }
     }
     if (root === "policies" && rest.length === 0) {
@@ -2872,10 +2914,14 @@ export class MockCalmLensApi {
       }
     }
     if (root === "uploaders" && id !== undefined && action === undefined) {
-      if (method === "DELETE") return [200, this.deleteUploader(id)];
-    }
-    if (root === "uploaders" && id !== undefined && action === "theme" && method === "GET") {
-      return [200, this.uploaderTheme(id)];
+      switch (method) {
+        case "GET":
+          return [200, this.findUploaderById(id)];
+        case "PATCH":
+          return [200, this.updateUploader(id, this.json(request))];
+        case "DELETE":
+          return [200, this.deleteUploader(id)];
+      }
     }
     if (root === "uploaders" && id !== undefined && action === "assets") {
       return [200, await this.uploaderRoute(request, id, rest, session)];
@@ -2939,6 +2985,8 @@ export class MockCalmLensApi {
           return [200, await this.rollbackVersion(id)];
         case "GET versions":
           return [200, await this.listVersions(id, request.query)];
+        case "GET timeline":
+          return [200, await this.listTimeline(id, request.query)];
       }
     }
     if (root === "folders" && id !== undefined && rest.length === 0) {
@@ -3447,7 +3495,6 @@ export class MockCalmLensApi {
   // readers can see it (`published` or `limited`). Imports ignore `classify` (no post has an
   // upload), keep each line's status and record no likes, so a restored post is published.
 
-  private settingsRecord?: ProjectPlatformSettings;
   private readonly threads = new Map<string, Omit<DiscussionThread, "postCount">>();
   private readonly posts = new Map<string, MockPost>();
 
@@ -3479,66 +3526,15 @@ export class MockCalmLensApi {
    * A body's `defaultFolderId`: one of the project's folders (`folder/not-found` otherwise), or
    * `null` for the project's root.
    */
-  private async checkProjectFolderId(folderId: unknown): Promise<string | null | undefined> {
+  private async checkProjectFolderId(
+    folderId: unknown,
+    path = "settings.defaultFolderId",
+  ): Promise<string | null | undefined> {
     if (folderId === undefined || folderId === null) return folderId;
-    if (typeof folderId !== "string")
-      throw invalidField("validation/invalid-type", "defaultFolderId", folderId);
-    if (!isId(folderId, "fldr"))
-      throw invalidField("validation/invalid-format", "defaultFolderId", folderId);
+    if (typeof folderId !== "string") throw invalidField("validation/invalid-type", path, folderId);
+    if (!isId(folderId, "fldr")) throw invalidField("validation/invalid-format", path, folderId);
     await this.findOwnFolder(folderId);
     return folderId;
-  }
-
-  private platformSettings(): ProjectPlatformSettings {
-    if (this.settingsRecord) return this.settingsRecord;
-    const now = this.now();
-    return (this.settingsRecord = {
-      projectId: this.projectId,
-      origins: [],
-      defaultFolderId: null,
-      humanCheck: "invisible",
-      nativeApps: false,
-      // The mock makes no avatar uploader: its authors never have pictures.
-      avatarUploaderId: null,
-      attachmentUploaderId: null,
-      discussions: resolveDiscussionSettings(undefined),
-      theme: DEFAULT_SITE_THEME,
-      createdAt: now,
-      updatedAt: now,
-      revision: 1,
-    });
-  }
-
-  private async updatePlatformSettings(
-    body: Record<string, unknown>,
-  ): Promise<ProjectPlatformSettings> {
-    rejectUnknownKeys(body, "", PLATFORM_UPDATE_KEYS);
-    const origins = body.origins === undefined ? undefined : checkProjectOrigins(body.origins);
-    const discussions = checkDiscussionSettings(body.discussions, "discussions");
-    const theme = checkSiteTheme(body.theme, "theme");
-    const humanCheck = body.humanCheck as ProjectPlatformSettings["humanCheck"] | undefined;
-    if (humanCheck !== undefined) checkEnum(humanCheck, "humanCheck", HUMAN_CHECK_MODES);
-    const nativeApps = checkNativeApps(body.nativeApps);
-    const { revision } = body;
-    if (revision !== undefined && !Number.isInteger(revision))
-      throw invalidField("validation/invalid-type", "revision", revision);
-    const current = this.platformSettings();
-    if (revision !== undefined && revision !== current.revision)
-      throw fail(API_ERROR_CODES.PROJECT_PLATFORM_SETTINGS_CHANGED);
-    const defaultFolderId = await this.checkProjectFolderId(body.defaultFolderId);
-    const updated: ProjectPlatformSettings = {
-      ...current,
-      ...(origins !== undefined && { origins }),
-      ...(defaultFolderId !== undefined && { defaultFolderId }),
-      ...(humanCheck !== undefined && { humanCheck }),
-      ...(nativeApps !== undefined && { nativeApps }),
-      discussions: resolveDiscussionSettings(discussions, current.discussions),
-      ...(theme !== undefined && { theme: resolveSiteTheme(theme, current.theme) }),
-      updatedAt: this.now(),
-      revision: current.revision + 1,
-    };
-    this.settingsRecord = updated;
-    return updated;
   }
 
   // ---- Custom domains ------------------------------------------------------------------------
@@ -3628,46 +3624,53 @@ export class MockCalmLensApi {
     return {};
   }
 
-  /**
-   * `POST /projects/:projectId/picker-tokens`, as PickerApi.ts checks it: the lifetime (an hour at most,
-   * 10 minutes by default), a folder of the project and MIME types. The token is the mock's own:
-   * it names the project and expiry, and nothing serves the picker's list from it.
-   */
-  private async createPickerToken(
-    body: Record<string, unknown>,
-  ): Promise<{ token: string; expiresAt: number }> {
-    rejectUnknownKeys(body, "", ["expiresInSeconds", "folderId", "accept"]);
-    const { expiresInSeconds, folderId, accept } = body;
-    if (expiresInSeconds !== undefined) {
-      if (typeof expiresInSeconds !== "number" || !Number.isInteger(expiresInSeconds))
-        throw invalidField("validation/invalid-type", "expiresInSeconds", expiresInSeconds);
-      if (expiresInSeconds < 1)
-        throw invalidField("validation/too-small", "expiresInSeconds", expiresInSeconds);
-      if (expiresInSeconds > PICKER_TOKEN_MAX_TTL_SECONDS)
-        throw invalidField("validation/too-big", "expiresInSeconds", expiresInSeconds);
+  private readClientReadClaims(request: MockRequest): ClientTokenClaims | undefined {
+    if (request.headers.has("x-api-key") || request.method !== "GET") return undefined;
+    const auth = request.headers.get("authorization");
+    if (!auth) return undefined;
+    const raw = auth.replace(/^Bearer\s+/i, "");
+    const decoded = decodeClientToken(raw);
+    if (!decoded || decoded.claims.p !== this.projectId || decoded.claims.r === undefined) {
+      throw fail(API_ERROR_CODES.CLIENT_TOKEN_INVALID);
     }
-    if (folderId !== undefined) {
-      if (typeof folderId !== "string")
-        throw invalidField("validation/invalid-type", "folderId", folderId);
-      if (!isId(folderId, "fldr"))
-        throw invalidField("validation/invalid-format", "folderId", folderId);
+    if (decoded.claims.e <= this.now()) throw fail(API_ERROR_CODES.CLIENT_TOKEN_EXPIRED);
+    if (decoded.claims.e > this.now() + CLIENT_TOKEN_MAX_TTL_SECONDS * 1000 + GRANT_CLOCK_SKEW_MS) {
+      throw fail(API_ERROR_CODES.CLIENT_TOKEN_INVALID);
     }
-    if (accept !== undefined) {
-      if (typeof accept !== "string")
-        throw invalidField("validation/invalid-type", "accept", accept);
-      if (accept.length > PICKER_ACCEPT_MAX_LENGTH)
-        throw invalidField("validation/too-big", "accept", accept);
-      if (!parsePickerAccept(accept))
-        throw invalidField("validation/invalid-format", "accept", accept);
-    }
-    if (folderId !== undefined) await this.findOwnFolder(folderId as string);
-    const expiresAt =
-      this.now() +
-      ((expiresInSeconds as number | undefined) ?? PICKER_TOKEN_DEFAULT_TTL_SECONDS) * 1000;
+    return decoded.claims;
+  }
+
+  private toClientAsset(asset: Asset): ClientAsset {
+    const type = asset.type === "text" ? "plaintext-document" : asset.type;
+    const base = `https://cdn.calmlens.com/v1/${encodeURIComponent(this.projectId)}/${encodeURIComponent(asset.id)}`;
     return {
-      token: `${PICKER_TOKEN_PREFIX}mock.${crypto.randomUUID().replaceAll("-", "")}`,
-      expiresAt,
+      id: asset.id,
+      name: asset.name,
+      mimeType: asset.content.format ?? "application/octet-stream",
+      kind: clientAssetKind(type as Parameters<typeof clientAssetKind>[0]),
+      size: asset.content.sizeInBytes ?? 0,
+      width: asset.content.width ?? null,
+      height: asset.content.height ?? null,
+      folderId: asset.folderId ?? null,
+      createdAt: asset.createdAt,
+      visibility: asset.visibility === "private" ? "private" : "public",
+      url: `${base}/rendered`,
+      previewUrl: null,
+      altText: asset.altText ?? null,
     };
+  }
+
+  private subtreeIds(folders: Folder[], rootId: string): string[] {
+    const children = new Map<string | null, string[]>();
+    for (const f of folders) {
+      const p = f.parentId ?? null;
+      children.set(p, [...(children.get(p) ?? []), f.id]);
+    }
+    const ids = [rootId];
+    for (let i = 0; i < ids.length; i++) {
+      for (const c of children.get(ids[i]!) ?? []) ids.push(c);
+    }
+    return ids;
   }
 
   /**
@@ -4430,15 +4433,38 @@ export class MockCalmLensApi {
    * Like the API (listedAssetCondition): the trash is left out unless `trashed=true` lists only
    * it, and previous versions, replaced by a newer upload with their external ID, never listed.
    */
-  private async listAssets(query: URLSearchParams) {
+  private async listAssets(query: URLSearchParams, clientClaims?: ClientTokenClaims) {
     const rawTrashed = query.get("trashed");
     if (rawTrashed !== null && rawTrashed !== "true" && rawTrashed !== "false")
       throw invalidField("validation/invalid-type", "trashed", rawTrashed);
     const trashed = rawTrashed === "true";
+    if (clientClaims && trashed) throw fail(API_ERROR_CODES.AUTH_PERMISSION_DENIED);
     const { uploaderId } = this.assetSourceFilters(query);
-    // Like the API (trashListCondition): the trash lists only the folders where the key holds
-    // `assets:trash`, and is refused when it holds it nowhere.
     const folders = await this.databaseStorage.listFolders(this.projectId);
+    const rawFolderId = query.get("folderId");
+    const folderIdFilter =
+      rawFolderId === null
+        ? undefined
+        : rawFolderId === "null" || rawFolderId === ""
+          ? null
+          : rawFolderId;
+    const rawAccept = query.get("accept");
+    const acceptPatterns = rawAccept ? parseClientTokenAccept(rawAccept) : undefined;
+    const tokenAccept = clientClaims?.r?.t ? parseClientTokenAccept(clientClaims.r.t) : undefined;
+    const rootFolderId = clientClaims?.r?.f ?? null;
+    if (rootFolderId && !folders.some((f) => f.id === rootFolderId)) {
+      throw fail(API_ERROR_CODES.CLIENT_TOKEN_INVALID);
+    }
+    const subtree = rootFolderId ? new Set(this.subtreeIds(folders, rootFolderId)) : undefined;
+    if (folderIdFilter !== undefined) {
+      if (folderIdFilter === null) {
+        if (rootFolderId !== null) throw fail(API_ERROR_CODES.FOLDER_NOT_FOUND);
+      } else if (subtree && !subtree.has(folderIdFilter)) {
+        throw fail(API_ERROR_CODES.FOLDER_NOT_FOUND);
+      } else if (!clientClaims) {
+        await this.findOwnFolder(folderIdFilter);
+      }
+    }
     const canTrash = (folderId: string | null) =>
       this.grants.length === 0 || permits(this.grants, "assets:trash", folderId, folders);
     if (
@@ -4449,13 +4475,36 @@ export class MockCalmLensApi {
       throw fail(API_ERROR_CODES.AUTH_PERMISSION_DENIED, {
         details: { permission: "assets:trash" },
       });
-    let assets = (await this.databaseStorage.listAssets(this.projectId)).filter(
-      (asset) =>
-        Boolean(asset.trashedAt) === trashed &&
-        (!trashed || canTrash(asset.folderId ?? null)) &&
-        !asset.replacedByAssetId &&
-        (uploaderId === null || asset.uploaderId === uploaderId),
-    );
+    let assets = (await this.databaseStorage.listAssets(this.projectId)).filter((asset) => {
+      if (
+        Boolean(asset.trashedAt) !== trashed ||
+        (trashed && !canTrash(asset.folderId ?? null)) ||
+        asset.replacedByAssetId ||
+        (uploaderId !== null && asset.uploaderId !== uploaderId)
+      ) {
+        return false;
+      }
+      if (folderIdFilter !== undefined && (asset.folderId ?? null) !== folderIdFilter) return false;
+      if (acceptPatterns && !clientTokenAcceptsType(acceptPatterns, asset.content.format ?? "")) {
+        return false;
+      }
+      if (clientClaims) {
+        if (
+          asset.parentId !== null ||
+          asset.classification.moderation.decision !== "allowed" ||
+          asset.content.safetyHold ||
+          asset.content.status !== "stored" ||
+          asset.type === "website"
+        ) {
+          return false;
+        }
+        if (subtree && (!asset.folderId || !subtree.has(asset.folderId))) return false;
+        if (tokenAccept && !clientTokenAcceptsType(tokenAccept, asset.content.format ?? "")) {
+          return false;
+        }
+      }
+      return true;
+    });
     const page = this.pageQuery(query, ["createdAt", "id"], { allowMetadata: true });
     const metadataFields = this.metadataFieldList as MetadataFieldsResource["fields"];
     const metadataById = new Map(metadataFields.map((field) => [field.id, field]));
@@ -4479,10 +4528,13 @@ export class MockCalmLensApi {
       if (error instanceof MockInvalidFilter) throw fail(API_ERROR_CODES.FILTER_INVALID);
       throw error;
     }
-    return createPage(assets, page, {
+    const result = createPage(assets, page, {
       scope: JSON.stringify([
+        clientClaims ? "client" : "api",
         this.projectId,
         uploaderId,
+        folderIdFilter ?? null,
+        rawAccept ?? null,
         filter ?? null,
         trashed,
         sortMetadataTypes,
@@ -4504,6 +4556,9 @@ export class MockCalmLensApi {
         };
       },
     });
+    return clientClaims
+      ? { ...result, items: result.items.map((asset) => this.toClientAsset(asset)) }
+      : result;
   }
 
   private assetSourceFilters(query: URLSearchParams) {
@@ -4519,7 +4574,7 @@ export class MockCalmLensApi {
    * extension, moderation status, or retained text while its content is stored. There is no
    * semantic search.
    */
-  private async searchAssets(params: URLSearchParams) {
+  private async searchAssets(params: URLSearchParams, clientClaims?: ClientTokenClaims) {
     // Like the API's query schema: a trimmed query of 1 to 200 characters, 1 to 20 results.
     const rawQuery = params.get("query");
     if (rawQuery === null) throw invalidField("validation/invalid-type", "query", undefined);
@@ -4532,16 +4587,85 @@ export class MockCalmLensApi {
     if (pageSize > MAX_SEARCH_PAGE_SIZE)
       throw invalidField("validation/too-big", "pageSize", pageSize);
     const { uploaderId } = this.assetSourceFilters(params);
-    const assets = (await this.databaseStorage.listAssets(this.projectId)).filter(
-      (asset) => uploaderId === null || asset.uploaderId === uploaderId,
-    );
+    const folders = await this.databaseStorage.listFolders(this.projectId);
+    const rootFolderId = clientClaims?.r?.f ?? null;
+    const tokenSubtree = rootFolderId ? new Set(this.subtreeIds(folders, rootFolderId)) : undefined;
+    const requestedFolderId = params.get("folderId");
+    let filterSubtree: Set<string> | undefined;
+    if (requestedFolderId) {
+      if (tokenSubtree && !tokenSubtree.has(requestedFolderId)) {
+        throw fail(API_ERROR_CODES.FOLDER_NOT_FOUND);
+      }
+      if (!folders.some((f) => f.id === requestedFolderId)) {
+        throw fail(API_ERROR_CODES.FOLDER_NOT_FOUND);
+      }
+      filterSubtree = new Set(this.subtreeIds(folders, requestedFolderId));
+    }
+    const rawAccept = params.get("accept");
+    const acceptPatterns = rawAccept ? parseClientTokenAccept(rawAccept) : undefined;
+    const tokenAccept = clientClaims?.r?.t ? parseClientTokenAccept(clientClaims.r.t) : undefined;
+    const assets = (await this.databaseStorage.listAssets(this.projectId)).filter((asset) => {
+      if (uploaderId !== null && asset.uploaderId !== uploaderId) return false;
+      if (filterSubtree && (!asset.folderId || !filterSubtree.has(asset.folderId))) return false;
+      if (acceptPatterns && !clientTokenAcceptsType(acceptPatterns, asset.content.format ?? "")) {
+        return false;
+      }
+      if (clientClaims) {
+        if (
+          asset.parentId !== null ||
+          asset.trashedAt ||
+          asset.replacedByAssetId ||
+          asset.classification.moderation.decision !== "allowed" ||
+          asset.content.safetyHold ||
+          asset.content.status !== "stored" ||
+          asset.type === "website"
+        ) {
+          return false;
+        }
+        if (tokenSubtree && (!asset.folderId || !tokenSubtree.has(asset.folderId))) return false;
+        if (tokenAccept && !clientTokenAcceptsType(tokenAccept, asset.content.format ?? "")) {
+          return false;
+        }
+      }
+      return true;
+    });
+    const rawMode = params.get("mode") ?? "hybrid";
+    if (rawMode !== "keyword" && rawMode !== "semantic" && rawMode !== "hybrid") {
+      throw invalidField("validation/invalid-value", "mode", rawMode);
+    }
+    const mode: "keyword" | "semantic" | "hybrid" = rawMode;
+    const rawCursor = params.get("cursor");
+    const cursorFilter = {
+      query,
+      mode,
+      uploaderId: uploaderId ?? undefined,
+      folderId: requestedFolderId ?? undefined,
+      accept: rawAccept ?? undefined,
+    };
+    let offset = 0;
+    if (rawCursor !== null) {
+      if (rawCursor.length === 0 || rawCursor.length > 2048) {
+        throw fail(API_ERROR_CODES.CURSOR_INVALID);
+      }
+      const decoded = decodeAssetSearchCursor(rawCursor, cursorFilter);
+      if (decoded === null) throw fail(API_ERROR_CODES.CURSOR_INVALID);
+      offset = decoded;
+    }
     const extractedTexts = new Map(
       await Promise.all(
         assets.map(async (asset) => [asset.id, await this.searchText(asset)] as const),
       ),
     );
-    const items = searchAssets(assets, extractedTexts, query, pageSize);
-    return { query, items, semanticStatus: "disabled" };
+    const allItems = searchAssets(assets, extractedTexts, query);
+    const page = allItems.slice(offset, offset + pageSize);
+    const hasMore = offset + pageSize < allItems.length;
+    const nextCursor = hasMore
+      ? encodeAssetSearchCursor({ ...cursorFilter, offset: offset + pageSize })
+      : null;
+    const items = clientClaims
+      ? page.map((item) => ({ ...item, asset: this.toClientAsset(item.asset) }))
+      : page;
+    return { query, items, semanticStatus: "disabled", nextCursor, hasMore };
   }
 
   private async listChildren(assetId: string, query: URLSearchParams) {
@@ -4571,11 +4695,33 @@ export class MockCalmLensApi {
     return { items: [], nextCursor: null, hasMore: false };
   }
 
+  private assertValidMetadata(metadata: unknown) {
+    checkMetadata(metadata);
+    if (!isPlainObject(metadata)) return;
+    const cleaned = cleanMetadata(metadata);
+    const issues = validateAssetMetadataAgainstFields(
+      cleaned,
+      this.metadataFieldList as MetadataFieldsResource["fields"],
+    );
+    if (!issues.length) return;
+    throw new ApiFailure(
+      400,
+      API_ERROR_CODES.VALIDATION_INVALID_REQUEST,
+      issues.length === 1
+        ? `${issues[0]!.path}: ${issues[0]!.message}`
+        : `The request has ${issues.length} problems; details.issues lists each.`,
+      { issues },
+    );
+  }
+
   private async updateAsset(assetId: string, body: Record<string, unknown>): Promise<Asset> {
     // Like the API's strict schema: a field the asset can't be updated with is refused.
     rejectUnknownKeys(body, "", ASSET_UPDATE_KEYS);
-    checkMetadata(body.metadata);
+    this.assertValidMetadata(body.metadata);
     if (body.name === null) throw invalidField("validation/invalid-type", "name", body.name);
+    if (body.altText !== undefined && body.altText !== null && typeof body.altText !== "string") {
+      throw invalidField("validation/invalid-type", "altText", body.altText);
+    }
     const asset = await this.findOwnAsset(assetId);
     // Like the API: an externalId stays unique in the project; `null` clears a field.
     if (body.externalId) {
@@ -4585,7 +4731,16 @@ export class MockCalmLensApi {
       );
       if (holder) throw duplicateExternalId(holder);
     }
-    return this.databaseStorage.updateAsset({ ...asset, ...body, updatedAt: this.now() });
+    const nextMetadata =
+      body.metadata === undefined
+        ? {}
+        : { metadata: body.metadata === null ? {} : cleanMetadata(body.metadata) };
+    return this.databaseStorage.updateAsset({
+      ...asset,
+      ...body,
+      ...nextMetadata,
+      updatedAt: this.now(),
+    });
   }
 
   /**
@@ -4949,7 +5104,7 @@ export class MockCalmLensApi {
    * holds, so none is skipped.
    */
   private async batch(body: Record<string, unknown>) {
-    const { assetIds, operation, tags, folderId, metadata } = body;
+    const { assetIds, operation, tags, folderId, visibility, metadata } = body;
     if (!Array.isArray(assetIds))
       throw invalidField("validation/invalid-type", "assetIds", assetIds);
     if (assetIds.length === 0) throw invalidField("validation/too-small", "assetIds", assetIds);
@@ -4963,15 +5118,16 @@ export class MockCalmLensApi {
     if (!(ASSET_BATCH_OPERATIONS as readonly unknown[]).includes(operation)) {
       throw invalidField("validation/invalid-value", "operation", operation);
     }
-    checkBatchArguments({ tags, folderId, metadata });
+    checkBatchArguments({ tags, folderId, visibility, metadata });
     // Like the API's schema, each operation takes the one argument it needs and no other.
     const needed = BATCH_ARGUMENTS[operation as string];
     if (needed && body[needed] === undefined)
       throw invalidField("validation/invalid-value", needed, undefined);
-    for (const field of ["tags", "folderId", "metadata"] as const) {
+    for (const field of ["tags", "folderId", "visibility", "metadata"] as const) {
       if (field !== needed && body[field] !== undefined)
         throw invalidField("validation/invalid-value", field, body[field]);
     }
+    if (operation === "update-metadata") this.assertValidMetadata(metadata);
     if (operation === "move" && typeof folderId === "string") await this.findOwnFolder(folderId);
     const assets: Asset[] = [];
     // Like the API, only restoring and deleting for good see assets in the trash, and both need
@@ -5018,7 +5174,8 @@ export class MockCalmLensApi {
           const edited = batchEditedValues(asset, operation as string, {
             tags: tags as string[] | undefined,
             folderId: folderId as string | null | undefined,
-            metadata: metadata as MetadataItem[] | undefined,
+            visibility: visibility as Asset["visibility"] | undefined,
+            metadata: metadata as Record<string, unknown> | undefined,
           });
           if (edited)
             await this.databaseStorage.updateAsset({ ...asset, ...edited, updatedAt: this.now() });
@@ -5105,7 +5262,10 @@ export class MockCalmLensApi {
     const upload = request.headers.get("x-calmlens-upload");
     if (upload !== "content" && upload !== "part") {
       const body = this.json(request);
-      checkMetadata(body.metadata);
+      this.assertValidMetadata(body.metadata);
+      if (body.altText !== undefined && body.altText !== null && typeof body.altText !== "string") {
+        throw invalidField("validation/invalid-type", "altText", body.altText);
+      }
       const { content, part, sizeInBytes, totalSizeInBytes, ...fields } = body as Record<
         string,
         unknown
@@ -5163,7 +5323,14 @@ export class MockCalmLensApi {
     if (unknown !== undefined) throw invalidField("validation/unknown-field", "", options, unknown);
     if (typeof options.name !== "string")
       throw invalidField("validation/invalid-type", "name", options.name);
-    checkMetadata(options.metadata);
+    this.assertValidMetadata(options.metadata);
+    if (
+      options.altText !== undefined &&
+      options.altText !== null &&
+      typeof options.altText !== "string"
+    ) {
+      throw invalidField("validation/invalid-type", "altText", options.altText);
+    }
     const total = query.get("totalSizeInBytes");
     return {
       ...(options as unknown as UploadFields),
@@ -5312,7 +5479,7 @@ export class MockCalmLensApi {
       folderId:
         uploader.folderId ??
         fields.folderId ??
-        this.platformSettings().defaultFolderId ??
+        this.toProjectSettings().settings.defaultFolderId ??
         undefined,
       visibility: uploader.visibility,
       processingOptions: {
@@ -5411,14 +5578,14 @@ export class MockCalmLensApi {
       previousAssetId: null,
       replacedByAssetId: null,
       type,
-      metadata: fields.metadata ?? [],
+      metadata: cleanMetadata(fields.metadata),
       authorId: fields.authorId ?? null,
       // Like the API, only the posts CalmLens uses are kept, and only while the content is held.
       context,
       tags: fields.tags ?? [],
       // Written when the asset is decided, when it asks for automatic tagging (`withAutoTags`).
       autoTags: [],
-      altText: null,
+      altText: typeof fields.altText === "string" ? fields.altText.trim() || null : null,
       autoTaggingStatus: this.asksForAutoTagging(processingOptions) ? "pending" : null,
       visibility: fields.visibility ?? "private",
       // Set as the asset leaves the mock (toPublished).
@@ -6282,12 +6449,11 @@ export class MockCalmLensApi {
     );
   }
 
-  // ---- Uploaders (app clients) --------------------------------------------------------
+  // ---- Project browser theme & uploaders (app clients) --------------------------------
 
-  private uploaderTheme(uploaderId: string): { theme: SiteTheme; font: null } {
-    const configured = [...this.configuredUploaders.values()].find(({ id }) => id === uploaderId);
-    const settings = configured ? this.platformSettings() : undefined;
-    return { theme: settings?.theme ?? DEFAULT_SITE_THEME, font: null };
+  private projectTheme(): ProjectTheme {
+    const settings = this.toProjectSettings().settings;
+    return { theme: settings.theme, font: null, humanCheck: settings.humanCheck };
   }
 
   /**
@@ -6349,30 +6515,43 @@ export class MockCalmLensApi {
     }
     if (request.method !== "POST") throw new ApiFailure(404, "not-found", "No such route");
     if (configured && !configured.enabled) throw fail(API_ERROR_CODES.UPLOADER_DISABLED);
-    const settings = configured ? this.platformSettings() : undefined;
+    const settings = configured ? this.toProjectSettings().settings : undefined;
     const fields = this.uploadFields(request);
     const token = request.headers.get("authorization");
-    if (uploader.access === "token" && !token) throw fail(API_ERROR_CODES.UPLOADER_TOKEN_REQUIRED);
-    const claims = token ? decodeUploadToken(token.replace(/^Bearer /, ""))?.claims : undefined;
+    if (uploader.access === "token" && !token) throw fail(API_ERROR_CODES.CLIENT_TOKEN_REQUIRED);
+    const rawBearer = token?.replace(/^Bearer\s+/i, "");
+    const decodedToken = rawBearer ? decodeClientToken(rawBearer) : undefined;
+    if (
+      token &&
+      (!decodedToken ||
+        decodedToken.claims.p !== this.projectId ||
+        decodedToken.claims.u?.u !== uploaderId)
+    ) {
+      throw fail(API_ERROR_CODES.CLIENT_TOKEN_INVALID);
+    }
+    const claims = decodedToken?.claims;
+    if (claims && claims.e <= this.now()) {
+      throw fail(API_ERROR_CODES.CLIENT_TOKEN_EXPIRED);
+    }
     // Like the API, a token that would outlive the longest a token may last is refused.
-    if (claims && claims.e > this.now() + UPLOAD_TOKEN_MAX_TTL_SECONDS * 1000 + GRANT_CLOCK_SKEW_MS)
-      throw fail(API_ERROR_CODES.UPLOAD_TOKEN_INVALID, {
-        message: `The upload token lasts longer than ${UPLOAD_TOKEN_MAX_TTL_SECONDS} seconds, the longest an upload token may last. Sign it with a shorter expiresIn.`,
-        details: { maxExpiresInSeconds: UPLOAD_TOKEN_MAX_TTL_SECONDS },
+    if (claims && claims.e > this.now() + CLIENT_TOKEN_MAX_TTL_SECONDS * 1000 + GRANT_CLOCK_SKEW_MS)
+      throw fail(API_ERROR_CODES.CLIENT_TOKEN_INVALID, {
+        message: `The client token lasts longer than ${CLIENT_TOKEN_MAX_TTL_SECONDS} seconds, the longest a client token may last. Sign it with a shorter expiresIn.`,
+        details: { maxExpiresInSeconds: CLIENT_TOKEN_MAX_TTL_SECONDS },
       });
-    // Like the API, a signed token uploads one asset, claimed before the upload is checked. The
-    // mock verifies no signatures, so it checks only tokens it can read.
-    if (claims && this.usedUploadTokens.has(claims.n))
-      throw fail(API_ERROR_CODES.UPLOAD_TOKEN_USED);
+    // Single-use tokens (`u.n` present) can only upload one asset; `singleUse: false` omits `u.n`.
+    const tokenNonce = claims?.u?.n;
+    if (tokenNonce && this.usedUploadTokens.has(tokenNonce))
+      throw fail(API_ERROR_CODES.CLIENT_TOKEN_USED);
     // Like the API, a browser upload's external ID is the one its token was signed for.
-    const tokenExternalId = claims?.x;
+    const tokenExternalId = claims?.u?.x;
     if (fields.externalId && fields.externalId !== tokenExternalId) {
       throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, {
         details: { field: "externalId" },
       });
     }
     // Like the API, a browser upload's author is the one its token was signed for.
-    const tokenAuthorId = claims?.a;
+    const tokenAuthorId = claims?.a?.u;
     if (fields.authorId && fields.authorId !== tokenAuthorId) {
       throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, { details: { field: "authorId" } });
     }
@@ -6380,7 +6559,7 @@ export class MockCalmLensApi {
     // don't make bundles.
     if (fields.type === "bundle")
       throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, { details: { field: "type" } });
-    const tokenParentId = claims?.p;
+    const tokenParentId = claims?.u?.p;
     if (fields.parentId && fields.parentId !== tokenParentId) {
       throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, { details: { field: "parentId" } });
     }
@@ -6415,7 +6594,7 @@ export class MockCalmLensApi {
       });
     }
     // Claimed for this upload, and freed again if it fails, as the API does.
-    if (claims) this.usedUploadTokens.add(claims.n);
+    if (tokenNonce) this.usedUploadTokens.add(tokenNonce);
     const upload: UploadFields = {
       ...fields,
       externalId: tokenExternalId,
@@ -6437,7 +6616,7 @@ export class MockCalmLensApi {
         )
       : this.storeAsset(upload, request.query.get("wait") === "false")
     ).catch((error: unknown) => {
-      if (claims) this.usedUploadTokens.delete(claims.n);
+      if (tokenNonce) this.usedUploadTokens.delete(tokenNonce);
       throw error;
     });
     session.uploads.add(asset.id);
@@ -6487,13 +6666,7 @@ export class MockCalmLensApi {
       );
     }
     // The mock's key holds every permission, so no event type is excluded.
-    if (!cursor)
-      return {
-        items: [],
-        nextCursor: `mock_${this.eventFeed.length}~${filter}`,
-        hasMore: false,
-        excludedTypes: [],
-      };
+    if (!cursor) return this.eventsPage(0, pageSize, filter, matches);
     const match = /^mock_(\d+)~(.*)$/.exec(cursor);
     const position = match && match[2] === filter ? Number(match[1]) : Number.NaN;
     if (!Number.isSafeInteger(position) || position > this.eventFeed.length) {
@@ -6529,14 +6702,24 @@ export class MockCalmLensApi {
    * Lists folders like the API: one keyset page of a parent's children, optionally matching
    * `search`, by name unless `ordering` says otherwise, with the folders above them.
    */
-  private async listFolders(query: URLSearchParams) {
+  private async listFolders(query: URLSearchParams, clientClaims?: ClientTokenClaims) {
     const all = await this.databaseStorage.listFolders(this.projectId);
-    const parentId = query.get("parentId");
+    const rootFolderId = clientClaims?.r?.f ?? null;
+    if (rootFolderId && !all.some((f) => f.id === rootFolderId)) {
+      throw fail(API_ERROR_CODES.CLIENT_TOKEN_INVALID);
+    }
+    const subtree = rootFolderId ? new Set(this.subtreeIds(all, rootFolderId)) : undefined;
+    const requestedParentId = query.get("parentId");
+    if (requestedParentId && subtree && !subtree.has(requestedParentId)) {
+      throw fail(API_ERROR_CODES.FOLDER_NOT_FOUND);
+    }
+    const parentId = requestedParentId ?? (clientClaims ? rootFolderId : null);
     const search = query.get("search")?.trim() || null;
     // The folder list sorts by one field, `name` or `createdAt`.
     const sort = this.sort(query, ["name", "createdAt"], 1);
     const matching = all.filter(
       (folder) =>
+        (!subtree || subtree.has(folder.id)) &&
         (folder.parentId ?? null) === parentId &&
         (!search || folder.name.toLowerCase().includes(search.toLowerCase())),
     );
@@ -6548,7 +6731,7 @@ export class MockCalmLensApi {
         sort,
       },
       {
-        scope: JSON.stringify([this.projectId, parentId, search]),
+        scope: JSON.stringify([clientClaims ? "client" : "api", this.projectId, parentId, search]),
         fail: this.pageFailure,
         defaultSort: [{ field: "name", direction: "asc" }],
       },
@@ -6563,7 +6746,10 @@ export class MockCalmLensApi {
     return {
       items: folders,
       ancestors: all.filter(
-        (folder) => ids.has(folder.id) && !folders.some((item) => item.id === folder.id),
+        (folder) =>
+          ids.has(folder.id) &&
+          !folders.some((item) => item.id === folder.id) &&
+          (!subtree || subtree.has(folder.id)),
       ),
       nextCursor: page.nextCursor,
       hasMore: page.hasMore,
@@ -6681,6 +6867,171 @@ export class MockCalmLensApi {
     });
   }
 
+  private findUploaderById(uploaderId: string): Uploader {
+    const uploader = [...this.configuredUploaders.values()].find(({ id }) => id === uploaderId);
+    if (!uploader) throw fail(API_ERROR_CODES.UPLOADER_NOT_FOUND);
+    return uploader;
+  }
+
+  private parseUploaderDefinition(
+    definition: Record<string, unknown>,
+    path: string,
+    { allowRevision }: { allowRevision: boolean },
+  ) {
+    if (!definition || typeof definition !== "object" || Array.isArray(definition))
+      throw invalidField("validation/invalid-type", path, definition);
+    const allowedKeys = [
+      ...(allowRevision ? ["revision"] : []),
+      "key",
+      "name",
+      "access",
+      "enabled",
+      "allowedContentTypes",
+      "maxSizeInBytes",
+      "folderId",
+      "policyId",
+      "visibility",
+      "processingOptions",
+      "revealDecision",
+      "allowOverwrite",
+      "dailyUploadLimit",
+    ];
+    rejectUnknownKeys(definition, path, allowedKeys);
+    const fieldPath = (name: string) => (path ? `${path}.${name}` : name);
+    if (typeof definition.key !== "string")
+      throw invalidField("validation/invalid-type", fieldPath("key"), definition.key);
+    if (!definition.key)
+      throw invalidField("validation/too-small", fieldPath("key"), definition.key);
+    if (typeof definition.name !== "string")
+      throw invalidField("validation/invalid-type", fieldPath("name"), definition.name);
+    if (!definition.name.trim())
+      throw invalidField("validation/invalid-value", fieldPath("name"), definition.name);
+    if (definition.name.trim().length >= SANE_NAME_LIMIT)
+      throw invalidField(
+        "validation/invalid-value",
+        fieldPath("name"),
+        definition.name,
+        undefined,
+        "too-long",
+      );
+    const list = (value: unknown) =>
+      Array.isArray(value) && value.length ? [...new Set(value as string[])] : null;
+    const values = {
+      key: definition.key,
+      name: definition.name,
+      access: (definition.access ?? "token") as Uploader["access"],
+      enabled: (definition.enabled ?? true) as boolean,
+      allowedContentTypes: list(definition.allowedContentTypes),
+      maxSizeInBytes: (definition.maxSizeInBytes ?? null) as number | null,
+      folderId: (definition.folderId ?? null) as string | null,
+      policyId: (definition.policyId ?? null) as string | null,
+      visibility: (definition.visibility ?? "private") as Uploader["visibility"],
+      processingOptions: (definition.processingOptions ?? null) as Uploader["processingOptions"],
+      revealDecision: (definition.revealDecision ?? false) as boolean,
+      allowOverwrite: (definition.allowOverwrite ?? false) as boolean,
+      dailyUploadLimit: (definition.dailyUploadLimit ?? null) as number | null,
+    };
+    if (values.access === "anyone" && !values.dailyUploadLimit)
+      throw fail(API_ERROR_CODES.UPLOADER_DAILY_LIMIT_REQUIRED);
+    return values;
+  }
+
+  private createUploader(body: Record<string, unknown>): Uploader {
+    const values = this.parseUploaderDefinition(body, "", { allowRevision: false });
+    if (this.configuredUploaders.has(values.key)) {
+      throw fail(API_ERROR_CODES.UPLOADER_KEY_TAKEN, { details: { key: values.key } });
+    }
+    const now = this.now();
+    const uploader: Uploader = {
+      id: this.createId("upl"),
+      projectId: this.projectId,
+      createdByUserId: null,
+      ...values,
+      revision: 1,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.configuredUploaders.set(uploader.key, uploader);
+    return uploader;
+  }
+
+  private updateUploader(uploaderId: string, body: Record<string, unknown>): Uploader {
+    const existing = this.findUploaderById(uploaderId);
+    rejectUnknownKeys(body, "", [
+      "revision",
+      "name",
+      "access",
+      "enabled",
+      "allowedContentTypes",
+      "maxSizeInBytes",
+      "folderId",
+      "policyId",
+      "visibility",
+      "processingOptions",
+      "revealDecision",
+      "allowOverwrite",
+      "dailyUploadLimit",
+    ]);
+    if (body.revision !== undefined && body.revision !== existing.revision) {
+      throw fail(API_ERROR_CODES.UPLOADER_REVISION_CONFLICT, {
+        details: { key: existing.key, revision: existing.revision },
+      });
+    }
+    const merged = {
+      ...existing,
+      ...(body.name !== undefined && { name: body.name }),
+      ...(body.access !== undefined && { access: body.access }),
+      ...(body.enabled !== undefined && { enabled: body.enabled }),
+      ...(body.allowedContentTypes !== undefined && {
+        allowedContentTypes:
+          Array.isArray(body.allowedContentTypes) && body.allowedContentTypes.length
+            ? [...new Set(body.allowedContentTypes as string[])]
+            : null,
+      }),
+      ...(body.maxSizeInBytes !== undefined && { maxSizeInBytes: body.maxSizeInBytes }),
+      ...(body.folderId !== undefined && { folderId: body.folderId }),
+      ...(body.policyId !== undefined && { policyId: body.policyId }),
+      ...(body.visibility !== undefined && { visibility: body.visibility }),
+      ...(body.processingOptions !== undefined && { processingOptions: body.processingOptions }),
+      ...(body.revealDecision !== undefined && { revealDecision: body.revealDecision }),
+      ...(body.allowOverwrite !== undefined && { allowOverwrite: body.allowOverwrite }),
+      ...(body.dailyUploadLimit !== undefined && { dailyUploadLimit: body.dailyUploadLimit }),
+    };
+    const values = this.parseUploaderDefinition(
+      {
+        key: existing.key,
+        name: merged.name,
+        access: merged.access,
+        enabled: merged.enabled,
+        allowedContentTypes: merged.allowedContentTypes,
+        maxSizeInBytes: merged.maxSizeInBytes,
+        folderId: merged.folderId,
+        policyId: merged.policyId,
+        visibility: merged.visibility,
+        processingOptions: merged.processingOptions,
+        revealDecision: merged.revealDecision,
+        allowOverwrite: merged.allowOverwrite,
+        dailyUploadLimit: merged.dailyUploadLimit,
+      },
+      "",
+      { allowRevision: false },
+    );
+    const unchanged = Object.entries(values).every(
+      ([key, value]) =>
+        stringifyJsonCanonical(value) ===
+        stringifyJsonCanonical(existing[key as keyof Uploader] ?? null),
+    );
+    if (unchanged) return existing;
+    const uploader: Uploader = {
+      ...existing,
+      ...values,
+      revision: existing.revision + 1,
+      updatedAt: this.now(),
+    };
+    this.configuredUploaders.set(uploader.key, uploader);
+    return uploader;
+  }
+
   /** Like the API: every uploader's revision and settings are checked before any is saved. */
   private ensureUploaders(body: Record<string, unknown>) {
     if (!Array.isArray(body.uploaders))
@@ -6690,48 +7041,12 @@ export class MockCalmLensApi {
       throw invalidField("validation/too-small", "uploaders", definitions);
     const plans = definitions.map((definition, index) => {
       const path = `uploaders.${index}`;
-      if (!definition || typeof definition !== "object" || Array.isArray(definition))
-        throw invalidField("validation/invalid-type", path, definition);
-      if (typeof definition.key !== "string")
-        throw invalidField("validation/invalid-type", `${path}.key`, definition.key);
-      if (!definition.key)
-        throw invalidField("validation/too-small", `${path}.key`, definition.key);
-      if (typeof definition.name !== "string")
-        throw invalidField("validation/invalid-type", `${path}.name`, definition.name);
-      if (!definition.name.trim())
-        throw invalidField("validation/invalid-value", `${path}.name`, definition.name);
-      if (definition.name.trim().length >= SANE_NAME_LIMIT)
-        throw invalidField(
-          "validation/invalid-value",
-          `${path}.name`,
-          definition.name,
-          undefined,
-          "too-long",
-        );
-      const existing = this.configuredUploaders.get(definition.key);
+      const values = this.parseUploaderDefinition(definition, path, { allowRevision: true });
+      const existing = this.configuredUploaders.get(values.key);
       if (definition.revision !== undefined && definition.revision !== (existing?.revision ?? 0))
         throw fail(API_ERROR_CODES.UPLOADER_REVISION_CONFLICT, {
-          details: { key: definition.key, revision: existing?.revision ?? 0 },
+          details: { key: values.key, revision: existing?.revision ?? 0 },
         });
-      const list = (value: unknown) =>
-        Array.isArray(value) && value.length ? [...new Set(value as string[])] : null;
-      const values = {
-        key: definition.key,
-        name: definition.name,
-        access: definition.access ?? "token",
-        enabled: definition.enabled ?? true,
-        allowedContentTypes: list(definition.allowedContentTypes),
-        maxSizeInBytes: definition.maxSizeInBytes ?? null,
-        folderId: definition.folderId ?? null,
-        policyId: definition.policyId ?? null,
-        visibility: definition.visibility ?? "private",
-        processingOptions: definition.processingOptions ?? null,
-        revealDecision: definition.revealDecision ?? false,
-        allowOverwrite: definition.allowOverwrite ?? false,
-        dailyUploadLimit: definition.dailyUploadLimit ?? null,
-      } as const;
-      if (values.access === "anyone" && !values.dailyUploadLimit)
-        throw fail(API_ERROR_CODES.UPLOADER_DAILY_LIMIT_REQUIRED);
       return { existing, values };
     });
     return {
@@ -6761,8 +7076,7 @@ export class MockCalmLensApi {
   }
 
   private deleteUploader(uploaderId: string) {
-    const uploader = [...this.configuredUploaders.values()].find(({ id }) => id === uploaderId);
-    if (!uploader) throw fail(API_ERROR_CODES.UPLOADER_NOT_FOUND);
+    const uploader = this.findUploaderById(uploaderId);
     this.configuredUploaders.delete(uploader.key);
     return {};
   }
@@ -6771,15 +7085,26 @@ export class MockCalmLensApi {
     return {
       projectId: this.projectId,
       revision: this.settingsRevision,
+      avatarUploaderId: null,
+      attachmentUploaderId: null,
       settings: {
         retainContent: true,
         trashRetentionDays: 30,
         blockUnmoderatedAssets: true,
         storeSensitiveMetadata: false,
         streamingEnabled: false,
+        autoTaggingEnabled: false,
         aiMediaSearchEnabled: false,
         remoteUrlRule: null,
+        origins: [],
+        defaultFolderId: null,
+        humanCheck: "invisible",
+        nativeApps: false,
         ...this.projectSettingsValues,
+        discussions: resolveDiscussionSettings(
+          this.projectSettingsValues.discussions as Partial<DiscussionSettings> | undefined,
+        ),
+        theme: resolveSiteTheme(this.projectSettingsValues.theme as Partial<SiteTheme> | undefined),
         humanReview: {
           allowedSamplePercent: 0,
           restrictedSamplePercent: 0,
@@ -6807,17 +7132,46 @@ export class MockCalmLensApi {
   }
 
   /** Replaces the settings: those left out return to their defaults. */
-  private updateProjectSettings(body: Record<string, unknown>): ProjectSettingsResource {
+  private async replaceProjectSettings(
+    body: Record<string, unknown>,
+  ): Promise<ProjectSettingsResource> {
     this.checkSettingsRevision(body.revision);
-    const settings = body.settings;
-    if (!settings || typeof settings !== "object" || Array.isArray(settings))
-      throw invalidField("validation/invalid-type", "settings", settings);
+    const settings = checkObject(body.settings, "settings");
+    const checkedOrigins =
+      settings.origins !== undefined
+        ? checkProjectOrigins(settings.origins, "settings.origins")
+        : undefined;
+    if (settings.defaultFolderId !== undefined) {
+      await this.checkProjectFolderId(settings.defaultFolderId, "settings.defaultFolderId");
+    }
+    if (settings.humanCheck !== undefined) {
+      checkEnum(settings.humanCheck, "settings.humanCheck", HUMAN_CHECK_MODES);
+    }
+    if (settings.nativeApps !== undefined) {
+      checkNativeApps(settings.nativeApps, "settings.nativeApps");
+    }
+    const checkedDiscussions =
+      settings.discussions !== undefined
+        ? checkDiscussionSettings(settings.discussions, "settings.discussions")
+        : undefined;
+    const checkedTheme =
+      settings.theme !== undefined ? checkSiteTheme(settings.theme, "settings.theme") : undefined;
+
     const before = stringifyJsonCanonical(this.toProjectSettings().settings);
     const previous = this.projectSettingsValues;
-    this.projectSettingsValues = { ...(settings as Record<string, unknown>) };
-    if (stringifyJsonCanonical(this.toProjectSettings().settings) === before)
+    this.projectSettingsValues = {
+      ...settings,
+      ...(checkedOrigins && { origins: checkedOrigins }),
+      ...(checkedDiscussions && {
+        discussions: resolveDiscussionSettings(checkedDiscussions),
+      }),
+      ...(checkedTheme && { theme: resolveSiteTheme(checkedTheme) }),
+    };
+    if (stringifyJsonCanonical(this.toProjectSettings().settings) === before) {
       this.projectSettingsValues = previous;
-    else this.settingsRevision += 1;
+    } else {
+      this.settingsRevision += 1;
+    }
     return this.toProjectSettings();
   }
 
@@ -6825,14 +7179,78 @@ export class MockCalmLensApi {
    * Changes the settings `body.settings` sends, as a JSON Merge Patch, keeping the rest: `null`
    * returns a setting to its default.
    */
-  private patchProjectSettings(body: Record<string, unknown>): ProjectSettingsResource {
-    const settings = body.settings;
-    if (!settings || typeof settings !== "object" || Array.isArray(settings))
-      throw invalidField("validation/invalid-type", "settings", settings);
-    return this.updateProjectSettings({
+  private async updateProjectSettings(
+    body: Record<string, unknown>,
+  ): Promise<ProjectSettingsResource> {
+    this.checkSettingsRevision(body.revision);
+    const settings = checkObject(body.settings, "settings");
+    if (settings.origins !== undefined && settings.origins !== null) {
+      checkProjectOrigins(settings.origins, "settings.origins");
+    }
+    if (settings.defaultFolderId !== undefined) {
+      await this.checkProjectFolderId(settings.defaultFolderId, "settings.defaultFolderId");
+    }
+    if (settings.humanCheck !== undefined && settings.humanCheck !== null) {
+      checkEnum(settings.humanCheck, "settings.humanCheck", HUMAN_CHECK_MODES);
+    }
+    if (settings.nativeApps !== undefined && settings.nativeApps !== null) {
+      checkNativeApps(settings.nativeApps, "settings.nativeApps");
+    }
+    if (settings.discussions !== undefined && settings.discussions !== null) {
+      checkDiscussionSettings(settings.discussions, "settings.discussions");
+    }
+    if (settings.theme !== undefined && settings.theme !== null) {
+      checkSiteTheme(settings.theme, "settings.theme");
+    }
+    const merged = normalizePatchedProjectSettings(
+      applyMergePatch(this.toProjectSettings().settings, settings),
+    ) as Record<string, unknown>;
+    return this.replaceProjectSettings({
       ...body,
-      settings: applyMergePatch(this.projectSettingsValues, settings),
+      settings: merged,
     });
+  }
+
+  private normalizeMetadataField(
+    raw: Record<string, unknown>,
+    path = "",
+  ): MetadataFieldsResource["fields"][number] {
+    const fieldPath = (name: string) => (path ? `${path}.${name}` : name);
+    const id = checkString(raw.id, fieldPath("id"), 1, 128);
+    if (!/^[a-zA-Z][a-zA-Z0-9._-]*$/.test(id)) {
+      throw invalidField("validation/invalid-format", fieldPath("id"), id);
+    }
+    const title = checkString(raw.title, fieldPath("title"), 1, 100);
+    const description =
+      raw.description === undefined || raw.description === null
+        ? undefined
+        : checkString(raw.description, fieldPath("description"), 0, 500);
+    checkEnum(raw.type, fieldPath("type"), ["string", "number", "boolean", "date", "url"]);
+    const icon = (raw.icon ?? "tag") as MetadataFieldsResource["fields"][number]["icon"];
+    checkEnum(icon, fieldPath("icon"), [
+      "tag",
+      "hash",
+      "user",
+      "folder",
+      "layers",
+      "photo",
+      "link",
+    ]);
+    const color = (raw.color ?? "#64748b") as string;
+    if (typeof color !== "string") {
+      throw invalidField("validation/invalid-type", fieldPath("color"), color);
+    }
+    if (!/^#[0-9a-fA-F]{6}$/.test(color)) {
+      throw invalidField("validation/invalid-format", fieldPath("color"), color);
+    }
+    return {
+      id,
+      title,
+      ...(description !== undefined && { description }),
+      type: raw.type as MetadataFieldsResource["fields"][number]["type"],
+      icon: icon as MetadataFieldsResource["fields"][number]["icon"],
+      color,
+    };
   }
 
   private toMetadataFields(): MetadataFieldsResource {
@@ -6843,16 +7261,76 @@ export class MockCalmLensApi {
     };
   }
 
+  private getMetadataField(fieldId: string): MetadataFieldsResource["fields"][number] {
+    const field = this.metadataFieldList.find(({ id }) => id === fieldId);
+    if (!field) throw fail(API_ERROR_CODES.METADATA_FIELD_NOT_FOUND, { details: { fieldId } });
+    return field as MetadataFieldsResource["fields"][number];
+  }
+
+  private createMetadataField(
+    body: Record<string, unknown>,
+  ): MetadataFieldsResource["fields"][number] {
+    rejectUnknownKeys(body, "", [
+      "revision",
+      "id",
+      "title",
+      "description",
+      "type",
+      "icon",
+      "color",
+    ]);
+    this.checkSettingsRevision(body.revision);
+    const created = this.normalizeMetadataField(body);
+    if (this.metadataFieldList.some(({ id }) => id === created.id)) {
+      throw fail(API_ERROR_CODES.METADATA_FIELD_ALREADY_EXISTS, {
+        details: { fieldId: created.id },
+      });
+    }
+    this.metadataFieldList = [...this.metadataFieldList, created];
+    this.settingsRevision += 1;
+    return created;
+  }
+
+  private updateMetadataField(
+    fieldId: string,
+    body: Record<string, unknown>,
+  ): MetadataFieldsResource["fields"][number] {
+    rejectUnknownKeys(body, "", ["revision", "title", "description", "type", "icon", "color"]);
+    const index = this.metadataFieldList.findIndex(({ id }) => id === fieldId);
+    if (index < 0) throw fail(API_ERROR_CODES.METADATA_FIELD_NOT_FOUND, { details: { fieldId } });
+    this.checkSettingsRevision(body.revision);
+    const existing = this.metadataFieldList[index]!;
+    const merged = this.normalizeMetadataField({
+      ...existing,
+      ...(body.title !== undefined && { title: body.title }),
+      ...(body.type !== undefined && { type: body.type }),
+      ...(body.icon !== undefined && { icon: body.icon }),
+      ...(body.color !== undefined && { color: body.color }),
+      description:
+        body.description === null ? undefined : (body.description ?? existing.description),
+    });
+    if (stringifyJsonCanonical(merged) !== stringifyJsonCanonical(existing)) {
+      this.metadataFieldList = this.metadataFieldList.map((entry, idx) =>
+        idx === index ? merged : entry,
+      );
+      this.settingsRevision += 1;
+    }
+    return merged;
+  }
+
   /** Creates or replaces fields by ID, keeping the others in order. */
   private ensureMetadataFields(body: Record<string, unknown>): MetadataFieldsResource {
     this.checkSettingsRevision(body.revision);
     if (!Array.isArray(body.fields))
       throw invalidField("validation/invalid-type", "fields", body.fields);
-    const fields = body.fields as Record<string, unknown>[];
-    if (fields.length === 0) throw invalidField("validation/too-small", "fields", fields);
+    const rawFields = body.fields as Record<string, unknown>[];
+    if (rawFields.length === 0) throw invalidField("validation/too-small", "fields", rawFields);
+    const fields = rawFields.map((field, index) =>
+      this.normalizeMetadataField(field, `fields.${index}`),
+    );
     const byId = new Map(fields.map((field) => [field.id, field]));
     const merged = [
-      ...this.metadataFieldList.map((field) => byId.get(field.id) ?? field),
+      ...this.metadataFieldList.map((field) => byId.get(field.id as string) ?? field),
       ...fields.filter((field) => !this.metadataFieldList.some(({ id }) => id === field.id)),
     ];
     if (stringifyJsonCanonical(merged) !== stringifyJsonCanonical(this.metadataFieldList)) {

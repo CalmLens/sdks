@@ -59,7 +59,7 @@ const image = { data: new Blob([new Uint8Array([1, 2, 3])]), type: "image/png" }
 describe("CalmLensAppClient", () => {
   it("upload through the preset with a fresh token per upload and no API key", async () => {
     let issued = 0;
-    const { client, sent } = createPresetClient(() => `clut_token-${++issued}`);
+    const { client, sent } = createPresetClient(() => `clct_token-${++issued}`);
     await client.assets.create({ name: "a.png", content: image });
     await client.assets.classify({ name: "b.png", content: image });
 
@@ -68,15 +68,15 @@ describe("CalmLensAppClient", () => {
       `POST /v1/uploaders/${PRESET_ID}/assets content`,
     ]);
     expect(sent.map(({ authorization }) => authorization)).toEqual([
-      "Bearer clut_token-1",
-      "Bearer clut_token-2",
+      "Bearer clct_token-1",
+      "Bearer clct_token-2",
     ]);
     expect(sent.every(({ apiKey }) => apiKey === null)).toBe(true);
   });
 
   it("continue and check an upload with the token that started it", async () => {
     let issued = 0;
-    const { client, sent } = createPresetClient(async () => `clut_token-${++issued}`);
+    const { client, sent } = createPresetClient(async () => `clct_token-${++issued}`);
     const started = await client.assets.create({
       name: "video.mp4",
       part: {
@@ -103,7 +103,7 @@ describe("CalmLensAppClient", () => {
       `GET /v1/uploaders/${PRESET_ID}/assets/${started.id} null`,
     ]);
     expect(new Set(sent.map(({ authorization }) => authorization))).toEqual(
-      new Set(["Bearer clut_token-1"]),
+      new Set(["Bearer clct_token-1"]),
     );
     expect(issued).toBe(1);
   });
@@ -116,14 +116,14 @@ describe("CalmLensAppClient", () => {
       "retrieve",
       "uploadPart",
     ]);
-    expect("uploadTokens" in client).toBe(false);
+    expect("clientTokens" in client).toBe(false);
   });
 
   it("keeps tokens out of logs and JSON", async () => {
-    const { client } = createPresetClient("clut_secret-token");
+    const { client } = createPresetClient("clct_secret-token");
     const { inspect } = await import("node:util");
-    expect(inspect(client)).not.toContain("clut_secret-token");
-    expect(JSON.stringify(client)).not.toContain("clut_secret-token");
+    expect(inspect(client)).not.toContain("clct_secret-token");
+    expect(JSON.stringify(client)).not.toContain("clct_secret-token");
     expect(client.toJSON()).toEqual({
       uploaderId: PRESET_ID,
       baseUrl: "https://api.calmlens.com/v1",

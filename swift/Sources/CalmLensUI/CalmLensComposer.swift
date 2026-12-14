@@ -29,8 +29,10 @@ public struct CalmLensComposer: View {
   private let maxFiles: Int
   private let attachmentsEnabled: Bool
   private let uploaderId: String?
-  private let uploadToken: String?
-  private let uploadTokens: (@Sendable () async throws -> String)?
+  private let token: String?
+  private let getToken: (@Sendable () async throws -> String)?
+  private let tokenURL: String?
+  private let projectId: String?
   private let baseURL: String?
   private let cdnBaseURL: String?
   private let humanCheck: (any HumanCheck)?
@@ -60,8 +62,10 @@ public struct CalmLensComposer: View {
     maxFiles: Int = 4,
     attachments: Bool = true,
     uploaderId: String? = nil,
-    uploadToken: String? = nil,
-    uploadTokens: (@Sendable () async throws -> String)? = nil,
+    token: String? = nil,
+    getToken: (@Sendable () async throws -> String)? = nil,
+    tokenURL: String? = nil,
+    projectId: String? = nil,
     baseURL: String? = nil,
     cdnBaseURL: String? = nil,
     humanCheck: (any HumanCheck)? = nil,
@@ -70,7 +74,7 @@ public struct CalmLensComposer: View {
     onCancel: (() -> Void)? = nil,
     onSubmit: @escaping @Sendable (ComposerSubmission) async throws -> Void
   ) {
-    _webCheck = StateObject(wrappedValue: WebViewHumanCheck(cdnBaseURL: cdnBaseURL ?? WebViewHumanCheck.defaultCDNBaseURL))
+    _webCheck = StateObject(wrappedValue: WebViewHumanCheck(cdnBaseURL: cdnBaseURL ?? WebViewHumanCheck.defaultCDNBaseURL, projectId: projectId))
     if let text {
       _text = text
       _internalText = State(initialValue: text.wrappedValue)
@@ -89,8 +93,10 @@ public struct CalmLensComposer: View {
     self.maxFiles = max(1, maxFiles)
     self.attachmentsEnabled = attachments
     self.uploaderId = uploaderId
-    self.uploadToken = uploadToken
-    self.uploadTokens = uploadTokens
+    self.token = token
+    self.getToken = getToken
+    self.tokenURL = tokenURL
+    self.projectId = projectId
     self.baseURL = baseURL
     self.cdnBaseURL = cdnBaseURL
     self.humanCheck = humanCheck
@@ -227,8 +233,10 @@ public struct CalmLensComposer: View {
       if let uploaderId, !submittedFiles.isEmpty {
         let client = try CalmLensAppClient(
           uploaderId: uploaderId,
-          uploadToken: uploadToken,
-          uploadTokens: uploadTokens,
+          token: token,
+          getToken: getToken,
+          tokenURL: tokenURL,
+          projectId: projectId,
           baseURL: baseURL ?? envBaseURL,
           cdnBaseURL: cdnBaseURL ?? envCDNBaseURL,
           humanCheck: humanCheck ?? webCheck,

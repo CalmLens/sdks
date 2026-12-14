@@ -38,7 +38,7 @@ public final class WebViewHumanCheck: ObservableObject, HumanCheck {
   private func start(_ required: HumanCheckRequired) async throws -> String {
     var components = URLComponents(string: cdnBaseURL + "/embed/human-check")!
     var query = [URLQueryItem(name: "action", value: required.action), URLQueryItem(name: "channel", value: "native")]
-    if let projectId { query.insert(URLQueryItem(name: "project", value: projectId), at: 0) }
+    if let project = required.projectId ?? projectId { query.insert(URLQueryItem(name: "project", value: project), at: 0) }
     if required.mode == "always" { query.append(URLQueryItem(name: "appearance", value: "always")) }
     components.queryItems = query
     finish(.failure(CalmLensError(code: CalmLensError.humanCheckRequired, message: "A newer human check replaced this one")))

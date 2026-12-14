@@ -58,10 +58,19 @@ final class ApiTest extends TestCase
         self::assertFalse((new ApiException('validation/too-big', 'Too big', 400))->isRetryable());
     }
 
+    public function testFetchesProjectSettingsWithTheApiKey(): void
+    {
+        $settings = $this->api(200, '{"projectId":"proj_x","revision":1,"settings":{"origins":["https://blog.example"]}}')->getProjectSettings('proj_x');
+
+        self::assertSame('proj_x', $settings['projectId']);
+        self::assertSame(['GET', 'https://api.example/v1/projects/proj_x/settings'], [$this->sent[0]['method'], $this->sent[0]['url']]);
+        self::assertSame('clsk_live_secret', $this->sent[0]['headers']['X-Api-Key']);
+    }
+
     public function testRaisesTheApiErrorCode(): void
     {
         try {
-            $this->api(404, '{"code":"project/not-found","message":"Not found"}')->getPlatformSettings('proj_x');
+            $this->api(404, '{"code":"project/not-found","message":"Not found"}')->getProjectSettings('proj_x');
             self::fail('Expected an error');
         } catch (ApiException $error) {
             self::assertSame(['project/not-found', 404], [$error->errorCode, $error->status]);

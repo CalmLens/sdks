@@ -32,7 +32,6 @@ const input = {
   vue: "src/vue.ts",
   elements: "src/elements.ts",
   testing: "src/testing.ts",
-  "test-inputs": "src/test-inputs.ts",
 };
 
 const codeChunk = (pattern) => (id) =>
@@ -57,7 +56,13 @@ const output = (dir, format) => ({
         test: codeChunk(/\/src\/ui\/(?:WidgetStyles|MediaStyles|Theme|Button)\.ts$/),
         priority: 15,
       },
-      { name: "styles", test: codeChunk(/\/src\/ui\/Styles\.ts$/), priority: 15 },
+      {
+        name: "styles",
+        test: codeChunk(
+          /\/src\/ui\/(?:Styles|(?:comments|composer)\/Styles|viewers\/ViewerStyles)\.ts$/,
+        ),
+        priority: 15,
+      },
       { name: "comments", test: codeChunk(/\/src\/ui\/comments\//), priority: 10 },
       { name: "composer", test: codeChunk(/\/src\/ui\/composer\//), priority: 10 },
       { name: "picker", test: codeChunk(/\/src\/ui\/picker\//), priority: 10 },

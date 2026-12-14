@@ -188,8 +188,8 @@ func dispatchGenerated(
     case "authors.listSignals":
       var rest = args
       let authorId = try take(&rest, "authorId")
-      try noOptions(rest)
-      return returned(try await client.authors.listSignals(authorId, requestOptions: requestOptions))
+      let options = try decodeOptions(AuthorsListSignalsOptions.self, rest)
+      return returned(try await client.authors.listSignals(authorId, options, requestOptions: requestOptions))
     case "authors.export":
       var rest = args
       let authorId = try take(&rest, "authorId")
@@ -211,18 +211,6 @@ func dispatchGenerated(
       try noOptions(rest)
       try await client.authors.endSessions(authorId, requestOptions: requestOptions)
       return .void
-    case "projects.getPlatformSettings":
-      let rest = args
-      try noOptions(rest)
-      return returned(try await client.projects.getPlatformSettings(requestOptions: requestOptions))
-    case "projects.updatePlatformSettings":
-      let rest = args
-      let options = try decodeOptions(ProjectsUpdatePlatformSettingsOptions.self, rest)
-      return returned(try await client.projects.updatePlatformSettings(options, requestOptions: requestOptions))
-    case "projects.createPickerToken":
-      let rest = args
-      let options = try decodeOptions(ProjectsCreatePickerTokenOptions.self, rest)
-      return returned(try await client.projects.createPickerToken(options, requestOptions: requestOptions))
     case "threads.list":
       let rest = args
       let options = try decodeOptions(ThreadsListOptions.self, rest)
@@ -399,6 +387,20 @@ func dispatchGenerated(
       let rest = args
       let options = try decodeOptions(UploadersListOptions.self, rest)
       return .items(try await collect(client.uploaders.iterate(options, requestOptions: requestOptions), stopAfter: stopAfter))
+    case "uploaders.retrieve":
+      var rest = args
+      let uploaderId = try take(&rest, "uploaderId")
+      try noOptions(rest)
+      return returned(try await client.uploaders.retrieve(uploaderId, requestOptions: requestOptions))
+    case "uploaders.create":
+      let rest = args
+      let options = try decodeOptions(UploadersCreateOptions.self, rest)
+      return returned(try await client.uploaders.create(options, requestOptions: requestOptions))
+    case "uploaders.update":
+      var rest = args
+      let uploaderId = try take(&rest, "uploaderId")
+      let options = try decodeOptions(UploadersUpdateOptions.self, rest)
+      return returned(try await client.uploaders.update(uploaderId, options, requestOptions: requestOptions))
     case "uploaders.ensure":
       let rest = args
       let options = try decodeOptions(UploadersEnsureOptions.self, rest)
@@ -409,22 +411,36 @@ func dispatchGenerated(
       try noOptions(rest)
       try await client.uploaders.delete(uploaderId, requestOptions: requestOptions)
       return .void
-    case "projectSettings.get":
+    case "projectSettings.retrieve":
       let rest = args
       try noOptions(rest)
-      return returned(try await client.projectSettings.get(requestOptions: requestOptions))
+      return returned(try await client.projectSettings.retrieve(requestOptions: requestOptions))
+    case "projectSettings.replace":
+      let rest = args
+      let options = try decodeOptions(ProjectSettingsReplaceOptions.self, rest)
+      return returned(try await client.projectSettings.replace(options, requestOptions: requestOptions))
     case "projectSettings.update":
       let rest = args
       let options = try decodeOptions(ProjectSettingsUpdateOptions.self, rest)
       return returned(try await client.projectSettings.update(options, requestOptions: requestOptions))
-    case "projectSettings.patch":
-      let rest = args
-      let options = try decodeOptions(ProjectSettingsPatchOptions.self, rest)
-      return returned(try await client.projectSettings.patch(options, requestOptions: requestOptions))
     case "metadataFields.list":
       let rest = args
       try noOptions(rest)
       return returned(try await client.metadataFields.list(requestOptions: requestOptions))
+    case "metadataFields.retrieve":
+      var rest = args
+      let fieldId = try take(&rest, "fieldId")
+      try noOptions(rest)
+      return returned(try await client.metadataFields.retrieve(fieldId, requestOptions: requestOptions))
+    case "metadataFields.create":
+      let rest = args
+      let options = try decodeOptions(MetadataFieldsCreateOptions.self, rest)
+      return returned(try await client.metadataFields.create(options, requestOptions: requestOptions))
+    case "metadataFields.update":
+      var rest = args
+      let fieldId = try take(&rest, "fieldId")
+      let options = try decodeOptions(MetadataFieldsUpdateOptions.self, rest)
+      return returned(try await client.metadataFields.update(fieldId, options, requestOptions: requestOptions))
     case "metadataFields.ensure":
       let rest = args
       let options = try decodeOptions(MetadataFieldsEnsureOptions.self, rest)

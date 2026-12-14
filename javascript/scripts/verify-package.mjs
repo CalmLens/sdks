@@ -112,8 +112,6 @@ export const ENTRY_RUNTIME_PACKAGES = {
   "esm/svelte/index.js": ["svelte", "@floating-ui/dom"],
   "esm/testing.js": ["zod"],
   "cjs/testing.js": ["zod"],
-  "esm/test-inputs.js": ["zod"],
-  "cjs/test-inputs.js": ["zod"],
 };
 
 /**

@@ -5,7 +5,9 @@ import com.calmlens.internal.Required;
 import com.google.gson.annotations.JsonAdapter;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 /**
  * An asset. {@code id}, {@code processing} and {@code moderation} are always set.
@@ -16,7 +18,7 @@ public final class Asset extends CalmLensObject {
   @Required private String projectId;
   @Required private AssetType type;
   private String folderId;
-  @Required private List<MetadataItem> metadata;
+  @Required private Map<String, @Nullable Object> metadata;
   private String parentId;
   @Required private List<Integer> parentPages;
   private String uploaderId;
@@ -59,8 +61,8 @@ public final class Asset extends CalmLensObject {
   /** @return containing folder; empty when the API sends none */
   public Optional<String> getFolderId() { return Optional.ofNullable(folderId); }
 
-  /** @return metadata entries */
-  public List<MetadataItem> getMetadata() { return required(metadata, "metadata"); }
+  /** @return metadata map keyed by metadata field ID */
+  public Map<String, @Nullable Object> getMetadata() { return required(metadata, "metadata"); }
 
   /** @return parent asset for derived assets such as images extracted from documents; empty when the API sends none */
   public Optional<String> getParentId() { return Optional.ofNullable(parentId); }

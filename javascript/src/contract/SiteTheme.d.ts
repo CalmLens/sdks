@@ -45,4 +45,38 @@ declare const SITE_THEME_FONT_SCHEMA: zod.ZodNullable<zod.ZodObject<{
   stylesheet: zod.ZodString;
 }, zod.core.$strip>>;
 type SiteThemeFont = zod.infer<typeof SITE_THEME_FONT_SCHEMA>;
-export type { SiteTheme, SiteThemeFont };
+/**
+ * What browser components need to look like the project and start its human check early
+ * (`GET /v1/projects/:projectId/theme`): `humanCheck` is `off` when uploads need no check.
+ */
+declare const PROJECT_THEME_SCHEMA: zod.ZodObject<{
+  theme: zod.ZodObject<{
+    colorScheme: zod.ZodEnum<{
+      auto: "auto";
+      dark: "dark";
+      light: "light";
+    }>;
+    light: zod.ZodObject<{
+      primary: zod.ZodNullable<zod.ZodString>;
+      surface: zod.ZodNullable<zod.ZodString>;
+    }, zod.core.$strict>;
+    dark: zod.ZodObject<{
+      primary: zod.ZodNullable<zod.ZodString>;
+      surface: zod.ZodNullable<zod.ZodString>;
+    }, zod.core.$strict>;
+    radius: zod.ZodNullable<zod.ZodNumber>;
+    fontFamily: zod.ZodNullable<zod.ZodString>;
+  }, zod.core.$strict>;
+  font: zod.ZodNullable<zod.ZodObject<{
+    family: zod.ZodString;
+    stack: zod.ZodString;
+    stylesheet: zod.ZodString;
+  }, zod.core.$strip>>;
+  humanCheck: zod.ZodEnum<{
+    always: "always";
+    invisible: "invisible";
+    off: "off";
+  }>;
+}, zod.core.$strip>;
+type ProjectTheme = zod.infer<typeof PROJECT_THEME_SCHEMA>;
+export type { ProjectTheme, SiteTheme, SiteThemeFont };

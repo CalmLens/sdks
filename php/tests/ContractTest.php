@@ -6,7 +6,7 @@ use CalmLens\Assets;
 use CalmLens\CalmLensException;
 use CalmLens\CalmLensObject;
 use CalmLens\Cdn;
-use CalmLens\AuthorTokens;
+use CalmLens\ClientTokens;
 use CalmLens\ErrorCodes;
 use CalmLens\Exception;
 use CalmLens\Internal\Session;
@@ -17,7 +17,6 @@ use CalmLens\Testing\MockDecision;
 use CalmLens\Testing\MockHttpClient;
 use CalmLens\Testing\MockModerationInput;
 use CalmLens\Testing\MockServerClient;
-use CalmLens\UploadTokens;
 use CalmLens\Webhooks;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ConnectException;
@@ -826,45 +825,95 @@ final class ContractTest extends TestCase
         self::fail('Unknown webhook fixture kind ' . $kind);
     }
 
-    // upload-tokens.json
+    // client-tokens.json
 
-    public static function uploadTokens(): iterable
+    private static function decodeClientToken(string $token): ?array
+    {
+        if (!str_starts_with($token, ClientTokens::PREFIX)) {
+            return null;
+        }
+        $parts = explode('.', substr($token, strlen(ClientTokens::PREFIX)));
+        if (count($parts) !== 2) {
+            return null;
+        }
+        [$body, $signature] = $parts;
+        if ($body === '' || preg_match('/^[0-9a-f]{64}$/D', $signature) !== 1) {
+            return null;
+        }
+        $json = base64_decode(strtr($body, '-_', '+/'), true);
+        if ($json === false) {
+            return null;
+        }
+        $claims = json_decode($json, true);
+        if (!is_array($claims)
+            || ($claims['v'] ?? null) !== 1
+            || !is_string($claims['p'] ?? null) || $claims['p'] === ''
+            || !is_string($claims['k'] ?? null) || $claims['k'] === ''
+            || (!is_int($claims['e'] ?? null) && !(is_float($claims['e'] ?? null) && is_finite($claims['e'])))
+            || (!isset($claims['r']) && !isset($claims['u']) && !isset($claims['a']))) {
+            return null;
+        }
+        return [$json, $claims, $body, $signature];
+    }
+
+    public static function clientTokens(): iterable
     {
         foreach (['signing', 'rejections', 'verification'] as $kind) {
-            foreach (self::fixtures('upload-tokens')[$kind] as $entry) {
+            foreach (self::fixtures('client-tokens')[$kind] as $entry) {
                 yield "$kind: {$entry['name']}" => [$kind, $entry];
             }
         }
     }
 
-    #[DataProvider('uploadTokens')]
-    public function testSharedUploadTokenContract(string $kind, array $entry): void
+    #[DataProvider('clientTokens')]
+    public function testSharedClientTokenContract(string $kind, array $entry): void
     {
-        $fixture = self::fixtures('upload-tokens');
+        $fixture = self::fixtures('client-tokens');
         switch ($kind) {
             case 'signing':
-                self::assertSame(['token' => $entry['expected']['token'], 'expiresAt' => $entry['expected']['expiresAt']],
-                    MockServerClient::signUploadToken($entry['apiKey'], $entry['options'], $entry['now'], $entry['nonce'])->toArray());
+                $expected = $entry['expected'];
+                self::assertSame(
+                    ['token' => $expected['token'], 'expiresAt' => $expected['expiresAt']],
+                    MockServerClient::signClientToken(
+                        $entry['apiKey'],
+                        ['projectId' => $entry['projectId']] + $entry['options'],
+                        $entry['now'],
+                        $entry['nonce'],
+                    )->toArray(),
+                );
+                $decoded = self::decodeClientToken($expected['token']);
+                self::assertNotNull($decoded);
+                [$json, $claims, $body, $signature] = $decoded;
+                self::assertSame([$expected['body'], $expected['signature'], $expected['bodyJson']], [$body, $signature, $json]);
+                self::assertSame($expected['signature'], hash_hmac('sha256', $fixture['signingContext'] . $body, $expected['signingSecret']));
+
                 // The real client signs the same claims with a fresh nonce and the real clock.
                 $before = (int) floor(microtime(true) * 1000);
-                $client = new ServerClient($entry['apiKey'], 'project-1');
-                $signed = $client->uploadTokens->sign($entry['options']);
+                $client = new ServerClient($entry['apiKey'], $entry['projectId']);
+                $signed = $client->clientTokens->sign($entry['options']);
                 $after = (int) floor(microtime(true) * 1000);
                 self::assertStringStartsWith($fixture['prefix'], $signed['token']);
-                [$body, $signature] = explode('.', substr($signed['token'], strlen($fixture['prefix'])), 2);
-                self::assertSame(hash_hmac('sha256', $fixture['signingContext'] . $body, $entry['expected']['signingSecret']), $signature);
-                $claims = json_decode(base64_decode(strtr($body, '-_', '+/'), true), true);
-                $lifetime = ($entry['options']['expiresIn'] ?? $fixture['defaultExpiresInSeconds']) * 1000;
-                self::assertSame(array_diff_key($entry['expected']['claims'], ['n' => 0, 'e' => 0]), array_diff_key($claims, ['n' => 0, 'e' => 0]));
-                self::assertNotSame($entry['nonce'], $claims['n']);
-                self::assertMatchesRegularExpression('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/D', $claims['n']);
-                self::assertGreaterThanOrEqual($before + $lifetime, $claims['e']);
-                self::assertLessThanOrEqual($after + $lifetime, $claims['e']);
-                self::assertSame($claims['e'], $signed['expiresAt']);
+                $liveDecoded = self::decodeClientToken($signed['token']);
+                self::assertNotNull($liveDecoded);
+                [, $liveClaims, $liveBody, $liveSignature] = $liveDecoded;
+                self::assertSame(hash_hmac('sha256', $fixture['signingContext'] . $liveBody, $expected['signingSecret']), $liveSignature);
+                $lifetime = $expected['expiresAt'] - $entry['now'];
+                $expectedClaims = $expected['claims'];
+                $expectedClaims['e'] = $signed['expiresAt'];
+                if (isset($liveClaims['u']['n'])) {
+                    self::assertNotSame($entry['nonce'], $liveClaims['u']['n']);
+                    self::assertMatchesRegularExpression('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/D', $liveClaims['u']['n']);
+                    $expectedClaims['u']['n'] = $liveClaims['u']['n'];
+                }
+                self::assertSame($expectedClaims, $liveClaims);
+                self::assertGreaterThanOrEqual($before + $lifetime, $liveClaims['e']);
+                self::assertLessThanOrEqual($after + $lifetime, $liveClaims['e']);
                 return;
             case 'rejections':
-                foreach ([fn () => (new ServerClient($entry['apiKey'], 'project-1'))->uploadTokens->sign($entry['options']),
-                    fn () => MockServerClient::signUploadToken($entry['apiKey'], $entry['options'], 1700000000000, '00000000-0000-4000-8000-000000000001')] as $sign) {
+                foreach ([
+                    fn () => (new ServerClient($entry['apiKey'], $entry['options']['projectId']))->clientTokens->sign(array_diff_key($entry['options'], ['projectId' => true])),
+                    fn () => MockServerClient::signClientToken($entry['apiKey'], $entry['options'], 1700000000000, '00000000-0000-4000-8000-000000000001'),
+                ] as $sign) {
                     try {
                         $sign();
                         self::fail('Expected ' . $entry['error']);
@@ -874,15 +923,60 @@ final class ContractTest extends TestCase
                 }
                 return;
             case 'verification':
-                self::markTestSkipped('not applicable: the PHP SDK signs upload tokens but never decodes or verifies them; these cases document the server\'s check');
+                $decoded = self::decodeClientToken($entry['token']);
+                $verified = false;
+                if ($decoded !== null) {
+                    [, , $body, $signature] = $decoded;
+                    $expectedSig = hash_hmac('sha256', $fixture['signingContext'] . $body, hash('sha256', $entry['apiKey']));
+                    $verified = hash_equals($expectedSig, $signature);
+                }
+                self::assertSame($entry['decodesAndVerifies'], $verified, $entry['name']);
+                return;
         }
     }
 
-    public function testUploadTokenDefaultsMatchTheFixture(): void
+    public function testClientTokenLifetimeOverAnHourIsRefused(): void
     {
-        $fixture = self::fixtures('upload-tokens');
-        self::assertSame([$fixture['prefix'], $fixture['signingContext'], $fixture['defaultExpiresInSeconds'], $fixture['maxExpiresInSeconds']],
-            [UploadTokens::PREFIX, UploadTokens::SIGNING_CONTEXT, UploadTokens::DEFAULT_EXPIRES_IN, UploadTokens::MAX_EXPIRES_IN]);
+        $author = ['id' => 'user-1', 'name' => 'Priya'];
+        $signed = MockServerClient::signClientToken('clsk_test_key', ['projectId' => 'site-1', 'author' => $author, 'expiresIn' => 3600], 0);
+        self::assertSame(3_600_000, $signed['expiresAt']);
+        foreach ([3601, 7200] as $ttl) {
+            $options = ['projectId' => 'site-1', 'author' => $author, 'expiresIn' => $ttl];
+            foreach ([
+                fn () => (new ServerClient('clsk_test_key', 'project-1'))->clientTokens->sign(array_diff_key($options, ['projectId' => true])),
+                fn () => MockServerClient::signClientToken('clsk_test_key', $options, 0),
+            ] as $sign) {
+                try {
+                    $sign();
+                    self::fail("Signed a lifetime of $ttl seconds");
+                } catch (CalmLensException $error) {
+                    self::assertSame('sdk/invalid-argument', $error->errorCode);
+                }
+            }
+        }
+    }
+
+    public function testClientTokenEmailMustBeAnEmailAddress(): void
+    {
+        foreach (['priya', 'priya@', '@example.com', 'pri ya@example.com', 'a@b@c', str_repeat('a', 310) . '@example.com'] as $email) {
+            try {
+                MockServerClient::signClientToken('clsk_test_key', ['projectId' => 'site-1', 'author' => ['id' => 'user-1', 'name' => 'Priya', 'email' => $email]], 0);
+                self::fail("Signed the email $email");
+            } catch (CalmLensException $error) {
+                self::assertSame('sdk/invalid-argument', $error->errorCode, $email);
+            }
+        }
+        $signed = MockServerClient::signClientToken('clsk_test_key', ['projectId' => 'site-1', 'author' => ['id' => 'user-1', 'name' => 'Priya', 'email' => 'priya@example.com']], 0);
+        self::assertSame(600_000, $signed['expiresAt']);
+    }
+
+    public function testClientTokenDefaultsMatchTheFixture(): void
+    {
+        $fixture = self::fixtures('client-tokens');
+        self::assertSame(
+            [$fixture['prefix'], $fixture['signingContext'], $fixture['defaultExpiresInSeconds'], $fixture['maxExpiresInSeconds']],
+            [ClientTokens::PREFIX, ClientTokens::SIGNING_CONTEXT, ClientTokens::DEFAULT_EXPIRES_IN, ClientTokens::MAX_EXPIRES_IN],
+        );
     }
 
     // signed-asset-urls.json: cdn.signAssetUrl and cdn.signTransformUrl sign locally, as the CDN verifies them.
@@ -949,95 +1043,6 @@ final class ContractTest extends TestCase
         self::assertSame($entry['expected']['url'], $client->cdn->signTransformUrl($entry['options']));
     }
 
-    // author-tokens.json
-
-    public static function authorTokens(): iterable
-    {
-        foreach (['signing', 'rejections'] as $kind) {
-            foreach (self::fixtures('author-tokens')[$kind] as $entry) {
-                yield "$kind: {$entry['name']}" => [$kind, $entry];
-            }
-        }
-    }
-
-    #[DataProvider('authorTokens')]
-    public function testSharedAuthorTokenContract(string $kind, array $entry): void
-    {
-        $fixture = self::fixtures('author-tokens');
-        if ($kind === 'rejections') {
-            foreach ([fn () => (new ServerClient($entry['apiKey'], $entry['options']['projectId']))->authorTokens->sign(array_diff_key($entry['options'], ['projectId' => true])),
-                fn () => MockServerClient::signAuthorToken($entry['apiKey'], $entry['options'], 1700000000000)] as $sign) {
-                try {
-                    $sign();
-                    self::fail('Expected ' . $entry['error']);
-                } catch (CalmLensException $error) {
-                    self::assertSame($entry['error'], $error->errorCode);
-                }
-            }
-            return;
-        }
-        $expected = $entry['expected'];
-        $signed = MockServerClient::signAuthorToken($entry['apiKey'], $entry['options'], $entry['now']);
-        self::assertSame(['token' => $expected['token'], 'expiresAt' => $expected['expiresAt']], $signed->toArray());
-        [$body, $signature] = explode('.', substr($signed['token'], strlen($fixture['prefix'])), 2);
-        self::assertSame([$expected['body'], $expected['signature']], [$body, $signature]);
-        self::assertSame($expected['bodyJson'], base64_decode(strtr($body, '-_', '+/'), true));
-        self::assertSame($expected['signature'], hash_hmac('sha256', $fixture['signingContext'] . $body, $expected['signingSecret']));
-        // The real client signs the same claims with the real clock.
-        $before = (int) floor(microtime(true) * 1000);
-        $live = (new ServerClient($entry['apiKey'], $entry['options']['projectId']))->authorTokens->sign(array_diff_key($entry['options'], ['projectId' => true]));
-        $after = (int) floor(microtime(true) * 1000);
-        self::assertStringStartsWith($fixture['prefix'], $live['token']);
-        [$liveBody, $liveSignature] = explode('.', substr($live['token'], strlen($fixture['prefix'])), 2);
-        self::assertSame(hash_hmac('sha256', $fixture['signingContext'] . $liveBody, $expected['signingSecret']), $liveSignature);
-        $claims = json_decode(base64_decode(strtr($liveBody, '-_', '+/'), true), true);
-        self::assertSame(array_diff_key($expected['claims'], ['e' => 0]), array_diff_key($claims, ['e' => 0]));
-        $lifetime = $expected['expiresAt'] - $entry['now'];
-        self::assertGreaterThanOrEqual($before + $lifetime, $claims['e']);
-        self::assertLessThanOrEqual($after + $lifetime, $claims['e']);
-        self::assertSame($claims['e'], $live['expiresAt']);
-    }
-
-    public function testAuthorTokenLifetimeOverAnHourIsRefused(): void
-    {
-        $user = ['id' => 'user-1', 'name' => 'Priya'];
-        $signed = MockServerClient::signAuthorToken('clsk_test_key', ['projectId' => 'site-1', 'user' => $user, 'expiresInSeconds' => 3600], 0);
-        self::assertSame(3_600_000, $signed['expiresAt']);
-        foreach ([3601, 7200] as $ttl) {
-            $options = ['projectId' => 'site-1', 'user' => $user, 'expiresInSeconds' => $ttl];
-            foreach ([fn () => (new ServerClient('clsk_test_key', 'project-1'))->authorTokens->sign(array_diff_key($options, ['projectId' => true])),
-                fn () => MockServerClient::signAuthorToken('clsk_test_key', $options, 0)] as $sign) {
-                try {
-                    $sign();
-                    self::fail("Signed a lifetime of $ttl seconds");
-                } catch (CalmLensException $error) {
-                    self::assertSame('sdk/invalid-argument', $error->errorCode);
-                }
-            }
-        }
-    }
-
-    public function testAuthorTokenEmailMustBeAnEmailAddress(): void
-    {
-        foreach (['priya', 'priya@', '@example.com', 'pri ya@example.com', 'a@b@c', str_repeat('a', 310) . '@example.com'] as $email) {
-            try {
-                MockServerClient::signAuthorToken('clsk_test_key', ['projectId' => 'site-1', 'user' => ['id' => 'user-1', 'name' => 'Priya', 'email' => $email]], 0);
-                self::fail("Signed the email $email");
-            } catch (CalmLensException $error) {
-                self::assertSame('sdk/invalid-argument', $error->errorCode, $email);
-            }
-        }
-        $signed = MockServerClient::signAuthorToken('clsk_test_key', ['projectId' => 'site-1', 'user' => ['id' => 'user-1', 'name' => 'Priya', 'email' => 'priya@example.com']], 0);
-        self::assertSame(600_000, $signed['expiresAt']);
-    }
-
-    public function testAuthorTokenDefaultsMatchTheFixture(): void
-    {
-        $fixture = self::fixtures('author-tokens');
-        self::assertSame([$fixture['prefix'], $fixture['signingContext'], $fixture['defaultExpiresInSeconds'], $fixture['maxExpiresInSeconds']],
-            [AuthorTokens::PREFIX, AuthorTokens::SIGNING_CONTEXT, AuthorTokens::DEFAULT_EXPIRES_IN, AuthorTokens::MAX_EXPIRES_IN]);
-    }
-
     // surface.json retryable: whether an error is retryable follows from its code and status alone.
 
     public static function retryable(): iterable
@@ -1086,7 +1091,7 @@ final class ContractTest extends TestCase
             'retryAfterMaxMs' => Session::RETRY_AFTER_MAX_MS,
             'maxResponseBytes' => ServerClient::DEFAULT_MAX_RESPONSE_BYTES,
             'signedUrlExpiresIn' => Cdn::DEFAULT_SIGNED_URL_EXPIRES_IN,
-            'uploadTokenExpiresInSeconds' => UploadTokens::DEFAULT_EXPIRES_IN,
+            'clientTokenExpiresInSeconds' => ClientTokens::DEFAULT_EXPIRES_IN,
             'waitForDecisionTimeoutMs' => Assets::DEFAULT_DECISION_TIMEOUT * 1000,
             'waitForDecisionFirstIntervalMs' => Assets::DECISION_FIRST_INTERVAL * 1000,
             'waitForDecisionIntervalFactor' => Assets::DECISION_INTERVAL_FACTOR,

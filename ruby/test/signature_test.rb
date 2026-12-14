@@ -8,9 +8,9 @@ require 'calmlens/testing'
 # The RBS signatures in sig/ must resolve and cover the public API that the gem defines.
 class SignatureTest < Minitest::Test
   PUBLIC_CLASSES = %w[ServerClient Assets Folders Authors Projects Threads Posts HashLists Policies Lenses
-                      Uploaders ProjectSettings MetadataFields UploadTokens AuthorTokens Text Events CDN Response Error
-                      Model Page LastResponse Event EventPage AssetInfo AssetInfo::Content SignedUploadToken
-                      SignedAuthorToken MockServerClient MockServerClient::Request MockDecision MockModerationInput
+                      Uploaders ProjectSettings MetadataFields ClientTokens Text Events CDN Response Error
+                      Model Page LastResponse Event EventPage AssetInfo AssetInfo::Content SignedClientToken
+                      MockServerClient MockServerClient::Request MockDecision MockModerationInput
                       MockModerationInput::Content Transport::Request Transport::NetHTTP].freeze
   # Modules whose public API is their module functions.
   PUBLIC_MODULES = %w[TestInputs].freeze

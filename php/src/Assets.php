@@ -23,7 +23,7 @@ use Psr\Http\Message\StreamInterface;
 /**
  * @phpstan-type CreateAssetOptions array{
  *     type?: 'bundle', externalUrl?: ?string, name: string, visibility?: 'public'|'private'|null,
- *     metadata?: list<array{id: string, value: MetadataValue}>|null, tags?: list<string>|null,
+ *     metadata?: array<string, MetadataValue>|null, tags?: list<string>|null, altText?: ?string,
  *     externalId?: ?string, overwrite?: bool|string|null, parentId?: ?string, folderId?: ?string, authorId?: ?string,
  *     context?: ?AssetContextParams,
  *     uploaderId?: ?string,
@@ -40,8 +40,8 @@ use Psr\Http\Message\StreamInterface;
  *     content?: UploadContent, part?: UploadPart, url?: string, sizeInBytes?: int, totalSizeInBytes?: int,
  * }
  * @phpstan-type BundleSubAssetOptions array{
- *     name: string, externalUrl?: ?string, metadata?: list<array{id: string, value: MetadataValue}>|null,
- *     tags?: list<string>|null, authorId?: ?string, context?: ?AssetContextParams,
+ *     name: string, externalUrl?: ?string, metadata?: array<string, MetadataValue>|null,
+ *     tags?: list<string>|null, altText?: ?string, authorId?: ?string, context?: ?AssetContextParams,
  *     processingOptions?: array<string, mixed>|null, content?: UploadContent, url?: string,
  * }
  *
@@ -90,8 +90,10 @@ final class Assets extends Resource
     public const BATCH_REMOVE_TAGS = 'remove-tags';
     /** `batch` operation: moves each asset into `folderId` (null for the project's root). */
     public const BATCH_MOVE = 'move';
-    /** `batch` operation: sets each item of `metadata` by `id`; a null value removes the item. */
+    /** `batch` operation: sets each key of `metadata`; a null value removes the key. */
     public const BATCH_UPDATE_METADATA = 'update-metadata';
+    /** `batch` operation: sets each asset's `visibility` (`public` or `private`). */
+    public const BATCH_SET_VISIBILITY = 'set-visibility';
     /**
      * `batch` operation: has each asset not described yet ask for automatic tagging, and tags it
      * once it is decided; child assets and assets already described are left as they are.
@@ -100,7 +102,7 @@ final class Assets extends Resource
     /** The operations `batch` runs. */
     public const BATCH_OPERATIONS = [self::BATCH_DELETE, self::BATCH_DELETE_PERMANENTLY, self::BATCH_RESTORE,
         self::BATCH_REMOVE_CONTENT, self::BATCH_ADD_TAGS, self::BATCH_REMOVE_TAGS, self::BATCH_MOVE,
-        self::BATCH_UPDATE_METADATA, self::BATCH_AUTO_TAG];
+        self::BATCH_UPDATE_METADATA, self::BATCH_SET_VISIBILITY, self::BATCH_AUTO_TAG];
     /** The most assets one `batch` request takes. */
     public const MAX_BATCH_ASSETS = 500;
     /** The largest image the API takes in parts, in bytes. */
@@ -114,11 +116,13 @@ final class Assets extends Resource
     /**
      * At most `pageSize` matches (1 to 20, 10 by default) for a keyword or natural-language `query`.
      * A hybrid search lists exact ID, external ID or name matches first, then keyword and semantic
-     * matches in turn, since their scores are on different scales. Search has no cursor: refine the
-     * query, or list with a filter, for more. `uploaderId` keeps matches from that uploader.
+     * matches in turn, since their scores are on different scales. Pass `nextCursor` as `cursor`
+     * for the next page when `hasMore` is true. `uploaderId` keeps matches from that uploader,
+     * `folderId` from that folder, and `accept` matches MIME types.
      *
      * @param array{
      *     query: string, pageSize?: int, mode?: 'keyword'|'semantic'|'hybrid', uploaderId?: string,
+     *     folderId?: string, accept?: string, cursor?: string,
      * } $params
      * @param RequestOptions $requestOptions
      * @return AssetSearchResults
@@ -138,8 +142,8 @@ final class Assets extends Resource
      * `uploaderId` keeps the assets uploaded through that uploader.
      *
      * @param array{
-     *     cursor?: string, pageSize?: int, sort?: string, filter?: ?string, trashed?: bool,
-     *     uploaderId?: string,
+     *     cursor?: string, pageSize?: int, sort?: string, filter?: ?string, folderId?: ?string,
+     *     accept?: string, trashed?: bool, uploaderId?: string,
      * } $params
      * @param RequestOptions $requestOptions
      * @return Collection<Asset>
@@ -209,15 +213,15 @@ final class Assets extends Resource
     public function listTimeline(array $params, array $requestOptions = []): Collection
     {
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
-        $path = $this->session->project(ltrim($this->path($api, 'assets', 'assetId'), '/'));
+        $path = $this->path($api, 'assets', 'assetId');
         return $this->collection(Collection::class, TimelineSegment::class, $this->session->request('GET', $path . '/timeline', query: $api, options: $request), fn (array $next) => $this->listTimeline($next, $requestOptions), $params);
     }
 
     /** Yields every asset `list` would, fetching pages as needed. */
     /**
      * @param array{
-     *     cursor?: string, pageSize?: int, sort?: string, filter?: ?string, trashed?: bool,
-     *     uploaderId?: string,
+     *     cursor?: string, pageSize?: int, sort?: string, filter?: ?string, folderId?: ?string,
+     *     accept?: string, trashed?: bool, uploaderId?: string,
      * } $params
      * @param RequestOptions $requestOptions
      * @return \Generator<int, Asset>
@@ -303,7 +307,7 @@ final class Assets extends Resource
     /**
      * @param array{
      *     assetId: string, name?: string, externalId?: ?string, externalUrl?: ?string,
-     *     metadata?: list<array{id: string, value: MetadataValue}>|null, tags?: list<string>|null,
+     *     metadata?: array<string, MetadataValue>|null, tags?: list<string>|null,
      *     autoTags?: list<string>|null, altText?: ?string, visibility?: 'public'|'private'|null,
      * } $params
      * @param RequestOptions $requestOptions
@@ -313,7 +317,7 @@ final class Assets extends Resource
     {
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
         $path = $this->path($api, 'assets', 'assetId');
-        return $this->model(Asset::class, $this->session->request('PATCH', $path, body: (object) $api, options: $request));
+        return $this->model(Asset::class, $this->session->request('PATCH', $path, body: (object) self::withMetadataObject($api), options: $request));
     }
 
     /**
@@ -461,10 +465,12 @@ final class Assets extends Resource
      * Runs one operation on up to 500 assets: `delete` (into the trash, or for good when the
      * project keeps no trash), `delete-permanently` (for good at once), `restore`,
      * `remove-content`, `add-tags` or `remove-tags` (with `tags`), `move` (with `folderId`),
-     * `update-metadata` (with `metadata`) or `auto-tag` (ask for automatic tagging). Every asset
+     * `update-metadata` (with `metadata`), `set-visibility` (with `visibility`) or `auto-tag` (ask
+     * for automatic tagging). Every asset
      * must exist in the project, and only `restore` and `delete-permanently` find assets in the
-     * trash; the key needs `assets:delete` (or `assets:update` to tag, move, edit metadata or
-     * auto-tag) for its folder, plus `assets:trash` for `restore` and `delete-permanently`; and
+     * trash; the key needs `assets:delete` (or `assets:update` to tag, move, edit metadata, set
+     * visibility or auto-tag) for its folder, plus `assets:trash` for `restore` and
+     * `delete-permanently`; and
      * `delete`, `delete-permanently` and `restore` can't name an asset extracted from another
      * (`asset/child-not-deletable`), or nothing is queued. Returns
      * `['batchId' => ..., 'status' => 'queued', 'assetCount' => ...]` once queued; the work runs in
@@ -475,8 +481,9 @@ final class Assets extends Resource
      *
      * @param array{
      *     assetIds: list<string>,
-     *     operation: 'delete'|'delete-permanently'|'restore'|'remove-content'|'add-tags'|'remove-tags'|'move'|'update-metadata'|'auto-tag',
-     *     tags?: list<string>, folderId?: ?string, metadata?: list<array{id: string, value: MetadataValue}>,
+     *     operation: 'delete'|'delete-permanently'|'restore'|'remove-content'|'add-tags'|'remove-tags'|'move'|'update-metadata'|'set-visibility'|'auto-tag',
+     *     tags?: list<string>, folderId?: ?string, visibility?: 'public'|'private',
+     *     metadata?: array<string, MetadataValue>,
      * } $params
      * @param RequestOptions $requestOptions
      * @return AssetBatch
@@ -487,12 +494,12 @@ final class Assets extends Resource
         self::validateBatch($api);
         $body = ['assetIds' => $api['assetIds'], 'operation' => $api['operation']];
         // Each operation's own argument; `folderId` keeps a null, which moves to the root.
-        foreach (['tags', 'folderId', 'metadata'] as $key) {
+        foreach (['tags', 'folderId', 'visibility', 'metadata'] as $key) {
             if (array_key_exists($key, $api)) {
                 $body[$key] = $api[$key];
             }
         }
-        return $this->model(AssetBatch::class, $this->session->request('POST', $this->session->project('assets/batch'), body: $body, options: $request));
+        return $this->model(AssetBatch::class, $this->session->request('POST', $this->session->project('assets/batch'), body: self::withMetadataObject($body), options: $request));
     }
 
     /**
@@ -558,7 +565,7 @@ final class Assets extends Resource
      *
      * @param array{
      *     name: string, visibility?: 'public'|'private'|null,
-     *     metadata?: list<array{id: string, value: MetadataValue}>|null, tags?: list<string>|null,
+     *     metadata?: array<string, MetadataValue>|null, tags?: list<string>|null, altText?: ?string,
      *     externalId?: ?string, externalUrl?: ?string, folderId?: ?string, authorId?: ?string,
      *     context?: ?AssetContextParams, uploaderId?: ?string,
      *     processingOptions?: array<string, mixed>|null, subAssets: list<BundleSubAssetOptions>,
@@ -651,14 +658,14 @@ final class Assets extends Resource
             if (array_intersect(['content', 'part', 'url', 'isFinal', 'sizeInBytes', 'totalSizeInBytes'], array_keys($api)) !== []) {
                 Values::invalid('A bundle has no content: upload its sub-assets with its ID as their parentId', ErrorCodes::UPLOAD_PAYLOAD_INVALID);
             }
-            return self::asset($this->session->request('POST', $this->session->project('assets'), query: ['wait' => $wait], body: $api, idempotent: true, options: $request));
+            return self::asset($this->session->request('POST', $this->session->project('assets'), query: ['wait' => $wait], body: self::withMetadataObject($api), idempotent: true, options: $request));
         }
         // isFinal belongs in a part: the request has nowhere to carry it otherwise.
         if (count(array_intersect(['content', 'part', 'url'], array_keys($api))) !== 1 || array_key_exists('isFinal', $api)) {
             Values::invalid('Supply exactly one of content, part or url', ErrorCodes::UPLOAD_PAYLOAD_INVALID);
         }
         if (array_key_exists('url', $api)) {
-            return self::asset($this->session->request('POST', $this->session->project('assets'), query: ['wait' => $wait], body: $api, idempotent: true, options: $request));
+            return self::asset($this->session->request('POST', $this->session->project('assets'), query: ['wait' => $wait], body: self::withMetadataObject($api), idempotent: true, options: $request));
         }
         $multipart = array_key_exists('part', $api);
         $content = $api[$multipart ? 'part' : 'content'];
@@ -689,7 +696,7 @@ final class Assets extends Resource
             Values::invalid('idempotencyKey can be at most ' . self::MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH . ' characters for an upload sent in parts');
         }
         // The asset's fields travel in the body, never the URL, which proxies and servers log.
-        $fields = array_filter(array_intersect_key($api, array_flip(UploadForm::FIELDS)), fn ($value) => $value !== null);
+        $fields = self::withMetadataObject(array_filter(array_intersect_key($api, array_flip(UploadForm::FIELDS)), fn ($value) => $value !== null));
         $total = $multipart ? ($api['totalSizeInBytes'] ?? null) : null;
         if ($total !== null && !is_int($total)) {
             Values::invalid('totalSizeInBytes must be an integer', ErrorCodes::UPLOAD_PAYLOAD_INVALID);
@@ -942,5 +949,20 @@ final class Assets extends Resource
             throw CalmLensException::create('sdk/invalid-response', 'Expected an asset response', 200);
         }
         return $data;
+    }
+
+    /**
+     * Empty PHP `[]` encodes as a JSON array; convert an empty metadata map to `{}` while keeping
+     * non-empty lists (such as `['source']`) as arrays for server validation.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private static function withMetadataObject(array $payload): array
+    {
+        if (array_key_exists('metadata', $payload) && $payload['metadata'] === []) {
+            $payload['metadata'] = new \stdClass();
+        }
+        return $payload;
     }
 }

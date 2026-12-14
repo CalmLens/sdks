@@ -102,10 +102,11 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly CUSTOM_DOMAIN_LIMIT_REACHED: RequestErrorCode;
   readonly CUSTOM_DOMAIN_UNAVAILABLE: RequestErrorCode;
   readonly PROJECT_ORIGIN_NOT_ALLOWED: RequestErrorCode;
-  readonly PICKER_TOKEN_REQUIRED: RequestErrorCode;
-  readonly PICKER_TOKEN_INVALID: RequestErrorCode;
-  readonly PICKER_TOKEN_EXPIRED: RequestErrorCode;
-  readonly PICKER_RATE_LIMITED: RequestErrorCode;
+  readonly CLIENT_TOKEN_REQUIRED: RequestErrorCode;
+  readonly CLIENT_TOKEN_INVALID: RequestErrorCode;
+  readonly CLIENT_TOKEN_EXPIRED: RequestErrorCode;
+  readonly CLIENT_TOKEN_USED: RequestErrorCode;
+  readonly CLIENT_TOKEN_RATE_LIMITED: RequestErrorCode;
   readonly DISCUSSIONS_DISABLED: RequestErrorCode;
   readonly THREAD_NOT_FOUND: RequestErrorCode;
   readonly THREAD_CLOSED: RequestErrorCode;
@@ -114,11 +115,10 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly POST_PARENT_NOT_FOUND: RequestErrorCode;
   readonly POST_EDIT_REFUSED: RequestErrorCode;
   readonly POST_REMOVED_BY_MODERATION: RequestErrorCode;
+  readonly POST_NOT_VISIBLE: RequestErrorCode;
   readonly POST_RATE_LIMITED: RequestErrorCode;
   readonly AUTHOR_SESSION_REQUIRED: RequestErrorCode;
   readonly AUTHOR_SESSION_INVALID: RequestErrorCode;
-  readonly AUTHOR_TOKEN_INVALID: RequestErrorCode;
-  readonly AUTHOR_TOKEN_EXPIRED: RequestErrorCode;
   readonly AUTHOR_ERASED: RequestErrorCode;
   readonly AUTHOR_SIGN_IN_DISABLED: RequestErrorCode;
   readonly AUTHOR_EMAIL_CODE_INVALID: RequestErrorCode;
@@ -145,7 +145,6 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly POLICY_AUTOMATIC_UPDATES_UNAVAILABLE: RequestErrorCode;
   readonly UPLOADER_NOT_FOUND: RequestErrorCode;
   readonly UPLOADER_DISABLED: RequestErrorCode;
-  readonly UPLOADER_TOKEN_REQUIRED: RequestErrorCode;
   readonly REMOTE_URL_NOT_ALLOWED: RequestErrorCode;
   readonly UPLOAD_RATE_LIMIT_REACHED: RequestErrorCode;
   readonly UPLOADER_DAILY_LIMIT_REACHED: RequestErrorCode;
@@ -159,9 +158,7 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly PROJECT_SETTINGS_REVISION_CONFLICT: RequestErrorCode;
   readonly SEARCH_ESTIMATE_CHANGED: RequestErrorCode;
   readonly METADATA_FIELD_NOT_FOUND: RequestErrorCode;
-  readonly UPLOAD_TOKEN_INVALID: RequestErrorCode;
-  readonly UPLOAD_TOKEN_EXPIRED: RequestErrorCode;
-  readonly UPLOAD_TOKEN_USED: RequestErrorCode;
+  readonly METADATA_FIELD_ALREADY_EXISTS: RequestErrorCode;
   readonly REMOTE_URL_INVALID: RequestErrorCode;
   readonly REMOTE_URL_UNAVAILABLE: RequestErrorCode;
   readonly APPEAL_NOT_FOUND: RequestErrorCode;

@@ -12,8 +12,8 @@ public final class MetadataFieldParams extends ApiParams {
   @Required private final @Nullable String title;
   private final @Nullable String description;
   @Required private final @Nullable MetadataFieldType type;
-  @Required private final @Nullable MetadataFieldIcon icon;
-  @Required private final @Nullable String color;
+  private final @Nullable MetadataFieldIcon icon;
+  private final @Nullable String color;
 
   private MetadataFieldParams(Builder builder) {
     super(builder);
@@ -40,10 +40,10 @@ public final class MetadataFieldParams extends ApiParams {
   /** @return the value type; empty when unset */
   public java.util.Optional<MetadataFieldType> getType() { return java.util.Optional.ofNullable(type); }
 
-  /** @return the icon; empty when unset */
+  /** @return the icon (defaults to {@code tag}); empty when unset */
   public java.util.Optional<MetadataFieldIcon> getIcon() { return java.util.Optional.ofNullable(icon); }
 
-  /** @return the colour, such as {@code #1d4ed8}; empty when unset */
+  /** @return the colour, such as {@code #1d4ed8} (defaults to {@code #64748b}); empty when unset */
   public java.util.Optional<String> getColor() { return java.util.Optional.ofNullable(color); }
 
   /** Builds {@link MetadataFieldParams}. */
@@ -82,13 +82,13 @@ public final class MetadataFieldParams extends ApiParams {
     public Builder setType(@Nullable MetadataFieldType value) { this.type = value; return this; }
 
     /**
-     * @param value the icon
+     * @param value the icon (defaults to {@code tag}); null unsets it
      * @return this builder
      */
     public Builder setIcon(@Nullable MetadataFieldIcon value) { this.icon = value; return this; }
 
     /**
-     * @param value the colour, such as {@code #1d4ed8}
+     * @param value the colour, such as {@code #1d4ed8} (defaults to {@code #64748b}); null unsets it
      * @return this builder
      */
     public Builder setColor(@Nullable String value) { this.color = value; return this; }

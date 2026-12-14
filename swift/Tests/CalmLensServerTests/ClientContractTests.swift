@@ -394,7 +394,7 @@ import Testing
       "retryBaseDelayMs": .number(core.retryBaseDelay * 1000), "retryMaxDelayMs": .number(core.maxRetryDelay * 1000),
       "retryAfterMaxMs": .number(CalmLensServerClient.retryAfterMax * 1000), "maxResponseBytes": .number(Double(core.maxResponseBytes)),
       "signedUrlExpiresIn": .number(Double(CalmLensServerClient.Cdn.defaultSignedUrlExpiresIn)),
-      "uploadTokenExpiresInSeconds": .number(Double(CalmLensServerClient.UploadTokens.defaultTtlSeconds)),
+      "clientTokenExpiresInSeconds": .number(Double(CalmLensServerClient.ClientTokens.defaultTtlSeconds)),
       "waitForDecisionTimeoutMs": .number(CalmLensServerClient.Assets.defaultDecisionTimeout * 1000),
       "waitForDecisionFirstIntervalMs": .number(CalmLensServerClient.Assets.pollFirstDelay * 1000),
       "waitForDecisionIntervalFactor": .number(CalmLensServerClient.Assets.pollFactor),

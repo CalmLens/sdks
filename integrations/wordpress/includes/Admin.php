@@ -189,15 +189,16 @@ final class Admin
 
     /**
      * Checks the project connection and verifies the WordPress site's origin is allowed by the
-     * project's platform settings so comments and uploads work.
+     * project's settings so comments and uploads work.
      *
      * @return array{ok: true, name: string}|array{ok: false, code: string, message: string}
      */
     public static function checkConnection(Api $api, string $projectId, string $homeUrl): array
     {
-        $settings = $api->getPlatformSettings($projectId);
-        $name = (string) ($settings['projectId'] ?? $projectId);
+        $resource = $api->getProjectSettings($projectId);
+        $name = (string) ($resource['projectId'] ?? $projectId);
         $origin = self::siteOrigin($homeUrl);
+        $settings = is_array($resource['settings'] ?? null) ? $resource['settings'] : [];
         $origins = is_array($settings['origins'] ?? null) ? array_values($settings['origins']) : [];
         if ($origin !== null && !self::originAllowed($origins, $origin)) {
             return [

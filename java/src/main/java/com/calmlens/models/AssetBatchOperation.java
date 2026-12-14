@@ -22,6 +22,7 @@ public enum AssetBatchOperation implements ApiEnum {
   MOVE("move"),
   UPDATE_METADATA("update-metadata"),
   AUTO_TAG("auto-tag"),
+  SET_VISIBILITY("set-visibility"),
   /** A value this SDK version doesn't know. It can't be sent. */
   UNKNOWN(null);
 

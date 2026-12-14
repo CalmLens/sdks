@@ -67,7 +67,7 @@ describe("React Native", () => {
     const { fetchImpl, requests } = recordingFetch();
     const client = new CalmLensAppClient({
       uploaderId: PRESET_ID,
-      token: async () => "clut_token",
+      token: async () => "clct_token",
       fetch: fetchImpl,
     });
     const bytes = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
@@ -92,7 +92,7 @@ describe("React Native", () => {
       { type: "image/png", bytes },
       { type: "image/png", bytes: new Uint8Array([1, 2, 3]) },
     ]);
-    expect(requests[2]!.request.headers.get("authorization")).toBe("Bearer clut_token");
+    expect(requests[2]!.request.headers.get("authorization")).toBe("Bearer clct_token");
     const keys = requests.slice(0, 2).map(({ request }) => request.headers.get("idempotency-key"));
     expect(keys[0]).toMatch(UUID_V4);
     expect(keys[1]).toMatch(UUID_V4);

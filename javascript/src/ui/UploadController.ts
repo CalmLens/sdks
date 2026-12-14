@@ -5,6 +5,7 @@ import type {
   CalmLensAppClientOptions,
   UploadedAsset,
 } from "../client/CalmLensTypes";
+import { decodeClientToken } from "../contract/ClientToken.js";
 import type { CalmLensMessages } from "./Messages";
 import { createProgressFetch } from "./ProgressFetch";
 import { isSafePreviewUri } from "./SafeUrl";
@@ -91,11 +92,12 @@ export interface UploadClient {
   passHumanCheck?: CalmLensAppClient["passHumanCheck"];
 }
 
-/** An uploader's site theme, with its font, as `loadTheme` reads it. */
-export type UploaderTheme = Awaited<ReturnType<CalmLensAppClient["getTheme"]>>;
+/** A project's site theme, with its font and human-check mode, as `loadTheme` reads it. */
+export type ProjectTheme = Awaited<ReturnType<CalmLensAppClient["getTheme"]>>;
+export type UploaderTheme = ProjectTheme;
 
-/** Theme requests of the default client, by API and uploader, shared by every component. */
-const themeRequests = new Map<string, Promise<UploaderTheme>>();
+/** Theme requests of the default client, by API and project, shared by every component. */
+const themeRequests = new Map<string, Promise<ProjectTheme>>();
 
 /** What a custom `upload` function returns for each file. */
 export interface CustomUploadResult {
@@ -112,6 +114,8 @@ export interface CustomUploadContext {
 }
 
 export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
+  /** The project's ID, `proj_…`. Used to load theme and human-check settings. */
+  project?: string;
   /** The uploader the files upload through. Not needed with `upload`. */
   uploaderId?: string;
   /**
@@ -129,10 +133,12 @@ export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
     context: { signal: AbortSignal },
   ) => Promise<AssetModerationStatus | undefined>;
   /**
-   * The upload token, or a function that returns a fresh one for each file. Leave it out for
+   * The client token, or a function that returns a fresh one for each file. Leave it out for
    * uploaders that anyone can upload to.
    */
   token?: string | ((file: F) => string | Promise<string>);
+  /** Returns a fresh client token for each file. Takes precedence over a token endpoint. */
+  getToken?: (file: F) => string | Promise<string>;
   /**
    * An endpoint on your server that returns `{ token }` for each file. It receives a `POST` with
    * the file's `{ name, type, size }` as JSON, with the page's cookies, and with the page's CSRF
@@ -349,7 +355,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
    * The uploader's site theme, read once per uploader for every component on the page, or
    * `undefined` with a custom `upload`, without an `uploaderId` or with a client that can't read it.
    */
-  async loadTheme(): Promise<UploaderTheme | undefined> {
+  async loadTheme(): Promise<ProjectTheme | undefined> {
     this.#siteHumanCheck = undefined;
     const theme = await this.#readTheme();
     // Files picked from now on start the site's human check at once (see `addFiles`).
@@ -357,17 +363,29 @@ export class UploadController<F extends UploadFile = UploadFile> {
     return theme;
   }
 
-  async #readTheme(): Promise<UploaderTheme | undefined> {
+  #resolvedProjectId(): string | undefined {
+    const { project, token } = this.#options;
+    if (project) return project;
+    return typeof token === "string" ? decodeClientToken(token)?.claims.p : undefined;
+  }
+
+  async #readTheme(): Promise<ProjectTheme | undefined> {
     const { upload, uploaderId, createClient, baseUrl } = this.#options;
-    if (upload || !uploaderId) return undefined;
-    if (createClient) return createClient({ uploaderId, baseUrl }).getTheme?.();
-    const key = `${baseUrl ?? ""} ${uploaderId}`;
+    const projectId = this.#resolvedProjectId();
+    if (upload || !projectId) return undefined;
+    if (createClient)
+      return createClient({ uploaderId: uploaderId ?? "", projectId, baseUrl }).getTheme?.();
+    const key = `${baseUrl ?? ""} ${projectId}`;
     let request = themeRequests.get(key);
     if (!request) {
-      const pending = new CalmLensAppClient({ uploaderId, baseUrl }).getTheme();
+      const pending = new CalmLensAppClient({
+        uploaderId: uploaderId ?? "",
+        projectId,
+        baseUrl,
+      }).getTheme();
       themeRequests.set(key, pending);
       // Share only an in-flight request across components; a settled one is forgotten so
-      // remounting reads the uploader's current theme and humanCheck mode.
+      // remounting reads the project's current theme and humanCheck mode.
       const forget = () => {
         if (themeRequests.get(key) === pending) themeRequests.delete(key);
       };
@@ -460,12 +478,13 @@ export class UploadController<F extends UploadFile = UploadFile> {
   #prepareHumanCheck() {
     const mode = this.#siteHumanCheck;
     const { upload, uploaderId, createClient, baseUrl } = this.#options;
+    const projectId = this.#resolvedProjectId();
     if (this.#humanCheckRun || !mode || mode === "off" || upload || !uploaderId) return;
     const abort = new AbortController();
     const humanCheck = this.#humanCheckRunner(abort.signal);
     if (!humanCheck) return;
     this.#humanCheckAbort = abort;
-    const options = { uploaderId, baseUrl, humanCheck };
+    const options = { uploaderId, projectId, baseUrl, humanCheck };
     const client = createClient ? createClient(options) : new CalmLensAppClient(options);
     const run = Promise.resolve(
       client.passHumanCheck?.({ mode, action: "upload" }, { signal: abort.signal }),
@@ -745,6 +764,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
     }
     const clientOptions: CalmLensAppClientOptions = {
       uploaderId,
+      projectId: this.#options.project,
       token: await this.#tokenFor(file, signal),
       baseUrl,
       humanCheck: this.#humanCheckRunner(signal),
@@ -774,7 +794,8 @@ export class UploadController<F extends UploadFile = UploadFile> {
   }
 
   async #tokenFor(file: F, signal: AbortSignal): Promise<string | undefined> {
-    const { token, tokenUrl } = this.#options;
+    const { getToken, token, tokenUrl } = this.#options;
+    if (getToken) return await getToken(file);
     if (typeof token === "function") return await token(file);
     if (token !== undefined) return token;
     if (!tokenUrl) return undefined;
@@ -787,7 +808,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
     });
     const body = (await response.json().catch(() => ({}))) as { token?: unknown; code?: unknown };
     if (!response.ok || typeof body.token !== "string") {
-      throw new CalmLensError(typeof body.code === "string" ? body.code : "upload-token/refused", {
+      throw new CalmLensError(typeof body.code === "string" ? body.code : "client-token/refused", {
         message: `Your token endpoint answered ${response.status} without a token`,
       });
     }
@@ -806,8 +827,10 @@ export const createUploadController = <F extends UploadFile = UploadFile>(
  */
 export type CalmLensProvidedOptions<F extends UploadFile = UploadFile> = Pick<
   UploadControllerOptions<F>,
+  | "project"
   | "uploaderId"
   | "token"
+  | "getToken"
   | "tokenUrl"
   | "baseUrl"
   | "cdnBaseUrl"

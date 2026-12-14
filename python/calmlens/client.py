@@ -46,18 +46,20 @@ from ._object import CalmLensObject, CalmLensResponse, ListObject
 from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, BundleSubAssetParams, DeleteAssetResult, AssetPage, AssetReviewRequest, AssetTimelinePage,
                     AssetSearchResponse, AssetInfo, CdnResource, CdnTransform, Content, Event, EventType, WebhookEventPayload,
                     EventsPage, Folder, FolderPage, Lens, ImageTransformOptions, LensDefinition, LensType,
-                    BatchAssetsResponse, KnownEventType, KnownPolicyPresetId, MetadataItem, ModerationContext,
-                    PartContent, DetectionFeaturesParams, ProcessingOptions, SearchMode, ServeInit, SignedAssetUrl, SignedUploadToken,
+                    BatchAssetsResponse, KnownEventType, KnownPolicyPresetId, ModerationContext,
+                    PartContent, DetectionFeaturesParams, ProcessingOptions, SearchMode, ServeInit, SignedAssetUrl, SignedClientToken,
                     HashList, HashListAction, HashListEntry, HashListEntryPage, HashListPage, Policy, PolicyPage,
                     Author, AuthorExport, AuthorPage, AuthorSignalList, AuthorStatus, HumanCheckMode,
-                    DiscussionPost, AuthorTokenUser, DiscussionImportLineParams,
+                    DiscussionPost, SignClientTokenAuthorOptions, SignClientTokenReadOptions, SignClientTokenUploadOptions,
+                    DiscussionImportLineParams,
                     DiscussionImportResult, DiscussionPostPage, DiscussionPremoderation, DiscussionSettingsParams, DiscussionPostStatus, SiteThemeParams,
-                    DiscussionThread, DiscussionThreadPage, DiscussionThreadStatus, SignedAuthorToken, ProjectPlatformSettings,
-                    CustomDomain, CustomDomainPage, PickerToken,
+                    DiscussionThread, DiscussionThreadPage, DiscussionThreadStatus,
+                    CustomDomain, CustomDomainPage,
                     PolicySettings, LensPage, AssetTimelineSegment, EnsureUploadersResponse,
-                    MetadataFieldDefinition, MetadataFieldsResource, ProjectSettingsResource,
-                    PublicProjectSettingsInput, Uploader, UploaderDefinition, UploaderPage,
-                    ViewerClaims, Visibility, MetadataItemParams, ModerationContextParams, PolicySettingsParams, PolicySettingsPatch,
+                    MetadataField, MetadataFieldDefinition, MetadataFieldIcon, MetadataFieldsResource, MetadataFieldType,
+                    ProjectSettingsResource,
+                    PublicProjectSettingsInput, Uploader, UploaderAccess, UploaderDefinition, UploaderPage,
+                    ViewerClaims, Visibility, ModerationContextParams, PolicySettingsParams, PolicySettingsPatch,
                     PublicProjectSettingsPatch, ClassificationCategory, ModerationCategory,
                     ProcessingParams, SimilarAssets, SimilarAssetsMode)
 from .webhooks import parse_webhook_event, verify_webhook_signature
@@ -1289,8 +1291,13 @@ def _convert(value: Any) -> Any:
         return value.to_dict()
     if isinstance(value, Mapping):
         # Metadata values are user data and transform options are CDN names: their keys are never renamed.
-        return {_camel(k) if isinstance(k, str) else k: item if k in ("metadata", "transform") else _convert(item)
-                for k, item in value.items()}
+        return {
+            _camel(k) if isinstance(k, str) else k:
+                dict(item) if k == "metadata" and isinstance(item, Mapping)
+                else item if k in ("metadata", "transform")
+                else _convert(item)
+            for k, item in value.items()
+        }
     if isinstance(value, list):
         return [_convert(item) for item in value]
     return value
@@ -1539,8 +1546,8 @@ class CalmLensServerClient:
 
     def _bind(self) -> None:
         self.assets, self.folders, self.hash_lists = Assets(self), Folders(self), HashLists(self)
-        self.upload_tokens, self.authors = UploadTokens(self), Authors(self)
-        self.author_tokens, self.projects = AuthorTokens(self), Projects(self)
+        self.client_tokens, self.authors = ClientTokens(self), Authors(self)
+        self.projects = Projects(self)
         self.domains = Domains(self)
         self.threads, self.posts = Threads(self), Posts(self)
         self.policies, self.lenses = Policies(self), Lenses(self)
@@ -1853,37 +1860,33 @@ class CalmLensServerClient:
 #: The most lens definitions :meth:`CalmLensServerClient.ensure_lenses` sends in one request.
 ENSURE_LENSES_MAX_PER_REQUEST = 100
 
-_UPLOAD_TOKEN_CONTEXT = "calmlens-upload-token:v1:"
-#: ``upload_tokens.sign``'s lifetime in seconds when ``expires_in`` is omitted: 10 minutes.
-DEFAULT_UPLOAD_TOKEN_EXPIRES_IN = 600
+_CLIENT_TOKEN_PREFIX = "clct_"
+_CLIENT_TOKEN_CONTEXT = "calmlens-client-token:v1:"
+#: ``client_tokens.sign``'s lifetime in seconds when ``expires_in`` is omitted: 10 minutes.
+DEFAULT_CLIENT_TOKEN_EXPIRES_IN = 600
+#: The longest a client token may last: 1 hour.
+MAX_CLIENT_TOKEN_EXPIRES_IN = 3600
+_CLIENT_TOKEN_ACCEPT_MAX_LENGTH = 500
+_CLIENT_TOKEN_ACCEPT_MAX_TYPES = 20
+_CLIENT_TOKEN_MAX_AUTHOR_ID_LENGTH = 256
+_CLIENT_TOKEN_MAX_EMAIL_LENGTH = 320
+_CLIENT_TOKEN_MIME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9!#$&^_.+-]*/(\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$")
 
 
-def _sign_upload_token(api_key: str, options: Mapping[str, Any], now: int, nonce: str) -> SignedUploadToken:
-    """Sign an upload token at ``now`` (milliseconds since the epoch) with ``nonce``."""
-    uploader_id = options.get("uploaderId")
-    _id(uploader_id, "Uploader ID")
-    ttl = options.get("expiresIn", DEFAULT_UPLOAD_TOKEN_EXPIRES_IN)
-    if isinstance(ttl, bool) or not isinstance(ttl, int) or ttl < 1:
-        raise _invalid("expires_in must be a whole number of seconds, 1 or more")
-    external = options.get("externalId")
-    if "externalId" in options and (not isinstance(external, str) or not external):
-        raise _invalid("externalId must be a non-empty string")
-    author = options.get("authorId")
-    if "authorId" in options and (not isinstance(author, str) or not author):
-        raise _invalid("authorId must be a non-empty string")
-    parent = options.get("parentId")
-    if "parentId" in options and (not isinstance(parent, str) or not parent):
-        raise _invalid("parentId must be a non-empty string")
-    expires_at = now + ttl * 1000
-    claims: dict[str, Any] = {"v": 1, "u": uploader_id, "k": _key_prefix(api_key), "e": expires_at, "n": nonce}
-    if external is not None:
-        claims["x"] = external
-    if author is not None:
-        claims["a"] = author
-    if parent is not None:
-        claims["p"] = parent
-    return SignedUploadToken({"token": _signed_claims("clut_", _UPLOAD_TOKEN_CONTEXT, api_key, claims),
-                              "expiresAt": expires_at})
+def _parse_client_token_accept(accept: str) -> list[str] | None:
+    """The MIME patterns of a ``read.accept`` list, lower-cased, or ``None`` when invalid."""
+    if len(accept.encode("utf-16-le", "surrogatepass")) // 2 > _CLIENT_TOKEN_ACCEPT_MAX_LENGTH:
+        return None
+    types = list(dict.fromkeys(part.strip().lower() for part in accept.split(",") if part.strip()))
+    if not types or len(types) > _CLIENT_TOKEN_ACCEPT_MAX_TYPES:
+        return None
+    return types if all(_CLIENT_TOKEN_MIME_PATTERN.fullmatch(item) for item in types) else None
+
+
+def _client_token_accepts_type(patterns: list[str], mime_type: str) -> bool:
+    """Whether ``mime_type`` matches one of ``patterns``."""
+    lowered = mime_type.lower()
+    return any(lowered.startswith(p[:-1]) if p.endswith("/*") else lowered == p for p in patterns)
 
 
 def _key_prefix(api_key: str) -> str:
@@ -1901,48 +1904,11 @@ def _signed_claims(prefix: str, context: str, api_key: str, claims: Mapping[str,
     return f"{prefix}{body}.{signature}"
 
 
-@_resource("uploadTokens")
-class UploadTokens:
-    """``client.upload_tokens``: sign single-use tokens that let a browser upload through an uploader."""
-
-    def __init__(self, client: CalmLensServerClient):
-        self._c = client
-
-    def sign(self, *, uploader_id: str = _UNSET, external_id: str = _UNSET,
-             author_id: str = _UNSET, parent_id: str = _UNSET, expires_in: int = _UNSET,
-             options: RequestOptions | None = None) -> SignedUploadToken:
-        """Sign an upload token with the client's API key. Makes no request.
-
-        The token lets one browser upload through ``uploader_id`` until it expires
-        (``expires_in`` seconds, 1 to 3600, default 600). ``external_id`` becomes the external
-        ID of the uploaded asset. ``author_id``, your ID for the person uploading, becomes its
-        ``author_id``, so moderation counts it towards their strikes; the browser can't name another
-        author. ``parent_id`` is an open bundle the upload joins as one of its sub-assets: create the
-        bundle with ``assets.create(type="bundle", ...)``, sign a token for each sub-asset and complete
-        the bundle with ``assets.complete_bundle`` once the browser has uploaded them. Returns
-        ``{"token": ..., "expiresAt": <ms since epoch>}``.
-        """
-        merged = _merge("uploadTokens.sign", uploader_id=uploader_id, external_id=external_id,
-                        author_id=author_id, parent_id=parent_id, expires_in=expires_in)
-        return _sign_upload_token(self._c.api_key, merged, int(time.time() * 1000), str(uuid.uuid4()))
-
-
-_AUTHOR_TOKEN_CONTEXT = "calmlens-author-token:v1:"
-#: ``author_tokens.sign``'s lifetime in seconds when ``expires_in_seconds`` is omitted: 10 minutes.
-DEFAULT_AUTHOR_TOKEN_EXPIRES_IN = 600
-#: The longest an author token signs in for: a longer lifetime is refused, as CalmLens refuses it.
-MAX_AUTHOR_TOKEN_EXPIRES_IN = 3600
-#: The longest user ID an author token takes.
-_AUTHOR_TOKEN_MAX_USER_ID_LENGTH = 256
-#: The longest email address an author token takes.
-_AUTHOR_TOKEN_MAX_EMAIL_LENGTH = 320
-
-
 def _is_email_address(text: str) -> bool:
     """One ``@`` with text either side, no whitespace, at most 320 characters."""
     local, at, domain = text.partition("@")
     return (bool(at) and bool(local) and bool(domain) and "@" not in domain
-            and len(text) <= _AUTHOR_TOKEN_MAX_EMAIL_LENGTH and not any(c.isspace() for c in text))
+            and len(text) <= _CLIENT_TOKEN_MAX_EMAIL_LENGTH and not any(c.isspace() for c in text))
 
 
 def _optional_text(value: object, name: str) -> str | None:
@@ -1954,58 +1920,120 @@ def _optional_text(value: object, name: str) -> str | None:
     return value
 
 
-def _sign_author_token(api_key: str, options: Mapping[str, Any], now: int) -> SignedAuthorToken:
-    """Sign an author token at ``now`` (milliseconds since the epoch)."""
-    project_id, user = options.get("projectId"), options.get("user")
-    ttl = options.get("expiresInSeconds", DEFAULT_AUTHOR_TOKEN_EXPIRES_IN)
+def _sign_client_token(api_key: str, options: Mapping[str, Any], now: int, nonce: str) -> SignedClientToken:
+    """Sign a ``clct_…`` client token at ``now`` (milliseconds since the epoch) with ``nonce``."""
+    project_id = options.get("projectId")
     if not isinstance(project_id, str) or not project_id:
         raise _invalid("project_id is required")
-    if not isinstance(user, Mapping):
-        raise _invalid("user is required")
-    user_id, name = user.get("id"), user.get("name")
-    # Counted in UTF-16 code units, as the API counts them.
-    if (not isinstance(user_id, str) or not user_id
-            or len(user_id.encode("utf-16-le", "surrogatepass")) // 2 > _AUTHOR_TOKEN_MAX_USER_ID_LENGTH):
-        raise _invalid(f"user['id'] must be a string of 1 to {_AUTHOR_TOKEN_MAX_USER_ID_LENGTH} characters")
-    if not isinstance(name, str):
-        raise _invalid("user['name'] must be a string")
-    if isinstance(ttl, bool) or not isinstance(ttl, int) or not 1 <= ttl <= MAX_AUTHOR_TOKEN_EXPIRES_IN:
-        raise _invalid(f"expires_in_seconds must be a whole number of seconds, 1 to {MAX_AUTHOR_TOKEN_EXPIRES_IN}")
-    avatar_url = _optional_text(user.get("avatarUrl"), "user['avatar_url']")
-    email = _optional_text(user.get("email"), "user['email']")
-    if email is not None and not _is_email_address(email):
-        raise _invalid("user['email'] must be an email address")
+    ttl = options.get("expiresIn", DEFAULT_CLIENT_TOKEN_EXPIRES_IN)
+    if isinstance(ttl, bool) or not isinstance(ttl, int) or not 1 <= ttl <= MAX_CLIENT_TOKEN_EXPIRES_IN:
+        raise _invalid(f"expires_in must be a whole number of seconds, 1 to {MAX_CLIENT_TOKEN_EXPIRES_IN}")
+
+    read_claims: dict[str, Any] | None = None
+    read = options.get("read", _UNSET)
+    if read is not _UNSET and read is not None and read is not False:
+        if read is True:
+            read_claims = {}
+        elif isinstance(read, Mapping):
+            read_claims = {}
+            if "folderId" in read and read["folderId"] is not None:
+                _id(read["folderId"], "Folder ID")
+                read_claims["f"] = read["folderId"]
+            if "accept" in read and read["accept"] is not None:
+                accept = read["accept"]
+                if not isinstance(accept, str) or _parse_client_token_accept(accept) is None:
+                    raise _invalid("read.accept must be comma-separated MIME types or patterns such as image/* or video/mp4")
+                read_claims["t"] = accept
+        else:
+            raise _invalid("read must be True or a mapping")
+
+    upload_claims: dict[str, Any] | None = None
+    upload = options.get("upload", _UNSET)
+    if upload is not _UNSET and upload is not None:
+        if not isinstance(upload, Mapping):
+            raise _invalid("upload must be a mapping")
+        uploader_id = upload.get("uploaderId")
+        _id(uploader_id, "Uploader ID")
+        single_use = True
+        if "singleUse" in upload and upload["singleUse"] is not None:
+            if not isinstance(upload["singleUse"], bool):
+                raise _invalid("upload.single_use must be a boolean")
+            single_use = upload["singleUse"]
+        external_id: str | None = None
+        if "externalId" in upload and upload["externalId"] is not None:
+            if not isinstance(upload["externalId"], str) or not upload["externalId"]:
+                raise _invalid("upload.external_id must be a non-empty string")
+            external_id = upload["externalId"]
+        parent_id: str | None = None
+        if "parentId" in upload and upload["parentId"] is not None:
+            if not isinstance(upload["parentId"], str) or not upload["parentId"]:
+                raise _invalid("upload.parent_id must be a non-empty string")
+            parent_id = upload["parentId"]
+        upload_claims = {"u": uploader_id}
+        if single_use is not False:
+            upload_claims["n"] = nonce
+        if external_id is not None:
+            upload_claims["x"] = external_id
+        if parent_id is not None:
+            upload_claims["p"] = parent_id
+
+    author_claims: dict[str, Any] | None = None
+    author = options.get("author", _UNSET)
+    if author is not _UNSET and author is not None:
+        if not isinstance(author, Mapping):
+            raise _invalid("author must be a mapping")
+        author_id = author.get("id")
+        if (not isinstance(author_id, str) or not author_id
+                or len(author_id.encode("utf-16-le", "surrogatepass")) // 2 > _CLIENT_TOKEN_MAX_AUTHOR_ID_LENGTH):
+            raise _invalid(f"author['id'] must be a string of 1 to {_CLIENT_TOKEN_MAX_AUTHOR_ID_LENGTH} characters")
+        author_claims = {"u": author_id}
+        if "name" in author and author["name"] is not None:
+            if not isinstance(author["name"], str):
+                raise _invalid("author['name'] must be a string")
+            author_claims["n"] = author["name"]
+        avatar_url = _optional_text(author.get("avatarUrl"), "author['avatar_url']")
+        if avatar_url is not None:
+            author_claims["a"] = avatar_url
+        email = _optional_text(author.get("email"), "author['email']")
+        if email is not None:
+            if not _is_email_address(email):
+                raise _invalid("author['email'] must be an email address")
+            author_claims["m"] = email
+
+    if read_claims is None and upload_claims is None and author_claims is None:
+        raise _invalid("Pass at least one capability: read, upload, or author")
+
     expires_at = now + ttl * 1000
-    claims: dict[str, Any] = {"v": 1, "p": project_id, "k": _key_prefix(api_key), "e": expires_at, "u": user_id,
-                              "n": name}
-    if avatar_url is not None:
-        claims["a"] = avatar_url
-    if email is not None:
-        claims["m"] = email
-    return SignedAuthorToken({"token": _signed_claims("clat_", _AUTHOR_TOKEN_CONTEXT, api_key, claims),
+    claims: dict[str, Any] = {"v": 1, "p": project_id, "k": _key_prefix(api_key), "e": expires_at}
+    if read_claims is not None:
+        claims["r"] = read_claims
+    if upload_claims is not None:
+        claims["u"] = upload_claims
+    if author_claims is not None:
+        claims["a"] = author_claims
+    return SignedClientToken({"token": _signed_claims(_CLIENT_TOKEN_PREFIX, _CLIENT_TOKEN_CONTEXT, api_key, claims),
                               "expiresAt": expires_at})
 
 
-@_resource("authorTokens")
-class AuthorTokens:
-    """``client.author_tokens``: sign tokens that sign your signed-in user in to CalmLens
-    Discussions / Comments, without a second account."""
+@_resource("clientTokens")
+class ClientTokens:
+    """``client.client_tokens``: sign unified ``clct_…`` client tokens for browser and native widgets."""
 
     def __init__(self, client: CalmLensServerClient):
         self._c = client
 
-    def sign(self, *, user: AuthorTokenUser = _UNSET, expires_in_seconds: int = _UNSET,
-             options: RequestOptions | None = None) -> SignedAuthorToken:
-        """Sign an author token for ``user`` on ``project_id`` with the client's API key. Makes no
-        request; give the token to the comments widget on your page.
+    def sign(self, *, read: bool | SignClientTokenReadOptions = _UNSET,
+             upload: SignClientTokenUploadOptions = _UNSET,
+             author: SignClientTokenAuthorOptions = _UNSET,
+             expires_in: int = _UNSET,
+             options: RequestOptions | None = None) -> SignedClientToken:
+        """Sign a client token (``clct_…``) scoped to ``read``, ``upload``, and/or ``author``
+        for this project. Makes no request.
 
-        ``user`` is ``{"id": ..., "name": ..., "avatar_url": ..., "email": ...}`` (the avatar and
-        email are optional): the same ``id`` signs in as the same author. The token signs in
-        for ``expires_in_seconds``, 1 to 3600 (default 600); a longer lifetime is refused.
-        Returns ``{"token": ..., "expiresAt": <ms since epoch>}``.
-        """
-        merged = _merge("authorTokens.sign", user=user, expires_in_seconds=expires_in_seconds)
-        return _sign_author_token(self._c.api_key, {**merged, "projectId": self._c.project_id}, int(time.time() * 1000))
+        Returns ``{"token": ..., "expiresAt": <ms since epoch>}``."""
+        merged = _merge("clientTokens.sign", read=read, upload=upload, author=author, expires_in=expires_in)
+        return _sign_client_token(self._c.api_key, {**merged, "projectId": self._c.project_id},
+                                  int(time.time() * 1000), str(uuid.uuid4()))
 
 
 _ASSET_GRANT_KEY_ID_CONTEXT = "calmlens-asset-grant-key-id:v1:"
@@ -2209,7 +2237,7 @@ def _is_asset_info(data: Any) -> bool:
 
 #: The asset fields an upload carries in its body (the JSON body or the form's ``options`` part):
 #: the API refuses them in the query string.
-_UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "authorId",
+_UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "altText", "authorId",
                        "context", "externalId", "overwrite", "parentId", "externalUrl", "folderId", "uploaderId")
 
 
@@ -2222,38 +2250,44 @@ class Assets:
 
     def search(self, *, query: str,
                page_size: int = _UNSET, mode: SearchMode = _UNSET, uploader_id: str = _UNSET,
+               folder_id: str = _UNSET, accept: str = _UNSET, cursor: str = _UNSET,
                options: RequestOptions | None = None) -> AssetSearchResponse:
         """Search the project's assets by keyword and/or meaning (``mode``: ``keyword``,
         ``semantic`` or ``hybrid``), returning the best ``page_size`` matches (1 to 20, default 10).
-        ``project_id`` and ``uploader_id`` keep to assets from that project or uploaded through that
-        uploader."""
+        Pass ``next_cursor`` as ``cursor`` to fetch the next page."""
         merged = _merge("assets.search", query=query, page_size=page_size, mode=mode,
-                        uploader_id=uploader_id)
+                        uploader_id=uploader_id, folder_id=folder_id, accept=accept, cursor=cursor)
         return _load(AssetSearchResponse, self._c._request("GET", self._c._project("assets/search"), query=merged))
 
     def list(self, *, cursor: str = _UNSET,
              page_size: int = _UNSET, sort: str = _UNSET, filter: str = _UNSET,
+             folder_id: str | None = _UNSET, accept: str = _UNSET,
              uploader_id: str = _UNSET, trashed: bool = _UNSET, options: RequestOptions | None = None) -> AssetPage:
         """One page of the project's assets (``cursor`` resumes a previous page). ``filter`` is RSQL,
         such as ``classification.moderation.decision==allowed`` or ``folderId==fldr_…`` (``folderId==null``
-        for the project root). ``sort`` is comma-separated ``createdAt`` and ``id``, each descending
+        for the project root). ``folder_id`` filters by folder (``None`` for the project root), and
+        ``accept`` filters by MIME type patterns. ``sort`` is comma-separated ``createdAt`` and ``id``, each descending
         when prefixed with ``-``; the default is ``-createdAt``. ``project_id`` and ``uploader_id`` keep
         to assets from that project or uploaded through that uploader. ``trashed=True`` lists only the
         assets in the project's trash, which are otherwise left out; previous versions are never
         listed (see :meth:`list_versions`). Use :meth:`iter` to walk every page."""
         merged = _merge("assets.list", cursor=cursor, page_size=page_size, sort=sort, filter=filter,
-                        uploader_id=uploader_id, trashed=trashed)
+                        folder_id=folder_id, accept=accept, uploader_id=uploader_id, trashed=trashed)
+        if "folderId" in merged and merged["folderId"] is None:
+            merged["folderId"] = "null"
         query = merged
         return _page(AssetPage, lambda cursor: self._c._request("GET", self._c._project("assets"), query=_at_cursor(query, cursor)),
                      query.get("cursor"))
 
     def iter(self, *, page_size: int = _UNSET,
-             sort: str = _UNSET, filter: str = _UNSET, uploader_id: str = _UNSET,
+             sort: str = _UNSET, filter: str = _UNSET, folder_id: str | None = _UNSET,
+             accept: str = _UNSET, uploader_id: str = _UNSET,
              options: RequestOptions | None = None) -> Iterator[Asset]:
         """Yield every matching asset, requesting pages lazily as you iterate."""
         merged = _merge("assets.each", page_size=page_size, sort=sort, filter=filter,
-                        uploader_id=uploader_id)
+                        folder_id=folder_id, accept=accept, uploader_id=uploader_id)
         return _lazy(lambda: self.list(page_size=page_size, sort=sort, filter=filter,
+                                       folder_id=folder_id, accept=accept,
                                        uploader_id=uploader_id).auto_paging_iter())
 
     def retrieve(self, *, asset_id: str, wait_for: Literal["decision"] = _UNSET, wait_timeout: int = _UNSET,
@@ -2349,7 +2383,7 @@ class Assets:
              "moderationDecision": moderation_status})
 
     def update(self, *, asset_id: str, name: str = _UNSET, tags: List[str] | None = _UNSET,
-               metadata: List[MetadataItemParams] | None = _UNSET, external_id: str | None = _UNSET,
+               metadata: Mapping[str, Any] | None = _UNSET, external_id: str | None = _UNSET,
                external_url: str | None = _UNSET, visibility: Visibility | None = _UNSET,
                auto_tags: List[str] | None = _UNSET, alt_text: str | None = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Change asset fields. Omitted fields are unchanged; ``None`` clears a nullable field
@@ -2411,7 +2445,7 @@ class Assets:
         each page's ``nextCursor`` back unchanged; cursors are opaque."""
         merged = _merge("assets.listTimeline", asset_id=asset_id, cursor=cursor, page_size=page_size)
         query = {k: v for k, v in merged.items() if k != "assetId"}
-        return _page(AssetTimelinePage, lambda cursor: self._c._request("GET", self._c._project("assets/" + _id(merged.get("assetId"), "assetId") + "/timeline"), query=_at_cursor(query, cursor)),
+        return _page(AssetTimelinePage, lambda cursor: self._c._request("GET", "/assets/" + _id(merged.get("assetId"), "assetId") + "/timeline", query=_at_cursor(query, cursor)),
                      query.get("cursor"))
 
     def iter_timeline(self, *, asset_id: str,
@@ -2425,9 +2459,9 @@ class Assets:
     def create(self, *, name: str, content: Content = _UNSET,
                part: Content = _UNSET, url: str = _UNSET, type: Literal["bundle"] = _UNSET,
                processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
-               metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
-               context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET,
-               folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
+               metadata: Mapping[str, Any] | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET,
+               author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET,
+               external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
                total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET, parent_id: str | None = _UNSET,
                options: RequestOptions | None = None) -> Asset:
         """Upload content (or submit a ``url``) and return without waiting for its decision
@@ -2470,17 +2504,17 @@ class Assets:
         """
         merged = _merge("assets.create", name=name, content=content, part=part, url=url, type=type,
                         processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags,
-                        author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id,
-                        uploader_id=uploader_id, total_size_in_bytes=total_size_in_bytes,
-                        overwrite=overwrite, parent_id=parent_id)
+                        alt_text=alt_text, author_id=author_id, context=context, external_id=external_id,
+                        external_url=external_url, folder_id=folder_id, uploader_id=uploader_id,
+                        total_size_in_bytes=total_size_in_bytes, overwrite=overwrite, parent_id=parent_id)
         return self._submit(merged, False, _call_options().get("idempotency_key"))
 
     def classify(self, *, name: str = _UNSET, content: Content = _UNSET,
                  part: Content = _UNSET, url: str = _UNSET,
                  processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
-                 metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
-                 context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET,
-                 folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
+                 metadata: Mapping[str, Any] | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET,
+                 author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET,
+                 external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
                  total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET, parent_id: str | None = _UNSET,
                  options: RequestOptions | None = None) -> Asset:
         """Like :meth:`create`, but waits for the decision where supported (audio and video
@@ -2488,9 +2522,9 @@ class Assets:
         (``parent_id``) is always queued: it is decided with its bundle."""
         merged = _merge("assets.classify", name=name, content=content, part=part, url=url,
                         processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags,
-                        author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id,
-                        uploader_id=uploader_id, total_size_in_bytes=total_size_in_bytes,
-                        overwrite=overwrite, parent_id=parent_id)
+                        alt_text=alt_text, author_id=author_id, context=context, external_id=external_id,
+                        external_url=external_url, folder_id=folder_id, uploader_id=uploader_id,
+                        total_size_in_bytes=total_size_in_bytes, overwrite=overwrite, parent_id=parent_id)
         return self._classify(merged, _call_options().get("idempotency_key"))
 
     def _classify(self, merged: dict[str, Any], idempotency_key: str | None) -> Asset:
@@ -2712,7 +2746,7 @@ class Assets:
 
     def create_bundle(self, *, name: str, sub_assets: List[BundleSubAssetParams],
                       processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
-                      metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
+                      metadata: Mapping[str, Any] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
                       context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET,
                       folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
                       options: RequestOptions | None = None) -> Asset:
@@ -2826,25 +2860,27 @@ class Assets:
 
     def batch(self, *, asset_ids: List[str], operation: AssetBatchOperation,
               tags: List[str] = _UNSET, folder_id: str | None = _UNSET,
-              metadata: List[MetadataItemParams] = _UNSET, options: RequestOptions | None = None) -> BatchAssetsResponse:
+              visibility: Visibility = _UNSET,
+              metadata: Mapping[str, Any] = _UNSET, options: RequestOptions | None = None) -> BatchAssetsResponse:
         """Run one operation on up to 500 assets: ``delete`` (into the trash, or for good),
         ``delete-permanently`` (for good at once, from the trash or not), ``restore``,
         ``remove-content``, ``add-tags`` or ``remove-tags`` (with ``tags``), ``move`` (with
-        ``folder_id``, ``None`` for the project's root), ``update-metadata`` (with ``metadata``, an
-        item whose value is ``None`` removed) or ``auto-tag`` (each asset not yet described asks for
-        automatic tagging and is described once it is decided). Every asset must exist in the
-        project and the key needs ``assets:delete`` (or ``assets:update`` to tag, move or edit
-        metadata) for its folder; only ``restore`` and ``delete-permanently`` find assets in the
-        trash, and both also need ``assets:trash``. ``delete``, ``delete-permanently`` and
-        ``restore`` can't name an asset extracted from another (``asset/child-not-deletable``).
-        If any asset fails these checks, nothing is queued. Returns ``{"batchId", "status":
-        "queued", "assetCount"}`` once queued; the work runs in the background and records
-        ``asset.trashed``, ``asset.deleted``, ``asset.restored`` or ``asset.content-removed`` for
-        each asset it deletes, restores or empties, with a ``batch-id`` fact naming ``batchId``.
-        Assets under a safety hold are skipped. Retried safely with
-        ``options={"idempotency_key": ...}``; not retried without one."""
+        ``folder_id``, ``None`` for the project's root), ``set-visibility`` (with ``visibility``),
+        ``update-metadata`` (with ``metadata``, keys whose value is ``None`` removed) or ``auto-tag``
+        (each asset not yet described asks for automatic tagging and is described once it is
+        decided). Every asset must exist in the project and the key needs ``assets:delete`` (or
+        ``assets:update`` to tag, move, change visibility or edit metadata) for its folder; only
+        ``restore`` and ``delete-permanently`` find assets in the trash, and both also need
+        ``assets:trash``. ``delete``, ``delete-permanently`` and ``restore`` can't name an asset
+        extracted from another (``asset/child-not-deletable``). If any asset fails these checks,
+        nothing is queued. Returns ``{"batchId", "status": "queued", "assetCount"}`` once queued;
+        the work runs in the background and records ``asset.trashed``, ``asset.deleted``,
+        ``asset.restored`` or ``asset.content-removed`` for each asset it deletes, restores or
+        empties, with a ``batch-id`` fact naming ``batchId``. Assets under a safety hold are
+        skipped. Retried safely with ``options={"idempotency_key": ...}``; not retried without
+        one."""
         merged = _merge("assets.batch", asset_ids=asset_ids, operation=operation, tags=tags,
-                        folder_id=folder_id, metadata=metadata)
+                        folder_id=folder_id, visibility=visibility, metadata=metadata)
         _validate_batch(merged)
         return _load(BatchAssetsResponse, self._c._request(
             "POST", self._c._project("assets/batch"), body=merged))
@@ -2952,12 +2988,13 @@ class Authors:
         return _load(Author, self._c._request("PATCH", self._path(merged.get("authorId")),
                                              body={k: v for k, v in merged.items() if k != "authorId"}))
 
-    def list_signals(self, *, author_id: str, options: RequestOptions | None = None) -> AuthorSignalList:
+    def list_signals(self, *, author_id: str, limit: int = _UNSET, options: RequestOptions | None = None) -> AuthorSignalList:
         """Lists the bot and spam signals CalmLens recorded on the author, newest first: posting
         faster than a person could, or the same content again and again, with what each did.
         Signals never change an upload's decision."""
-        merged = _merge("authors.listSignals", author_id=author_id)
-        return _load(AuthorSignalList, self._c._request("GET", self._path(merged.get("authorId")) + "/signals"))
+        merged = _merge("authors.listSignals", author_id=author_id, limit=limit)
+        return _load(AuthorSignalList, self._c._request("GET", self._path(merged.get("authorId")) + "/signals",
+                                                        query=_without(merged, "authorId") or None))
 
     def delete(self, *, author_id: str, options: RequestOptions | None = None) -> None:
         """Delete the author's record and strikes. Their assets stay; a later upload naming the
@@ -3001,43 +3038,10 @@ def _without(merged: Mapping[str, Any], key: str) -> dict[str, Any]:
 
 @_resource("projects")
 class Projects:
-    """Project platform settings, picker tokens and comment imports."""
+    """Comment imports."""
 
     def __init__(self, client: CalmLensServerClient):
         self._c = client
-
-    def get_platform_settings(self, *, options: RequestOptions | None = None) -> ProjectPlatformSettings:
-        """Read the project's settings for web and native clients."""
-        return _load(ProjectPlatformSettings, self._c._request("GET", self._c._project("platform-settings")))
-
-    def update_platform_settings(self, *, origins: List[str] = _UNSET,
-               default_folder_id: str | None = _UNSET, human_check: HumanCheckMode = _UNSET,
-               native_apps: bool = _UNSET, discussions: DiscussionSettingsParams = _UNSET,
-               theme: SiteThemeParams = _UNSET, revision: int = _UNSET,
-               options: RequestOptions | None = None) -> ProjectPlatformSettings:
-        """Change a project's origins, default folder (``None`` for the project's root), how it
-        checks visitors are people (``human_check``), whether its native apps may upload and post
-        (``native_apps``), discussions settings or theme; discussions settings
-        and theme values left out stay, and a theme palette (``light`` or ``dark``) given replaces
-        that whole palette. Pass the ``revision`` you last read to refuse the update if the project changed
-        since."""
-        merged = _merge("projects.updatePlatformSettings", origins=origins,
-                        default_folder_id=default_folder_id, human_check=human_check,
-                        native_apps=native_apps, discussions=discussions, theme=theme, revision=revision)
-        return _load(ProjectPlatformSettings, self._c._request("PATCH", self._c._project("platform-settings"), body=merged))
-
-    def create_picker_token(self, *, expires_in_seconds: int = _UNSET, folder_id: str = _UNSET,
-                            accept: str = _UNSET, options: RequestOptions | None = None) -> PickerToken:
-        """Create a short-lived, read-only token that lets the media picker on one of the project's
-        pages list the project's allowed assets and folders, without an API key in the browser. The
-        token acts for this client's API key, which needs ``assets:read`` (in the folder, when you
-        limit the token to one). ``expires_in_seconds`` is its lifetime (1 to 3600, default 600),
-        ``folder_id`` the folder it lists and ``accept`` the file types it lists, as comma-separated
-        MIME types or patterns such as ``"image/*,video/mp4"``. Create one per editor session."""
-        merged = _merge("projects.createPickerToken", expires_in_seconds=expires_in_seconds,
-                        folder_id=folder_id, accept=accept)
-        return _load(PickerToken, self._c._request(
-            "POST", self._c._project("picker-tokens"), body=merged))
 
     def import_discussions(self, *, posts: List[DiscussionImportLineParams], classify: bool = _UNSET,
                            update: bool = _UNSET, options: RequestOptions | None = None) -> DiscussionImportResult:
@@ -3404,6 +3408,44 @@ class Uploaders:
         merged = _merge("uploaders.each", page_size=page_size, sort=sort)
         return _lazy(lambda: self.list(page_size=page_size, sort=sort).auto_paging_iter())
 
+    def retrieve(self, *, uploader_id: str, options: RequestOptions | None = None) -> Uploader:
+        """Retrieve an uploader by ID."""
+        merged = _merge("uploaders.retrieve", uploader_id=uploader_id)
+        return _load(Uploader, self._c._request("GET", "/uploaders/" + _id(merged.get("uploaderId"), "uploaderId")))
+
+    def create(self, *, key: str, name: str, access: UploaderAccess = _UNSET,
+               enabled: bool = _UNSET, allowed_content_types: List[str] | None = _UNSET,
+               max_size_in_bytes: int | None = _UNSET, folder_id: str | None = _UNSET,
+               policy_id: str | None = _UNSET, visibility: Visibility = _UNSET,
+               processing_options: ProcessingParams | None = _UNSET, reveal_decision: bool = _UNSET,
+               allow_overwrite: bool = _UNSET, daily_upload_limit: int | None = _UNSET,
+               options: RequestOptions | None = None) -> Uploader:
+        """Create a new uploader in the project. ``key`` must be unique within the project."""
+        merged = _merge("uploaders.create", key=key, name=name, access=access, enabled=enabled,
+                        allowed_content_types=allowed_content_types, max_size_in_bytes=max_size_in_bytes,
+                        folder_id=folder_id, policy_id=policy_id, visibility=visibility,
+                        processing_options=processing_options, reveal_decision=reveal_decision,
+                        allow_overwrite=allow_overwrite, daily_upload_limit=daily_upload_limit)
+        return _load(Uploader, self._c._request("POST", self._c._project("uploaders"), body=merged))
+
+    def update(self, *, uploader_id: str, revision: int = _UNSET, name: str = _UNSET,
+               access: UploaderAccess = _UNSET, enabled: bool = _UNSET,
+               allowed_content_types: List[str] | None = _UNSET,
+               max_size_in_bytes: int | None = _UNSET, folder_id: str | None = _UNSET,
+               policy_id: str | None = _UNSET, visibility: Visibility = _UNSET,
+               processing_options: ProcessingParams | None = _UNSET, reveal_decision: bool = _UNSET,
+               allow_overwrite: bool = _UNSET, daily_upload_limit: int | None = _UNSET,
+               options: RequestOptions | None = None) -> Uploader:
+        """Update an existing uploader. Send ``revision`` to guard against concurrent edits."""
+        merged = _merge("uploaders.update", uploader_id=uploader_id, revision=revision, name=name, access=access,
+                        enabled=enabled, allowed_content_types=allowed_content_types,
+                        max_size_in_bytes=max_size_in_bytes, folder_id=folder_id, policy_id=policy_id,
+                        visibility=visibility, processing_options=processing_options,
+                        reveal_decision=reveal_decision, allow_overwrite=allow_overwrite,
+                        daily_upload_limit=daily_upload_limit)
+        return _load(Uploader, self._c._request("PATCH", "/uploaders/" + _id(merged.get("uploaderId"), "uploaderId"),
+                                                body=_without(merged, "uploaderId")))
+
     def ensure(self, *,
                uploaders: List[UploaderDefinition], options: RequestOptions | None = None) -> EnsureUploadersResponse:
         """Create each uploader, or replace it with the definition sent, by key; fields left out take
@@ -3427,30 +3469,30 @@ class ProjectSettings:
     def __init__(self, client: CalmLensServerClient):
         self._c = client
 
-    def get(self, *, options: RequestOptions | None = None) -> ProjectSettingsResource:
+    def retrieve(self, *, options: RequestOptions | None = None) -> ProjectSettingsResource:
         """The project's settings and the revision to send back with a change. It takes no options."""
-        _merge("projectSettings.get")
+        _merge("projectSettings.retrieve")
         return _load(ProjectSettingsResource, self._c._request("GET", self._c._project("settings")))
 
-    def update(self, *,
-               settings: PublicProjectSettingsInput, revision: int = _UNSET,
-               search_indexing_budget_units: float = _UNSET, options: RequestOptions | None = None) -> ProjectSettingsResource:
+    def replace(self, *,
+                settings: PublicProjectSettingsInput, revision: int = _UNSET,
+                search_indexing_budget_units: float = _UNSET, options: RequestOptions | None = None) -> ProjectSettingsResource:
         """Replace the settings: those left out return to their defaults. Send the ``revision`` you
         read to refuse a change made since; unchanged settings keep their revision. Turning on
         ``aiMediaSearchEnabled`` needs ``search_indexing_budget_units``."""
-        merged = _merge("projectSettings.update", settings=settings, revision=revision,
+        merged = _merge("projectSettings.replace", settings=settings, revision=revision,
                         search_indexing_budget_units=search_indexing_budget_units)
         return _load(ProjectSettingsResource, self._c._request("PUT", self._c._project("settings"), body=merged))
 
-    def patch(self, *,
-              settings: PublicProjectSettingsPatch, revision: int = _UNSET,
-              search_indexing_budget_units: float = _UNSET, options: RequestOptions | None = None) -> ProjectSettingsResource:
+    def update(self, *,
+               settings: PublicProjectSettingsPatch, revision: int = _UNSET,
+               search_indexing_budget_units: float = _UNSET, options: RequestOptions | None = None) -> ProjectSettingsResource:
         """Change some settings: ``settings`` is a JSON Merge Patch, so settings left out are
         unchanged, ``None`` returns one to its default, objects (such as ``human_review``) merge
         member by member and a list replaces the whole list. The patched settings are checked
         whole. Send the ``revision`` you read to refuse a change made since. Turning on
         ``aiMediaSearchEnabled`` needs ``search_indexing_budget_units``."""
-        merged = _merge("projectSettings.patch", settings=settings, revision=revision,
+        merged = _merge("projectSettings.update", settings=settings, revision=revision,
                         search_indexing_budget_units=search_indexing_budget_units)
         return _load(ProjectSettingsResource, self._c._request("PATCH", self._c._project("settings"), body=merged))
 
@@ -3468,6 +3510,32 @@ class MetadataFields:
         takes no options."""
         _merge("metadataFields.list")
         return _load(MetadataFieldsResource, self._c._request("GET", self._c._project("metadata-fields")))
+
+    def retrieve(self, *, field_id: str, options: RequestOptions | None = None) -> MetadataField:
+        """Retrieve a metadata field definition by ID."""
+        merged = _merge("metadataFields.retrieve", field_id=field_id)
+        path = self._c._project("metadata-fields/" + _id(merged.get("fieldId"), "fieldId"))
+        return _load(MetadataField, self._c._request("GET", path))
+
+    def create(self, *, id: str, title: str, type: MetadataFieldType,
+               description: str = _UNSET, icon: MetadataFieldIcon = _UNSET,
+               color: str = _UNSET, revision: int = _UNSET,
+               options: RequestOptions | None = None) -> MetadataField:
+        """Create a metadata field definition. Raises ``metadata-field/already-exists`` if a field
+        with ``id`` already exists."""
+        merged = _merge("metadataFields.create", id=id, title=title, type=type,
+                        description=description, icon=icon, color=color, revision=revision)
+        return _load(MetadataField, self._c._request("POST", self._c._project("metadata-fields"), body=merged))
+
+    def update(self, *, field_id: str, revision: int = _UNSET, title: str = _UNSET,
+               description: str | None = _UNSET, type: MetadataFieldType = _UNSET,
+               icon: MetadataFieldIcon = _UNSET, color: str = _UNSET,
+               options: RequestOptions | None = None) -> MetadataField:
+        """Update an existing metadata field definition."""
+        merged = _merge("metadataFields.update", field_id=field_id, revision=revision, title=title,
+                        description=description, type=type, icon=icon, color=color)
+        path = self._c._project("metadata-fields/" + _id(merged.get("fieldId"), "fieldId"))
+        return _load(MetadataField, self._c._request("PATCH", path, body=_without(merged, "fieldId")))
 
     def ensure(self, *,
                fields: List[MetadataFieldDefinition], revision: int = _UNSET, options: RequestOptions | None = None) -> MetadataFieldsResource:
@@ -3953,9 +4021,9 @@ class Text:
 
     def classify(self, *, text: str = _UNSET, name: str = _UNSET,
                  processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
-                 metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
-                 context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET,
-                 folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
+                 metadata: Mapping[str, Any] | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET,
+                 author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET,
+                 external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
                  overwrite: bool = _UNSET, parent_id: str | None = _UNSET,
                  options: RequestOptions | None = None) -> Asset:
         """Classify UTF-8 text and wait for the decision. The asset's name defaults to its
@@ -3963,9 +4031,9 @@ class Text:
         ``author_id``, ``context``, ``uploader_id``, ``project_id``, ``overwrite`` and ``parent_id``
         work as in :meth:`Assets.create`; a bundle's sub-asset is queued, to be decided with its bundle."""
         merged = _merge("text.classify", text=text, name=name, processing_options=processing_options,
-                        visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context, external_id=external_id,
-                        external_url=external_url, folder_id=folder_id, uploader_id=uploader_id,
-                        overwrite=overwrite, parent_id=parent_id)
+                        visibility=visibility, metadata=metadata, tags=tags, alt_text=alt_text, author_id=author_id,
+                        context=context, external_id=external_id, external_url=external_url, folder_id=folder_id,
+                        uploader_id=uploader_id, overwrite=overwrite, parent_id=parent_id)
         value = merged.pop("text", None)
         if not isinstance(value, str):
             raise _invalid("text must be a string")

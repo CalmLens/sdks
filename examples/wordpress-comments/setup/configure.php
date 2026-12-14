@@ -34,10 +34,11 @@ $request = static function (string $method, string $path, ?array $body = null) u
     }
     return $data;
 };
-$path = '/projects/' . rawurlencode($projectId) . '/platform-settings';
-$settings = $request('GET', $path);
-if (!in_array($origin, $settings['origins'], true)) {
-    $request('PATCH', $path, ['origins' => [...$settings['origins'], $origin], 'revision' => $settings['revision']]);
+$path = '/projects/' . rawurlencode($projectId) . '/settings';
+$resource = $request('GET', $path);
+$origins = $resource['settings']['origins'] ?? [];
+if (!in_array($origin, $origins, true)) {
+    $request('PATCH', $path, ['revision' => $resource['revision'], 'settings' => ['origins' => [...$origins, $origin]]]);
 }
 update_option(Settings::PROJECT_ID, $projectId);
 WP_CLI::success("CalmLens Comments uses project $projectId.");

@@ -1,0 +1,75 @@
+import { n as sha256Hex, r as timingSafeEqual, t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
+// packages/shared/src/ClientToken.ts
+const CLIENT_TOKEN_PREFIX = "clct_";
+const CLIENT_TOKEN_DEFAULT_TTL_SECONDS = 600;
+const CLIENT_TOKEN_MAX_TTL_SECONDS = 3600;
+const MIME_PATTERN = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/(\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$/;
+/**
+* The MIME patterns of an `accept` list, lower-cased (`image/*`, `video/mp4`, comma-separated).
+* Returns undefined when empty or when any entry is not a valid MIME type or pattern.
+*/
+const parseClientTokenAccept = (accept) => {
+	if (accept.length > 500) return void 0;
+	const types = [...new Set(accept.split(",").map((type) => type.trim().toLowerCase()).filter(Boolean))];
+	if (!types.length || types.length > 20) return void 0;
+	return types.every((type) => MIME_PATTERN.test(type)) ? types : void 0;
+};
+/** Whether `mimeType` matches one of `patterns`. */
+const clientTokenAcceptsType = (patterns, mimeType) => {
+	const type = mimeType.toLowerCase();
+	return patterns.some((pattern) => pattern.endsWith("/*") ? type.startsWith(pattern.slice(0, -1)) : type === pattern);
+};
+const SIGNING_CONTEXT = "calmlens-client-token:v1:";
+const toBase64Url = (value) => btoa(String.fromCharCode(...new TextEncoder().encode(value))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+const fromBase64Url = (value) => {
+	const binary = atob(value.replaceAll("-", "+").replaceAll("_", "/"));
+	return new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)));
+};
+/**
+* The part of an API key a token names so the backend can find the key's hash. Matches the stored
+* `keyPrefix`: the fixed `clsk_<region>_` part plus four random characters.
+*/
+const clientTokenKeyPrefix = (apiKey) => apiKey.substring(0, apiKey.startsWith("clsk_") ? 13 : 8);
+/** Signs `claims` with `secretHex` (the SHA-256 hash of the signing key) and returns the token. */
+const signClientTokenWithSecret = async (claims, secretHex) => {
+	const body = toBase64Url(JSON.stringify(claims));
+	const signature = await hmacSha256Hex(secretHex, SIGNING_CONTEXT + body);
+	return `${CLIENT_TOKEN_PREFIX}${body}.${signature}`;
+};
+/** Signs `claims` with raw `apiKey` and returns the token. */
+const signClientToken = async (claims, apiKey) => signClientTokenWithSecret(claims, await sha256Hex(apiKey));
+const isPlainObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+const isOptionalString = (value) => value === void 0 || typeof value === "string";
+/**
+* Reads a client token's claims without checking its signature; returns undefined when malformed.
+* Verify it with `verifyClientTokenSignature` before trusting the claims.
+*/
+const decodeClientToken = (token) => {
+	if (!token.startsWith("clct_")) return void 0;
+	const [body, signature, extra] = token.slice(5).split(".");
+	if (!body || !signature || extra !== void 0 || !/^[0-9a-f]{64}$/.test(signature)) return;
+	try {
+		const claims = JSON.parse(fromBase64Url(body));
+		if (!isPlainObject(claims) || claims.v !== 1 || typeof claims.p !== "string" || !claims.p || typeof claims.k !== "string" || !claims.k || typeof claims.e !== "number" || !Number.isFinite(claims.e)) return;
+		if (claims.r === void 0 && claims.u === void 0 && claims.a === void 0) return;
+		if (claims.r !== void 0) {
+			if (!isPlainObject(claims.r) || !isOptionalString(claims.r.f) || claims.r.f !== void 0 && !claims.r.f || claims.r.t !== void 0 && (typeof claims.r.t !== "string" || !parseClientTokenAccept(claims.r.t))) return;
+		}
+		if (claims.u !== void 0) {
+			if (!isPlainObject(claims.u) || typeof claims.u.u !== "string" || !claims.u.u || !isOptionalString(claims.u.n) || claims.u.n !== void 0 && !claims.u.n || !isOptionalString(claims.u.x) || !isOptionalString(claims.u.p)) return;
+		}
+		if (claims.a !== void 0) {
+			if (!isPlainObject(claims.a) || typeof claims.a.u !== "string" || !claims.a.u || claims.a.u.length > 256 || !isOptionalString(claims.a.n) || !isOptionalString(claims.a.a) || !isOptionalString(claims.a.m)) return;
+		}
+		return {
+			claims,
+			body,
+			signature
+		};
+	} catch {
+		return;
+	}
+};
+/** Whether `signature` signs `body` with the secret whose hex digest is `secretHex`. */
+const verifyClientTokenSignature = async (body, signature, secretHex) => timingSafeEqual(await hmacSha256Hex(secretHex, SIGNING_CONTEXT + body), signature);
+export { CLIENT_TOKEN_DEFAULT_TTL_SECONDS, CLIENT_TOKEN_MAX_TTL_SECONDS, clientTokenAcceptsType, clientTokenKeyPrefix, decodeClientToken, parseClientTokenAccept, signClientToken, verifyClientTokenSignature };

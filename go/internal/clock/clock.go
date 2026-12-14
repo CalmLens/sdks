@@ -1,5 +1,5 @@
 // Package clock lets calmlenstest replace a client's clock and sleep, so mock waits take no real
-// time, and sign upload and author tokens at a fixed time.
+// time, and sign client tokens and asset URLs at a fixed time.
 // It is internal: only packages of this module can use it.
 package clock
 
@@ -11,13 +11,9 @@ import (
 // Set replaces client's clock and sleep; the calmlens package installs it.
 var Set func(client any, now func() time.Time, sleep func(context.Context, time.Duration) error)
 
-// SignUploadToken signs an upload token (options is a calmlens.SignUploadTokenOptions) at now
-// with nonce, returning a *calmlens.SignedUploadToken; the calmlens package installs it.
-var SignUploadToken func(apiKey string, options any, now time.Time, nonce string) (any, error)
-
-// SignAuthorToken signs an author token (options is a calmlens.SignAuthorTokenOptions)
-// at now, returning a *calmlens.SignedAuthorToken; the calmlens package installs it.
-var SignAuthorToken func(apiKey, projectID string, options any, now time.Time) (any, error)
+// SignClientToken signs a client token (options is a calmlens.SignClientTokenOptions) at now
+// with nonce, returning a *calmlens.SignedClientToken; the calmlens package installs it.
+var SignClientToken func(apiKey, projectID string, options any, now time.Time, nonce string) (any, error)
 
 // SignAssetURL signs an asset URL (options is a calmlens.SignAssetURLOptions) with apiKey at now,
 // for the client project projectID and CDN cdnBaseURL, returning a *calmlens.SignedAssetURL; the

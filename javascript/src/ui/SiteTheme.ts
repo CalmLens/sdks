@@ -1,5 +1,5 @@
 // A site's saved theme, shared by the comments widget (it arrives with each thread) and the
-// uploader (`GET /v1/uploaders/:id/theme`). Its colours are worked out for contrast
+// project (`GET /v1/projects/:projectId/theme`). Its colours are worked out for contrast
 // (`ThemeColors.ts`) and set on the component as `--calmlens-site-*` custom properties, which the
 // stylesheets' zero-specificity `--calmlens-*` defaults read, so a page's own `--calmlens-*`
 // values still win. An `auto` theme follows the light or dark scheme of the page around the

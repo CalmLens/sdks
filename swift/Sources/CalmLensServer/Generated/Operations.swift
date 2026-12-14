@@ -3,12 +3,12 @@ import CalmLens
 import Foundation
 
 extension CalmLensServerClient.Assets {
-  /// List a page of the project's assets, optionally in one folder or matching a filter.
+  /// List a page of the project's assets, optionally in one folder or matching a filter. Also accepts a signed `clct_…` client token with `read` capability from an allowed project origin (returning allowed, stored client asset projections).
   /// `GET /assets`
   public func list(_ options: AssetsListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> AssetPage {
     try await client.send(
       "assets.list", method: "GET", path: "/projects/\(try client.projectSegment())/assets",
-      options: options, query: ["cursor", "pageSize", "sort", "filter", "trashed", "uploaderId"], body: false,
+      options: options, query: ["cursor", "pageSize", "sort", "filter", "folderId", "accept", "trashed", "uploaderId"], body: false,
       requestOptions: requestOptions)
   }
 
@@ -22,12 +22,12 @@ extension CalmLensServerClient.Assets {
     }
   }
 
-  /// Search accessible assets by keyword or natural language. Images are indexed automatically; enable audio and video search in project settings to include those media types. Results are at most `pageSize` matches (at most 20): in hybrid mode, exact ID, external ID or name matches come first, then keyword and semantic matches in turn, since their scores are on different scales. This endpoint has no cursor: refine the query, or list assets with a filter, to see more.
+  /// Search accessible assets by keyword or natural language. Images are indexed automatically; enable audio and video search in project settings to include those media types. Results are at most `pageSize` matches (at most 20): in hybrid mode, exact ID, external ID or name matches come first, then keyword and semantic matches in turn, since their scores are on different scales. Pass `nextCursor` as `cursor` with the same query and filters to load the next page. Also accepts a signed `clct_…` client token with `read` capability from an allowed project origin (returning allowed, stored client asset projections).
   /// `GET /assets/search`
   public func search(_ options: AssetsSearchOptions, requestOptions: RequestOptions = .init()) async throws -> AssetSearchResult {
     try await client.send(
       "assets.search", method: "GET", path: "/projects/\(try client.projectSegment())/assets/search",
-      options: options, query: ["query", "pageSize", "mode", "uploaderId"], body: false,
+      options: options, query: ["query", "pageSize", "mode", "uploaderId", "folderId", "accept", "cursor"], body: false,
       requestOptions: requestOptions)
   }
 
@@ -72,7 +72,7 @@ extension CalmLensServerClient.Assets {
   /// `GET /assets/:assetId/timeline`
   public func listTimeline(_ assetId: String, _ options: AssetsListTimelineOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> AssetTimelinePage {
     try await client.send(
-      "assets.listTimeline", method: "GET", path: "/projects/\(try client.projectSegment())/assets/\(try PathSegment.encode(assetId))/timeline",
+      "assets.listTimeline", method: "GET", path: "/assets/\(try PathSegment.encode(assetId))/timeline",
       options: options, query: ["cursor", "pageSize"], body: false,
       requestOptions: requestOptions)
   }
@@ -205,7 +205,7 @@ extension CalmLensServerClient.Assets {
       requestOptions: requestOptions)
   }
 
-  /// Delete, restore, tag, move, describe or edit the metadata of up to 500 assets, or remove their stored content, in one request. Every asset must exist in the project, and only `delete-permanently` and `restore` take assets in the trash, which the other operations treat as not found. The API key needs `assets:delete` for each asset's folder to delete or remove content, `assets:trash` to restore, both to delete for good, or `assets:update` to tag, move, describe or edit metadata (for `move`, in the target folder too). `delete`, `delete-permanently`, `restore` and `move` take only uploaded assets, not child assets (those with a `parentId`), which they refuse with `asset/child-not-deletable` or `asset/child-not-movable`; a child asset is deleted, restored and moved with its parent. Otherwise nothing is queued. The response gives the operation's `batchId` and confirms that it is queued. It then runs in the background, after the project's operations requested before it: `delete` moves each asset into the trash and records `asset.trashed` (or, with no trash, `asset.deleted`); `delete-permanently` records `asset.deleted`; `restore` records `asset.restored` for each asset it brings back; `remove-content` removes the content as a removal would (reason `requested`) and records `asset.content-removed`. Each of those events carries the `batch-id` fact. Assets under a safety hold, or in a folder the key can no longer change when the operation runs, are skipped and record no event. To follow the operation, read the events feed filtered by those types or by asset.
+  /// Delete, restore, tag, move, change visibility, describe or edit the metadata of up to 500 assets, or remove their stored content, in one request. Every asset must exist in the project, and only `delete-permanently` and `restore` take assets in the trash, which the other operations treat as not found. The API key needs `assets:delete` for each asset's folder to delete or remove content, `assets:trash` to restore, both to delete for good, `assets:share` to change visibility, or `assets:update` to tag, move, describe or edit metadata (for `move`, in the target folder too). `delete`, `delete-permanently`, `restore` and `move` take only uploaded assets, not child assets (those with a `parentId`), which they refuse with `asset/child-not-deletable` or `asset/child-not-movable`; a child asset is deleted, restored and moved with its parent. Otherwise nothing is queued. The response gives the operation's `batchId` and confirms that it is queued. It then runs in the background, after the project's operations requested before it: `delete` moves each asset into the trash and records `asset.trashed` (or, with no trash, `asset.deleted`); `delete-permanently` records `asset.deleted`; `restore` records `asset.restored` for each asset it brings back; `remove-content` removes the content as a removal would (reason `requested`) and records `asset.content-removed`. Each of those events carries the `batch-id` fact. Assets under a safety hold, or in a folder the key can no longer change when the operation runs, are skipped and record no event. To follow the operation, read the events feed filtered by those types or by asset.
   /// `POST /assets/batch`
   public func batch(_ options: AssetsBatchOptions, requestOptions: RequestOptions = .init()) async throws -> AssetBatch {
     try await client.send(
@@ -254,10 +254,10 @@ extension CalmLensServerClient.Authors {
 
   /// List the bot and spam signals CalmLens recorded on an author, newest first: posting faster than a person could, or the same content again and again, with what each did. Signals never change an upload's decision.
   /// `GET /authors/:authorId/signals`
-  public func listSignals(_ authorId: String, requestOptions: RequestOptions = .init()) async throws -> AuthorSignalList {
+  public func listSignals(_ authorId: String, _ options: AuthorsListSignalsOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> AuthorSignalList {
     try await client.send(
       "authors.listSignals", method: "GET", path: "/projects/\(try client.projectSegment())/authors/\(try PathSegment.encode(authorId))/signals",
-      options: NoOptions(), query: [], body: false,
+      options: options, query: ["limit"], body: false,
       requestOptions: requestOptions)
   }
 
@@ -356,7 +356,7 @@ extension CalmLensServerClient.Domains {
 }
 
 extension CalmLensServerClient.Folders {
-  /// List a page of child folders, or search them by name. The default is the first page of folders at the project root.
+  /// List a page of child folders, or search them by name. The default is the first page of folders at the project root. Accepts an API key, or a signed `clct_…` client token with `read` capability from an allowed project origin.
   /// `GET /folders`
   public func list(_ options: FoldersListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> FolderPage {
     try await client.send(
@@ -555,6 +555,33 @@ extension CalmLensServerClient.MetadataFields {
       requestOptions: requestOptions)
   }
 
+  /// Get one of the project's metadata field definitions by ID.
+  /// `GET /metadata-fields/:fieldId`
+  public func retrieve(_ fieldId: String, requestOptions: RequestOptions = .init()) async throws -> MetadataFieldsResource.Field {
+    try await client.send(
+      "metadataFields.retrieve", method: "GET", path: "/projects/\(try client.projectSegment())/metadata-fields/\(try PathSegment.encode(fieldId))",
+      options: NoOptions(), query: [], body: false,
+      requestOptions: requestOptions)
+  }
+
+  /// Create a metadata field definition in the project.
+  /// `POST /metadata-fields`
+  public func create(_ options: MetadataFieldsCreateOptions, requestOptions: RequestOptions = .init()) async throws -> MetadataFieldsResource.Field {
+    try await client.send(
+      "metadataFields.create", method: "POST", path: "/projects/\(try client.projectSegment())/metadata-fields",
+      options: options, query: [], body: true,
+      requestOptions: requestOptions)
+  }
+
+  /// Update a metadata field definition. Send `revision` to guard against concurrent edits.
+  /// `PATCH /metadata-fields/:fieldId`
+  public func update(_ fieldId: String, _ options: MetadataFieldsUpdateOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> MetadataFieldsResource.Field {
+    try await client.send(
+      "metadataFields.update", method: "PATCH", path: "/projects/\(try client.projectSegment())/metadata-fields/\(try PathSegment.encode(fieldId))",
+      options: options, query: [], body: true,
+      requestOptions: requestOptions)
+  }
+
   /// Create each metadata field, or replace it with the definition sent, by ID. Other fields are kept, and new ones are added at the end. Unchanged fields keep their revision.
   /// `PUT /metadata-fields`
   public func ensure(_ options: MetadataFieldsEnsureOptions, requestOptions: RequestOptions = .init()) async throws -> MetadataFieldsResource {
@@ -716,62 +743,35 @@ extension CalmLensServerClient.Posts {
 }
 
 extension CalmLensServerClient.ProjectSettings {
-  /// Get the project's settings, with every default filled in, and the revision to send back with a change.
+  /// Get the project's settings, including origins, discussions, human check and theme defaults filled in, and the revision to send back with a change.
   /// `GET /settings`
-  public func get(requestOptions: RequestOptions = .init()) async throws -> ProjectSettingsResource {
+  public func retrieve(requestOptions: RequestOptions = .init()) async throws -> ProjectSettingsResource {
     try await client.send(
-      "projectSettings.get", method: "GET", path: "/projects/\(try client.projectSegment())/settings",
+      "projectSettings.retrieve", method: "GET", path: "/projects/\(try client.projectSegment())/settings",
       options: NoOptions(), query: [], body: false,
       requestOptions: requestOptions)
   }
 
   /// Replace the project's settings. Settings left out return to their defaults. Unchanged settings keep their revision. The project's policy and metadata fields have their own endpoints.
   /// `PUT /settings`
-  public func update(_ options: ProjectSettingsUpdateOptions, requestOptions: RequestOptions = .init()) async throws -> ProjectSettingsResource {
+  public func replace(_ options: ProjectSettingsReplaceOptions, requestOptions: RequestOptions = .init()) async throws -> ProjectSettingsResource {
     try await client.send(
-      "projectSettings.update", method: "PUT", path: "/projects/\(try client.projectSegment())/settings",
+      "projectSettings.replace", method: "PUT", path: "/projects/\(try client.projectSegment())/settings",
       options: options, query: [], body: true,
       requestOptions: requestOptions)
   }
 
   /// Change some of the project's settings, leaving the rest as they are. The body's `settings` is a JSON Merge Patch: `null` returns a setting to its default. Unchanged settings keep their revision.
   /// `PATCH /settings`
-  public func patch(_ options: ProjectSettingsPatchOptions, requestOptions: RequestOptions = .init()) async throws -> ProjectSettingsResource {
+  public func update(_ options: ProjectSettingsUpdateOptions, requestOptions: RequestOptions = .init()) async throws -> ProjectSettingsResource {
     try await client.send(
-      "projectSettings.patch", method: "PATCH", path: "/projects/\(try client.projectSegment())/settings",
+      "projectSettings.update", method: "PATCH", path: "/projects/\(try client.projectSegment())/settings",
       options: options, query: [], body: true,
       requestOptions: requestOptions)
   }
 }
 
 extension CalmLensServerClient.Projects {
-  /// Get the project’s platform settings.
-  /// `GET /platform-settings`
-  public func getPlatformSettings(requestOptions: RequestOptions = .init()) async throws -> ProjectPlatformSettings {
-    try await client.send(
-      "projects.getPlatformSettings", method: "GET", path: "/projects/\(try client.projectSegment())/platform-settings",
-      options: NoOptions(), query: [], body: false,
-      requestOptions: requestOptions)
-  }
-
-  /// Change project origins, native access, upload defaults, theme or discussion settings.
-  /// `PATCH /platform-settings`
-  public func updatePlatformSettings(_ options: ProjectsUpdatePlatformSettingsOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> ProjectPlatformSettings {
-    try await client.send(
-      "projects.updatePlatformSettings", method: "PATCH", path: "/projects/\(try client.projectSegment())/platform-settings",
-      options: options, query: [], body: true,
-      requestOptions: requestOptions)
-  }
-
-  /// Create a short-lived, read-only token that lets the media picker on one of the project's pages list the project's allowed assets and folders, without an API key in the browser. The token acts for the API key that created it: the key needs `assets:read` (in the folder, when you limit the token to one), and the picker stops listing once the key is revoked or loses it. Create one per editor session on your server.
-  /// `POST /picker-tokens`
-  public func createPickerToken(_ options: ProjectsCreatePickerTokenOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> PickerToken {
-    try await client.send(
-      "projects.createPickerToken", method: "POST", path: "/projects/\(try client.projectSegment())/picker-tokens",
-      options: options, query: [], body: true,
-      requestOptions: requestOptions)
-  }
-
   /// Import up to 1,000 posts from another discussion system, with their threads, replies and authors. Send a large export in batches, parents first; posts imported before are skipped, or updated with `update`.
   /// `POST /discussion-imports`
   public func importDiscussions(_ options: ProjectsImportDiscussionsOptions, requestOptions: RequestOptions = .init()) async throws -> DiscussionImportResult {
@@ -839,6 +839,33 @@ extension CalmLensServerClient.Uploaders {
       let page = try await self.list(options, requestOptions: requestOptions)
       return (page.items, page.nextCursor, page.hasMore)
     }
+  }
+
+  /// Get one of the project's uploaders by ID.
+  /// `GET /uploaders/:uploaderId`
+  public func retrieve(_ uploaderId: String, requestOptions: RequestOptions = .init()) async throws -> Uploader {
+    try await client.send(
+      "uploaders.retrieve", method: "GET", path: "/uploaders/\(try PathSegment.encode(uploaderId))",
+      options: NoOptions(), query: [], body: false,
+      requestOptions: requestOptions)
+  }
+
+  /// Create a new uploader in the project. The `key` must be unique within the project.
+  /// `POST /uploaders`
+  public func create(_ options: UploadersCreateOptions, requestOptions: RequestOptions = .init()) async throws -> Uploader {
+    try await client.send(
+      "uploaders.create", method: "POST", path: "/projects/\(try client.projectSegment())/uploaders",
+      options: options, query: [], body: true,
+      requestOptions: requestOptions)
+  }
+
+  /// Update an existing uploader. Send `revision` to guard against concurrent edits.
+  /// `PATCH /uploaders/:uploaderId`
+  public func update(_ uploaderId: String, _ options: UploadersUpdateOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> Uploader {
+    try await client.send(
+      "uploaders.update", method: "PATCH", path: "/uploaders/\(try PathSegment.encode(uploaderId))",
+      options: options, query: [], body: true,
+      requestOptions: requestOptions)
   }
 
   /// Create each uploader, or replace it with the definition sent, by key. Fields left out take their defaults. An unchanged uploader is returned as it is, with the same revision, so deploys can send their uploaders every time. Every uploader is checked before any is saved.

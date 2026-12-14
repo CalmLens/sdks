@@ -42,7 +42,7 @@ from calmlens import errors as errors_module
 from calmlens._mock_text_links import text_links
 from calmlens._option_keys import NULLABLE_OPTION_KEYS
 from calmlens.client import _check_transform_options, _is_accepted_upload_mime_type, _serialize_transform
-from calmlens.testing import MockCalmLensServerClient, create_mock_api_key, sign_author_token, sign_upload_token
+from calmlens.testing import MockCalmLensServerClient, create_mock_api_key, sign_client_token
 from calmlens.testing import _InvalidSelector, _parse_transform_selector
 from calmlens.types import IMAGE_TRANSFORM_COLOUR_KEYS, ImageTransformOptions
 from calmlens.webhooks import create_webhook_headers, create_webhook_signature_header
@@ -945,7 +945,7 @@ def _present(capability: dict[str, Any]) -> bool:
 
 
 #: The client's resource classes, whose public methods the stale-method check lists.
-_RESOURCE_CLASSES = {"Assets", "Folders", "HashLists", "Authors", "UploadTokens", "AuthorTokens", "Projects", "Domains",
+_RESOURCE_CLASSES = {"Assets", "Folders", "HashLists", "Authors", "ClientTokens", "Projects", "Domains",
                      "Threads", "Posts", "Policies", "Lenses", "Uploaders",
                      "ProjectSettings", "MetadataFields", "Text", "Events", "CDN"}
 
@@ -1029,7 +1029,7 @@ class SurfaceTests(unittest.TestCase):
             "retryAfterMaxMs": client_module._MAX_RETRY_AFTER_SECONDS * 1000,
             "maxResponseBytes": c.max_response_bytes, "partSizeBytes": c.part_size_bytes,
             "signedUrlExpiresIn": client_module.DEFAULT_SIGNED_URL_EXPIRES_IN,
-            "uploadTokenExpiresInSeconds": client_module.DEFAULT_UPLOAD_TOKEN_EXPIRES_IN,
+            "clientTokenExpiresInSeconds": client_module.DEFAULT_CLIENT_TOKEN_EXPIRES_IN,
             "waitForDecisionTimeoutMs": client_module.DEFAULT_DECISION_TIMEOUT * 1000,
             "waitForDecisionFirstIntervalMs": client_module.DECISION_POLL_FIRST_DELAY * 1000,
             "waitForDecisionIntervalFactor": client_module.DECISION_POLL_DELAY_FACTOR,
@@ -1058,128 +1058,147 @@ class SurfaceTests(unittest.TestCase):
                 self.assertIsNone(raised.exception.request_id)
 
 
-# ---- upload-tokens.json -----------------------------------------------------------------------
+# ---- client-tokens.json -----------------------------------------------------------------------
 
-def _decode_claims(token: str) -> tuple[dict[str, Any], str, str]:
-    body, signature = token.removeprefix("clut_").split(".")
-    return json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))), body, signature
+def _decode_client_token(token: str) -> tuple[dict[str, Any], str, str] | None:
+    if not token.startswith("clct_"):
+        return None
+    parts = token[len("clct_"):].split(".")
+    if len(parts) != 2:
+        return None
+    body, signature = parts
+    if not body or not re.fullmatch(r"[0-9a-f]{64}", signature):
+        return None
+    try:
+        claims = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)).decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return None
+    if not isinstance(claims, dict) or claims.get("v") != 1:
+        return None
+    if not isinstance(claims.get("p"), str) or not claims["p"]:
+        return None
+    if not isinstance(claims.get("k"), str) or not claims["k"]:
+        return None
+    exp = claims.get("e")
+    if isinstance(exp, bool) or not isinstance(exp, (int, float)):
+        return None
+    if all(claims.get(k) is None for k in ("r", "u", "a")):
+        return None
+    return claims, body, signature
 
 
-class UploadTokenTests(unittest.TestCase):
-    fixture = _fixture("upload-tokens.json")
+class ClientTokenTests(unittest.TestCase):
+    fixture = _fixture("client-tokens.json")
 
     def test_signs_exactly(self) -> None:
-        for case in self.fixture["signing"]:
-            with self.subTest(case["name"]):
-                signed = sign_upload_token(case['apiKey'], **_python_options(case['options']), now=case['now'], nonce=case['nonce'])
-                self.assertEqual(_wire(signed), {"token": case["expected"]["token"], "expiresAt": case["expected"]["expiresAt"]})
-
-    def test_signs_with_the_clients_clock_and_a_fresh_nonce(self) -> None:
-        import time
+        self.assertEqual(client_module._CLIENT_TOKEN_PREFIX, self.fixture["prefix"])
+        self.assertEqual(client_module._CLIENT_TOKEN_CONTEXT, self.fixture["signingContext"])
+        self.assertEqual(client_module.DEFAULT_CLIENT_TOKEN_EXPIRES_IN, self.fixture["defaultExpiresInSeconds"])
+        self.assertEqual(client_module.MAX_CLIENT_TOKEN_EXPIRES_IN, self.fixture["maxExpiresInSeconds"])
         for case in self.fixture["signing"]:
             with self.subTest(case["name"]):
                 expected = case["expected"]
-                c = CalmLensServerClient(api_key=case["apiKey"], project_id="project-1")
+                signed = sign_client_token(
+                    case["apiKey"],
+                    project_id=case["projectId"],
+                    **_python_options(case["options"]),
+                    now=case["now"],
+                    nonce=case["nonce"],
+                )
+                self.assertEqual(_wire(signed), {"token": expected["token"], "expiresAt": expected["expiresAt"]})
+                decoded = _decode_client_token(signed["token"])
+                assert decoded is not None
+                claims, body, signature = decoded
+                self.assertEqual(body, expected["body"])
+                self.assertEqual(
+                    base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)).decode("utf-8"),
+                    expected["bodyJson"],
+                )
+                self.assertEqual(claims, expected["claims"])
+                self.assertEqual(
+                    signature,
+                    hmac.new(
+                        expected["signingSecret"].encode(),
+                        (self.fixture["signingContext"] + body).encode(),
+                        hashlib.sha256,
+                    ).hexdigest(),
+                )
+                self.assertEqual(hashlib.sha256(case["apiKey"].encode()).hexdigest(), expected["signingSecret"])
+
+    def test_signs_with_the_clients_clock_and_a_fresh_nonce(self) -> None:
+        for case in self.fixture["signing"]:
+            with self.subTest(case["name"]):
+                expected = case["expected"]
+                c = CalmLensServerClient(api_key=case["apiKey"], project_id=case["projectId"])
                 before = int(time.time() * 1000)
-                signed = c.upload_tokens.sign(**_python_options(case['options']))
+                signed = c.client_tokens.sign(**_python_options(case["options"]))
                 after = int(time.time() * 1000)
-                claims, body, signature = _decode_claims(signed["token"])
+                decoded = _decode_client_token(signed["token"])
+                assert decoded is not None
+                claims, body, signature = decoded
                 lifetime = expected["expiresAt"] - case["now"]
-                self.assertEqual(claims, {**expected["claims"], "e": signed["expiresAt"], "n": claims["n"]})
-                self.assertNotEqual(claims["n"], case["nonce"])
-                self.assertRegex(claims["n"], _UUID_V4)
+                expected_claims = copy.deepcopy(expected["claims"])
+                expected_claims["e"] = signed["expiresAt"]
+                if isinstance(claims.get("u"), dict) and "n" in claims["u"]:
+                    self.assertNotEqual(claims["u"]["n"], case["nonce"])
+                    self.assertRegex(claims["u"]["n"], _UUID_V4)
+                    expected_claims["u"]["n"] = claims["u"]["n"]
+                self.assertEqual(claims, expected_claims)
                 self.assertGreaterEqual(signed["expiresAt"] - before, lifetime)
                 self.assertLessEqual(signed["expiresAt"] - after, lifetime)
-                want = hmac.new(expected["signingSecret"].encode(),
-                                (self.fixture["signingContext"] + body).encode(), hashlib.sha256).hexdigest()
+                want = hmac.new(
+                    expected["signingSecret"].encode(),
+                    (self.fixture["signingContext"] + body).encode(),
+                    hashlib.sha256,
+                ).hexdigest()
                 self.assertEqual(signature, want)
 
     def test_rejections(self) -> None:
         for case in self.fixture["rejections"]:
             with self.subTest(case["name"]):
-                c = CalmLensServerClient(api_key=case["apiKey"], project_id="project-1")
+                opts = _python_options(case["options"])
+                project_id = opts.pop("project_id")
+                c = CalmLensServerClient(api_key=case["apiKey"], project_id=project_id)
                 with self.assertRaises(CalmLensError) as raised:
-                    c.upload_tokens.sign(**_python_options(case['options']))
+                    c.client_tokens.sign(**opts)
                 self.assertEqual(raised.exception.code, case["error"])
                 with self.assertRaises(CalmLensError) as raised:
-                    sign_upload_token(case['apiKey'], **_python_options(case['options']), now=0, nonce='n')
+                    sign_client_token(case["apiKey"], project_id=project_id, **opts, now=0, nonce="n")
                 self.assertEqual(raised.exception.code, case["error"])
 
-    def test_verification_cases_document_the_server(self) -> None:
-        # The Python SDK signs tokens but never decodes or verifies them; the server does.
+    def test_verification_decode_and_signature(self) -> None:
         for case in self.fixture["verification"]:
-            print(f"\nskipped upload token verification {case['name']!r} (not applicable: the Python SDK does "
-                  "not decode or verify upload tokens)")
-
-
-# ---- author-tokens.json -----------------------------------------------------------------------
-
-class AuthorTokenTests(unittest.TestCase):
-    fixture = _fixture("author-tokens.json")
-
-    def test_signs_exactly(self) -> None:
-        for case in self.fixture["signing"]:
             with self.subTest(case["name"]):
-                expected = case["expected"]
-                signed = sign_author_token(case["apiKey"], **_python_options(case["options"]), now=case["now"])
-                self.assertEqual(_wire(signed), {"token": expected["token"], "expiresAt": expected["expiresAt"]})
-                body, signature = signed["token"].removeprefix(self.fixture["prefix"]).split(".")
-                self.assertEqual(body, expected["body"])
-                self.assertEqual(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)).decode("utf-8"),
-                                 expected["bodyJson"])
-                self.assertEqual(json.loads(expected["bodyJson"]), expected["claims"])
-                self.assertEqual(signature, hmac.new(expected["signingSecret"].encode(),
-                                                     (self.fixture["signingContext"] + body).encode(),
-                                                     hashlib.sha256).hexdigest())
-                self.assertEqual(hashlib.sha256(case["apiKey"].encode()).hexdigest(), expected["signingSecret"])
-
-    def test_signs_with_the_clients_clock(self) -> None:
-        import time
-        for case in self.fixture["signing"]:
-            with self.subTest(case["name"]):
-                expected = case["expected"]
-                c = CalmLensServerClient(api_key=case["apiKey"], project_id=case["options"]["projectId"])
-                before = int(time.time() * 1000)
-                signed = c.author_tokens.sign(**{k: v for k, v in _python_options(case["options"]).items() if k != "project_id"})
-                after = int(time.time() * 1000)
-                body, signature = signed["token"].removeprefix(self.fixture["prefix"]).split(".")
-                claims = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
-                lifetime = expected["expiresAt"] - case["now"]
-                self.assertEqual(claims, {**expected["claims"], "e": signed["expiresAt"]})
-                self.assertGreaterEqual(signed["expiresAt"] - before, lifetime)
-                self.assertLessEqual(signed["expiresAt"] - after, lifetime)
-                self.assertEqual(signature, hmac.new(expected["signingSecret"].encode(),
-                                                     (self.fixture["signingContext"] + body).encode(),
-                                                     hashlib.sha256).hexdigest())
-
-    def test_rejections(self) -> None:
-        for case in self.fixture["rejections"]:
-            with self.subTest(case["name"]):
-                c = CalmLensServerClient(api_key=case["apiKey"], project_id=case["options"]["projectId"])
-                with self.assertRaises(CalmLensError) as raised:
-                    c.author_tokens.sign(**{k: v for k, v in _python_options(case["options"]).items() if k != "project_id"})
-                self.assertEqual(raised.exception.code, case["error"])
-                with self.assertRaises(CalmLensError) as raised:
-                    sign_author_token(case["apiKey"], **_python_options(case["options"]), now=0)
-                self.assertEqual(raised.exception.code, case["error"])
+                decoded = _decode_client_token(case["token"])
+                verified = False
+                if decoded is not None:
+                    _, body, signature = decoded
+                    secret = hashlib.sha256(case["apiKey"].encode("utf-8")).hexdigest().encode("ascii")
+                    expected = hmac.new(
+                        secret,
+                        (self.fixture["signingContext"] + body).encode("utf-8"),
+                        hashlib.sha256,
+                    ).hexdigest()
+                    verified = hmac.compare_digest(signature, expected)
+                self.assertEqual(verified, case["decodesAndVerifies"])
 
     def test_refuses_a_lifetime_over_an_hour(self) -> None:
-        user = {"id": "user-1", "name": "Priya"}
-        signed = sign_author_token("clsk_test_key", project_id="project-1", user=user, expires_in_seconds=3600, now=0)
+        author = {"id": "user-1", "name": "Priya"}
+        signed = sign_client_token("clsk_test_key", project_id="project-1", author=author, expires_in=3600, now=0)
         self.assertEqual(signed["expiresAt"], 3_600_000)
         for ttl in (3601, 7200):
             with self.subTest(ttl), self.assertRaises(CalmLensError) as raised:
-                sign_author_token("clsk_test_key", project_id="project-1", user=user, expires_in_seconds=ttl, now=0)
+                sign_client_token("clsk_test_key", project_id="project-1", author=author, expires_in=ttl, now=0)
             self.assertEqual(raised.exception.code, "sdk/invalid-argument")
 
     def test_refuses_an_email_that_is_not_an_email_address(self) -> None:
         for email in ("priya", "priya@", "@example.com", "pri ya@example.com", "a@b@c", "a" * 310 + "@example.com"):
             with self.subTest(email), self.assertRaises(CalmLensError) as raised:
-                sign_author_token("clsk_test_key", project_id="project-1", user={"id": "user-1", "name": "Priya", "email": email},
-                                  now=0)
+                sign_client_token("clsk_test_key", project_id="project-1",
+                                  author={"id": "user-1", "name": "Priya", "email": email}, now=0)
             self.assertEqual(raised.exception.code, "sdk/invalid-argument")
-        signed = sign_author_token("clsk_test_key", project_id="project-1",
-                                   user={"id": "user-1", "name": "Priya", "email": "priya@example.com"}, now=0)
+        signed = sign_client_token("clsk_test_key", project_id="project-1",
+                                   author={"id": "user-1", "name": "Priya", "email": "priya@example.com"}, now=0)
         self.assertEqual(signed["expiresAt"], 600_000)
 
 

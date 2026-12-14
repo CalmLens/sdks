@@ -144,7 +144,7 @@ class MockClientTest {
 
   @Test void failuresMustNameAnOperationThatSendsARequest() {
     var options = new MockCalmLensServerClient.FailureOptions();
-    assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(CalmLensException.class, () -> options.operation("uploadTokens.sign")).getCode());
+    assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(CalmLensException.class, () -> options.operation("clientTokens.sign")).getCode());
     MockCalmLensServerClient mock = new MockCalmLensServerClient();
     assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(CalmLensException.class, () -> mock.failNextRequest("made/up")).getCode());
     // A decision is a request too, so its failure waits for it.

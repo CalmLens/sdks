@@ -132,13 +132,13 @@ export const createHandler = (options: HandlerOptions) => {
     if (!member) return json(401, { ok: false, error: "not signed in" }, cors);
     const profile = await options.moderator.ghost.findMemberByEmail(member.email);
     if (!profile) return json(401, { ok: false, error: "not a member" }, cors);
-    const { token, expiresAt } = await options.client.authorTokens.sign({
-      user: {
+    const { token, expiresAt } = await options.client.clientTokens.sign({
+      author: {
         id: memberAuthorId(profile.uuid),
         name: (profile.name?.trim() || profile.email.split("@")[0] || "Member").slice(0, 80),
         email: profile.email,
       },
-      expiresInSeconds: 600,
+      expiresIn: 600,
     });
     return json(200, { ok: true, token, expiresAt }, { ...cors, "cache-control": "no-store" });
   };

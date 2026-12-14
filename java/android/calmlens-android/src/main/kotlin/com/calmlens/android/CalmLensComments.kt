@@ -83,17 +83,19 @@ import kotlinx.coroutines.withContext
  * A comment thread for a project with native apps on: the thread's comments and replies, likes, edits,
  * reports, a composer for signed-in readers, and the project's human check when it asks for one.
  *
- * Readers sign in with an author token your server signs for its signed-in user
- * (`authorTokens.sign`); without one the thread is read-only. While it's shown, the view keeps a
+ * Readers sign in with a client token your server signs for its signed-in user
+ * (`clientTokens.sign` with `author` enabled); without one the thread is read-only. While it's shown, the view keeps a
  * live connection to the thread, as the comments widget does, so comments others post, edits,
  * removals, the count and the thread closing appear without reloading. Element test tags (also resource
  * IDs) follow the SDK's UI contract: `comments.composer`, `comments.post`, `comment.<id>.like` and
  * so on.
  *
- * @param projectId the project ID
- * @param namespace thread namespace within this project, or null for the default
  * @param thread the thread's key, such as the article's ID
- * @param authorToken the reader's author token (`clat_…`), or null for a signed-out reader
+ * @param projectId the project ID, or null when passing a static `clct_` token
+ * @param token the reader's client token (`clct_…`), or null for a signed-out reader
+ * @param getToken fetches a client token for the reader
+ * @param tokenUrl endpoint URL to `POST` `{ "projectId" }` and read `{ "token" }`
+ * @param namespace thread namespace within this project, or null for the default
  * @param baseUrl the API, `https://api.calmlens.com/v1` by default
  * @param cdnBaseUrl the CDN, for the human check
  * @param messages the text, to translate or reword it
@@ -108,10 +110,12 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 public fun CalmLensComments(
-  projectId: String,
   thread: String,
-  authorToken: String?,
   modifier: Modifier = Modifier,
+  projectId: String? = null,
+  token: String? = null,
+  getToken: (suspend () -> String)? = null,
+  tokenUrl: String? = null,
   namespace: String? = null,
   baseUrl: String? = LocalCalmLensBaseUrl.current,
   cdnBaseUrl: String = LocalCalmLensCdnBaseUrl.current,
@@ -123,14 +127,18 @@ public fun CalmLensComments(
   imageLoader: CalmLensImageLoader = LocalCalmLensImageLoader.current,
   onCommentPosted: (Comment) -> Unit = {},
 ) {
-  val webCheck = remember(cdnBaseUrl, projectId) { WebViewHumanCheck(cdnBaseUrl, projectId) }
-  val client = remember(projectId, namespace, baseUrl, transport, humanCheck, authorToken) {
-    CalmLensCommentsClient.builder(projectId).namespace(namespace).baseUrl(baseUrl).transport(transport).humanCheck(humanCheck ?: webCheck).build()
+  val resolvedProjectId = remember(projectId, token) {
+    projectId ?: decodeClientTokenProjectId(token)
+      ?: throw CalmLensException.of(ErrorCodes.SDK_INVALID_CONFIG, "projectId (or a static clct_ token) is required")
+  }
+  val webCheck = remember(cdnBaseUrl, resolvedProjectId) { WebViewHumanCheck(cdnBaseUrl, resolvedProjectId) }
+  val client = remember(resolvedProjectId, namespace, baseUrl, transport, humanCheck, token, getToken, tokenUrl) {
+    CalmLensCommentsClient.builder(resolvedProjectId).namespace(namespace).baseUrl(baseUrl).transport(transport).humanCheck(humanCheck ?: webCheck).build()
   }
   val currentOnCommentPosted by rememberUpdatedState(onCommentPosted)
-  var savedDraft by rememberSaveable(projectId, namespace, thread) { mutableStateOf("") }
-  var savedReplyDraft by rememberSaveable(projectId, namespace, thread) { mutableStateOf("") }
-  var savedEditDraft by rememberSaveable(projectId, namespace, thread) { mutableStateOf("") }
+  var savedDraft by rememberSaveable(resolvedProjectId, namespace, thread) { mutableStateOf("") }
+  var savedReplyDraft by rememberSaveable(resolvedProjectId, namespace, thread) { mutableStateOf("") }
+  var savedEditDraft by rememberSaveable(resolvedProjectId, namespace, thread) { mutableStateOf("") }
   val state = remember(client, thread) {
     CommentsState(client, thread).apply {
       if (savedDraft.isNotEmpty()) draft = savedDraft
@@ -145,8 +153,8 @@ public fun CalmLensComments(
   }
   val scope = rememberCoroutineScope()
 
-  LaunchedEffect(state, authorToken, live) {
-    state.load(authorToken)
+  LaunchedEffect(state, token, getToken, tokenUrl, live) {
+    state.load(token, getToken, tokenUrl, transport, resolvedProjectId)
     if (live) state.listen(liveTransport ?: OkHttpLiveTransport)
   }
 
@@ -160,7 +168,7 @@ public fun CalmLensComments(
       when {
         state.loadFailed -> {
           Text(messages["loadFailed"], Modifier.testTag("comments.load-failed"))
-          TextButton(onClick = { scope.launch { state.load(authorToken) } }, Modifier.testTag("comments.retry")) {
+          TextButton(onClick = { scope.launch { state.load(token, getToken, tokenUrl, transport, resolvedProjectId) } }, Modifier.testTag("comments.retry")) {
             Text(messages["retry"])
           }
         }
@@ -540,10 +548,18 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
     }
   }
 
-  suspend fun load(authorToken: String?) {
+  suspend fun load(token: String?, getToken: (suspend () -> String)?, tokenUrl: String?, transport: Transport?, projectId: String) {
     loadFailed = false
     try {
-      if (authorToken != null && !client.isSignedIn()) io { client.signIn(authorToken) }
+      if (!client.isSignedIn()) {
+        val resolvedToken = when {
+          token != null -> token
+          getToken != null -> getToken()
+          tokenUrl != null -> io { fetchClientTokenFromUrl(transport, tokenUrl, projectId) }
+          else -> null
+        }
+        if (resolvedToken != null) io { client.signIn(resolvedToken) }
+      }
       signedIn = client.isSignedIn()
       val page = io { client.list(threadKey, order, null, null) }
       thread = page.thread()

@@ -1,6 +1,7 @@
 package com.calmlens.models;
 
 import com.calmlens.internal.Required;
+import java.util.Optional;
 
 /**
  * A project's settings and their revision.
@@ -9,6 +10,8 @@ public final class ProjectSettingsResource extends CalmLensObject {
   @Required private String projectId;
   @Required private Integer revision;
   @Required private ProjectSettings settings;
+  private String avatarUploaderId;
+  private String attachmentUploaderId;
 
   private ProjectSettingsResource() {}
 
@@ -20,4 +23,10 @@ public final class ProjectSettingsResource extends CalmLensObject {
 
   /** @return the settings */
   public ProjectSettings getSettings() { return required(settings, "settings"); }
+
+  /** @return uploader ID used for author avatars; empty when none is configured */
+  public Optional<String> getAvatarUploaderId() { return Optional.ofNullable(avatarUploaderId); }
+
+  /** @return uploader ID used for discussion attachments; empty when none is configured */
+  public Optional<String> getAttachmentUploaderId() { return Optional.ofNullable(attachmentUploaderId); }
 }

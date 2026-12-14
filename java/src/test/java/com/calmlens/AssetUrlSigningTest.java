@@ -42,7 +42,7 @@ class AssetUrlSigningTest {
 
   @Test void signsAnExternalIdGrantForTheOriginalLikeTheCdn() {
     SignedAssetUrl signed = client().cdn().signAssetUrlAt(CdnSignAssetUrlParams.builder().setExternalId("posts/42.v2 é")
-        .setResource(CdnResource.ORIGINAL).setExpiresIn(60L).build(), 1796330109000L - 60_000);
+        .setResource(CdnResource.ORIGINAL).setExpiresIn(60).build(), 1796330109000L - 60_000);
     assertEquals("https://cdn.calmlens.com/v1/assets/proj_abc123/sig_azEuTHBQaHhzSnhTUWNQLnRwaGw2bC5vLmV4dDpwb3N0cy80Mi52MiDDqcYhJ_dZs5ekV8pOPsXP7Ug/original",
         signed.getUrl());
   }
@@ -55,23 +55,23 @@ class AssetUrlSigningTest {
 
   @Test void refusesLifetimesUnderASecondAndLeavesTheMaximumToTheCdn() {
     CalmLensException error = assertThrows(CalmLensException.class,
-        () -> client().cdn().signAssetUrl(CdnSignAssetUrlParams.builder().setAssetId("asset_XyZ789").setExpiresIn(0L).build()));
+        () -> client().cdn().signAssetUrl(CdnSignAssetUrlParams.builder().setAssetId("asset_XyZ789").setExpiresIn(0).build()));
     assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, error.getCode());
     // Over a day is the CDN's to refuse: the URL is signed for the lifetime given.
-    SignedAssetUrl signed = client().cdn().signAssetUrlAt(CdnSignAssetUrlParams.builder().setAssetId("asset_XyZ789").setExpiresIn(86_401L).build(), 1_000_000L);
+    SignedAssetUrl signed = client().cdn().signAssetUrlAt(CdnSignAssetUrlParams.builder().setAssetId("asset_XyZ789").setExpiresIn(86_401).build(), 1_000_000L);
     assertEquals(Instant.ofEpochSecond(1_000 + 86_401), signed.getExpiresAt());
   }
 
   @Test void acceptsIntAndDurationExpiresInOverloads() {
     long now = 1796330109000L - 60_000;
-    SignedAssetUrl fromLong = client().cdn().signAssetUrlAt(CdnSignAssetUrlParams.builder().setAssetId("asset_XyZ789")
-        .setExpiresIn(60L).build(), now);
+    SignedAssetUrl fromBoxed = client().cdn().signAssetUrlAt(CdnSignAssetUrlParams.builder().setAssetId("asset_XyZ789")
+        .setExpiresIn(Integer.valueOf(60)).build(), now);
     SignedAssetUrl fromInt = client().cdn().signAssetUrlAt(CdnSignAssetUrlParams.builder().setAssetId("asset_XyZ789")
         .setExpiresIn(60).build(), now);
     SignedAssetUrl fromDuration = client().cdn().signAssetUrlAt(CdnSignAssetUrlParams.builder().setAssetId("asset_XyZ789")
         .setExpiresIn(Duration.ofMinutes(1)).build(), now);
-    assertEquals(fromLong.getUrl(), fromInt.getUrl());
-    assertEquals(fromLong.getUrl(), fromDuration.getUrl());
+    assertEquals(fromBoxed.getUrl(), fromInt.getUrl());
+    assertEquals(fromBoxed.getUrl(), fromDuration.getUrl());
     assertEquals(Instant.ofEpochSecond(1796330109L), fromDuration.getExpiresAt());
 
     CdnSignAssetUrlParams unset = CdnSignAssetUrlParams.builder().setAssetId("asset_XyZ789")

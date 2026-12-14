@@ -462,11 +462,6 @@ func (m *MetadataFieldsResource) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *MetadataItem) UnmarshalJSON(data []byte) error {
-	type plain MetadataItem
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
 func (m *ModerationContext) UnmarshalJSON(data []byte) error {
 	type plain ModerationContext
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -504,11 +499,6 @@ func (m *PersonDetectionFeatureOptions) UnmarshalJSON(data []byte) error {
 
 func (m *PersonDetectionResult) UnmarshalJSON(data []byte) error {
 	type plain PersonDetectionResult
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
-func (m *PickerToken) UnmarshalJSON(data []byte) error {
-	type plain PickerToken
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
@@ -609,11 +599,6 @@ func (m *SimilarAsset) UnmarshalJSON(data []byte) error {
 
 func (m *SimilarAssets) UnmarshalJSON(data []byte) error {
 	type plain SimilarAssets
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
-func (m *ProjectPlatformSettings) UnmarshalJSON(data []byte) error {
-	type plain ProjectPlatformSettings
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
@@ -833,8 +818,6 @@ func (m MetadataField) String() string { return showModel(m) }
 
 func (m MetadataFieldsResource) String() string { return showModel(m) }
 
-func (m MetadataItem) String() string { return showModel(m) }
-
 func (m ModerationContext) String() string { return showModel(m) }
 
 func (m ModerationContextItem) String() string { return showModel(m) }
@@ -850,8 +833,6 @@ func (m OCRResult) String() string { return showModel(m) }
 func (m PersonDetectionFeatureOptions) String() string { return showModel(m) }
 
 func (m PersonDetectionResult) String() string { return showModel(m) }
-
-func (m PickerToken) String() string { return showModel(m) }
 
 func (m Policy) String() string { return showModel(m) }
 
@@ -892,8 +873,6 @@ func (m SafetyHold) String() string { return showModel(m) }
 func (m SimilarAsset) String() string { return showModel(m) }
 
 func (m SimilarAssets) String() string { return showModel(m) }
-
-func (m ProjectPlatformSettings) String() string { return showModel(m) }
 
 func (m StreamingFeatureOptions) String() string { return showModel(m) }
 

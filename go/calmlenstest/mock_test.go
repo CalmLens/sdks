@@ -141,8 +141,7 @@ func TestUploaderAppliesToAMultipartFirstPart(t *testing.T) {
 	}
 	ctx := context.Background()
 	limit := int64(10)
-	_, err = c.Projects.GetPlatformSettings(ctx, calmlens.GetPlatformSettingsOptions{})
-	if err != nil {
+	if _, err = c.ProjectSettings.Retrieve(ctx, calmlens.RetrieveProjectSettingsOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	uploaders, err := c.Uploaders.Ensure(ctx, calmlens.EnsureUploadersOptions{Uploaders: []calmlens.UploaderDefinition{
@@ -871,23 +870,31 @@ func TestMockEventsFeedRefusesMalformedFiltersAndEnqueuedEventsHaveActors(t *tes
 	}
 }
 
-func TestMockSignsUploadTokensWithItsKeyWithoutARequest(t *testing.T) {
+func TestMockSignsClientTokensWithItsKeyWithoutARequest(t *testing.T) {
 	key := CreateMockAPIKey(nil)
 	c, err := NewServerClient(Options{APIKey: key})
 	if err != nil {
 		t.Fatal(err)
 	}
-	signed, err := c.UploadTokens.Sign(context.Background(), calmlens.SignUploadTokenOptions{UploaderID: "upl-1"})
+	signed, err := c.ClientTokens.Sign(context.Background(), calmlens.SignClientTokenOptions{
+		Upload: &calmlens.ClientTokenUploadOptions{UploaderID: "upl-1"},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	rest, _ := strings.CutPrefix(signed.Token, "clut_")
+	rest, _ := strings.CutPrefix(signed.Token, "clct_")
 	body, signature, _ := strings.Cut(rest, ".")
 	hash := sha256.Sum256([]byte(key))
 	mac := hmac.New(sha256.New, []byte(hex.EncodeToString(hash[:])))
-	mac.Write([]byte("calmlens-upload-token:v1:" + body))
+	mac.Write([]byte("calmlens-client-token:v1:" + body))
 	if signature != hex.EncodeToString(mac.Sum(nil)) || len(c.Requests()) != 0 {
 		t.Fatalf("signature %q, %d requests", signature, len(c.Requests()))
+	}
+	fixed, err := SignClientToken(key, "project-1", calmlens.SignClientTokenOptions{
+		Read: &calmlens.ClientTokenReadOptions{},
+	}, time.UnixMilli(1_700_000_000_000), "")
+	if err != nil || !strings.HasPrefix(fixed.Token, "clct_") || fixed.ExpiresAt != 1_700_000_600_000 {
+		t.Fatalf("SignClientToken: %+v, %v", fixed, err)
 	}
 }
 
@@ -1065,7 +1072,7 @@ func withoutIssueMessages(details map[string]any) map[string]any {
 }
 
 // The mock refuses, like the API's schema and before looking up the asset, what the typed client
-// can't send: metadata that isn't a list of { id, value } items, null for fields that don't take
+// can't send: metadata that isn't a map object, null for fields that don't take
 // null, and uploads of types CalmLens can't moderate.
 func TestMockValidatesRequestsTheClientCannotSend(t *testing.T) {
 	m, err := NewServerClient(Options{})
@@ -1089,16 +1096,14 @@ func TestMockValidatesRequestsTheClientCannotSend(t *testing.T) {
 		code                      calmlens.ErrorCode
 		details                   map[string]any
 	}{
-		{"JSON metadata object", "POST", assets, "wait=true", jsonHeader, `{"name":"x","url":"https://example.com","metadata":{"a":1}}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata")},
-		{"raw upload metadata item not an object", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","metadata":["source"]}`), calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata.0")},
-		{"raw upload metadata id not a string", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","metadata":[{"id":7,"value":1}]}`), calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata.0.id")},
-		{"raw upload metadata without a value", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","metadata":[{"id":"source"}]}`), calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "metadata.0.value")},
+		{"JSON metadata array", "POST", assets, "wait=true", jsonHeader, `{"name":"x","url":"https://example.com","metadata":["a"]}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata")},
+		{"raw upload metadata not an object", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","metadata":["source"]}`), calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata")},
 		{"upload form option the API doesn't know", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","colour":"red"}`), calmlens.CodeValidationInvalidRequest, issue("validation/unknown-field", "")},
 		{"upload form with its file first", "POST", assets, "contentType=text%2Fplain", upload("content"), fileFirst, calmlens.CodeUploadPayloadInvalid, map[string]any{}},
 		{"raw upload that isn't a form", "POST", assets, "contentType=text%2Fplain", http.Header{"X-Calmlens-Upload": {"content"}, "Content-Type": {"text/plain"}}, "hello", calmlens.CodeRequestUnsupportedContentType, map[string]any{"contentType": "text/plain"}},
 		{"upload form with fields in its query", "POST", assets, "contentType=text%2Fplain&tags=d&authorId=u", upload("content"), form(`{"name":"x"}`), calmlens.CodeUploadOptionsInQuery, map[string]any{"fields": []any{"tags", "authorId"}}},
 		{"JSON text with fields in its query", "POST", assets, "wait=true&context=" + url.QueryEscape(`{"items":[]}`), jsonHeader, `{"name":"x","content":{"plainText":"hi","type":"text/plain"}}`, calmlens.CodeUploadOptionsInQuery, map[string]any{"fields": []any{"context"}}},
-		{"update metadata object", "PATCH", "/assets/missing", "", jsonHeader, `{"metadata":{"a":1}}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata")},
+		{"update metadata array", "PATCH", "/assets/missing", "", jsonHeader, `{"metadata":["a"]}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata")},
 		{"update null name", "PATCH", "/assets/missing", "", jsonHeader, `{"name":null}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "name")},
 		{"delete with permanent not a boolean", "DELETE", "/assets/missing", "permanent=yes", http.Header{}, "", calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "permanent")},
 		{"raw upload of a refused type", "POST", assets, "contentType=application%2Fzip", upload("content"), form(`{"name":"x"}`), calmlens.CodeUploadUnsupportedType, map[string]any{"mimeType": "application/zip", "source": "calmlens"}},
@@ -1118,10 +1123,6 @@ func TestMockValidatesRequestsTheClientCannotSend(t *testing.T) {
 		{"hash list name too long", "POST", "/projects/project-1/hash-lists", "", jsonHeader, `{"name":"` + strings.Repeat("x", 200) + `","action":"flag"}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "name")},
 		{"hash list without an action", "POST", "/projects/project-1/hash-lists", "", jsonHeader, `{"name":"List"}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "action")},
 		{"form whose sizeInBytes isn't its file's", "POST", assets, "contentType=text%2Fplain&sizeInBytes=99", upload("content"), form(`{"name":"x"}`), calmlens.CodeUploadPayloadInvalid, map[string]any{}},
-		{"picker token option the API doesn't know", "POST", "/projects/project-1/picker-tokens", "", jsonHeader, `{"scope":"write"}`, calmlens.CodeValidationInvalidRequest, issue("validation/unknown-field", "")},
-		{"picker token lifetime that isn't whole", "POST", "/projects/project-1/picker-tokens", "", jsonHeader, `{"expiresInSeconds":1.5}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "expiresInSeconds")},
-		{"picker token folder that isn't text", "POST", "/projects/project-1/picker-tokens", "", jsonHeader, `{"folderId":7}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "folderId")},
-		{"picker token accept that isn't text", "POST", "/projects/project-1/picker-tokens", "", jsonHeader, `{"accept":["image/*"]}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "accept")},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -1694,12 +1695,12 @@ func TestMockPatchesProjectSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	if _, err = c.ProjectSettings.Update(ctx, calmlens.UpdateProjectSettingsOptions{Settings: calmlens.ProjectSettingsInput{
+	if _, err = c.ProjectSettings.Replace(ctx, calmlens.ReplaceProjectSettingsOptions{Settings: calmlens.ProjectSettingsInput{
 		RetainContent: calmlens.Ptr(false), HumanReview: &calmlens.HumanReviewSettingsInput{AllowedSamplePercent: calmlens.Ptr(10.0)},
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	patched, err := c.ProjectSettings.Patch(ctx, calmlens.PatchProjectSettingsOptions{Revision: 2, Settings: calmlens.ProjectSettingsPatch{
+	patched, err := c.ProjectSettings.Update(ctx, calmlens.UpdateProjectSettingsOptions{Revision: 2, Settings: calmlens.ProjectSettingsPatch{
 		StreamingEnabled: calmlens.Set(true),
 		HumanReview:      calmlens.Set(calmlens.HumanReviewSettingsPatch{UncertaintyMarginPercent: calmlens.Set(5.0)}),
 	}})
@@ -1710,11 +1711,11 @@ func TestMockPatchesProjectSettings(t *testing.T) {
 	if patched.Revision != 3 || got.RetainContent || !got.StreamingEnabled || got.HumanReview.AllowedSamplePercent != 10 || got.HumanReview.UncertaintyMarginPercent != 5 {
 		t.Fatalf("%+v", patched)
 	}
-	reset, err := c.ProjectSettings.Patch(ctx, calmlens.PatchProjectSettingsOptions{Settings: calmlens.ProjectSettingsPatch{RetainContent: calmlens.Null[bool]()}})
+	reset, err := c.ProjectSettings.Update(ctx, calmlens.UpdateProjectSettingsOptions{Settings: calmlens.ProjectSettingsPatch{RetainContent: calmlens.Null[bool]()}})
 	if err != nil || !reset.Settings.RetainContent || !reset.Settings.StreamingEnabled {
 		t.Fatal(reset, err)
 	}
-	if _, err = c.ProjectSettings.Patch(ctx, calmlens.PatchProjectSettingsOptions{Revision: 2, Settings: calmlens.ProjectSettingsPatch{StreamingEnabled: calmlens.Set(false)}}); calmlens.CodeOf(err) != calmlens.CodeProjectSettingsRevisionConflict {
+	if _, err = c.ProjectSettings.Update(ctx, calmlens.UpdateProjectSettingsOptions{Revision: 2, Settings: calmlens.ProjectSettingsPatch{StreamingEnabled: calmlens.Set(false)}}); calmlens.CodeOf(err) != calmlens.CodeProjectSettingsRevisionConflict {
 		t.Fatal(err)
 	}
 }
@@ -1727,7 +1728,7 @@ func TestMockPatchesAuthorSettingsOntoTheirDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	initial, err := c.ProjectSettings.Get(ctx, calmlens.GetProjectSettingsOptions{})
+	initial, err := c.ProjectSettings.Retrieve(ctx, calmlens.RetrieveProjectSettingsOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1742,7 +1743,7 @@ func TestMockPatchesAuthorSettingsOntoTheirDefaults(t *testing.T) {
 	if !repetition.Enabled || repetition.Copies != 5 || repetition.WindowHours != 24 || repetition.AcrossAuthors || repetition.Effect != calmlens.AuthorSignalEffectWatch || repetition.DurationDays != 7 {
 		t.Fatalf("%+v", repetition)
 	}
-	patched, err := c.ProjectSettings.Patch(ctx, calmlens.PatchProjectSettingsOptions{Settings: calmlens.ProjectSettingsPatch{
+	patched, err := c.ProjectSettings.Update(ctx, calmlens.UpdateProjectSettingsOptions{Settings: calmlens.ProjectSettingsPatch{
 		AuthorRules: calmlens.Set(calmlens.AuthorRulesPatch{Enabled: calmlens.Set(true), Strikes: calmlens.Set(2)}),
 		AuthorSignals: calmlens.Set(calmlens.AuthorSignalRulesPatch{
 			Velocity: calmlens.Set(calmlens.VelocitySignalRulePatch{Enabled: calmlens.Set(true), Uploads: calmlens.Set(5)}),
@@ -1769,7 +1770,7 @@ func TestMockPatchesAuthorSettingsOntoTheirDefaults(t *testing.T) {
 	if signals.Repetition.String() != repetition.String() {
 		t.Fatalf("repetition changed: %+v", signals.Repetition)
 	}
-	cleared, err := c.ProjectSettings.Patch(ctx, calmlens.PatchProjectSettingsOptions{Settings: calmlens.ProjectSettingsPatch{
+	cleared, err := c.ProjectSettings.Update(ctx, calmlens.UpdateProjectSettingsOptions{Settings: calmlens.ProjectSettingsPatch{
 		AuthorRules: calmlens.Null[calmlens.AuthorRulesPatch](), AuthorSignals: calmlens.Null[calmlens.AuthorSignalRulesPatch](),
 	}})
 	if err != nil {
@@ -1840,8 +1841,12 @@ func TestMockEventsSince(t *testing.T) {
 	if len(all) != 3 || len(recent) != 2 || recent[0] != all[1] {
 		t.Fatal(all, recent)
 	}
+	fromDefault := names(calmlens.ListEventsOptions{PageSize: 1})
+	if !reflect.DeepEqual(fromDefault, all) {
+		t.Fatalf("omitting Cursor and Since gave %v, want %v", fromDefault, all)
+	}
 	page, err := c.Events.List(ctx, calmlens.ListEventsOptions{})
-	if err != nil || len(page.Items) != 0 {
+	if err != nil || len(page.Items) == 0 {
 		t.Fatal(page, err)
 	}
 	if _, err = c.Events.List(ctx, calmlens.ListEventsOptions{Cursor: page.NextCursor, Since: calmlens.Ptr(int64(0))}); calmlens.CodeOf(err) != calmlens.CodeValidationInvalidRequest {
@@ -1926,10 +1931,6 @@ func TestMockReceivesUploaderUploads(t *testing.T) {
 	}
 	ctx := context.Background()
 	limit := int64(10)
-	_, err = c.Projects.GetPlatformSettings(ctx, calmlens.GetPlatformSettingsOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
 	uploaders, err := c.Uploaders.Ensure(ctx, calmlens.EnsureUploadersOptions{Uploaders: []calmlens.UploaderDefinition{
 		{Key: "avatar", Name: "Avatar", Visibility: calmlens.VisibilityPublic, MaxSizeInBytes: &limit, AllowedContentTypes: []string{"image/*"}},
 		{Key: "open", Name: "Open", Access: calmlens.UploaderAccessAnyone, DailyUploadLimit: calmlens.Ptr(5)},
@@ -1945,29 +1946,29 @@ func TestMockReceivesUploaderUploads(t *testing.T) {
 		}
 		return sdkErr.Code
 	}
-	token, err := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploaderID: avatar, ExternalID: calmlens.Ptr("user-42"), AuthorID: calmlens.Ptr("author-42")})
+	token, err := c.ClientTokens.Sign(ctx, calmlens.SignClientTokenOptions{
+		Upload: &calmlens.ClientTokenUploadOptions{UploaderID: avatar, ExternalID: calmlens.Ptr("user-42")},
+		Author: &calmlens.ClientTokenAuthorOptions{ID: "author-42"},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	png := UploaderUpload{UploaderID: avatar, UploadToken: token.Token, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}
-	if _, err = c.ReceiveUploaderUpload(ctx, UploaderUpload{UploaderID: avatar, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}); code(err) != calmlens.CodeUploadTokenInvalid {
+	if _, err = c.ReceiveUploaderUpload(ctx, UploaderUpload{UploaderID: avatar, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}); code(err) != calmlens.CodeClientTokenRequired {
 		t.Fatalf("no token: %v", err)
 	}
-	other, _ := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploaderID: open})
-	if _, err = c.ReceiveUploaderUpload(ctx, UploaderUpload{UploaderID: avatar, UploadToken: other.Token, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}); code(err) != calmlens.CodeUploadTokenInvalid {
+	other, _ := c.ClientTokens.Sign(ctx, calmlens.SignClientTokenOptions{
+		Upload: &calmlens.ClientTokenUploadOptions{UploaderID: open},
+	})
+	if _, err = c.ReceiveUploaderUpload(ctx, UploaderUpload{UploaderID: avatar, UploadToken: other.Token, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}); code(err) != calmlens.CodeClientTokenInvalid {
 		t.Fatalf("another uploader's token: %v", err)
 	}
-	// Like the API, a token that would outlive an hour (and a minute for clock skew) is refused
-	// with the longest a token may last.
-	long, err := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploaderID: avatar, ExpiresIn: 3600 + 120})
-	if err != nil {
-		t.Fatal(err)
-	}
-	lasting := png
-	lasting.UploadToken = long.Token
-	var lifetime *calmlens.Error
-	if _, err = c.ReceiveUploaderUpload(ctx, lasting); !errors.As(err, &lifetime) || lifetime.Code != calmlens.CodeUploadTokenInvalid || lifetime.Details["maxExpiresInSeconds"] != 3600 {
-		t.Fatalf("a token lasting over an hour: %v", err)
+	// Signing rejects lifetimes over an hour.
+	if _, err = c.ClientTokens.Sign(ctx, calmlens.SignClientTokenOptions{
+		Upload:    &calmlens.ClientTokenUploadOptions{UploaderID: avatar},
+		ExpiresIn: 3600 + 120,
+	}); code(err) != calmlens.CodeSDKInvalidArgument {
+		t.Fatalf("signing over an hour: %v", err)
 	}
 	tooBig := png
 	tooBig.Bytes = []byte("more than ten bytes")
@@ -1981,15 +1982,29 @@ func TestMockReceivesUploaderUploads(t *testing.T) {
 	if asset.ExternalID == nil || *asset.ExternalID != "user-42" || asset.AuthorID == nil || *asset.AuthorID != "author-42" || asset.Visibility != calmlens.VisibilityPublic || asset.UploaderID == nil || *asset.UploaderID != avatar {
 		t.Fatalf("uploaded %+v", asset)
 	}
-	if _, err = c.ReceiveUploaderUpload(ctx, png); code(err) != calmlens.CodeUploadTokenUsed {
-		t.Fatalf("reused token: %v", err)
+	if _, err = c.ReceiveUploaderUpload(ctx, png); code(err) != calmlens.CodeClientTokenUsed {
+		t.Fatalf("reused single-use token: %v", err)
+	}
+	reusable, err := c.ClientTokens.Sign(ctx, calmlens.SignClientTokenOptions{
+		Upload: &calmlens.ClientTokenUploadOptions{UploaderID: avatar, SingleUse: calmlens.Ptr(false)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.ReceiveUploaderUpload(ctx, UploaderUpload{UploaderID: avatar, UploadToken: reusable.Token, Name: "r1.png", ContentType: "image/png", Bytes: []byte("png")}); err != nil {
+		t.Fatalf("first reusable upload: %v", err)
+	}
+	if _, err = c.ReceiveUploaderUpload(ctx, UploaderUpload{UploaderID: avatar, UploadToken: reusable.Token, Name: "r2.png", ContentType: "image/png", Bytes: []byte("png")}); err != nil {
+		t.Fatalf("second reusable upload: %v", err)
 	}
 	if _, err = c.ReceiveUploaderUpload(ctx, UploaderUpload{UploaderID: open, Name: "a.txt", ContentType: "text/plain", Bytes: []byte("hi")}); err != nil {
 		t.Fatalf("an uploader open to anyone needs no token: %v", err)
 	}
-	late, _ := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploaderID: avatar})
+	late, _ := c.ClientTokens.Sign(ctx, calmlens.SignClientTokenOptions{
+		Upload: &calmlens.ClientTokenUploadOptions{UploaderID: avatar},
+	})
 	now += 2 * time.Hour.Milliseconds()
-	if _, err = c.ReceiveUploaderUpload(ctx, UploaderUpload{UploaderID: avatar, UploadToken: late.Token, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}); code(err) != calmlens.CodeUploadTokenExpired {
+	if _, err = c.ReceiveUploaderUpload(ctx, UploaderUpload{UploaderID: avatar, UploadToken: late.Token, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}); code(err) != calmlens.CodeClientTokenExpired {
 		t.Fatalf("expired token: %v", err)
 	}
 }
@@ -2001,10 +2016,6 @@ func TestMockUploaderUploadsJoinTheTokensBundle(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	_, err = c.Projects.GetPlatformSettings(ctx, calmlens.GetPlatformSettingsOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
 	uploaders, err := c.Uploaders.Ensure(ctx, calmlens.EnsureUploadersOptions{Uploaders: []calmlens.UploaderDefinition{
 		{Key: "post", Name: "Post", Visibility: calmlens.VisibilityPublic},
 	}})
@@ -2020,7 +2031,9 @@ func TestMockUploaderUploadsJoinTheTokensBundle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	token, err := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploaderID: uploaderID, ParentID: &bundle.ID})
+	token, err := c.ClientTokens.Sign(ctx, calmlens.SignClientTokenOptions{
+		Upload: &calmlens.ClientTokenUploadOptions{UploaderID: uploaderID, ParentID: &bundle.ID},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2116,75 +2129,6 @@ func fixtureValue(t *testing.T, cases []map[string]any, operation, variant strin
 	return ""
 }
 
-// Uploads record their project, from the uploader or named on a server upload; the project's lists and
-// the project's lists filtered by project or uploader hold them, and an uploader without a folder of
-// its own uses its project's default folder.
-func TestMockCreatesPickerTokens(t *testing.T) {
-	now := time.Now().UnixMilli()
-	c, err := NewServerClient(Options{Now: func() int64 { return now }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx := context.Background()
-	_, err = c.Projects.GetPlatformSettings(ctx, calmlens.GetPlatformSettingsOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	first, err := c.Projects.CreatePickerToken(ctx, calmlens.CreatePickerTokenOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.HasPrefix(first.Token, "clpt_") || first.ExpiresAt != now+600_000 {
-		t.Fatalf("token %+v", first)
-	}
-	second, err := c.Projects.CreatePickerToken(ctx, calmlens.CreatePickerTokenOptions{ExpiresInSeconds: calmlens.Ptr(3600), Accept: calmlens.Ptr(" Image/* , video/mp4,image/*")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if second.Token == first.Token || second.ExpiresAt != now+3_600_000 {
-		t.Fatalf("tokens %+v and %+v", first, second)
-	}
-	types := strings.TrimSuffix(strings.Repeat("image/png,", 20), ",")
-	if _, err = c.Projects.CreatePickerToken(ctx, calmlens.CreatePickerTokenOptions{Accept: &types}); err != nil {
-		t.Fatalf("20 types: %v", err)
-	}
-	tooMany := ""
-	for i := range 21 {
-		tooMany += fmt.Sprintf("image/x-%d,", i)
-	}
-	refused := []struct {
-		name    string
-		options calmlens.CreatePickerTokenOptions
-		code    calmlens.ErrorCode
-		path    string
-	}{
-		{"no lifetime", calmlens.CreatePickerTokenOptions{ExpiresInSeconds: calmlens.Ptr(0)}, "validation/too-small", "expiresInSeconds"},
-		{"over an hour", calmlens.CreatePickerTokenOptions{ExpiresInSeconds: calmlens.Ptr(3601)}, "validation/too-big", "expiresInSeconds"},
-		{"folder ID of another form", calmlens.CreatePickerTokenOptions{FolderID: calmlens.Ptr("folder-1")}, "validation/invalid-format", "folderId"},
-		{"file extension", calmlens.CreatePickerTokenOptions{Accept: calmlens.Ptr("image/*,.jpg")}, "validation/invalid-format", "accept"},
-		{"no types", calmlens.CreatePickerTokenOptions{Accept: calmlens.Ptr(" , ")}, "validation/invalid-format", "accept"},
-		{"21 types", calmlens.CreatePickerTokenOptions{Accept: &tooMany}, "validation/invalid-format", "accept"},
-		{"over 500 characters", calmlens.CreatePickerTokenOptions{Accept: calmlens.Ptr("image/" + strings.Repeat("x", 495))}, "validation/too-big", "accept"},
-	}
-	for _, r := range refused {
-		_, err := c.Projects.CreatePickerToken(ctx, r.options)
-		var sdkErr *calmlens.Error
-		if !errors.As(err, &sdkErr) || sdkErr.Code != calmlens.CodeValidationInvalidRequest {
-			t.Fatalf("%s: %v", r.name, err)
-		}
-		if issues, _ := sdkErr.Details["issues"].([]any); len(issues) != 1 {
-			t.Fatalf("%s: issues %v", r.name, sdkErr.Details)
-		}
-		if got := sdkErr.Details["issues"].([]any)[0].(map[string]any); got["code"] != string(r.code) || got["path"] != r.path {
-			t.Fatalf("%s: issue %v", r.name, got)
-		}
-	}
-	var notFound *calmlens.Error
-	if _, err = c.Projects.CreatePickerToken(ctx, calmlens.CreatePickerTokenOptions{FolderID: calmlens.Ptr("fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P")}); !errors.As(err, &notFound) || notFound.Code != calmlens.CodeFolderNotFound {
-		t.Fatal(err)
-	}
-}
-
 // A narrower key sees the trash only in the folders where it holds assets:trash, and a refusal
 // names the permission it lacks; the test's own controls still reach a trashed asset.
 func TestMockTrashFollowsAssetsTrashGrants(t *testing.T) {
@@ -2277,10 +2221,6 @@ func TestMockImportsAGuestByEmailAndRefusesAnAuthorWithNeither(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	_, err = c.Projects.GetPlatformSettings(ctx, calmlens.GetPlatformSettingsOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
 	line := calmlens.DiscussionImportLine{
 		ID: "c1", Thread: calmlens.DiscussionImportThread{Key: "post-1"}, Body: "Hello", CreatedAt: 1_700_000_000_000,
 		Author: calmlens.DiscussionImportAuthor{Name: "Guest", Email: calmlens.Set("Guest@Example.com")},
@@ -2319,22 +2259,24 @@ func TestMockDiscussionAttachmentsSettingAndImportValidation(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	project, err := c.Projects.GetPlatformSettings(ctx, calmlens.GetPlatformSettingsOptions{})
+	project, err := c.ProjectSettings.Retrieve(ctx, calmlens.RetrieveProjectSettingsOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if project.Discussions.Attachments || project.AttachmentUploaderID != nil {
-		t.Fatalf("default project attachments = %v uploader = %v, want false / nil", project.Discussions.Attachments, project.AttachmentUploaderID)
+	if project.Settings.Discussions.Attachments || project.AttachmentUploaderID != nil {
+		t.Fatalf("default project attachments = %v uploader = %v, want false / nil", project.Settings.Discussions.Attachments, project.AttachmentUploaderID)
 	}
 
-	updated, err := c.Projects.UpdatePlatformSettings(ctx, calmlens.UpdatePlatformSettingsOptions{
-		Discussions: &calmlens.DiscussionSettingsUpdate{Attachments: calmlens.Ptr(true)},
+	updated, err := c.ProjectSettings.Update(ctx, calmlens.UpdateProjectSettingsOptions{
+		Settings: calmlens.ProjectSettingsPatch{
+			Discussions: calmlens.Set(calmlens.DiscussionSettingsPatch{Attachments: calmlens.Set(true)}),
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !updated.Discussions.Attachments || updated.AttachmentUploaderID != nil {
-		t.Fatalf("updated project attachments = %v uploader = %v, want true / nil", updated.Discussions.Attachments, updated.AttachmentUploaderID)
+	if !updated.Settings.Discussions.Attachments || updated.AttachmentUploaderID != nil {
+		t.Fatalf("updated project attachments = %v uploader = %v, want true / nil", updated.Settings.Discussions.Attachments, updated.AttachmentUploaderID)
 	}
 
 	line := calmlens.DiscussionImportLine{
@@ -2420,4 +2362,380 @@ func TestMockDiscussionAttachmentsSettingAndImportValidation(t *testing.T) {
 		},
 	})
 	expectValidation("null attachment url", err, "validation/invalid-type", "posts.0.attachments.0.url")
+}
+
+func TestMockUnifiedProjectSettingsReplaceAndUpdate(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+
+	initial, err := c.ProjectSettings.Retrieve(ctx, calmlens.RetrieveProjectSettingsOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if initial.AvatarUploaderID != nil || initial.AttachmentUploaderID != nil ||
+		len(initial.Settings.Origins) != 0 || initial.Settings.DefaultFolderID != nil ||
+		initial.Settings.HumanCheck != calmlens.ProjectHumanCheckInvisible || initial.Settings.NativeApps {
+		t.Fatalf("unexpected initial settings: %+v", initial)
+	}
+
+	folder, err := c.Folders.Create(ctx, calmlens.CreateFolderOptions{Name: "Visitors"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	replaced, err := c.ProjectSettings.Replace(ctx, calmlens.ReplaceProjectSettingsOptions{
+		Revision: initial.Revision,
+		Settings: calmlens.ProjectSettingsInput{
+			Origins:         []string{"https://App.Example.com"},
+			DefaultFolderID: calmlens.Set(folder.ID),
+			HumanCheck:      calmlens.ProjectHumanCheckAlways,
+			NativeApps:      calmlens.Ptr(true),
+			Discussions: &calmlens.DiscussionSettings{
+				Enabled:        true,
+				Premoderation:  calmlens.DiscussionPremoderationOff,
+				NewAuthorPosts: 3,
+				Sort:           calmlens.DiscussionSortNewest,
+				CloseAfterDays: calmlens.Ptr(14),
+				SignIn:         calmlens.DiscussionSignIn{SSO: true, Email: false},
+			},
+			Theme: &calmlens.SiteTheme{
+				ColorScheme: calmlens.SiteColorSchemeDark,
+				Radius:      calmlens.Ptr(12),
+				Light:       calmlens.SiteThemePalette{Primary: calmlens.Ptr("#112233")},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(replaced.Settings.Origins, []string{"https://app.example.com"}) ||
+		replaced.Settings.DefaultFolderID == nil || *replaced.Settings.DefaultFolderID != folder.ID ||
+		replaced.Settings.HumanCheck != calmlens.ProjectHumanCheckAlways || !replaced.Settings.NativeApps ||
+		!replaced.Settings.Discussions.Enabled || *replaced.Settings.Discussions.CloseAfterDays != 14 ||
+		!replaced.Settings.Discussions.SignIn.SSO || replaced.Settings.Discussions.SignIn.Email ||
+		replaced.Settings.Theme.ColorScheme != calmlens.SiteColorSchemeDark || *replaced.Settings.Theme.Radius != 12 ||
+		replaced.Settings.Theme.Light.Primary == nil || *replaced.Settings.Theme.Light.Primary != "#112233" {
+		t.Fatalf("unexpected replaced settings: %+v", replaced.Settings)
+	}
+
+	patched, err := c.ProjectSettings.Update(ctx, calmlens.UpdateProjectSettingsOptions{
+		Revision: replaced.Revision,
+		Settings: calmlens.ProjectSettingsPatch{
+			DefaultFolderID: calmlens.Null[string](),
+			Discussions: calmlens.Set(calmlens.DiscussionSettingsPatch{
+				CloseAfterDays: calmlens.Null[int](),
+				SignIn:         calmlens.Set(calmlens.DiscussionSignInPatch{Email: calmlens.Set(true)}),
+			}),
+			Theme: calmlens.Set(calmlens.SiteThemePatch{
+				Radius: calmlens.Null[int](),
+				Dark:   calmlens.Set(calmlens.SiteThemePalettePatch{Surface: calmlens.Set("#000000")}),
+			}),
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if patched.Settings.DefaultFolderID != nil || patched.Settings.Discussions.CloseAfterDays != nil ||
+		!patched.Settings.Discussions.SignIn.SSO || !patched.Settings.Discussions.SignIn.Email ||
+		patched.Settings.Theme.Radius != nil || patched.Settings.Theme.Light.Primary == nil ||
+		*patched.Settings.Theme.Light.Primary != "#112233" ||
+		patched.Settings.Theme.Dark.Surface == nil || *patched.Settings.Theme.Dark.Surface != "#000000" {
+		t.Fatalf("unexpected patched settings: %+v", patched.Settings)
+	}
+
+	if _, err = c.ProjectSettings.Update(ctx, calmlens.UpdateProjectSettingsOptions{
+		Settings: calmlens.ProjectSettingsPatch{DefaultFolderID: calmlens.Set("fldr_00000000000000000000")},
+	}); calmlens.CodeOf(err) != calmlens.CodeFolderNotFound {
+		t.Fatalf("missing default folder: %v", err)
+	}
+}
+
+func TestMockUploadersCRUDAndConflicts(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+
+	created, err := c.Uploaders.Create(ctx, calmlens.CreateUploaderOptions{
+		Key:                 "avatars",
+		Name:                "Avatars",
+		AllowedContentTypes: []string{"image/*", "image/*"},
+		MaxSizeInBytes:      calmlens.Ptr(int64(4096)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.LastResponse.StatusCode != http.StatusCreated || created.Revision != 1 ||
+		!reflect.DeepEqual(created.AllowedContentTypes, []string{"image/*"}) ||
+		created.MaxSizeInBytes == nil || *created.MaxSizeInBytes != 4096 {
+		t.Fatalf("created uploader: %+v", created)
+	}
+
+	if _, err = c.Uploaders.Create(ctx, calmlens.CreateUploaderOptions{Key: "avatars", Name: "Duplicate"}); calmlens.CodeOf(err) != calmlens.CodeUploaderKeyTaken {
+		t.Fatalf("duplicate key: %v", err)
+	}
+
+	retrieved, err := c.Uploaders.Retrieve(ctx, calmlens.UploaderIDOptions{UploaderID: created.ID})
+	if err != nil || retrieved.ID != created.ID || retrieved.Key != "avatars" {
+		t.Fatalf("retrieved uploader: %+v %v", retrieved, err)
+	}
+
+	updated, err := c.Uploaders.Update(ctx, calmlens.UpdateUploaderOptions{
+		UploaderID:          created.ID,
+		Revision:            calmlens.Ptr(created.Revision),
+		Name:                calmlens.Ptr("Profile photos"),
+		AllowedContentTypes: calmlens.Null[[]string](),
+		MaxSizeInBytes:      calmlens.Null[int64](),
+		Visibility:          calmlens.VisibilityPublic,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Revision != 2 || updated.Name != "Profile photos" ||
+		updated.AllowedContentTypes != nil || updated.MaxSizeInBytes != nil ||
+		updated.Visibility != calmlens.VisibilityPublic {
+		t.Fatalf("updated uploader: %+v", updated)
+	}
+
+	if _, err = c.Uploaders.Update(ctx, calmlens.UpdateUploaderOptions{
+		UploaderID: created.ID,
+		Revision:   calmlens.Ptr(1),
+		Name:       calmlens.Ptr("Stale"),
+	}); calmlens.CodeOf(err) != calmlens.CodeUploaderRevisionConflict {
+		t.Fatalf("stale uploader update: %v", err)
+	}
+
+	if _, err = c.Uploaders.Retrieve(ctx, calmlens.UploaderIDOptions{UploaderID: "upl_missing"}); calmlens.CodeOf(err) != calmlens.CodeUploaderNotFound {
+		t.Fatalf("missing uploader retrieve: %v", err)
+	}
+}
+
+func TestMockMetadataFieldsCRUDDefaultsAndAssetValidation(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+
+	strField, err := c.MetadataFields.Create(ctx, calmlens.CreateMetadataFieldOptions{
+		ID:          "authorName",
+		Title:       "Author",
+		Description: "Display name",
+		Type:        calmlens.MetadataFieldTypeString,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strField.LastResponse.StatusCode != http.StatusCreated ||
+		strField.Icon != calmlens.MetadataFieldIconTag || strField.Color != "#64748b" {
+		t.Fatalf("created field defaults: %+v", strField)
+	}
+
+	if _, err = c.MetadataFields.Create(ctx, calmlens.CreateMetadataFieldOptions{
+		ID: "authorName", Title: "Dup", Type: calmlens.MetadataFieldTypeString,
+	}); calmlens.CodeOf(err) != calmlens.CodeMetadataFieldAlreadyExists {
+		t.Fatalf("duplicate field: %v", err)
+	}
+
+	fetched, err := c.MetadataFields.Retrieve(ctx, calmlens.MetadataFieldIDOptions{FieldID: "authorName"})
+	if err != nil || fetched.Description != "Display name" {
+		t.Fatalf("retrieve field: %+v %v", fetched, err)
+	}
+
+	updated, err := c.MetadataFields.Update(ctx, calmlens.UpdateMetadataFieldOptions{
+		FieldID:     "authorName",
+		Revision:    2,
+		Title:       calmlens.Ptr("Account name"),
+		Description: calmlens.Null[string](),
+		Icon:        calmlens.MetadataFieldIconUser,
+		Color:       calmlens.Ptr("#2563eb"),
+	})
+	if err != nil || updated.Title != "Account name" || updated.Description != "" || updated.Icon != calmlens.MetadataFieldIconUser || updated.Color != "#2563eb" {
+		t.Fatalf("updated field: %+v %v", updated, err)
+	}
+
+	ensured, err := c.MetadataFields.Ensure(ctx, calmlens.EnsureMetadataFieldsOptions{
+		Fields: []calmlens.MetadataField{
+			{ID: "views", Title: "Views", Type: calmlens.MetadataFieldTypeNumber},
+			{ID: "featured", Title: "Featured", Type: calmlens.MetadataFieldTypeBoolean},
+			{ID: "publishedAt", Title: "Published", Type: calmlens.MetadataFieldTypeDate},
+			{ID: "sourceUrl", Title: "Source", Type: calmlens.MetadataFieldTypeURL},
+		},
+	})
+	if err != nil || len(ensured.Fields) != 5 || ensured.Fields[1].Icon != calmlens.MetadataFieldIconTag || ensured.Fields[1].Color != "#64748b" {
+		t.Fatalf("ensured fields: %+v %v", ensured, err)
+	}
+
+	asset, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{
+		Name:    "doc",
+		Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("hello")},
+		Metadata: map[string]any{
+			"authorName":  "Ada",
+			"views":       42,
+			"featured":    true,
+			"publishedAt": "2026-05-01T12:00:00Z",
+			"sourceUrl":   "https://example.com/post",
+		},
+	})
+	if err != nil || asset.Metadata["authorName"] != "Ada" || asset.Metadata["featured"] != true {
+		t.Fatalf("valid metadata create: %+v %v", asset, err)
+	}
+
+	for _, bad := range []map[string]any{
+		{"authorName": 123},
+		{"views": "not-a-number"},
+		{"featured": "yes"},
+		{"publishedAt": "not-a-date"},
+		{"sourceUrl": "ftp://example.com"},
+	} {
+		if _, err = c.Assets.Create(ctx, calmlens.SubmitAssetOptions{
+			Name:     "bad",
+			Content:  &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("bad")},
+			Metadata: bad,
+		}); calmlens.CodeOf(err) != calmlens.CodeValidationInvalidRequest {
+			t.Fatalf("expected metadata validation error for %v, got %v", bad, err)
+		}
+		if _, err = c.Assets.Update(ctx, calmlens.UpdateAssetOptions{
+			AssetID:  asset.ID,
+			Metadata: calmlens.Set(bad),
+		}); calmlens.CodeOf(err) != calmlens.CodeValidationInvalidRequest {
+			t.Fatalf("expected update metadata validation error for %v, got %v", bad, err)
+		}
+	}
+
+	if _, err = c.Assets.Batch(ctx, calmlens.BatchAssetsOptions{
+		AssetIDs:  []string{asset.ID},
+		Operation: calmlens.AssetBatchOperationUpdateMetadata,
+		Metadata:  map[string]any{"views": "oops"},
+	}); calmlens.CodeOf(err) != calmlens.CodeValidationInvalidRequest {
+		t.Fatalf("expected batch metadata validation error, got %v", err)
+	}
+
+	if _, err = c.Assets.Batch(ctx, calmlens.BatchAssetsOptions{
+		AssetIDs:  []string{asset.ID},
+		Operation: calmlens.AssetBatchOperationUpdateMetadata,
+		Metadata:  map[string]any{"views": 99, "featured": nil},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	afterBatch, err := c.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: asset.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := afterBatch.Metadata["featured"]; exists || fmt.Sprint(afterBatch.Metadata["views"]) != "99" || afterBatch.Metadata["authorName"] != "Ada" {
+		t.Fatalf("after batch metadata: %+v", afterBatch.Metadata)
+	}
+
+	cleared, err := c.Assets.Update(ctx, calmlens.UpdateAssetOptions{
+		AssetID:  asset.ID,
+		Metadata: calmlens.Null[map[string]any](),
+	})
+	if err != nil || len(cleared.Metadata) != 0 {
+		t.Fatalf("cleared metadata: %+v %v", cleared, err)
+	}
+}
+
+func TestMockAssetAltTextAndBatchSetVisibility(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+
+	textAsset, err := c.Text.Classify(ctx, calmlens.ClassifyTextOptions{
+		Text:    "Hello world",
+		AltText: calmlens.Ptr("  Greeting text  "),
+	})
+	if err != nil || textAsset.AltText == nil || *textAsset.AltText != "Greeting text" {
+		t.Fatalf("text classify altText: %+v %v", textAsset, err)
+	}
+
+	imgAsset, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{
+		Name:    "photo.png",
+		AltText: calmlens.Ptr("Sunset"),
+		Content: &calmlens.Content{Type: "image/png", Bytes: []byte("png")},
+	})
+	if err != nil || imgAsset.AltText == nil || *imgAsset.AltText != "Sunset" || imgAsset.Visibility != calmlens.VisibilityPrivate {
+		t.Fatalf("multipart create altText: %+v %v", imgAsset, err)
+	}
+
+	batch, err := c.Assets.Batch(ctx, calmlens.BatchAssetsOptions{
+		AssetIDs:   []string{textAsset.ID, imgAsset.ID},
+		Operation:  calmlens.AssetBatchOperationSetVisibility,
+		Visibility: calmlens.VisibilityPublic,
+	})
+	if err != nil || batch.AssetCount != 2 {
+		t.Fatalf("batch set-visibility: %+v %v", batch, err)
+	}
+
+	reloaded, err := c.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: imgAsset.ID})
+	if err != nil || reloaded.Visibility != calmlens.VisibilityPublic {
+		t.Fatalf("visibility after batch: %+v %v", reloaded, err)
+	}
+
+	if _, err = c.Assets.Batch(ctx, calmlens.BatchAssetsOptions{
+		AssetIDs:   []string{imgAsset.ID},
+		Operation:  calmlens.AssetBatchOperationSetVisibility,
+		Visibility: calmlens.VisibilityPublic,
+		Tags:       []string{"extra"},
+	}); calmlens.CodeOf(err) != calmlens.CodeValidationInvalidRequest {
+		t.Fatalf("expected extra argument refusal, got %v", err)
+	}
+}
+
+func TestMockTimelineRouteSearchCursorAndSignalsLimit(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+
+	var assets []*calmlens.Asset
+	for _, name := range []string{"alpha-1", "alpha-2", "alpha-3"} {
+		a, err := c.Assets.Classify(ctx, calmlens.SubmitAssetOptions{
+			Name:     name,
+			AuthorID: calmlens.Ptr("author-signals-1"),
+			Content:  &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("alpha item")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		assets = append(assets, a)
+	}
+
+	timeline, err := c.Assets.ListTimeline(ctx, calmlens.ListAssetTimelineOptions{AssetID: assets[0].ID})
+	if err != nil || len(timeline.Items) != 0 {
+		t.Fatalf("timeline: %+v %v", timeline, err)
+	}
+	lastReq := c.Requests()[len(c.Requests())-1]
+	if lastReq.Path != "/assets/"+assets[0].ID+"/timeline" {
+		t.Fatalf("timeline path %q, want /assets/%s/timeline", lastReq.Path, assets[0].ID)
+	}
+
+	signals, err := c.Authors.ListSignals(ctx, calmlens.ListAuthorSignalsOptions{AuthorID: "author-signals-1", Limit: 25})
+	if err != nil || len(signals.Items) != 0 {
+		t.Fatalf("signals: %+v %v", signals, err)
+	}
+	if _, err = c.Authors.ListSignals(ctx, calmlens.ListAuthorSignalsOptions{AuthorID: "author-signals-1", Limit: 101}); calmlens.CodeOf(err) != calmlens.CodeValidationInvalidRequest {
+		t.Fatalf("expected limit>100 validation error, got %v", err)
+	}
+
+	page1, err := c.Assets.Search(ctx, calmlens.SearchAssetsOptions{Query: "alpha", PageSize: 2, Mode: calmlens.SearchModeKeyword})
+	if err != nil || len(page1.Items) != 2 || !page1.HasMore || page1.NextCursor == nil {
+		t.Fatalf("search page1: %+v %v", page1, err)
+	}
+	page2, err := c.Assets.Search(ctx, calmlens.SearchAssetsOptions{Query: "alpha", PageSize: 2, Mode: calmlens.SearchModeKeyword, Cursor: *page1.NextCursor})
+	if err != nil || len(page2.Items) != 1 || page2.HasMore || page2.NextCursor != nil {
+		t.Fatalf("search page2: %+v %v", page2, err)
+	}
+	if page1.Items[0].Asset.ID == page2.Items[0].Asset.ID || page1.Items[1].Asset.ID == page2.Items[0].Asset.ID {
+		t.Fatalf("duplicate asset across search pages")
+	}
+	if _, err = c.Assets.Search(ctx, calmlens.SearchAssetsOptions{Query: "alpha", PageSize: 2, Mode: calmlens.SearchModeHybrid, Cursor: *page1.NextCursor}); calmlens.CodeOf(err) != calmlens.CodeCursorInvalid {
+		t.Fatalf("mismatched search cursor: %v", err)
+	}
 }

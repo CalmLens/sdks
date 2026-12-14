@@ -40,7 +40,7 @@ import org.junit.jupiter.api.function.ThrowingConsumer;
 
 /**
  * Replays the shared SDK contract fixtures in {@code testdata/} (packages/sdk-contract/README.md):
- * requests, paths, webhooks, errors, upload tokens, author tokens, transform options, mock behaviour scenarios,
+ * requests, paths, webhooks, errors, client tokens, transform options, mock behaviour scenarios,
  * the capability surface (its capabilities, errorResponse and retryable errors), refused requests
  * and the declared types ({@code types.json}, compared by {@link DeclaredTypes}). {@link ClientCasesTest} replays the client cases and surface.json's defaults; each
  * fixture is replayed in one of the two, read through {@link Fixtures#read}. Each fixture case is
@@ -412,23 +412,50 @@ class ContractTest {
         CalmLensServerClient.createWebhookSignatureHeader("whsec", stale, body), CalmLensServerClient.WEBHOOK_TIMESTAMP_HEADER, stale), body, "whsec"));
   }
 
-  // upload-tokens.json
+  // client-tokens.json
 
   /** Options a Java type cannot hold, so the type already refuses them. */
   private static final Map<String, String> TOKEN_OPTIONS_REJECTED_BY_TYPE = Map.of(
-      "fractional lifetime", "UploadTokenSignParams.expiresIn is an Integer");
+      "fractional lifetime", "ClientTokenSignParams.expiresIn is an Integer");
 
-  private static UploadTokenSignParams tokenOptions(JsonObject options) {
-    UploadTokenSignParams.Builder typed = UploadTokenSignParams.builder().setUploaderId(options.get("uploaderId").getAsString());
-    if (options.has("externalId")) typed.setExternalId(options.get("externalId").getAsString());
-    if (options.has("authorId")) typed.setAuthorId(options.get("authorId").getAsString());
-    if (options.has("parentId")) typed.setParentId(options.get("parentId").getAsString());
+  private static ClientTokenSignParams clientTokenOptions(JsonObject options) {
+    ClientTokenSignParams.Builder typed = ClientTokenSignParams.builder();
+    if (options.has("read")) {
+      JsonElement read = options.get("read");
+      if (read.isJsonPrimitive() && read.getAsJsonPrimitive().isBoolean()) {
+        typed.setRead(read.getAsBoolean());
+      } else {
+        JsonObject r = read.getAsJsonObject();
+        ClientTokenSignParams.ReadOptions.Builder readBuilder = ClientTokenSignParams.ReadOptions.builder();
+        if (r.has("folderId")) readBuilder.setFolderId(r.get("folderId").getAsString());
+        if (r.has("accept")) readBuilder.setAccept(r.get("accept").getAsString());
+        typed.setRead(readBuilder.build());
+      }
+    }
+    if (options.has("upload")) {
+      JsonObject u = options.getAsJsonObject("upload");
+      ClientTokenSignParams.UploadOptions.Builder uploadBuilder =
+          ClientTokenSignParams.UploadOptions.builder().setUploaderId(u.get("uploaderId").getAsString());
+      if (u.has("singleUse")) uploadBuilder.setSingleUse(u.get("singleUse").getAsBoolean());
+      if (u.has("externalId")) uploadBuilder.setExternalId(u.get("externalId").getAsString());
+      if (u.has("parentId")) uploadBuilder.setParentId(u.get("parentId").getAsString());
+      typed.setUpload(uploadBuilder.build());
+    }
+    if (options.has("author")) {
+      JsonObject a = options.getAsJsonObject("author");
+      ClientTokenSignParams.AuthorOptions.Builder authorBuilder =
+          ClientTokenSignParams.AuthorOptions.builder().setId(a.get("id").getAsString());
+      if (a.has("name")) authorBuilder.setName(a.get("name").getAsString());
+      if (a.has("avatarUrl")) authorBuilder.setAvatarUrl(a.get("avatarUrl").getAsString());
+      if (a.has("email")) authorBuilder.setEmail(a.get("email").getAsString());
+      typed.setAuthor(authorBuilder.build());
+    }
     if (options.has("expiresIn")) typed.setExpiresIn(options.get("expiresIn").getAsInt());
     return typed.build();
   }
 
-  private static JsonObject tokenClaims(String token) {
-    String body = token.substring("clut_".length(), token.indexOf('.'));
+  private static JsonObject clientTokenClaims(String token) {
+    String body = token.substring("clct_".length(), token.indexOf('.'));
     return JsonParser.parseString(new String(java.util.Base64.getUrlDecoder().decode(body), StandardCharsets.UTF_8)).getAsJsonObject();
   }
 
@@ -438,75 +465,59 @@ class ContractTest {
     return java.util.HexFormat.of().formatHex(mac.doFinal(message.getBytes(StandardCharsets.UTF_8)));
   }
 
-  @TestFactory Stream<DynamicTest> uploadTokensSignExactly() throws Exception {
-    return cases(array("upload-tokens.json", "signing"), c -> c.get("name").getAsString(), c -> {
-      JsonObject expected = c.getAsJsonObject("expected");
-      SignedUploadToken signed = MockCalmLensServerClient.signUploadToken(c.get("apiKey").getAsString(),
-          tokenOptions(c.getAsJsonObject("options")), c.get("now").getAsLong(), c.get("nonce").getAsString());
-      assertEquals(expected.get("token").getAsString(), signed.getToken());
-      assertEquals(expected.get("expiresAt").getAsLong(), signed.getExpiresAt());
-    });
-  }
-
-  // signed-asset-urls.json: cdn.signAssetUrl signs grants locally, exactly as the CDN verifies them.
-
-  @TestFactory Stream<DynamicTest> assetUrlsSignExactly() throws Exception {
-    return cases(array("signed-asset-urls.json", "signing"), c -> c.get("name").getAsString(), c -> {
-      JsonObject expected = c.getAsJsonObject("expected");
-      SignedAssetUrl signed = MockCalmLensServerClient.signAssetUrl(c.get("apiKey").getAsString(), c.get("cdnBaseUrl").getAsString(),
-          c.get("clientProjectId").getAsString(), Fixtures.decode(c.getAsJsonObject("options"), CdnSignAssetUrlParams.class), c.get("now").getAsLong());
-      assertEquals(expected.get("url").getAsString(), signed.getUrl());
-      assertEquals(Instant.ofEpochMilli(expected.get("expiresAt").getAsLong()), signed.getExpiresAt());
-    });
-  }
-
-  @TestFactory Stream<DynamicTest> transformsSignExactly() throws Exception {
-    return cases(array("signed-asset-urls.json", "transformSigning"), c -> c.get("name").getAsString(), c -> {
-      CalmLensServerClient client = CalmLensServerClient.builder().apiKey(c.get("apiKey").getAsString())
-          .projectId(c.get("clientProjectId").getAsString()).cdnBaseUrl(c.get("cdnBaseUrl").getAsString()).build();
-      assertEquals(c.getAsJsonObject("expected").get("url").getAsString(),
-          client.cdn().signTransformUrl(Fixtures.decode(c.getAsJsonObject("options"), CdnRequestParams.class)));
-    });
-  }
-
-  @TestFactory Stream<DynamicTest> assetUrlSigningRefusesInvalidOptions() throws Exception {
-    return cases(array("signed-asset-urls.json", "rejections"), c -> c.get("name").getAsString(), c -> {
-      JsonObject options = c.getAsJsonObject("options");
-      if (options.has("expiresIn") && options.get("expiresIn").getAsDouble() % 1 != 0) {
-        // A Long can't hold a fractional lifetime: it does not survive decoding.
-        assertNotEquals(options, Fixtures.encode(Fixtures.decode(options, CdnSignAssetUrlParams.class)));
-        return;
-      }
-      CalmLensException error = assertThrows(CalmLensException.class, () -> MockCalmLensServerClient.signAssetUrl("clsk_use_key",
-          "https://cdn.calmlens.com/v1", "project-1", Fixtures.decode(options, CdnSignAssetUrlParams.class), 1_700_000_000_000L));
-      assertEquals(c.get("error").getAsString(), error.getCode());
-    });
-  }
-
-  @TestFactory Stream<DynamicTest> uploadTokensSignWithTheClientsClockAndAFreshNonce() throws Exception {
-    JsonObject fixture = Fixtures.read("upload-tokens.json").getAsJsonObject();
+  @TestFactory Stream<DynamicTest> clientTokensSignExactly() throws Exception {
+    JsonObject fixture = Fixtures.read("client-tokens.json").getAsJsonObject();
+    String prefix = fixture.get("prefix").getAsString();
     String context = fixture.get("signingContext").getAsString();
     return cases(fixture.getAsJsonArray("signing"), c -> c.get("name").getAsString(), c -> {
       JsonObject expected = c.getAsJsonObject("expected");
-      CalmLensServerClient client = CalmLensServerClient.builder().apiKey(c.get("apiKey").getAsString()).projectId("project-1").build();
-      long before = System.currentTimeMillis();
-      SignedUploadToken signed = client.uploadTokens().sign(tokenOptions(c.getAsJsonObject("options")));
-      long after = System.currentTimeMillis();
-      JsonObject claims = tokenClaims(signed.getToken());
-      JsonObject want = expected.getAsJsonObject("claims").deepCopy();
-      want.addProperty("e", signed.getExpiresAt());
-      want.add("n", claims.get("n"));
-      assertEquals(want, claims);
-      assertNotEquals(c.get("nonce").getAsString(), claims.get("n").getAsString());
-      long lifetime = expected.get("expiresAt").getAsLong() - c.get("now").getAsLong();
-      assertTrue(signed.getExpiresAt() - before >= lifetime && signed.getExpiresAt() - after <= lifetime, "expiry within the lifetime");
-      String body = signed.getToken().substring("clut_".length(), signed.getToken().indexOf('.'));
+      SignedClientToken signed = MockCalmLensServerClient.signClientToken(
+          c.get("apiKey").getAsString(),
+          c.get("projectId").getAsString(),
+          clientTokenOptions(c.getAsJsonObject("options")),
+          c.get("now").getAsLong(),
+          c.get("nonce").getAsString());
+      assertEquals(expected.get("token").getAsString(), signed.getToken());
+      assertEquals(expected.get("expiresAt").getAsLong(), signed.getExpiresAt());
+      String body = signed.getToken().substring(prefix.length(), signed.getToken().indexOf('.'));
+      assertEquals(expected.get("body").getAsString(), body);
+      assertEquals(expected.get("bodyJson").getAsString(), new String(java.util.Base64.getUrlDecoder().decode(body), StandardCharsets.UTF_8));
+      assertEquals(expected.getAsJsonObject("claims"), clientTokenClaims(signed.getToken()));
       assertEquals(hmacHex(expected.get("signingSecret").getAsString(), context + body), signed.getToken().substring(signed.getToken().indexOf('.') + 1));
     });
   }
 
-  @TestFactory Stream<DynamicTest> uploadTokensRefuseInvalidOptions() throws Exception {
-    return cases(array("upload-tokens.json", "rejections"), c -> c.get("name").getAsString(), c -> {
+  @TestFactory Stream<DynamicTest> clientTokensSignWithTheClientsClockAndAFreshNonce() throws Exception {
+    JsonObject fixture = Fixtures.read("client-tokens.json").getAsJsonObject();
+    String context = fixture.get("signingContext").getAsString();
+    return cases(fixture.getAsJsonArray("signing"), c -> c.get("name").getAsString(), c -> {
+      JsonObject expected = c.getAsJsonObject("expected");
+      CalmLensServerClient client = CalmLensServerClient.builder()
+          .apiKey(c.get("apiKey").getAsString())
+          .projectId(c.get("projectId").getAsString())
+          .transport(request -> fail("Sent " + request.uri())).build();
+      long before = System.currentTimeMillis();
+      SignedClientToken signed = client.clientTokens().sign(clientTokenOptions(c.getAsJsonObject("options")));
+      long after = System.currentTimeMillis();
+      JsonObject claims = clientTokenClaims(signed.getToken());
+      JsonObject want = expected.getAsJsonObject("claims").deepCopy();
+      want.addProperty("e", signed.getExpiresAt());
+      if (want.has("u") && want.getAsJsonObject("u").has("n")) {
+        JsonObject actualUpload = claims.getAsJsonObject("u");
+        assertNotNull(actualUpload);
+        assertNotEquals(c.get("nonce").getAsString(), actualUpload.get("n").getAsString());
+        want.getAsJsonObject("u").add("n", actualUpload.get("n"));
+      }
+      assertEquals(want, claims);
+      long lifetime = expected.get("expiresAt").getAsLong() - c.get("now").getAsLong();
+      assertTrue(signed.getExpiresAt() - before >= lifetime && signed.getExpiresAt() - after <= lifetime, "expiry within the lifetime");
+      String body = signed.getToken().substring("clct_".length(), signed.getToken().indexOf('.'));
+      assertEquals(hmacHex(expected.get("signingSecret").getAsString(), context + body), signed.getToken().substring(signed.getToken().indexOf('.') + 1));
+    });
+  }
+
+  @TestFactory Stream<DynamicTest> clientTokensRefuseInvalidOptions() throws Exception {
+    return cases(array("client-tokens.json", "rejections"), c -> c.get("name").getAsString(), c -> {
       String name = c.get("name").getAsString();
       JsonObject options = c.getAsJsonObject("options");
       if (TOKEN_OPTIONS_REJECTED_BY_TYPE.containsKey(name)) {
@@ -515,114 +526,47 @@ class ContractTest {
         return;
       }
       String apiKey = c.get("apiKey").getAsString();
-      CalmLensServerClient client = CalmLensServerClient.builder().apiKey(apiKey).projectId("project-1").transport(request -> fail("Sent " + request.uri())).build();
-      assertEquals(c.get("error").getAsString(), assertThrows(CalmLensException.class, () -> client.uploadTokens().sign(tokenOptions(options))).getCode());
-      assertEquals(c.get("error").getAsString(), assertThrows(CalmLensException.class,
-          () -> MockCalmLensServerClient.signUploadToken(apiKey, tokenOptions(options), 0, "n")).getCode());
-    });
-  }
-
-  // author-tokens.json: authorTokens.sign signs CalmLens Comments tokens locally.
-
-  /** Fixture lifetimes a Java Integer can't hold, so the typed option already refuses them. */
-  private static final Map<String, String> AUTHOR_TOKEN_OPTIONS_REJECTED_BY_TYPE = Map.of(
-      "fractional lifetime", "AuthorTokenSignParams.expiresInSeconds is an Integer");
-
-  private static AuthorTokenSignParams authorTokenOptions(JsonObject options) {
-    JsonObject user = options.getAsJsonObject("user");
-    AuthorTokenUser.Builder typedUser = AuthorTokenUser.builder().setId(user.get("id").getAsString()).setName(user.get("name").getAsString());
-    if (user.has("avatarUrl")) typedUser.setAvatarUrl(user.get("avatarUrl").getAsString());
-    if (user.has("email")) typedUser.setEmail(user.get("email").getAsString());
-    AuthorTokenSignParams.Builder typed = AuthorTokenSignParams.builder().setUser(typedUser.build());
-    if (options.has("expiresInSeconds")) typed.setExpiresInSeconds(Integer.parseInt(options.get("expiresInSeconds").getAsString()));
-    return typed.build();
-  }
-
-  private static JsonObject authorTokenClaims(String token) {
-    String body = token.substring("clat_".length(), token.indexOf('.'));
-    return JsonParser.parseString(new String(java.util.Base64.getUrlDecoder().decode(body), StandardCharsets.UTF_8)).getAsJsonObject();
-  }
-
-  /** Each case signs its exact token, body and claims at its fixed time. */
-  @TestFactory Stream<DynamicTest> authorTokensSignExactly() throws Exception {
-    JsonObject fixture = Fixtures.read("author-tokens.json").getAsJsonObject();
-    String context = fixture.get("signingContext").getAsString();
-    return cases(fixture.getAsJsonArray("signing"), c -> c.get("name").getAsString(), c -> {
-      JsonObject expected = c.getAsJsonObject("expected");
-      SignedAuthorToken signed = MockCalmLensServerClient.signAuthorToken(c.get("apiKey").getAsString(), c.getAsJsonObject("options").get("projectId").getAsString(),
-          authorTokenOptions(c.getAsJsonObject("options")), c.get("now").getAsLong());
-      assertEquals(expected.get("token").getAsString(), signed.getToken());
-      assertEquals(expected.get("expiresAt").getAsLong(), signed.getExpiresAt());
-      String body = signed.getToken().substring(fixture.get("prefix").getAsString().length(), signed.getToken().indexOf('.'));
-      assertEquals(expected.get("body").getAsString(), body);
-      assertEquals(expected.get("bodyJson").getAsString(), new String(java.util.Base64.getUrlDecoder().decode(body), StandardCharsets.UTF_8));
-      assertEquals(expected.getAsJsonObject("claims"), authorTokenClaims(signed.getToken()));
-      assertEquals(hmacHex(expected.get("signingSecret").getAsString(), context + body), signed.getToken().substring(signed.getToken().indexOf('.') + 1));
-    });
-  }
-
-  /** The client signs the same claims with its own clock, for the same lifetime. */
-  @TestFactory Stream<DynamicTest> authorTokensSignWithTheClientsClock() throws Exception {
-    return cases(array("author-tokens.json", "signing"), c -> c.get("name").getAsString(), c -> {
-      JsonObject expected = c.getAsJsonObject("expected");
-      CalmLensServerClient client = CalmLensServerClient.builder().apiKey(c.get("apiKey").getAsString()).projectId(c.getAsJsonObject("options").get("projectId").getAsString())
+      String projectId = options.get("projectId").getAsString();
+      CalmLensServerClient client = CalmLensServerClient.builder().apiKey(apiKey).projectId(projectId)
           .transport(request -> fail("Sent " + request.uri())).build();
-      long before = System.currentTimeMillis();
-      SignedAuthorToken signed = client.authorTokens().sign(authorTokenOptions(c.getAsJsonObject("options")));
-      long after = System.currentTimeMillis();
-      long lifetime = expected.get("expiresAt").getAsLong() - c.get("now").getAsLong();
-      assertTrue(signed.getExpiresAt() - before >= lifetime && signed.getExpiresAt() - after <= lifetime, "expiry within the lifetime");
-      JsonObject want = expected.getAsJsonObject("claims").deepCopy();
-      want.addProperty("e", signed.getExpiresAt());
-      assertEquals(want, authorTokenClaims(signed.getToken()));
-    });
-  }
-
-  /** Each rejected case throws its error before signing, from the client and the testing function alike. */
-  @TestFactory Stream<DynamicTest> authorTokensRefuseInvalidOptions() throws Exception {
-    return cases(array("author-tokens.json", "rejections"), c -> c.get("name").getAsString(), c -> {
-      String name = c.get("name").getAsString();
-      JsonObject options = c.getAsJsonObject("options");
-      if (AUTHOR_TOKEN_OPTIONS_REJECTED_BY_TYPE.containsKey(name)) {
-        assertThrows(NumberFormatException.class, () -> Integer.parseInt(options.get("expiresInSeconds").getAsString()), AUTHOR_TOKEN_OPTIONS_REJECTED_BY_TYPE.get(name));
-        return;
-      }
-      String apiKey = c.get("apiKey").getAsString();
-      CalmLensServerClient client = CalmLensServerClient.builder().apiKey(apiKey).projectId("project-1").transport(request -> fail("Sent " + request.uri())).build();
-      assertEquals(c.get("error").getAsString(), assertThrows(CalmLensException.class, () -> client.authorTokens().sign(authorTokenOptions(options))).getCode());
       assertEquals(c.get("error").getAsString(), assertThrows(CalmLensException.class,
-          () -> MockCalmLensServerClient.signAuthorToken(apiKey, "project-1", authorTokenOptions(options), 0)).getCode());
+          () -> client.clientTokens().sign(clientTokenOptions(options))).getCode());
+      assertEquals(c.get("error").getAsString(), assertThrows(CalmLensException.class,
+          () -> MockCalmLensServerClient.signClientToken(apiKey, projectId, clientTokenOptions(options), 0, "n")).getCode());
     });
   }
 
   /** A lifetime over an hour is refused rather than shortened. */
-  @Test void authorTokensRefuseALifetimeOverAnHour() {
-    AuthorTokenUser user = AuthorTokenUser.builder().setId("user-1").setName("Priya").build();
-    AuthorTokenSignParams.Builder params = AuthorTokenSignParams.builder().setUser(user);
-    assertEquals(3_600_000L, MockCalmLensServerClient.signAuthorToken("clsk_test_key", "project-1", params.setExpiresInSeconds(3600).build(), 0).getExpiresAt());
-    CalmLensServerClient client = CalmLensServerClient.builder().apiKey("clsk_test_key").projectId("project-1").transport(request -> fail("Sent " + request.uri())).build();
+  @Test void clientTokensRefuseALifetimeOverAnHour() {
+    ClientTokenSignParams.AuthorOptions author = ClientTokenSignParams.AuthorOptions.builder().setId("user-1").setName("Priya").build();
+    ClientTokenSignParams.Builder params = ClientTokenSignParams.builder().setAuthor(author);
+    assertEquals(3_600_000L, MockCalmLensServerClient.signClientToken("clsk_test_key", "project-1", params.setExpiresIn(3600).build(), 0, "n").getExpiresAt());
+    CalmLensServerClient client = CalmLensServerClient.builder().apiKey("clsk_test_key").projectId("project-1")
+        .transport(request -> fail("Sent " + request.uri())).build();
     for (int ttl : new int[] {3601, 7200}) {
-      AuthorTokenSignParams options = params.setExpiresInSeconds(ttl).build();
-      assertEquals("sdk/invalid-argument", assertThrows(CalmLensException.class, () -> client.authorTokens().sign(options)).getCode());
-      assertEquals("sdk/invalid-argument", assertThrows(CalmLensException.class, () -> MockCalmLensServerClient.signAuthorToken("clsk_test_key", "project-1", options, 0)).getCode());
+      ClientTokenSignParams options = params.setExpiresIn(ttl).build();
+      assertEquals("sdk/invalid-argument", assertThrows(CalmLensException.class, () -> client.clientTokens().sign(options)).getCode());
+      assertEquals("sdk/invalid-argument", assertThrows(CalmLensException.class,
+          () -> MockCalmLensServerClient.signClientToken("clsk_test_key", "project-1", options, 0, "n")).getCode());
     }
   }
 
   /** An author's email must be an email address. */
-  @Test void authorTokensRefuseAnEmailThatIsNotAnEmailAddress() {
+  @Test void clientTokensRefuseAnEmailThatIsNotAnEmailAddress() {
     for (String email : new String[] {"priya", "priya@", "@example.com", "pri ya@example.com", "a@b@c", "a".repeat(310) + "@example.com"}) {
-      AuthorTokenSignParams options = AuthorTokenSignParams.builder()
-          .setUser(AuthorTokenUser.builder().setId("user-1").setName("Priya").setEmail(email).build()).build();
-      assertEquals("sdk/invalid-argument", assertThrows(CalmLensException.class, () -> MockCalmLensServerClient.signAuthorToken("clsk_test_key", "project-1", options, 0)).getCode(), email);
+      ClientTokenSignParams options = ClientTokenSignParams.builder()
+          .setAuthor(ClientTokenSignParams.AuthorOptions.builder().setId("user-1").setName("Priya").setEmail(email).build()).build();
+      assertEquals("sdk/invalid-argument", assertThrows(CalmLensException.class,
+          () -> MockCalmLensServerClient.signClientToken("clsk_test_key", "project-1", options, 0, "n")).getCode(), email);
     }
-    AuthorTokenSignParams options = AuthorTokenSignParams.builder()
-        .setUser(AuthorTokenUser.builder().setId("user-1").setName("Priya").setEmail("priya@example.com").build()).build();
-    assertEquals(600_000L, MockCalmLensServerClient.signAuthorToken("clsk_test_key", "project-1", options, 0).getExpiresAt());
+    ClientTokenSignParams options = ClientTokenSignParams.builder()
+        .setAuthor(ClientTokenSignParams.AuthorOptions.builder().setId("user-1").setName("Priya").setEmail("priya@example.com").build()).build();
+    assertEquals(600_000L, MockCalmLensServerClient.signClientToken("clsk_test_key", "project-1", options, 0, "n").getExpiresAt());
   }
 
   /** The server's verification rules: a well-formed token decodes and its signature verifies with the key's hash. */
-  @TestFactory Stream<DynamicTest> uploadTokensDecodeAndVerify() throws Exception {
-    JsonObject fixture = Fixtures.read("upload-tokens.json").getAsJsonObject();
+  @TestFactory Stream<DynamicTest> clientTokensDecodeAndVerify() throws Exception {
+    JsonObject fixture = Fixtures.read("client-tokens.json").getAsJsonObject();
     String context = fixture.get("signingContext").getAsString(), prefix = fixture.get("prefix").getAsString();
     return cases(fixture.getAsJsonArray("verification"), c -> c.get("name").getAsString(), c -> {
       String token = c.get("token").getAsString();
@@ -630,18 +574,23 @@ class ContractTest {
       int dot = token.indexOf('.');
       if (token.startsWith(prefix) && dot > prefix.length() && token.indexOf('.', dot + 1) < 0) {
         String body = token.substring(prefix.length(), dot), signature = token.substring(dot + 1);
-        String secret = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(c.get("apiKey").getAsString().getBytes(StandardCharsets.UTF_8)));
-        try {
-          JsonElement claims = JsonParser.parseString(new String(java.util.Base64.getUrlDecoder().decode(body), StandardCharsets.UTF_8));
-          // Version 1 claims: the preset, key prefix, integer expiry and nonce, and an optional external ID and author ID.
-          boolean wellFormed = claims instanceof JsonObject decoded && decoded.get("v") instanceof JsonPrimitive v && v.isNumber() && v.getAsDouble() == 1
-              && decoded.get("u") instanceof JsonPrimitive u && u.isString() && decoded.get("k") instanceof JsonPrimitive k && k.isString()
-              && decoded.get("e") instanceof JsonPrimitive e && e.isNumber() && e.getAsDouble() == Math.floor(e.getAsDouble())
-              && decoded.get("n") instanceof JsonPrimitive n && n.isString() && (!decoded.has("x") || decoded.get("x") instanceof JsonPrimitive x && x.isString())
-              && (!decoded.has("a") || decoded.get("a") instanceof JsonPrimitive a && a.isString());
-          verified = wellFormed && signature.equals(hmacHex(secret, context + body));
-        } catch (RuntimeException malformed) {
-          verified = false;
+        if (signature.matches("[0-9a-f]{64}")) {
+          String secret = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(c.get("apiKey").getAsString().getBytes(StandardCharsets.UTF_8)));
+          try {
+            JsonElement claims = JsonParser.parseString(new String(java.util.Base64.getUrlDecoder().decode(body), StandardCharsets.UTF_8));
+            boolean wellFormed = claims instanceof JsonObject decoded
+                && decoded.get("v") instanceof JsonPrimitive v && v.isNumber() && v.getAsDouble() == 1
+                && decoded.get("p") instanceof JsonPrimitive p && p.isString() && !p.getAsString().isEmpty()
+                && decoded.get("k") instanceof JsonPrimitive k && k.isString() && !k.getAsString().isEmpty()
+                && decoded.get("e") instanceof JsonPrimitive e && e.isNumber() && Double.isFinite(e.getAsDouble())
+                && (decoded.has("r") || decoded.has("u") || decoded.has("a"))
+                && (!decoded.has("r") || decoded.get("r") instanceof JsonObject)
+                && (!decoded.has("u") || decoded.get("u") instanceof JsonObject u && u.get("u") instanceof JsonPrimitive uu && uu.isString() && !uu.getAsString().isEmpty())
+                && (!decoded.has("a") || decoded.get("a") instanceof JsonObject a && a.get("u") instanceof JsonPrimitive au && au.isString() && !au.getAsString().isEmpty() && au.getAsString().length() <= 256);
+            verified = wellFormed && signature.equals(hmacHex(secret, context + body));
+          } catch (RuntimeException malformed) {
+            verified = false;
+          }
         }
       }
       assertEquals(c.get("decodesAndVerifies").getAsBoolean(), verified);
@@ -1506,9 +1455,9 @@ class ContractTest {
       "Behind ENABLE_AI_GENERATED_DETECTION (packages/shared/src/SharedConstants.ts), which is off, so the API hides the result",
       "policies.update options : not a Patch, but this PATCH clears it with null",
       REQUIRED_AFTER_MERGE + " (the patched settings must define every category, each with its action and rule lists)",
-      "projectSettings.patch options settings.remoteUrlRule.mode: not a Patch",
+      "projectSettings.update options settings.remoteUrlRule.mode: not a Patch",
       REQUIRED_AFTER_MERGE + " (a rule needs its mode; clearRemoteUrlRule removes the whole rule)",
-      "projectSettings.patch options settings.remoteUrlRule.domains: not a Patch",
+      "projectSettings.update options settings.remoteUrlRule.domains: not a Patch",
       REQUIRED_AFTER_MERGE + " (a rule needs its domains; clearRemoteUrlRule removes the whole rule)");
 
   private static final String CATEGORY_KEYS = "Maps keyed by moderation category keep String keys: an EnumMap can't hold"

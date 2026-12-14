@@ -262,6 +262,58 @@ public final class Json {
     }
   }
 
+  /** Serializes a metadata map keeping explicit null entry values even when outer unset fields are omitted. */
+  public static final class MetadataMapAdapter extends TypeAdapter<Map<String, Object>> {
+    private static final TypeToken<Map<String, Object>> MAP_TYPE = new TypeToken<>() {};
+
+    @Override public void write(JsonWriter out, Map<String, Object> value) throws IOException {
+      if (value == null) { out.nullValue(); return; }
+      boolean serializeNulls = out.getSerializeNulls();
+      out.setSerializeNulls(true);
+      try {
+        out.beginObject();
+        TypeAdapter<Object> values = GSON.getAdapter(Object.class);
+        for (Map.Entry<String, Object> entry : value.entrySet()) {
+          if (entry.getKey() == null)
+            throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "Metadata keys must not be null");
+          out.name(entry.getKey());
+          if (entry.getValue() == null) out.nullValue();
+          else values.write(out, entry.getValue());
+        }
+        out.endObject();
+      } finally {
+        out.setSerializeNulls(serializeNulls);
+      }
+    }
+
+    @Override public Map<String, Object> read(JsonReader in) throws IOException {
+      if (in.peek() == JsonToken.NULL) { in.nextNull(); return null; }
+      return GSON.getAdapter(MAP_TYPE).read(in);
+    }
+  }
+
+  /** A {@code Patch<Map<String, Object>>} that preserves null entry values in the map and writes {@code null} when cleared. */
+  public static final class PatchMetadataMapAdapter extends TypeAdapter<Patch<Map<String, Object>>> {
+    private static final MetadataMapAdapter MAP = new MetadataMapAdapter();
+
+    @Override public void write(JsonWriter out, Patch<Map<String, Object>> patch) throws IOException {
+      if (patch == null) { out.nullValue(); return; }
+      if (patch.isClear()) {
+        boolean serializeNulls = out.getSerializeNulls();
+        out.setSerializeNulls(true);
+        out.nullValue();
+        out.setSerializeNulls(serializeNulls);
+        return;
+      }
+      MAP.write(out, patch.get());
+    }
+
+    @Override public Patch<Map<String, Object>> read(JsonReader in) throws IOException {
+      if (in.peek() == JsonToken.NULL) { in.nextNull(); return Patch.clear(); }
+      return Patch.value(MAP.read(in));
+    }
+  }
+
   /** Timestamps are milliseconds since the Unix epoch on the wire and {@link Instant} in models. */
   public static final class EpochMillis extends TypeAdapter<Instant> {
     @Override public void write(JsonWriter out, Instant value) throws IOException {

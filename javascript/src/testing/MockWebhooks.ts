@@ -35,10 +35,10 @@ export const createWebhookSignatureHeader = async (
   body: string,
 ): Promise<string> => `v1=${await hmacSha256Hex(secret, `${timestamp}.${body}`)}`;
 
-/** Headers for one signed delivery of `body`, as CalmLens sends them. */
+/** Headers for one signed delivery of `payload`, as CalmLens sends them. */
 export const createWebhookHeaders = async (options: {
   secret: string;
-  body: string;
+  payload: string;
   deliveryId: string;
   timestampSeconds?: number;
 }): Promise<Record<string, string>> => {
@@ -50,7 +50,7 @@ export const createWebhookHeaders = async (options: {
     [WEBHOOK_SIGNATURE_HEADER]: await createWebhookSignatureHeader(
       options.secret,
       timestamp,
-      options.body,
+      options.payload,
     ),
   };
 };

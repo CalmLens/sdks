@@ -228,6 +228,7 @@ const UPLOAD_OPTION_KEYS = [
   "visibility",
   "metadata",
   "tags",
+  "altText",
   "authorId",
   "context",
   "externalId",

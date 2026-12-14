@@ -156,11 +156,11 @@ fn line(event: &AttemptEvent) -> String {
     line
 }
 
-/// `path` with every segment that holds a signed URL grant (`sig_…`) or upload token replaced.
+/// `path` with every segment that holds a signed URL grant (`sig_…`) or client token (`clct_…`) replaced.
 pub(crate) fn redacted_path(path: &str) -> String {
     path.split('/')
         .map(|segment| {
-            if segment.starts_with("sig_") || segment.starts_with("clut_") {
+            if segment.starts_with("sig_") || segment.starts_with("clct_") {
                 "[redacted]"
             } else {
                 segment

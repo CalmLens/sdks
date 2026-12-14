@@ -49,12 +49,13 @@ export function UploadsPage() {
         note={
           <>
             An uploader with <em>token</em> access: the widget asks the server for a single-use
-            token per file (<code>uploadTokens.sign</code>, signed locally with the API key), so
-            only your signed-in users can upload. Images, video and audio.
+            client token per file (<code>clientTokens.sign</code>, signed locally with the API key),
+            so only your signed-in users can upload. Images, video and audio.
           </>
         }
       >
         <CalmLensUploader
+          project={config.projectId}
           uploaderId={config.uploaders.token}
           baseUrl={config.apiUrl}
           cdnBaseUrl={config.cdnUrl}
@@ -91,8 +92,8 @@ export function UploadsPage() {
         note={
           <>
             The project sets the origins, human check and theme for uploads and comments. The server
-            reads them with <code>projects.getPlatformSettings</code> and sends the revision with
-            each change to <code>projects.updatePlatformSettings</code>.
+            reads them with <code>projectSettings.retrieve</code> and sends the revision with each
+            change to <code>projectSettings.update</code>.
           </>
         }
       >

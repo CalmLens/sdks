@@ -10,7 +10,7 @@ import type {
 } from "../ui/comments/Api";
 import type { CommentsMessages } from "../ui/comments/Messages";
 import {
-  type AuthorTokenSource,
+  type ClientTokenSource,
   type CommentsWidget,
   type CommentsWidgetOptions,
   createCommentsWidget,
@@ -34,6 +34,7 @@ const PROPERTIES = [
   "url",
   "pageTitle",
   "token",
+  "tokenUrl",
   "sort",
   "headingLevel",
   "baseUrl",
@@ -77,6 +78,7 @@ export class CalmLensCommentsElement extends BaseElement {
     "url",
     "page-title",
     "token",
+    "token-url",
     "sort",
     "heading-level",
     "base-url",
@@ -86,7 +88,7 @@ export class CalmLensCommentsElement extends BaseElement {
 
   #widget?: CommentsWidget;
   #upgrading = false;
-  #getToken?: AuthorTokenSource;
+  #getToken?: ClientTokenSource;
   #icons?: WidgetIcons;
   #messages?: Partial<CommentsMessages>;
   #fetch?: CommentsFetch;
@@ -135,6 +137,13 @@ export class CalmLensCommentsElement extends BaseElement {
     setStringAttr(this, "token", value);
   }
 
+  get tokenUrl(): string | undefined {
+    return this.getAttribute("token-url") || undefined;
+  }
+  set tokenUrl(value: string | undefined) {
+    setStringAttr(this, "token-url", value);
+  }
+
   get sort(): DiscussionSort | undefined {
     return (this.getAttribute("sort") || undefined) as DiscussionSort | undefined;
   }
@@ -171,11 +180,11 @@ export class CalmLensCommentsElement extends BaseElement {
     setBooleanAttr(this, "no-live", !value);
   }
 
-  /** Returns an author token for your page's signed-in user, or nothing when signed out. */
-  get getToken(): AuthorTokenSource | undefined {
+  /** Returns a client token for your page's signed-in user, or nothing when signed out. */
+  get getToken(): ClientTokenSource | undefined {
     return this.#getToken;
   }
-  set getToken(value: AuthorTokenSource | undefined) {
+  set getToken(value: ClientTokenSource | undefined) {
     this.#getToken = value;
     if (!this.#upgrading) this.#render();
   }
@@ -267,6 +276,7 @@ export class CalmLensCommentsElement extends BaseElement {
       title: attribute("page-title"),
       token: attribute("token"),
       getToken: this.#getToken,
+      tokenUrl: attribute("token-url"),
       sort: attribute("sort") as CommentsWidgetOptions["sort"],
       headingLevel: this.headingLevel,
       baseUrl: attribute("base-url"),
@@ -319,6 +329,8 @@ declare global {
         "page-title"?: string;
         pageTitle?: string;
         token?: string;
+        "token-url"?: string;
+        tokenUrl?: string;
         sort?: DiscussionSort;
         "heading-level"?: 1 | 2 | 3 | 4 | 5 | 6 | number;
         headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;

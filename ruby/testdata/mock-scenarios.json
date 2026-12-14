@@ -2042,7 +2042,9 @@
         },
         {
           "operation": "events.list",
-          "args": {},
+          "args": {
+            "since": 4102444800000
+          },
           "save": "feed",
           "expect": {
             "httpStatus": 200,
@@ -4460,7 +4462,8 @@
         {
           "operation": "authors.listSignals",
           "args": {
-            "authorId": "user/42 é"
+            "authorId": "user/42 é",
+            "limit": 10
           },
           "expect": {
             "httpStatus": 200,
@@ -4952,98 +4955,104 @@
       "mock": {},
       "steps": [
         {
-          "operation": "projects.updatePlatformSettings",
+          "operation": "projectSettings.update",
           "args": {
-            "origins": [
-              " HTTPS://DailyBugle.example "
-            ],
-            "discussions": {
-              "premoderation": "new-authors",
-              "closeAfterDays": 30
+            "settings": {
+              "origins": [
+                " HTTPS://DailyBugle.example "
+              ],
+              "discussions": {
+                "premoderation": "new-authors",
+                "closeAfterDays": 30
+              }
             }
           },
           "expect": {
             "httpStatus": 200,
             "result": {
-              "origins": [
+              "settings.origins": [
                 "https://dailybugle.example"
               ],
-              "humanCheck": "invisible",
-              "discussions.enabled": true,
-              "discussions.premoderation": "new-authors",
-              "discussions.closeAfterDays": 30,
-              "discussions.signIn": {
+              "settings.humanCheck": "invisible",
+              "settings.discussions.enabled": true,
+              "settings.discussions.premoderation": "new-authors",
+              "settings.discussions.closeAfterDays": 30,
+              "settings.discussions.signIn": {
                 "sso": true,
                 "email": true
               },
-              "discussions.sort": "newest",
-              "theme.colorScheme": "auto",
+              "settings.discussions.sort": "newest",
+              "settings.theme.colorScheme": "auto",
               "revision": 2
             }
           }
         },
         {
-          "operation": "projects.updatePlatformSettings",
+          "operation": "projectSettings.update",
           "args": {
-            "humanCheck": "always",
-            "discussions": {
-              "signIn": {
-                "sso": true,
-                "email": false
+            "revision": 2,
+            "settings": {
+              "humanCheck": "always",
+              "discussions": {
+                "signIn": {
+                  "sso": true,
+                  "email": false
+                }
+              },
+              "theme": {
+                "light": {
+                  "primary": "#0b6e4f",
+                  "surface": null
+                }
               }
-            },
-            "theme": {
-              "light": {
-                "primary": "#0b6e4f",
-                "surface": null
-              }
-            },
-            "revision": 2
+            }
           },
           "expect": {
             "httpStatus": 200,
             "result": {
-              "humanCheck": "always",
-              "discussions.signIn": {
+              "settings.humanCheck": "always",
+              "settings.discussions.signIn": {
                 "sso": true,
                 "email": false
               },
-              "discussions.premoderation": "new-authors",
-              "discussions.closeAfterDays": 30,
-              "theme.light": {
+              "settings.discussions.premoderation": "new-authors",
+              "settings.discussions.closeAfterDays": 30,
+              "settings.theme.light": {
                 "primary": "#0b6e4f",
                 "surface": null
               },
-              "theme.dark": {
+              "settings.theme.dark": {
                 "primary": null,
                 "surface": null
               },
-              "theme.colorScheme": "auto",
+              "settings.theme.colorScheme": "auto",
               "revision": 3
             }
           }
         },
         {
-          "operation": "projects.updatePlatformSettings",
+          "operation": "projectSettings.update",
           "args": {
-            "nativeApps": true,
+            "settings": {
+              "nativeApps": true
+            },
             "revision": 1
           },
           "expect": {
             "error": {
-              "code": "project/platform-settings-changed",
+              "code": "project-settings/revision-conflict",
               "status": 409,
               "kind": "conflict"
             }
           }
         },
         {
-          "operation": "projects.getPlatformSettings",
+          "operation": "projectSettings.retrieve",
           "args": {},
           "expect": {
             "httpStatus": 200,
             "result": {
-              "humanCheck": "always",
+              "settings.humanCheck": "always",
               "revision": 3
             }
           }
@@ -6014,17 +6023,19 @@
       "mock": {},
       "steps": [
         {
-          "operation": "projects.updatePlatformSettings",
+          "operation": "projectSettings.update",
           "args": {
-            "origins": [
-              "http://localhost:*",
-              "http://127.0.0.1:*"
-            ]
+            "settings": {
+              "origins": [
+                "http://localhost:*",
+                "http://127.0.0.1:*"
+              ]
+            }
           },
           "expect": {
             "httpStatus": 200,
             "result": {
-              "origins": [
+              "settings.origins": [
                 "http://localhost:*",
                 "http://127.0.0.1:*"
               ]
@@ -6032,21 +6043,23 @@
           }
         },
         {
-          "operation": "projects.updatePlatformSettings",
+          "operation": "projectSettings.update",
           "args": {
-            "origins": [
-              "https://example.com:*"
-            ]
+            "settings": {
+              "origins": [
+                "https://example.com:*"
+              ]
+            }
           },
           "expect": {
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
-              "message": "origins.0: Use an origin: a scheme and host with an optional port, such as https://example.com, with no path or wildcard subdomain",
+              "message": "settings.origins.0: Use an origin: a scheme and host with an optional port, such as https://example.com, with no path or wildcard subdomain",
               "details": {
                 "issues": [
                   {
-                    "path": "origins.0",
+                    "path": "settings.origins.0",
                     "message": "Use an origin: a scheme and host with an optional port, such as https://example.com, with no path or wildcard subdomain",
                     "code": "validation/invalid-format"
                   }
@@ -6064,21 +6077,23 @@
       "mock": {},
       "steps": [
         {
-          "operation": "projects.updatePlatformSettings",
+          "operation": "projectSettings.update",
           "args": {
-            "origins": [
-              "https://example.com/news"
-            ]
+            "settings": {
+              "origins": [
+                "https://example.com/news"
+              ]
+            }
           },
           "expect": {
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
-              "message": "origins.0: Use an origin: a scheme and host with an optional port, such as https://example.com, with no path or wildcard subdomain",
+              "message": "settings.origins.0: Use an origin: a scheme and host with an optional port, such as https://example.com, with no path or wildcard subdomain",
               "details": {
                 "issues": [
                   {
-                    "path": "origins.0",
+                    "path": "settings.origins.0",
                     "message": "Use an origin: a scheme and host with an optional port, such as https://example.com, with no path or wildcard subdomain",
                     "code": "validation/invalid-format"
                   }
@@ -6089,22 +6104,24 @@
           }
         },
         {
-          "operation": "projects.updatePlatformSettings",
+          "operation": "projectSettings.update",
           "args": {
-            "origins": [],
-            "discussions": {
-              "premoderation": "sometimes"
+            "settings": {
+              "origins": [],
+              "discussions": {
+                "premoderation": "sometimes"
+              }
             }
           },
           "expect": {
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
-              "message": "discussions.premoderation: Invalid option: expected one of \"off\"|\"new-authors\"|\"all\"",
+              "message": "settings.discussions.premoderation: Invalid option: expected one of \"off\"|\"new-authors\"|\"all\"",
               "details": {
                 "issues": [
                   {
-                    "path": "discussions.premoderation",
+                    "path": "settings.discussions.premoderation",
                     "message": "Invalid option: expected one of \"off\"|\"new-authors\"|\"all\"",
                     "code": "validation/invalid-value"
                   }
@@ -6518,71 +6535,6 @@
       ]
     },
     {
-      "name": "picker tokens are created for a project, at most an hour, in a folder of the project",
-      "mock": {},
-      "steps": [
-        {
-          "operation": "folders.create",
-          "args": {
-            "name": "Products"
-          },
-          "save": "folder",
-          "expect": {
-            "httpStatus": 201
-          }
-        },
-        {
-          "operation": "projects.createPickerToken",
-          "args": {
-            "expiresInSeconds": 300,
-            "folderId": {
-              "$ref": "folder.id"
-            },
-            "accept": "image/*"
-          },
-          "expect": {
-            "httpStatus": 201
-          }
-        },
-        {
-          "operation": "projects.createPickerToken",
-          "args": {
-            "expiresInSeconds": 3601
-          },
-          "expect": {
-            "error": {
-              "code": "validation/invalid-request",
-              "status": 400,
-              "message": "expiresInSeconds: Too big: expected number to be <=3600",
-              "details": {
-                "issues": [
-                  {
-                    "path": "expiresInSeconds",
-                    "message": "Too big: expected number to be <=3600",
-                    "code": "validation/too-big"
-                  }
-                ]
-              },
-              "kind": "bad-request"
-            }
-          }
-        },
-        {
-          "operation": "projects.createPickerToken",
-          "args": {
-            "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
-          },
-          "expect": {
-            "error": {
-              "code": "folder/not-found",
-              "status": 404,
-              "kind": "not-found"
-            }
-          }
-        }
-      ]
-    },
-    {
       "name": "uploaders, settings and metadata fields are ensured by key with revisions",
       "mock": {},
       "steps": [
@@ -6713,6 +6665,87 @@
           }
         },
         {
+          "operation": "uploaders.retrieve",
+          "args": {
+            "uploaderId": {
+              "$ref": "created.uploaders.0.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "created.uploaders.0.id"
+              },
+              "key": "avatars",
+              "revision": 2
+            }
+          }
+        },
+        {
+          "operation": "uploaders.update",
+          "args": {
+            "uploaderId": {
+              "$ref": "created.uploaders.0.id"
+            },
+            "revision": 2,
+            "name": "Avatar photos",
+            "enabled": true
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "created.uploaders.0.id"
+              },
+              "name": "Avatar photos",
+              "enabled": true,
+              "revision": 3
+            }
+          }
+        },
+        {
+          "operation": "uploaders.create",
+          "args": {
+            "key": "covers",
+            "name": "Covers"
+          },
+          "save": "coverUploader",
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "key": "covers",
+              "revision": 1,
+              "access": "token"
+            }
+          }
+        },
+        {
+          "operation": "uploaders.create",
+          "args": {
+            "key": "covers",
+            "name": "Duplicate"
+          },
+          "expect": {
+            "error": {
+              "code": "uploader/key-taken",
+              "status": 409,
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "uploaders.delete",
+          "args": {
+            "uploaderId": {
+              "$ref": "coverUploader.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
           "operation": "uploaders.delete",
           "args": {
             "uploaderId": {
@@ -6739,7 +6772,7 @@
           }
         },
         {
-          "operation": "projectSettings.get",
+          "operation": "projectSettings.retrieve",
           "save": "settings",
           "expect": {
             "httpStatus": 200,
@@ -6751,7 +6784,7 @@
           }
         },
         {
-          "operation": "projectSettings.update",
+          "operation": "projectSettings.replace",
           "args": {
             "revision": 1,
             "settings": {
@@ -6768,7 +6801,7 @@
           }
         },
         {
-          "operation": "projectSettings.update",
+          "operation": "projectSettings.replace",
           "args": {
             "revision": 1,
             "settings": {}
@@ -6811,10 +6844,85 @@
           }
         },
         {
+          "operation": "metadataFields.retrieve",
+          "args": {
+            "fieldId": "userId"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": "userId",
+              "title": "User",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "operation": "metadataFields.create",
+          "args": {
+            "revision": 3,
+            "id": "score",
+            "title": "Score",
+            "type": "number"
+          },
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "id": "score",
+              "title": "Score",
+              "type": "number",
+              "icon": "tag",
+              "color": "#64748b"
+            }
+          }
+        },
+        {
+          "operation": "metadataFields.create",
+          "args": {
+            "revision": 4,
+            "id": "score",
+            "title": "Dup",
+            "type": "number"
+          },
+          "expect": {
+            "error": {
+              "code": "metadata-field/already-exists",
+              "status": 409,
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "metadataFields.update",
+          "args": {
+            "fieldId": "score",
+            "revision": 4,
+            "title": "Priority score"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": "score",
+              "title": "Priority score",
+              "type": "number"
+            }
+          }
+        },
+        {
+          "operation": "metadataFields.delete",
+          "args": {
+            "fieldId": "score",
+            "revision": 5
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
           "operation": "metadataFields.delete",
           "args": {
             "fieldId": "userId",
-            "revision": 3
+            "revision": 6
           },
           "expect": {
             "httpStatus": 200
@@ -6825,7 +6933,7 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "revision": 4,
+              "revision": 7,
               "fields.length": 1,
               "fields.0.id": "orderId"
             }
@@ -6845,11 +6953,11 @@
           }
         },
         {
-          "operation": "projectSettings.get",
+          "operation": "projectSettings.retrieve",
           "expect": {
             "httpStatus": 200,
             "result": {
-              "revision": 4,
+              "revision": 7,
               "settings.blockUnmoderatedAssets": false
             }
           }
@@ -7674,7 +7782,48 @@
               "items.1.score": 700,
               "items.1.matchedFields": [
                 "name"
-              ]
+              ],
+              "nextCursor": null,
+              "hasMore": false
+            }
+          }
+        },
+        {
+          "operation": "assets.search",
+          "args": {
+            "query": "order",
+            "pageSize": 1
+          },
+          "save": "orderPage1",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.asset.id": {
+                "$ref": "beach.id"
+              },
+              "hasMore": true
+            }
+          }
+        },
+        {
+          "operation": "assets.search",
+          "args": {
+            "query": "order",
+            "pageSize": 1,
+            "cursor": {
+              "$ref": "orderPage1.nextCursor"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.asset.id": {
+                "$ref": "form.id"
+              },
+              "hasMore": false,
+              "nextCursor": null
             }
           }
         },
@@ -8816,7 +8965,7 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "items.length": 0,
+              "items.length": 1,
               "excludedTypes.length": 0
             }
           }
@@ -8936,7 +9085,7 @@
             "httpStatus": 200,
             "result": {
               "tags": [],
-              "metadata": [],
+              "metadata": {},
               "folderId": null
             }
           }
@@ -12205,20 +12354,18 @@
               "keep",
               "old"
             ],
-            "metadata": [
-              {
-                "id": "author",
-                "value": "Ann"
-              },
-              {
-                "id": "draft",
-                "value": true
-              }
-            ]
+            "altText": "Initial photo",
+            "metadata": {
+              "author": "Ann",
+              "draft": true
+            }
           },
           "save": "one",
           "expect": {
-            "httpStatus": 200
+            "httpStatus": 200,
+            "result": {
+              "altText": "Initial photo"
+            }
           }
         },
         {
@@ -12377,16 +12524,25 @@
               }
             ],
             "operation": "update-metadata",
-            "metadata": [
+            "metadata": {
+              "draft": null,
+              "author": "Bo"
+            }
+          },
+          "expect": {
+            "httpStatus": 202
+          }
+        },
+        {
+          "operation": "assets.batch",
+          "args": {
+            "assetIds": [
               {
-                "id": "draft",
-                "value": null
-              },
-              {
-                "id": "author",
-                "value": "Bo"
+                "$ref": "one.id"
               }
-            ]
+            ],
+            "operation": "set-visibility",
+            "visibility": "public"
           },
           "expect": {
             "httpStatus": 202
@@ -12409,12 +12565,10 @@
               "folderId": {
                 "$ref": "folder.id"
               },
-              "metadata": [
-                {
-                  "id": "author",
-                  "value": "Bo"
-                }
-              ]
+              "visibility": "public",
+              "metadata": {
+                "author": "Bo"
+              }
             }
           }
         },
@@ -18746,9 +18900,9 @@
       ]
     },
     {
-      "name": "metadata must be a list of { id, value } items, as the API's schema requires",
+      "name": "metadata must be a map of { [fieldId]: value } entries and match declared field types",
       "mock": {},
-      "untypedArgs": "Metadata that isn't a list of { id, value } items can't be held by the SDK's option types.",
+      "untypedArgs": "Metadata that isn't a plain `{ [fieldId]: value }` map can't be held by the SDK's option types.",
       "steps": [
         {
           "operation": "assets.create",
@@ -18758,20 +18912,18 @@
               "plainText": "hello",
               "type": "text/plain"
             },
-            "metadata": {
-              "authorId": "alice"
-            }
+            "metadata": "author=alice"
           },
           "expect": {
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
-              "message": "metadata: Expected an array of { id, value } metadata items",
+              "message": "metadata: Invalid input: expected record, received string",
               "details": {
                 "issues": [
                   {
                     "path": "metadata",
-                    "message": "Expected an array of { id, value } metadata items",
+                    "message": "Invalid input: expected record, received string",
                     "code": "validation/invalid-type"
                   }
                 ]
@@ -18794,12 +18946,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
-              "message": "metadata: Expected an array of { id, value } metadata items",
+              "message": "metadata: Invalid input: expected record, received string",
               "details": {
                 "issues": [
                   {
                     "path": "metadata",
-                    "message": "Expected an array of { id, value } metadata items",
+                    "message": "Invalid input: expected record, received string",
                     "code": "validation/invalid-type"
                   }
                 ]
@@ -18824,110 +18976,13 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
-              "message": "metadata.0: Invalid input: expected object, received string",
+              "message": "metadata: Invalid input: expected record, received array",
               "details": {
                 "issues": [
                   {
-                    "path": "metadata.0",
-                    "message": "Invalid input: expected object, received string",
+                    "path": "metadata",
+                    "message": "Invalid input: expected record, received array",
                     "code": "validation/invalid-type"
-                  }
-                ]
-              },
-              "kind": "bad-request"
-            }
-          }
-        },
-        {
-          "operation": "assets.create",
-          "args": {
-            "name": "note.txt",
-            "content": {
-              "plainText": "hello",
-              "type": "text/plain"
-            },
-            "metadata": [
-              {
-                "value": "app"
-              }
-            ]
-          },
-          "expect": {
-            "error": {
-              "code": "validation/invalid-request",
-              "status": 400,
-              "message": "metadata.0.id: Invalid input: expected string, received undefined",
-              "details": {
-                "issues": [
-                  {
-                    "path": "metadata.0.id",
-                    "message": "Invalid input: expected string, received undefined",
-                    "code": "validation/invalid-type"
-                  }
-                ]
-              },
-              "kind": "bad-request"
-            }
-          }
-        },
-        {
-          "operation": "assets.create",
-          "args": {
-            "name": "note.txt",
-            "content": {
-              "plainText": "hello",
-              "type": "text/plain"
-            },
-            "metadata": [
-              {
-                "id": 7,
-                "value": "app"
-              }
-            ]
-          },
-          "expect": {
-            "error": {
-              "code": "validation/invalid-request",
-              "status": 400,
-              "message": "metadata.0.id: Invalid input: expected string, received number",
-              "details": {
-                "issues": [
-                  {
-                    "path": "metadata.0.id",
-                    "message": "Invalid input: expected string, received number",
-                    "code": "validation/invalid-type"
-                  }
-                ]
-              },
-              "kind": "bad-request"
-            }
-          }
-        },
-        {
-          "operation": "assets.create",
-          "args": {
-            "name": "note.txt",
-            "content": {
-              "plainText": "hello",
-              "type": "text/plain"
-            },
-            "metadata": [
-              {
-                "id": "source"
-              }
-            ]
-          },
-          "expect": {
-            "error": {
-              "code": "validation/invalid-request",
-              "status": 400,
-              "message": "metadata.0.value: Invalid input",
-              "details": {
-                "issues": [
-                  {
-                    "path": "metadata.0.value",
-                    "message": "Invalid input",
-                    "code": "validation/invalid-value"
                   }
                 ]
               },
@@ -18946,24 +19001,84 @@
             "metadata": [
               {
                 "id": "source",
-                "value": {
-                  "a": 1
-                }
+                "value": "app"
               }
             ]
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "metadata: Invalid input: expected record, received array",
+              "details": {
+                "issues": [
+                  {
+                    "path": "metadata",
+                    "message": "Invalid input: expected record, received array",
+                    "code": "validation/invalid-type"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "metadataFields.create",
+          "args": {
+            "id": "count",
+            "title": "Count",
+            "type": "number"
+          },
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "note.txt",
+            "content": {
+              "plainText": "hello",
+              "type": "text/plain"
+            },
+            "metadata": {
+              "source": {
+                "a": 1
+              },
+              "count": 2
+            }
           },
           "save": "note",
           "expect": {
             "httpStatus": 200,
             "result": {
-              "metadata": [
-                {
-                  "id": "source",
-                  "value": {
-                    "a": 1
-                  }
-                }
-              ]
+              "metadata": {
+                "source": {
+                  "a": 1
+                },
+                "count": 2
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "bad.txt",
+            "content": {
+              "plainText": "hello",
+              "type": "text/plain"
+            },
+            "metadata": {
+              "count": "two"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "kind": "bad-request"
             }
           }
         },
@@ -18973,20 +19088,23 @@
             "assetId": {
               "$ref": "note.id"
             },
-            "metadata": {
-              "source": "app"
-            }
+            "metadata": [
+              {
+                "id": "source",
+                "value": "app"
+              }
+            ]
           },
           "expect": {
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
-              "message": "metadata: Expected an array of { id, value } metadata items",
+              "message": "metadata: Invalid input: expected record, received array",
               "details": {
                 "issues": [
                   {
                     "path": "metadata",
-                    "message": "Expected an array of { id, value } metadata items",
+                    "message": "Invalid input: expected record, received array",
                     "code": "validation/invalid-type"
                   }
                 ]
@@ -19005,14 +19123,12 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "metadata": [
-                {
-                  "id": "source",
-                  "value": {
-                    "a": 1
-                  }
-                }
-              ]
+              "metadata": {
+                "source": {
+                  "a": 1
+                },
+                "count": 2
+              }
             }
           }
         }
@@ -21072,27 +21188,6 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "projects.getPlatformSettings"
-          }
-        },
-        {
-          "operation": "mock.failNext",
-          "args": {
-            "failure": "transport-error",
-            "operation": "projects.updatePlatformSettings"
-          }
-        },
-        {
-          "operation": "mock.failNext",
-          "args": {
-            "failure": "transport-error",
-            "operation": "projects.createPickerToken"
-          }
-        },
-        {
-          "operation": "mock.failNext",
-          "args": {
-            "failure": "transport-error",
             "operation": "threads.list"
           }
         },
@@ -21310,6 +21405,27 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
+            "operation": "uploaders.retrieve"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "uploaders.create"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "uploaders.update"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
             "operation": "uploaders.ensure"
           }
         },
@@ -21324,7 +21440,14 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "projectSettings.get"
+            "operation": "projectSettings.retrieve"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "projectSettings.replace"
           }
         },
         {
@@ -21338,14 +21461,28 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "projectSettings.patch"
+            "operation": "metadataFields.list"
           }
         },
         {
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "metadataFields.list"
+            "operation": "metadataFields.retrieve"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "metadataFields.create"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "metadataFields.update"
           }
         },
         {

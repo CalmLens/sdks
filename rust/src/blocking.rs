@@ -246,13 +246,9 @@ impl ServerClient {
     pub fn text(&self) -> TextClient<'_> {
         TextClient(self)
     }
-    /// Upload tokens for uploaders, signed locally.
-    pub fn upload_tokens(&self) -> UploadTokensClient<'_> {
-        UploadTokensClient(self)
-    }
-    /// Author tokens for CalmLens Discussions, signed locally.
-    pub fn author_tokens(&self) -> AuthorTokensClient<'_> {
-        AuthorTokensClient(self)
+    /// Scoped client tokens (`clct_…`) for browsers and apps, signed locally.
+    pub fn client_tokens(&self) -> ClientTokensClient<'_> {
+        ClientTokensClient(self)
     }
     /// See [`crate::ServerClient::ensure_lens`].
     pub fn ensure_lens(&self, lens: LensDefinition) -> Result<Lens> {
@@ -410,7 +406,7 @@ blocking_methods!(AuthorsClient => authors {
     /// See [`crate::AuthorsClient::update`].
     fn update(options: UpdateAuthor) -> Result<Author>;
     /// See [`crate::AuthorsClient::list_signals`].
-    fn list_signals(options: AuthorId) -> Result<AuthorSignalList>;
+    fn list_signals(options: ListAuthorSignals) -> Result<AuthorSignalList>;
     /// See [`crate::AuthorsClient::delete`].
     fn delete(options: AuthorId) -> Result<()>;
     /// See [`crate::AuthorsClient::export`].
@@ -427,14 +423,8 @@ blocking_methods!(AuthorsClient => authors {
 #[derive(Debug, Clone, Copy)]
 pub struct ProjectsClient<'a>(&'a ServerClient);
 blocking_methods!(ProjectsClient => projects {
-    /// See [`crate::ProjectsClient::get_platform_settings`].
-    fn get_platform_settings() -> Result<ProjectPlatformSettings>;
-    /// See [`crate::ProjectsClient::update_platform_settings`].
-    fn update_platform_settings(options: UpdatePlatformSettings) -> Result<ProjectPlatformSettings>;
     /// See [`crate::ProjectsClient::import_discussions`].
     fn import_discussions(options: ImportDiscussions) -> Result<DiscussionImportResult>;
-    /// See [`crate::ProjectsClient::create_picker_token`].
-    fn create_picker_token(options: CreatePickerToken) -> Result<PickerToken>;
 });
 
 /// Custom domain operations. See [`crate::DomainsClient`].
@@ -567,6 +557,12 @@ pub struct UploadersClient<'a>(&'a ServerClient);
 blocking_methods!(UploadersClient => uploaders {
     /// See [`crate::UploadersClient::list`].
     fn list(options: ListUploaders) -> Result<UploaderPage>;
+    /// See [`crate::UploadersClient::retrieve`].
+    fn retrieve(options: UploaderId) -> Result<Uploader>;
+    /// See [`crate::UploadersClient::create`].
+    fn create(options: CreateUploader) -> Result<Uploader>;
+    /// See [`crate::UploadersClient::update`].
+    fn update(options: UpdateUploader) -> Result<Uploader>;
     /// See [`crate::UploadersClient::ensure`].
     fn ensure(options: EnsureUploaders) -> Result<EnsureUploadersResponse>;
     /// See [`crate::UploadersClient::delete`].
@@ -583,12 +579,12 @@ impl UploadersClient<'_> {
 #[derive(Debug, Clone, Copy)]
 pub struct ProjectSettingsClient<'a>(&'a ServerClient);
 blocking_methods!(ProjectSettingsClient => project_settings {
-    /// See [`crate::ProjectSettingsClient::get`].
-    fn get() -> Result<ProjectSettingsResource>;
+    /// See [`crate::ProjectSettingsClient::retrieve`].
+    fn retrieve() -> Result<ProjectSettingsResource>;
+    /// See [`crate::ProjectSettingsClient::replace`].
+    fn replace(options: ReplaceProjectSettings) -> Result<ProjectSettingsResource>;
     /// See [`crate::ProjectSettingsClient::update`].
     fn update(options: UpdateProjectSettings) -> Result<ProjectSettingsResource>;
-    /// See [`crate::ProjectSettingsClient::patch`].
-    fn patch(options: PatchProjectSettings) -> Result<ProjectSettingsResource>;
 });
 
 /// Metadata field operations. See [`crate::MetadataFieldsClient`].
@@ -597,6 +593,12 @@ pub struct MetadataFieldsClient<'a>(&'a ServerClient);
 blocking_methods!(MetadataFieldsClient => metadata_fields {
     /// See [`crate::MetadataFieldsClient::list`].
     fn list() -> Result<MetadataFieldsResource>;
+    /// See [`crate::MetadataFieldsClient::retrieve`].
+    fn retrieve(options: MetadataFieldId) -> Result<MetadataField>;
+    /// See [`crate::MetadataFieldsClient::create`].
+    fn create(options: CreateMetadataField) -> Result<MetadataField>;
+    /// See [`crate::MetadataFieldsClient::update`].
+    fn update(options: UpdateMetadataField) -> Result<MetadataField>;
     /// See [`crate::MetadataFieldsClient::ensure`].
     fn ensure(options: EnsureMetadataFields) -> Result<MetadataFieldsResource>;
     /// See [`crate::MetadataFieldsClient::delete`].
@@ -655,23 +657,13 @@ blocking_methods!(TextClient => text {
     fn classify(options: ClassifyText) -> Result<Asset>;
 });
 
-/// Signs upload tokens. See [`crate::UploadTokensClient`].
+/// Signs client tokens. See [`crate::ClientTokensClient`].
 #[derive(Debug, Clone, Copy)]
-pub struct UploadTokensClient<'a>(&'a ServerClient);
-impl UploadTokensClient<'_> {
-    /// See [`crate::UploadTokensClient::sign`].
-    pub fn sign(&self, options: SignUploadToken) -> Result<SignedUploadToken> {
-        self.0.client.upload_tokens().sign(options)
-    }
-}
-
-/// Signs author tokens. See [`crate::AuthorTokensClient`].
-#[derive(Debug, Clone, Copy)]
-pub struct AuthorTokensClient<'a>(&'a ServerClient);
-impl AuthorTokensClient<'_> {
-    /// See [`crate::AuthorTokensClient::sign`].
-    pub fn sign(&self, options: SignAuthorToken) -> Result<SignedAuthorToken> {
-        self.0.client.author_tokens().sign(options)
+pub struct ClientTokensClient<'a>(&'a ServerClient);
+impl ClientTokensClient<'_> {
+    /// See [`crate::ClientTokensClient::sign`].
+    pub fn sign(&self, options: SignClientToken) -> Result<SignedClientToken> {
+        self.0.client.client_tokens().sign(options)
     }
 }
 

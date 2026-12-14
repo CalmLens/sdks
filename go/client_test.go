@@ -119,12 +119,12 @@ func (h *harness) transportQuery(t *testing.T, i int) {
 func TestTextAndRawUploads(t *testing.T) {
 	c, h := setup(t)
 	ctx := context.Background()
-	_, err := c.Assets.Classify(ctx, SubmitAssetOptions{Name: "text", Content: &Content{Type: "text/plain", PlainText: Ptr("héllo 🌍")}, Metadata: []MetadataItem{{ID: "x", Value: false}}, Tags: []string{"a b", "c"}, ProcessingOptions: &ProcessingOptions{RetainContent: Ptr(false)}})
+	_, err := c.Assets.Classify(ctx, SubmitAssetOptions{Name: "text", Content: &Content{Type: "text/plain", PlainText: Ptr("héllo 🌍")}, Metadata: map[string]any{"x": false}, Tags: []string{"a b", "c"}, AltText: Ptr("A greeting"), ProcessingOptions: &ProcessingOptions{RetainContent: Ptr(false)}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Text goes as JSON with the asset's fields; only wait is in the query.
-	want := JSON{"name": "text", "metadata": []any{map[string]any{"id": "x", "value": false}}, "tags": []any{"a b", "c"}, "processingOptions": map[string]any{"retainContent": false}, "content": map[string]any{"plainText": "héllo 🌍", "type": "text/plain"}}
+	want := JSON{"name": "text", "metadata": map[string]any{"x": false}, "tags": []any{"a b", "c"}, "altText": "A greeting", "processingOptions": map[string]any{"retainContent": false}, "content": map[string]any{"plainText": "héllo 🌍", "type": "text/plain"}}
 	if !reflect.DeepEqual(h.body(), want) || h.last().Header.Get("X-Api-Key") != "key" || h.last().Header.Get("Content-Type") != "application/json" || h.last().Header.Get("X-CalmLens-Upload") != "" {
 		t.Fatalf("text upload %s %v", h.bodies[0], h.last().Header)
 	}
@@ -158,12 +158,12 @@ func TestTextAndRawUploads(t *testing.T) {
 			}
 		}
 	}
-	_, err = c.Assets.Classify(ctx, SubmitAssetOptions{Name: "project", URL: "https://example.com", Metadata: []MetadataItem{{ID: "a", Value: 1}}})
+	_, err = c.Assets.Classify(ctx, SubmitAssetOptions{Name: "project", URL: "https://example.com", Metadata: map[string]any{"a": 1}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := h.body()["metadata"].([]any); !ok {
-		t.Fatal("JSON metadata must remain an array")
+	if _, ok := h.body()["metadata"].(map[string]any); !ok {
+		t.Fatal("JSON metadata must remain an object")
 	}
 }
 
@@ -392,13 +392,13 @@ func TestErrors(t *testing.T) {
 func TestLocalFailuresAreSDKErrors(t *testing.T) {
 	c, h := setup(t)
 	ctx := context.Background()
-	asset, err := c.Assets.Update(ctx, UpdateAssetOptions{AssetID: "a", Metadata: Set([]MetadataItem{{ID: "bad", Value: make(chan int)}})})
+	asset, err := c.Assets.Update(ctx, UpdateAssetOptions{AssetID: "a", Metadata: Set(map[string]any{"bad": make(chan int)})})
 	var failure *Error
 	var unsupported *json.UnsupportedTypeError
 	if asset != nil || !errors.As(err, &failure) || failure.Code != CodeSDKInvalidArgument || !errors.As(err, &unsupported) {
 		t.Fatal(asset, err)
 	}
-	_, err = c.Assets.Create(ctx, SubmitAssetOptions{Name: "x", Metadata: []MetadataItem{{ID: "bad", Value: math.NaN()}}, Content: &Content{Type: "text/plain", PlainText: Ptr("x")}})
+	_, err = c.Assets.Create(ctx, SubmitAssetOptions{Name: "x", Metadata: map[string]any{"bad": math.NaN()}, Content: &Content{Type: "text/plain", PlainText: Ptr("x")}})
 	if CodeOf(err) != CodeSDKInvalidArgument || errors.Unwrap(err) == nil {
 		t.Fatal(err)
 	}

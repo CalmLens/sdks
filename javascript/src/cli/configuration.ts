@@ -104,7 +104,7 @@ export const parseConfiguration = (
         `${source}: policy "${name}" needs "presetId", "settings" or both.`,
       );
   for (const [name, field] of Object.entries(config.metadataFields ?? {})) {
-    const missing = (["title", "type", "icon", "color"] as const).filter((key) => {
+    const missing = (["title", "type"] as const).filter((key) => {
       const value = (field as Record<string, unknown>)[key];
       return typeof value !== "string" || !value.trim();
     });
@@ -155,7 +155,7 @@ export const readConfigurationState = async (
       config.uploaders ? collect(client.uploaders.list()) : [],
       config.lenses ? collect(client.lenses.list()) : [],
       config.metadataFields ? client.metadataFields.list() : undefined,
-      config.settings ? client.projectSettings.get() : undefined,
+      config.settings ? client.projectSettings.retrieve() : undefined,
     ],
   );
   return {
@@ -438,7 +438,7 @@ export const applyConfiguration = async (
   if (changes("settings").length) {
     await client.projectSettings.update({
       revision,
-      settings: { ...state.settings, ...config.settings },
+      settings: config.settings as never,
     });
     log("Saved the project settings.");
   }

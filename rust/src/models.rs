@@ -7,7 +7,7 @@
 //! this SDK does not know use JSON values.
 use bytes::Bytes;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use std::{collections::HashMap, fmt};
 
 /// The HTTP response a result came from, for [`Asset::last_response`] and the other results'
@@ -997,6 +997,187 @@ impl ProcessingFeatures {
     }
 }
 
+/// Changes to a [`ProcessingOptions`] in [`UpdateUploader`](crate::UpdateUploader);
+/// [`Patch::Missing`] members are omitted and [`Patch::Null`] sends `null`.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ProcessingOptionsPatch {
+    /// Keep the stored content after classification; [`Patch::Null`] clears it.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub retain_content: Patch<bool>,
+    /// Overrides the project's `storeSensitiveMetadata` setting for this upload; [`Patch::Null`]
+    /// clears it.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub store_sensitive_metadata: Patch<bool>,
+    /// Optional analyses to run, keyed by feature; [`Patch::Null`] clears them.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub features: Patch<ProcessingFeaturesPatch>,
+}
+impl ProcessingOptionsPatch {
+    /// Options with nothing set; set them with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Keep the stored content after classification.
+    pub fn retain_content(mut self, value: bool) -> Self {
+        self.retain_content = Patch::Value(value);
+        self
+    }
+    /// Clears `retain_content` (sends `null`).
+    pub fn clear_retain_content(mut self) -> Self {
+        self.retain_content = Patch::Null;
+        self
+    }
+    /// Overrides the project's `storeSensitiveMetadata` setting for this upload.
+    pub fn store_sensitive_metadata(mut self, value: bool) -> Self {
+        self.store_sensitive_metadata = Patch::Value(value);
+        self
+    }
+    /// Clears `store_sensitive_metadata` (sends `null`).
+    pub fn clear_store_sensitive_metadata(mut self) -> Self {
+        self.store_sensitive_metadata = Patch::Null;
+        self
+    }
+    /// Optional analyses to run, keyed by feature.
+    pub fn features(mut self, value: impl Into<ProcessingFeaturesPatch>) -> Self {
+        self.features = Patch::Value(value.into());
+        self
+    }
+    /// Clears `features` (sends `null`).
+    pub fn clear_features(mut self) -> Self {
+        self.features = Patch::Null;
+        self
+    }
+}
+impl From<ProcessingOptions> for ProcessingOptionsPatch {
+    fn from(options: ProcessingOptions) -> Self {
+        Self {
+            retain_content: options.retain_content.map_or(Patch::Missing, Patch::Value),
+            store_sensitive_metadata: options
+                .store_sensitive_metadata
+                .map_or(Patch::Missing, Patch::Value),
+            features: options
+                .features
+                .map_or(Patch::Missing, |features| Patch::Value(features.into())),
+        }
+    }
+}
+
+/// Changes to [`ProcessingFeatures`] in [`ProcessingOptionsPatch`]; [`Patch::Missing`] members are
+/// omitted and [`Patch::Null`] sends `null`.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ProcessingFeaturesPatch {
+    /// Extract image text onto the image asset and add a text moderation pass to its report.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub ocr: Patch<FeatureOptions>,
+    /// Preview. Locate people in images, including people whose faces are not visible.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub person_detection: Patch<FeatureOptions>,
+    /// Preview. Locate faces in images and optionally estimate an age range for each.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub face_detection: Patch<FaceDetectionOptions>,
+    /// Find QR codes and web links in images, and moderate QR code text with the image.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub link_detection: Patch<FeatureOptions>,
+    /// Preview. Prepare an adaptive stream (HLS) of audio or video once it is decided.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub streaming: Patch<FeatureOptions>,
+    /// Preview. Describe the asset with automatic tags and alt text once allowed.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub auto_tagging: Patch<FeatureOptions>,
+}
+impl ProcessingFeaturesPatch {
+    /// Features with nothing set; set them with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Extract image text onto the image asset and add a text moderation pass to its report.
+    pub fn ocr(mut self, value: impl Into<FeatureOptions>) -> Self {
+        self.ocr = Patch::Value(value.into());
+        self
+    }
+    /// Clears `ocr` (sends `null`).
+    pub fn clear_ocr(mut self) -> Self {
+        self.ocr = Patch::Null;
+        self
+    }
+    /// Preview. Locate people in images.
+    pub fn person_detection(mut self, value: impl Into<FeatureOptions>) -> Self {
+        self.person_detection = Patch::Value(value.into());
+        self
+    }
+    /// Clears `person_detection` (sends `null`).
+    pub fn clear_person_detection(mut self) -> Self {
+        self.person_detection = Patch::Null;
+        self
+    }
+    /// Preview. Locate faces in images.
+    pub fn face_detection(mut self, value: impl Into<FaceDetectionOptions>) -> Self {
+        self.face_detection = Patch::Value(value.into());
+        self
+    }
+    /// Clears `face_detection` (sends `null`).
+    pub fn clear_face_detection(mut self) -> Self {
+        self.face_detection = Patch::Null;
+        self
+    }
+    /// Find QR codes and web links in images.
+    pub fn link_detection(mut self, value: impl Into<FeatureOptions>) -> Self {
+        self.link_detection = Patch::Value(value.into());
+        self
+    }
+    /// Clears `link_detection` (sends `null`).
+    pub fn clear_link_detection(mut self) -> Self {
+        self.link_detection = Patch::Null;
+        self
+    }
+    /// Preview. Prepare an adaptive stream (HLS) of audio or video.
+    pub fn streaming(mut self, value: impl Into<FeatureOptions>) -> Self {
+        self.streaming = Patch::Value(value.into());
+        self
+    }
+    /// Clears `streaming` (sends `null`).
+    pub fn clear_streaming(mut self) -> Self {
+        self.streaming = Patch::Null;
+        self
+    }
+    /// Preview. Describe the asset with automatic tags and alt text.
+    pub fn auto_tagging(mut self, value: impl Into<FeatureOptions>) -> Self {
+        self.auto_tagging = Patch::Value(value.into());
+        self
+    }
+    /// Clears `auto_tagging` (sends `null`).
+    pub fn clear_auto_tagging(mut self) -> Self {
+        self.auto_tagging = Patch::Null;
+        self
+    }
+}
+impl From<ProcessingFeatures> for ProcessingFeaturesPatch {
+    fn from(features: ProcessingFeatures) -> Self {
+        Self {
+            ocr: features.ocr.map_or(Patch::Missing, Patch::Value),
+            person_detection: features
+                .person_detection
+                .map_or(Patch::Missing, Patch::Value),
+            face_detection: features.face_detection.map_or(Patch::Missing, Patch::Value),
+            link_detection: features.link_detection.map_or(Patch::Missing, Patch::Value),
+            streaming: features.streaming.map_or(Patch::Missing, Patch::Value),
+            auto_tagging: features.auto_tagging.map_or(Patch::Missing, Patch::Value),
+        }
+    }
+}
+
 /// Options for a feature that only needs turning on.
 #[cfg_attr(
     feature = "strict-contract",
@@ -1354,13 +1535,16 @@ pub struct SubmitAsset {
     /// CDN visibility.
     #[serde(default)]
     pub visibility: Option<Visibility>,
-    /// Metadata items.
+    /// Metadata entries by field ID.
     #[serde(default)]
-    pub metadata: Option<Vec<MetadataItem>>,
+    pub metadata: Option<Map<String, Value>>,
     /// Tags for the asset, such as `["catalogue", "backpacks"]`, which it keeps in `tags`.
     /// Uploads through an uploader can't set them.
     #[serde(default)]
     pub tags: Option<Vec<String>>,
+    /// Short description for accessibility.
+    #[serde(default)]
+    pub alt_text: Option<String>,
     /// Your identifier for who wrote the content. CalmLens only compares it with the authors of
     /// the posts in `context`, to tell which posts share a speaker.
     #[serde(default)]
@@ -1421,6 +1605,7 @@ impl SubmitAsset {
             visibility: Default::default(),
             metadata: Default::default(),
             tags: Default::default(),
+            alt_text: Default::default(),
             author_id: Default::default(),
             context: Default::default(),
             external_id: Default::default(),
@@ -1460,8 +1645,8 @@ impl SubmitAsset {
         self.visibility = Some(value.into());
         self
     }
-    /// Metadata items.
-    pub fn metadata(mut self, value: impl Into<Vec<MetadataItem>>) -> Self {
+    /// Metadata entries by field ID.
+    pub fn metadata(mut self, value: impl Into<Map<String, Value>>) -> Self {
         self.metadata = Some(value.into());
         self
     }
@@ -1469,6 +1654,11 @@ impl SubmitAsset {
     /// Uploads through an uploader can't set them.
     pub fn tags(mut self, value: impl Into<Vec<String>>) -> Self {
         self.tags = Some(value.into());
+        self
+    }
+    /// Short description for accessibility.
+    pub fn alt_text(mut self, value: impl Into<String>) -> Self {
+        self.alt_text = Some(value.into());
         self
     }
     /// Your identifier for who wrote the content. CalmLens only compares it with the authors of
@@ -1600,12 +1790,15 @@ pub struct CreateBundle {
     /// CDN visibility, which the sub-assets take.
     #[serde(default)]
     pub visibility: Option<Visibility>,
-    /// Metadata items.
+    /// Metadata entries by field ID.
     #[serde(default)]
-    pub metadata: Option<Vec<MetadataItem>>,
+    pub metadata: Option<Map<String, Value>>,
     /// Tags for the bundle.
     #[serde(default)]
     pub tags: Option<Vec<String>>,
+    /// Short description for accessibility.
+    #[serde(default)]
+    pub alt_text: Option<String>,
     /// Your identifier for who wrote the content, which the sub-assets take unless they name their
     /// own.
     #[serde(default)]
@@ -1644,6 +1837,7 @@ impl CreateBundle {
             visibility: None,
             metadata: None,
             tags: None,
+            alt_text: None,
             author_id: None,
             context: None,
             external_id: None,
@@ -1663,14 +1857,19 @@ impl CreateBundle {
         self.visibility = Some(value.into());
         self
     }
-    /// Metadata items.
-    pub fn metadata(mut self, value: impl Into<Vec<MetadataItem>>) -> Self {
+    /// Metadata entries by field ID.
+    pub fn metadata(mut self, value: impl Into<Map<String, Value>>) -> Self {
         self.metadata = Some(value.into());
         self
     }
     /// Tags for the bundle.
     pub fn tags(mut self, value: impl Into<Vec<String>>) -> Self {
         self.tags = Some(value.into());
+        self
+    }
+    /// Short description for accessibility.
+    pub fn alt_text(mut self, value: impl Into<String>) -> Self {
+        self.alt_text = Some(value.into());
         self
     }
     /// Your identifier for who wrote the content, which the sub-assets take unless they name their
@@ -1721,6 +1920,7 @@ impl CreateBundle {
             visibility: self.visibility.clone(),
             metadata: self.metadata.clone(),
             tags: self.tags.clone(),
+            alt_text: self.alt_text.clone(),
             author_id: self.author_id.clone(),
             context: self.context.clone(),
             external_id: self.external_id.clone(),
@@ -1749,12 +1949,15 @@ pub struct BundleSubAsset {
     /// Processing options.
     #[serde(default)]
     pub processing_options: Option<ProcessingOptions>,
-    /// Metadata items.
+    /// Metadata entries by field ID.
     #[serde(default)]
-    pub metadata: Option<Vec<MetadataItem>>,
+    pub metadata: Option<Map<String, Value>>,
     /// Tags for the sub-asset.
     #[serde(default)]
     pub tags: Option<Vec<String>>,
+    /// Short description for accessibility.
+    #[serde(default)]
+    pub alt_text: Option<String>,
     /// Your identifier for who wrote the sub-asset; defaults to the bundle's.
     #[serde(default)]
     pub author_id: Option<String>,
@@ -1774,6 +1977,7 @@ impl BundleSubAsset {
             processing_options: None,
             metadata: None,
             tags: None,
+            alt_text: None,
             author_id: None,
             context: None,
             external_url: None,
@@ -1802,14 +2006,19 @@ impl BundleSubAsset {
         self.processing_options = Some(value.into());
         self
     }
-    /// Metadata items.
-    pub fn metadata(mut self, value: impl Into<Vec<MetadataItem>>) -> Self {
+    /// Metadata entries by field ID.
+    pub fn metadata(mut self, value: impl Into<Map<String, Value>>) -> Self {
         self.metadata = Some(value.into());
         self
     }
     /// Tags for the sub-asset.
     pub fn tags(mut self, value: impl Into<Vec<String>>) -> Self {
         self.tags = Some(value.into());
+        self
+    }
+    /// Short description for accessibility.
+    pub fn alt_text(mut self, value: impl Into<String>) -> Self {
+        self.alt_text = Some(value.into());
         self
     }
     /// Your identifier for who wrote the sub-asset; defaults to the bundle's.
@@ -1837,6 +2046,7 @@ impl BundleSubAsset {
             processing_options: self.processing_options,
             metadata: self.metadata,
             tags: self.tags,
+            alt_text: self.alt_text,
             author_id: self.author_id,
             context: self.context,
             external_url: self.external_url,
@@ -1927,41 +2137,6 @@ impl ModerationContextItem {
     pub fn new(asset_id: impl Into<String>) -> Self {
         Self {
             asset_id: asset_id.into(),
-        }
-    }
-}
-
-/// A metadata item.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct MetadataItem {
-    /// The metadata field ID.
-    pub id: String,
-    /// The value.
-    pub value: Value,
-}
-impl MetadataItem {
-    /// Every field empty, for the constructors to fill in.
-    #[allow(dead_code)]
-    pub(crate) fn blank() -> Self {
-        Self {
-            id: Default::default(),
-            value: Default::default(),
-        }
-    }
-}
-impl MetadataItem {}
-impl MetadataItem {
-    /// A metadata item.
-    pub fn new(id: impl Into<String>, value: impl Into<Value>) -> Self {
-        Self {
-            id: id.into(),
-            value: value.into(),
         }
     }
 }
@@ -2285,6 +2460,12 @@ pub struct ListAssets {
     /// Only assets uploaded through this uploader.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uploader_id: Option<String>,
+    /// Only assets directly in this folder, or `null` for the project's root.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder_id: Option<String>,
+    /// Only assets matching these MIME types, comma-separated (such as `image/*,video/*`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accept: Option<String>,
 }
 impl ListAssets {
     /// Options with nothing set; set them with the methods below.
@@ -2321,6 +2502,16 @@ impl ListAssets {
     /// Only assets uploaded through this uploader.
     pub fn uploader_id(mut self, value: impl Into<String>) -> Self {
         self.uploader_id = Some(value.into());
+        self
+    }
+    /// Only assets directly in this folder, or `null` for the project's root.
+    pub fn folder_id(mut self, value: impl Into<String>) -> Self {
+        self.folder_id = Some(value.into());
+        self
+    }
+    /// Only assets matching these MIME types, comma-separated (such as `image/*,video/*`).
+    pub fn accept(mut self, value: impl Into<String>) -> Self {
+        self.accept = Some(value.into());
         self
     }
 }
@@ -2549,9 +2740,9 @@ pub struct UpdateAsset {
     /// The asset's alt text.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub alt_text: Patch<String>,
-    /// The metadata items.
+    /// Metadata entries by field ID; `Patch::Null` clears all metadata.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
-    pub metadata: Patch<Vec<MetadataItem>>,
+    pub metadata: Patch<Map<String, Value>>,
     /// Your ID for the asset.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub external_id: Patch<String>,
@@ -2629,8 +2820,8 @@ impl UpdateAsset {
         self.alt_text = Patch::Null;
         self
     }
-    /// The metadata items.
-    pub fn metadata(mut self, value: impl Into<Vec<MetadataItem>>) -> Self {
+    /// Metadata entries by field ID.
+    pub fn metadata(mut self, value: impl Into<Map<String, Value>>) -> Self {
         self.metadata = Patch::Value(value.into());
         self
     }
@@ -3023,6 +3214,8 @@ pub enum AssetBatchOperation {
     RemoveTags,
     /// Moves each asset to [`BatchAssets::folder_id`], or to the project root.
     Move,
+    /// Changes each asset's CDN visibility to [`BatchAssets::visibility`].
+    SetVisibility,
     /// Sets each of [`BatchAssets::metadata`] by ID on each asset; a `null` value removes it.
     UpdateMetadata,
     /// Has each asset not yet described ask for automatic tagging, as an upload with automatic
@@ -3041,6 +3234,7 @@ impl AssetBatchOperation {
             Self::AddTags => "add-tags",
             Self::RemoveTags => "remove-tags",
             Self::Move => "move",
+            Self::SetVisibility => "set-visibility",
             Self::UpdateMetadata => "update-metadata",
             Self::AutoTag => "auto-tag",
         }
@@ -3054,8 +3248,9 @@ impl fmt::Display for AssetBatchOperation {
 
 /// Runs one operation on up to 500 assets in one request. `tags` goes with
 /// [`AssetBatchOperation::AddTags`] and [`AssetBatchOperation::RemoveTags`], `folder_id` with
-/// [`AssetBatchOperation::Move`] and `metadata` with [`AssetBatchOperation::UpdateMetadata`]; each
-/// of those operations requires its own and every operation refuses the others.
+/// [`AssetBatchOperation::Move`], `visibility` with [`AssetBatchOperation::SetVisibility`], and
+/// `metadata` with [`AssetBatchOperation::UpdateMetadata`]; each of those operations requires its
+/// own and every operation refuses the others.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -3074,9 +3269,12 @@ pub struct BatchAssets {
     /// The folder to move the assets to; [`Patch::Null`] moves them to the project root.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub folder_id: Patch<String>,
-    /// The 1 to 100 metadata items to set by ID; a `null` value removes the item.
+    /// Visibility to apply for [`AssetBatchOperation::SetVisibility`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub metadata: Option<Vec<MetadataItem>>,
+    pub visibility: Option<Visibility>,
+    /// The 1 to 100 metadata entries to set by ID; a `null` value removes that key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metadata: Option<Map<String, Value>>,
 }
 impl BatchAssets {
     /// Options with `asset_ids`, `operation`; set the rest with the methods below.
@@ -3089,6 +3287,7 @@ impl BatchAssets {
             operation: operation.into(),
             tags: None,
             folder_id: Patch::Missing,
+            visibility: None,
             metadata: None,
         }
     }
@@ -3107,8 +3306,13 @@ impl BatchAssets {
         self.folder_id = Patch::Null;
         self
     }
-    /// The metadata items to set by ID.
-    pub fn metadata(mut self, value: impl Into<Vec<MetadataItem>>) -> Self {
+    /// Visibility to apply for [`AssetBatchOperation::SetVisibility`].
+    pub fn visibility(mut self, value: impl Into<Visibility>) -> Self {
+        self.visibility = Some(value.into());
+        self
+    }
+    /// The metadata entries to set by ID; a `null` value removes that key.
+    pub fn metadata(mut self, value: impl Into<Map<String, Value>>) -> Self {
         self.metadata = Some(value.into());
         self
     }
@@ -4095,9 +4299,9 @@ pub struct Asset {
     /// A link to the asset in your system.
     #[serde(default)]
     pub external_url: Option<String>,
-    /// Metadata items; empty when there are none.
+    /// Metadata entries by field ID; empty when there are none.
     #[serde(default)]
-    pub metadata: Vec<MetadataItem>,
+    pub metadata: Map<String, Value>,
     /// Your identifier for who wrote the content.
     #[serde(default)]
     pub author_id: Option<String>,
@@ -5626,6 +5830,8 @@ string_enum! {
         AssetType = "asset-type",
         /// The `file-format` fact.
         FileFormat = "file-format",
+        /// The `external-id` fact.
+        ExternalId = "external-id",
         /// The `test` fact.
         Test = "test",
         /// The `parent-asset` fact.
@@ -7732,12 +7938,15 @@ pub struct ClassifyText {
     /// Processing options.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub processing_options: Option<ProcessingOptions>,
-    /// Metadata items.
+    /// Metadata entries by field ID.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub metadata: Option<Vec<MetadataItem>>,
+    pub metadata: Option<Map<String, Value>>,
     /// Tags for the asset, such as `["catalogue", "backpacks"]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tags: Option<Vec<String>>,
+    /// Short description for accessibility.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alt_text: Option<String>,
     /// Your identifier for who wrote the text. CalmLens only compares it with the authors of the
     /// posts in `context`, to tell which posts share a speaker.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -7788,6 +7997,7 @@ impl ClassifyText {
             processing_options: Default::default(),
             metadata: Default::default(),
             tags: Default::default(),
+            alt_text: Default::default(),
             author_id: Default::default(),
             context: Default::default(),
             external_id: Default::default(),
@@ -7816,14 +8026,19 @@ impl ClassifyText {
         self.processing_options = Some(value.into());
         self
     }
-    /// Metadata items.
-    pub fn metadata(mut self, value: impl Into<Vec<MetadataItem>>) -> Self {
+    /// Metadata entries by field ID.
+    pub fn metadata(mut self, value: impl Into<Map<String, Value>>) -> Self {
         self.metadata = Some(value.into());
         self
     }
     /// Tags for the asset, such as `["catalogue", "backpacks"]`.
     pub fn tags(mut self, value: impl Into<Vec<String>>) -> Self {
         self.tags = Some(value.into());
+        self
+    }
+    /// Short description for accessibility.
+    pub fn alt_text(mut self, value: impl Into<String>) -> Self {
+        self.alt_text = Some(value.into());
         self
     }
     /// Your identifier for who wrote the text. CalmLens only compares it with the authors of the
@@ -7898,7 +8113,40 @@ impl ClassifyText {
     }
 }
 
-/// Options for [`UploadTokensClient::sign`](crate::UploadTokensClient::sign).
+/// Read/browse capability on folders, assets, and asset search for [`SignClientToken`].
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ClientTokenRead {
+    /// Limit reading to this folder and its subfolders.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder_id: Option<String>,
+    /// Limit reading to these MIME types or patterns (e.g. `image/*,video/mp4`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accept: Option<String>,
+}
+impl ClientTokenRead {
+    /// Whole-project read/browse access; narrow it with `folder_id` and `accept`.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Limit reading to this folder and its subfolders.
+    pub fn folder_id(mut self, value: impl Into<String>) -> Self {
+        self.folder_id = Some(value.into());
+        self
+    }
+    /// Limit reading to these MIME types or patterns (e.g. `image/*,video/mp4`).
+    pub fn accept(mut self, value: impl Into<String>) -> Self {
+        self.accept = Some(value.into());
+        self
+    }
+}
+
+/// Upload capability through one configured uploader for [`SignClientToken`].
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -7906,88 +8154,159 @@ impl ClassifyText {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct SignUploadToken {
-    /// The uploader the token may upload through.
+pub struct ClientTokenUpload {
+    /// The uploader the token uploads through.
     pub uploader_id: String,
+    /// Make the token single-use (defaults to `true`). Set `false` for reusable client upload tokens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub single_use: Option<bool>,
     /// The external ID the uploaded asset gets. Must not be empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub external_id: Option<String>,
-    /// Your ID for the person uploading. The uploaded asset gets it as its author ID, so
-    /// moderation counts it towards their strikes, and the browser can't name another author.
-    /// Must not be empty.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub author_id: Option<String>,
     /// An open bundle the upload joins as one of its sub-assets. Create the bundle on your server
     /// with [`SubmitAsset::bundle`], sign a token for each sub-asset, and complete the bundle with
     /// [`AssetsClient::complete_bundle`](crate::AssetsClient::complete_bundle) once the browser
     /// has uploaded them. Must not be empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent_id: Option<String>,
-    /// The token's lifetime in seconds, from 1 to 3600. Defaults to 600.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub expires_in: Option<u32>,
 }
-impl SignUploadToken {
-    /// Every field empty, for the constructors to fill in.
-    #[allow(dead_code)]
-    pub(crate) fn blank() -> Self {
+impl ClientTokenUpload {
+    /// Upload access through `uploader_id` (single-use by default).
+    pub fn new(uploader_id: impl Into<String>) -> Self {
         Self {
-            uploader_id: Default::default(),
-            external_id: Default::default(),
-            author_id: Default::default(),
-            parent_id: Default::default(),
-            expires_in: Default::default(),
+            uploader_id: uploader_id.into(),
+            single_use: None,
+            external_id: None,
+            parent_id: None,
         }
     }
-}
-impl SignUploadToken {
+    /// Whether the token can only upload one asset (`true` by default).
+    pub fn single_use(mut self, value: bool) -> Self {
+        self.single_use = Some(value);
+        self
+    }
     /// The external ID the uploaded asset gets. Must not be empty.
     pub fn external_id(mut self, value: impl Into<String>) -> Self {
         self.external_id = Some(value.into());
         self
     }
-    /// Your ID for the person uploading. The uploaded asset gets it as its author ID, so
-    /// moderation counts it towards their strikes, and the browser can't name another author.
-    /// Must not be empty.
-    pub fn author_id(mut self, value: impl Into<String>) -> Self {
-        self.author_id = Some(value.into());
-        self
-    }
-    /// An open bundle the upload joins as one of its sub-assets. Create the bundle on your server
-    /// with [`SubmitAsset::bundle`], sign a token for each sub-asset, and complete the bundle with
-    /// [`AssetsClient::complete_bundle`](crate::AssetsClient::complete_bundle) once the browser
-    /// has uploaded them. Must not be empty.
+    /// An open bundle the upload joins as one of its sub-assets. Must not be empty.
     pub fn parent_id(mut self, value: impl Into<String>) -> Self {
         self.parent_id = Some(value.into());
         self
     }
-    /// The token's lifetime in seconds, from 1 to 3600. Defaults to 600.
-    pub fn expires_in(mut self, value: u32) -> Self {
-        self.expires_in = Some(value);
-        self
-    }
-}
-impl SignUploadToken {
-    /// A token for `uploader_id` with the default lifetime.
-    pub fn new(uploader_id: impl Into<String>) -> Self {
-        Self {
-            uploader_id: uploader_id.into(),
-            ..Self::blank()
-        }
-    }
 }
 
-/// A signed upload token.
+/// Signed-in end-user identity for Discussions SSO and upload `author_id` attribution.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
 )]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SignedUploadToken {
-    /// The token, to hand to the browser as its bearer token.
+#[non_exhaustive]
+pub struct ClientTokenAuthor {
+    /// Your user's ID, 1 to 256 characters: the same ID signs in as the same author.
+    pub id: String,
+    /// Display name readers see (required when signing in to CalmLens Comments).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// The user's picture's URL. Left out of the token when empty. CalmLens imports it once per
+    /// URL, moderates it and serves it from its CDN; a picture the author uploaded themselves
+    /// takes precedence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar_url: Option<String>,
+    /// An email address for reply emails. Left out of the token when empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
+}
+impl ClientTokenAuthor {
+    /// Author identity for your user `id`; set optional fields with the methods below.
+    pub fn new(id: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            name: None,
+            avatar_url: None,
+            email: None,
+        }
+    }
+    /// Display name readers see.
+    pub fn name(mut self, value: impl Into<String>) -> Self {
+        self.name = Some(value.into());
+        self
+    }
+    /// An avatar image URL.
+    pub fn avatar_url(mut self, value: impl Into<String>) -> Self {
+        self.avatar_url = Some(value.into());
+        self
+    }
+    /// An email address for reply emails.
+    pub fn email(mut self, value: impl Into<String>) -> Self {
+        self.email = Some(value.into());
+        self
+    }
+}
+
+/// Options for [`ClientTokensClient::sign`](crate::ClientTokensClient::sign).
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct SignClientToken {
+    /// Grant read/browse access on `/folders`, `/assets`, and `/assets/search`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read: Option<ClientTokenRead>,
+    /// Grant upload access through one configured uploader.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upload: Option<ClientTokenUpload>,
+    /// Attach your signed-in user's identity for Discussions SSO and upload `author_id` attribution.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<ClientTokenAuthor>,
+    /// How long the token lasts, in seconds, from 1 to 3600. Defaults to 600 (10 minutes).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_in: Option<u32>,
+}
+impl SignClientToken {
+    /// Empty options; add at least one of `read`, `upload`, or `author`.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Grant read/browse access on folders, assets, and asset search.
+    pub fn read(mut self, value: ClientTokenRead) -> Self {
+        self.read = Some(value);
+        self
+    }
+    /// Grant upload access through one configured uploader.
+    pub fn upload(mut self, value: ClientTokenUpload) -> Self {
+        self.upload = Some(value);
+        self
+    }
+    /// Attach your signed-in user's identity.
+    pub fn author(mut self, value: ClientTokenAuthor) -> Self {
+        self.author = Some(value);
+        self
+    }
+    /// How long the token lasts, in seconds, from 1 to 3600. Defaults to 600.
+    pub fn expires_in(mut self, value: u32) -> Self {
+        self.expires_in = Some(value);
+        self
+    }
+}
+
+/// A signed client token.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SignedClientToken {
+    /// The `clct_…` token to hand to `<CalmLensMediaPicker>`, `<CalmLensUploader>`, `<CalmLensComments>`, or `CalmLensAppClient`.
     pub token: String,
-    /// When the token expires, in milliseconds since the Unix epoch.
+    /// When the token stops being accepted, in milliseconds since the Unix epoch.
     pub expires_at: u64,
 }
 
@@ -8011,6 +8330,15 @@ pub struct SearchAssets {
     /// Only assets uploaded through this uploader.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uploader_id: Option<String>,
+    /// Only assets in this folder (including its subfolders).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder_id: Option<String>,
+    /// Only assets matching these MIME types, comma-separated (such as `image/*,video/*`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accept: Option<String>,
+    /// The previous page's `next_cursor`; omit for the first page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
 }
 impl SearchAssets {
     /// Every field empty, for the constructors to fill in.
@@ -8021,6 +8349,9 @@ impl SearchAssets {
             mode: Default::default(),
             page_size: Default::default(),
             uploader_id: Default::default(),
+            folder_id: Default::default(),
+            accept: Default::default(),
+            cursor: Default::default(),
         }
     }
 }
@@ -8035,6 +8366,21 @@ impl SearchAssets {
     /// Only assets uploaded through this uploader.
     pub fn uploader_id(mut self, value: impl Into<String>) -> Self {
         self.uploader_id = Some(value.into());
+        self
+    }
+    /// Only assets in this folder (including its subfolders).
+    pub fn folder_id(mut self, value: impl Into<String>) -> Self {
+        self.folder_id = Some(value.into());
+        self
+    }
+    /// Only assets matching these MIME types, comma-separated (such as `image/*,video/*`).
+    pub fn accept(mut self, value: impl Into<String>) -> Self {
+        self.accept = Some(value.into());
+        self
+    }
+    /// The previous page's `next_cursor`; omit for the first page.
+    pub fn cursor(mut self, value: impl Into<String>) -> Self {
+        self.cursor = Some(value.into());
         self
     }
     /// How to match; defaults to `Hybrid`.
@@ -8086,6 +8432,11 @@ pub struct AssetSearchResponse {
     pub items: Vec<AssetSearchMatch>,
     /// Whether semantic search is available.
     pub semantic_status: SemanticStatus,
+    /// The cursor for the next page, or `None`.
+    #[serde(default)]
+    pub next_cursor: Option<String>,
+    /// Whether another page follows.
+    pub has_more: bool,
     /// Fields this SDK version does not know.
     #[serde(flatten, deserialize_with = "extra_fields::<AssetSearchResponse, _>")]
     pub extra: HashMap<String, Value>,
@@ -8628,6 +8979,46 @@ impl Responded for AuthorSignalList {
     }
 }
 
+/// Options for [`AuthorsClient::list_signals`](crate::AuthorsClient::list_signals).
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ListAuthorSignals {
+    /// The author ID.
+    pub author_id: String,
+    /// Signals per group to return, 1 to 100 (the API's default is 50).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
+}
+impl ListAuthorSignals {
+    /// Every field empty, for the constructors to fill in.
+    #[allow(dead_code)]
+    pub(crate) fn blank() -> Self {
+        Self {
+            author_id: Default::default(),
+            limit: Default::default(),
+        }
+    }
+}
+impl ListAuthorSignals {
+    /// Options for author `author_id`; set the rest with the methods below.
+    pub fn new(author_id: impl Into<String>) -> Self {
+        Self {
+            author_id: author_id.into(),
+            ..Self::blank()
+        }
+    }
+    /// Signals per group to return, 1 to 100 (the API's default is 50).
+    pub fn limit(mut self, value: u32) -> Self {
+        self.limit = Some(value);
+        self
+    }
+}
+
 /// Options for one page of a project's authors.
 #[cfg_attr(
     feature = "strict-contract",
@@ -8907,36 +9298,45 @@ impl DiscussionSignIn {
     }
 }
 
-/// Sign-in settings to change: each one set changes, the rest stay.
+/// Sign-in settings to change in a [`DiscussionSettingsPatch`]; [`Patch::Missing`] members are
+/// unchanged.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
 )]
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct DiscussionSignInUpdate {
+pub struct DiscussionSignInPatch {
     /// Your own sign-in, through author tokens your server signs.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sso: Option<bool>,
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub sso: Patch<bool>,
     /// A code sent by email.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub email: Option<bool>,
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub email: Patch<bool>,
 }
-impl DiscussionSignInUpdate {
+impl DiscussionSignInPatch {
     /// No changes; set them with the methods below.
     pub fn new() -> Self {
         Self::default()
     }
     /// Your own sign-in, through author tokens your server signs.
     pub fn sso(mut self, value: bool) -> Self {
-        self.sso = Some(value);
+        self.sso = Patch::Value(value);
         self
     }
     /// A code sent by email.
     pub fn email(mut self, value: bool) -> Self {
-        self.email = Some(value);
+        self.email = Patch::Value(value);
         self
+    }
+}
+impl From<DiscussionSignIn> for DiscussionSignInPatch {
+    fn from(sign_in: DiscussionSignIn) -> Self {
+        Self {
+            sso: Patch::Value(sign_in.sso),
+            email: Patch::Value(sign_in.email),
+        }
     }
 }
 
@@ -8998,7 +9398,8 @@ pub struct SiteTheme {
     pub font_family: Option<String>,
 }
 
-/// Theme values to change: each one set changes, the rest stay (on a new project, the defaults).
+/// Theme colours to change for one colour scheme in a [`SiteThemePatch`]; [`Patch::Missing`]
+/// members are unchanged and [`Patch::Null`] returns a colour to the default.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -9006,17 +9407,69 @@ pub struct SiteTheme {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct SiteThemeUpdate {
+pub struct SiteThemePalettePatch {
+    /// Buttons, links and highlights, `#rrggbb`.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub primary: Patch<String>,
+    /// Behind each comment, the comment box, the uploader's files and menus, `#rrggbb`.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub surface: Patch<String>,
+}
+impl SiteThemePalettePatch {
+    /// No changes; set them with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Buttons, links and highlights, `#rrggbb`.
+    pub fn primary(mut self, value: impl Into<String>) -> Self {
+        self.primary = Patch::Value(value.into());
+        self
+    }
+    /// Clears `primary` back to the default (sends `null`).
+    pub fn clear_primary(mut self) -> Self {
+        self.primary = Patch::Null;
+        self
+    }
+    /// Behind each comment, the comment box, the uploader's files and menus, `#rrggbb`.
+    pub fn surface(mut self, value: impl Into<String>) -> Self {
+        self.surface = Patch::Value(value.into());
+        self
+    }
+    /// Clears `surface` back to the default (sends `null`).
+    pub fn clear_surface(mut self) -> Self {
+        self.surface = Patch::Null;
+        self
+    }
+}
+impl From<SiteThemePalette> for SiteThemePalettePatch {
+    fn from(palette: SiteThemePalette) -> Self {
+        Self {
+            primary: palette.primary.map_or(Patch::Null, Patch::Value),
+            surface: palette.surface.map_or(Patch::Null, Patch::Value),
+        }
+    }
+}
+
+/// Theme values to change in a [`ProjectSettingsPatch`](crate::ProjectSettingsPatch);
+/// [`Patch::Missing`] members are unchanged and [`Patch::Null`] returns a member to its default.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct SiteThemePatch {
     /// Which palette readers see: `light`, `dark`, or `auto` to follow the page and the
     /// visitor's system setting.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub color_scheme: Option<SiteColorScheme>,
-    /// Colours in light mode; a palette given replaces the whole light palette.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub light: Option<SiteThemePalette>,
-    /// Colours in dark mode; a palette given replaces the whole dark palette.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dark: Option<SiteThemePalette>,
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub color_scheme: Patch<SiteColorScheme>,
+    /// Colours in light mode to change.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub light: Patch<SiteThemePalettePatch>,
+    /// Colours in dark mode to change.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub dark: Patch<SiteThemePalettePatch>,
     /// The corner radius in pixels, 0 to 24; `Patch::Null` uses the default.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub radius: Patch<u32>,
@@ -9024,7 +9477,7 @@ pub struct SiteThemeUpdate {
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub font_family: Patch<String>,
 }
-impl SiteThemeUpdate {
+impl SiteThemePatch {
     /// No changes; set them with the methods below.
     pub fn new() -> Self {
         Self::default()
@@ -9032,19 +9485,27 @@ impl SiteThemeUpdate {
     /// Which palette readers see: `light`, `dark`, or `auto` to follow the page and the
     /// visitor's system setting.
     pub fn color_scheme(mut self, value: impl Into<SiteColorScheme>) -> Self {
-        self.color_scheme = Some(value.into());
+        self.color_scheme = Patch::Value(value.into());
         self
     }
-    /// Colours in light mode, replacing the whole light palette (a colour left `None` goes
-    /// back to the default).
-    pub fn light(mut self, value: SiteThemePalette) -> Self {
-        self.light = Some(value);
+    /// Colours in light mode to change.
+    pub fn light(mut self, value: impl Into<SiteThemePalettePatch>) -> Self {
+        self.light = Patch::Value(value.into());
         self
     }
-    /// Colours in dark mode, replacing the whole dark palette (a colour left `None` goes back
-    /// to the default).
-    pub fn dark(mut self, value: SiteThemePalette) -> Self {
-        self.dark = Some(value);
+    /// Clears `light`, returning the light palette to its defaults (sends `null`).
+    pub fn clear_light(mut self) -> Self {
+        self.light = Patch::Null;
+        self
+    }
+    /// Colours in dark mode to change.
+    pub fn dark(mut self, value: impl Into<SiteThemePalettePatch>) -> Self {
+        self.dark = Patch::Value(value.into());
+        self
+    }
+    /// Clears `dark`, returning the dark palette to its defaults (sends `null`).
+    pub fn clear_dark(mut self) -> Self {
+        self.dark = Patch::Null;
         self
     }
     /// The corner radius in pixels, 0 to 24.
@@ -9069,6 +9530,17 @@ impl SiteThemeUpdate {
     pub fn clear_font_family(mut self) -> Self {
         self.font_family = Patch::Null;
         self
+    }
+}
+impl From<SiteTheme> for SiteThemePatch {
+    fn from(theme: SiteTheme) -> Self {
+        Self {
+            color_scheme: Patch::Value(theme.color_scheme),
+            light: Patch::Value(theme.light.into()),
+            dark: Patch::Value(theme.dark.into()),
+            radius: theme.radius.map_or(Patch::Null, Patch::Value),
+            font_family: theme.font_family.map_or(Patch::Null, Patch::Value),
+        }
     }
 }
 
@@ -9109,8 +9581,8 @@ pub struct DiscussionSettings {
     pub branding: bool,
 }
 
-/// Discussions settings to change: each one set changes, the rest stay (on a new project, the
-/// defaults). `sign_in` is replaced whole.
+/// Discussions settings to change in a [`ProjectSettingsPatch`](crate::ProjectSettingsPatch);
+/// [`Patch::Missing`] members are unchanged and [`Patch::Null`] returns a member to its default.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -9118,90 +9590,90 @@ pub struct DiscussionSettings {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct DiscussionSettingsUpdate {
+pub struct DiscussionSettingsPatch {
     /// Whether the project shows Discussions.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub enabled: Option<bool>,
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub enabled: Patch<bool>,
     /// The ways readers can sign in.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sign_in: Option<DiscussionSignInUpdate>,
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub sign_in: Patch<DiscussionSignInPatch>,
     /// Which posts wait for a moderator.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub premoderation: Option<DiscussionPremoderation>,
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub premoderation: Patch<DiscussionPremoderation>,
     /// With `NewAuthors` pre-moderation, published posts an author needs, 1 to 50.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub new_author_posts: Option<u32>,
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub new_author_posts: Patch<u32>,
     /// The order posts show in.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sort: Option<DiscussionSort>,
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub sort: Patch<DiscussionSort>,
     /// Whether readers can like posts.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reactions: Option<bool>,
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub reactions: Patch<bool>,
     /// Whether authors can get an email when someone replies.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reply_emails: Option<bool>,
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub reply_emails: Patch<bool>,
     /// Whether authors can upload their own profile picture.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub avatar_uploads: Option<bool>,
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub avatar_uploads: Patch<bool>,
     /// Whether readers can attach pictures and videos to their posts, up to 4 each.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub attachments: Option<bool>,
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub attachments: Patch<bool>,
     /// Days after a thread's creation when it closes, 1 to 3650; `Patch::Null` keeps threads
     /// open.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub close_after_days: Patch<u32>,
     /// Whether the widget shows the "Comments by CalmLens" link.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub branding: Option<bool>,
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub branding: Patch<bool>,
 }
-impl DiscussionSettingsUpdate {
+impl DiscussionSettingsPatch {
     /// No changes; set them with the methods below.
     pub fn new() -> Self {
         Self::default()
     }
     /// Whether the project shows Discussions.
     pub fn enabled(mut self, value: bool) -> Self {
-        self.enabled = Some(value);
+        self.enabled = Patch::Value(value);
         self
     }
     /// The ways readers can sign in.
-    pub fn sign_in(mut self, value: DiscussionSignInUpdate) -> Self {
-        self.sign_in = Some(value);
+    pub fn sign_in(mut self, value: impl Into<DiscussionSignInPatch>) -> Self {
+        self.sign_in = Patch::Value(value.into());
         self
     }
     /// Which posts wait for a moderator.
     pub fn premoderation(mut self, value: impl Into<DiscussionPremoderation>) -> Self {
-        self.premoderation = Some(value.into());
+        self.premoderation = Patch::Value(value.into());
         self
     }
     /// With `NewAuthors` pre-moderation, published posts an author needs, 1 to 50.
     pub fn new_author_posts(mut self, value: u32) -> Self {
-        self.new_author_posts = Some(value);
+        self.new_author_posts = Patch::Value(value);
         self
     }
     /// The order posts show in.
     pub fn sort(mut self, value: impl Into<DiscussionSort>) -> Self {
-        self.sort = Some(value.into());
+        self.sort = Patch::Value(value.into());
         self
     }
     /// Whether readers can like posts.
     pub fn reactions(mut self, value: bool) -> Self {
-        self.reactions = Some(value);
+        self.reactions = Patch::Value(value);
         self
     }
     /// Whether authors can get an email when someone replies.
     pub fn reply_emails(mut self, value: bool) -> Self {
-        self.reply_emails = Some(value);
+        self.reply_emails = Patch::Value(value);
         self
     }
     /// Whether authors can upload their own profile picture.
     pub fn avatar_uploads(mut self, value: bool) -> Self {
-        self.avatar_uploads = Some(value);
+        self.avatar_uploads = Patch::Value(value);
         self
     }
     /// Whether readers can attach pictures and videos to their posts, up to 4 each.
     pub fn attachments(mut self, value: bool) -> Self {
-        self.attachments = Some(value);
+        self.attachments = Patch::Value(value);
         self
     }
     /// Days after a thread's creation when it closes, 1 to 3650.
@@ -9209,11 +9681,33 @@ impl DiscussionSettingsUpdate {
         self.close_after_days = Patch::Value(value);
         self
     }
+    /// Clears `close_after_days`, keeping threads open (sends `null`).
+    pub fn clear_close_after_days(mut self) -> Self {
+        self.close_after_days = Patch::Null;
+        self
+    }
     /// Whether the widget shows the "Comments by CalmLens" link; turning it off needs a payment
     /// method on file.
     pub fn branding(mut self, value: bool) -> Self {
-        self.branding = Some(value);
+        self.branding = Patch::Value(value);
         self
+    }
+}
+impl From<DiscussionSettings> for DiscussionSettingsPatch {
+    fn from(settings: DiscussionSettings) -> Self {
+        Self {
+            enabled: Patch::Value(settings.enabled),
+            sign_in: Patch::Value(settings.sign_in.into()),
+            premoderation: Patch::Value(settings.premoderation),
+            new_author_posts: Patch::Value(settings.new_author_posts),
+            sort: Patch::Value(settings.sort),
+            reactions: Patch::Value(settings.reactions),
+            reply_emails: Patch::Value(settings.reply_emails),
+            avatar_uploads: Patch::Value(settings.avatar_uploads),
+            attachments: Patch::Value(settings.attachments),
+            close_after_days: settings.close_after_days.map_or(Patch::Null, Patch::Value),
+            branding: Patch::Value(settings.branding),
+        }
     }
 }
 
@@ -9227,168 +9721,6 @@ string_enum! {
         Invisible = "invisible",
         /// Always asks visitors to confirm they are people.
         Always = "always",
-    }
-}
-
-/// A website or app the project serves to its visitors: the origins its pages load from and
-/// its CalmLens Discussions settings.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct ProjectPlatformSettings {
-    /// The owning project.
-    pub project_id: String,
-    /// The origins the project's pages load from, such as `https://example.com`.
-    #[serde(default)]
-    pub origins: Vec<String>,
-    /// The folder new uploads from the project's visitors go into, through its uploaders and
-    /// Discussions, unless an uploader names its own folder; `None` puts them in the project's root.
-    #[serde(default)]
-    pub default_folder_id: Option<String>,
-    /// How the project checks visitors are people before they post or start an upload
-    /// through one of its uploaders. Server uploads with an API key are never checked.
-    pub human_check: SiteHumanCheck,
-    /// Whether the project's native and React Native apps, which send no `Origin`, may upload and
-    /// post.
-    pub native_apps: bool,
-    /// The CalmLens Discussions settings.
-    pub discussions: DiscussionSettings,
-    /// How the project's Discussions and uploaders look.
-    pub theme: SiteTheme,
-    /// The uploader authors' profile pictures go through; `None` until the project has one.
-    #[serde(default)]
-    pub avatar_uploader_id: Option<String>,
-    /// The uploader readers' post attachments go through, created when
-    /// `discussions.attachments` is first turned on; `None` until then.
-    #[serde(default)]
-    pub attachment_uploader_id: Option<String>,
-    /// Milliseconds since the Unix epoch.
-    pub created_at: u64,
-    /// Milliseconds since the Unix epoch.
-    #[serde(default)]
-    pub updated_at: Option<u64>,
-    /// The project's revision; send it with an update to refuse it if the project changed since.
-    pub revision: u64,
-    /// Fields this SDK version does not know.
-    #[serde(
-        flatten,
-        deserialize_with = "extra_fields::<ProjectPlatformSettings, _>"
-    )]
-    pub extra: HashMap<String, Value>,
-    /// The HTTP response this came from, read with `last_response()`.
-    #[serde(skip)]
-    pub(crate) last_response: ResponseSlot,
-}
-impl ProjectPlatformSettings {
-    /// The settings for a project.
-    pub fn new(project_id: impl Into<String>) -> Self {
-        Self {
-            project_id: project_id.into(),
-            revision: 1,
-            ..Self::default()
-        }
-    }
-}
-
-/// Changes to project settings: origins, Discussions settings or theme. Discussions settings and
-/// theme values left out stay.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct UpdatePlatformSettings {
-    /// The new origins, replacing the current ones.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub origins: Option<Vec<String>>,
-    /// The folder new uploads from the project's visitors go into; `null` puts them in the
-    /// project's root.
-    #[serde(default, skip_serializing_if = "Patch::is_missing")]
-    pub default_folder_id: Patch<String>,
-    /// How the project checks visitors are people before they post or start an upload
-    /// through one of its uploaders. Server uploads with an API key are never checked.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub human_check: Option<SiteHumanCheck>,
-    /// Whether the project's native and React Native apps, which send no `Origin`, may upload and
-    /// post.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub native_apps: Option<bool>,
-    /// Discussions settings to change.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub discussions: Option<DiscussionSettingsUpdate>,
-    /// Theme values to change.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub theme: Option<SiteThemeUpdate>,
-    /// The project's `revision` you last read; the update is refused with `project/platform-settings-changed` if the
-    /// project changed since.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub revision: Option<u64>,
-}
-impl UpdatePlatformSettings {
-    /// Platform settings; set the changes with the methods below.
-    pub fn new() -> Self {
-        Self {
-            origins: None,
-            default_folder_id: Patch::Missing,
-            human_check: None,
-            native_apps: None,
-            discussions: None,
-            theme: None,
-            revision: None,
-        }
-    }
-    /// How the project checks visitors are people before they post or start an upload
-    /// through one of its uploaders.
-    pub fn human_check(mut self, value: impl Into<SiteHumanCheck>) -> Self {
-        self.human_check = Some(value.into());
-        self
-    }
-    /// Whether the project's native and React Native apps, which send no `Origin`, may upload and
-    /// post.
-    pub fn native_apps(mut self, value: bool) -> Self {
-        self.native_apps = Some(value);
-        self
-    }
-    /// The folder new uploads from the project's visitors go into.
-    pub fn default_folder_id(mut self, value: impl Into<String>) -> Self {
-        self.default_folder_id = Patch::Value(value.into());
-        self
-    }
-    /// Clears `default_folder_id`, so new uploads go into the project's root: sends `null`,
-    /// where leaving it out keeps the current value.
-    pub fn clear_default_folder_id(mut self) -> Self {
-        self.default_folder_id = Patch::Null;
-        self
-    }
-    /// The new origins, replacing the current ones.
-    pub fn origins<I, S>(mut self, value: I) -> Self
-    where
-        I: IntoIterator<Item = S>,
-        S: Into<String>,
-    {
-        self.origins = Some(value.into_iter().map(Into::into).collect());
-        self
-    }
-    /// Discussions settings to change.
-    pub fn discussions(mut self, value: DiscussionSettingsUpdate) -> Self {
-        self.discussions = Some(value);
-        self
-    }
-    /// Theme values to change.
-    pub fn theme(mut self, value: SiteThemeUpdate) -> Self {
-        self.theme = Some(value);
-        self
-    }
-    /// The project's `revision` you last read.
-    pub fn revision(mut self, value: u64) -> Self {
-        self.revision = Some(value);
-        self
     }
 }
 
@@ -9942,72 +10274,6 @@ pub struct DiscussionImportResult {
         flatten,
         deserialize_with = "extra_fields::<DiscussionImportResult, _>"
     )]
-    pub extra: HashMap<String, Value>,
-    /// The HTTP response this came from, read with `last_response()`.
-    #[serde(skip)]
-    pub(crate) last_response: ResponseSlot,
-}
-
-/// A read-only token for a project's media picker. Every option is optional.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct CreatePickerToken {
-    /// How long the token works, 1 to 3,600 seconds. Defaults to 600.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub expires_in_seconds: Option<u32>,
-    /// Lists only this folder and its subfolders, which the picker shows as its top.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub folder_id: Option<String>,
-    /// Lists only these file types, comma-separated MIME types or patterns such as `image/*`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub accept: Option<String>,
-}
-impl CreatePickerToken {
-    /// A picker token for this project.
-    pub fn new() -> Self {
-        Self {
-            expires_in_seconds: None,
-            folder_id: None,
-            accept: None,
-        }
-    }
-    /// How long the token works, 1 to 3,600 seconds.
-    pub fn expires_in_seconds(mut self, value: u32) -> Self {
-        self.expires_in_seconds = Some(value);
-        self
-    }
-    /// Lists only this folder and its subfolders.
-    pub fn folder_id(mut self, value: impl Into<String>) -> Self {
-        self.folder_id = Some(value.into());
-        self
-    }
-    /// Lists only these file types, such as `image/*`.
-    pub fn accept(mut self, value: impl Into<String>) -> Self {
-        self.accept = Some(value.into());
-        self
-    }
-}
-
-/// A media picker token, for the picker on one of the project's pages.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct PickerToken {
-    /// The token, for the picker's `token` or your token endpoint's `{ token }`.
-    pub token: String,
-    /// When it stops working, in milliseconds since the Unix epoch.
-    pub expires_at: u64,
-    /// Fields this SDK version does not know.
-    #[serde(flatten, deserialize_with = "extra_fields::<PickerToken, _>")]
     pub extra: HashMap<String, Value>,
     /// The HTTP response this came from, read with `last_response()`.
     #[serde(skip)]
@@ -10584,102 +10850,12 @@ impl UpdatePost {
 }
 
 responded_models!(
-    ProjectPlatformSettings,
     DiscussionImportResult,
-    PickerToken,
     DiscussionThread,
     DiscussionThreadPage,
     DiscussionPost,
     DiscussionPostPage,
 );
-
-/// Your server's signed-in user, as CalmLens Discussions shows them.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct AuthorTokenUser {
-    /// Your user's ID, 1 to 256 characters: the same ID signs in as the same author.
-    pub id: String,
-    /// The name readers see.
-    pub name: String,
-    /// The user's picture's URL. Left out of the token when empty. CalmLens imports it once per
-    /// URL, moderates it and serves it from its CDN; a picture the author uploaded themselves
-    /// takes precedence.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub avatar_url: Option<String>,
-    /// An email address for reply emails. Left out of the token when empty.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub email: Option<String>,
-}
-impl AuthorTokenUser {
-    /// Your user `id`, shown as `name`; set the rest with the methods below.
-    pub fn new(id: impl Into<String>, name: impl Into<String>) -> Self {
-        Self {
-            id: id.into(),
-            name: name.into(),
-            avatar_url: None,
-            email: None,
-        }
-    }
-    /// An avatar image URL.
-    pub fn avatar_url(mut self, value: impl Into<String>) -> Self {
-        self.avatar_url = Some(value.into());
-        self
-    }
-    /// An email address for reply emails.
-    pub fn email(mut self, value: impl Into<String>) -> Self {
-        self.email = Some(value.into());
-        self
-    }
-}
-
-/// Options for signing an author token.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct SignAuthorToken {
-    /// The user.
-    pub user: AuthorTokenUser,
-    /// How long the token can sign in, from 1 to 3600 seconds. Defaults to 600 (10 minutes).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub expires_in_seconds: Option<u32>,
-}
-impl SignAuthorToken {
-    /// A token for `user` with the default lifetime.
-    pub fn new(user: AuthorTokenUser) -> Self {
-        Self {
-            user,
-            expires_in_seconds: None,
-        }
-    }
-    /// How long the token can sign in, from 1 to 3600 seconds.
-    pub fn expires_in_seconds(mut self, value: u32) -> Self {
-        self.expires_in_seconds = Some(value);
-        self
-    }
-}
-
-/// A signed author token.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SignedAuthorToken {
-    /// The token, for the Discussions client or widget.
-    pub token: String,
-    /// When the token stops signing in, in milliseconds since the Unix epoch.
-    pub expires_at: u64,
-}
 
 string_enum! {
     /// What a hash list does with an image upload that matches one of its entries.
@@ -12095,6 +12271,21 @@ pub struct Uploader {
     /// Fields this SDK version does not know.
     #[serde(flatten, deserialize_with = "extra_fields::<Uploader, _>")]
     pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+impl Uploader {
+    /// The HTTP response this result came from (status, request ID and headers), or `None`
+    /// for one decoded or built by hand.
+    pub fn last_response(&self) -> Option<&LastResponse> {
+        self.last_response.0.as_deref()
+    }
+}
+impl Responded for Uploader {
+    fn set_last_response(&mut self, response: LastResponse) {
+        self.last_response = ResponseSlot(Some(std::sync::Arc::new(response)));
+    }
 }
 
 /// A page of the project's uploaders.
@@ -12481,6 +12672,368 @@ impl UploaderId {
     }
 }
 
+/// Options for [`UploadersClient::create`](crate::UploadersClient::create).
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CreateUploader {
+    /// The key, unique in the project: lowercase letters, digits and inner hyphens, at most 64
+    /// characters.
+    pub key: String,
+    /// The display name.
+    pub name: String,
+    /// Who can upload from a browser or app. Defaults to `token`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub access: Option<UploaderAccess>,
+    /// Whether the uploader accepts uploads. Defaults to `true`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+    /// MIME types the uploader accepts, such as `image/*`. Empty or left out accepts any supported
+    /// type.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub allowed_content_types: Patch<Vec<String>>,
+    /// The largest upload the uploader accepts, in bytes. Left out uses the standard upload limits.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub max_size_in_bytes: Patch<u64>,
+    /// The folder uploads go into. Left out uses the project's default folder, or the project's
+    /// root without one.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub folder_id: Patch<String>,
+    /// The moderation policy for uploads through the uploader, one of the organisation's policies.
+    /// Left out uses the project's policy.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub policy_id: Patch<String>,
+    /// The visibility of uploaded assets. Defaults to `private`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visibility: Option<Visibility>,
+    /// Processing options for every upload through the uploader.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub processing_options: Patch<ProcessingOptions>,
+    /// Whether browser uploads see the moderation decision for their own upload. Defaults to
+    /// `false`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reveal_decision: Option<bool>,
+    /// Whether uploads through the uploader may set `overwrite`, uploading a new version of the
+    /// asset that holds their `external_id`. Defaults to `false`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_overwrite: Option<bool>,
+    /// The most uploads the uploader accepts from each client (IP address) per UTC day. Required
+    /// when `access` is `anyone`.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub daily_upload_limit: Patch<u64>,
+}
+impl CreateUploader {
+    /// Every field empty, for the constructors to fill in.
+    #[allow(dead_code)]
+    pub(crate) fn blank() -> Self {
+        Self {
+            key: Default::default(),
+            name: Default::default(),
+            access: Default::default(),
+            enabled: Default::default(),
+            allowed_content_types: Default::default(),
+            max_size_in_bytes: Default::default(),
+            folder_id: Default::default(),
+            policy_id: Default::default(),
+            visibility: Default::default(),
+            processing_options: Default::default(),
+            reveal_decision: Default::default(),
+            allow_overwrite: Default::default(),
+            daily_upload_limit: Default::default(),
+        }
+    }
+    /// Creates an uploader with key `key` and display name `name`; set the rest with the methods
+    /// below.
+    pub fn new(key: impl Into<String>, name: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            name: name.into(),
+            ..Self::blank()
+        }
+    }
+    /// Who can upload from a browser or app. Defaults to `token`.
+    pub fn access(mut self, value: impl Into<UploaderAccess>) -> Self {
+        self.access = Some(value.into());
+        self
+    }
+    /// Whether the uploader accepts uploads. Defaults to `true`.
+    pub fn enabled(mut self, value: bool) -> Self {
+        self.enabled = Some(value);
+        self
+    }
+    /// MIME types the uploader accepts, such as `image/*`.
+    pub fn allowed_content_types<I, S>(mut self, value: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.allowed_content_types = Patch::Value(value.into_iter().map(Into::into).collect());
+        self
+    }
+    /// Clears `allowed_content_types`, accepting any supported type.
+    pub fn clear_allowed_content_types(mut self) -> Self {
+        self.allowed_content_types = Patch::Null;
+        self
+    }
+    /// The largest upload the uploader accepts, in bytes.
+    pub fn max_size_in_bytes(mut self, value: u64) -> Self {
+        self.max_size_in_bytes = Patch::Value(value);
+        self
+    }
+    /// Clears `max_size_in_bytes`, using the standard upload limits.
+    pub fn clear_max_size_in_bytes(mut self) -> Self {
+        self.max_size_in_bytes = Patch::Null;
+        self
+    }
+    /// The folder uploads go into.
+    pub fn folder_id(mut self, value: impl Into<String>) -> Self {
+        self.folder_id = Patch::Value(value.into());
+        self
+    }
+    /// Clears `folder_id`, using the project's default folder (or root).
+    pub fn clear_folder_id(mut self) -> Self {
+        self.folder_id = Patch::Null;
+        self
+    }
+    /// The moderation policy for uploads through the uploader.
+    pub fn policy_id(mut self, value: impl Into<String>) -> Self {
+        self.policy_id = Patch::Value(value.into());
+        self
+    }
+    /// Clears `policy_id`, using the project's policy.
+    pub fn clear_policy_id(mut self) -> Self {
+        self.policy_id = Patch::Null;
+        self
+    }
+    /// The visibility of uploaded assets. Defaults to `private`.
+    pub fn visibility(mut self, value: impl Into<Visibility>) -> Self {
+        self.visibility = Some(value.into());
+        self
+    }
+    /// Processing options for every upload through the uploader.
+    pub fn processing_options(mut self, value: impl Into<ProcessingOptions>) -> Self {
+        self.processing_options = Patch::Value(value.into());
+        self
+    }
+    /// Clears `processing_options`.
+    pub fn clear_processing_options(mut self) -> Self {
+        self.processing_options = Patch::Null;
+        self
+    }
+    /// Whether browser uploads see the moderation decision for their own upload. Defaults to
+    /// `false`.
+    pub fn reveal_decision(mut self, value: bool) -> Self {
+        self.reveal_decision = Some(value);
+        self
+    }
+    /// Whether uploads through the uploader may set `overwrite`. Defaults to `false`.
+    pub fn allow_overwrite(mut self, value: bool) -> Self {
+        self.allow_overwrite = Some(value);
+        self
+    }
+    /// The most uploads the uploader accepts from each client (IP address) per UTC day. Required
+    /// when `access` is `anyone`.
+    pub fn daily_upload_limit(mut self, value: u64) -> Self {
+        self.daily_upload_limit = Patch::Value(value);
+        self
+    }
+    /// Clears `daily_upload_limit`.
+    pub fn clear_daily_upload_limit(mut self) -> Self {
+        self.daily_upload_limit = Patch::Null;
+        self
+    }
+}
+
+/// Options for [`UploadersClient::update`](crate::UploadersClient::update).
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct UpdateUploader {
+    /// The uploader ID.
+    #[serde(skip_serializing)]
+    pub uploader_id: String,
+    /// The `revision` you last read, which refuses an uploader changed since with
+    /// `uploader/revision-conflict`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<u64>,
+    /// The display name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Who can upload from a browser or app.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub access: Option<UploaderAccess>,
+    /// Whether the uploader accepts uploads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+    /// MIME types the uploader accepts, such as `image/*`; [`Patch::Null`] accepts any supported
+    /// type.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub allowed_content_types: Patch<Vec<String>>,
+    /// The largest upload the uploader accepts, in bytes; [`Patch::Null`] uses the standard
+    /// upload limits.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub max_size_in_bytes: Patch<u64>,
+    /// The folder uploads go into; [`Patch::Null`] uses the project's default folder (or root).
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub folder_id: Patch<String>,
+    /// The moderation policy for uploads through the uploader; [`Patch::Null`] uses the project's
+    /// policy.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub policy_id: Patch<String>,
+    /// The visibility of uploaded assets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visibility: Option<Visibility>,
+    /// Processing options for every upload through the uploader; [`Patch::Null`] clears them.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub processing_options: Patch<ProcessingOptionsPatch>,
+    /// Whether browser uploads see the moderation decision for their own upload.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reveal_decision: Option<bool>,
+    /// Whether uploads through the uploader may set `overwrite`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_overwrite: Option<bool>,
+    /// The most uploads the uploader accepts from each client (IP address) per UTC day;
+    /// [`Patch::Null`] clears it.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub daily_upload_limit: Patch<u64>,
+}
+impl UpdateUploader {
+    /// Every field empty, for the constructors to fill in.
+    #[allow(dead_code)]
+    pub(crate) fn blank() -> Self {
+        Self {
+            uploader_id: Default::default(),
+            revision: Default::default(),
+            name: Default::default(),
+            access: Default::default(),
+            enabled: Default::default(),
+            allowed_content_types: Default::default(),
+            max_size_in_bytes: Default::default(),
+            folder_id: Default::default(),
+            policy_id: Default::default(),
+            visibility: Default::default(),
+            processing_options: Default::default(),
+            reveal_decision: Default::default(),
+            allow_overwrite: Default::default(),
+            daily_upload_limit: Default::default(),
+        }
+    }
+    /// Options for updating uploader `uploader_id`; set the changes with the methods below.
+    pub fn new(uploader_id: impl Into<String>) -> Self {
+        Self {
+            uploader_id: uploader_id.into(),
+            ..Self::blank()
+        }
+    }
+    /// The `revision` you last read.
+    pub fn revision(mut self, value: u64) -> Self {
+        self.revision = Some(value);
+        self
+    }
+    /// The display name.
+    pub fn name(mut self, value: impl Into<String>) -> Self {
+        self.name = Some(value.into());
+        self
+    }
+    /// Who can upload from a browser or app.
+    pub fn access(mut self, value: impl Into<UploaderAccess>) -> Self {
+        self.access = Some(value.into());
+        self
+    }
+    /// Whether the uploader accepts uploads.
+    pub fn enabled(mut self, value: bool) -> Self {
+        self.enabled = Some(value);
+        self
+    }
+    /// MIME types the uploader accepts, such as `image/*`.
+    pub fn allowed_content_types<I, S>(mut self, value: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.allowed_content_types = Patch::Value(value.into_iter().map(Into::into).collect());
+        self
+    }
+    /// Clears `allowed_content_types`, accepting any supported type.
+    pub fn clear_allowed_content_types(mut self) -> Self {
+        self.allowed_content_types = Patch::Null;
+        self
+    }
+    /// The largest upload the uploader accepts, in bytes.
+    pub fn max_size_in_bytes(mut self, value: u64) -> Self {
+        self.max_size_in_bytes = Patch::Value(value);
+        self
+    }
+    /// Clears `max_size_in_bytes`, using the standard upload limits.
+    pub fn clear_max_size_in_bytes(mut self) -> Self {
+        self.max_size_in_bytes = Patch::Null;
+        self
+    }
+    /// The folder uploads go into.
+    pub fn folder_id(mut self, value: impl Into<String>) -> Self {
+        self.folder_id = Patch::Value(value.into());
+        self
+    }
+    /// Clears `folder_id`, using the project's default folder (or root).
+    pub fn clear_folder_id(mut self) -> Self {
+        self.folder_id = Patch::Null;
+        self
+    }
+    /// The moderation policy for uploads through the uploader.
+    pub fn policy_id(mut self, value: impl Into<String>) -> Self {
+        self.policy_id = Patch::Value(value.into());
+        self
+    }
+    /// Clears `policy_id`, using the project's policy.
+    pub fn clear_policy_id(mut self) -> Self {
+        self.policy_id = Patch::Null;
+        self
+    }
+    /// The visibility of uploaded assets.
+    pub fn visibility(mut self, value: impl Into<Visibility>) -> Self {
+        self.visibility = Some(value.into());
+        self
+    }
+    /// Processing options for every upload through the uploader.
+    pub fn processing_options(mut self, value: impl Into<ProcessingOptionsPatch>) -> Self {
+        self.processing_options = Patch::Value(value.into());
+        self
+    }
+    /// Clears `processing_options`.
+    pub fn clear_processing_options(mut self) -> Self {
+        self.processing_options = Patch::Null;
+        self
+    }
+    /// Whether browser uploads see the moderation decision for their own upload.
+    pub fn reveal_decision(mut self, value: bool) -> Self {
+        self.reveal_decision = Some(value);
+        self
+    }
+    /// Whether uploads through the uploader may set `overwrite`.
+    pub fn allow_overwrite(mut self, value: bool) -> Self {
+        self.allow_overwrite = Some(value);
+        self
+    }
+    /// The most uploads the uploader accepts from each client (IP address) per UTC day.
+    pub fn daily_upload_limit(mut self, value: u64) -> Self {
+        self.daily_upload_limit = Patch::Value(value);
+        self
+    }
+    /// Clears `daily_upload_limit`.
+    pub fn clear_daily_upload_limit(mut self) -> Self {
+        self.daily_upload_limit = Patch::Null;
+        self
+    }
+}
+
 string_enum! {
     /// How a [`RemoteUrlRule`] treats its domains.
     RemoteUrlRuleMode {
@@ -12777,6 +13330,25 @@ pub struct ProjectSettings {
     pub author_rules: AuthorRules,
     /// Preview. Bot and spam signals: what CalmLens does when an author posts like a bot.
     pub author_signals: AuthorSignalRules,
+    /// Origins the project's pages load from, such as `https://example.com`. Requests from
+    /// visitors are accepted only from these.
+    #[serde(default)]
+    pub origins: Vec<String>,
+    /// The folder new uploads from the project's visitors go into, through its uploaders and
+    /// discussions, unless an uploader names its own folder; `None` puts them in the project's
+    /// root.
+    #[serde(default)]
+    pub default_folder_id: Option<String>,
+    /// How the project checks visitors are people before they create a discussion post or start an
+    /// upload through one of its uploaders. Server uploads with an API key are never checked.
+    pub human_check: SiteHumanCheck,
+    /// Whether the project's native mobile and desktop apps may call CalmLens: requests that send
+    /// no `Origin` header are accepted.
+    pub native_apps: bool,
+    /// The project's CalmLens Discussions settings.
+    pub discussions: DiscussionSettings,
+    /// How the project's discussions and uploaders look.
+    pub theme: SiteTheme,
     /// Fields this SDK version does not know.
     #[serde(flatten, deserialize_with = "extra_fields::<ProjectSettings, _>")]
     pub extra: HashMap<String, Value>,
@@ -12795,6 +13367,13 @@ pub struct ProjectSettingsResource {
     pub project_id: String,
     /// Counts changes to the project's settings and metadata fields, which share it.
     pub revision: u64,
+    /// The uploader authors' profile pictures go through; `None` until the project has one.
+    #[serde(default)]
+    pub avatar_uploader_id: Option<String>,
+    /// The uploader readers' post attachments go through, created when
+    /// `discussions.attachments` is first turned on; `None` until then.
+    #[serde(default)]
+    pub attachment_uploader_id: Option<String>,
     /// The settings.
     pub settings: ProjectSettings,
     /// Fields this SDK version does not know.
@@ -12821,7 +13400,7 @@ impl Responded for ProjectSettingsResource {
 }
 
 /// A project's complete settings, for
-/// [`ProjectSettingsClient::update`](crate::ProjectSettingsClient::update). They replace the
+/// [`ProjectSettingsClient::replace`](crate::ProjectSettingsClient::replace). They replace the
 /// stored settings, so a setting left out (`None` or [`Patch::Missing`]) returns to its default.
 /// To change one setting, convert the [`ProjectSettings`] you read with `From` and change it.
 #[cfg_attr(
@@ -12875,6 +13454,27 @@ pub struct ProjectSettingsDefinition {
     /// author for 7 days) and velocity off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub author_signals: Option<AuthorSignalRules>,
+    /// Origins the project's pages load from, such as `https://example.com`. Defaults to none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origins: Option<Vec<String>>,
+    /// The folder new uploads from the project's visitors go into; `Patch::Null` puts them in the
+    /// project's root.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub default_folder_id: Patch<String>,
+    /// How the project checks visitors are people before they post or start an upload. Defaults to
+    /// `off`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub human_check: Option<SiteHumanCheck>,
+    /// Whether the project's native mobile and desktop apps may call CalmLens without an `Origin`
+    /// header. Defaults to `false`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub native_apps: Option<bool>,
+    /// The project's CalmLens Discussions settings. Defaults to disabled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub discussions: Option<DiscussionSettings>,
+    /// How the project's discussions and uploaders look.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<SiteTheme>,
     /// Settings this SDK version does not know, kept when settings you read are sent back.
     #[serde(flatten)]
     pub extra: HashMap<String, Value>,
@@ -12954,6 +13554,46 @@ impl ProjectSettingsDefinition {
         self.author_signals = Some(value);
         self
     }
+    /// Origins the project's pages load from, such as `https://example.com`.
+    pub fn origins<I, S>(mut self, value: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.origins = Some(value.into_iter().map(Into::into).collect());
+        self
+    }
+    /// The folder new uploads from the project's visitors go into.
+    pub fn default_folder_id(mut self, value: impl Into<String>) -> Self {
+        self.default_folder_id = Patch::Value(value.into());
+        self
+    }
+    /// Clears `default_folder_id`, putting visitor uploads in the project's root (sends `null`).
+    pub fn clear_default_folder_id(mut self) -> Self {
+        self.default_folder_id = Patch::Null;
+        self
+    }
+    /// How the project checks visitors are people before they post or start an upload.
+    pub fn human_check(mut self, value: impl Into<SiteHumanCheck>) -> Self {
+        self.human_check = Some(value.into());
+        self
+    }
+    /// Whether the project's native mobile and desktop apps may call CalmLens without an `Origin`
+    /// header.
+    pub fn native_apps(mut self, value: bool) -> Self {
+        self.native_apps = Some(value);
+        self
+    }
+    /// The project's CalmLens Discussions settings.
+    pub fn discussions(mut self, value: DiscussionSettings) -> Self {
+        self.discussions = Some(value);
+        self
+    }
+    /// How the project's discussions and uploaders look.
+    pub fn theme(mut self, value: SiteTheme) -> Self {
+        self.theme = Some(value);
+        self
+    }
 }
 impl From<ProjectSettings> for ProjectSettingsDefinition {
     fn from(settings: ProjectSettings) -> Self {
@@ -12969,13 +13609,19 @@ impl From<ProjectSettings> for ProjectSettingsDefinition {
             human_review: Some(settings.human_review.into()),
             author_rules: Some(settings.author_rules),
             author_signals: Some(settings.author_signals),
+            origins: Some(settings.origins),
+            default_folder_id: settings.default_folder_id.map_or(Patch::Null, Patch::Value),
+            human_check: Some(settings.human_check),
+            native_apps: Some(settings.native_apps),
+            discussions: Some(settings.discussions),
+            theme: Some(settings.theme),
             extra: settings.extra,
         }
     }
 }
 
 /// Changes to a project's settings for
-/// [`ProjectSettingsClient::patch`](crate::ProjectSettingsClient::patch), as a JSON Merge Patch
+/// [`ProjectSettingsClient::update`](crate::ProjectSettingsClient::update), as a JSON Merge Patch
 /// (RFC 7396): [`Patch::Missing`] members are unchanged, [`Patch::Null`] returns a setting to its
 /// default, objects merge member by member and lists are replaced whole.
 #[cfg_attr(
@@ -13024,6 +13670,29 @@ pub struct ProjectSettingsPatch {
     /// Preview. Bot and spam signals; [`Patch::Null`] returns them to their defaults.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub author_signals: Patch<AuthorSignalRulesPatch>,
+    /// Origins the project's pages load from; [`Patch::Null`] clears them.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub origins: Patch<Vec<String>>,
+    /// The folder new uploads from the project's visitors go into; [`Patch::Null`] puts them in
+    /// the project's root.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub default_folder_id: Patch<String>,
+    /// How the project checks visitors are people before they post or start an upload;
+    /// [`Patch::Null`] returns it to its default.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub human_check: Patch<SiteHumanCheck>,
+    /// Whether the project's native mobile and desktop apps may call CalmLens without an `Origin`
+    /// header; [`Patch::Null`] returns it to its default.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub native_apps: Patch<bool>,
+    /// Changes to the project's CalmLens Discussions settings; [`Patch::Null`] returns them to
+    /// their defaults.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub discussions: Patch<DiscussionSettingsPatch>,
+    /// Changes to how the project's discussions and uploaders look; [`Patch::Null`] returns them
+    /// to their defaults.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub theme: Patch<SiteThemePatch>,
 }
 impl ProjectSettingsPatch {
     /// A patch that changes nothing yet; set its members with the methods below.
@@ -13101,6 +13770,71 @@ impl ProjectSettingsPatch {
     /// Clears `author_signals` (sends `null`), returning the signals to their defaults.
     pub fn clear_author_signals(mut self) -> Self {
         self.author_signals = Patch::Null;
+        self
+    }
+    /// Origins the project's pages load from, replacing the current list.
+    pub fn origins<I, S>(mut self, value: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.origins = Patch::Value(value.into_iter().map(Into::into).collect());
+        self
+    }
+    /// Clears `origins` (sends `null`).
+    pub fn clear_origins(mut self) -> Self {
+        self.origins = Patch::Null;
+        self
+    }
+    /// The folder new uploads from the project's visitors go into.
+    pub fn default_folder_id(mut self, value: impl Into<String>) -> Self {
+        self.default_folder_id = Patch::Value(value.into());
+        self
+    }
+    /// Clears `default_folder_id` (sends `null`), putting visitor uploads in the project's root.
+    pub fn clear_default_folder_id(mut self) -> Self {
+        self.default_folder_id = Patch::Null;
+        self
+    }
+    /// How the project checks visitors are people before they post or start an upload.
+    pub fn human_check(mut self, value: impl Into<SiteHumanCheck>) -> Self {
+        self.human_check = Patch::Value(value.into());
+        self
+    }
+    /// Clears `human_check` (sends `null`), returning it to its default.
+    pub fn clear_human_check(mut self) -> Self {
+        self.human_check = Patch::Null;
+        self
+    }
+    /// Whether the project's native mobile and desktop apps may call CalmLens without an `Origin`
+    /// header.
+    pub fn native_apps(mut self, value: bool) -> Self {
+        self.native_apps = Patch::Value(value);
+        self
+    }
+    /// Clears `native_apps` (sends `null`), returning it to its default.
+    pub fn clear_native_apps(mut self) -> Self {
+        self.native_apps = Patch::Null;
+        self
+    }
+    /// Changes to the project's CalmLens Discussions settings.
+    pub fn discussions(mut self, value: impl Into<DiscussionSettingsPatch>) -> Self {
+        self.discussions = Patch::Value(value.into());
+        self
+    }
+    /// Clears `discussions` (sends `null`), returning them to their defaults.
+    pub fn clear_discussions(mut self) -> Self {
+        self.discussions = Patch::Null;
+        self
+    }
+    /// Changes to how the project's discussions and uploaders look.
+    pub fn theme(mut self, value: impl Into<SiteThemePatch>) -> Self {
+        self.theme = Patch::Value(value.into());
+        self
+    }
+    /// Clears `theme` (sends `null`), returning it to its defaults.
+    pub fn clear_theme(mut self) -> Self {
+        self.theme = Patch::Null;
         self
     }
 }
@@ -13447,7 +14181,7 @@ impl HumanReviewPatch {
     }
 }
 
-/// Options for [`ProjectSettingsClient::patch`](crate::ProjectSettingsClient::patch).
+/// Options for [`ProjectSettingsClient::update`](crate::ProjectSettingsClient::update).
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -13455,7 +14189,7 @@ impl HumanReviewPatch {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct PatchProjectSettings {
+pub struct UpdateProjectSettings {
     /// The `revision` you last read, which refuses settings or metadata fields changed since with
     /// `project-settings/revision-conflict`. Omit it to change them whatever their revision.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -13468,7 +14202,7 @@ pub struct PatchProjectSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub search_indexing_budget_units: Option<f64>,
 }
-impl PatchProjectSettings {
+impl UpdateProjectSettings {
     /// Every field empty, for the constructors to fill in.
     #[allow(dead_code)]
     pub(crate) fn blank() -> Self {
@@ -13479,7 +14213,7 @@ impl PatchProjectSettings {
         }
     }
 }
-impl PatchProjectSettings {
+impl UpdateProjectSettings {
     /// Changes the project's settings as `settings` says, whatever their revision.
     pub fn new(settings: impl Into<ProjectSettingsPatch>) -> Self {
         Self {
@@ -13501,7 +14235,7 @@ impl PatchProjectSettings {
     }
 }
 
-/// Options for [`ProjectSettingsClient::update`](crate::ProjectSettingsClient::update).
+/// Options for [`ProjectSettingsClient::replace`](crate::ProjectSettingsClient::replace).
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -13509,7 +14243,7 @@ impl PatchProjectSettings {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct UpdateProjectSettings {
+pub struct ReplaceProjectSettings {
     /// The `revision` you last read, which refuses settings or metadata fields changed since with
     /// `project-settings/revision-conflict`. Omit it to replace them whatever their revision.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -13522,7 +14256,7 @@ pub struct UpdateProjectSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub search_indexing_budget_units: Option<f64>,
 }
-impl UpdateProjectSettings {
+impl ReplaceProjectSettings {
     /// Every field empty, for the constructors to fill in.
     #[allow(dead_code)]
     pub(crate) fn blank() -> Self {
@@ -13533,7 +14267,7 @@ impl UpdateProjectSettings {
         }
     }
 }
-impl UpdateProjectSettings {
+impl ReplaceProjectSettings {
     /// The `revision` you last read, which refuses settings or metadata fields changed since with
     /// `project-settings/revision-conflict`. Omit it to replace them whatever their revision.
     pub fn revision(mut self, value: u64) -> Self {
@@ -13541,14 +14275,13 @@ impl UpdateProjectSettings {
         self
     }
     /// Needed when turning on `ai_media_search_enabled`: the most indexing units you accept for
-    /// the project's existing media. A smaller value than the estimate is refused with
-    /// `search/estimate-changed`, whose details give the estimate.
+    /// the project's existing media.
     pub fn search_indexing_budget_units(mut self, value: f64) -> Self {
         self.search_indexing_budget_units = Some(value);
         self
     }
 }
-impl UpdateProjectSettings {
+impl ReplaceProjectSettings {
     /// Replaces the project's settings with `settings`, whatever their revision.
     pub fn new(settings: impl Into<ProjectSettingsDefinition>) -> Self {
         Self {
@@ -13620,6 +14353,9 @@ pub struct MetadataField {
     /// Fields this SDK version does not know.
     #[serde(flatten, deserialize_with = "extra_fields::<MetadataField, _>")]
     pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
 }
 impl MetadataField {
     /// Every field empty, for the constructors to fill in.
@@ -13633,6 +14369,7 @@ impl MetadataField {
             icon: Default::default(),
             color: Default::default(),
             extra: Default::default(),
+            last_response: Default::default(),
         }
     }
 }
@@ -13641,6 +14378,16 @@ impl MetadataField {
     pub fn description(mut self, value: impl Into<String>) -> Self {
         self.description = Some(value.into());
         self
+    }
+    /// The HTTP response this result came from (status, request ID and headers), or `None`
+    /// for one decoded or built by hand.
+    pub fn last_response(&self) -> Option<&LastResponse> {
+        self.last_response.0.as_deref()
+    }
+}
+impl Responded for MetadataField {
+    fn set_last_response(&mut self, response: LastResponse) {
+        self.last_response = ResponseSlot(Some(std::sync::Arc::new(response)));
     }
 }
 impl MetadataField {
@@ -13660,6 +14407,303 @@ impl MetadataField {
             color: color.into(),
             ..Self::blank()
         }
+    }
+}
+
+/// A metadata field definition for
+/// [`MetadataFieldsClient::ensure`](crate::MetadataFieldsClient::ensure).
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct MetadataFieldDefinition {
+    /// The field ID, which assets' metadata values refer to.
+    pub id: String,
+    /// The display title.
+    pub title: String,
+    /// A description.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// The type of the field's values (`type` on the wire).
+    #[serde(rename = "type")]
+    pub field_type: MetadataFieldType,
+    /// The icon the portal shows; defaults to `tag`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<MetadataFieldIcon>,
+    /// The color the portal shows, as `#rrggbb`; defaults to `#64748b`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+}
+impl MetadataFieldDefinition {
+    /// Every field empty, for the constructors to fill in.
+    #[allow(dead_code)]
+    pub(crate) fn blank() -> Self {
+        Self {
+            id: Default::default(),
+            title: Default::default(),
+            description: Default::default(),
+            field_type: Default::default(),
+            icon: Default::default(),
+            color: Default::default(),
+        }
+    }
+    /// A field definition with `id`, `title` and `field_type`; `icon` defaults to `tag` and
+    /// `color` defaults to `#64748b`.
+    pub fn new(
+        id: impl Into<String>,
+        title: impl Into<String>,
+        field_type: impl Into<MetadataFieldType>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            title: title.into(),
+            field_type: field_type.into(),
+            ..Self::blank()
+        }
+    }
+    /// A description.
+    pub fn description(mut self, value: impl Into<String>) -> Self {
+        self.description = Some(value.into());
+        self
+    }
+    /// The icon the portal shows; defaults to `tag`.
+    pub fn icon(mut self, value: impl Into<MetadataFieldIcon>) -> Self {
+        self.icon = Some(value.into());
+        self
+    }
+    /// The color the portal shows, as `#rrggbb`; defaults to `#64748b`.
+    pub fn color(mut self, value: impl Into<String>) -> Self {
+        self.color = Some(value.into());
+        self
+    }
+}
+impl From<MetadataField> for MetadataFieldDefinition {
+    fn from(field: MetadataField) -> Self {
+        Self {
+            id: field.id,
+            title: field.title,
+            description: field.description,
+            field_type: field.field_type,
+            icon: Some(field.icon),
+            color: Some(field.color),
+        }
+    }
+}
+
+/// Identifies a metadata field in [`MetadataFieldsClient::retrieve`](crate::MetadataFieldsClient::retrieve).
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct MetadataFieldId {
+    /// The field ID.
+    pub field_id: String,
+}
+impl MetadataFieldId {
+    /// Every field empty, for the constructors to fill in.
+    #[allow(dead_code)]
+    pub(crate) fn blank() -> Self {
+        Self {
+            field_id: Default::default(),
+        }
+    }
+    /// Identifies field `field_id`.
+    pub fn new(field_id: impl Into<String>) -> Self {
+        Self {
+            field_id: field_id.into(),
+        }
+    }
+}
+impl From<&str> for MetadataFieldId {
+    fn from(value: &str) -> Self {
+        Self::new(value)
+    }
+}
+impl From<String> for MetadataFieldId {
+    fn from(value: String) -> Self {
+        Self::new(value)
+    }
+}
+impl From<&String> for MetadataFieldId {
+    fn from(value: &String) -> Self {
+        Self::new(value)
+    }
+}
+
+/// Options for [`MetadataFieldsClient::create`](crate::MetadataFieldsClient::create).
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CreateMetadataField {
+    /// The `revision` you last read, which refuses settings or metadata fields changed since with
+    /// `project-settings/revision-conflict`. Omit it to create the field whatever the revision.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<u64>,
+    /// The field ID, which assets' metadata values refer to.
+    pub id: String,
+    /// The display title.
+    pub title: String,
+    /// A description.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// The type of the field's values (`type` on the wire).
+    #[serde(rename = "type")]
+    pub field_type: MetadataFieldType,
+    /// The icon the portal shows; defaults to `tag`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<MetadataFieldIcon>,
+    /// The color the portal shows, as `#rrggbb`; defaults to `#64748b`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+}
+impl CreateMetadataField {
+    /// Every field empty, for the constructors to fill in.
+    #[allow(dead_code)]
+    pub(crate) fn blank() -> Self {
+        Self {
+            revision: Default::default(),
+            id: Default::default(),
+            title: Default::default(),
+            description: Default::default(),
+            field_type: Default::default(),
+            icon: Default::default(),
+            color: Default::default(),
+        }
+    }
+    /// Creates a field with `id`, `title` and `field_type`; `icon` defaults to `tag` and `color`
+    /// defaults to `#64748b`.
+    pub fn new(
+        id: impl Into<String>,
+        title: impl Into<String>,
+        field_type: impl Into<MetadataFieldType>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            title: title.into(),
+            field_type: field_type.into(),
+            ..Self::blank()
+        }
+    }
+    /// The `revision` you last read, which refuses settings or metadata fields changed since with
+    /// `project-settings/revision-conflict`.
+    pub fn revision(mut self, value: u64) -> Self {
+        self.revision = Some(value);
+        self
+    }
+    /// A description.
+    pub fn description(mut self, value: impl Into<String>) -> Self {
+        self.description = Some(value.into());
+        self
+    }
+    /// The icon the portal shows; defaults to `tag`.
+    pub fn icon(mut self, value: impl Into<MetadataFieldIcon>) -> Self {
+        self.icon = Some(value.into());
+        self
+    }
+    /// The color the portal shows, as `#rrggbb`; defaults to `#64748b`.
+    pub fn color(mut self, value: impl Into<String>) -> Self {
+        self.color = Some(value.into());
+        self
+    }
+}
+
+/// Options for [`MetadataFieldsClient::update`](crate::MetadataFieldsClient::update).
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct UpdateMetadataField {
+    /// The field ID.
+    #[serde(skip_serializing)]
+    pub field_id: String,
+    /// The `revision` you last read, which refuses settings or metadata fields changed since with
+    /// `project-settings/revision-conflict`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<u64>,
+    /// The display title.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// A description; [`Patch::Null`] clears it.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub description: Patch<String>,
+    /// The type of the field's values (`type` on the wire).
+    #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
+    pub field_type: Option<MetadataFieldType>,
+    /// The icon the portal shows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<MetadataFieldIcon>,
+    /// The color the portal shows, as `#rrggbb`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+}
+impl UpdateMetadataField {
+    /// Every field empty, for the constructors to fill in.
+    #[allow(dead_code)]
+    pub(crate) fn blank() -> Self {
+        Self {
+            field_id: Default::default(),
+            revision: Default::default(),
+            title: Default::default(),
+            description: Default::default(),
+            field_type: Default::default(),
+            icon: Default::default(),
+            color: Default::default(),
+        }
+    }
+    /// Options for updating field `field_id`; set the changes with the methods below.
+    pub fn new(field_id: impl Into<String>) -> Self {
+        Self {
+            field_id: field_id.into(),
+            ..Self::blank()
+        }
+    }
+    /// The `revision` you last read.
+    pub fn revision(mut self, value: u64) -> Self {
+        self.revision = Some(value);
+        self
+    }
+    /// The display title.
+    pub fn title(mut self, value: impl Into<String>) -> Self {
+        self.title = Some(value.into());
+        self
+    }
+    /// Sets the description.
+    pub fn description(mut self, value: impl Into<String>) -> Self {
+        self.description = Patch::Value(value.into());
+        self
+    }
+    /// Clears `description` (sends `null`).
+    pub fn clear_description(mut self) -> Self {
+        self.description = Patch::Null;
+        self
+    }
+    /// The type of the field's values.
+    pub fn field_type(mut self, value: impl Into<MetadataFieldType>) -> Self {
+        self.field_type = Some(value.into());
+        self
+    }
+    /// The icon the portal shows.
+    pub fn icon(mut self, value: impl Into<MetadataFieldIcon>) -> Self {
+        self.icon = Some(value.into());
+        self
+    }
+    /// The color the portal shows, as `#rrggbb`.
+    pub fn color(mut self, value: impl Into<String>) -> Self {
+        self.color = Some(value.into());
+        self
     }
 }
 
@@ -13716,7 +14760,7 @@ pub struct EnsureMetadataFields {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revision: Option<u64>,
     /// The fields to create or replace by ID; other fields are kept.
-    pub fields: Vec<MetadataField>,
+    pub fields: Vec<MetadataFieldDefinition>,
 }
 impl EnsureMetadataFields {
     /// Every field empty, for the constructors to fill in.
@@ -13730,7 +14774,7 @@ impl EnsureMetadataFields {
 }
 impl EnsureMetadataFields {
     /// Options with `fields`; set the rest with the methods below.
-    pub fn new(fields: impl Into<Vec<MetadataField>>) -> Self {
+    pub fn new(fields: impl Into<Vec<MetadataFieldDefinition>>) -> Self {
         Self {
             fields: fields.into(),
             revision: Default::default(),

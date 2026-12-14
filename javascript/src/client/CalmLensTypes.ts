@@ -1,5 +1,6 @@
 import type * as zod from "zod";
 import type {
+  AssetMetadata,
   AssetClassificationStatus as KnownAssetClassificationStatus,
   AssetContentRemovalReason as KnownAssetContentRemovalReason,
   AssetContentStatus as KnownAssetContentStatus,
@@ -73,6 +74,8 @@ import type {
 } from "../contract/Policy.js";
 import type { ProcessingFeatures } from "../contract/ProcessingFeatures.js";
 import type {
+  CreateMetadataFieldBody,
+  CreateUploaderBody,
   EnsureMetadataFieldsBody,
   EnsureUploaderInput,
   MetadataFieldsResource,
@@ -80,11 +83,9 @@ import type {
   ProjectSettingsResource,
   PutProjectSettingsBody,
   PublicProjectSettings as SharedPublicProjectSettings,
+  UpdateMetadataFieldBody,
+  UpdateUploaderBody,
 } from "../contract/ProjectConfiguration.js";
-import type {
-  ProjectPlatformSettings,
-  ProjectPlatformSettingsUpdateBody,
-} from "../contract/ProjectPlatformSettings.js";
 import type {
   AssetReviewRequest,
   AssetTimelineSegment,
@@ -113,14 +114,12 @@ import type {
   PatchFolderBody,
   PatchHashListBody,
   PatchLensBody,
-  PickerTokenResponse,
   PostAssetBatchOperationResponse,
   PostAssetDecisionBody,
   PostAssetReviewRequestBody,
   PostFolderBody,
   PostHashListBody,
   PostHashListEntryBody,
-  PostPickerTokenBody,
 } from "../contract/PublicApiSchemas.js";
 import type {
   GetSimilarAssetsQuery,
@@ -267,6 +266,8 @@ export interface AssetSearchResponse {
   query: string;
   items: AssetSearchResult[];
   semanticStatus: "disabled" | "ready" | "indexing" | "unavailable" | (string & {});
+  nextCursor: string | null;
+  hasMore: boolean;
 }
 export type { AssetSearchQuery };
 /** `assets.search` options: `query` is required; `limit` defaults to 10 and `mode` to `hybrid`. */
@@ -605,50 +606,80 @@ export interface CalmLensAppClientOptions extends ConnectionOptions {
   /** The uploader to upload through, from the portal. */
   uploaderId: string;
   /**
-   * An upload token from your server (`uploadTokens.sign`), required when the uploader only
-   * accepts uploads with one. Pass a function to fetch a new token for each upload.
+   * A client token from your server (`clientTokens.sign`), required for private reads or
+   * token-protected uploaders. Pass a function to fetch a new token for each request/upload.
    */
   token?: string | (() => string | Promise<string>);
+  /** Returns a fresh client token (alias for function `token`). */
+  getToken?: () => string | Promise<string>;
   /** API keys belong on your server, in `CalmLensServerClient`. */
   apiKey?: never;
-  /** The project whose public asset URLs `cdn.getAssetUrl` builds, unless a call names one. */
+  /** The project whose theme, human check, and public asset URLs this client uses. */
   projectId?: string;
   /** Defaults to `https://cdn.calmlens.com/v1`. */
   cdnBaseUrl?: string;
   /**
-   * Runs the human check when the uploader's site asks visitors for one (`human-check/required`,
-   * whose details say the check's `mode` and `action`) and resolves with its token.
+   * Runs the human check when the site asks visitors for one (`human-check/required`,
+   * whose details say the check's `mode`, `action`, and `projectId`) and resolves with its token.
    * `<calmlens-uploader>` passes one that shows CalmLens's check. The client exchanges the token
    * for a pass that covers its uploads for the next few minutes, and retries. Without it, those
    * uploads throw `human-check/required`.
    */
-  humanCheck?: (required: { mode: "invisible" | "always"; action: string }) => Promise<string>;
+  humanCheck?: (required: {
+    mode: "invisible" | "always";
+    action: string;
+    projectId?: string;
+  }) => Promise<string>;
 }
 
-export interface SignUploadTokenOptions {
+export interface SignClientTokenReadOptions {
+  /** Limit reading to this folder and its subfolders. */
+  folderId?: string;
+  /** Limit reading to these MIME types or patterns (e.g. `image/*,video/mp4`). */
+  accept?: string;
+}
+
+export interface SignClientTokenUploadOptions {
   /** The uploader the token uploads through. */
   uploaderId: string;
+  /** Make the token single-use (defaults to `true`). Set `false` for reusable client upload tokens. */
+  singleUse?: boolean;
   /** Your ID for the upload, such as the draft post it belongs to. The asset gets it. */
   externalId?: string;
-  /**
-   * Your ID for the person uploading. The asset gets it as its `authorId`, so moderation counts
-   * it towards their strikes; the browser can't name another author.
-   */
-  authorId?: string;
   /**
    * An open bundle the upload joins as one of its sub-assets. Create the bundle on your server with
    * `assets.create({ type: "bundle", name })`, sign a token for each sub-asset, and complete the
    * bundle with `assets.completeBundle` once the browser has uploaded them.
    */
   parentId?: string;
-  /** How long the token can start an upload, from 1 second to 1 hour. Defaults to 10 minutes. */
+}
+
+export interface SignClientTokenAuthorOptions {
+  /** Your user's ID: the same ID signs in as the same author (`authorId`). */
+  id: string;
+  /** Display name readers see (required when signing in to CalmLens Comments). */
+  name?: string;
+  /** Avatar image URL imported once per URL after sign-in. */
+  avatarUrl?: string;
+  /** An email address for reply notifications. */
+  email?: string;
+}
+
+export interface SignClientTokenOptions {
+  /** Grant read/browse access on `/folders`, `/assets`, and `/assets/search`. */
+  read?: boolean | SignClientTokenReadOptions;
+  /** Grant upload access through one configured uploader. */
+  upload?: SignClientTokenUploadOptions;
+  /** Attach your signed-in user's identity for Discussions SSO and upload `authorId` attribution. */
+  author?: SignClientTokenAuthorOptions;
+  /** How long the token lasts, in seconds (1 to 3600). Defaults to 600 (10 minutes). */
   expiresIn?: number;
 }
 
-export interface SignedUploadToken {
-  /** Pass this to the browser or app, which gives it to `CalmLensAppClient` as `token`. */
+export interface SignedClientToken {
+  /** Pass this `clct_…` token to `<CalmLensMediaPicker>`, `<CalmLensUploader>`, `<CalmLensComments>`, or `CalmLensAppClient`. */
   token: string;
-  /** When the token stops starting uploads, in milliseconds since the Unix epoch. */
+  /** When the token stops being accepted, in milliseconds since the Unix epoch. */
   expiresAt: number;
 }
 
@@ -812,7 +843,10 @@ export type UpdateLensOptions = PatchLensBody & LensIdOptions;
  * prefixed with `-` (the default is `-createdAt`); `filter` is an RSQL filter, such as
  * `folderId==fldr_…`.
  */
-export type ListAssetsOptions = Partial<GetAssetsPageQuery>;
+export type ListAssetsOptions = Omit<Partial<GetAssetsPageQuery>, "folderId"> & {
+  /** Only assets in this folder (or pass `null` for assets at the project root). */
+  folderId?: string | null;
+};
 
 /** An event type this SDK version knows. Newer API versions may send others. */
 export type EventType = Exclude<SharedEventType, "asset.link-flagged">;
@@ -915,12 +949,9 @@ export interface RollbackAssetOptions {
  * project's trash unless its `trashRetentionDays` is 0 or the asset is already there; `restore`
  * brings it back from the trash; `remove-content` removes its stored content and keeps the record;
  * `add-tags` and `remove-tags` add or remove `tags`; `move` moves it into `folderId`;
- * `update-metadata` sets each item of `metadata`.
+ * `set-visibility` changes `visibility`; `update-metadata` sets each key of `metadata`.
  */
 export type { AssetBatchOperation };
-
-/** A metadata item `update-metadata` sets on each asset; a `null` value removes the item. */
-export type BatchMetadataItem = NonNullable<SharedAsset["metadata"]>[number];
 
 /**
  * `assets.batch` options: the assets, the operation and the one argument it needs, which the other
@@ -934,8 +965,10 @@ export interface BatchAssetsOptions {
   tags?: string[];
   /** `move` only: the folder to move the assets into, or `null` for the project's root. */
   folderId?: string | null;
-  /** `update-metadata` only: the items to set, 1 to 100, by `id`. A `null` value removes one. */
-  metadata?: BatchMetadataItem[];
+  /** `set-visibility` only: visibility to apply (`"public"` or `"private"`). */
+  visibility?: AssetVisibility;
+  /** `update-metadata` only: metadata entries by field ID, 1 to 100. A `null` value removes that key. */
+  metadata?: AssetMetadata;
 }
 
 /** `assets.batch` resolves once the operation is queued: `{ batchId, status: "queued", assetCount }`. */
@@ -967,22 +1000,17 @@ export type UpdateAuthorOptions = AuthorUpdateBody & AuthorIdOptions;
 /** `authors.updateProfile` options: the reader's reply-email setting. */
 export type UpdateAuthorProfileOptions = PatchAuthorProfileBody & AuthorIdOptions;
 export type { AuthorSignal };
+export type ListAuthorSignalsOptions = AuthorIdOptions & {
+  /** Maximum number of signals to return, newest first, 1 to 100. Defaults to 50. */
+  limit?: number;
+};
 /** The bot and spam signals recorded on an author, newest first. */
 export type AuthorSignalList = GetAuthorSignalsResponse;
-export type { ProjectPlatformSettings };
 /** A page of options for a cursor list: `cursor` from the previous page and `pageSize` (1 to 100). */
 export type CursorListOptions = {
   cursor?: string;
   pageSize?: number;
 };
-export type UpdatePlatformSettingsOptions = ProjectPlatformSettingsUpdateBody;
-/**
- * `projects.createPickerToken` options: how long the token lasts (`expiresInSeconds`, up to an hour,
- * 10 minutes by default), and the folder (`folderId`) and file types (`accept`) it is limited to.
- */
-export type CreatePickerTokenOptions = PostPickerTokenBody;
-/** A picker token for the media picker on your page, and when it expires (milliseconds). */
-export type PickerToken = PickerTokenResponse;
 export type { CustomDomain, CustomDomainStatus };
 /** `domains.list` options: a page of the project's custom domains, newest first. */
 export type ListCustomDomainsOptions = CursorListOptions;
@@ -1026,33 +1054,7 @@ export interface DiscussionPostIdOptions {
 }
 export type UpdateDiscussionPostOptions = PatchDiscussionPostBody & DiscussionPostIdOptions;
 /** The signed-in reader as the comments widget sees them, and what its export gives them. */
-export type { WidgetAuthor, WidgetAuthorExport };
-/** Your server's signed-in user, as CalmLens Discussions / Comments shows them. */
-export interface AuthorTokenUser {
-  /** Your user's ID: the same ID signs in as the same author. */
-  id: string;
-  /** The name readers see. */
-  name: string;
-  /**
-   * The user's picture's URL. CalmLens imports it once per URL after sign-in, moderates it and
-   * serves it from its CDN; a picture the author uploaded themselves is kept instead.
-   */
-  avatarUrl?: string;
-  /** An email address for reply emails. */
-  email?: string;
-}
-export interface SignAuthorTokenOptions {
-  user: AuthorTokenUser;
-  /** How long the token can sign in, from 1 second to 1 hour. Defaults to 10 minutes. */
-  expiresInSeconds?: number;
-}
-export interface SignedAuthorToken {
-  /** Pass this to the comments widget on your page. */
-  token: string;
-  /** When the token stops signing in, in milliseconds since the Unix epoch. */
-  expiresAt: number;
-}
-export type { HashList, HashListEntry };
+export type { HashList, HashListEntry, WidgetAuthor, WidgetAuthorExport };
 /** `hashLists.list` options: a page of the project's hash lists, newest first unless `sort` says otherwise. */
 export type ListHashListsOptions = Partial<GetHashListsQuery>;
 export type HashListPage = GetHashListsResponse;
@@ -1117,15 +1119,18 @@ export interface EnsureUploadersOptions {
 export interface EnsureUploadersResponse {
   uploaders: Uploader[];
 }
+export type CreateUploaderOptions = CreateUploaderBody;
 export interface UploaderIdOptions {
   uploaderId: string;
 }
+export type UpdateUploaderOptions = UpdateUploaderBody & UploaderIdOptions;
+export type MetadataField = MetadataFieldsResource["fields"][number];
 export type { MetadataFieldsResource };
 /** A project's settings, with defaults filled in. */
 export type PublicProjectSettings = SharedPublicProjectSettings;
 export type { ProjectSettingsResource };
 /** Send the `revision` you read to refuse settings changed since. Settings left out return to their defaults. */
-export type UpdateProjectSettingsOptions = Omit<PutProjectSettingsBody, "settings"> & {
+export type ReplaceProjectSettingsOptions = Omit<PutProjectSettingsBody, "settings"> & {
   /** The complete settings. Settings left out return to their defaults. */
   settings: PutProjectSettingsBody["settings"];
 };
@@ -1133,7 +1138,7 @@ export type UpdateProjectSettingsOptions = Omit<PutProjectSettingsBody, "setting
  * Send the `revision` you read to refuse settings changed since. Settings left out keep their
  * values.
  */
-export type PatchProjectSettingsOptions = Omit<PatchProjectSettingsBody, "settings"> & {
+export type UpdateProjectSettingsOptions = Omit<PatchProjectSettingsBody, "settings"> & {
   /**
    * The changes, as a JSON Merge Patch: only the settings you send change, objects (such as
    * `humanReview`) merge member by member, arrays are replaced whole, and `null` returns a setting
@@ -1141,6 +1146,11 @@ export type PatchProjectSettingsOptions = Omit<PatchProjectSettingsBody, "settin
    */
   settings: MergePatch<PutProjectSettingsBody["settings"]>;
 };
+export interface MetadataFieldIdOptions {
+  fieldId: string;
+}
+export type CreateMetadataFieldOptions = CreateMetadataFieldBody;
+export type UpdateMetadataFieldOptions = UpdateMetadataFieldBody & MetadataFieldIdOptions;
 /** Fields to create or replace by ID; other fields are kept. */
 export type EnsureMetadataFieldsOptions = EnsureMetadataFieldsBody;
 export interface DeleteMetadataFieldOptions {
@@ -1227,9 +1237,11 @@ export interface SubmitAssetCommonOptions extends IdempotencyOptions {
   name: string;
   processingOptions?: SharedProcessingOptions;
   visibility?: "public" | "private";
-  metadata?: SharedAsset["metadata"];
+  metadata?: PatchAssetBody["metadata"];
   /** Tags for the asset, such as `["catalogue", "backpacks"]`. */
   tags?: SharedAsset["tags"];
+  /** Short description for accessibility. */
+  altText?: string | null;
   /**
    * Your identifier for who wrote the content. CalmLens only compares it with the author IDs in
    * `context`, to tell which posts share a speaker.

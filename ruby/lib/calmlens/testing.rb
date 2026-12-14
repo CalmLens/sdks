@@ -91,8 +91,7 @@ module CalmLens
                               wait_for_decision remove_content delete restore rollback batch],
                    folders: %i[list retrieve create update delete move],
                    authors: %i[list retrieve update delete list_signals export delete_avatar update_profile end_sessions],
-                   projects: %i[get_platform_settings update_platform_settings create_picker_token
-                                import_discussions],
+                   projects: %i[import_discussions],
                    domains: %i[list create retrieve update delete],
                    threads: %i[list retrieve update],
                    posts: %i[list retrieve update],
@@ -100,9 +99,9 @@ module CalmLens
                    policies: %i[list retrieve retrieve_assigned create update reset upgrade set_automatic_updates delete
                                 assign],
                    lenses: %i[list create retrieve update delete],
-                   uploaders: %i[list ensure delete],
-                   project_settings: %i[get update patch],
-                   metadata_fields: %i[list ensure delete],
+                   uploaders: %i[list retrieve create update ensure delete],
+                   project_settings: %i[retrieve replace update],
+                   metadata_fields: %i[list retrieve create update ensure delete],
                    text: %i[classify], events: %i[list retrieve_asset],
                    cdn: %i[serve get_asset_info] }.freeze
     private_constant :OPERATIONS
@@ -133,27 +132,15 @@ module CalmLens
       []
     end
 
-    # Signs an upload token like {UploadTokens#sign}, with the same checks, at a fixed time and with
+    # Signs a client token like {ClientTokens#sign}, with the same checks, at a fixed time and with
     # a fixed nonce, so tests can compare exact tokens.
     # @param api_key [String]
-    # @param options [Hash] the options of {UploadTokens#sign}
+    # @param options [Hash] the options of {ClientTokens#sign}, plus `project_id`
     # @param now [Integer] the signing time in milliseconds since the Unix epoch
     # @param nonce [String]
-    # @return [SignedUploadToken]
-    def self.sign_upload_token(api_key, options, now:, nonce:)
-      UploadTokens.sign_at(api_key, options, now: now, nonce: nonce)
-    rescue KeyError, TypeError, ArgumentError, JSON::GeneratorError, EncodingError => e
-      raise InvalidArgumentError.new(SdkErrorCodes::INVALID_ARGUMENT, e.message), cause: e
-    end
-
-    # Signs an author token like {AuthorTokens#sign}, with the same checks, at a fixed time, so
-    # tests can compare exact tokens.
-    # @param api_key [String]
-    # @param options [Hash] the options of {AuthorTokens#sign}
-    # @param now [Integer] the signing time in milliseconds since the Unix epoch
-    # @return [SignedAuthorToken]
-    def self.sign_author_token(api_key, options, now:)
-      AuthorTokens.sign_at(api_key, options, now: now)
+    # @return [SignedClientToken]
+    def self.sign_client_token(api_key, options, now:, nonce: SecureRandom.uuid)
+      ClientTokens.sign_at(api_key, options, now: now, nonce: nonce)
     rescue KeyError, TypeError, ArgumentError, JSON::GeneratorError, EncodingError => e
       raise InvalidArgumentError.new(SdkErrorCodes::INVALID_ARGUMENT, e.message), cause: e
     end
@@ -277,29 +264,29 @@ module CalmLens
 
     # Receives an upload through an uploader as if a browser sent it, for testing what your
     # server does with uploads it never makes itself (its `asset.*` events, webhooks or lookups).
-    # Like the API, an uploader with `access: 'token'` needs an `upload_token` from
-    # {UploadTokens#sign}, each token uploads one asset, and the asset takes the token's external
-    # ID. The uploader's project, folder, visibility, processing options, accepted types and size limit
-    # apply.
+    # Like the API, an uploader with `access: 'token'` needs a `client_token` from
+    # {ClientTokens#sign}, single-use tokens upload one asset, and the asset takes the token's
+    # external ID and author ID. The uploader's project, folder, visibility, processing options,
+    # accepted types and size limit apply.
     # It arrives as a file, as browsers send them: a UTF-8 String is a `text/plain` file unless
     # `content_type` says otherwise.
     # @param uploader_id [String]
     # @param content [String] the file's bytes
     # @param name [String] the file name
     # @param content_type [String, nil] `text/plain` for UTF-8 content, else `application/octet-stream`
-    # @param upload_token [String, nil]
+    # @param client_token [String, nil]
     # @param wait [Boolean] false queues it, as `?wait=false` does
     # @return [Asset]
-    # @raise [APIError] the API's errors, such as `uploader/token-required` or `upload-token/used`
+    # @raise [APIError] the API's errors, such as `client-token/required` or `client-token/used`
     # @raise [InvalidArgumentError] without a name or String content
-    def receive_uploader_upload(uploader_id, content, name:, content_type: nil, upload_token: nil, wait: true)
+    def receive_uploader_upload(uploader_id, content, name:, content_type: nil, client_token: nil, wait: true)
       raise Internal.invalid('name is required') unless name.is_a?(String) && !name.empty?
       raise Internal.invalid('content must be a String') unless content.is_a?(String)
 
       binary = content.encoding == Encoding::BINARY
       type = content_type || (binary ? 'application/octet-stream' : 'text/plain')
       data = binary ? content.dup : content.encode(Encoding::UTF_8).b
-      Asset.new(@mock_lock.synchronize { @fake.receive_uploader_upload(uploader_id, data, name, type, upload_token, !wait) })
+      Asset.new(@mock_lock.synchronize { @fake.receive_uploader_upload(uploader_id, data, name, type, client_token, !wait) })
     rescue Testing::Failure => e
       status = e.status || ErrorCodes::STATUSES.fetch(e.code, 400)
       raise APIError.class_for(status).new(e.code, e.message, details: e.details, status: status)

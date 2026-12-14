@@ -11,10 +11,11 @@ use calmlens::models::Content;
 use calmlens::models::{
     Asset, AssetId, AssetModerationDecision, AssetPage, AssetSearchResponse, CdnResource,
     CreateFolder, DeleteAsset, Folder, FolderId, ImageTransformOptions, LensDefinition, ListAssets,
-    ListFolders, MetadataItem, MoveAsset, MoveFolder, Patch, ProcessingOptions, SearchAssets,
+    ListFolders, MoveAsset, MoveFolder, Patch, ProcessingOptions, SearchAssets,
     SignAssetUrlOptions, SubmitAsset, UpdateAsset, UpdateFolder, Visibility,
 };
 use calmlens::{Bytes, ServerClient};
+use serde_json::{Map, Value};
 use std::sync::{Arc, Mutex};
 
 /// The project ID the demo store uses for its folders and assets.
@@ -34,7 +35,7 @@ pub struct NewUpload {
     pub folder: Option<String>,
     /// The catalogue ID with the app's prefix; see [`crate::app::catalogue_id`].
     pub external_id: String,
-    pub metadata: Vec<MetadataItem>,
+    pub metadata: Map<String, Value>,
     /// Demo mode only: the outcome the user selected. Ignored in live mode.
     pub demo_outcome: Decision,
 }
@@ -269,7 +270,7 @@ impl Library {
         &self,
         id: &str,
         tags: Vec<String>,
-        metadata: Vec<MetadataItem>,
+        metadata: Map<String, Value>,
     ) -> Result<Asset, Failure> {
         match self {
             Library::Live(client) => Ok(client

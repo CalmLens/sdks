@@ -17,6 +17,7 @@ const TURNSTILE_ACTIONS = {
 	commentsDemo: "comments-demo"
 };
 TURNSTILE_ACTIONS.discussionSignIn, TURNSTILE_ACTIONS.discussionPost, TURNSTILE_ACTIONS.upload;
+TURNSTILE_ACTIONS.upload, TURNSTILE_ACTIONS.discussionPost;
 const humanCheckAppearance = (mode) => mode === "always" ? "always" : "interaction-only";
 /** The header a request carries its human pass in. */
 const HUMAN_PASS_HEADER = "x-calmlens-human-pass";

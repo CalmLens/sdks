@@ -25,7 +25,7 @@ final class ObjectsTest extends TestCase
         'classification' => ['status' => 'completed', 'moderation' => ['decision' => 'allowed',
             'raw' => ['categories' => ['self-harm' => ['status' => 'not-evaluated', 'reason' => 'unavailable']], 'hashMatches' => []],
             'automated' => ['decision' => 'allowed', 'categories' => []]]],
-        'metadata' => [['id' => 'campaign.id', 'value' => ['nested' => 'json']]],
+        'metadata' => ['campaign.id' => ['nested' => 'json']],
     ];
 
     public function testFieldsReadAsPropertiesAndKeysWithNestedModels(): void
@@ -42,7 +42,7 @@ final class ObjectsTest extends TestCase
         self::assertInstanceOf(AutomatedModeration::class, $asset->classification->moderation->automated);
         self::assertSame(AutomatedModeration::DECISION_ALLOWED, $asset->classification->moderation->automated->decision);
         // Open JSON values stay as they were decoded.
-        self::assertSame(['nested' => 'json'], $asset->metadata[0]->value);
+        self::assertSame(['nested' => 'json'], $asset->metadata['campaign.id']);
         self::assertNull($asset->name);
         self::assertFalse(isset($asset->name));
         self::assertTrue(isset($asset['futureField']));
@@ -60,8 +60,8 @@ final class ObjectsTest extends TestCase
 
     public function testJsonKeepsEmptyObjectsAndRecordsAsObjects(): void
     {
-        $asset = Asset::constructFrom(['id' => 'a', 'upload' => [], 'classification' => ['moderation' => ['automated' => ['categories' => []]]]]);
-        self::assertSame('{"id":"a","upload":{},"classification":{"moderation":{"automated":{"categories":{}}}}}', json_encode($asset));
+        $asset = Asset::constructFrom(['id' => 'a', 'metadata' => [], 'upload' => [], 'classification' => ['moderation' => ['automated' => ['categories' => []]]]]);
+        self::assertSame('{"id":"a","metadata":{},"upload":{},"classification":{"moderation":{"automated":{"categories":{}}}}}', json_encode($asset));
     }
 
     public function testObjectsAreReadOnly(): void

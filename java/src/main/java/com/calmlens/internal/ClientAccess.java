@@ -2,8 +2,8 @@ package com.calmlens.internal;
 
 import com.calmlens.CalmLensServerClient;
 import com.calmlens.Transport;
-import com.calmlens.models.SignedUploadToken;
-import com.calmlens.params.UploadTokenSignParams;
+import com.calmlens.models.SignedClientToken;
+import com.calmlens.params.ClientTokenSignParams;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.List;
@@ -40,26 +40,16 @@ public interface ClientAccess {
   com.calmlens.CdnResponse cdnResponse(Transport.Response response, java.io.InputStream body);
 
   /**
-   * Signs an upload token as {@code uploadTokens().sign} does, at {@code now} with {@code nonce}.
-   *
-   * @param apiKey the API key
-   * @param params the token's params
-   * @param now epoch milliseconds
-   * @param nonce the token's nonce
-   * @return the token
-   */
-  SignedUploadToken signUploadToken(String apiKey, UploadTokenSignParams params, long now, String nonce);
-
-  /**
-   * Signs an author token as {@code authorTokens().sign} does, at {@code now}.
+   * Signs a client token as {@code clientTokens().sign} does, at {@code now} with {@code nonce}.
    *
    * @param apiKey the API key
    * @param projectId the project ID
    * @param params the token's params
    * @param now epoch milliseconds
+   * @param nonce the upload grant's nonce
    * @return the token
    */
-  com.calmlens.models.SignedAuthorToken signAuthorToken(String apiKey, String projectId, com.calmlens.params.AuthorTokenSignParams params, long now);
+  SignedClientToken signClientToken(String apiKey, String projectId, ClientTokenSignParams params, long now, String nonce);
 
   /**
    * @param client a client

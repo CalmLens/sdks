@@ -21,7 +21,7 @@ import com.calmlens.app.AssetView
  *
  * ```kotlin
  * CompositionLocalProvider(LocalCalmLensStyle provides CalmLensStyle(accent = Color(0xFF635BFF))) {
- *   CalmLensComments(projectId = "proj_…", thread = "article-1", authorToken = token)
+ *   CalmLensComments(projectId = "proj_…", thread = "article-1", token = token)
  * }
  * ```
  *

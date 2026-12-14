@@ -5,8 +5,7 @@ import { join } from "node:path";
 import { version } from "../../package.json";
 import { CLI_COMMANDS } from "../../src/cli/help";
 import { EXAMPLE_IDS } from "../../src/contract/Ids.js";
-import { detectTestTrigger } from "../../src/test-inputs";
-import { createMockApiKey, MockCalmLensServerClient } from "../../src/testing";
+import { createMockApiKey, detectTestTrigger, MockCalmLensServerClient } from "../../src/testing";
 import { buildCli } from "./build";
 
 // Both builds: the npm entry under Node.js, and the standalone executable.

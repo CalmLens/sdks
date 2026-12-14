@@ -1121,7 +1121,7 @@ async fn updating_settings_replaces_them_and_only_a_real_change_moves_the_revisi
     let mock = MockServerClient::in_memory(options()).unwrap();
     let settings = mock.project_settings();
     let changed = settings
-        .update(UpdateProjectSettings::new(
+        .replace(ReplaceProjectSettings::new(
             ProjectSettingsDefinition::new()
                 .store_sensitive_metadata(true)
                 .remote_url_rule(RemoteUrlRule::new(
@@ -1134,11 +1134,11 @@ async fn updating_settings_replaces_them_and_only_a_real_change_moves_the_revisi
         .unwrap();
     assert_eq!(changed.revision, 2);
 
-    let read = settings.get().await.unwrap();
+    let read = settings.retrieve().await.unwrap();
     let mut definition = ProjectSettingsDefinition::from(read.settings.clone());
     definition.streaming_enabled = Some(true);
     let kept = settings
-        .update(UpdateProjectSettings::new(definition.clone()).revision(read.revision))
+        .replace(ReplaceProjectSettings::new(definition.clone()).revision(read.revision))
         .await
         .unwrap();
     assert_eq!(kept.revision, 3);
@@ -1148,13 +1148,13 @@ async fn updating_settings_replaces_them_and_only_a_real_change_moves_the_revisi
     assert_eq!(kept.settings.human_review.allowed_sample_percent, 2.5);
 
     let unchanged = settings
-        .update(UpdateProjectSettings::new(definition))
+        .replace(ReplaceProjectSettings::new(definition))
         .await
         .unwrap();
     assert_eq!(unchanged.revision, 3);
 
     let reset = settings
-        .update(UpdateProjectSettings::new(
+        .replace(ReplaceProjectSettings::new(
             ProjectSettingsDefinition::default(),
         ))
         .await
@@ -1170,15 +1170,11 @@ async fn updating_settings_replaces_them_and_only_a_real_change_moves_the_revisi
 async fn ensuring_metadata_fields_replaces_by_id_and_keeps_the_others_in_order() {
     let mock = MockServerClient::in_memory(options()).unwrap();
     let field = |id: &str, title: &str| {
-        MetadataField::new(
-            id,
-            title,
-            MetadataFieldType::String,
-            MetadataFieldIcon::Tag,
-            "#2563eb",
-        )
+        MetadataFieldDefinition::new(id, title, MetadataFieldType::String)
+            .icon(MetadataFieldIcon::Tag)
+            .color("#2563eb")
     };
-    let ensure = |fields: Vec<MetadataField>| EnsureMetadataFields::new(fields);
+    let ensure = |fields: Vec<MetadataFieldDefinition>| EnsureMetadataFields::new(fields);
     let fields = mock.metadata_fields();
     fields
         .ensure(ensure(vec![
@@ -1980,12 +1976,12 @@ async fn project_settings_patch_keeps_what_it_leaves_out() {
         .retain_content(true)
         .block_unmoderated_assets(true);
     mock.project_settings()
-        .update(UpdateProjectSettings::new(full))
+        .replace(ReplaceProjectSettings::new(full))
         .await
         .unwrap();
     let patched = mock
         .project_settings()
-        .patch(PatchProjectSettings::new(
+        .update(UpdateProjectSettings::new(
             ProjectSettingsPatch::new().block_unmoderated_assets(false),
         ))
         .await
@@ -2008,7 +2004,7 @@ async fn project_settings_patch_keeps_what_it_leaves_out() {
 #[tokio::test]
 async fn project_settings_author_signals_merge_with_their_defaults() {
     let mock = MockServerClient::in_memory(options()).unwrap();
-    let initial = mock.project_settings().get().await.unwrap().settings;
+    let initial = mock.project_settings().retrieve().await.unwrap().settings;
     assert_eq!(
         (
             initial.author_rules.enabled,
@@ -2020,7 +2016,7 @@ async fn project_settings_author_signals_merge_with_their_defaults() {
     );
     let patched = mock
         .project_settings()
-        .patch(PatchProjectSettings::new(
+        .update(UpdateProjectSettings::new(
             ProjectSettingsPatch::new()
                 .author_rules(AuthorRulesPatch::new().enabled(true).strikes(2))
                 .author_signals(
@@ -2047,7 +2043,7 @@ async fn project_settings_author_signals_merge_with_their_defaults() {
     // `null` returns them to their defaults.
     let cleared = mock
         .project_settings()
-        .patch(PatchProjectSettings::new(
+        .update(UpdateProjectSettings::new(
             ProjectSettingsPatch::new()
                 .clear_author_rules()
                 .clear_author_signals(),
@@ -2310,16 +2306,16 @@ async fn receives_browser_uploads_through_an_uploader() {
     let avatar = uploaders.uploaders[0].id.clone();
     let png = MockUploaderUpload::new(&avatar, "me.png", "image/png", b"png".to_vec());
     let error = mock.receive_uploader_upload(png.clone()).await.unwrap_err();
-    assert_eq!(error.code(), &ErrorCode::UploadTokenInvalid);
+    assert_eq!(error.code(), &ErrorCode::ClientTokenRequired);
     let token = mock
-        .upload_tokens()
+        .client_tokens()
         .sign(
-            SignUploadToken::new(&avatar)
-                .external_id("user-42")
-                .author_id("author-42"),
+            SignClientToken::new()
+                .upload(ClientTokenUpload::new(&avatar).external_id("user-42"))
+                .author(ClientTokenAuthor::new("author-42")),
         )
         .unwrap();
-    let with_token = png.upload_token(token.token);
+    let with_token = png.clone().upload_token(token.token);
     let asset = mock
         .receive_uploader_upload(with_token.clone())
         .await
@@ -2339,7 +2335,26 @@ async fn receives_browser_uploads_through_an_uploader() {
         )
     );
     let error = mock.receive_uploader_upload(with_token).await.unwrap_err();
-    assert_eq!(error.code(), &ErrorCode::UploadTokenUsed);
+    assert_eq!(error.code(), &ErrorCode::ClientTokenUsed);
+    let reusable = mock
+        .client_tokens()
+        .sign(SignClientToken::new().upload(ClientTokenUpload::new(&avatar).single_use(false)))
+        .unwrap();
+    mock.receive_uploader_upload(png.clone().upload_token(reusable.token.clone()))
+        .await
+        .unwrap();
+    mock.receive_uploader_upload(png.upload_token(reusable.token))
+        .await
+        .unwrap();
+    let overlong = mock
+        .client_tokens()
+        .sign(
+            SignClientToken::new()
+                .upload(ClientTokenUpload::new(&avatar))
+                .expires_in(3601),
+        )
+        .unwrap_err();
+    assert_eq!(overlong.code(), &ErrorCode::InvalidArgument);
 }
 
 /// A browser upload whose token names a bundle joins it as a sub-asset, taking the bundle's
@@ -2364,8 +2379,8 @@ async fn browser_uploads_join_the_bundle_their_token_names() {
         .unwrap();
     let png = MockUploaderUpload::new(&photos, "me.png", "image/png", b"png".to_vec());
     let token = mock
-        .upload_tokens()
-        .sign(SignUploadToken::new(&photos))
+        .client_tokens()
+        .sign(SignClientToken::new().upload(ClientTokenUpload::new(&photos)))
         .unwrap();
     let error = mock
         .receive_uploader_upload(png.clone().upload_token(token.token).parent_id(&bundle.id))
@@ -2379,8 +2394,8 @@ async fn browser_uploads_join_the_bundle_their_token_names() {
         )
     );
     let token = mock
-        .upload_tokens()
-        .sign(SignUploadToken::new(&photos).parent_id(&bundle.id))
+        .client_tokens()
+        .sign(SignClientToken::new().upload(ClientTokenUpload::new(&photos).parent_id(&bundle.id)))
         .unwrap();
     let sub_asset = mock
         .receive_uploader_upload(png.upload_token(token.token))
@@ -2414,8 +2429,8 @@ async fn uploader_uploads_enforce_project_origins_and_native_apps() {
 
     // A project with no origins accepts uploads from any origin or none.
     let open_token = mock
-        .upload_tokens()
-        .sign(SignUploadToken::new(&avatar))
+        .client_tokens()
+        .sign(SignClientToken::new().upload(ClientTokenUpload::new(&avatar)))
         .unwrap();
     let first = mock
         .receive_uploader_upload(
@@ -2427,19 +2442,19 @@ async fn uploader_uploads_enforce_project_origins_and_native_apps() {
         .unwrap();
     assert_eq!(first.uploader_id.as_deref(), Some(avatar.as_str()));
 
-    mock.projects()
-        .update_platform_settings(
-            UpdatePlatformSettings::new()
+    mock.project_settings()
+        .update(UpdateProjectSettings::new(
+            ProjectSettingsPatch::new()
                 .origins(["https://app.example.com", "http://localhost:*"])
                 .native_apps(false),
-        )
+        ))
         .await
         .unwrap();
 
     // Disallowed origin fails with 403 uploader/origin-not-allowed and leaves the token unused.
     let reusable_token = mock
-        .upload_tokens()
-        .sign(SignUploadToken::new(&avatar))
+        .client_tokens()
+        .sign(SignClientToken::new().upload(ClientTokenUpload::new(&avatar)))
         .unwrap();
     let refused = mock
         .receive_uploader_upload(
@@ -2478,8 +2493,8 @@ async fn uploader_uploads_enforce_project_origins_and_native_apps() {
     // Loopback :* matches any port and no port.
     for local_origin in ["http://localhost:5173", "http://localhost"] {
         let token = mock
-            .upload_tokens()
-            .sign(SignUploadToken::new(&avatar))
+            .client_tokens()
+            .sign(SignClientToken::new().upload(ClientTokenUpload::new(&avatar)))
             .unwrap();
         let asset = mock
             .receive_uploader_upload(png.clone().upload_token(token.token).origin(local_origin))
@@ -2489,13 +2504,15 @@ async fn uploader_uploads_enforce_project_origins_and_native_apps() {
     }
 
     // Enabling native_apps allows omitted origin while still refusing disallowed browser origins.
-    mock.projects()
-        .update_platform_settings(UpdatePlatformSettings::new().native_apps(true))
+    mock.project_settings()
+        .update(UpdateProjectSettings::new(
+            ProjectSettingsPatch::new().native_apps(true),
+        ))
         .await
         .unwrap();
     let app_token = mock
-        .upload_tokens()
-        .sign(SignUploadToken::new(&avatar))
+        .client_tokens()
+        .sign(SignClientToken::new().upload(ClientTokenUpload::new(&avatar)))
         .unwrap();
     let still_refused = mock
         .receive_uploader_upload(
@@ -2573,25 +2590,24 @@ async fn imports_a_guest_by_email_and_refuses_an_author_with_neither() {
     );
 }
 
-/// Discussion attachments default off on a project, toggle through `DiscussionSettingsUpdate`,
+/// Discussion attachments default off on a project, toggle through `DiscussionSettingsPatch`,
 /// and validate up to 4 http(s) URLs on discussion imports while returning empty `attachments`
 /// lists.
 #[tokio::test]
 async fn discussion_attachments_setting_and_import_validation() {
     let mock = MockServerClient::in_memory(MockOptions::new()).unwrap();
-    let site = mock.projects().get_platform_settings().await.unwrap();
-    assert!(!site.discussions.attachments);
+    let site = mock.project_settings().retrieve().await.unwrap();
+    assert!(!site.settings.discussions.attachments);
     assert_eq!(site.attachment_uploader_id, None);
 
     let updated = mock
-        .projects()
-        .update_platform_settings(
-            UpdatePlatformSettings::new()
-                .discussions(DiscussionSettingsUpdate::new().attachments(true)),
-        )
+        .project_settings()
+        .update(UpdateProjectSettings::new(
+            ProjectSettingsPatch::new().discussions(DiscussionSettingsPatch::new().attachments(true)),
+        ))
         .await
         .unwrap();
-    assert!(updated.discussions.attachments);
+    assert!(updated.settings.discussions.attachments);
     assert_eq!(updated.attachment_uploader_id, None);
 
     let four = vec![
@@ -2716,4 +2732,220 @@ async fn discussion_attachments_setting_and_import_validation() {
         "posts.0.attachments.0.url",
         ErrorCode::ValidationInvalidType,
     );
+}
+
+#[tokio::test]
+async fn uploader_and_metadata_field_crud_and_field_type_enforcement() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let created = mock
+        .uploaders()
+        .create(
+            CreateUploader::new("avatars", "Avatars")
+                .visibility(Visibility::Public)
+                .allow_overwrite(true),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        created.last_response().unwrap().status,
+        http::StatusCode::CREATED
+    );
+    assert_eq!(created.revision, 1);
+
+    let retrieved = mock
+        .uploaders()
+        .retrieve(UploaderId::new(&created.id))
+        .await
+        .unwrap();
+    assert_eq!(retrieved.id, created.id);
+
+    let updated = mock
+        .uploaders()
+        .update(
+            UpdateUploader::new(&created.id)
+                .revision(1)
+                .name("User Avatars")
+                .enabled(false),
+        )
+        .await
+        .unwrap();
+    assert_eq!(updated.name, "User Avatars");
+    assert!(!updated.enabled);
+    assert_eq!(updated.revision, 2);
+
+    let field = mock
+        .metadata_fields()
+        .create(CreateMetadataField::new(
+            "publishedDate",
+            "Published",
+            MetadataFieldType::Date,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(
+        field.last_response().unwrap().status,
+        http::StatusCode::CREATED
+    );
+    assert_eq!(field.icon, MetadataFieldIcon::Tag);
+    assert_eq!(field.color, "#64748b");
+
+    let fetched = mock
+        .metadata_fields()
+        .retrieve(MetadataFieldId::new("publishedDate"))
+        .await
+        .unwrap();
+    assert_eq!(fetched.id, "publishedDate");
+
+    let patched_field = mock
+        .metadata_fields()
+        .update(
+            UpdateMetadataField::new("publishedDate")
+                .title("Release Date")
+                .icon(MetadataFieldIcon::Link)
+                .color("#0ea5e9"),
+        )
+        .await
+        .unwrap();
+    assert_eq!(patched_field.title, "Release Date");
+    assert_eq!(patched_field.icon, MetadataFieldIcon::Link);
+    assert_eq!(patched_field.color, "#0ea5e9");
+
+    // Declared metadata field types are enforced across create, update and batch update-metadata.
+    let mut bad_meta = serde_json::Map::new();
+    bad_meta.insert("publishedDate".into(), json!("not-a-date"));
+    let err = mock
+        .assets()
+        .classify(
+            SubmitAsset::new("post", Content::text("hi"))
+                .alt_text("  A helpful caption  ")
+                .metadata(bad_meta),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), &ErrorCode::ValidationInvalidRequest);
+
+    let mut good_meta = serde_json::Map::new();
+    good_meta.insert("publishedDate".into(), json!("2026-04-01"));
+    let asset = mock
+        .assets()
+        .classify(
+            SubmitAsset::new("post", Content::text("hi"))
+                .alt_text("  A helpful caption  ")
+                .metadata(good_meta),
+        )
+        .await
+        .unwrap();
+    assert_eq!(asset.alt_text.as_deref(), Some("A helpful caption"));
+    assert_eq!(asset.metadata.get("publishedDate"), Some(&json!("2026-04-01")));
+
+    // Batch set-visibility and update-metadata.
+    let mut batch_meta = serde_json::Map::new();
+    batch_meta.insert("publishedDate".into(), json!("not-a-date"));
+    let bad_batch = mock
+        .assets()
+        .batch(
+            BatchAssets::new(
+                vec![asset.id.clone()],
+                AssetBatchOperation::UpdateMetadata,
+            )
+            .metadata(batch_meta),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(bad_batch.code(), &ErrorCode::ValidationInvalidRequest);
+
+    mock.assets()
+        .batch(
+            BatchAssets::new(vec![asset.id.clone()], AssetBatchOperation::SetVisibility)
+                .visibility(Visibility::Public),
+        )
+        .await
+        .unwrap();
+    let after = mock
+        .assets()
+        .retrieve(RetrieveAsset::new(&asset.id))
+        .await
+        .unwrap();
+    assert_eq!(after.visibility, Visibility::Public);
+}
+
+#[tokio::test]
+async fn timeline_route_events_since_zero_search_cursor_signals_and_webhooks() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let folder = mock
+        .folders()
+        .create(CreateFolder::new("Searchable"))
+        .await
+        .unwrap();
+
+    for i in 1..=3 {
+        mock.assets()
+            .create(
+                SubmitAsset::new(format!("alpha-{i}"), Content::text(format!("alpha body {i}")))
+                    .folder_id(&folder.id)
+                    .author_id("author-1"),
+            )
+            .await
+            .unwrap();
+    }
+
+    // Events list defaults to since=0 when cursor & since are omitted.
+    let events = mock.events().list(ListEvents::default()).await.unwrap();
+    assert_eq!(events.items.len(), 3);
+
+    // Search pagination with folder_id, accept, page_size, cursor, next_cursor, has_more.
+    let page1 = mock
+        .assets()
+        .search(
+            SearchAssets::new("alpha")
+                .folder_id(&folder.id)
+                .accept("text/*")
+                .page_size(2),
+        )
+        .await
+        .unwrap();
+    assert_eq!(page1.items.len(), 2);
+    assert!(page1.has_more);
+    let cursor = page1.next_cursor.clone().unwrap();
+
+    let page2 = mock
+        .assets()
+        .search(
+            SearchAssets::new("alpha")
+                .folder_id(&folder.id)
+                .accept("text/*")
+                .page_size(2)
+                .cursor(cursor),
+        )
+        .await
+        .unwrap();
+    assert_eq!(page2.items.len(), 1);
+    assert!(!page2.has_more);
+    assert_eq!(page2.next_cursor, None);
+
+    // Authors signals take ListAuthorSignals and send limit.
+    let signals = mock
+        .authors()
+        .list_signals(ListAuthorSignals::new("author-1").limit(10))
+        .await
+        .unwrap();
+    assert!(signals.items.is_empty());
+
+    // Timeline uses /assets/:id/timeline (not project-scoped).
+    let timeline = mock
+        .assets()
+        .list_timeline(ListTimeline::new(&page1.items[0].asset.id))
+        .await
+        .unwrap();
+    assert!(timeline.items.is_empty());
+    assert_eq!(
+        mock.requests().last().unwrap().path,
+        format!("/assets/{}/timeline", page1.items[0].asset.id)
+    );
+
+    // Webhook header helper signs raw payload.
+    let headers =
+        calmlens::create_webhook_headers(br#"{"ok":true}"#, "dlv_1", 1_700_000_000, "whsec_test")
+            .unwrap();
+    assert!(headers.contains_key(calmlens::WEBHOOK_SIGNATURE_HEADER));
 }

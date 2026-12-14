@@ -93,9 +93,9 @@ final class Authors extends Resource
     /**
      * Lists the bot and spam signals CalmLens recorded on the author, newest first: posting faster
      * than a person could, or the same content again and again, with what each did. Signals never
-     * change an upload's decision.
+     * change an upload's decision. Pass `limit` (1 to 100, 50 by default) to bound the result count.
      *
-     * @param array{authorId: string} $params
+     * @param array{authorId: string, limit?: int} $params
      * @param RequestOptions $requestOptions
      * @return AuthorSignalList
      */
@@ -103,7 +103,7 @@ final class Authors extends Resource
     {
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
         $path = $this->authorPath($api) . '/signals';
-        return $this->model(AuthorSignalList::class, $this->session->request('GET', $path, options: $request));
+        return $this->model(AuthorSignalList::class, $this->session->request('GET', $path, query: $api, options: $request));
     }
 
     /**

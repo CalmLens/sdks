@@ -68,8 +68,10 @@ export function CalmLensProvider<F extends UploadFile = File>({
 }: CalmLensProviderProps<F>) {
   const outer = useContext(CalmLensContext);
   const {
+    project,
     uploaderId,
     token,
+    getToken,
     tokenUrl,
     baseUrl,
     cdnBaseUrl,
@@ -85,8 +87,10 @@ export function CalmLensProvider<F extends UploadFile = File>({
   const value = useMemo(
     () =>
       withProvidedOptions(outer, {
+        project,
         uploaderId,
         token,
+        getToken,
         tokenUrl,
         baseUrl,
         cdnBaseUrl,
@@ -104,8 +108,10 @@ export function CalmLensProvider<F extends UploadFile = File>({
       }) as CalmLensContextValue<F>,
     [
       outer,
+      project,
       uploaderId,
       token,
+      getToken,
       tokenUrl,
       baseUrl,
       cdnBaseUrl,
@@ -162,8 +168,10 @@ const pickUploadProvided = <F extends UploadFile>(
 ): CalmLensProvidedOptions<F> & { messages?: Partial<CalmLensMessages> } =>
   ctx
     ? {
+        project: ctx.project,
         uploaderId: ctx.uploaderId,
         token: ctx.token,
+        getToken: ctx.getToken,
         tokenUrl: ctx.tokenUrl,
         baseUrl: ctx.baseUrl,
         cdnBaseUrl: ctx.cdnBaseUrl,

@@ -1,5 +1,5 @@
-import { a as EventResourceKind, i as EventFacts } from "./EventCatalog-DsbMEAnJ.js";
-import { r as TypedEvent, t as Event } from "./Event-BL77rt2M.js";
+import { a as EventResourceKind, i as EventFacts } from "./EventCatalog-DHbiz4eo.js";
+import { r as TypedEvent, t as Event } from "./Event-BCSKXJ2F.js";
 import * as zod from "zod";
 declare const ACTOR_SCHEMA: zod.ZodObject<{
   type: zod.ZodEnum<{
@@ -86,10 +86,10 @@ export declare const WEBHOOK_EVENT_PAYLOAD_SCHEMA: zod.ZodDiscriminatedUnion<[zo
 type WebhookEventPayload = TypedEvent;
 /** The body CalmLens sends for an event (its public fields; see `toPublicEvent`). */
 export declare const toWebhookEventPayload: (event: Event) => WebhookEventPayload;
-/** Headers for one signed delivery of `body`. */
+/** Headers for one signed delivery of `payload`. */
 export declare const createWebhookHeaders: (options: {
   secret: string;
-  body: string;
+  payload: string;
   deliveryId: string;
   timestampSeconds?: number;
 }) => Promise<Record<string, string>>;

@@ -264,16 +264,28 @@ func dispatch(_ client: CalmLensServerClient, _ operation: String, _ args: JSONV
   case "events.retrieveAsset":
     let event = try JSONCoding.decode(Event.self, from: args["event"] ?? .null)
     return try await client.events.retrieveAsset(event).map { returned($0) } ?? .value(.null)
-  case "uploadTokens.sign":
-    let signed = try client.uploadTokens.sign(
-      uploaderId: args["uploaderId"]?.string ?? "", expiresIn: args["expiresIn"]?.int ?? CalmLensServerClient.UploadTokens.defaultTtlSeconds,
-      externalId: args["externalId"]?.string, authorId: args["authorId"]?.string, parentId: args["parentId"]?.string)
-    return .value(["token": .string(signed.token), "expiresAt": .number(Double(signed.expiresAt))])
-  case "authorTokens.sign":
-    let user = args["user"] ?? [:]
-    let signed = try client.authorTokens.sign(
-      user: AuthorTokenUser(id: user["id"]?.string ?? "", name: user["name"]?.string ?? "", avatarUrl: user["avatarUrl"]?.string, email: user["email"]?.string),
-      expiresInSeconds: args["expiresInSeconds"]?.int ?? CalmLensServerClient.AuthorTokens.defaultTtlSeconds)
+  case "clientTokens.sign":
+    var read: ClientTokenReadOptions?
+    if let r = args["read"] {
+      if let b = r.bool {
+        read = ClientTokenReadOptions(booleanLiteral: b)
+      } else if let obj = r.object {
+        read = ClientTokenReadOptions(folderId: obj["folderId"]?.string, accept: obj["accept"]?.string)
+      }
+    }
+    let upload = args["upload"]?.object.map {
+      ClientTokenUploadOptions(
+        uploaderId: $0["uploaderId"]?.string ?? "", singleUse: $0["singleUse"]?.bool,
+        externalId: $0["externalId"]?.string, parentId: $0["parentId"]?.string)
+    }
+    let author = args["author"]?.object.map {
+      ClientTokenAuthorOptions(
+        id: $0["id"]?.string ?? "", name: $0["name"]?.string,
+        avatarUrl: $0["avatarUrl"]?.string, email: $0["email"]?.string)
+    }
+    let signed = try client.clientTokens.sign(
+      read: read, upload: upload, author: author,
+      expiresIn: args["expiresIn"]?.int ?? CalmLensServerClient.ClientTokens.defaultTtlSeconds)
     return .value(["token": .string(signed.token), "expiresAt": .number(Double(signed.expiresAt))])
   case "cdn.serve":
     let initial = args["init"]?.object ?? [:]

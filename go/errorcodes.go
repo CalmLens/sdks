@@ -199,14 +199,16 @@ const (
 	CodeCustomDomainUnavailable ErrorCode = "custom-domain/unavailable"
 	// CodeProjectOriginNotAllowed is returned with HTTP 403.
 	CodeProjectOriginNotAllowed ErrorCode = "project/origin-not-allowed"
-	// CodePickerTokenRequired is returned with HTTP 401.
-	CodePickerTokenRequired ErrorCode = "picker/token-required"
-	// CodePickerTokenInvalid is returned with HTTP 401.
-	CodePickerTokenInvalid ErrorCode = "picker/token-invalid"
-	// CodePickerTokenExpired is returned with HTTP 401.
-	CodePickerTokenExpired ErrorCode = "picker/token-expired"
-	// CodePickerRateLimited is returned with HTTP 429.
-	CodePickerRateLimited ErrorCode = "picker/rate-limited"
+	// CodeClientTokenRequired is returned with HTTP 401.
+	CodeClientTokenRequired ErrorCode = "client-token/required"
+	// CodeClientTokenInvalid is returned with HTTP 401.
+	CodeClientTokenInvalid ErrorCode = "client-token/invalid"
+	// CodeClientTokenExpired is returned with HTTP 401.
+	CodeClientTokenExpired ErrorCode = "client-token/expired"
+	// CodeClientTokenUsed is returned with HTTP 409.
+	CodeClientTokenUsed ErrorCode = "client-token/used"
+	// CodeClientTokenRateLimited is returned with HTTP 429.
+	CodeClientTokenRateLimited ErrorCode = "client-token/rate-limited"
 	// CodeDiscussionsDisabled is returned with HTTP 403.
 	CodeDiscussionsDisabled ErrorCode = "discussions/disabled"
 	// CodeThreadNotFound is returned with HTTP 404.
@@ -223,16 +225,14 @@ const (
 	CodePostEditRefused ErrorCode = "post/edit-refused"
 	// CodePostRemovedByModeration is returned with HTTP 409.
 	CodePostRemovedByModeration ErrorCode = "post/removed-by-moderation"
+	// CodePostNotVisible is returned with HTTP 409.
+	CodePostNotVisible ErrorCode = "post/not-visible"
 	// CodePostRateLimited is returned with HTTP 429.
 	CodePostRateLimited ErrorCode = "post/rate-limited"
 	// CodeAuthorSessionRequired is returned with HTTP 401.
 	CodeAuthorSessionRequired ErrorCode = "author/session-required"
 	// CodeAuthorSessionInvalid is returned with HTTP 401.
 	CodeAuthorSessionInvalid ErrorCode = "author/session-invalid"
-	// CodeAuthorTokenInvalid is returned with HTTP 401.
-	CodeAuthorTokenInvalid ErrorCode = "author/token-invalid"
-	// CodeAuthorTokenExpired is returned with HTTP 401.
-	CodeAuthorTokenExpired ErrorCode = "author/token-expired"
 	// CodeAuthorErased is returned with HTTP 409.
 	CodeAuthorErased ErrorCode = "author/erased"
 	// CodeAuthorSignInDisabled is returned with HTTP 403.
@@ -285,8 +285,6 @@ const (
 	CodeUploaderNotFound ErrorCode = "uploader/not-found"
 	// CodeUploaderDisabled is returned with HTTP 403.
 	CodeUploaderDisabled ErrorCode = "uploader/disabled"
-	// CodeUploaderTokenRequired is returned with HTTP 401.
-	CodeUploaderTokenRequired ErrorCode = "uploader/token-required"
 	// CodeRemoteURLNotAllowed is returned with HTTP 403.
 	CodeRemoteURLNotAllowed ErrorCode = "remote-url/not-allowed"
 	// CodeUploadRateLimitReached is returned with HTTP 429.
@@ -313,12 +311,8 @@ const (
 	CodeSearchEstimateChanged ErrorCode = "search/estimate-changed"
 	// CodeMetadataFieldNotFound is returned with HTTP 404.
 	CodeMetadataFieldNotFound ErrorCode = "metadata-field/not-found"
-	// CodeUploadTokenInvalid is returned with HTTP 401.
-	CodeUploadTokenInvalid ErrorCode = "upload-token/invalid"
-	// CodeUploadTokenExpired is returned with HTTP 401.
-	CodeUploadTokenExpired ErrorCode = "upload-token/expired"
-	// CodeUploadTokenUsed is returned with HTTP 409.
-	CodeUploadTokenUsed ErrorCode = "upload-token/used"
+	// CodeMetadataFieldAlreadyExists is returned with HTTP 409.
+	CodeMetadataFieldAlreadyExists ErrorCode = "metadata-field/already-exists"
 	// CodeRemoteURLInvalid is returned with HTTP 400.
 	CodeRemoteURLInvalid ErrorCode = "remote-url/invalid"
 	// CodeRemoteURLUnavailable is returned with HTTP 422.
@@ -453,10 +447,11 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeCustomDomainLimitReached:          409,
 	CodeCustomDomainUnavailable:           503,
 	CodeProjectOriginNotAllowed:           403,
-	CodePickerTokenRequired:               401,
-	CodePickerTokenInvalid:                401,
-	CodePickerTokenExpired:                401,
-	CodePickerRateLimited:                 429,
+	CodeClientTokenRequired:               401,
+	CodeClientTokenInvalid:                401,
+	CodeClientTokenExpired:                401,
+	CodeClientTokenUsed:                   409,
+	CodeClientTokenRateLimited:            429,
 	CodeDiscussionsDisabled:               403,
 	CodeThreadNotFound:                    404,
 	CodeThreadClosed:                      409,
@@ -465,11 +460,10 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodePostParentNotFound:                422,
 	CodePostEditRefused:                   422,
 	CodePostRemovedByModeration:           409,
+	CodePostNotVisible:                    409,
 	CodePostRateLimited:                   429,
 	CodeAuthorSessionRequired:             401,
 	CodeAuthorSessionInvalid:              401,
-	CodeAuthorTokenInvalid:                401,
-	CodeAuthorTokenExpired:                401,
 	CodeAuthorErased:                      409,
 	CodeAuthorSignInDisabled:              403,
 	CodeAuthorEmailCodeInvalid:            400,
@@ -496,7 +490,6 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodePolicyAutomaticUpdatesUnavailable: 409,
 	CodeUploaderNotFound:                  404,
 	CodeUploaderDisabled:                  403,
-	CodeUploaderTokenRequired:             401,
 	CodeRemoteURLNotAllowed:               403,
 	CodeUploadRateLimitReached:            429,
 	CodeUploaderDailyLimitReached:         429,
@@ -510,9 +503,7 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeProjectSettingsRevisionConflict:   409,
 	CodeSearchEstimateChanged:             409,
 	CodeMetadataFieldNotFound:             404,
-	CodeUploadTokenInvalid:                401,
-	CodeUploadTokenExpired:                401,
-	CodeUploadTokenUsed:                   409,
+	CodeMetadataFieldAlreadyExists:        409,
 	CodeRemoteURLInvalid:                  400,
 	CodeRemoteURLUnavailable:              422,
 	CodeAppealNotFound:                    404,

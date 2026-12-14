@@ -75,15 +75,16 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 public fun CalmLensMediaPicker(
-  projectId: String,
   onSelect: (List<PickedAsset>) -> Unit,
   modifier: Modifier = Modifier,
-  pickerToken: String? = null,
-  pickerTokens: CalmLensPickerClient.TokenProvider? = null,
+  projectId: String? = null,
+  token: String? = null,
+  getToken: CalmLensPickerClient.TokenProvider? = null,
+  tokenUrl: String? = null,
   multiple: Boolean = false,
   maxSelected: Int? = null,
   accept: String? = null,
-  folder: String = "/",
+  folderId: String? = null,
   uploaderId: String? = null,
   uploadToken: String? = null,
   uploadTokens: CalmLensAppClient.UploadTokenProvider? = null,
@@ -102,17 +103,34 @@ public fun CalmLensMediaPicker(
   val currentOnCancel by rememberUpdatedState(onCancel)
   val currentOnSelectionChange by rememberUpdatedState(onSelectionChange)
 
-  val client = remember(projectId, pickerToken, pickerTokens, baseUrl, transport) {
+  val resolvedProjectId = projectId ?: decodeClientTokenProjectId(token)
+  val client = remember(projectId, token, getToken, tokenUrl, baseUrl, transport) {
     runCatching {
-      CalmLensPickerClient.builder(projectId).token(pickerToken).tokens(pickerTokens).baseUrl(baseUrl).transport(transport).build()
+      CalmLensPickerClient.builder()
+        .projectId(projectId)
+        .token(token)
+        .getToken(getToken)
+        .tokenUrl(tokenUrl)
+        .baseUrl(baseUrl)
+        .transport(transport)
+        .build()
     }.getOrNull()
   }
-  val webCheck = remember(cdnBaseUrl) { WebViewHumanCheck(cdnBaseUrl) }
-  val uploads = remember(uploaderId, uploadToken, uploadTokens, baseUrl, cdnBaseUrl, transport, humanCheck) {
+  val webCheck = remember(cdnBaseUrl, resolvedProjectId) { WebViewHumanCheck(cdnBaseUrl, resolvedProjectId) }
+  val uploads = remember(uploaderId, resolvedProjectId, token, getToken, tokenUrl, uploadToken, uploadTokens, baseUrl, cdnBaseUrl, transport, humanCheck) {
     uploaderId?.let {
-      val builder = CalmLensAppClient.builder(it).baseUrl(baseUrl).cdnBaseUrl(cdnBaseUrl).transport(transport)
+      val builder = CalmLensAppClient.builder(it)
+        .projectId(resolvedProjectId)
+        .baseUrl(baseUrl)
+        .cdnBaseUrl(cdnBaseUrl)
+        .transport(transport)
         .humanCheck(humanCheck ?: webCheck)
-      if (uploadTokens != null) builder.uploadTokens(uploadTokens) else builder.uploadToken(uploadToken)
+      val effectiveToken = uploadToken ?: token
+      val effectiveGetToken = uploadTokens ?: getToken?.let { provider -> CalmLensAppClient.UploadTokenProvider { provider.get() } }
+      val effectiveTokenUrl = if (uploadToken == null && uploadTokens == null) tokenUrl else null
+      if (effectiveToken != null) builder.token(effectiveToken)
+      if (effectiveGetToken != null) builder.getToken(effectiveGetToken)
+      if (effectiveTokenUrl != null) builder.tokenUrl(effectiveTokenUrl)
       UploaderState(builder.build())
     }
   }
@@ -122,13 +140,13 @@ public fun CalmLensMediaPicker(
   val offered = if (uploads == null) emptyList() else if (filePicker == null) types.available(context, sources) else sources
   val picker = filePicker ?: rememberSystemFilePicker()
   val scope = rememberCoroutineScope()
-  var savedFolder by rememberSaveable(projectId, folder) { mutableStateOf(folder) }
-  var savedSearch by rememberSaveable(projectId, folder) { mutableStateOf("") }
+  var savedFolderId by rememberSaveable(resolvedProjectId, folderId) { mutableStateOf(folderId) }
+  var savedSearch by rememberSaveable(resolvedProjectId, folderId) { mutableStateOf("") }
   val state = remember(client, accept, multiple, maxSelected, uploads) {
     PickerState(
       client = client,
       accept = accept,
-      folder = savedFolder,
+      initialFolderId = savedFolderId,
       initialSearch = savedSearch,
       multiple = multiple,
       maxSelected = maxSelected,
@@ -136,8 +154,8 @@ public fun CalmLensMediaPicker(
       uploads = uploads,
     )
   }
-  LaunchedEffect(state.folder, state.search) {
-    savedFolder = state.folder
+  LaunchedEffect(state.folderId, state.search) {
+    savedFolderId = state.folderId
     savedSearch = state.search
   }
   LaunchedEffect(state) { state.load() }
@@ -185,7 +203,7 @@ public fun CalmLensMediaPicker(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         state.folders.forEachIndexed { index, folderItem ->
-          OutlinedButton(onClick = { state.open(folderItem.path()) }, Modifier.testTag("picker.folder.$index")) {
+          OutlinedButton(onClick = { state.open(folderItem) }, Modifier.testTag("picker.folder.$index")) {
             Icon(
               CalmLensVectors.Folder,
               contentDescription = null,
@@ -255,7 +273,7 @@ public fun CalmLensMediaPicker(
 @Composable
 private fun Crumbs(state: PickerState, messages: CalmLensMessages) {
   val style = LocalCalmLensStyle.current
-  val crumbs = listOf(PickerFolder("/", messages["pickerAllFiles"])) + state.path
+  val crumbs = listOf(PickerFolder(state.rootFolderId ?: "", messages["pickerAllFiles"])) + state.path
   Row(
     Modifier.horizontalScroll(rememberScrollState()).semantics { contentDescription = messages["pickerPath"] },
     verticalAlignment = Alignment.CenterVertically,
@@ -265,7 +283,7 @@ private fun Crumbs(state: PickerState, messages: CalmLensMessages) {
       val current = index == crumbs.lastIndex && state.search.isBlank()
       Text(
         crumb.name(),
-        Modifier.clickable(role = Role.Button) { state.open(crumb.path()) }
+        Modifier.clickable(role = Role.Button) { if (index == 0) state.openRoot() else state.open(crumb) }
           .semantics { selected = current }
           .padding(vertical = 6.dp)
           .testTag("picker.crumb.$index"),
@@ -344,7 +362,7 @@ private fun kindVector(kind: String) = when (kind) {
 internal class PickerState(
   private val client: CalmLensPickerClient?,
   private val accept: String?,
-  folder: String,
+  initialFolderId: String?,
   initialSearch: String = "",
   private val multiple: Boolean,
   private val maxSelected: Int?,
@@ -352,12 +370,14 @@ internal class PickerState(
   /** Uploads the files the reader adds, when the picker has an uploader. */
   private val uploads: UploaderState? = null,
 ) {
-  var folder by mutableStateOf(normalise(folder))
+  val rootFolderId: String? = initialFolderId
+  var folderId by mutableStateOf(initialFolderId)
     private set
   var search by mutableStateOf(initialSearch)
     private set
   val items = mutableStateListOf<PickedAsset>()
   val folders = mutableStateListOf<PickerFolder>()
+  val path = mutableStateListOf<PickerFolder>()
   var cursor by mutableStateOf<String?>(null)
     private set
   var loading by mutableStateOf(false)
@@ -369,13 +389,6 @@ internal class PickerState(
   private var job: Job? = null
   private var searchJob: Job? = null
 
-  /** The folders from the top down to the one shown, for the path. */
-  val path: List<PickerFolder>
-    get() {
-      val parts = folder.split("/").filter { it.isNotEmpty() }
-      return parts.indices.map { PickerFolder("/" + parts.subList(0, it + 1).joinToString("/"), parts[it]) }
-    }
-
   suspend fun load(more: Boolean = false) {
     loading = true
     errorCode = null
@@ -386,10 +399,10 @@ internal class PickerState(
     }
     if (client == null) {
       loading = false
-      errorCode = "picker/token-missing"
+      errorCode = "client-token/missing"
       return
     }
-    val query = CalmLensPickerClient.PickerQuery(folder, search, null, accept, if (more) cursor else null, CalmLensPickerClient.PAGE_SIZE)
+    val query = CalmLensPickerClient.PickerQuery(folderId, search, null, accept, if (more) cursor else null, CalmLensPickerClient.PAGE_SIZE)
     try {
       val page = withContext(Dispatchers.IO) { client.list(query) }
       val known = items.map { it.id() }.toSet()
@@ -413,9 +426,23 @@ internal class PickerState(
 
   fun loadMore() = restart(more = true)
 
-  fun open(path: String) {
+  fun open(folder: PickerFolder) {
     searchJob?.cancel()
-    folder = normalise(path)
+    val existing = path.indexOfFirst { it.id() == folder.id() }
+    if (existing >= 0) {
+      while (path.size > existing + 1) path.removeAt(path.lastIndex)
+    } else {
+      path.add(folder)
+    }
+    folderId = folder.id()
+    search = ""
+    restart()
+  }
+
+  fun openRoot() {
+    searchJob?.cancel()
+    path.clear()
+    folderId = rootFolderId
     search = ""
     restart()
   }
@@ -442,7 +469,7 @@ internal class PickerState(
     // A decision the reader sees that isn't allowed is never listed: its row already says why.
     if (shown != null && shown.revealed && shown.decision != "allowed") return
     scope.launch {
-      val query = CalmLensPickerClient.PickerQuery("/", null, listOf(result.assetId), accept, null, CalmLensPickerClient.PAGE_SIZE)
+      val query = CalmLensPickerClient.PickerQuery(null, null, listOf(result.assetId), accept, null, CalmLensPickerClient.PAGE_SIZE)
       val asset = try {
         withContext(Dispatchers.IO) { client.list(query) }.items().firstOrNull { it.id() == result.assetId }
       } catch (_: CalmLensException) {
@@ -477,7 +504,5 @@ internal class PickerState(
 
   private companion object {
     const val SEARCH_DELAY_MS = 250L
-
-    fun normalise(folder: String) = "/" + folder.split("/").filter { it.isNotEmpty() }.joinToString("/")
   }
 }

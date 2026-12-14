@@ -136,7 +136,11 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   "uploader/origin-not-allowed": "Uploads aren't accepted from this page.",
   "upload/unsupported-type": "This type of file isn't accepted.",
   "uploader/daily-limit-reached": "You've reached today's upload limit. Try again tomorrow.",
-  "upload-token/expired": "Your upload expired. Please try again.",
+  "client-token/expired": "Your upload expired. Please try again.",
+  "client-token/invalid": "This token can't be used here. Please try again.",
+  "client-token/used": "This upload token has already been used. Please try again.",
+  "client-token/missing": "Missing client token.",
+  "client-token/refused": "Could not get a client token. Please try again.",
   humanCheck: "Human check",
   humanCheckPrompt: "Confirm you're human to upload.",
   "human-check/required": "We couldn't check you're human. Please try again.",
@@ -173,8 +177,6 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   pickerPhotoLibrary: "Photo library",
   pickerBrowseFiles: "Browse files",
   pickerUploadNotListed: "Uploaded, but it can't be chosen here.",
-  "picker/token-expired": "This picker has expired. Please reopen it.",
-  "picker/token-invalid": "This picker can't show these files. Please reopen it.",
   "picker/rate-limited": "Too many requests. Please wait a minute and try again.",
 };
 

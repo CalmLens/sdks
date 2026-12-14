@@ -1,4 +1,4 @@
-import { detectTestTrigger } from "calmlens/test-inputs";
+import { detectTestTrigger } from "calmlens/testing";
 
 export {
   detectTestImage,
@@ -7,7 +7,7 @@ export {
   paintTestImage,
   TEST_INPUT_KEY_PATTERN,
   testInputForSignal,
-} from "calmlens/test-inputs";
+} from "calmlens/testing";
 
 /**
  * The public key demo mode's simulator recognises. Calmgram shows test inputs only in demo mode:

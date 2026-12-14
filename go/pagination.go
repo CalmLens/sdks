@@ -238,8 +238,8 @@ func (it *AssetIterator) Page() *AssetPage { return it.page }
 //	}
 //	savedCursor = it.Cursor() // persist it, even after an error
 //
-// Without Cursor or Since the feed starts at "now", so the first page is empty and iteration
-// stops at once; save Cursor and iterate again later. Since starts from a past time instead. NextPage walks the same feed a page at a time.
+// Without Cursor or Since the feed starts from the beginning (Since 0); pass Since to start from
+// a later time instead. NextPage walks the same feed a page at a time.
 type EventIterator struct {
 	s       *EventsService
 	options ListEventsOptions

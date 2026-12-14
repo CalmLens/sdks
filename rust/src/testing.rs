@@ -542,15 +542,16 @@ impl MockServerClient {
     }
     /// Simulates a browser upload through an uploader arriving (as the upload widget and
     /// app clients send it to `POST /uploaders/:id/assets`), so a server that hands out
-    /// [`upload tokens`](crate::UploadTokensClient::sign) and reads the uploads back can be
+    /// [`client tokens`](crate::ClientTokensClient::sign) and reads the uploads back can be
     /// tested without a browser. The uploader applies as in CalmLens: its folder, visibility,
     /// processing options, file types and size limit, and its project must accept
     /// [`MockUploaderUpload::origin`] (a project with no origins accepts any, and `native_apps`
     /// accepts uploads without an origin), failing with `uploader/origin-not-allowed` otherwise.
-    /// An uploader whose access is `token` needs [`MockUploaderUpload::upload_token`]: a token for
-    /// another uploader, or one that is malformed or signed with another key, fails with
-    /// `upload-token/invalid`, an expired one with `upload-token/expired`, and one that already
-    /// uploaded an asset with `upload-token/used`. A token's external ID and author ID are the
+    /// An uploader whose access is `token` needs [`MockUploaderUpload::upload_token`]: missing a
+    /// token fails with `client-token/required`, a token for another project or uploader, lacking
+    /// upload capability, or malformed or signed with another key fails with `client-token/invalid`,
+    /// an expired one with `client-token/expired`, and a single-use token that already uploaded an
+    /// asset with `client-token/used`. A token's external ID and author ID are the
     /// asset's, and a token's parent ID makes the upload a sub-asset of that bundle. An upload that
     /// fails leaves its token unused. Like CalmLens, the upload waits for its decision unless
     /// [`MockUploaderUpload::queue`] is set. The asset is returned as the project's API returns it.
@@ -929,30 +930,18 @@ impl MockServerClient {
         self.transport.state().sleeps.clone()
     }
 }
-/// Signs an upload token exactly as
-/// [`UploadTokensClient::sign`](crate::UploadTokensClient::sign) does, with the same
+/// Signs a client token exactly as
+/// [`ClientTokensClient::sign`](crate::ClientTokensClient::sign) does, with the same
 /// validation, but at `now` (milliseconds since the Unix epoch) and with `nonce`, so a test can
 /// compare the whole token.
-pub fn sign_upload_token(
-    api_key: &str,
-    options: crate::models::SignUploadToken,
-    now: u64,
-    nonce: &str,
-) -> Result<crate::models::SignedUploadToken> {
-    crate::client::sign_upload_token(api_key, options, now, nonce)
-}
-
-/// Signs an author token exactly as
-/// [`AuthorTokensClient::sign`](crate::AuthorTokensClient::sign) does, with the same
-/// validation, but at `now` (milliseconds since the Unix epoch), so a test can compare the whole
-/// token.
-pub fn sign_author_token(
+pub fn sign_client_token(
     api_key: &str,
     project_id: &str,
-    options: crate::models::SignAuthorToken,
+    options: crate::models::SignClientToken,
     now: u64,
-) -> Result<crate::models::SignedAuthorToken> {
-    crate::client::sign_author_token(api_key, project_id, options, now)
+    nonce: &str,
+) -> Result<crate::models::SignedClientToken> {
+    crate::client::sign_client_token(api_key, project_id, options, now, nonce)
 }
 
 /// Signs an asset URL exactly as [`CdnClient::sign_asset_url`](crate::CdnClient::sign_asset_url)
@@ -1027,7 +1016,7 @@ mod tests {
 pub struct MockUploaderUpload {
     /// The uploader the file is uploaded through.
     pub uploader_id: String,
-    /// A token signed with [`UploadTokensClient::sign`](crate::UploadTokensClient::sign) by the
+    /// A token signed with [`ClientTokensClient::sign`](crate::ClientTokensClient::sign) by the
     /// mock's own client, for an uploader whose access is `token`. An uploader open to anyone needs
     /// none.
     pub upload_token: Option<String>,
@@ -1067,7 +1056,7 @@ impl MockUploaderUpload {
             ..Self::default()
         }
     }
-    /// The upload token the browser sends.
+    /// The client token the browser sends.
     pub fn upload_token(mut self, token: impl Into<String>) -> Self {
         self.upload_token = Some(token.into());
         self

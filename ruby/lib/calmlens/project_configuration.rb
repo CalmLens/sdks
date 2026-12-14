@@ -21,6 +21,33 @@ module CalmLens
       end
     end
 
+    # Retrieves an uploader by ID.
+    # @param uploader_id [String]
+    # @return [Uploader]
+    def retrieve(uploader_id, **options)
+      call(with_ids(options, uploader_id: uploader_id), __method__) do |api, request|
+        build(Uploader, request('GET', "/uploaders/#{Internal.segment(api['uploaderId'])}", request_options: request))
+      end
+    end
+
+    # Creates a new uploader in the project. The `key` must be unique within the project.
+    # @return [Uploader]
+    def create(**options)
+      call(options, __method__) do |api, request|
+        build(Uploader, request('POST', project('uploaders'), body: api, request_options: request))
+      end
+    end
+
+    # Updates an existing uploader. Send `revision` to guard against concurrent edits.
+    # @param uploader_id [String]
+    # @return [Uploader]
+    def update(uploader_id, **options)
+      call(with_ids(options, uploader_id: uploader_id), __method__) do |api, request|
+        build(Uploader, request('PATCH', "/uploaders/#{Internal.segment(api['uploaderId'])}",
+                                body: without(api, 'uploaderId'), request_options: request))
+      end
+    end
+
     # Creates each uploader, or replaces it with the definition sent, by `key`. Fields left out take
     # their defaults; an unchanged uploader keeps its revision. Every uploader is checked before any
     # is saved. Send each uploader's `revision` (0 for one that must not exist yet) to refuse a change
@@ -44,15 +71,16 @@ module CalmLens
     end
   end
 
-  # The project's settings, with defaults filled in. {#update} replaces them: settings left out
-  # return to their defaults. Send the `revision` you read to refuse a change made since with
-  # `project-settings/revision-conflict`. Reach it through {ServerClient#project_settings}.
+  # The project's settings, including origins, discussions, human check and widget theme, with
+  # defaults filled in. {#update} patches only the settings you send; {#replace} replaces them, and
+  # settings left out return to their defaults. Send the `revision` you read to refuse a change made
+  # since with `project-settings/revision-conflict`. Reach it through {ServerClient#project_settings}.
   class ProjectSettings < Resource
     # The prefix of this resource's operations in Internal::OPTION_KEYS.
     OPERATIONS = 'projectSettings'
 
-    # @return [ProjectSettingsResource] `project_id`, `revision` and `settings`.
-    def get(**options)
+    # @return [ProjectSettingsResource] `project_id`, `revision`, uploader IDs and `settings`.
+    def retrieve(**options)
       call(options, __method__) do |_api, request|
         build(ProjectSettingsResource, request('GET', project('settings'), request_options: request))
       end
@@ -64,21 +92,21 @@ module CalmLens
     # @option options [Hash] :settings the complete settings
     # @option options [Numeric] :search_indexing_budget_units needed when turning on
     #   `aiMediaSearchEnabled`: the most indexing units you accept for existing media
-    # @return [ProjectSettingsResource] `project_id`, `revision` and `settings`.
-    def update(**options)
+    # @return [ProjectSettingsResource] `project_id`, `revision`, uploader IDs and `settings`.
+    def replace(**options)
       call(options, __method__) do |api, request|
         build(ProjectSettingsResource, request('PUT', project('settings'), body: api, request_options: request))
       end
     end
 
     # Changes some of the project's settings, as a JSON Merge Patch: the settings sent replace those
-    # stored, `nil` removes an optional one, and a list replaces the whole list. The rest are kept.
+    # stored, `nil` returns a setting to its default, and a list replaces the whole list. The rest are kept.
     # @option options [Integer] :revision the revision you read
     # @option options [Hash] :settings the settings to change
     # @option options [Numeric] :search_indexing_budget_units needed when turning on
     #   `aiMediaSearchEnabled`: the most indexing units you accept for existing media
-    # @return [ProjectSettingsResource] `project_id`, `revision` and `settings`.
-    def patch(**options)
+    # @return [ProjectSettingsResource] `project_id`, `revision`, uploader IDs and `settings`.
+    def update(**options)
       call(options, __method__) do |api, request|
         build(ProjectSettingsResource, request('PATCH', project('settings'), body: api, request_options: request))
       end
@@ -99,7 +127,45 @@ module CalmLens
       end
     end
 
+    # Retrieves one of the project's metadata field definitions by ID.
+    # @param field_id [String]
+    # @return [MetadataFieldsResource::Field]
+    def retrieve(field_id, **options)
+      call(with_ids(options, field_id: field_id), __method__) do |api, request|
+        build(MetadataFieldsResource::Field,
+              request('GET', project("metadata-fields/#{Internal.segment(api['fieldId'])}"), request_options: request))
+      end
+    end
+
+    # Creates a metadata field definition in the project. `icon` defaults to `'tag'` and `color` to `'#64748b'`.
+    # @option options [Integer] :revision the revision you read
+    # @option options [String] :id
+    # @option options [String] :title
+    # @option options [String] :description
+    # @option options [String] :type
+    # @option options [String] :icon
+    # @option options [String] :color
+    # @return [MetadataFieldsResource::Field]
+    def create(**options)
+      call(options, __method__) do |api, request|
+        build(MetadataFieldsResource::Field,
+              request('POST', project('metadata-fields'), body: api, request_options: request))
+      end
+    end
+
+    # Updates a metadata field definition. Send `revision` to guard against concurrent edits.
+    # @param field_id [String]
+    # @return [MetadataFieldsResource::Field]
+    def update(field_id, **options)
+      call(with_ids(options, field_id: field_id), __method__) do |api, request|
+        build(MetadataFieldsResource::Field,
+              request('PATCH', project("metadata-fields/#{Internal.segment(api['fieldId'])}"),
+                      body: without(api, 'fieldId'), request_options: request))
+      end
+    end
+
     # Creates each field, or replaces it by ID. Other fields are kept; new ones are added at the end.
+    # `icon` defaults to `'tag'` and `color` to `'#64748b'`.
     # @option options [Integer] :revision the revision you read
     # @option options [Array<Hash>] :fields `[{id:, title:, type:, icon:, color:, description:}]`
     # @return [MetadataFieldsResource] `project_id`, `revision` and `fields`.

@@ -72,7 +72,7 @@ test("apply makes what the file lists, then plan finds nothing to change", async
   ]);
   expect((await client.lenses.list()).items.map(({ identifier }) => identifier)).toEqual(["card"]);
   expect((await client.metadataFields.list()).fields.map(({ id }) => id)).toEqual(["userId"]);
-  expect((await client.projectSettings.get()).settings.blockUnmoderatedAssets).toBe(false);
+  expect((await client.projectSettings.retrieve()).settings.blockUnmoderatedAssets).toBe(false);
 
   const again = planConfiguration(config, await readConfigurationState(client, config));
   expect(again.changes).toEqual([]);
@@ -170,12 +170,12 @@ test("plan refuses a lens identifier the CDN can't name, saying which lens", () 
 });
 
 test("parseConfiguration rejects metadataFields missing required properties", () => {
-  expect(() =>
-    parseConfiguration('{"metadataFields": {"sku": {"title": "SKU", "type": "string"}}}'),
-  ).toThrow(ConfigurationError);
-  expect(() =>
-    parseConfiguration('{"metadataFields": {"sku": {"title": "SKU", "type": "string"}}}'),
-  ).toThrow(/"sku".*"icon".*"color"/);
+  expect(() => parseConfiguration('{"metadataFields": {"sku": {"title": "SKU"}}}')).toThrow(
+    ConfigurationError,
+  );
+  expect(() => parseConfiguration('{"metadataFields": {"sku": {"title": "SKU"}}}')).toThrow(
+    /"sku".*"type"/,
+  );
 });
 
 test("the CLI's plan prints the differences and changes nothing", async () => {

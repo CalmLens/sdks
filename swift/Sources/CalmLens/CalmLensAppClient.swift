@@ -1,9 +1,10 @@
 import Foundation
 
 /// Uploads files through an uploader and builds public CDN URLs, for apps. It never holds an API
-/// key: uploads use a token your server signs (`uploadTokens.sign`) when the uploader needs one. When
-/// the uploader's site asks for its human check, the client runs ``HumanCheck``, gets a pass and
-/// sends the upload again. Files larger than the part size go in parts.
+/// key: uploads use a client token (`clct_…`) your server signs (`clientTokens.sign`) when the
+/// uploader needs one. When the uploader's site asks for its human check, the client runs
+/// ``HumanCheck``, gets a pass and sends the upload again. Files larger than the part size go in
+/// parts.
 public actor CalmLensAppClient {
   public static let minPartSizeBytes = 5 * 1024 * 1024
   /// Files larger than this go in parts unless `partSizeBytes` says otherwise: 8 MiB, below the
@@ -17,23 +18,27 @@ public actor CalmLensAppClient {
   private let uploadTimeout: TimeInterval
   private let partSizeBytes: Int
   private let humanCheck: (any HumanCheck)?
+  private let staticToken: String?
   private let tokens: (@Sendable () async throws -> String)?
+  private let tokenURL: String?
   /// The token each upload started with, for its parts and status checks.
   private var uploadTokens: [String: String] = [:]
 
   /// - Parameters:
   ///   - uploaderId: the uploader
-  ///   - uploadToken: a token your server signed for this reader, when the uploader needs one
-  ///   - uploadTokens: fetches a new token from your server for each upload, instead of `uploadToken`
-  ///   - projectId: the project whose public asset URLs ``getAssetURL`` builds
+  ///   - token: a client token (`clct_…`) your server signed for this reader, when the uploader needs one
+  ///   - getToken: fetches a new client token from your server for each upload, instead of `token`
+  ///   - tokenURL: an endpoint on your server that answers a `POST` of `{ name, type, size }` with `{ token }`
+  ///   - projectId: the project whose theme ``getTheme`` reads and whose public asset URLs ``getAssetURL`` builds
   ///   - baseURL: the API, `https://api.calmlens.com/v1` by default
   ///   - cdnBaseURL: the CDN, `https://cdn.calmlens.com/v1` by default
   ///   - humanCheck: runs the uploader's human check when its site asks for one
   ///   - transport: sends the requests; `URLSession` by default
-  public init(uploaderId: String, uploadToken: String? = nil, uploadTokens: (@Sendable () async throws -> String)? = nil,
-    projectId: String? = nil, baseURL: String? = nil, cdnBaseURL: String? = nil, humanCheck: (any HumanCheck)? = nil,
-    transport: (any CalmLensTransport)? = nil, timeout: TimeInterval = 30, uploadTimeout: TimeInterval = 300, maxRetries: Int = 2,
-    partSizeBytes: Int = CalmLensAppClient.defaultPartSizeBytes, retryBaseDelay: TimeInterval = 0.5) throws
+  public init(uploaderId: String, token: String? = nil, getToken: (@Sendable () async throws -> String)? = nil,
+    tokenURL: String? = nil, projectId: String? = nil, baseURL: String? = nil, cdnBaseURL: String? = nil,
+    humanCheck: (any HumanCheck)? = nil, transport: (any CalmLensTransport)? = nil, timeout: TimeInterval = 30,
+    uploadTimeout: TimeInterval = 300, maxRetries: Int = 2, partSizeBytes: Int = CalmLensAppClient.defaultPartSizeBytes,
+    retryBaseDelay: TimeInterval = 0.5) throws
   {
     if uploaderId.trimmingCharacters(in: .whitespaces).isEmpty { throw CalmLensError.config("uploaderId is required") }
     if partSizeBytes < CalmLensAppClient.minPartSizeBytes { throw CalmLensError.config("partSizeBytes must be at least 5 MiB") }
@@ -44,14 +49,27 @@ public actor CalmLensAppClient {
     self.uploadTimeout = uploadTimeout
     self.partSizeBytes = partSizeBytes
     self.humanCheck = humanCheck
-    if let uploadToken { tokens = { uploadToken } } else { tokens = uploadTokens }
+    self.staticToken = token
+    self.tokenURL = try tokenURL.map { try Connection.trimBase($0, name: "tokenURL") }
+    if let token {
+      tokens = { token }
+    } else {
+      tokens = getToken
+    }
   }
 
   private var uploadsPath: String { "/uploaders/\(CdnUrls.encodeComponent(uploaderId))/assets" }
 
-  /// The theme of the uploader's site, so the app's upload views can look like the site.
+  private nonisolated func resolvedProjectId(_ override: String? = nil) -> String? {
+    override ?? projectId ?? ClientTokenCodec.projectId(from: staticToken)
+  }
+
+  /// The theme of the project, so the app's upload views can look like the site.
   public func getTheme() async throws -> CalmLensTheme {
-    let data = try await connection.json("GET", "/uploaders/\(CdnUrls.encodeComponent(uploaderId))/theme", retryable: true)
+    guard let resolved = resolvedProjectId() else {
+      throw CalmLensError.config("projectId (or a static clct_ token) is required to read the project theme")
+    }
+    let data = try await connection.json("GET", "/projects/\(try CdnUrls.id(resolved))/theme", retryable: true)
     return CalmLensTheme(data.object("theme"))
   }
 
@@ -73,25 +91,33 @@ public actor CalmLensAppClient {
   public nonisolated func getAssetURL(assetId: String? = nil, externalId: String? = nil, projectId: String? = nil,
     resource: String = "rendered", lens: String? = nil, transform: CdnTransform? = nil, viewerClaims: ViewerClaims? = nil) throws -> String
   {
-    guard let project = projectId ?? self.projectId else { throw CalmLensError.argument("Pass projectId, here or to the client") }
+    guard let project = resolvedProjectId(projectId) else { throw CalmLensError.argument("Pass projectId, here or to the client") }
     let base = cdnBaseURL + "/assets/" + (try CdnUrls.id(project)) + "/" + (try CdnUrls.assetSegment(assetId: assetId, externalId: externalId))
     return try CdnUrls.appendAssetLocation(base, resource: resource, lens: lens, transform: transform, viewerClaims: viewerClaims)
   }
 
   // MARK: Uploads
 
-  private func newToken() async throws -> String? {
-    guard let tokens else { return nil }
-    let token: String
-    do {
-      token = try await tokens()
-    } catch let error as CalmLensError {
-      throw error
-    } catch {
-      throw CalmLensError(code: CalmLensError.invalidConfig, message: "The upload token couldn't be fetched: \(error)")
+  private func newToken(for upload: AppUpload) async throws -> String? {
+    if let tokens {
+      let token: String
+      do {
+        token = try await tokens()
+      } catch let error as CalmLensError {
+        throw error
+      } catch {
+        throw CalmLensError(code: CalmLensError.invalidConfig, message: "The client token couldn't be fetched: \(error)")
+      }
+      if token.trimmingCharacters(in: .whitespaces).isEmpty { throw CalmLensError.config("The client token provider returned no token") }
+      return token
     }
-    if token.trimmingCharacters(in: .whitespaces).isEmpty { throw CalmLensError.config("The upload token provider returned no token") }
-    return token
+    if let tokenURL {
+      return try await ClientTokenCodec.fetchRequiredToken(
+        from: tokenURL,
+        body: ["name": .string(upload.name), "type": .string(upload.contentType), "size": .number(Double(upload.size))],
+        connection: connection)
+    }
+    return nil
   }
 
   private func auth(_ token: String?) -> [String: String] { token.map { ["Authorization": "Bearer \($0)"] } ?? [:] }
@@ -103,19 +129,25 @@ public actor CalmLensAppClient {
       return try await start(await HumanPasses.shared.headers(key))
     } catch let refusal as CalmLensError {
       guard let humanCheck, refusal.code == CalmLensError.humanCheckRequired else { throw refusal }
-      let required = HumanCheckRequired(mode: refusal.details["mode"]?.string ?? "invisible", action: refusal.details["action"]?.string ?? "upload")
-      let path = "/uploaders/\(CdnUrls.encodeComponent(uploaderId))/human-check"
+      guard let project = resolvedProjectId(refusal.details["projectId"]?.string), !project.isEmpty else {
+        throw CalmLensError.config("projectId is required to exchange a human check pass")
+      }
+      let action = refusal.details["action"]?.string ?? "upload"
+      let required = HumanCheckRequired(
+        mode: refusal.details["mode"]?.string ?? "invisible", action: action, projectId: project)
+      let path = "/projects/\(try CdnUrls.id(project))/human-check"
       let connection = self.connection
       // One check at a time per uploader: uploads refused together share its pass.
       try await HumanPasses.shared.ensure(key) {
-        try await HumanPass.exchange(humanCheck, required, refusal: refusal, path: path, headers: [:], connection: connection)
+        try await HumanPass.exchange(
+          humanCheck, required, refusal: refusal, path: path, body: ["action": .string(action)], headers: [:], connection: connection)
       }
       return try await start(await HumanPasses.shared.headers(key))
     }
   }
 
   private func submit(_ upload: AppUpload, wait: Bool) async throws -> UploadedAsset {
-    let token = try await newToken()
+    let token = try await newToken(for: upload)
     // A start the human check refused is sent again as a new request, with a new key, unless the
     // caller chose the key.
     let newKey = { upload.idempotencyKey ?? Connection.newIdempotencyKey() }

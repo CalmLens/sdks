@@ -16,8 +16,7 @@ final class Values
         'cdn.getAssetInfo' => ['viewerClaims'],
         'cdn.getAssetUrl' => ['assetId', 'externalId', 'lens', 'projectId', 'resource', 'transform', 'viewerClaims'],
         'cdn.serve' => ['assetId', 'externalId', 'init', 'lens', 'projectId', 'resource', 'transform', 'viewerClaims'],
-        'authorTokens.sign' => ['expiresInSeconds', 'user'],
-        'uploadTokens.sign' => ['authorId', 'expiresIn', 'externalId', 'parentId', 'uploaderId'],
+        'clientTokens.sign' => ['author', 'expiresIn', 'read', 'upload'],
     ];
 
     /** Fails with `sdk/invalid-argument` for an option `$operation` doesn't take, such as a misspelt key. */

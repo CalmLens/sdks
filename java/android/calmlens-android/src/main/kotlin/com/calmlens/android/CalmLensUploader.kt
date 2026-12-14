@@ -130,8 +130,10 @@ public class UploadFailure(public val file: PickedFile, public val errorCode: St
 public fun CalmLensUploader(
   uploaderId: String,
   modifier: Modifier = Modifier,
-  uploadToken: String? = null,
-  uploadTokens: CalmLensAppClient.UploadTokenProvider? = null,
+  token: String? = null,
+  getToken: CalmLensAppClient.UploadTokenProvider? = null,
+  tokenUrl: String? = null,
+  projectId: String? = null,
   multiple: Boolean = false,
   accept: List<String> = listOf("*/*"),
   baseUrl: String? = LocalCalmLensBaseUrl.current,
@@ -144,11 +146,18 @@ public fun CalmLensUploader(
   onRejected: (UploadResult) -> Unit = {},
   onFailed: (UploadFailure) -> Unit = {},
 ) {
-  val webCheck = remember(cdnBaseUrl) { WebViewHumanCheck(cdnBaseUrl) }
-  val client = remember(uploaderId, uploadToken, uploadTokens, baseUrl, cdnBaseUrl, transport, humanCheck) {
-    val builder = CalmLensAppClient.builder(uploaderId).baseUrl(baseUrl).cdnBaseUrl(cdnBaseUrl).transport(transport)
+  val resolvedProject = projectId ?: decodeClientTokenProjectId(token)
+  val webCheck = remember(cdnBaseUrl, resolvedProject) { WebViewHumanCheck(cdnBaseUrl, resolvedProject) }
+  val client = remember(uploaderId, token, getToken, tokenUrl, projectId, baseUrl, cdnBaseUrl, transport, humanCheck) {
+    val builder = CalmLensAppClient.builder(uploaderId)
+      .projectId(projectId)
+      .baseUrl(baseUrl)
+      .cdnBaseUrl(cdnBaseUrl)
+      .transport(transport)
       .humanCheck(humanCheck ?: webCheck)
-    if (uploadTokens != null) builder.uploadTokens(uploadTokens) else builder.uploadToken(uploadToken)
+    if (token != null) builder.token(token)
+    if (getToken != null) builder.getToken(getToken)
+    if (tokenUrl != null) builder.tokenUrl(tokenUrl)
     builder.build()
   }
   val picker = filePicker ?: rememberSystemFilePicker()

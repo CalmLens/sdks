@@ -1,0 +1,281 @@
+@testable import CalmLensServer
+@testable import CalmLensTesting
+import Foundation
+import Testing
+
+struct ApiCleanupTests {
+  @Test func projectSettingsMergePatchNormalizationAndValidation() async throws {
+    let mock = try MockServerClient()
+    let folder = try await mock.folders.create(.init(name: "Uploads"))
+
+    let initial = try await mock.projectSettings.retrieve()
+    #expect(initial.revision == 1)
+    #expect(initial.avatarUploaderId == nil)
+    #expect(initial.attachmentUploaderId == nil)
+    #expect(initial.settings.origins == [])
+    #expect(initial.settings.defaultFolderId == nil)
+    #expect(initial.settings.humanCheck == .invisible)
+    #expect(initial.settings.nativeApps == false)
+
+    let updated = try await mock.projectSettings.update(
+      .init(
+        revision: 1,
+        settings: .init(
+          origins: .value([" HTTPS://App.Example.com "]),
+          defaultFolderId: .value(folder.id),
+          humanCheck: .value(.always),
+          nativeApps: .value(true),
+          discussions: .value(.init(closeAfterDays: .value(14))),
+          theme: .value(.init(
+            colorScheme: .value(.dark),
+            light: .value(.init(primary: .value("#112233"), surface: .value("#ffffff"))),
+            radius: .value(8),
+            fontFamily: .value("Inter")
+          ))
+        )))
+    #expect(updated.revision == 2)
+    #expect(updated.settings.origins == ["https://app.example.com"])
+    #expect(updated.settings.defaultFolderId == folder.id)
+    #expect(updated.settings.humanCheck == .always)
+    #expect(updated.settings.nativeApps == true)
+    #expect(updated.settings.discussions.closeAfterDays == 14)
+    #expect(updated.settings.theme.light.primary == "#112233")
+    #expect(updated.settings.theme.radius == 8)
+    #expect(updated.settings.theme.fontFamily == "Inter")
+
+    // RFC 7396 merge patch clears nullable nested fields back to null.
+    let cleared = try await mock.projectSettings.update(
+      .init(
+        revision: 2,
+        settings: .init(
+          defaultFolderId: .null,
+          discussions: .value(.init(closeAfterDays: .null)),
+          theme: .value(.init(
+            light: .value(.init(primary: .null)),
+            radius: .null,
+            fontFamily: .null
+          ))
+        )))
+    #expect(cleared.revision == 3)
+    #expect(cleared.settings.defaultFolderId == nil)
+    #expect(cleared.settings.discussions.closeAfterDays == nil)
+    #expect(cleared.settings.theme.light.primary == nil)
+    #expect(cleared.settings.theme.light.surface == "#ffffff")
+    #expect(cleared.settings.theme.radius == nil)
+    #expect(cleared.settings.theme.fontFamily == nil)
+
+    // Revision conflict and invalid folder/origin checks.
+    do {
+      _ = try await mock.projectSettings.replace(.init(revision: 1, settings: .init()))
+      Issue.record("Expected revision conflict")
+    } catch let error as CalmLensError {
+      #expect(error.code == ErrorCodes.projectSettingsRevisionConflict)
+    }
+
+    do {
+      _ = try await mock.projectSettings.update(.init(settings: .init(defaultFolderId: .value("fldr_00000000000000000000"))))
+      Issue.record("Expected folder/not-found")
+    } catch let error as CalmLensError {
+      #expect(error.code == ErrorCodes.folderNotFound)
+    }
+
+    do {
+      _ = try await mock.projectSettings.update(.init(settings: .init(origins: .value(["https://example.com/path"]))))
+      Issue.record("Expected invalid origin format")
+    } catch let error as CalmLensError {
+      #expect(error.code == ErrorCodes.validationInvalidRequest)
+    }
+  }
+
+  @Test func uploadersAndMetadataFieldsCrudAndDefaults() async throws {
+    let mock = try MockServerClient()
+
+    let createdUploader = try await mock.uploaders.create(.init(key: "media", name: "Media"))
+    #expect(mock.requests.last?.status == 201)
+    #expect(createdUploader.revision == 1)
+
+    do {
+      _ = try await mock.uploaders.create(.init(key: "media", name: "Duplicate"))
+      Issue.record("Expected uploader/key-taken")
+    } catch let error as CalmLensError {
+      #expect(error.code == ErrorCodes.uploaderKeyTaken)
+    }
+
+    let retrievedUploader = try await mock.uploaders.retrieve(createdUploader.id)
+    #expect(retrievedUploader.id == createdUploader.id)
+
+    let updatedUploader = try await mock.uploaders.update(createdUploader.id, .init(revision: 1, name: "Media v2"))
+    #expect(updatedUploader.revision == 2)
+    #expect(updatedUploader.name == "Media v2")
+
+    do {
+      _ = try await mock.uploaders.update(createdUploader.id, .init(revision: 1, name: "Stale"))
+      Issue.record("Expected uploader/revision-conflict")
+    } catch let error as CalmLensError {
+      #expect(error.code == ErrorCodes.uploaderRevisionConflict)
+    }
+
+    let createdField = try await mock.metadataFields.create(.init(id: "dueDate", title: "Due Date", type: .date))
+    #expect(mock.requests.last?.status == 201)
+    #expect(createdField.icon == .tag)
+    #expect(createdField.color == "#64748b")
+
+    do {
+      _ = try await mock.metadataFields.create(.init(id: "dueDate", title: "Dup", type: .date))
+      Issue.record("Expected metadata-field/already-exists")
+    } catch let error as CalmLensError {
+      #expect(error.code == ErrorCodes.metadataFieldAlreadyExists)
+    }
+
+    let ensured = try await mock.metadataFields.ensure(
+      .init(fields: [.init(id: "sourceUrl", title: "Source URL", type: .url)]))
+    let sourceField = try #require(ensured.fields.first { $0.id == "sourceUrl" })
+    #expect(sourceField.icon == .tag)
+    #expect(sourceField.color == "#64748b")
+  }
+
+  @Test func metadataTypesAltTextNullPreservationAndBatchVisibility() async throws {
+    let mock = try MockServerClient()
+    _ = try await mock.metadataFields.ensure(
+      .init(fields: [
+        .init(id: "label", title: "Label", type: .string),
+        .init(id: "count", title: "Count", type: .number),
+        .init(id: "featured", title: "Featured", type: .boolean),
+        .init(id: "publishedAt", title: "Published At", type: .date),
+        .init(id: "sourceUrl", title: "Source URL", type: .url),
+      ]))
+
+    let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+    let created = try await mock.assets.create(
+      .content(.bytes(png, type: "image/png")),
+      .init(
+        name: "photo.png",
+        metadata: .value([
+          "label": "hero",
+          "count": 3,
+          "featured": true,
+          "publishedAt": "2026-01-15T12:00:00Z",
+          "sourceUrl": "https://example.com/item",
+          "removedOnCreate": .null,
+        ]),
+        altText: "A red kite"))
+    #expect(created.altText == "A red kite")
+    #expect(created.metadata == [
+      "label": "hero",
+      "count": 3,
+      "featured": true,
+      "publishedAt": "2026-01-15T12:00:00Z",
+      "sourceUrl": "https://example.com/item",
+    ])
+
+    let classified = try await mock.assets.classify(
+      .content(.bytes(png, type: "image/png")),
+      .init(name: "classified.png", metadata: .value(["label": "cover"]), altText: "Cover image"))
+    #expect(classified.altText == "Cover image")
+    #expect(classified.metadata == ["label": "cover"])
+
+    // Null values are preserved in PATCH update request body and omitted from stored metadata.
+    let updated = try await mock.assets.update(
+      created.id,
+      .init(metadata: .value(["label": "updated", "count": .null])))
+    #expect(mock.requests.last?.json?["metadata"] == ["label": "updated", "count": .null])
+    #expect(updated.metadata == ["label": "updated"])
+
+    // Batch update-metadata preserves null to delete specific keys, and set-visibility updates visibility.
+    _ = try await mock.assets.batch(
+      .init(assetIds: [created.id], operation: .updateMetadata, metadata: ["label": .null, "featured": false]))
+    #expect(mock.requests.last?.json?["metadata"] == ["label": .null, "featured": false])
+
+    _ = try await mock.assets.batch(
+      .init(assetIds: [created.id], operation: .setVisibility, visibility: .public))
+
+    let afterBatch = try await mock.assets.retrieve(created.id)
+    #expect(afterBatch.metadata == ["featured": false])
+    #expect(afterBatch.visibility == .public)
+
+    // Declared field types are enforced across create, classify, update, and batch.
+    for (badMeta, label) in [
+      (["label": .number(1)], "string"),
+      (["count": .string("three")], "number"),
+      (["featured": .string("yes")], "boolean"),
+      (["publishedAt": .string("2026-02-30")], "date"),
+      (["sourceUrl": .string("ftp://example.com")], "url"),
+    ] as [([String: JSONValue], String)] {
+      do {
+        _ = try await mock.assets.create(
+          .content(.text("hello")),
+          .init(name: "bad-\(label).txt", metadata: .value(.object(badMeta))))
+        Issue.record("Expected validation error on create for \(label)")
+      } catch let error as CalmLensError {
+        #expect(error.code == ErrorCodes.validationInvalidRequest, "\(label)")
+      }
+
+      do {
+        _ = try await mock.assets.update(created.id, .init(metadata: .value(badMeta)))
+        Issue.record("Expected validation error on update for \(label)")
+      } catch let error as CalmLensError {
+        #expect(error.code == ErrorCodes.validationInvalidRequest, "\(label)")
+      }
+
+      do {
+        _ = try await mock.assets.batch(.init(assetIds: [created.id], operation: .updateMetadata, metadata: badMeta))
+        Issue.record("Expected validation error on batch for \(label)")
+      } catch let error as CalmLensError {
+        #expect(error.code == ErrorCodes.validationInvalidRequest, "\(label)")
+      }
+    }
+  }
+
+  @Test func timelineRouteEventsDefaultSinceAuthorSignalsLimitSearchCursorAndWebhooksPayload() async throws {
+    let mock = try MockServerClient()
+    let asset1 = try await mock.assets.classify(.content(.text("alpha search term")), .init(name: "alpha-doc.txt", authorId: "author-1"))
+    let asset2 = try await mock.assets.classify(.content(.text("alpha search term")), .init(name: "alpha-image.txt", authorId: "author-1"))
+    #expect(asset1.id != asset2.id)
+
+    // assets.listTimeline uses /v1/assets/:id/timeline (not /projects/:id/assets/:id/timeline).
+    var timelineItems: [MediaSegment] = []
+    for try await segment in mock.assets.iterateTimeline(asset1.id) { timelineItems.append(segment) }
+    #expect(timelineItems.isEmpty)
+    #expect(mock.requests.last?.path == "/assets/\(asset1.id)/timeline")
+
+    // events.list defaults to since=0 when both cursor and since are omitted.
+    let page = try await mock.events.list()
+    #expect(!page.items.isEmpty)
+
+    // authors.listSignals supports limit.
+    let signals = try await mock.authors.listSignals("author-1", .init(limit: 10))
+    #expect(signals.items.isEmpty)
+    #expect(mock.requests.last?.query["limit"] == "10")
+
+    do {
+      _ = try await mock.authors.listSignals("author-1", .init(limit: 101))
+      Issue.record("Expected validation error for limit > 100")
+    } catch let error as CalmLensError {
+      #expect(error.code == ErrorCodes.validationInvalidRequest)
+    }
+
+    // assets.search supports cursor, nextCursor, and hasMore.
+    let firstSearch = try await mock.assets.search(.init(query: "alpha", pageSize: 1))
+    #expect(firstSearch.items.count == 1)
+    #expect(firstSearch.hasMore == true)
+    let cursor = try #require(firstSearch.nextCursor)
+
+    let secondSearch = try await mock.assets.search(.init(query: "alpha", pageSize: 1, cursor: cursor))
+    #expect(secondSearch.items.count == 1)
+    #expect(secondSearch.hasMore == false)
+    #expect(secondSearch.nextCursor == nil)
+
+    do {
+      _ = try await mock.assets.search(.init(query: "beta", pageSize: 1, cursor: cursor))
+      Issue.record("Expected cursor/invalid for mismatched query")
+    } catch let error as CalmLensError {
+      #expect(error.code == ErrorCodes.cursorInvalid)
+    }
+
+    // Webhooks.createHeaders uses `payload:`.
+    let payload = Data(#"{"id":"evt_1"}"#.utf8)
+    let headers = try Webhooks.createHeaders(payload: payload, deliveryId: "del_1", secret: "whsec_test", timestamp: 1_760_000_000)
+    #expect(headers[Webhooks.deliveryHeader] == "del_1")
+    #expect(Webhooks.verifyRequest(payload: payload, headers: headers.mapValues { [$0] }, secret: "whsec_test", now: 1_760_000_000))
+  }
+}

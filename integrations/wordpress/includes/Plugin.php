@@ -5,7 +5,7 @@ namespace CalmLens\WordPress;
 /** Puts CalmLens Comments in place of WordPress's comment area, counts and comment posting. */
 final class Plugin
 {
-    /** How long an author token lasts: the widget swaps it for a session when the page loads. */
+    /** How long a client token lasts: the widget swaps it for a session when the page loads. */
     public const TOKEN_TTL_SECONDS = 3600;
 
     private static ?CommentCounts $counts = null;
@@ -97,7 +97,7 @@ final class Plugin
         // The widget replaces this line once its script loads.
         $loading = '<p class="calmlens-comments-loading">' . esc_html__('Loading comments…', 'calmlens-comments') . '</p>';
         return '<div id="comments" class="comments-area calmlens-comments-area"><calmlens-comments' . $html . '>' . $loading . '</calmlens-comments>'
-            . self::elementScript(self::authorToken()) . '</div>';
+            . self::elementScript(self::clientToken()) . '</div>';
     }
 
     /** How long the page waits for the widget's script before saying the comments couldn't load. */
@@ -126,7 +126,7 @@ final class Plugin
      * isn't signed in (or when the `calmlens_comments_author` filter returns null). A page that
      * carries one is marked not to be cached, so no other visitor gets it.
      */
-    public static function authorToken(): ?string
+    public static function clientToken(): ?string
     {
         if (!is_user_logged_in() || Settings::apiKey() === '') {
             return null;
@@ -155,7 +155,7 @@ final class Plugin
         if (!defined('DONOTCACHEPAGE')) {
             define('DONOTCACHEPAGE', true);
         }
-        return AuthorToken::sign(Settings::apiKey(), Settings::projectId(), [
+        return ClientToken::sign(Settings::apiKey(), Settings::projectId(), [
             'id' => $author['id'],
             'name' => ImportLine::truncate(trim((string) ($author['name'] ?? '')), ImportLine::NAME_MAX_LENGTH),
             'avatarUrl' => isset($author['avatarUrl']) ? (string) $author['avatarUrl'] : null,

@@ -279,6 +279,7 @@ export class CommentsApi {
     this.humanPass = await this.#request<HumanPass>("POST", this.paths.humanCheck, {
       session: true,
       signal: options.signal,
+      body: { action: "discussion-post" },
       headers: turnstileToken ? { [DISCUSSION_WIDGET_TURNSTILE_HEADER]: turnstileToken } : {},
     });
     return this.humanPass;

@@ -175,7 +175,7 @@ class CalmmarketTest {
     asset.put("name", id);
     asset.put("projectId", "project-1");
     asset.put("type", "image");
-    asset.put("metadata", List.of());
+    asset.put("metadata", Map.of());
     asset.put("parentPages", List.of());
     asset.put("createdAt", 1760000000000L);
     asset.put("tags", List.of());

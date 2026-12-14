@@ -13,7 +13,7 @@
     {
       "id": "folders.list",
       "kind": "method",
-      "description": "List a page of child folders, or search them by name. The default is the first page of folders at the project root.",
+      "description": "List a page of child folders, or search them by name. The default is the first page of folders at the project root. Accepts an API key, or a signed `clct_…` client token with `read` capability from an allowed project origin.",
       "names": {
         "javascript": "folders.list",
         "python": "folders.list",
@@ -133,7 +133,7 @@
     {
       "id": "assets.list",
       "kind": "method",
-      "description": "List a page of the project's assets, optionally in one folder or matching a filter",
+      "description": "List a page of the project's assets, optionally in one folder or matching a filter. Also accepts a signed `clct_…` client token with `read` capability from an allowed project origin (returning allowed, stored client asset projections).",
       "names": {
         "javascript": "assets.list",
         "python": "assets.list",
@@ -148,7 +148,7 @@
     {
       "id": "assets.search",
       "kind": "method",
-      "description": "Search accessible assets by keyword or natural language. Images are indexed automatically; enable audio and video search in project settings to include those media types. Results are at most `pageSize` matches (at most 20): in hybrid mode, exact ID, external ID or name matches come first, then keyword and semantic matches in turn, since their scores are on different scales. This endpoint has no cursor: refine the query, or list assets with a filter, to see more.",
+      "description": "Search accessible assets by keyword or natural language. Images are indexed automatically; enable audio and video search in project settings to include those media types. Results are at most `pageSize` matches (at most 20): in hybrid mode, exact ID, external ID or name matches come first, then keyword and semantic matches in turn, since their scores are on different scales. Pass `nextCursor` as `cursor` with the same query and filters to load the next page. Also accepts a signed `clct_…` client token with `read` capability from an allowed project origin (returning allowed, stored client asset projections).",
       "names": {
         "javascript": "assets.search",
         "python": "assets.search",
@@ -418,7 +418,7 @@
     {
       "id": "assets.batch",
       "kind": "method",
-      "description": "Delete, restore, tag, move, describe or edit the metadata of up to 500 assets, or remove their stored content, in one request. Every asset must exist in the project, and only `delete-permanently` and `restore` take assets in the trash, which the other operations treat as not found. The API key needs `assets:delete` for each asset's folder to delete or remove content, `assets:trash` to restore, both to delete for good, or `assets:update` to tag, move, describe or edit metadata (for `move`, in the target folder too). `delete`, `delete-permanently`, `restore` and `move` take only uploaded assets, not child assets (those with a `parentId`), which they refuse with `asset/child-not-deletable` or `asset/child-not-movable`; a child asset is deleted, restored and moved with its parent. Otherwise nothing is queued. The response gives the operation's `batchId` and confirms that it is queued. It then runs in the background, after the project's operations requested before it: `delete` moves each asset into the trash and records `asset.trashed` (or, with no trash, `asset.deleted`); `delete-permanently` records `asset.deleted`; `restore` records `asset.restored` for each asset it brings back; `remove-content` removes the content as a removal would (reason `requested`) and records `asset.content-removed`. Each of those events carries the `batch-id` fact. Assets under a safety hold, or in a folder the key can no longer change when the operation runs, are skipped and record no event. To follow the operation, read the events feed filtered by those types or by asset.",
+      "description": "Delete, restore, tag, move, change visibility, describe or edit the metadata of up to 500 assets, or remove their stored content, in one request. Every asset must exist in the project, and only `delete-permanently` and `restore` take assets in the trash, which the other operations treat as not found. The API key needs `assets:delete` for each asset's folder to delete or remove content, `assets:trash` to restore, both to delete for good, `assets:share` to change visibility, or `assets:update` to tag, move, describe or edit metadata (for `move`, in the target folder too). `delete`, `delete-permanently`, `restore` and `move` take only uploaded assets, not child assets (those with a `parentId`), which they refuse with `asset/child-not-deletable` or `asset/child-not-movable`; a child asset is deleted, restored and moved with its parent. Otherwise nothing is queued. The response gives the operation's `batchId` and confirms that it is queued. It then runs in the background, after the project's operations requested before it: `delete` moves each asset into the trash and records `asset.trashed` (or, with no trash, `asset.deleted`); `delete-permanently` records `asset.deleted`; `restore` records `asset.restored` for each asset it brings back; `remove-content` removes the content as a removal would (reason `requested`) and records `asset.content-removed`. Each of those events carries the `batch-id` fact. Assets under a safety hold, or in a folder the key can no longer change when the operation runs, are skipped and record no event. To follow the operation, read the events feed filtered by those types or by asset.",
       "names": {
         "javascript": "assets.batch",
         "python": "assets.batch",
@@ -523,7 +523,7 @@
     {
       "id": "events.list",
       "kind": "method",
-      "description": "List project events, oldest first, after a cursor. Webhook connectors deliver each event in the same shape. Each event's `facts` are `{ key, value, url? }` entries registered for its `type` (see the event types in the webhooks guide). Omit `cursor` to get a cursor for the current time without any events, or pass `since` to start from an earlier time (events are kept 90 days), then pass each response's `nextCursor` as `cursor`. When `hasMore` is false you have caught up; keep the cursor to poll for later events. Filter by `types` or `assetId` to receive only some events; a cursor belongs to its filters, and one used with other filters returns `cursor/invalid`. Polling receives new events without a public webhook URL, for example during local development.",
+      "description": "List project events, oldest first. Webhook connectors deliver each event in the same shape. Each event's `facts` are `{ key, value, url? }` entries registered for its `type` (see the event types in the webhooks guide). Omit `cursor` and `since` to list retained events from the beginning (events are kept 90 days), or pass `since` to start from a later timestamp, then pass each response's `nextCursor` as `cursor`. When `hasMore` is false you have caught up; keep the cursor to poll for later events. Filter by `types` or `assetId` to receive only some events; a cursor belongs to its filters, and one used with other filters returns `cursor/invalid`. Polling receives new events without a public webhook URL, for example during local development.",
       "names": {
         "javascript": "events.list",
         "python": "events.list",
@@ -668,51 +668,6 @@
         "ruby": "authors.end_sessions",
         "php": "authors->endSessions",
         "swift": "authors.endSessions"
-      }
-    },
-    {
-      "id": "projects.getPlatformSettings",
-      "kind": "method",
-      "description": "Get the project’s platform settings",
-      "names": {
-        "javascript": "projects.getPlatformSettings",
-        "python": "projects.get_platform_settings",
-        "go": "Projects.GetPlatformSettings",
-        "rust": "projects().get_platform_settings",
-        "java": "projects().getPlatformSettings",
-        "ruby": "projects.get_platform_settings",
-        "php": "projects->getPlatformSettings",
-        "swift": "projects.getPlatformSettings"
-      }
-    },
-    {
-      "id": "projects.updatePlatformSettings",
-      "kind": "method",
-      "description": "Change project origins, native access, upload defaults, theme or discussion settings",
-      "names": {
-        "javascript": "projects.updatePlatformSettings",
-        "python": "projects.update_platform_settings",
-        "go": "Projects.UpdatePlatformSettings",
-        "rust": "projects().update_platform_settings",
-        "java": "projects().updatePlatformSettings",
-        "ruby": "projects.update_platform_settings",
-        "php": "projects->updatePlatformSettings",
-        "swift": "projects.updatePlatformSettings"
-      }
-    },
-    {
-      "id": "projects.createPickerToken",
-      "kind": "method",
-      "description": "Create a short-lived, read-only token that lets the media picker on one of the project's pages list the project's allowed assets and folders, without an API key in the browser. The token acts for the API key that created it: the key needs `assets:read` (in the folder, when you limit the token to one), and the picker stops listing once the key is revoked or loses it. Create one per editor session on your server.",
-      "names": {
-        "javascript": "projects.createPickerToken",
-        "python": "projects.create_picker_token",
-        "go": "Projects.CreatePickerToken",
-        "rust": "projects().create_picker_token",
-        "java": "projects().createPickerToken",
-        "ruby": "projects.create_picker_token",
-        "php": "projects->createPickerToken",
-        "swift": "projects.createPickerToken"
       }
     },
     {
@@ -1181,6 +1136,51 @@
       }
     },
     {
+      "id": "uploaders.retrieve",
+      "kind": "method",
+      "description": "Get one of the project's uploaders by ID.",
+      "names": {
+        "javascript": "uploaders.retrieve",
+        "python": "uploaders.retrieve",
+        "go": "Uploaders.Retrieve",
+        "rust": "uploaders().retrieve",
+        "java": "uploaders().retrieve",
+        "ruby": "uploaders.retrieve",
+        "php": "uploaders->retrieve",
+        "swift": "uploaders.retrieve"
+      }
+    },
+    {
+      "id": "uploaders.create",
+      "kind": "method",
+      "description": "Create a new uploader in the project. The `key` must be unique within the project.",
+      "names": {
+        "javascript": "uploaders.create",
+        "python": "uploaders.create",
+        "go": "Uploaders.Create",
+        "rust": "uploaders().create",
+        "java": "uploaders().create",
+        "ruby": "uploaders.create",
+        "php": "uploaders->create",
+        "swift": "uploaders.create"
+      }
+    },
+    {
+      "id": "uploaders.update",
+      "kind": "method",
+      "description": "Update an existing uploader. Send `revision` to guard against concurrent edits.",
+      "names": {
+        "javascript": "uploaders.update",
+        "python": "uploaders.update",
+        "go": "Uploaders.Update",
+        "rust": "uploaders().update",
+        "java": "uploaders().update",
+        "ruby": "uploaders.update",
+        "php": "uploaders->update",
+        "swift": "uploaders.update"
+      }
+    },
+    {
       "id": "uploaders.ensure",
       "kind": "method",
       "description": "Create each uploader, or replace it with the definition sent, by key. Fields left out take their defaults. An unchanged uploader is returned as it is, with the same revision, so deploys can send their uploaders every time. Every uploader is checked before any is saved.",
@@ -1211,24 +1211,39 @@
       }
     },
     {
-      "id": "projectSettings.get",
+      "id": "projectSettings.retrieve",
       "kind": "method",
-      "description": "Get the project's settings, with every default filled in, and the revision to send back with a change.",
+      "description": "Get the project's settings, including origins, discussions, human check and theme defaults filled in, and the revision to send back with a change.",
       "names": {
-        "javascript": "projectSettings.get",
-        "python": "project_settings.get",
-        "go": "ProjectSettings.Get",
-        "rust": "project_settings().get",
-        "java": "projectSettings().get",
-        "ruby": "project_settings.get",
-        "php": "projectSettings->get",
-        "swift": "projectSettings.get"
+        "javascript": "projectSettings.retrieve",
+        "python": "project_settings.retrieve",
+        "go": "ProjectSettings.Retrieve",
+        "rust": "project_settings().retrieve",
+        "java": "projectSettings().retrieve",
+        "ruby": "project_settings.retrieve",
+        "php": "projectSettings->retrieve",
+        "swift": "projectSettings.retrieve"
+      }
+    },
+    {
+      "id": "projectSettings.replace",
+      "kind": "method",
+      "description": "Replace the project's settings. Settings left out return to their defaults. Unchanged settings keep their revision. The project's policy and metadata fields have their own endpoints.",
+      "names": {
+        "javascript": "projectSettings.replace",
+        "python": "project_settings.replace",
+        "go": "ProjectSettings.Replace",
+        "rust": "project_settings().replace",
+        "java": "projectSettings().replace",
+        "ruby": "project_settings.replace",
+        "php": "projectSettings->replace",
+        "swift": "projectSettings.replace"
       }
     },
     {
       "id": "projectSettings.update",
       "kind": "method",
-      "description": "Replace the project's settings. Settings left out return to their defaults. Unchanged settings keep their revision. The project's policy and metadata fields have their own endpoints.",
+      "description": "Change some of the project's settings, leaving the rest as they are. The body's `settings` is a JSON Merge Patch: `null` returns a setting to its default. Unchanged settings keep their revision.",
       "names": {
         "javascript": "projectSettings.update",
         "python": "project_settings.update",
@@ -1238,21 +1253,6 @@
         "ruby": "project_settings.update",
         "php": "projectSettings->update",
         "swift": "projectSettings.update"
-      }
-    },
-    {
-      "id": "projectSettings.patch",
-      "kind": "method",
-      "description": "Change some of the project's settings, leaving the rest as they are. The body's `settings` is a JSON Merge Patch: `null` returns a setting to its default. Unchanged settings keep their revision.",
-      "names": {
-        "javascript": "projectSettings.patch",
-        "python": "project_settings.patch",
-        "go": "ProjectSettings.Patch",
-        "rust": "project_settings().patch",
-        "java": "projectSettings().patch",
-        "ruby": "project_settings.patch",
-        "php": "projectSettings->patch",
-        "swift": "projectSettings.patch"
       }
     },
     {
@@ -1268,6 +1268,51 @@
         "ruby": "metadata_fields.list",
         "php": "metadataFields->list",
         "swift": "metadataFields.list"
+      }
+    },
+    {
+      "id": "metadataFields.retrieve",
+      "kind": "method",
+      "description": "Get one of the project's metadata field definitions by ID.",
+      "names": {
+        "javascript": "metadataFields.retrieve",
+        "python": "metadata_fields.retrieve",
+        "go": "MetadataFields.Retrieve",
+        "rust": "metadata_fields().retrieve",
+        "java": "metadataFields().retrieve",
+        "ruby": "metadata_fields.retrieve",
+        "php": "metadataFields->retrieve",
+        "swift": "metadataFields.retrieve"
+      }
+    },
+    {
+      "id": "metadataFields.create",
+      "kind": "method",
+      "description": "Create a metadata field definition in the project.",
+      "names": {
+        "javascript": "metadataFields.create",
+        "python": "metadata_fields.create",
+        "go": "MetadataFields.Create",
+        "rust": "metadata_fields().create",
+        "java": "metadataFields().create",
+        "ruby": "metadata_fields.create",
+        "php": "metadataFields->create",
+        "swift": "metadataFields.create"
+      }
+    },
+    {
+      "id": "metadataFields.update",
+      "kind": "method",
+      "description": "Update a metadata field definition. Send `revision` to guard against concurrent edits.",
+      "names": {
+        "javascript": "metadataFields.update",
+        "python": "metadata_fields.update",
+        "go": "MetadataFields.Update",
+        "rust": "metadata_fields().update",
+        "java": "metadataFields().update",
+        "ruby": "metadata_fields.update",
+        "php": "metadataFields->update",
+        "swift": "metadataFields.update"
       }
     },
     {
@@ -1556,33 +1601,18 @@
       }
     },
     {
-      "id": "uploadTokens.sign",
+      "id": "clientTokens.sign",
       "kind": "method",
-      "description": "Signs a browser upload token locally.",
+      "description": "Signs a client token locally (`clct_…`) with optional read, upload, and author capabilities (client-tokens.json).",
       "names": {
-        "javascript": "uploadTokens.sign",
-        "python": "upload_tokens.sign",
-        "go": "UploadTokens.Sign",
-        "rust": "upload_tokens().sign",
-        "java": "uploadTokens().sign",
-        "ruby": "upload_tokens.sign",
-        "php": "uploadTokens->sign",
-        "swift": "uploadTokens.sign"
-      }
-    },
-    {
-      "id": "authorTokens.sign",
-      "kind": "method",
-      "description": "Signs an author token locally, signing your user in to CalmLens Discussions / Comments (author-tokens.json).",
-      "names": {
-        "javascript": "authorTokens.sign",
-        "python": "author_tokens.sign",
-        "go": "AuthorTokens.Sign",
-        "rust": "author_tokens().sign",
-        "java": "authorTokens().sign",
-        "ruby": "author_tokens.sign",
-        "php": "authorTokens->sign",
-        "swift": "authorTokens.sign"
+        "javascript": "clientTokens.sign",
+        "python": "client_tokens.sign",
+        "go": "ClientTokens.Sign",
+        "rust": "client_tokens().sign",
+        "java": "clientTokens().sign",
+        "ruby": "client_tokens.sign",
+        "php": "clientTokens->sign",
+        "swift": "clientTokens.sign"
       }
     },
     {
@@ -1886,33 +1916,18 @@
       }
     },
     {
-      "id": "authorTokens.signAt",
+      "id": "clientTokens.signAt",
       "kind": "mock-function",
-      "description": "Signs an author token with a fixed clock, for exact test tokens.",
+      "description": "Signs a client token with a fixed clock and nonce, for exact test tokens.",
       "names": {
-        "javascript": "testing.signAuthorToken",
-        "python": "testing.sign_author_token",
-        "go": "calmlenstest.SignAuthorToken",
-        "rust": "testing::sign_author_token",
-        "java": "MockCalmLensServerClient.signAuthorToken",
-        "ruby": "CalmLens::MockServerClient.sign_author_token",
-        "php": "Testing\\MockServerClient::signAuthorToken",
-        "swift": "MockServerClient.signAuthorToken"
-      }
-    },
-    {
-      "id": "uploadTokens.signAt",
-      "kind": "mock-function",
-      "description": "Signs an upload token with a fixed clock and nonce, for exact test tokens.",
-      "names": {
-        "javascript": "testing.signUploadToken",
-        "python": "testing.sign_upload_token",
-        "go": "calmlenstest.SignUploadToken",
-        "rust": "testing::sign_upload_token",
-        "java": "MockCalmLensServerClient.signUploadToken",
-        "ruby": "CalmLens::MockServerClient.sign_upload_token",
-        "php": "Testing\\MockServerClient::signUploadToken",
-        "swift": "MockServerClient.signUploadToken"
+        "javascript": "testing.signClientToken",
+        "python": "testing.sign_client_token",
+        "go": "calmlenstest.SignClientToken",
+        "rust": "testing::sign_client_token",
+        "java": "MockCalmLensServerClient.signClientToken",
+        "ruby": "CalmLens::MockServerClient.sign_client_token",
+        "php": "Testing\\MockServerClient::signClientToken",
+        "swift": "MockServerClient.signClientToken"
       }
     },
     {
@@ -3451,28 +3466,35 @@
       "kind": "permission-denied"
     },
     {
-      "code": "picker/token-required",
+      "code": "client-token/required",
       "status": 401,
       "retryable": false,
       "local": false,
       "kind": "authentication"
     },
     {
-      "code": "picker/token-invalid",
+      "code": "client-token/invalid",
       "status": 401,
       "retryable": false,
       "local": false,
       "kind": "authentication"
     },
     {
-      "code": "picker/token-expired",
+      "code": "client-token/expired",
       "status": 401,
       "retryable": false,
       "local": false,
       "kind": "authentication"
     },
     {
-      "code": "picker/rate-limited",
+      "code": "client-token/used",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
+      "code": "client-token/rate-limited",
       "status": 429,
       "retryable": true,
       "local": false,
@@ -3535,6 +3557,13 @@
       "kind": "conflict"
     },
     {
+      "code": "post/not-visible",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
       "code": "post/rate-limited",
       "status": 429,
       "retryable": true,
@@ -3550,20 +3579,6 @@
     },
     {
       "code": "author/session-invalid",
-      "status": 401,
-      "retryable": false,
-      "local": false,
-      "kind": "authentication"
-    },
-    {
-      "code": "author/token-invalid",
-      "status": 401,
-      "retryable": false,
-      "local": false,
-      "kind": "authentication"
-    },
-    {
-      "code": "author/token-expired",
       "status": 401,
       "retryable": false,
       "local": false,
@@ -3752,13 +3767,6 @@
       "kind": "permission-denied"
     },
     {
-      "code": "uploader/token-required",
-      "status": 401,
-      "retryable": false,
-      "local": false,
-      "kind": "authentication"
-    },
-    {
       "code": "remote-url/not-allowed",
       "status": 403,
       "retryable": false,
@@ -3850,21 +3858,7 @@
       "kind": "not-found"
     },
     {
-      "code": "upload-token/invalid",
-      "status": 401,
-      "retryable": false,
-      "local": false,
-      "kind": "authentication"
-    },
-    {
-      "code": "upload-token/expired",
-      "status": 401,
-      "retryable": false,
-      "local": false,
-      "kind": "authentication"
-    },
-    {
-      "code": "upload-token/used",
+      "code": "metadata-field/already-exists",
       "status": 409,
       "retryable": false,
       "local": false,
@@ -4069,10 +4063,10 @@
       "observedBy": []
     },
     {
-      "id": "uploadTokenExpiresInSeconds",
+      "id": "clientTokenExpiresInSeconds",
       "value": 600,
       "unit": "seconds",
-      "description": "uploadTokens.sign's expiresIn when omitted.",
+      "description": "clientTokens.sign's expiresIn when omitted.",
       "observedBy": []
     },
     {

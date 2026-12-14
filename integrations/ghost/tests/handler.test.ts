@@ -103,7 +103,7 @@ describe("CalmLens webhooks", () => {
     const raw = JSON.stringify(toWebhookEventPayload(decision));
     const headers = await createWebhookHeaders({
       secret: CALMLENS_SECRET,
-      body: raw,
+      payload: raw,
       deliveryId: "d1",
     });
     const response = await handler(
@@ -130,9 +130,11 @@ describe("CalmLens Comments sign-in", () => {
     const claims = JSON.parse(Buffer.from(token.slice(5).split(".")[0]!, "base64url").toString());
     expect(claims).toMatchObject({
       p: "proj_abc",
-      u: "ghost-member-9b0e-uuid",
-      n: "Ada",
-      m: "ada@example.com",
+      a: {
+        u: "ghost-member-9b0e-uuid",
+        n: "Ada",
+        m: "ada@example.com",
+      },
     });
   });
 

@@ -1,0 +1,135 @@
+import {
+  CLIENT_TOKEN_DEFAULT_TTL_SECONDS,
+  CLIENT_TOKEN_MAX_TTL_SECONDS,
+  type ClientTokenClaims,
+  clientTokenKeyPrefix,
+  parseClientTokenAccept,
+  signClientToken,
+} from "../contract/ClientToken.js";
+import { invalidArgument } from "./CalmLensError";
+import type { SignClientTokenOptions, SignedClientToken } from "./CalmLensTypes";
+import { encodePathSegment } from "./CalmLensUtils";
+
+const optionalText = (value: unknown, name: string): string | undefined => {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "string") throw invalidArgument(`${name} must be a string`);
+  return value;
+};
+
+const isEmailAddress = (value: string): boolean =>
+  value.length <= 320 && /^[^\s@]+@[^\s@]+$/u.test(value);
+
+/**
+ * Signs a `clct_…` client token locally with `apiKey` (no network request). Shared by
+ * `CalmLensServerClient.clientTokens.sign`, `MockCalmLensServerClient.clientTokens.sign`, and
+ * `calmlens/testing`'s `signClientToken`.
+ */
+export const signClientTokenWithApiKey = async (
+  apiKey: string,
+  options: SignClientTokenOptions & { projectId: string },
+  { now = Date.now(), nonce = crypto.randomUUID() }: { now?: number; nonce?: string } = {},
+): Promise<SignedClientToken> => {
+  if (!options || typeof options !== "object") throw invalidArgument("Options are required");
+  const { projectId, read, upload, author, expiresIn = CLIENT_TOKEN_DEFAULT_TTL_SECONDS } = options;
+  if (typeof projectId !== "string" || !projectId) throw invalidArgument("projectId is required");
+  if (!Number.isInteger(expiresIn) || expiresIn < 1 || expiresIn > CLIENT_TOKEN_MAX_TTL_SECONDS) {
+    throw invalidArgument(
+      `expiresIn must be a whole number of seconds, 1 to ${CLIENT_TOKEN_MAX_TTL_SECONDS}`,
+    );
+  }
+
+  let readClaims: ClientTokenClaims["r"];
+  if (read !== undefined && read !== false) {
+    if (read === true) {
+      readClaims = {};
+    } else if (typeof read === "object" && read !== null && !Array.isArray(read)) {
+      if (read.folderId !== undefined) encodePathSegment(read.folderId, "Folder ID");
+      if (
+        read.accept !== undefined &&
+        (typeof read.accept !== "string" || !parseClientTokenAccept(read.accept))
+      ) {
+        throw invalidArgument(
+          "read.accept must be comma-separated MIME types or patterns such as image/* or video/mp4",
+        );
+      }
+      readClaims = {
+        ...(read.folderId !== undefined ? { f: read.folderId } : {}),
+        ...(read.accept !== undefined ? { t: read.accept } : {}),
+      };
+    } else {
+      throw invalidArgument("read must be true or an options object");
+    }
+  }
+
+  let uploadClaims: ClientTokenClaims["u"];
+  if (upload !== undefined) {
+    if (!upload || typeof upload !== "object" || Array.isArray(upload)) {
+      throw invalidArgument("upload must be an options object");
+    }
+    encodePathSegment(upload.uploaderId, "Uploader ID");
+    if (upload.singleUse !== undefined && typeof upload.singleUse !== "boolean") {
+      throw invalidArgument("upload.singleUse must be a boolean");
+    }
+    if (
+      upload.externalId !== undefined &&
+      (typeof upload.externalId !== "string" || !upload.externalId)
+    ) {
+      throw invalidArgument("upload.externalId must be a non-empty string");
+    }
+    if (
+      upload.parentId !== undefined &&
+      (typeof upload.parentId !== "string" || !upload.parentId)
+    ) {
+      throw invalidArgument("upload.parentId must be a non-empty string");
+    }
+    uploadClaims = {
+      u: upload.uploaderId,
+      ...(upload.singleUse === false ? {} : { n: nonce }),
+      ...(upload.externalId === undefined ? {} : { x: upload.externalId }),
+      ...(upload.parentId === undefined ? {} : { p: upload.parentId }),
+    };
+  }
+
+  let authorClaims: ClientTokenClaims["a"];
+  if (author !== undefined) {
+    if (!author || typeof author !== "object" || Array.isArray(author)) {
+      throw invalidArgument("author must be an options object");
+    }
+    if (typeof author.id !== "string" || !author.id || author.id.length > 256) {
+      throw invalidArgument("author.id must be a string of 1 to 256 characters");
+    }
+    if (author.name !== undefined && typeof author.name !== "string") {
+      throw invalidArgument("author.name must be a string");
+    }
+    const avatarUrl = optionalText(author.avatarUrl, "author.avatarUrl");
+    const email = optionalText(author.email, "author.email");
+    if (email !== undefined && !isEmailAddress(email)) {
+      throw invalidArgument("author.email must be an email address");
+    }
+    authorClaims = {
+      u: author.id,
+      ...(author.name === undefined ? {} : { n: author.name }),
+      ...(avatarUrl === undefined ? {} : { a: avatarUrl }),
+      ...(email === undefined ? {} : { m: email }),
+    };
+  }
+
+  if (!readClaims && !uploadClaims && !authorClaims) {
+    throw invalidArgument("Pass at least one capability: read, upload, or author");
+  }
+
+  const expiresAt = now + expiresIn * 1000;
+  const token = await signClientToken(
+    {
+      v: 1,
+      p: projectId,
+      k: clientTokenKeyPrefix(apiKey),
+      e: expiresAt,
+      ...(readClaims !== undefined ? { r: readClaims } : {}),
+      ...(uploadClaims !== undefined ? { u: uploadClaims } : {}),
+      ...(authorClaims !== undefined ? { a: authorClaims } : {}),
+    },
+    apiKey,
+  );
+  return { token, expiresAt };
+};

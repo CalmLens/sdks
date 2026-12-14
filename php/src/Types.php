@@ -118,13 +118,23 @@ namespace CalmLens;
  * @phpstan-type DiscussionPremoderation 'off'|'new-authors'|'all'
  * @phpstan-type PostStatus 'published'|'limited'|'pending'|'removed'|'deleted'
  * @phpstan-type DiscussionSettingsParams array{
- *     enabled?: bool, signIn?: array{sso?: bool, email?: bool}, premoderation?: DiscussionPremoderation,
- *     newAuthorPosts?: int, sort?: 'newest'|'oldest'|'top', reactions?: bool, replyEmails?: bool,
- *     avatarUploads?: bool, attachments?: bool, closeAfterDays?: ?int, branding?: bool,
+ *     enabled: bool, signIn: array{sso: bool, email: bool}, premoderation: DiscussionPremoderation,
+ *     newAuthorPosts: int, sort: 'newest'|'oldest'|'top', reactions: bool, replyEmails: bool,
+ *     avatarUploads: bool, attachments: bool, closeAfterDays: ?int, branding: bool,
+ * }
+ * @phpstan-type DiscussionSettingsPatchParams array{
+ *     enabled?: ?bool, signIn?: array{sso?: ?bool, email?: ?bool}|null, premoderation?: ?DiscussionPremoderation,
+ *     newAuthorPosts?: ?int, sort?: 'newest'|'oldest'|'top'|null, reactions?: ?bool, replyEmails?: ?bool,
+ *     avatarUploads?: ?bool, attachments?: ?bool, closeAfterDays?: ?int, branding?: ?bool,
  * }
  * @phpstan-type SiteThemePaletteParams array{primary: ?string, surface: ?string}
+ * @phpstan-type SiteThemePalettePatchParams array{primary?: ?string, surface?: ?string}
  * @phpstan-type SiteThemeParams array{
- *     colorScheme?: 'auto'|'light'|'dark', light?: SiteThemePaletteParams, dark?: SiteThemePaletteParams,
+ *     colorScheme: 'auto'|'light'|'dark', light: SiteThemePaletteParams, dark: SiteThemePaletteParams,
+ *     radius: ?int, fontFamily: ?string,
+ * }
+ * @phpstan-type SiteThemePatchParams array{
+ *     colorScheme?: 'auto'|'light'|'dark'|null, light?: ?SiteThemePalettePatchParams, dark?: ?SiteThemePalettePatchParams,
  *     radius?: ?int, fontFamily?: ?string,
  * }
  * @phpstan-type DiscussionImportLineParams array{

@@ -1,0 +1,293 @@
+package calmlens
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf16"
+
+	"calmlens.com/go/calmlens/internal/clock"
+)
+
+const (
+	clientTokenPrefix            = "clct_"
+	clientTokenSigningContext    = "calmlens-client-token:v1:"
+	clientTokenDefaultTTLSeconds = 600
+	clientTokenMaxTTLSeconds     = 3600
+	clientTokenAcceptMaxLength   = 500
+	clientTokenAcceptMaxTypes    = 20
+	clientTokenAuthorIDMaxLength = 256
+	clientTokenEmailMaxLength    = 320
+)
+
+var clientTokenMIMEPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9!#$&^_.+-]*/(\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$`)
+
+// ClientTokensService signs client tokens locally with the client's API key, with no request to CalmLens.
+type ClientTokensService struct{ c *ServerClient }
+
+// ClientTokenReadOptions configures read/browse access on folders, assets, and asset search.
+type ClientTokenReadOptions struct {
+	// FolderID limits reading to this folder and its subfolders.
+	FolderID *string
+	// Accept limits reading to these MIME types or patterns, comma-separated (such as "image/*,video/mp4").
+	Accept *string
+}
+
+// ClientTokenUploadOptions configures upload access through one configured uploader.
+type ClientTokenUploadOptions struct {
+	// UploaderID is the uploader the token uploads through (required).
+	UploaderID string
+	// SingleUse makes the token single-use (defaults to true when nil). Set to Ptr(false) for reusable tokens.
+	SingleUse *bool
+	// ExternalID becomes the uploaded asset's external ID when set (must not be empty).
+	ExternalID *string
+	// ParentID is an open bundle the upload joins as one of its sub-assets (must not be empty). Create
+	// the bundle on your server with Assets.Create and Type AssetTypeBundle, sign a token for each
+	// sub-asset, and complete the bundle with Assets.CompleteBundle once the browser has uploaded them.
+	ParentID *string
+}
+
+// ClientTokenAuthorOptions attaches your signed-in user's identity for Discussions SSO and upload authorId attribution.
+type ClientTokenAuthorOptions struct {
+	// ID is your user's ID, 1 to 256 characters: used directly as their CalmLens author ID (required).
+	ID string
+	// Name is the display name readers see (required when signing in to CalmLens Discussions).
+	Name *string
+	// AvatarURL is the user's picture's URL; empty leaves it out. CalmLens imports it once per
+	// URL, moderates it and serves it from its CDN; a picture the author uploaded themselves
+	// takes precedence.
+	AvatarURL string
+	// Email is an email address for reply notifications, at most 320 characters; empty leaves it out.
+	Email string
+}
+
+// SignClientTokenOptions describes one client token. Pass at least one of Read, Upload, or Author.
+type SignClientTokenOptions struct {
+	// Read grants read/browse access on folders, assets, and asset search. Pass &ClientTokenReadOptions{} for whole-project access.
+	Read *ClientTokenReadOptions
+	// Upload grants upload access through one configured uploader.
+	Upload *ClientTokenUploadOptions
+	// Author attaches your signed-in user's identity for Discussions SSO and upload authorId attribution.
+	Author *ClientTokenAuthorOptions
+	// ExpiresIn is how long the token lasts, in seconds, 1 to 3600. Zero means 600 (10 minutes).
+	ExpiresIn int
+}
+
+// SignedClientToken is a signed client token and when it stops being accepted.
+type SignedClientToken struct {
+	// Token is the `clct_…` token you pass to `<CalmLensMediaPicker>`, `<CalmLensUploader>`, `<CalmLensComments>`, or `CalmLensAppClient`.
+	Token string `json:"token"`
+	// ExpiresAt is when the token stops being accepted, in milliseconds since the Unix epoch.
+	ExpiresAt int64 `json:"expiresAt"`
+}
+
+// Sign signs a `clct_…` client token locally with the client's API key and ProjectID, with no network request.
+func (s *ClientTokensService) Sign(_ context.Context, options SignClientTokenOptions) (*SignedClientToken, error) {
+	return signClientToken(s.c.options.APIKey, s.c.options.ProjectID, options, s.c.now(), "")
+}
+
+func init() {
+	clock.SignClientToken = func(apiKey, projectID string, options any, now time.Time, nonce string) (any, error) {
+		return signClientToken(apiKey, projectID, options.(SignClientTokenOptions), now, nonce)
+	}
+}
+
+func newClientTokenNonce() (string, error) {
+	nonce := make([]byte, 16)
+	if _, err := rand.Read(nonce); err != nil {
+		return "", err
+	}
+	nonce[6] = nonce[6]&0x0f | 0x40
+	nonce[8] = nonce[8]&0x3f | 0x80
+	hexNonce := hex.EncodeToString(nonce)
+	return hexNonce[0:8] + "-" + hexNonce[8:12] + "-" + hexNonce[12:16] + "-" + hexNonce[16:20] + "-" + hexNonce[20:], nil
+}
+
+// signClientToken signs a token at now with nonce, after the checks Sign makes.
+func signClientToken(apiKey, projectID string, options SignClientTokenOptions, now time.Time, nonce string) (*SignedClientToken, error) {
+	if projectID == "" {
+		return nil, invalid(CodeSDKInvalidArgument, "ProjectID is required")
+	}
+	ttl := options.ExpiresIn
+	if ttl == 0 {
+		ttl = clientTokenDefaultTTLSeconds
+	}
+	if ttl < 1 || ttl > clientTokenMaxTTLSeconds {
+		return nil, invalid(CodeSDKInvalidArgument, "ExpiresIn must be a whole number of seconds, 1 to 3600 (0 for the default)")
+	}
+	if options.Read != nil {
+		if options.Read.FolderID != nil {
+			if *options.Read.FolderID == "" {
+				return nil, invalid(CodeSDKInvalidArgument, "Folder ID is required")
+			}
+			if *options.Read.FolderID == "." || *options.Read.FolderID == ".." {
+				return nil, invalid(CodeSDKInvalidArgument, `Folder ID cannot be "." or ".."`)
+			}
+		}
+		if options.Read.Accept != nil && !parseClientTokenAccept(*options.Read.Accept) {
+			return nil, invalid(CodeSDKInvalidArgument, "Read.Accept must be comma-separated MIME types or patterns such as image/* or video/mp4")
+		}
+	}
+	var uploadNonce string
+	if options.Upload != nil {
+		if options.Upload.UploaderID == "" {
+			return nil, invalid(CodeSDKInvalidArgument, "Uploader ID is required")
+		}
+		if options.Upload.UploaderID == "." || options.Upload.UploaderID == ".." {
+			return nil, invalid(CodeSDKInvalidArgument, `Uploader ID cannot be "." or ".."`)
+		}
+		if options.Upload.ExternalID != nil && *options.Upload.ExternalID == "" {
+			return nil, invalid(CodeSDKInvalidArgument, "Upload.ExternalID must be a non-empty string")
+		}
+		if options.Upload.ParentID != nil && *options.Upload.ParentID == "" {
+			return nil, invalid(CodeSDKInvalidArgument, "Upload.ParentID must be a non-empty string")
+		}
+		if options.Upload.SingleUse == nil || *options.Upload.SingleUse {
+			uploadNonce = nonce
+			if uploadNonce == "" {
+				var err error
+				uploadNonce, err = newClientTokenNonce()
+				if err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+	if options.Author != nil {
+		if options.Author.ID == "" || len(utf16.Encode([]rune(options.Author.ID))) > clientTokenAuthorIDMaxLength {
+			return nil, invalid(CodeSDKInvalidArgument, "Author.ID must be 1 to 256 characters")
+		}
+		if options.Author.Email != "" && !isEmailAddress(options.Author.Email) {
+			return nil, invalid(CodeSDKInvalidArgument, "Author.Email must be an email address")
+		}
+	}
+	if options.Read == nil && options.Upload == nil && options.Author == nil {
+		return nil, invalid(CodeSDKInvalidArgument, "Pass at least one capability: Read, Upload, or Author")
+	}
+
+	prefixLength := 8
+	if strings.HasPrefix(apiKey, "clsk_") {
+		prefixLength = 13
+	}
+	prefixLength = min(prefixLength, len(apiKey))
+	expiresAt := now.UnixMilli() + int64(ttl)*1000
+
+	// The claims in their fixed order, encoded as JSON.stringify writes them.
+	var claims strings.Builder
+	claims.WriteString(`{"v":1,"p":` + jsonString(projectID) + `,"k":` + jsonString(apiKey[:prefixLength]) + `,"e":` + strconv.FormatInt(expiresAt, 10))
+	if options.Read != nil {
+		claims.WriteString(`,"r":{`)
+		first := true
+		if options.Read.FolderID != nil {
+			claims.WriteString(`"f":` + jsonString(*options.Read.FolderID))
+			first = false
+		}
+		if options.Read.Accept != nil {
+			if !first {
+				claims.WriteByte(',')
+			}
+			claims.WriteString(`"t":` + jsonString(*options.Read.Accept))
+		}
+		claims.WriteByte('}')
+	}
+	if options.Upload != nil {
+		claims.WriteString(`,"u":{"u":` + jsonString(options.Upload.UploaderID))
+		if uploadNonce != "" {
+			claims.WriteString(`,"n":` + jsonString(uploadNonce))
+		}
+		if options.Upload.ExternalID != nil {
+			claims.WriteString(`,"x":` + jsonString(*options.Upload.ExternalID))
+		}
+		if options.Upload.ParentID != nil {
+			claims.WriteString(`,"p":` + jsonString(*options.Upload.ParentID))
+		}
+		claims.WriteByte('}')
+	}
+	if options.Author != nil {
+		claims.WriteString(`,"a":{"u":` + jsonString(options.Author.ID))
+		if options.Author.Name != nil {
+			claims.WriteString(`,"n":` + jsonString(*options.Author.Name))
+		}
+		if options.Author.AvatarURL != "" {
+			claims.WriteString(`,"a":` + jsonString(options.Author.AvatarURL))
+		}
+		if options.Author.Email != "" {
+			claims.WriteString(`,"m":` + jsonString(options.Author.Email))
+		}
+		claims.WriteByte('}')
+	}
+	claims.WriteByte('}')
+
+	body := base64.RawURLEncoding.EncodeToString([]byte(claims.String()))
+	keyHash := sha256.Sum256([]byte(apiKey))
+	mac := hmac.New(sha256.New, []byte(hex.EncodeToString(keyHash[:])))
+	mac.Write([]byte(clientTokenSigningContext + body))
+	return &SignedClientToken{Token: clientTokenPrefix + body + "." + hex.EncodeToString(mac.Sum(nil)), ExpiresAt: expiresAt}, nil
+}
+
+func parseClientTokenAccept(accept string) bool {
+	if len(utf16.Encode([]rune(accept))) > clientTokenAcceptMaxLength {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, part := range strings.Split(accept, ",") {
+		if kind := strings.ToLower(strings.TrimSpace(part)); kind != "" {
+			if !clientTokenMIMEPattern.MatchString(kind) {
+				return false
+			}
+			seen[kind] = true
+		}
+	}
+	return len(seen) > 0 && len(seen) <= clientTokenAcceptMaxTypes
+}
+
+// isEmailAddress reports whether text is one "@" with text either side, no whitespace and at most
+// 320 characters.
+func isEmailAddress(text string) bool {
+	local, domain, found := strings.Cut(text, "@")
+	return found && local != "" && domain != "" && !strings.Contains(domain, "@") &&
+		len(utf16.Encode([]rune(text))) <= clientTokenEmailMaxLength && !strings.ContainsFunc(text, unicode.IsSpace)
+}
+
+// jsonString quotes text as JavaScript's JSON.stringify does: only the quote, the backslash and
+// control characters are escaped, and everything else (U+2028 and U+2029 included) is written
+// as UTF-8.
+func jsonString(text string) string {
+	var out strings.Builder
+	out.WriteByte('"')
+	for _, r := range text {
+		switch r {
+		case '"':
+			out.WriteString(`\"`)
+		case '\\':
+			out.WriteString(`\\`)
+		case '\b':
+			out.WriteString(`\b`)
+		case '\f':
+			out.WriteString(`\f`)
+		case '\n':
+			out.WriteString(`\n`)
+		case '\r':
+			out.WriteString(`\r`)
+		case '\t':
+			out.WriteString(`\t`)
+		default:
+			if r < 0x20 {
+				out.WriteString(`\u00`)
+				out.WriteString(strconv.FormatInt(int64(r)>>4, 16) + strconv.FormatInt(int64(r)&0xf, 16))
+			} else {
+				out.WriteRune(r)
+			}
+		}
+	}
+	out.WriteByte('"')
+	return out.String()
+}

@@ -221,7 +221,7 @@ describe("calmlens listen", () => {
   });
 
   test("starts from now, follows the cursor and filters event types", async () => {
-    const calls: Array<{ cursor?: string; pageSize?: number }> = [];
+    const calls: Array<{ cursor?: string; pageSize?: number; since?: number }> = [];
     const controller = new AbortController();
     const [uploadedId, allowedId] = [newId("evt"), newId("evt")];
     const pages = [
@@ -267,7 +267,7 @@ describe("calmlens listen", () => {
       },
     });
 
-    expect(calls[0]).toEqual({});
+    expect(calls[0]).toEqual({ since: expect.any(Number) });
     expect(calls[1]).toEqual({ cursor: "c0", pageSize: 100 });
     expect(calls[2]).toEqual({ cursor: "c1", pageSize: 100 });
     expect(forwarded).toEqual([allowedId]);

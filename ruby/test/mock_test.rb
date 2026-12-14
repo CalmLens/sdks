@@ -438,3 +438,72 @@ class MockModerationInputTest < Minitest::Test
     ], seen
   end
 end
+
+class MockCleanupsTest < Minitest::Test
+  def test_metadata_map_validation_on_create_classify_update_and_batch
+    mock = CalmLens::MockServerClient.new
+    seed_metadata_fields(mock)
+    asset = mock.assets.create(
+      name: 'photo.png', alt_text: 'A photo', content: { data: 'png', type: 'image/png' },
+      metadata: { 'title' => 'Hello', 'count' => 3, 'active' => true,
+                  'publishedOn' => '2026-01-15', 'source' => 'https://example.com' }
+    )
+    assert_equal 'A photo', asset.alt_text
+    assert_equal({ 'title' => 'Hello', 'count' => 3, 'active' => true,
+                   'publishedOn' => '2026-01-15', 'source' => 'https://example.com' }, asset.metadata)
+
+    [{ 'title' => 123 }, { 'count' => 'three' }, { 'active' => 'yes' },
+     { 'publishedOn' => 'not-a-date' }, { 'source' => 'not-a-url' }].each do |bad_meta|
+      assert_raises(CalmLens::BadRequestError, bad_meta.inspect) do
+        mock.assets.classify(name: 'bad.txt', content: { data: 'x', type: 'text/plain' }, metadata: bad_meta)
+      end
+      assert_raises(CalmLens::BadRequestError, bad_meta.inspect) { mock.assets.update(asset.id, metadata: bad_meta) }
+      assert_raises(CalmLens::BadRequestError, bad_meta.inspect) do
+        mock.assets.batch(asset_ids: [asset.id], operation: 'update-metadata', metadata: bad_meta)
+      end
+    end
+  end
+
+  def test_batch_set_visibility_and_metadata_clear
+    mock = CalmLens::MockServerClient.new
+    seed_metadata_fields(mock)
+    asset = mock.assets.create(name: 'photo.png', content: { data: 'png', type: 'image/png' },
+                               metadata: { 'title' => 'Hello', 'count' => 3 })
+
+    mock.assets.batch(asset_ids: [asset.id], operation: 'set-visibility', visibility: 'public')
+    assert_equal 'public', mock.assets.retrieve(asset.id).visibility
+
+    mock.assets.batch(asset_ids: [asset.id], operation: 'update-metadata', metadata: { 'title' => nil, 'count' => 5 })
+    after_batch = mock.assets.retrieve(asset.id)
+    refute after_batch.metadata.key?('title')
+    assert_equal 5, after_batch.metadata['count']
+  end
+
+  def seed_metadata_fields(mock)
+    mock.metadata_fields.create(id: 'title', title: 'Title', type: 'string')
+    mock.metadata_fields.create(id: 'count', title: 'Count', type: 'number')
+    mock.metadata_fields.create(id: 'active', title: 'Active', type: 'boolean')
+    mock.metadata_fields.create(id: 'publishedOn', title: 'Published', type: 'date')
+    mock.metadata_fields.create(id: 'source', title: 'Source', type: 'url')
+  end
+
+  def test_authors_list_signals_limit_and_asset_timeline_route
+    mock = CalmLens::MockServerClient.new
+    a1 = mock.assets.classify(name: 'a1.txt', author_id: 'u1', content: { data: 'a', type: 'text/plain' })
+    mock.assets.classify(name: 'a2.txt', author_id: 'u1', content: { data: 'b', type: 'text/plain' })
+    mock.decide(a1.id, 'blocked')
+
+    mock.clear_requests
+    signals = mock.authors.list_signals('u1', limit: 1)
+    assert_equal 'limit=1', URI(mock.requests.last.url).query
+    assert_operator signals.items.size, :<=, 1
+
+    assert_raises(CalmLens::BadRequestError) { mock.authors.list_signals('u1', limit: 0) }
+    assert_raises(CalmLens::BadRequestError) { mock.authors.list_signals('u1', limit: 101) }
+
+    mock.clear_requests
+    timeline = mock.assets.list_timeline(a1.id)
+    assert_equal "/assets/#{a1.id}/timeline", mock.requests.last.path
+    assert_kind_of Array, timeline.items
+  end
+end

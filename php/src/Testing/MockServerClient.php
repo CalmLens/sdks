@@ -7,6 +7,7 @@ namespace CalmLens\Testing;
 use CalmLens\Assets;
 use CalmLens\CalmLensException;
 use CalmLens\Cdn;
+use CalmLens\ClientTokens;
 use CalmLens\ErrorCodes;
 use CalmLens\Internal\AssetGrantSigner;
 use CalmLens\Internal\Session;
@@ -15,13 +16,11 @@ use CalmLens\Internal\UploadForm;
 use CalmLens\Internal\UploadMimeTypes;
 use CalmLens\Internal\Values;
 use CalmLens\Model\Asset;
-use CalmLens\Model\AuthorToken;
+use CalmLens\Model\ClientToken;
 use CalmLens\Model\Event;
 use CalmLens\Model\SignedAssetUrl;
-use CalmLens\Model\UploadToken;
 use CalmLens\SdkErrorCodes;
 use CalmLens\ServerClient;
-use CalmLens\UploadTokens;
 use CalmLens\Webhooks;
 use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\ServerRequest;
@@ -103,8 +102,8 @@ final class MockServerClient
     /** The ThumbHash the mock gives every processed asset's preview, standing in for one computed from its pixels. */
     public const THUMBHASH = '1QcSHQRnh493V4dIh4eXh1h4kJUI';
     /** Audio and video formats browsers play as uploaded, so the API serves them as stored. */
-    /** How far ahead of the longest token lifetime an upload token's expiry may be, for clock skew. */
-    private const UPLOAD_TOKEN_CLOCK_SKEW_MS = 60_000;
+    /** How far ahead of the longest token lifetime a client token's expiry may be, for clock skew. */
+    private const CLIENT_TOKEN_CLOCK_SKEW_MS = 60_000;
     private const BROWSER_SAFE_MEDIA_FORMATS = ['video/mp4', 'audio/mpeg', 'audio/aac', 'audio/mp4', 'audio/x-m4a', 'audio/ogg'];
     /** Spreadsheets, which have no rendered file or preview. */
     private const SPREADSHEET_MIME_TYPES = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -115,9 +114,9 @@ final class MockServerClient
     private const WAVEFORM_SIZE = ['width' => 1200, 'height' => 300];
     /** The resources an asset's CDN path names. */
     private const PATH_RESOURCES = ['original', 'rendered', 'preview', 'hls', 'captions', 'embed', 'placeholder', 'info'];
-    /** The longest a signed asset URL and an upload token may last, in seconds, as the CDN and API allow. */
+    /** The longest a signed asset URL and a client token may last, in seconds, as the CDN and API allow. */
     private const SIGNED_URL_MAX_EXPIRES_IN = 86400;
-    private const UPLOAD_TOKEN_MAX_EXPIRES_IN = 3600;
+    private const CLIENT_TOKEN_MAX_EXPIRES_IN = 3600;
     /** The ISO 3166-1 alpha-2 countries a viewer's region can be, as the CDN reads claims. EU is not a viewer country. */
     private const VIEWER_COUNTRIES = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW';
     /** The largest uploads, in bytes, as the API's plan limits allow (with billing set up). */
@@ -181,8 +180,8 @@ final class MockServerClient
         'assets.uploadPart', 'assets.move', 'assets.classifyFeatures', 'assets.retry', 'assets.completeBundle', 'assets.decide', 'assets.requestReview', 'assets.removeContent', 'assets.delete',
         'assets.restore', 'assets.rollback', 'assets.listVersions', 'assets.eachVersion', 'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'authors.list',
-        'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'authors.export', 'authors.deleteAvatar', 'authors.updateProfile', 'authors.endSessions', 'projects.getPlatformSettings', 'projects.updatePlatformSettings',
-        'projects.createPickerToken', 'projects.importDiscussions', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
+        'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'authors.export', 'authors.deleteAvatar', 'authors.updateProfile', 'authors.endSessions',
+        'projects.importDiscussions', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
         'domains.update', 'domains.delete', 'threads.list', 'threads.each', 'threads.retrieve',
         'threads.update', 'posts.list', 'posts.each', 'posts.retrieve', 'posts.update', 'hashLists.list', 'hashLists.each',
         'hashLists.retrieve', 'hashLists.create', 'hashLists.update', 'hashLists.delete', 'hashLists.listEntries', 'hashLists.eachEntry',
@@ -190,8 +189,9 @@ final class MockServerClient
         'policies.update', 'policies.reset', 'policies.upgrade', 'policies.setAutomaticUpdates', 'policies.delete',
         'policies.retrieveAssigned', 'policies.assign', 'lenses.list', 'lenses.each', 'lenses.create', 'lenses.retrieve',
         'lenses.update', 'lenses.delete', 'ensureLens', 'ensureLenses', 'uploaders.list', 'uploaders.each',
-        'uploaders.ensure', 'uploaders.delete', 'projectSettings.get', 'projectSettings.update', 'projectSettings.patch', 'metadataFields.list',
-        'metadataFields.ensure', 'metadataFields.delete'];
+        'uploaders.retrieve', 'uploaders.create', 'uploaders.update', 'uploaders.ensure', 'uploaders.delete',
+        'projectSettings.retrieve', 'projectSettings.replace', 'projectSettings.update',
+        'metadataFields.list', 'metadataFields.retrieve', 'metadataFields.create', 'metadataFields.update', 'metadataFields.ensure', 'metadataFields.delete'];
     private const ACTIVE_CONTENT_TYPES = ['image/svg+xml', 'application/xhtml+xml', 'text/html', 'application/xml', 'text/xml'];
     /** Content types a URL upload stores nothing for: the URL is a web page, a `website` asset. */
     private const WEBSITE_TYPES = ['text/html', 'application/xhtml+xml'];
@@ -226,8 +226,6 @@ final class MockServerClient
      *   and the record's start as `createdAt`. Strikes are counted from `assets` when read.
      */
     public array $authors = [];
-    /** @var array|null Platform settings, initialized on first access. */
-    public ?array $platformSettings = null;
     /** @var array<string, array> Custom domains by ID, oldest first, as the API returns them. */
     public array $domains = [];
     /** @var array<string, array> Discussion threads by ID, oldest first: the API's fields but `postCount`, counted when read. */
@@ -289,8 +287,8 @@ final class MockServerClient
     private ?array $grants;
     /** The client's API key: a CDN request without it, as `fetchCdn` sends, has no grants. */
     private string $apiKey;
-    /** @var array<string, true> the nonces of upload tokens a browser upload used */
-    private array $usedUploadTokens = [];
+    /** @var array<string, true> the nonces of single-use client tokens a browser upload used */
+    private array $usedClientTokens = [];
     /** Sends a CDN request through the mock without the API key, for `fetchCdn`. */
     private MockHttpClient $browser;
     private float $elapsed = 0.0;
@@ -298,7 +296,7 @@ final class MockServerClient
     /** Every API cursor list returns this many items unless `pageSize` says otherwise. */
     private const DEFAULT_PAGE_SIZE = 50;
     private const MAX_PAGE_SIZE = 100;
-    /** The status of the response being answered: 200, 201 for a new folder, hash list, entry, policy or picker token, or 202 for a queued batch. */
+    /** The status of the response being answered: 200, 201 for a new folder, hash list, entry or policy, or 202 for a queued batch. */
     private int $status = 200;
     private \Closure $now;
     private \Closure $createId;
@@ -405,83 +403,86 @@ final class MockServerClient
     }
 
     /**
-     * Signs an upload token like `uploadTokens->sign`, with the same validation, at a fixed clock
-     * (`now`, epoch milliseconds) and nonce, so tests can compare exact tokens.
-     */
-    public static function signUploadToken(#[\SensitiveParameter] string $apiKey, array $options, int $now, string $nonce): UploadToken
-    {
-        return \CalmLens\Internal\UploadTokenSigner::sign($apiKey, $options, $now, $nonce);
-    }
-
-    /**
-     * Signs an author token like `authorTokens->sign`, with the same validation, at a fixed
-     * clock (`now`, epoch milliseconds), so tests can compare exact tokens.
+     * Signs a client token like `clientTokens->sign`, with the same validation, at a fixed clock
+     * (`now`, epoch milliseconds) and `nonce`, so tests can compare exact tokens.
      *
      * @param array{
-     *     projectId: string, user: array{id: string, name: string, avatarUrl?: ?string, email?: ?string},
-     *     expiresInSeconds?: int,
+     *     projectId: string,
+     *     read?: bool|array{folderId?: ?string, accept?: ?string},
+     *     upload?: array{uploaderId: string, singleUse?: ?bool, externalId?: ?string, parentId?: ?string},
+     *     author?: array{id: string, name?: ?string, avatarUrl?: ?string, email?: ?string},
+     *     expiresIn?: int,
      * } $options
      */
-    public static function signAuthorToken(#[\SensitiveParameter] string $apiKey, array $options, int $now): AuthorToken
+    public static function signClientToken(#[\SensitiveParameter] string $apiKey, array $options, int $now, ?string $nonce = null): ClientToken
     {
-        return \CalmLens\Internal\AuthorTokenSigner::sign($apiKey, $options, $now);
+        return \CalmLens\Internal\ClientTokenSigner::sign($apiKey, $options, $now, $nonce ?? Values::uuid());
     }
 
     /**
      * Simulates a browser uploading through an uploader, as CalmLens receives it at `POST
      * /uploaders/:id/assets`: the uploader (made with `uploaders->ensure`) must be on, its project
-     * must accept the page's `origin` (a project without origins accepts any), its `token` must be one
-     * this client's API key signed for the uploader (`uploadTokens->sign`) and still good, and an
-     * uploader that needs a token refuses an upload without one. Each token uploads one asset,
-     * under the external ID and author ID it was signed for. The asset then goes through the uploader (its
-     * folder, visibility, content types, size and
-     * processing options) and is processed like any upload, with its `asset.uploaded` event. It
-     * isn't one of `requests()`. A refused upload throws the API's error, such as
-     * `uploader/token-required`, `upload-token/invalid`, `upload-token/expired`,
-     * `upload-token/used` or `uploader/origin-not-allowed`. Like CalmLens, the upload waits
-     * for its decision unless `queue` is true, which returns as soon as it is stored, with its
-     * decision pending, as an upload sent with `?wait=false` does.
+     * must accept the page's `origin` (a project without origins accepts any), its `token` must be a
+     * `clct_…` client token this client's API key signed for the uploader (`clientTokens->sign`) and
+     * still good, and an uploader that needs a token refuses an upload without one. Single-use tokens
+     * upload one asset, under the external ID and author ID it was signed for. The asset then goes
+     * through the uploader (its folder, visibility, content types, size and processing options) and is
+     * processed like any upload, with its `asset.uploaded` event. It isn't one of `requests()`. A
+     * refused upload throws the API's error, such as `client-token/required`, `client-token/invalid`,
+     * `client-token/expired`, `client-token/used` or `uploader/origin-not-allowed`. Like CalmLens,
+     * the upload waits for its decision unless `queue` is true, which returns as soon as it is stored,
+     * with its decision pending, as an upload sent with `?wait=false` does.
      *
      * @param array{name: string, data: string, type: string, token?: ?string, origin?: ?string, queue?: bool} $upload
-     *     the file's name, bytes and content type, and, as the page sends them, the upload token and the page's origin
+     *     the file's name, bytes and content type, and, as the page sends them, the client token and the page's origin
      */
     public function receiveBrowserUpload(string $uploaderId, array $upload): Asset
     {
         $uploader = $this->uploader($uploaderId);
         // Like the API, a project with no origins accepts uploads from anywhere.
-        $origins = $this->platformSettings()['origins'];
+        $origins = $this->toProjectSettings()['settings']['origins'];
         $origin = $upload['origin'] ?? null;
         if ($origins !== [] && ($origin === null || !self::originAllowed($origins, $origin))) {
             self::fail(ErrorCodes::UPLOADER_ORIGIN_NOT_ALLOWED, null, 'This page may not upload through this uploader.');
         }
         $token = $upload['token'] ?? null;
-        $claims = $token === null ? null : $this->verifyUploadToken($token, $uploaderId);
-        if ($uploader['access'] === 'token' && $claims === null) {
-            self::fail(ErrorCodes::UPLOADER_TOKEN_REQUIRED, null, 'This uploader needs an upload token.');
+        if ($uploader['access'] === 'token' && $token === null) {
+            self::fail('client-token/required', 401, 'This uploader needs a client token.');
         }
-        $nonce = is_string($claims['n'] ?? null) ? $claims['n'] : null;
-        if ($nonce !== null && isset($this->usedUploadTokens[$nonce])) {
-            self::fail(ErrorCodes::UPLOAD_TOKEN_USED, null, 'This upload token was already used.');
+        $claims = $token === null ? null : $this->verifyClientUploadToken($token, $uploaderId);
+        $uploadClaims = is_array($claims['u'] ?? null) ? $claims['u'] : null;
+        $authorClaims = is_array($claims['a'] ?? null) ? $claims['a'] : null;
+        $nonce = null;
+        if ($uploadClaims !== null && array_key_exists('n', $uploadClaims)) {
+            if (!is_string($uploadClaims['n']) || $uploadClaims['n'] === '') {
+                self::fail('client-token/invalid', 401, 'This client token is not valid.');
+            }
+            $nonce = $uploadClaims['n'];
+            if (isset($this->usedClientTokens[$nonce])) {
+                self::fail('client-token/used', 409, 'This client token was already used.');
+            }
         }
         $options = ['name' => $upload['name'], 'uploaderId' => $uploaderId, 'contentType' => $upload['type']];
-        if (is_string($claims['x'] ?? null)) {
-            $options['externalId'] = $claims['x'];
+        if (is_string($uploadClaims['x'] ?? null)) {
+            $options['externalId'] = $uploadClaims['x'];
         }
-        if (is_string($claims['a'] ?? null)) {
-            $options['authorId'] = $claims['a'];
+        if (is_string($authorClaims['u'] ?? null)) {
+            $options['authorId'] = $authorClaims['u'];
         }
         // Like the API, the sub-asset of a bundle the server signed into the token.
-        if (is_string($claims['p'] ?? null)) {
-            $options['parentId'] = $claims['p'];
+        if (is_string($uploadClaims['p'] ?? null)) {
+            $options['parentId'] = $uploadClaims['p'];
         }
         if ($nonce !== null) {
-            $this->usedUploadTokens[$nonce] = true;
+            $this->usedClientTokens[$nonce] = true;
         }
         try {
             $asset = $this->createAsset($options, (bool) ($upload['queue'] ?? false), $upload['data'], false);
         } catch (CalmLensException $refused) {
             // Like the API, a refused upload frees its token again.
-            unset($this->usedUploadTokens[(string) $nonce]);
+            if ($nonce !== null) {
+                unset($this->usedClientTokens[$nonce]);
+            }
             throw $refused;
         }
         return Asset::constructFrom($this->published($asset));
@@ -510,30 +511,35 @@ final class MockServerClient
         return false;
     }
 
-    /** An upload token's claims, when the client's API key signed it for `$uploaderId` and it is still good. */
-    private function verifyUploadToken(string $token, string $uploaderId): array
+    /** A client token's claims, when the client's API key signed it for this project and `$uploaderId` and it is still good. */
+    private function verifyClientUploadToken(string $token, string $uploaderId): array
     {
-        $dot = strrpos($token, '.');
-        if (!str_starts_with($token, UploadTokens::PREFIX) || $dot === false || $dot < strlen(UploadTokens::PREFIX)) {
-            self::fail(ErrorCodes::UPLOAD_TOKEN_INVALID, null, 'This upload token is not valid.');
+        if (preg_match('/^clct_([A-Za-z0-9_-]+)\.([0-9a-f]{64})$/D', $token, $matches) !== 1) {
+            self::fail('client-token/invalid', 401, 'This client token is not valid.');
         }
-        $body = substr($token, strlen(UploadTokens::PREFIX), $dot - strlen(UploadTokens::PREFIX));
+        [$body, $signature] = [$matches[1], $matches[2]];
         $decoded = base64_decode(strtr($body, '-_', '+/'), true);
         $claims = $decoded === false ? null : json_decode($decoded, true);
-        if (!is_array($claims) || ($claims['u'] ?? null) !== $uploaderId || !is_int($claims['e'] ?? null)) {
-            self::fail(ErrorCodes::UPLOAD_TOKEN_INVALID, null, 'This upload token is not valid.');
+        if (!is_array($claims)
+            || ($claims['v'] ?? null) !== 1
+            || ($claims['p'] ?? null) !== $this->projectId
+            || !is_string($claims['k'] ?? null) || $claims['k'] === ''
+            || !is_array($claims['u'] ?? null)
+            || ($claims['u']['u'] ?? null) !== $uploaderId
+            || (!is_int($claims['e'] ?? null) && !(is_float($claims['e'] ?? null) && is_finite($claims['e'])))) {
+            self::fail('client-token/invalid', 401, 'This client token is not valid.');
         }
         $now = ($this->now)();
         if ($claims['e'] <= $now) {
-            self::fail(ErrorCodes::UPLOAD_TOKEN_EXPIRED, null, 'This upload token has expired.');
+            self::fail('client-token/expired', 401, 'This client token has expired.');
         }
-        if ($claims['e'] > $now + self::UPLOAD_TOKEN_MAX_EXPIRES_IN * 1000 + self::UPLOAD_TOKEN_CLOCK_SKEW_MS) {
-            self::fail(ErrorCodes::UPLOAD_TOKEN_INVALID, null, 'The upload token lasts longer than ' . self::UPLOAD_TOKEN_MAX_EXPIRES_IN
-                . ' seconds, the longest an upload token may last. Sign it with a shorter expiresIn.', ['maxExpiresInSeconds' => self::UPLOAD_TOKEN_MAX_EXPIRES_IN]);
+        if ($claims['e'] > $now + self::CLIENT_TOKEN_MAX_EXPIRES_IN * 1000 + self::CLIENT_TOKEN_CLOCK_SKEW_MS) {
+            self::fail('client-token/invalid', 401, 'The client token lasts longer than ' . self::CLIENT_TOKEN_MAX_EXPIRES_IN
+                . ' seconds, the longest a client token may last. Sign it with a shorter expiresIn.', ['maxExpiresInSeconds' => self::CLIENT_TOKEN_MAX_EXPIRES_IN]);
         }
-        $expected = hash_hmac('sha256', UploadTokens::SIGNING_CONTEXT . $body, hash('sha256', $this->apiKey));
-        if (!hash_equals($expected, substr($token, $dot + 1))) {
-            self::fail(ErrorCodes::UPLOAD_TOKEN_INVALID, null, 'This upload token is not valid.');
+        $expected = hash_hmac('sha256', ClientTokens::SIGNING_CONTEXT . $body, hash('sha256', $this->apiKey));
+        if (!hash_equals($expected, $signature)) {
+            self::fail('client-token/invalid', 401, 'This client token is not valid.');
         }
         return $claims;
     }
@@ -1028,11 +1034,9 @@ final class MockServerClient
         }
         $method = $request->getMethod();
         if (($parts[0] ?? null) === 'projects') {
-            if (self::isTimelineRoute($method, $parts)) {
-                return ['assets.listTimeline', 'assets.eachTimelineSegment'];
-            }
-            if ($method === 'DELETE' && ($parts[2] ?? null) === 'metadata-fields' && count($parts) === 4) {
-                return ['metadataFields.delete'];
+            if (($parts[2] ?? null) === 'metadata-fields' && count($parts) === 4) {
+                $name = ['GET' => 'retrieve', 'PATCH' => 'update', 'DELETE' => 'delete'][$method] ?? null;
+                return $name === null ? [] : ["metadataFields.$name"];
             }
             if (($parts[2] ?? null) === 'authors' && count($parts) === 4) {
                 $name = ['GET' => 'retrieve', 'PATCH' => 'update', 'DELETE' => 'delete'][$method] ?? null;
@@ -1059,9 +1063,6 @@ final class MockServerClient
                 'GET folders' => ['folders.list', 'folders.each'],
                 'POST folders' => ['folders.create'],
                 'GET authors' => ['authors.list'],
-                'GET platform-settings' => ['projects.getPlatformSettings'],
-                'PATCH platform-settings' => ['projects.updatePlatformSettings'],
-                'POST picker-tokens' => ['projects.createPickerToken'],
                 'POST discussion-imports' => ['projects.importDiscussions'],
                 'GET threads' => ['threads.list', 'threads.each'],
                 'GET posts' => ['posts.list', 'posts.each'],
@@ -1072,11 +1073,13 @@ final class MockServerClient
                 'GET policy' => ['policies.retrieveAssigned'],
                 'PUT policy' => ['policies.assign'],
                 'GET uploaders' => ['uploaders.list', 'uploaders.each'],
+                'POST uploaders' => ['uploaders.create'],
                 'PUT uploaders' => ['uploaders.ensure'],
-                'GET settings' => ['projectSettings.get'],
-                'PUT settings' => ['projectSettings.update'],
-                'PATCH settings' => ['projectSettings.patch'],
+                'GET settings' => ['projectSettings.retrieve'],
+                'PUT settings' => ['projectSettings.replace'],
+                'PATCH settings' => ['projectSettings.update'],
                 'GET metadata-fields' => ['metadataFields.list'],
+                'POST metadata-fields' => ['metadataFields.create'],
                 'PUT metadata-fields' => ['metadataFields.ensure'],
                 'GET assets' => ['assets.list', 'assets.each'],
                 'GET assets/search' => ['assets.search'],
@@ -1096,7 +1099,8 @@ final class MockServerClient
             return $name === null ? [] : ($name === 'list' ? ['policies.list', 'policies.each'] : ["policies.$name"]);
         }
         if ($resource === 'uploaders' && isset($parts[1]) && !isset($parts[2])) {
-            return $method === 'DELETE' ? ['uploaders.delete'] : [];
+            $name = ['GET' => 'retrieve', 'PATCH' => 'update', 'DELETE' => 'delete'][$method] ?? null;
+            return $name === null ? [] : ["uploaders.$name"];
         }
         if ($resource === 'lenses' && isset($parts[1]) && !isset($parts[2])) {
             $name = ['GET' => 'retrieve', 'PATCH' => 'update', 'DELETE' => 'delete'][$method] ?? null;
@@ -1121,7 +1125,7 @@ final class MockServerClient
             return $name[$method . ' ' . $suffix] ?? [];
         }
         $names = ['GET ' => 'retrieve', 'PATCH ' => 'update', 'DELETE ' => 'delete', 'POST move' => 'move',
-            'GET children' => 'listChildren', 'GET versions' => 'listVersions', 'POST restore' => 'restore', 'POST rollback' => 'rollback', 'GET similar' => 'findSimilar', 'DELETE content' => 'removeContent', 'POST classify-features' => 'classifyFeatures', 'POST retry' => 'retry',
+            'GET children' => 'listChildren', 'GET versions' => 'listVersions', 'GET timeline' => 'listTimeline', 'POST restore' => 'restore', 'POST rollback' => 'rollback', 'GET similar' => 'findSimilar', 'DELETE content' => 'removeContent', 'POST classify-features' => 'classifyFeatures', 'POST retry' => 'retry',
             'POST complete' => 'completeBundle', 'POST decision' => 'decide', 'POST review-requests' => 'requestReview', 'POST part' => 'uploadPart'];
         $name = $names[$method . ' ' . $suffix] ?? null;
         if ($name === null || !in_array($resource, ['assets', 'folders'], true)) {
@@ -1131,6 +1135,7 @@ final class MockServerClient
             $name === 'retrieve' && $resource === 'assets' => ['assets.retrieve', 'assets.waitForDecision', 'events.retrieveAsset'],
             $name === 'listChildren' => ['assets.listChildren', 'assets.eachChild'],
             $name === 'listVersions' => ['assets.listVersions', 'assets.eachVersion'],
+            $name === 'listTimeline' && $resource === 'assets' => ['assets.listTimeline', 'assets.eachTimelineSegment'],
             default => ["$resource.$name"],
         };
     }
@@ -1392,28 +1397,96 @@ final class MockServerClient
     }
 
     /**
-     * Refuses `metadata` the API's schema refuses: it is null or a list of `{ id, value }` objects
-     * with a string `id` and any JSON `value`.
+     * Refuses `metadata` the API's schema refuses: it is null or a plain `{ [fieldId]: value }` map
+     * with at most 100 entries.
      */
     private static function checkMetadata(mixed $metadata): void
     {
         if ($metadata === null) {
             return;
         }
-        if (!is_array($metadata) || !array_is_list($metadata)) {
+        if (!self::isObject($metadata)) {
             self::invalid('validation/invalid-type', 'metadata', $metadata);
         }
-        foreach ($metadata as $index => $item) {
-            if (!is_array($item) || ($item !== [] && array_is_list($item))) {
-                self::invalid('validation/invalid-type', "metadata.$index", $item);
+        if (count($metadata) > 100) {
+            self::invalid('validation/too-big', 'metadata', $metadata);
+        }
+    }
+
+    /** Removes null entries from an input metadata map, returning a stored map. */
+    private static function cleanMetadata(mixed $metadata): array
+    {
+        if (!self::isObject($metadata)) {
+            return [];
+        }
+        return array_filter($metadata, static fn (mixed $value): bool => $value !== null);
+    }
+
+    /** Validates asset metadata structure and enforces declared field types (`string`, `number`, `boolean`, `date`, `url`). */
+    private function assertValidMetadata(mixed $metadata): void
+    {
+        self::checkMetadata($metadata);
+        if (!self::isObject($metadata) || $this->metadataFieldList === []) {
+            return;
+        }
+        $byId = [];
+        foreach ($this->metadataFieldList as $field) {
+            $byId[$field['id']] = $field;
+        }
+        $issues = [];
+        foreach (self::cleanMetadata($metadata) as $key => $value) {
+            $field = $byId[(string) $key] ?? null;
+            if ($field === null) {
+                continue;
             }
-            if (!is_string($item['id'] ?? null)) {
-                self::invalidMember('validation/invalid-type', "metadata.$index", $item, 'id');
-            }
-            if (!array_key_exists('value', $item)) {
-                self::invalid('validation/invalid-value', "metadata.$index.value");
+            $path = "metadata.$key";
+            switch ($field['type']) {
+                case 'string':
+                    if (!is_string($value)) {
+                        $issues[] = ['path' => $path, 'message' => "Expected a string for $key", 'code' => 'validation/invalid-type'];
+                    }
+                    break;
+                case 'number':
+                    if (!is_int($value) && !(is_float($value) && is_finite($value))) {
+                        $issues[] = ['path' => $path, 'message' => "Expected a finite number for $key", 'code' => 'validation/invalid-type'];
+                    }
+                    break;
+                case 'boolean':
+                    if (!is_bool($value)) {
+                        $issues[] = ['path' => $path, 'message' => "Expected a boolean for $key", 'code' => 'validation/invalid-type'];
+                    }
+                    break;
+                case 'date':
+                    if (!is_string($value)) {
+                        $issues[] = ['path' => $path, 'message' => "Expected an ISO-8601 date string for $key", 'code' => 'validation/invalid-type'];
+                    } else {
+                        $parsed = date_parse($value);
+                        if (!preg_match('/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/i', $value)
+                            || strtotime($value) === false || ($parsed['error_count'] ?? 1) > 0 || ($parsed['warning_count'] ?? 1) > 0) {
+                            $issues[] = ['path' => $path, 'message' => "Expected a valid ISO-8601 date for $key", 'code' => ErrorCodes::VALIDATION_INVALID_VALUE];
+                        }
+                    }
+                    break;
+                case 'url':
+                    if (!is_string($value)) {
+                        $issues[] = ['path' => $path, 'message' => "Expected a URL string for $key", 'code' => 'validation/invalid-type'];
+                    } else {
+                        $parsed = parse_url($value);
+                        $scheme = is_array($parsed) ? strtolower((string) ($parsed['scheme'] ?? '')) : '';
+                        if (!is_array($parsed) || !in_array($scheme, ['http', 'https'], true) || ($parsed['host'] ?? '') === '') {
+                            $issues[] = ['path' => $path, 'message' => "Expected an HTTP or HTTPS URL for $key", 'code' => ErrorCodes::VALIDATION_INVALID_VALUE];
+                        }
+                    }
+                    break;
             }
         }
+        if ($issues === []) {
+            return;
+        }
+        $message = count($issues) === 1
+            ? "{$issues[0]['path']}: {$issues[0]['message']}"
+            : 'The request has ' . count($issues) . ' problems; details.issues lists each.';
+        self::fail(ErrorCodes::VALIDATION_INVALID_REQUEST, 400, $message, ['issues' => $issues]);
     }
 
     private function requestId(): string { return 'mock-request-' . ++$this->requestCount; }
@@ -1421,7 +1494,20 @@ final class MockServerClient
     private function json(int $status, mixed $data, array $headers = [], ?string $requestId = null): Response
     {
         return new Response($status, ['Content-Type' => 'application/json', 'X-Request-Id' => $requestId ?? $this->requestId()] + $headers,
-            json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            json_encode(self::forJson($data), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    }
+
+    /** Ensures an asset with an empty metadata map encodes as `{}` rather than `[]` in HTTP JSON. */
+    private static function forJson(mixed $data): mixed
+    {
+        if (!is_array($data)) {
+            return $data;
+        }
+        $data = array_map(self::forJson(...), $data);
+        if (self::isAsset($data) && ($data['metadata'] ?? null) === []) {
+            $data['metadata'] = new \stdClass();
+        }
+        return $data;
     }
 
     /** The API's error body: `{ code, message, requestId, traceId, details }`, `requestId` as in the `X-Request-Id` header. */
@@ -1441,11 +1527,13 @@ final class MockServerClient
             if (($parts[1] ?? null) !== $this->projectId) {
                 self::fail(ErrorCodes::API_KEY_PROJECT_MISMATCH);
             }
-            if (self::isTimelineRoute($method, $parts)) {
-                return $this->timeline($parts[3], $query);
-            }
-            if ($method === 'DELETE' && ($parts[2] ?? null) === 'metadata-fields' && count($parts) === 4) {
-                return $this->deleteMetadataField($parts[3], $query);
+            if (($parts[2] ?? null) === 'metadata-fields' && count($parts) === 4) {
+                return match ($method) {
+                    'GET' => $this->getMetadataField($parts[3]),
+                    'PATCH' => $this->updateMetadataField($parts[3], $json),
+                    'DELETE' => $this->deleteMetadataField($parts[3], $query),
+                    default => throw new \LogicException("MockServerClient does not emulate $method /metadata-fields/{$parts[3]}; enqueue a response for it"),
+                };
             }
             if (($parts[2] ?? null) === 'authors' && count($parts) === 4) {
                 return $this->authorRoute($method, $parts[3], $json);
@@ -1466,6 +1554,7 @@ final class MockServerClient
                 return null;
             }
             if (self::isAuthorSignalsRoute($method, $parts)) {
+                self::size($query, 'limit', 50, 100, true);
                 // Like the API; the mock records no signals, so a known author has none.
                 $this->author($parts[3]);
                 return ['items' => []];
@@ -1477,11 +1566,13 @@ final class MockServerClient
             return match (true) {
                 $route === 'GET events' => $this->listEvents($query),
                 $route === 'GET uploaders' => $this->listUploaders($query),
+                $route === 'POST uploaders' => $this->createUploader($json),
                 $route === 'PUT uploaders' => $this->ensureUploaders($json),
                 $route === 'GET settings' => $this->toProjectSettings(),
-                $route === 'PUT settings' => $this->updateProjectSettings($json),
-                $route === 'PATCH settings' => $this->patchProjectSettings($json),
+                $route === 'PUT settings' => $this->replaceProjectSettings($json),
+                $route === 'PATCH settings' => $this->updateProjectSettings($json),
                 $route === 'GET metadata-fields' => $this->toMetadataFields(),
+                $route === 'POST metadata-fields' => $this->createMetadataField($json),
                 $route === 'PUT metadata-fields' => $this->ensureMetadataFields($json),
                 $route === 'PUT lenses' => $this->saveLenses($json['lenses'] ?? []),
                 $route === 'GET lenses' => $this->page($this->lenses, $query, Values::json(['lenses', $this->projectId])),
@@ -1489,9 +1580,6 @@ final class MockServerClient
                 $route === 'GET folders' => $this->listFolders($query),
                 $route === 'POST folders' => $this->createFolder($json),
                 $route === 'GET authors' => $this->listAuthors($query),
-                $route === 'GET platform-settings' => $this->platformSettings(),
-                $route === 'PATCH platform-settings' => $this->updatePlatformSettings($json),
-                $route === 'POST picker-tokens' => $this->createPickerToken($json),
                 $route === 'POST discussion-imports' => $this->importDiscussions($this->projectId, $json),
                 $route === 'GET threads' => $this->listThreads($this->projectId, $query),
                 $route === 'GET posts' => $this->listPosts($this->projectId, $query),
@@ -1521,8 +1609,13 @@ final class MockServerClient
         if (($parts[0] ?? null) === 'lenses' && isset($parts[1]) && !isset($parts[2])) {
             return $this->lensRoute($method, $parts[1], $json);
         }
-        if (($parts[0] ?? null) === 'uploaders' && isset($parts[1]) && !isset($parts[2]) && $method === 'DELETE') {
-            return $this->deleteUploader($parts[1]);
+        if (($parts[0] ?? null) === 'uploaders' && isset($parts[1]) && !isset($parts[2])) {
+            return match ($method) {
+                'GET' => $this->findUploaderById($parts[1]),
+                'PATCH' => $this->updateUploader($parts[1], $json),
+                'DELETE' => $this->deleteUploader($parts[1]),
+                default => throw new \LogicException("MockServerClient does not emulate $method /uploaders/{$parts[1]}; enqueue a response for it"),
+            };
         }
         if (($parts[0] ?? null) === 'folders' && isset($parts[1])) {
             return $this->folderRoute($method, $parts[1], $parts[2] ?? '', $json);
@@ -1555,7 +1648,10 @@ final class MockServerClient
         if ($route === 'PATCH ') {
             // Like the API's strict schema: a field the asset can't be updated with is refused.
             self::rejectUnknownKeys($json, '', self::ASSET_UPDATE_KEYS);
-            self::checkMetadata($json['metadata'] ?? null);
+            $this->assertValidMetadata($json['metadata'] ?? null);
+            if (array_key_exists('altText', $json) && $json['altText'] !== null && !is_string($json['altText'])) {
+                self::invalid('validation/invalid-type', 'altText', $json['altText']);
+            }
             if (array_key_exists('name', $json) && $json['name'] === null) {
                 self::invalid('validation/invalid-type', 'name', null);
             }
@@ -1605,6 +1701,13 @@ final class MockServerClient
                         self::fail(ErrorCodes::ASSET_DUPLICATE_EXTERNAL_ID, details: ['assetId' => $other['id']]);
                     }
                 }
+                if (array_key_exists('metadata', $fields)) {
+                    $fields['metadata'] = self::cleanMetadata($fields['metadata']);
+                }
+                if (is_string($fields['altText'] ?? null)) {
+                    $trimmed = trim($fields['altText']);
+                    $fields['altText'] = $trimmed === '' ? null : $trimmed;
+                }
                 return $this->assets[$id] = $this->touch(array_replace($asset, $fields));
             case 'DELETE ':
                 return ['asset' => $this->deleteOrTrash($asset, permanent: $includeTrashed)];
@@ -1623,6 +1726,8 @@ final class MockServerClient
                 return $this->rollbackVersion($asset);
             case 'GET versions':
                 return $this->listVersions($asset, $query);
+            case 'GET timeline':
+                return $this->timeline($id, $query);
             case 'DELETE content':
                 return $this->requestedRemoval($asset);
             case 'POST classify-features':
@@ -1825,12 +1930,6 @@ final class MockServerClient
 
     /** Whether an upload waits for its decision: unless it sends `wait=false`, like the API. */
     private static function waits(array $query): bool { return ($query['wait'] ?? null) !== 'false'; }
-
-    /** `GET /projects/:projectId/assets/:assetId/timeline`. */
-    private static function isTimelineRoute(string $method, array $parts): bool
-    {
-        return $method === 'GET' && count($parts) === 5 && $parts[2] === 'assets' && $parts[4] === 'timeline';
-    }
 
     /** A MIME type lower-cased without its parameters. */
     private static function baseMimeType(?string $type): string
@@ -2074,7 +2173,10 @@ final class MockServerClient
             $queue = true;
         }
         $mime = (string) ($options['contentType'] ?? '');
-        self::checkMetadata($options['metadata'] ?? null);
+        $this->assertValidMetadata($options['metadata'] ?? null);
+        if (array_key_exists('altText', $options) && $options['altText'] !== null && !is_string($options['altText'])) {
+            self::invalid('validation/invalid-type', 'altText', $options['altText']);
+        }
         // Like the API: content and a first part must be of a type CalmLens moderates; a URL is exempt.
         if ($bytes !== null && $fetchedFrom === null && !Values::acceptedUploadMimeType($mime)) {
             self::fail(ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, null, Values::refusedUploadMimeTypeMessage($mime), ['mimeType' => $mime, 'source' => 'calmlens']);
@@ -2119,10 +2221,11 @@ final class MockServerClient
             'externalId' => $externalId,
             'externalUrl' => $url ?? ($multipart ? null : ($options['externalUrl'] ?? null)),
             'trashedAt' => null, 'versionExternalId' => $versionExternalId, 'previousAssetId' => null, 'replacedByAssetId' => null,
-            'type' => $type, 'metadata' => $options['metadata'] ?? [],
+            'type' => $type, 'metadata' => self::cleanMetadata($options['metadata'] ?? null),
             'authorId' => $options['authorId'] ?? null, 'context' => $context, 'tags' => $options['tags'] ?? [],
             // Written when the asset is decided, when it asks for automatic tagging (`withAutoTags`).
-            'autoTags' => [], 'altText' => null, 'autoTaggingStatus' => $this->asksForAutoTagging($processing) ? 'pending' : null,
+            'autoTags' => [], 'altText' => is_string($options['altText'] ?? null) && trim($options['altText']) !== '' ? trim($options['altText']) : null,
+            'autoTaggingStatus' => $this->asksForAutoTagging($processing) ? 'pending' : null,
             'visibility' => $options['visibility'] ?? 'private',
             // Only a bundle has a bundle state; an open bundle expires an hour after it is created.
             'bundle' => $isBundle ? ['status' => 'open', 'expiresAt' => $now + self::BUNDLE_OPEN_MS] : null,
@@ -2391,7 +2494,7 @@ final class MockServerClient
                 ['limitBytes' => $uploader['maxSizeInBytes'], 'source' => 'uploader']);
         }
         $options['folderId'] = $uploader['folderId'] ?? $options['folderId'] ?? null;
-        $options = self::withDefaultFolder($options, $this->platformSettings());
+        $options = self::withDefaultFolder($options, $this->toProjectSettings()['settings']);
         $options['visibility'] = $uploader['visibility'];
         $options['processingOptions'] = $options['processingOptions'] ?? $uploader['processingOptions'] ?? [];
         $options['processingOptions']['retainContent'] = $options['processingOptions']['retainContent'] ?? $uploader['processingOptions']['retainContent'] ?? null;
@@ -3045,12 +3148,15 @@ final class MockServerClient
             self::invalidMember('validation/invalid-value', '', $json, 'operation');
         }
         self::checkBatchArguments($json);
+        if (array_key_exists('metadata', $json)) {
+            $this->assertValidMetadata($json['metadata']);
+        }
         // Like the API's schema, each operation takes the one argument it needs and no other.
         $needed = self::BATCH_ARGUMENTS[$operation] ?? null;
         if ($needed !== null && !array_key_exists($needed, $json)) {
             self::invalid('validation/invalid-value', $needed);
         }
-        foreach (['tags', 'folderId', 'metadata'] as $field) {
+        foreach (['tags', 'folderId', 'visibility', 'metadata'] as $field) {
             if ($field !== $needed && array_key_exists($field, $json)) {
                 self::invalid('validation/invalid-value', $field, $json[$field]);
             }
@@ -3117,9 +3223,10 @@ final class MockServerClient
 
     /** The argument each batch operation needs (POST_ASSET_BATCH_OPERATION_BODY_SCHEMA). */
     private const BATCH_ARGUMENTS = [Assets::BATCH_ADD_TAGS => 'tags', Assets::BATCH_REMOVE_TAGS => 'tags',
-        Assets::BATCH_MOVE => 'folderId', Assets::BATCH_UPDATE_METADATA => 'metadata'];
+        Assets::BATCH_MOVE => 'folderId', Assets::BATCH_SET_VISIBILITY => 'visibility',
+        Assets::BATCH_UPDATE_METADATA => 'metadata'];
 
-    /** Checks a batch's `tags`, `folderId` and `metadata` as the API's schema does, when sent. */
+    /** Checks a batch's `tags`, `folderId`, `visibility` and `metadata` as the API's schema does, when sent. */
     private static function checkBatchArguments(array $json): void
     {
         if (array_key_exists('tags', $json)) {
@@ -3151,6 +3258,9 @@ final class MockServerClient
                 self::invalid('validation/invalid-format', 'folderId', $folderId);
             }
         }
+        if (array_key_exists('visibility', $json) && !in_array($json['visibility'], ['public', 'private'], true)) {
+            self::invalid('validation/invalid-value', 'visibility', $json['visibility']);
+        }
         if (array_key_exists('metadata', $json)) {
             $metadata = $json['metadata'];
             if ($metadata === null) {
@@ -3160,16 +3270,13 @@ final class MockServerClient
             if ($metadata === []) {
                 self::invalid('validation/too-small', 'metadata', $metadata);
             }
-            if (count($metadata) > 100) {
-                self::invalid('validation/too-big', 'metadata', $metadata);
-            }
         }
     }
 
     /**
      * What a batch edit changes on an asset, as the API applies it (editedValues), or null when it
-     * changes nothing: tags added or removed keep the asset's others, and metadata items are set by
-     * ID, a null value removing one.
+     * changes nothing: tags added or removed keep the asset's others, and metadata keys are set,
+     * a null value removing one.
      */
     private static function batchEditedValues(array $asset, string $operation, array $json): ?array
     {
@@ -3182,20 +3289,18 @@ final class MockServerClient
                 $removing = array_map('trim', $json['tags']);
                 $kept = array_values(array_filter($tags, fn (string $tag): bool => !in_array($tag, $removing, true)));
                 return count($kept) === count($tags) ? null : ['tags' => $kept];
+            case Assets::BATCH_SET_VISIBILITY:
+                return ($asset['visibility'] ?? null) === $json['visibility'] ? null : ['visibility' => $json['visibility']];
             default:
-                $items = [];
-                foreach ($asset['metadata'] ?? [] as $item) {
-                    $items[$item['id']] = $item;
-                }
-                foreach ($json['metadata'] as $item) {
-                    if ($item['value'] === null) {
-                        unset($items[$item['id']]);
+                $items = $asset['metadata'] ?? [];
+                foreach ($json['metadata'] as $key => $value) {
+                    if ($value === null) {
+                        unset($items[(string) $key]);
                     } else {
-                        $items[$item['id']] = $item;
+                        $items[(string) $key] = $value;
                     }
                 }
-                $metadata = array_values($items);
-                return self::sameJson($metadata, $asset['metadata'] ?? []) ? null : ['metadata' => $metadata];
+                return self::sameJson($items, $asset['metadata'] ?? []) ? null : ['metadata' => $items];
         }
     }
 
@@ -3483,6 +3588,9 @@ final class MockServerClient
             self::invalid('validation/invalid-type', 'trashed', $trashed);
         }
         $uploaderId = $query['uploaderId'] ?? null;
+        $folderId = $query['folderId'] ?? null;
+        $subtree = $folderId !== null && $folderId !== '' && $folderId !== 'null' ? $this->folderSubtree((string) $folderId) : null;
+        $accept = isset($query['accept']) && $query['accept'] !== '' ? (string) $query['accept'] : null;
         // Like the API (trashListCondition): the trash lists only the folders where the key holds
         // `assets:trash`, and is refused when it holds it nowhere.
         $grants = $this->grants ?? [];
@@ -3491,8 +3599,11 @@ final class MockServerClient
         }
         $listed = array_filter($this->assets, fn (array $asset): bool => (($asset['trashedAt'] ?? null) !== null) === ($trashed === 'true')
             && ($trashed !== 'true' || $grants === [] || $this->hasGrant($asset['folderId'] ?? null, 'assets:trash'))
-            && ($asset['replacedByAssetId'] ?? null) === null && self::fromUploader($asset, $query));
-        return $this->page($listed, $query, Values::json([$this->projectId, $query['filter'] ?? null, $trashed === 'true', $uploaderId]));
+            && ($asset['replacedByAssetId'] ?? null) === null && self::fromUploader($asset, $query)
+            && ($folderId !== 'null' || ($asset['folderId'] ?? null) === null)
+            && ($subtree === null || in_array($asset['folderId'] ?? null, $subtree, true))
+            && ($accept === null || self::acceptsMime($accept, (string) ($asset['content']['format'] ?? ''))));
+        return $this->page($listed, $query, Values::json([$this->projectId, $query['filter'] ?? null, $trashed === 'true', $uploaderId, $folderId, $accept]));
     }
 
     private static function fromUploader(array $asset, array $query): bool
@@ -3887,11 +3998,29 @@ final class MockServerClient
             self::invalid('validation/too-big', 'query', $text);
         }
         $limit = self::size($query, 'pageSize', 10, 20, true);
+        $mode = $query['mode'] ?? 'hybrid';
+        if (!in_array($mode, ['keyword', 'semantic', 'hybrid'], true)) {
+            self::invalid('validation/invalid-value', 'mode', $mode);
+        }
+        $uploaderId = isset($query['uploaderId']) && $query['uploaderId'] !== '' ? (string) $query['uploaderId'] : null;
+        $folderId = isset($query['folderId']) && $query['folderId'] !== '' ? (string) $query['folderId'] : null;
+        $subtree = $folderId !== null ? $this->folderSubtree($folderId) : null;
+        $accept = isset($query['accept']) && $query['accept'] !== '' ? (string) $query['accept'] : null;
+        $offset = 0;
+        if (array_key_exists('cursor', $query) && $query['cursor'] !== null) {
+            $offset = self::decodeSearchCursor($query['cursor'], $text, $mode, $uploaderId, $folderId, $accept);
+        }
         $normalized = strtolower($text);
         $tokens = array_slice(array_values(array_unique(preg_split('/\s+/', $normalized))), 0, 8);
         $items = [];
         foreach ($this->assets as $asset) {
             if (!self::fromUploader($asset, $query)) {
+                continue;
+            }
+            if ($subtree !== null && !in_array($asset['folderId'] ?? null, $subtree, true)) {
+                continue;
+            }
+            if ($accept !== null && !self::acceptsMime($accept, (string) ($asset['content']['format'] ?? ''))) {
                 continue;
             }
             $values = [];
@@ -3917,7 +4046,69 @@ final class MockServerClient
                 'matchedFields' => array_keys(array_filter($values, fn ($value, $field) => $matches($field, $value), ARRAY_FILTER_USE_BOTH))];
         }
         usort($items, fn ($a, $b) => [$b['score'], $b['asset']['createdAt']] <=> [$a['score'], $a['asset']['createdAt']]);
-        return ['query' => $text, 'items' => array_slice($items, 0, $limit), 'semanticStatus' => 'disabled'];
+        $page = array_slice($items, $offset, $limit);
+        $hasMore = $offset + $limit < count($items);
+        $nextCursor = $hasMore ? self::encodeSearchCursor($offset + $limit, $text, $mode, $uploaderId, $folderId, $accept) : null;
+        return ['query' => $text, 'items' => $page, 'semanticStatus' => 'disabled', 'nextCursor' => $nextCursor, 'hasMore' => $hasMore];
+    }
+
+    /** @return list<string> folder ID and every descendant folder ID */
+    private function folderSubtree(string $rootId): array
+    {
+        $this->folder($rootId);
+        $children = [];
+        foreach ($this->folders as $folder) {
+            $children[$folder['parentId'] ?? ''][] = $folder['id'];
+        }
+        $ids = [];
+        $queue = [$rootId];
+        while ($queue !== []) {
+            $current = array_shift($queue);
+            $ids[] = $current;
+            foreach ($children[$current] ?? [] as $child) {
+                $queue[] = $child;
+            }
+        }
+        return $ids;
+    }
+
+    private static function acceptsMime(string $accept, string $mime): bool
+    {
+        $base = self::baseMimeType($mime);
+        if ($base === '') {
+            return false;
+        }
+        foreach (explode(',', $accept) as $pattern) {
+            $pattern = strtolower(trim($pattern));
+            if ($pattern === '' || $pattern === '*/*' || $pattern === $base) {
+                return $pattern !== '';
+            }
+            if (str_ends_with($pattern, '/*') && str_starts_with($base, substr($pattern, 0, -1))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static function encodeSearchCursor(int $offset, string $query, string $mode, ?string $uploaderId, ?string $folderId, ?string $accept): string
+    {
+        return rtrim(strtr(base64_encode(Values::json([$offset, $query, $mode, $uploaderId, $folderId, $accept])), '+/', '-_'), '=');
+    }
+
+    private static function decodeSearchCursor(mixed $token, string $query, string $mode, ?string $uploaderId, ?string $folderId, ?string $accept): int
+    {
+        if (!is_string($token) || $token === '' || strlen($token) > 2048) {
+            self::fail(ErrorCodes::CURSOR_INVALID, null, 'The cursor is invalid or belongs to a different query.');
+        }
+        $padded = strtr($token, '-_', '+/') . str_repeat('=', (4 - strlen($token) % 4) % 4);
+        $raw = base64_decode($padded, true);
+        $parsed = $raw === false ? null : json_decode($raw, true);
+        if (!is_array($parsed) || !array_is_list($parsed) || count($parsed) !== 6 || !is_int($parsed[0]) || $parsed[0] < 1
+            || $parsed[1] !== $query || $parsed[2] !== $mode || ($parsed[3] ?? null) !== $uploaderId
+            || ($parsed[4] ?? null) !== $folderId || ($parsed[5] ?? null) !== $accept) {
+            self::fail(ErrorCodes::CURSOR_INVALID, null, 'The cursor is invalid or belongs to a different query.');
+        }
+        return $parsed[0];
     }
 
     /** The API's keyword score for the whole normalized query. */
@@ -4461,28 +4652,28 @@ final class MockServerClient
     }
 
     /** A site's origins: up to 20, each trimmed and lowercased, a scheme and host with no path. */
-    private static function checkSiteOrigins(mixed $origins): array
+    private static function checkSiteOrigins(mixed $origins, string $path = 'origins'): array
     {
         if (!is_array($origins) || !array_is_list($origins)) {
-            self::refuse('validation/invalid-type', 'origins', $origins);
+            self::refuse('validation/invalid-type', $path, $origins);
         }
         $checked = [];
         foreach ($origins as $index => $origin) {
-            $path = "origins.$index";
+            $itemPath = "$path.$index";
             if (!is_string($origin)) {
-                self::invalid('validation/invalid-type', $path, $origin);
+                self::invalid('validation/invalid-type', $itemPath, $origin);
             }
             $normalized = strtolower(trim($origin));
             if (mb_strlen($normalized) > self::SITE_ORIGIN_MAX_LENGTH) {
-                self::invalid('validation/too-big', $path, $normalized);
+                self::invalid('validation/too-big', $itemPath, $normalized);
             }
             if (!preg_match('/^(?:https?:\/\/(?:[a-z0-9.-]+(?::\d{1,5})?|(?:localhost|127\.0\.0\.1):\*)|(?:capacitor|ionic|tauri):\/\/[a-z0-9.-]+)$/D', $normalized)) {
-                self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, $path, $normalized);
+                self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, $itemPath, $normalized);
             }
             $checked[] = $normalized;
         }
         if (count($checked) > self::SITE_ORIGINS_MAX) {
-            self::invalid('validation/too-big', 'origins', $origins);
+            self::invalid('validation/too-big', $path, $origins);
         }
         return $checked;
     }
@@ -4513,38 +4704,36 @@ final class MockServerClient
     }
 
     /**
-     * Discussion settings to change, as the API's schema reads them: every key optional, `signIn` a
-     * whole object of its own. Null when left out.
+     * Discussion settings to change, as the API's schema reads them. Null when left out (or reset on PATCH).
      */
-    private static function checkDiscussionSettings(array $body): ?array
+    private static function checkDiscussionSettings(mixed $raw, string $path = 'settings.discussions', bool $patch = false): ?array
     {
-        if (!array_key_exists('discussions', $body)) {
+        if ($patch && $raw === null) {
             return null;
         }
-        $path = 'discussions';
-        $settings = self::checkObject($body['discussions'], $path);
+        $settings = self::checkObject($raw, $path);
         self::rejectUnknownKeys($settings, $path, array_keys(self::DEFAULT_DISCUSSION_SETTINGS));
         foreach (self::DISCUSSION_SETTING_BOOLEANS as $key) {
-            if (array_key_exists($key, $settings) && !is_bool($settings[$key])) {
+            if (array_key_exists($key, $settings) && (!$patch || $settings[$key] !== null) && !is_bool($settings[$key])) {
                 self::invalid('validation/invalid-type', "$path.$key", $settings[$key]);
             }
         }
-        if (array_key_exists('signIn', $settings)) {
+        if (array_key_exists('signIn', $settings) && (!$patch || $settings['signIn'] !== null)) {
             $signIn = self::checkObject($settings['signIn'], "$path.signIn");
             self::rejectUnknownKeys($signIn, "$path.signIn", ['sso', 'email']);
             foreach (['sso', 'email'] as $key) {
-                if (!is_bool($signIn[$key] ?? null)) {
-                    self::refuse('validation/invalid-type', "$path.signIn.$key", self::member($signIn, $key));
+                if (array_key_exists($key, $signIn) && (!$patch || $signIn[$key] !== null) && !is_bool($signIn[$key])) {
+                    self::invalid('validation/invalid-type', "$path.signIn.$key", $signIn[$key]);
                 }
             }
         }
-        if (array_key_exists('premoderation', $settings)) {
+        if (array_key_exists('premoderation', $settings) && (!$patch || $settings['premoderation'] !== null)) {
             self::checkEnum($settings['premoderation'], "$path.premoderation", self::DISCUSSION_PREMODERATIONS);
         }
-        if (array_key_exists('newAuthorPosts', $settings)) {
+        if (array_key_exists('newAuthorPosts', $settings) && (!$patch || $settings['newAuthorPosts'] !== null)) {
             self::checkInteger($settings['newAuthorPosts'], "$path.newAuthorPosts", 1, 50);
         }
-        if (array_key_exists('sort', $settings)) {
+        if (array_key_exists('sort', $settings) && (!$patch || $settings['sort'] !== null)) {
             self::checkEnum($settings['sort'], "$path.sort", self::DISCUSSION_SORTS);
         }
         if (($settings['closeAfterDays'] ?? null) !== null) {
@@ -4557,34 +4746,42 @@ final class MockServerClient
     private static function resolveDiscussionSettings(?array $settings, array $base = self::DEFAULT_DISCUSSION_SETTINGS): array
     {
         $resolved = array_replace($base, $settings ?? []);
-        $resolved['signIn'] = array_replace($base['signIn'], $settings['signIn'] ?? []);
+        $resolved['signIn'] = array_replace($base['signIn'], is_array($settings['signIn'] ?? null) ? $settings['signIn'] : []);
+        return $resolved;
+    }
+
+    /** `$theme` over `DEFAULT_SITE_THEME`, each palette resolved key by key. */
+    private static function resolveSiteTheme(?array $theme): array
+    {
+        $resolved = array_replace(self::DEFAULT_SITE_THEME, $theme ?? []);
+        foreach (['light', 'dark'] as $scheme) {
+            $resolved[$scheme] = array_replace(self::DEFAULT_SITE_THEME[$scheme], is_array($theme[$scheme] ?? null) ? $theme[$scheme] : []);
+        }
         return $resolved;
     }
 
     /**
-     * Theme values to change, as the API's schema reads them: every key optional, a palette given
-     * whole (both colours), colours and the font trimmed. Null when left out.
+     * Theme values to change, as the API's schema reads them, colours and font trimmed. Null on reset.
      */
-    private static function checkSiteTheme(array $body): ?array
+    private static function checkSiteTheme(mixed $raw, string $path = 'settings.theme', bool $patch = false): ?array
     {
-        if (!array_key_exists('theme', $body)) {
+        if ($patch && $raw === null) {
             return null;
         }
-        $path = 'theme';
-        $theme = self::checkObject($body['theme'], $path);
+        $theme = self::checkObject($raw, $path);
         self::rejectUnknownKeys($theme, $path, array_keys(self::DEFAULT_SITE_THEME));
-        if (array_key_exists('colorScheme', $theme)) {
+        if (array_key_exists('colorScheme', $theme) && (!$patch || $theme['colorScheme'] !== null)) {
             self::checkEnum($theme['colorScheme'], "$path.colorScheme", ['auto', 'light', 'dark']);
         }
         foreach (['light', 'dark'] as $scheme) {
-            if (!array_key_exists($scheme, $theme)) {
+            if (!array_key_exists($scheme, $theme) || ($patch && $theme[$scheme] === null)) {
                 continue;
             }
             $palette = self::checkObject($theme[$scheme], "$path.$scheme");
             self::rejectUnknownKeys($palette, "$path.$scheme", self::SITE_THEME_COLORS);
             foreach (self::SITE_THEME_COLORS as $key) {
                 $color = array_key_exists($key, $palette) ? $palette[$key] : self::absent();
-                if ($color === null) {
+                if ($color === null || ($color === self::absent())) {
                     continue;
                 }
                 if (!is_string($color)) {
@@ -4746,80 +4943,6 @@ final class MockServerClient
         self::size($query, 'pageSize', self::DEFAULT_PAGE_SIZE, self::MAX_PAGE_SIZE);
     }
 
-    private function platformSettings(): array
-    {
-        if ($this->platformSettings !== null) { return $this->platformSettings; }
-        $now = ($this->now)();
-        $site = ['projectId' => $this->projectId, 'origins' => [], 'defaultFolderId' => null,
-            'humanCheck' => 'invisible', 'nativeApps' => false, 'discussions' => self::resolveDiscussionSettings(null),
-            'theme' => self::DEFAULT_SITE_THEME,
-            // The mock makes no avatar or attachment uploader: its readers never have pictures or attachments.
-            'avatarUploaderId' => null, 'attachmentUploaderId' => null, 'createdAt' => $now, 'updatedAt' => $now,
-            'revision' => 1];
-        return $this->platformSettings = $site;
-    }
-
-    /** A site body's `humanCheck`: one of the modes, or null when the body leaves it out. */
-    private static function platformHumanCheck(array $json): ?string
-    {
-        if (!array_key_exists('humanCheck', $json)) {
-            return null;
-        }
-        self::checkEnum($json['humanCheck'], 'humanCheck', self::HUMAN_CHECK_MODES);
-        return $json['humanCheck'];
-    }
-
-    /** A site body's `nativeApps`: a boolean, or null when the body leaves it out. */
-    private static function platformNativeApps(array $json): ?bool
-    {
-        if (!array_key_exists('nativeApps', $json)) {
-            return null;
-        }
-        if (!is_bool($json['nativeApps'])) {
-            self::invalid('validation/invalid-type', 'nativeApps', $json['nativeApps']);
-        }
-        return $json['nativeApps'];
-    }
-
-    /** A site body's `defaultFolderId`: one of the project's folders, or null for none. */
-    private function defaultFolderId(array $json): ?string
-    {
-        $folderId = $json['defaultFolderId'] ?? null;
-        if ($folderId === null) {
-            return null;
-        }
-        if (!is_string($folderId)) {
-            self::invalid('validation/invalid-type', 'defaultFolderId', $folderId);
-        }
-        $this->folder($folderId);
-        return $folderId;
-    }
-
-    private function updatePlatformSettings(array $json): array
-    {
-        self::rejectUnknownKeys($json, '', ['origins', 'defaultFolderId', 'discussions', 'theme', 'humanCheck', 'nativeApps', 'revision']);
-        $origins = array_key_exists('origins', $json) ? self::checkSiteOrigins($json['origins']) : null;
-        $folderId = $this->defaultFolderId($json);
-        $discussions = self::checkDiscussionSettings($json);
-        $theme = self::checkSiteTheme($json);
-        $humanCheck = self::platformHumanCheck($json);
-        $nativeApps = self::platformNativeApps($json);
-        if (array_key_exists('revision', $json) && !is_int($json['revision'])) {
-            self::invalid('validation/invalid-type', 'revision', $json['revision']);
-        }
-        $site = $this->platformSettings();
-        if (array_key_exists('revision', $json) && $json['revision'] !== $site['revision']) {
-            self::fail(ErrorCodes::PROJECT_PLATFORM_SETTINGS_CHANGED, null, 'The platform settings changed after you read it.');
-        }
-        $site = ['origins' => $origins ?? $site['origins'],
-            'defaultFolderId' => array_key_exists('defaultFolderId', $json) ? $folderId : ($site['defaultFolderId'] ?? null),
-            'humanCheck' => $humanCheck ?? $site['humanCheck'], 'nativeApps' => $nativeApps ?? $site['nativeApps'],
-            'discussions' => self::resolveDiscussionSettings($discussions, $site['discussions']),
-            'theme' => array_replace($site['theme'], $theme ?? []), 'updatedAt' => ($this->now)(),
-            'revision' => $site['revision'] + 1] + $site;
-        return $this->platformSettings = $site;
-    }
-
     // Custom domains, like the API's (CustomDomains.ts). The mock has no edge provider: a new
     // domain waits for its DNS record (`pending-dns`) and is never checked, so it stays there.
 
@@ -4830,11 +4953,6 @@ final class MockServerClient
     private const DOMAIN_HOSTNAME_MAX_LENGTH = 253;
     /** What every domain's CNAME record points to, like the API's. */
     private const DOMAIN_CNAME_TARGET = 'domains.calmlens.com';
-    private const PICKER_TOKEN_DEFAULT_TTL_SECONDS = 600;
-    private const PICKER_TOKEN_MAX_TTL_SECONDS = 3600;
-    private const PICKER_ACCEPT_MAX_LENGTH = 500;
-    private const PICKER_ACCEPT_MAX_TYPES = 20;
-    private const PICKER_MIME_PATTERN = '~^[a-z0-9][a-z0-9!#$&^_.+-]*/(\\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$~D';
 
     private function domain(string $domainId): array
     {
@@ -4932,79 +5050,6 @@ final class MockServerClient
         }
         $domain['updatedAt'] = ($this->now)();
         return $this->domains[$domainId] = $domain;
-    }
-
-    /**
-     * `POST /projects/:projectId/picker-tokens`, as the API checks it: the lifetime (an hour at most, 10
-     * minutes by default), a folder of the project and MIME types. The token is the mock's own: it
-     * names no project or expiry, and nothing serves the picker's list from it.
-     *
-     * @return array{token: string, expiresAt: int}
-     */
-    private function createPickerToken(array $json): array
-    {
-        self::rejectUnknownKeys($json, '', ['expiresInSeconds', 'folderId', 'accept']);
-        $expiresIn = $json['expiresInSeconds'] ?? null;
-        if (array_key_exists('expiresInSeconds', $json)) {
-            if (!is_int($expiresIn)) {
-                self::invalid('validation/invalid-type', 'expiresInSeconds', $expiresIn);
-            }
-            if ($expiresIn < 1) {
-                self::invalid('validation/too-small', 'expiresInSeconds', $expiresIn);
-            }
-            if ($expiresIn > self::PICKER_TOKEN_MAX_TTL_SECONDS) {
-                self::invalid('validation/too-big', 'expiresInSeconds', $expiresIn);
-            }
-        }
-        $folderId = $json['folderId'] ?? null;
-        if (array_key_exists('folderId', $json)) {
-            if (!is_string($folderId)) {
-                self::invalid('validation/invalid-type', 'folderId', $folderId);
-            }
-            if (!preg_match(self::FOLDER_ID_PATTERN, $folderId)) {
-                self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'folderId', $folderId);
-            }
-        }
-        if (array_key_exists('accept', $json)) {
-            $accept = $json['accept'];
-            if (!is_string($accept)) {
-                self::invalid('validation/invalid-type', 'accept', $accept);
-            }
-            if (mb_strlen($accept) > self::PICKER_ACCEPT_MAX_LENGTH) {
-                self::invalid('validation/too-big', 'accept', $accept);
-            }
-            if (!self::isPickerAccept($accept)) {
-                self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'accept', $accept);
-            }
-        }
-        if ($folderId !== null) {
-            $this->folder($folderId);
-        }
-        // Like the API, a new picker token is 201 Created.
-        $this->status = 201;
-        return ['token' => 'clpt_mock.' . bin2hex(random_bytes(16)),
-            'expiresAt' => ($this->now)() + ($expiresIn ?? self::PICKER_TOKEN_DEFAULT_TTL_SECONDS) * 1000];
-    }
-
-    /**
-     * Whether `$accept` lists 1 to 20 distinct MIME types or patterns, comma-separated, such as
-     * `image/*,video/mp4` (file extensions such as `.jpg` aren't taken).
-     */
-    private static function isPickerAccept(string $accept): bool
-    {
-        $types = array_values(array_unique(array_filter(
-            array_map(fn (string $type) => strtolower(trim($type)), explode(',', $accept)),
-            fn (string $type) => $type !== '',
-        )));
-        if ($types === [] || count($types) > self::PICKER_ACCEPT_MAX_TYPES) {
-            return false;
-        }
-        foreach ($types as $type) {
-            if (!preg_match(self::PICKER_MIME_PATTERN, $type)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /**
@@ -5414,7 +5459,7 @@ final class MockServerClient
                 $next++;
             }
         } elseif (!$continuing) {
-            return ['items' => [], 'nextCursor' => 'mock_' . count($this->events) . '~' . $filter, 'hasMore' => false, 'excludedTypes' => []];
+            $next = 0;
         } else {
             if (!preg_match('/^mock_(\d+)~(.*)$/D', (string) $query['cursor'], $match) || $match[2] !== $filter || (int) $match[1] > count($this->events)) {
                 self::fail(ErrorCodes::CURSOR_INVALID, null, 'The cursor is invalid or belongs to a different query.');
@@ -5765,7 +5810,10 @@ final class MockServerClient
 
     /** The API's defaults for the project settings. */
     private const DEFAULT_PROJECT_SETTINGS = ['retainContent' => true, 'blockUnmoderatedAssets' => true, 'storeSensitiveMetadata' => false,
-        'streamingEnabled' => false, 'autoTaggingEnabled' => false, 'aiMediaSearchEnabled' => false, 'remoteUrlRule' => null, 'trashRetentionDays' => 30];
+        'streamingEnabled' => false, 'autoTaggingEnabled' => false, 'aiMediaSearchEnabled' => false,
+        'origins' => [], 'defaultFolderId' => null, 'remoteUrlRule' => null, 'trashRetentionDays' => 30,
+        'humanCheck' => 'invisible', 'nativeApps' => false,
+        'discussions' => self::DEFAULT_DISCUSSION_SETTINGS, 'theme' => self::DEFAULT_SITE_THEME];
     private const DEFAULT_HUMAN_REVIEW = ['allowedSamplePercent' => 0, 'restrictedSamplePercent' => 0, 'uncertaintyMarginPercent' => 0,
         'reviewMissingEvidence' => false];
     private const DEFAULT_AUTHOR_RULES = ['enabled' => false, 'strikes' => 3, 'windowDays' => 30, 'status' => 'watched', 'durationDays' => 7];
@@ -5773,10 +5821,96 @@ final class MockServerClient
         'velocity' => ['enabled' => false, 'uploads' => 30, 'windowMinutes' => 10, 'effect' => 'watch', 'durationDays' => 1],
         'repetition' => ['enabled' => true, 'copies' => 5, 'windowHours' => 24, 'acrossAuthors' => false, 'effect' => 'watch', 'durationDays' => 7],
     ];
+    private const UPLOADER_MUTABLE_KEYS = ['name', 'access', 'enabled', 'allowedContentTypes', 'maxSizeInBytes',
+        'folderId', 'policyId', 'visibility', 'processingOptions', 'revealDecision', 'allowOverwrite', 'dailyUploadLimit'];
 
     private static function sameJson(mixed $a, mixed $b): bool
     {
         return Values::json(Values::canonical($a)) === Values::json(Values::canonical($b));
+    }
+
+    private function findUploaderById(string $id): array
+    {
+        foreach ($this->uploaders as $uploader) {
+            if ($uploader['id'] === $id) {
+                return $uploader;
+            }
+        }
+        self::fail(ErrorCodes::UPLOADER_NOT_FOUND, null, 'Uploader not found.');
+    }
+
+    /** Checks and normalizes one uploader definition; `$allowRevision` controls whether `revision` is accepted. */
+    private function parseUploaderDefinition(array $definition, string $path, bool $allowRevision): array
+    {
+        if (!self::isObject($definition)) {
+            self::invalid('validation/invalid-type', $path, $definition);
+        }
+        $allowed = [...($allowRevision ? ['revision'] : []), 'key', ...self::UPLOADER_MUTABLE_KEYS];
+        self::rejectUnknownKeys($definition, $path, $allowed);
+        $fieldPath = static fn (string $name): string => $path === '' ? $name : "$path.$name";
+        if (!is_string($definition['key'] ?? null)) {
+            self::invalidMember('validation/invalid-type', $path, $definition, 'key');
+        }
+        if ($definition['key'] === '') {
+            self::invalid('validation/too-small', $fieldPath('key'), '');
+        }
+        self::saneName($definition['name'] ?? null, $path, $definition);
+        $list = static fn (mixed $value): ?array => is_array($value) && $value !== [] ? array_values(array_unique($value)) : null;
+        $values = [
+            'key' => $definition['key'],
+            'name' => $definition['name'],
+            'access' => $definition['access'] ?? 'token',
+            'enabled' => $definition['enabled'] ?? true,
+            'allowedContentTypes' => $list($definition['allowedContentTypes'] ?? null),
+            'maxSizeInBytes' => $definition['maxSizeInBytes'] ?? null,
+            'folderId' => $definition['folderId'] ?? null,
+            'policyId' => $definition['policyId'] ?? null,
+            'visibility' => $definition['visibility'] ?? 'private',
+            'processingOptions' => $definition['processingOptions'] ?? null,
+            'revealDecision' => $definition['revealDecision'] ?? false,
+            'allowOverwrite' => $definition['allowOverwrite'] ?? false,
+            'dailyUploadLimit' => $definition['dailyUploadLimit'] ?? null,
+        ];
+        if ($values['access'] === 'anyone' && !$values['dailyUploadLimit']) {
+            self::fail(ErrorCodes::UPLOADER_DAILY_LIMIT_REQUIRED, null, 'An uploader anyone can upload through needs a daily upload limit.');
+        }
+        return $values;
+    }
+
+    private function createUploader(array $json): array
+    {
+        $values = $this->parseUploaderDefinition($json, '', false);
+        if (isset($this->uploaders[$values['key']])) {
+            self::fail(ErrorCodes::UPLOADER_KEY_TAKEN, null, 'An uploader with this key already exists.', ['key' => $values['key']]);
+        }
+        $now = ($this->now)();
+        $uploader = $this->uploaders[$values['key']] = [
+            'id' => ($this->createId)('upl'), 'projectId' => $this->projectId, 'createdByUserId' => null,
+        ] + $values + ['revision' => 1, 'createdAt' => $now, 'updatedAt' => $now];
+        $this->status = 201;
+        return $uploader;
+    }
+
+    private function updateUploader(string $id, array $json): array
+    {
+        $existing = $this->findUploaderById($id);
+        self::rejectUnknownKeys($json, '', ['revision', ...self::UPLOADER_MUTABLE_KEYS]);
+        if (array_key_exists('revision', $json) && $json['revision'] !== $existing['revision']) {
+            self::fail(ErrorCodes::UPLOADER_REVISION_CONFLICT, null, 'The uploader changed since you read it.',
+                ['key' => $existing['key'], 'revision' => $existing['revision']]);
+        }
+        $merged = ['key' => $existing['key']];
+        foreach (self::UPLOADER_MUTABLE_KEYS as $key) {
+            $merged[$key] = array_key_exists($key, $json) ? $json[$key] : $existing[$key];
+        }
+        $values = $this->parseUploaderDefinition($merged, '', false);
+        if (self::sameJson($values, array_intersect_key($existing, $values))) {
+            return $existing;
+        }
+        return $this->uploaders[$existing['key']] = array_replace($existing, $values, [
+            'revision' => $existing['revision'] + 1,
+            'updatedAt' => ($this->now)(),
+        ]);
     }
 
     /**
@@ -5793,41 +5927,13 @@ final class MockServerClient
         if ($definitions === []) {
             self::invalid('validation/too-small', 'uploaders', []);
         }
-        $list = fn (mixed $value): ?array => is_array($value) && $value !== [] ? array_values(array_unique($value)) : null;
         $plans = [];
         foreach ($definitions as $index => $definition) {
-            if (!is_array($definition) || ($definition !== [] && array_is_list($definition))) {
-                self::invalid('validation/invalid-type', "uploaders.$index", $definition);
-            }
-            if (!is_string($definition['key'] ?? null)) {
-                self::invalidMember('validation/invalid-type', "uploaders.$index", $definition, 'key');
-            }
-            if ($definition['key'] === '') {
-                self::invalid('validation/too-small', "uploaders.$index.key", '');
-            }
-            self::saneName($definition['name'] ?? null, "uploaders.$index", $definition);
-            $existing = $this->uploaders[$definition['key']] ?? null;
+            $values = $this->parseUploaderDefinition(is_array($definition) ? $definition : [], "uploaders.$index", true);
+            $existing = $this->uploaders[$values['key']] ?? null;
             if (array_key_exists('revision', $definition) && $definition['revision'] !== ($existing['revision'] ?? 0)) {
                 self::fail(ErrorCodes::UPLOADER_REVISION_CONFLICT, null, 'The uploader changed since you read it.',
-                    ['key' => $definition['key'], 'revision' => $existing['revision'] ?? 0]);
-            }
-            $values = [
-                'key' => $definition['key'],
-                'name' => $definition['name'],
-                'access' => $definition['access'] ?? 'token',
-                'enabled' => $definition['enabled'] ?? true,
-                'allowedContentTypes' => $list($definition['allowedContentTypes'] ?? null),
-                'maxSizeInBytes' => $definition['maxSizeInBytes'] ?? null,
-                'folderId' => $definition['folderId'] ?? null,
-                'policyId' => $definition['policyId'] ?? null,
-                'visibility' => $definition['visibility'] ?? 'private',
-                'processingOptions' => $definition['processingOptions'] ?? null,
-                'revealDecision' => $definition['revealDecision'] ?? false,
-                'allowOverwrite' => $definition['allowOverwrite'] ?? false,
-                'dailyUploadLimit' => $definition['dailyUploadLimit'] ?? null,
-            ];
-            if ($values['access'] === 'anyone' && !$values['dailyUploadLimit']) {
-                self::fail(ErrorCodes::UPLOADER_DAILY_LIMIT_REQUIRED, null, 'An uploader anyone can upload through needs a daily upload limit.');
+                    ['key' => $values['key'], 'revision' => $existing['revision'] ?? 0]);
             }
             $plans[] = [$existing, $values];
         }
@@ -5861,14 +5967,21 @@ final class MockServerClient
     {
         $values = $this->projectSettingsValues;
         $humanReview = is_array($values['humanReview'] ?? null) ? $values['humanReview'] : [];
-        return ['projectId' => $this->projectId, 'revision' => $this->settingsRevision,
+        return [
+            'projectId' => $this->projectId,
+            'revision' => $this->settingsRevision,
+            'avatarUploaderId' => null,
+            'attachmentUploaderId' => null,
             'settings' => array_replace(self::DEFAULT_PROJECT_SETTINGS, $values, [
                 'humanReview' => array_replace(self::DEFAULT_HUMAN_REVIEW, $humanReview),
                 // Like the API, which merges a patch with the settings' defaults: what is stored
                 // changes the defaults member by member.
                 'authorRules' => self::mergePatch(self::DEFAULT_AUTHOR_RULES, is_array($values['authorRules'] ?? null) ? $values['authorRules'] : []),
                 'authorSignals' => self::mergePatch(self::DEFAULT_AUTHOR_SIGNALS, is_array($values['authorSignals'] ?? null) ? $values['authorSignals'] : []),
-            ])];
+                'discussions' => self::resolveDiscussionSettings(is_array($values['discussions'] ?? null) ? $values['discussions'] : null),
+                'theme' => self::resolveSiteTheme(is_array($values['theme'] ?? null) ? $values['theme'] : null),
+            ]),
+        ];
     }
 
     /** Refuses a stale `revision` with `project-settings/revision-conflict`; none skips the check. */
@@ -5879,13 +5992,60 @@ final class MockServerClient
         }
     }
 
+    private function checkProjectFolderId(mixed $folderId): void
+    {
+        if ($folderId === null) {
+            return;
+        }
+        if (!is_string($folderId)) {
+            self::invalid('validation/invalid-type', 'settings.defaultFolderId', $folderId);
+        }
+        $this->folder($folderId);
+    }
+
+    /** Restores explicit null defaults stripped by RFC 7396 JSON Merge Patch. */
+    private static function normalizePatchedProjectSettings(array $settings): array
+    {
+        if (is_array($settings['discussions'] ?? null)) {
+            $settings['discussions']['closeAfterDays'] ??= null;
+        }
+        if (is_array($settings['theme'] ?? null)) {
+            $settings['theme']['radius'] ??= null;
+            $settings['theme']['fontFamily'] ??= null;
+            foreach (['light', 'dark'] as $scheme) {
+                if (is_array($settings['theme'][$scheme] ?? null)) {
+                    $settings['theme'][$scheme] = array_replace(self::DEFAULT_SITE_THEME[$scheme], $settings['theme'][$scheme]);
+                }
+            }
+        }
+        return $settings;
+    }
+
     /** Replaces the settings: those left out return to their defaults. Only a real change bumps the revision. */
-    private function updateProjectSettings(array $json): array
+    private function replaceProjectSettings(array $json): array
     {
         $this->checkSettingsRevision($json['revision'] ?? null);
         $settings = $json['settings'] ?? null;
-        if (!is_array($settings) || ($settings !== [] && array_is_list($settings))) {
+        if (!self::isObject($settings)) {
             self::invalidMember('validation/invalid-type', '', $json, 'settings');
+        }
+        if (array_key_exists('origins', $settings)) {
+            $settings['origins'] = self::checkSiteOrigins($settings['origins'], 'settings.origins');
+        }
+        if (array_key_exists('defaultFolderId', $settings)) {
+            $this->checkProjectFolderId($settings['defaultFolderId']);
+        }
+        if (array_key_exists('humanCheck', $settings)) {
+            self::checkEnum($settings['humanCheck'], 'settings.humanCheck', self::HUMAN_CHECK_MODES);
+        }
+        if (array_key_exists('nativeApps', $settings) && !is_bool($settings['nativeApps'])) {
+            self::invalid('validation/invalid-type', 'settings.nativeApps', $settings['nativeApps']);
+        }
+        if (array_key_exists('discussions', $settings)) {
+            $settings['discussions'] = self::resolveDiscussionSettings(self::checkDiscussionSettings($settings['discussions'], 'settings.discussions', false));
+        }
+        if (array_key_exists('theme', $settings)) {
+            $settings['theme'] = self::resolveSiteTheme(self::checkSiteTheme($settings['theme'], 'settings.theme', false));
         }
         $before = $this->toProjectSettings()['settings'];
         $previous = $this->projectSettingsValues;
@@ -5899,13 +6059,33 @@ final class MockServerClient
     }
 
     /** Changes the settings `settings` sends, as a JSON Merge Patch, keeping the rest: `null` returns a setting to its default. */
-    private function patchProjectSettings(array $json): array
+    private function updateProjectSettings(array $json): array
     {
+        $this->checkSettingsRevision($json['revision'] ?? null);
         $settings = $json['settings'] ?? null;
-        if (!is_array($settings) || ($settings !== [] && array_is_list($settings))) {
+        if (!self::isObject($settings)) {
             self::invalidMember('validation/invalid-type', '', $json, 'settings');
         }
-        return $this->updateProjectSettings(['settings' => self::mergePatch($this->projectSettingsValues, $settings)] + $json);
+        if (array_key_exists('origins', $settings) && $settings['origins'] !== null) {
+            $settings['origins'] = self::checkSiteOrigins($settings['origins'], 'settings.origins');
+        }
+        if (array_key_exists('defaultFolderId', $settings)) {
+            $this->checkProjectFolderId($settings['defaultFolderId']);
+        }
+        if (array_key_exists('humanCheck', $settings) && $settings['humanCheck'] !== null) {
+            self::checkEnum($settings['humanCheck'], 'settings.humanCheck', self::HUMAN_CHECK_MODES);
+        }
+        if (array_key_exists('nativeApps', $settings) && $settings['nativeApps'] !== null && !is_bool($settings['nativeApps'])) {
+            self::invalid('validation/invalid-type', 'settings.nativeApps', $settings['nativeApps']);
+        }
+        if (array_key_exists('discussions', $settings) && $settings['discussions'] !== null) {
+            $settings['discussions'] = self::checkDiscussionSettings($settings['discussions'], 'settings.discussions', true);
+        }
+        if (array_key_exists('theme', $settings) && $settings['theme'] !== null) {
+            $settings['theme'] = self::checkSiteTheme($settings['theme'], 'settings.theme', true);
+        }
+        $merged = self::normalizePatchedProjectSettings(self::mergePatch($this->toProjectSettings()['settings'], $settings));
+        return $this->replaceProjectSettings(['settings' => $merged] + $json);
     }
 
     /**
@@ -5933,6 +6113,98 @@ final class MockServerClient
         return ['projectId' => $this->projectId, 'revision' => $this->settingsRevision, 'fields' => $this->metadataFieldList];
     }
 
+    /** Validates and fills optional defaults (`icon` = `tag`, `color` = `#64748b`) on one metadata field. */
+    private static function normalizeMetadataField(mixed $raw, string $path = ''): array
+    {
+        $field = self::checkObject($raw, $path);
+        $fieldPath = static fn (string $name): string => $path === '' ? $name : "$path.$name";
+        $id = $field['id'] ?? null;
+        if (!is_string($id)) {
+            self::invalidMember('validation/invalid-type', $path, $field, 'id');
+        }
+        if ($id === '') {
+            self::invalid('validation/too-small', $fieldPath('id'), $id);
+        }
+        if (mb_strlen($id) > 64) {
+            self::invalid('validation/too-big', $fieldPath('id'), $id);
+        }
+        if (!preg_match('/^[a-zA-Z][a-zA-Z0-9._-]*$/D', $id)) {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, $fieldPath('id'), $id);
+        }
+        $title = self::checkString(self::member($field, 'title'), $fieldPath('title'), 1, 100);
+        $description = ($field['description'] ?? null) === null
+            ? null
+            : self::checkString($field['description'], $fieldPath('description'), 0, 500);
+        $type = self::checkEnum(self::member($field, 'type'), $fieldPath('type'), ['string', 'number', 'boolean', 'date', 'url']);
+        $icon = self::checkEnum($field['icon'] ?? 'tag', $fieldPath('icon'), ['tag', 'hash', 'user', 'folder', 'layers', 'photo', 'link']);
+        $color = $field['color'] ?? '#64748b';
+        if (!is_string($color)) {
+            self::invalid('validation/invalid-type', $fieldPath('color'), $color);
+        }
+        if (!preg_match('/^#[0-9a-fA-F]{6}$/D', $color)) {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, $fieldPath('color'), $color);
+        }
+        return ['id' => $id, 'title' => $title]
+            + ($description !== null ? ['description' => $description] : [])
+            + ['type' => $type, 'icon' => $icon, 'color' => $color];
+    }
+
+    private function getMetadataField(string $fieldId): array
+    {
+        foreach ($this->metadataFieldList as $field) {
+            if ($field['id'] === $fieldId) {
+                return $field;
+            }
+        }
+        self::fail(ErrorCodes::METADATA_FIELD_NOT_FOUND, null, 'Metadata field not found.', ['fieldId' => $fieldId]);
+    }
+
+    private function createMetadataField(array $json): array
+    {
+        self::rejectUnknownKeys($json, '', ['revision', 'id', 'title', 'description', 'type', 'icon', 'color']);
+        $this->checkSettingsRevision($json['revision'] ?? null);
+        $created = self::normalizeMetadataField($json);
+        if (in_array($created['id'], array_column($this->metadataFieldList, 'id'), true)) {
+            self::fail(ErrorCodes::METADATA_FIELD_ALREADY_EXISTS, null, 'A metadata field with this ID already exists.', ['fieldId' => $created['id']]);
+        }
+        $this->metadataFieldList[] = $created;
+        $this->settingsRevision++;
+        $this->status = 201;
+        return $created;
+    }
+
+    private function updateMetadataField(string $fieldId, array $json): array
+    {
+        self::rejectUnknownKeys($json, '', ['revision', 'title', 'description', 'type', 'icon', 'color']);
+        $index = null;
+        foreach ($this->metadataFieldList as $idx => $entry) {
+            if ($entry['id'] === $fieldId) {
+                $index = $idx;
+                break;
+            }
+        }
+        if ($index === null) {
+            self::fail(ErrorCodes::METADATA_FIELD_NOT_FOUND, null, 'Metadata field not found.', ['fieldId' => $fieldId]);
+        }
+        $this->checkSettingsRevision($json['revision'] ?? null);
+        $existing = $this->metadataFieldList[$index];
+        $input = $existing;
+        foreach (['title', 'type', 'icon', 'color'] as $key) {
+            if (array_key_exists($key, $json)) {
+                $input[$key] = $json[$key];
+            }
+        }
+        if (array_key_exists('description', $json)) {
+            $input['description'] = $json['description'];
+        }
+        $merged = self::normalizeMetadataField($input);
+        if (!self::sameJson($merged, $existing)) {
+            $this->metadataFieldList[$index] = $merged;
+            $this->settingsRevision++;
+        }
+        return $merged;
+    }
+
     /** Creates or replaces fields by ID, keeping the others in order. */
     private function ensureMetadataFields(array $json): array
     {
@@ -5945,13 +6217,8 @@ final class MockServerClient
             self::invalid('validation/too-small', 'fields', []);
         }
         $byId = [];
-        foreach ($fields as $index => $field) {
-            if (!is_array($field) || ($field !== [] && array_is_list($field))) {
-                self::invalid('validation/invalid-type', "fields.$index", $field);
-            }
-            if (!is_string($field['id'] ?? null)) {
-                self::invalidMember('validation/invalid-type', "fields.$index", $field, 'id');
-            }
+        foreach ($fields as $index => $raw) {
+            $field = self::normalizeMetadataField($raw, "fields.$index");
             $byId[$field['id']] = $field;
         }
         $merged = [];

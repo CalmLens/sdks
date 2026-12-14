@@ -110,7 +110,8 @@ private fun Uploads() {
     // The uploader calls the provider off the main thread, once for each upload.
     CalmLensUploader(
       uploaderId = Config.uploaderId,
-      uploadTokens = { fetchToken("upload") },
+      getToken = { fetchToken("upload") },
+      projectId = Config.projectId,
       multiple = true,
       accept = listOf("image/*", "video/*", "application/pdf"),
       baseUrl = Config.baseUrl,
@@ -151,19 +152,18 @@ private fun Library() {
   if (picking) {
     ModalBottomSheet(onDismissRequest = { picking = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
       CalmLensMediaPicker(
-        projectId = Config.projectId,
         onSelect = { assets ->
           chosen.clear()
           chosen.addAll(assets)
           picking = false
         },
         modifier = Modifier.fillMaxSize(),
-        pickerTokens = { fetchToken("picker") },
+        projectId = Config.projectId,
+        getToken = { fetchToken("picker") },
         multiple = true,
         maxSelected = 4,
         // New photos and files upload through the uploader, and the picker chooses them once they're allowed.
         uploaderId = Config.uploaderId,
-        uploadTokens = { fetchToken("upload") },
         baseUrl = Config.baseUrl,
         cdnBaseUrl = Config.cdnBaseUrl ?: com.calmlens.android.WebViewHumanCheck.DEFAULT_CDN_BASE_URL,
         onCancel = { picking = false },
@@ -172,16 +172,16 @@ private fun Library() {
   }
 }
 
-/** A comment thread, signed in when your server signs an author token. */
+/** A comment thread, signed in when your server signs a client token with author capability. */
 @Composable
 private fun Comments() {
-  var authorToken by remember { mutableStateOf<String?>(null) }
+  var token by remember { mutableStateOf<String?>(null) }
   LaunchedEffect(Unit) {
-    authorToken = withContext(Dispatchers.IO) { runCatching { fetchToken("author") }.getOrNull() }
+    token = withContext(Dispatchers.IO) { runCatching { fetchToken("author") }.getOrNull() }
   }
   Column(Modifier.verticalScroll(rememberScrollState())) {
-    key(authorToken) {
-      CalmLensComments(projectId = Config.projectId, thread = BuildConfig.THREAD, authorToken = authorToken)
+    key(token) {
+      CalmLensComments(thread = BuildConfig.THREAD, projectId = Config.projectId, token = token)
     }
   }
 }

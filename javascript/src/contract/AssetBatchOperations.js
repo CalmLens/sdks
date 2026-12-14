@@ -8,6 +8,7 @@ const ASSET_BATCH_OPERATIONS = [
 	"add-tags",
 	"remove-tags",
 	"move",
+	"set-visibility",
 	"update-metadata",
 	"auto-tag"
 ];

@@ -343,7 +343,7 @@ fn client_futures_and_types_are_send() {
     send(&client.hash_lists().list(ListHashLists::new()));
     send(&client.policies().list(ListPolicies::new()));
     send(&client.uploaders().list(ListUploaders::new()));
-    send(&client.project_settings().get());
+    send(&client.project_settings().retrieve());
     send(&client.metadata_fields().list());
     send(&client.lenses().list(ListLenses::new()));
     send(&client.events().list(ListEvents::new()));

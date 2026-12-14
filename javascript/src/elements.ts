@@ -126,6 +126,7 @@ interface UploadRow {
 }
 
 const UPLOADER_PROPERTIES = [
+  "project",
   "uploaderId",
   "tokenUrl",
   "accept",
@@ -140,6 +141,7 @@ const UPLOADER_PROPERTIES = [
   "cdnBaseUrl",
   "name",
   "token",
+  "getToken",
   "upload",
   "checkStatus",
   "checkUpload",
@@ -164,6 +166,7 @@ export class CalmLensUploaderElement extends BaseElement {
   static formAssociated = true;
 
   static observedAttributes = [
+    "project",
     "uploader-id",
     "token-url",
     "accept",
@@ -183,6 +186,7 @@ export class CalmLensUploaderElement extends BaseElement {
   #formDisabled = false;
   #upgrading = false;
   #token?: UploadControllerOptions["token"];
+  #getToken?: UploadControllerOptions["getToken"];
   #upload?: UploadControllerOptions["upload"];
   #checkStatus?: UploadControllerOptions["checkStatus"];
   #checkUpload?: UploadControllerOptions["checkUpload"];
@@ -211,6 +215,13 @@ export class CalmLensUploaderElement extends BaseElement {
   }
   set name(value: string) {
     setStringAttr(this, "name", value || undefined);
+  }
+
+  get project(): string | undefined {
+    return this.getAttribute("project") ?? undefined;
+  }
+  set project(value: string | undefined) {
+    setStringAttr(this, "project", value);
   }
 
   get uploaderId(): string | undefined {
@@ -297,12 +308,21 @@ export class CalmLensUploaderElement extends BaseElement {
     setStringAttr(this, "cdn-base-url", value);
   }
 
-  /** The upload token, or a function returning one per file, instead of `token-url`. */
+  /** The client token, or a function returning one per file, instead of `token-url`. */
   get token(): UploadControllerOptions["token"] {
     return this.#token;
   }
   set token(value: UploadControllerOptions["token"]) {
     this.#token = value;
+    this.#updateOptions();
+  }
+
+  /** Returns a fresh client token for each file, taking precedence over `token-url`. */
+  get getToken(): UploadControllerOptions["getToken"] {
+    return this.#getToken;
+  }
+  set getToken(value: UploadControllerOptions["getToken"]) {
+    this.#getToken = value;
     this.#updateOptions();
   }
 
@@ -383,8 +403,9 @@ export class CalmLensUploaderElement extends BaseElement {
   #syncTheme() {
     if (!this.isConnected) return;
     const options = { theme: this.#theme, font: this.#font };
-    const { uploaderId, baseUrl } = this.controller.options;
-    const key = `${uploaderThemeKey(options)} ${uploaderId} ${baseUrl}`;
+    const { project, uploaderId, baseUrl, token } = this.controller.options;
+    const tokenKey = typeof token === "string" ? token : "";
+    const key = `${uploaderThemeKey(options)} ${project} ${uploaderId} ${baseUrl} ${tokenKey}`;
     if (this.#themeApplied?.key === key) return;
     this.#themeApplied?.remove();
     const controller = this.controller;
@@ -450,12 +471,14 @@ export class CalmLensUploaderElement extends BaseElement {
       detail: CalmLensElementEvents[K],
     ) => dispatchElementEvent(this, type, detail);
     return {
+      project: this.getAttribute("project") ?? undefined,
       uploaderId: this.getAttribute("uploader-id") ?? undefined,
       upload: this.upload,
       checkStatus: this.checkStatus,
       checkUpload: this.checkUpload,
       createClient: this.createClient,
       token: this.token,
+      getToken: this.getToken,
       tokenUrl: this.getAttribute("token-url") ?? undefined,
       accept: this.getAttribute("accept") ?? undefined,
       maxFileSize: numberAttribute(this, "max-file-size"),
@@ -1478,6 +1501,7 @@ declare global {
     interface IntrinsicElements {
       "calmlens-uploader": CustomElementAttributes<{
         name?: string;
+        project?: string;
         "uploader-id"?: string;
         uploaderId?: string;
         "token-url"?: string;

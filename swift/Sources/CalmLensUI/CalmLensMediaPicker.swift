@@ -7,8 +7,8 @@ import SwiftUI
 
 /// Lets the reader choose one or several of a project's assets: its folders, a search across every
 /// folder, and a grid of files to choose from. It returns each chosen asset's ID and CDN URL, to
-/// show with ``CalmLensAsset`` or keep. It lists with a picker token your server creates for the
-/// project (`projects.createPickerToken`), never an API key.
+/// show with ``CalmLensAsset`` or keep. It lists with a client token (`clct_…`) with `read`
+/// capability your server signs for the project (`clientTokens.sign`), never an API key.
 ///
 /// With an uploader of the project, the reader can also add new files: a photo or video from the
 /// camera, the photo library, or the system's document picker, which holds the device's files and
@@ -25,11 +25,11 @@ public struct CalmLensMediaPicker: View {
   @StateObject private var webCheck: WebViewHumanCheck
   @State private var adding: CalmLensFileSource?
   private let projectId: String
-  private let pickerToken: String?
-  private let pickerTokens: (@Sendable () async throws -> String)?
+  private let token: String?
+  private let getToken: (@Sendable () async throws -> String)?
+  private let tokenURL: String?
+  private let folderId: String?
   private let uploaderId: String?
-  private let uploadToken: String?
-  private let uploadTokens: (@Sendable () async throws -> String)?
   private let baseURL: String?
   private let cdnBaseURL: String?
   private let humanCheck: (any HumanCheck)?
@@ -45,24 +45,23 @@ public struct CalmLensMediaPicker: View {
 
   /// - Parameters:
   ///   - projectId: the project whose assets are listed
-  ///   - pickerToken: a picker token from your server (`projects.createPickerToken`)
-  ///   - pickerTokens: fetches a fresh picker token from your server, when there's no `pickerToken` and once it expires
+  ///   - token: a client token (`clct_…`) with `read` (and optional `upload`) capability from your server (`clientTokens.sign`)
+  ///   - getToken: fetches a fresh client token from your server, when there's no `token` and once it expires
+  ///   - tokenURL: an endpoint on your server that answers a `POST` of `{ projectId }` with `{ token }`
   ///   - multiple: whether the reader can choose several assets
   ///   - maxSelected: the most assets that can be chosen with `multiple`
   ///   - accept: the file types to list, as in an HTML `accept` attribute: `image/*`, `video/mp4`
-  ///   - folder: the folder shown first, `/` (the top) by default
+  ///   - folderId: the folder ID shown first, nil for the token's root folder or the project root
   ///   - uploaderId: an uploader of the project, to let the reader add new files through it
-  ///   - uploadToken: a token your server signed for the reader (`uploadTokens.sign`), when the uploader needs one
-  ///   - uploadTokens: fetches a new upload token from your server for each upload, instead of `uploadToken`
   ///   - sources: where the reader can add files from, with an uploader; the camera shows only on
   ///     devices that have one
   ///   - filePicker: picks the files in place of the system's pickers
   ///   - onSelect: called with the chosen assets when the reader presses the select button
   ///   - onCancel: called when the reader presses the cancel button, which shows only with it
   ///   - onSelectionChange: called whenever the chosen assets change
-  public init(projectId: String, pickerToken: String? = nil, pickerTokens: (@Sendable () async throws -> String)? = nil,
-    multiple: Bool = false, maxSelected: Int? = nil, accept: String? = nil, folder: String = "/", uploaderId: String? = nil,
-    uploadToken: String? = nil, uploadTokens: (@Sendable () async throws -> String)? = nil,
+  public init(projectId: String, token: String? = nil, getToken: (@Sendable () async throws -> String)? = nil,
+    tokenURL: String? = nil, multiple: Bool = false, maxSelected: Int? = nil, accept: String? = nil,
+    folderId: String? = nil, uploaderId: String? = nil,
     sources: [CalmLensFileSource] = CalmLensFileSource.allCases, baseURL: String? = nil,
     cdnBaseURL: String? = nil, messages: CalmLensMessages = .uploader,
     humanCheck: (any HumanCheck)? = nil, transport: (any CalmLensTransport)? = nil,
@@ -70,26 +69,26 @@ public struct CalmLensMediaPicker: View {
     onSelect: @escaping ([PickedAsset]) -> Void, onCancel: (() -> Void)? = nil, onSelectionChange: (([PickedAsset]) -> Void)? = nil)
   {
     let effectiveCDN = cdnBaseURL ?? WebViewHumanCheck.defaultCDNBaseURL
-    let webCheck = WebViewHumanCheck(cdnBaseURL: effectiveCDN)
+    let webCheck = WebViewHumanCheck(cdnBaseURL: effectiveCDN, projectId: projectId)
     _webCheck = StateObject(wrappedValue: webCheck)
-    let client = try? CalmLensPickerClient(projectId: projectId, token: pickerToken, getToken: pickerTokens, baseURL: baseURL,
+    let client = try? CalmLensPickerClient(projectId: projectId, token: token, getToken: getToken, tokenURL: tokenURL, baseURL: baseURL,
       transport: transport)
     let uploader = uploaderId.flatMap {
-      try? CalmLensAppClient(uploaderId: $0, uploadToken: uploadToken, uploadTokens: uploadTokens, baseURL: baseURL,
+      try? CalmLensAppClient(uploaderId: $0, token: token, getToken: getToken, tokenURL: tokenURL, projectId: projectId, baseURL: baseURL,
         cdnBaseURL: effectiveCDN, humanCheck: humanCheck ?? webCheck, transport: transport)
     }
     // The system's pickers offer only what the device has; an app's own picker offers every source.
     let offered = filePicker == nil ? AcceptedTypes(accept).available(sources) : sources
     _model = StateObject(wrappedValue: PickerModel(client: client, multiple: multiple, maxSelected: maxSelected, accept: accept,
-      folder: folder, uploads: uploaderId != nil, uploader: uploader, sources: uploaderId == nil ? [] : offered, onSelect: onSelect,
+      folderId: folderId, uploads: uploaderId != nil, uploader: uploader, sources: uploaderId == nil ? [] : offered, onSelect: onSelect,
       onCancel: onCancel,
       onSelectionChange: onSelectionChange))
     self.projectId = projectId
-    self.pickerToken = pickerToken
-    self.pickerTokens = pickerTokens
+    self.token = token
+    self.getToken = getToken
+    self.tokenURL = tokenURL
+    self.folderId = folderId
     self.uploaderId = uploaderId
-    self.uploadToken = uploadToken
-    self.uploadTokens = uploadTokens
     self.baseURL = baseURL
     self.cdnBaseURL = cdnBaseURL
     self.humanCheck = humanCheck
@@ -115,14 +114,14 @@ public struct CalmLensMediaPicker: View {
       }
     }
     .fileSources($adding, multiple: model.multiple, maxCount: model.maxSelected, types: model.types) { model.upload($0) }
-    .task(id: "\(projectId)|\(pickerToken ?? "")|\(uploaderId ?? "")|\(resolvedBase ?? "")|\(resolvedCDN)") {
+    .task(id: "\(projectId)|\(token ?? "")|\(tokenURL ?? "")|\(folderId ?? "")|\(uploaderId ?? "")|\(resolvedBase ?? "")|\(resolvedCDN)") {
       model.configureClient(
         projectId: projectId,
-        pickerToken: pickerToken,
-        pickerTokens: pickerTokens,
+        token: token,
+        getToken: getToken,
+        tokenURL: tokenURL,
+        folderId: folderId,
         uploaderId: uploaderId,
-        uploadToken: uploadToken,
-        uploadTokens: uploadTokens,
         baseURL: resolvedBase,
         cdnBaseURL: resolvedCDN,
         humanCheck: humanCheck ?? webCheck,
@@ -152,7 +151,8 @@ final class PickerModel: ObservableObject {
   let onCancel: (() -> Void)?
   private let onSelectionChange: (([PickedAsset]) -> Void)?
 
-  @Published private(set) var folder: String
+  @Published private(set) var rootFolderId: String?
+  @Published private(set) var trail: [PickerFolder] = []
   @Published private(set) var search = ""
   @Published private(set) var items: [PickedAsset] = []
   @Published private(set) var folders: [PickerFolder] = []
@@ -164,7 +164,7 @@ final class PickerModel: ObservableObject {
   private var generation = 0
   private var searchTask: Task<Void, Never>?
 
-  init(client: CalmLensPickerClient?, multiple: Bool, maxSelected: Int?, accept: String?, folder: String,
+  init(client: CalmLensPickerClient?, multiple: Bool, maxSelected: Int?, accept: String?, folderId: String? = nil,
     uploads: Bool = false, uploader: CalmLensAppClient? = nil, sources: [CalmLensFileSource] = [],
     onSelect: @escaping ([PickedAsset]) -> Void,
     onCancel: (() -> Void)?, onSelectionChange: (([PickedAsset]) -> Void)?)
@@ -175,7 +175,7 @@ final class PickerModel: ObservableObject {
     self.accept = accept
     types = AcceptedTypes(accept)
     self.sources = sources
-    self.folder = Self.normalise(folder)
+    self.rootFolderId = folderId
     self.onSelect = onSelect
     self.onCancel = onCancel
     self.onSelectionChange = onSelectionChange
@@ -187,20 +187,24 @@ final class PickerModel: ObservableObject {
     }
   }
 
-  func configureClient(projectId: String, pickerToken: String?, pickerTokens: (@Sendable () async throws -> String)?,
-    uploaderId: String?, uploadToken: String?, uploadTokens: (@Sendable () async throws -> String)?,
-    baseURL: String?, cdnBaseURL: String, humanCheck: any HumanCheck, transport: (any CalmLensTransport)?)
+  func configureClient(projectId: String, token: String?, getToken: (@Sendable () async throws -> String)?, tokenURL: String?,
+    folderId: String?, uploaderId: String?, baseURL: String?, cdnBaseURL: String, humanCheck: any HumanCheck,
+    transport: (any CalmLensTransport)?)
   {
-    let key = "\(projectId)|\(pickerToken ?? "")|\(uploaderId ?? "")|\(baseURL ?? "")|\(cdnBaseURL)"
+    let key = "\(projectId)|\(token ?? "")|\(tokenURL ?? "")|\(folderId ?? "")|\(uploaderId ?? "")|\(baseURL ?? "")|\(cdnBaseURL)"
     guard key != configuredKey else { return }
     configuredKey = key
-    if let rebuilt = try? CalmLensPickerClient(projectId: projectId, token: pickerToken, getToken: pickerTokens, baseURL: baseURL,
+    if rootFolderId != folderId {
+      rootFolderId = folderId
+      trail = []
+    }
+    if let rebuilt = try? CalmLensPickerClient(projectId: projectId, token: token, getToken: getToken, tokenURL: tokenURL, baseURL: baseURL,
       transport: transport)
     {
       client = rebuilt
     }
     if let uploaderId {
-      uploads?.configure(uploaderId: uploaderId, uploadToken: uploadToken, uploadTokens: uploadTokens,
+      uploads?.configure(uploaderId: uploaderId, token: token, getToken: getToken, tokenURL: tokenURL, projectId: projectId,
         baseURL: baseURL, cdnBaseURL: cdnBaseURL, humanCheck: humanCheck, transport: transport,
         onUploaded: { [weak self] result in Task { await self?.uploaded(result) } }, onRejected: { _ in }, onFailed: { _ in })
     }
@@ -229,13 +233,7 @@ final class PickerModel: ObservableObject {
     if !isSelected(asset) { toggle(asset) }
   }
 
-  static func normalise(_ folder: String) -> String { "/" + folder.split(separator: "/").joined(separator: "/") }
-
-  /// The folders from the top down to the one shown, for the path.
-  var path: [PickerFolder] {
-    let parts = folder.split(separator: "/").map(String.init)
-    return parts.indices.map { PickerFolder(path: "/" + parts[...$0].joined(separator: "/"), name: parts[$0]) }
-  }
+  var currentFolderId: String? { trail.last?.id ?? rootFolderId }
 
   func loadIfNeeded() async {
     if started { return }
@@ -255,11 +253,11 @@ final class PickerModel: ObservableObject {
     }
     guard let client else {
       loading = false
-      errorCode = "picker/token-missing"
+      errorCode = "client-token/missing"
       return
     }
     do {
-      let page = try await client.list(PickerQuery(folder: folder, search: search, accept: accept, cursor: more ? cursor : nil))
+      let page = try await client.list(PickerQuery(folderId: currentFolderId, search: search, accept: accept, cursor: more ? cursor : nil))
       guard current == generation else { return }
       let known = Set(items.map(\.id))
       items += page.items.filter { !known.contains($0.id) }
@@ -272,9 +270,20 @@ final class PickerModel: ObservableObject {
     loading = false
   }
 
-  func open(_ folder: String) {
+  func open(_ folder: PickerFolder) {
     searchTask?.cancel()
-    self.folder = Self.normalise(folder)
+    trail.append(folder)
+    search = ""
+    Task { await load() }
+  }
+
+  func openCrumb(_ index: Int?) {
+    searchTask?.cancel()
+    if let index {
+      trail = Array(trail.prefix(index + 1))
+    } else {
+      trail = []
+    }
     search = ""
     Task { await load() }
   }
@@ -401,13 +410,13 @@ struct PickerContent: View {
   }
 
   private var crumbs: some View {
-    let all = [PickerFolder(path: "/", name: messages["pickerAllFiles"])] + model.path
+    let all: [(trailIndex: Int?, name: String)] = [(nil, messages["pickerAllFiles"])] + model.trail.enumerated().map { ($0.offset, $0.element.name) }
     return ScrollView(.horizontal, showsIndicators: false) {
       HStack(spacing: 4) {
         ForEach(Array(all.enumerated()), id: \.offset) { index, crumb in
           if index > 0 { Image(systemName: "chevron.right").font(.caption).foregroundStyle(style.muted).accessibilityHidden(true) }
           let current = index == all.count - 1 && model.search.isEmpty
-          Button(crumb.name) { model.open(crumb.path) }
+          Button(crumb.name) { model.openCrumb(crumb.trailIndex) }
             .buttonStyle(.plain)
             .fontWeight(current ? .semibold : .regular)
             .foregroundStyle(current ? style.text : style.accent)
@@ -424,7 +433,7 @@ struct PickerContent: View {
       HStack(spacing: 8) {
         ForEach(Array(model.folders.enumerated()), id: \.offset) { index, folder in
           Button {
-            model.open(folder.path)
+            model.open(folder)
           } label: {
             Label(folder.name, systemImage: "folder")
               .padding(.horizontal, 12)

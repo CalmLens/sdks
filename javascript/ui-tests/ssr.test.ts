@@ -138,7 +138,7 @@ describe("public widget content", () => {
     CalmLensMediaPicker: {
       project: "project",
       token,
-      initialPage: { items: [], folders: [{ path: "/album", name: text }], nextCursor: null },
+      initialPage: { items: [], folders: [{ id: "fldr_album", name: text }], nextCursor: null },
     },
     CalmLensTextViewer: { src: SRC, asset },
     CalmLensDocumentViewer: { src: SRC, asset: DOCUMENT },
@@ -214,7 +214,17 @@ describe("public widget content", () => {
       else element.setAttribute(kebab(key), String(value));
     }
     if (name === "CalmLensMediaPicker")
-      Object.assign(element, { fetch: async () => Response.json(fixtures[name].initialPage) });
+      Object.assign(element, {
+        fetch: async (url: string) =>
+          url.includes("/folders")
+            ? Response.json({
+                items: fixtures[name].initialPage.folders,
+                hasMore: false,
+                nextCursor: null,
+                ancestors: [],
+              })
+            : Response.json(fixtures[name].initialPage),
+      });
     return element;
   }
 

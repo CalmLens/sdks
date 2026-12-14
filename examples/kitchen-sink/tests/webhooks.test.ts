@@ -21,7 +21,11 @@ const delivery = (id: string, type = "asset.allowed") =>
 const post = async (body: string, secret: string) =>
   new Request("http://localhost/api/webhooks/calmlens", {
     method: "POST",
-    headers: await createWebhookHeaders({ secret, body, deliveryId: `delivery-${Math.random()}` }),
+    headers: await createWebhookHeaders({
+      secret,
+      payload: body,
+      deliveryId: `delivery-${Math.random()}`,
+    }),
     body,
   });
 

@@ -70,7 +70,7 @@ describe("CalmLens webhooks", () => {
     const raw = JSON.stringify(toWebhookEventPayload(await latestEvent(client)));
     const headers = await createWebhookHeaders({
       secret: CALMLENS_SECRET,
-      body: raw,
+      payload: raw,
       deliveryId: "d1",
     });
     const response = await handler(

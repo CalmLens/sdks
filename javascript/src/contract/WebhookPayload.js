@@ -938,12 +938,18 @@ const ASSET_REPLACED = defineEventType({
 	fields: {
 		assetName: assetNameField,
 		assetType: assetTypeField,
-		replacedByAssetId: replacedByAssetField
+		replacedByAssetId: replacedByAssetField,
+		externalId: field(() => zod.string().optional(), {
+			label: msg("External ID"),
+			description: "The external ID the newer upload took over. Absent when the asset had none.",
+			display: "code"
+		})
 	},
 	example: {
 		assetName: "beach.jpg",
 		assetType: "image",
-		replacedByAssetId: EXAMPLE_IDS.asset
+		replacedByAssetId: EXAMPLE_IDS.asset,
+		externalId: "beach-1"
 	}
 });
 const ASSET_RETRIED = defineEventType({
@@ -1456,6 +1462,7 @@ const AUTHOR_DELETED = defineEventType({
 	notify: false,
 	permission: "authors:read",
 	enabled: true,
+	resource: "author",
 	fields: {
 		authorId: field(() => MODERATION_AUTHOR_ID_SCHEMA, {
 			label: msg("Author"),
@@ -2371,14 +2378,14 @@ const WEBHOOK_EVENT_PAYLOAD_SCHEMA = /* @__PURE__ */ lazySchema(() => TYPED_EVEN
 const toWebhookEventPayload = (event) => toPublicEvent(event);
 /** `v1=<hex HMAC-SHA256 of "<timestamp>.<body>">`, the `x-calmlens-signature` header value. */
 const createWebhookSignatureHeader = async (secret, timestampSeconds, body) => `v1=${await hmacSha256Hex(secret, `${timestampSeconds}.${body}`)}`;
-/** Headers for one signed delivery of `body`. */
+/** Headers for one signed delivery of `payload`. */
 const createWebhookHeaders = async (options) => {
 	const timestamp = options.timestampSeconds ?? Math.floor(Date.now() / 1e3);
 	return {
 		"content-type": "application/json",
 		[WEBHOOK_DELIVERY_HEADER]: options.deliveryId,
 		[WEBHOOK_TIMESTAMP_HEADER]: String(timestamp),
-		[WEBHOOK_SIGNATURE_HEADER]: await createWebhookSignatureHeader(options.secret, timestamp, options.body)
+		[WEBHOOK_SIGNATURE_HEADER]: await createWebhookSignatureHeader(options.secret, timestamp, options.payload)
 	};
 };
 export { WEBHOOK_DELIVERY_HEADER, WEBHOOK_EVENT_PAYLOAD_SCHEMA, WEBHOOK_SIGNATURE_HEADER, WEBHOOK_SIGNATURE_TOLERANCE_SECONDS, WEBHOOK_TIMESTAMP_HEADER, createWebhookHeaders, toWebhookEventPayload };

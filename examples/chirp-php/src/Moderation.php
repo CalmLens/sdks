@@ -39,7 +39,7 @@ final class Moderation
         $asset = $this->client->text->classify([
             'name' => "$kind-$externalId",
             'externalId' => $externalId,
-            'metadata' => [['id' => 'chirp.kind', 'value' => $kind], ['id' => 'chirp.username', 'value' => $username]],
+            'metadata' => ['chirp.kind' => $kind, 'chirp.username' => $username],
             'text' => $text,
         ]);
         return self::outcome($asset);
@@ -58,7 +58,7 @@ final class Moderation
                 // Public so allowed images are served straight from the CDN. The CDN serves a
                 // public asset while it is pending, so Chirp never shows its URL until it is decided.
                 'visibility' => 'public',
-                'metadata' => [['id' => 'chirp.kind', 'value' => 'post-image'], ['id' => 'chirp.username', 'value' => $username]],
+                'metadata' => ['chirp.kind' => 'post-image', 'chirp.username' => $username],
                 'processingOptions' => ['retainContent' => true, 'features' => ['ocr' => ['enabled' => true]]],
             ]);
         } finally {

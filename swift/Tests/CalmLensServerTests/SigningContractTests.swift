@@ -3,12 +3,11 @@ import Testing
 
 @testable import CalmLensServer
 
-/// Signing, webhooks and response parsing every SDK does identically: upload-tokens.json,
-/// author-tokens.json, signed-asset-urls.json, webhooks.json, server-timing.json,
+/// Signing, webhooks and response parsing every SDK does identically: client-tokens.json,
+/// signed-asset-urls.json, webhooks.json, server-timing.json,
 /// transform-options.json, rejections.json and upload-mime-types.json.
 @Suite struct SigningContractTests {
-  static let uploadTokens = fixture("upload-tokens")
-  static let authorTokens = fixture("author-tokens")
+  static let clientTokens = fixture("client-tokens")
   static let signedUrls = fixture("signed-asset-urls")
   static let webhooks = fixture("webhooks")
   static let serverTiming = fixture("server-timing")
@@ -38,66 +37,62 @@ import Testing
     }
   }
 
-  // MARK: Upload tokens
+  // MARK: Client tokens
 
-  @Test(arguments: Array(uploadTokens["signing"]!.array!.indices)) func uploadTokenSigning(_ index: Int) throws {
-    let entry = Self.uploadTokens["signing"]![index]!
+  static func readOptions(_ value: JSONValue?) -> ClientTokenReadOptions? {
+    guard let value else { return nil }
+    if let bool = value.bool { return ClientTokenReadOptions(booleanLiteral: bool) }
+    if let obj = value.object { return ClientTokenReadOptions(folderId: obj["folderId"]?.string, accept: obj["accept"]?.string) }
+    return nil
+  }
+
+  static func uploadOptions(_ value: JSONValue?) -> ClientTokenUploadOptions? {
+    guard let obj = value?.object else { return nil }
+    return ClientTokenUploadOptions(
+      uploaderId: obj["uploaderId"]?.string ?? "", singleUse: obj["singleUse"]?.bool,
+      externalId: obj["externalId"]?.string, parentId: obj["parentId"]?.string)
+  }
+
+  static func authorOptions(_ value: JSONValue?) -> ClientTokenAuthorOptions? {
+    guard let obj = value?.object else { return nil }
+    return ClientTokenAuthorOptions(
+      id: obj["id"]?.string ?? "", name: obj["name"]?.string,
+      avatarUrl: obj["avatarUrl"]?.string, email: obj["email"]?.string)
+  }
+
+  @Test(arguments: Array(clientTokens["signing"]!.array!.indices)) func clientTokenSigning(_ index: Int) throws {
+    let entry = Self.clientTokens["signing"]![index]!
     let options = entry["options"]!
-    let signed = try CalmLensServerClient.UploadTokens.sign(
-      apiKey: entry["apiKey"]!.string!, uploaderId: options["uploaderId"]!.string!,
-      expiresIn: options["expiresIn"]?.int ?? Self.uploadTokens["defaultExpiresInSeconds"]!.int!, externalId: options["externalId"]?.string,
-      authorId: options["authorId"]?.string, parentId: options["parentId"]?.string, now: Int64(entry["now"]!.int!), nonce: entry["nonce"]!.string!)
+    let signed = try CalmLensServerClient.ClientTokens.sign(
+      apiKey: entry["apiKey"]!.string!, projectId: entry["projectId"]!.string!,
+      read: Self.readOptions(options["read"]), upload: Self.uploadOptions(options["upload"]),
+      author: Self.authorOptions(options["author"]),
+      expiresIn: options["expiresIn"]?.int ?? Self.clientTokens["defaultExpiresInSeconds"]!.int!,
+      now: Int64(entry["now"]!.int!), nonce: entry["nonce"]!.string!)
     #expect(signed.token == entry["expected"]!["token"]!.string!, "\(entry["name"]!)")
     #expect(signed.expiresAt == Int64(entry["expected"]!["expiresAt"]!.int!), "\(entry["name"]!)")
   }
 
-  @Test(arguments: whole(uploadTokens["rejections"], "expiresIn")) func uploadTokenRejection(_ index: Int) throws {
-    let entry = Self.uploadTokens["rejections"]![index]!
+  @Test(arguments: whole(clientTokens["rejections"], "expiresIn")) func clientTokenRejection(_ index: Int) throws {
+    let entry = Self.clientTokens["rejections"]![index]!
     let options = entry["options"]!
-    let client = try Self.offline(apiKey: entry["apiKey"]!.string!)
-    let expiresIn = options["expiresIn"]?.int ?? Self.uploadTokens["defaultExpiresInSeconds"]!.int!
+    let client = try Self.offline(apiKey: entry["apiKey"]!.string!, projectId: options["projectId"]?.string ?? "project-1")
+    let expiresIn = options["expiresIn"]?.int ?? Self.clientTokens["defaultExpiresInSeconds"]!.int!
     let code = Self.code {
-      _ = try client.uploadTokens.sign(
-        uploaderId: options["uploaderId"]!.string!, expiresIn: expiresIn, externalId: options["externalId"]?.string,
-        authorId: options["authorId"]?.string, parentId: options["parentId"]?.string)
+      _ = try client.clientTokens.sign(
+        read: Self.readOptions(options["read"]), upload: Self.uploadOptions(options["upload"]),
+        author: Self.authorOptions(options["author"]), expiresIn: expiresIn)
     }
     #expect(code == entry["error"]!.string!, "\(entry["name"]!)")
   }
 
-  @Test func uploadTokensDefaultToTheSharedLifetime() throws {
+  @Test func clientTokensDefaultToTheSharedLifetime() throws {
     let client = try Self.offline()
     let before = Int64(Date().timeIntervalSince1970 * 1000)
-    let signed = try client.uploadTokens.sign(uploaderId: "upl-1")
-    let lifetime = Int64(Self.uploadTokens["defaultExpiresInSeconds"]!.int! * 1000)
+    let signed = try client.clientTokens.sign(upload: ClientTokenUploadOptions(uploaderId: "upl-1"))
+    let lifetime = Int64(Self.clientTokens["defaultExpiresInSeconds"]!.int! * 1000)
     #expect((before + lifetime - 1000...before + lifetime + 5000).contains(signed.expiresAt))
-    #expect(signed.token.hasPrefix(Self.uploadTokens["prefix"]!.string!))
-  }
-
-  // MARK: Author tokens
-
-  static func authorUser(_ user: JSONValue) -> AuthorTokenUser {
-    AuthorTokenUser(id: user["id"]!.string!, name: user["name"]!.string!, avatarUrl: user["avatarUrl"]?.string, email: user["email"]?.string)
-  }
-
-  @Test(arguments: Array(authorTokens["signing"]!.array!.indices)) func authorTokenSigning(_ index: Int) throws {
-    let entry = Self.authorTokens["signing"]![index]!
-    let options = entry["options"]!
-    let signed = try CalmLensServerClient.AuthorTokens.sign(
-      apiKey: entry["apiKey"]!.string!, projectId: options["projectId"]!.string!, user: Self.authorUser(options["user"]!),
-      expiresInSeconds: options["expiresInSeconds"]?.int ?? Self.authorTokens["defaultExpiresInSeconds"]!.int!, now: Int64(entry["now"]!.int!))
-    #expect(signed.token == entry["expected"]!["token"]!.string!, "\(entry["name"]!)")
-    #expect(signed.expiresAt == Int64(entry["expected"]!["expiresAt"]!.int!), "\(entry["name"]!)")
-  }
-
-  @Test(arguments: whole(authorTokens["rejections"], "expiresInSeconds")) func authorTokenRejection(_ index: Int) throws {
-    let entry = Self.authorTokens["rejections"]![index]!
-    let options = entry["options"]!
-    let expiresIn = options["expiresInSeconds"]?.int ?? Self.authorTokens["defaultExpiresInSeconds"]!.int!
-    let client = try Self.offline(apiKey: entry["apiKey"]!.string!)
-    let code = Self.code {
-      _ = try client.authorTokens.sign(user: Self.authorUser(options["user"]!), expiresInSeconds: expiresIn)
-    }
-    #expect(code == entry["error"]!.string!, "\(entry["name"]!)")
+    #expect(signed.token.hasPrefix(Self.clientTokens["prefix"]!.string!))
   }
 
   // MARK: Signed asset URLs

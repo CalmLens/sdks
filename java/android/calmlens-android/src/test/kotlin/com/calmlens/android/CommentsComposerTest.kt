@@ -47,7 +47,7 @@ class CommentsComposerTest {
       CalmLensComments(
         projectId = "proj_1",
         thread = "article-1",
-        authorToken = "clat_1",
+        token = "clct_1",
         baseUrl = "https://api.calmlens.test/v1",
         transport = transport,
         liveTransport = { _, _, _ -> Closeable {} },

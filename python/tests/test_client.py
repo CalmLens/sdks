@@ -91,14 +91,17 @@ class ClientTestCase(unittest.TestCase):
 class ClientTests(ClientTestCase):
     def test_keyword_arguments_match_options_dicts(self):
         self.client.assets.classify(name="n", external_id="e1", processing_options={"retain_content": False},
-                                    metadata=[{"id": "snake_key", "value": 1}],
+                                    metadata={"snake_key": 1, "clear_key": None},
+                                    alt_text="Front view",
                                     content={"plain_text": "hi", "type": "text/plain"})
         self.assertEqual(self.json_body(), {"name": "n", "externalId": "e1",
                                             "processingOptions": {"retainContent": False},
-                                            "metadata": [{"id": "snake_key", "value": 1}],
+                                            "metadata": {"snake_key": 1, "clear_key": None},
+                                            "altText": "Front view",
                                             "content": {"plainText": "hi", "type": "text/plain"}})
-        self.client.text.classify(text="hi", tags=["catalogue", "backpacks"])
-        self.assertEqual(self.json_body()["tags"], ["catalogue", "backpacks"])
+        self.client.text.classify(text="hi", tags=["catalogue", "backpacks"], alt_text="Greeting")
+        self.assertEqual((self.json_body()["tags"], self.json_body()["altText"]),
+                         (["catalogue", "backpacks"], "Greeting"))
         self.client.assets.move(asset_id="a", folder_id=None)
         self.assertEqual(json.loads(self.calls[-1].body), {"folderId": None})
 
@@ -138,9 +141,10 @@ class ClientTests(ClientTestCase):
             self.assertEqual(self.form(), {"options": {"name": "x"}, "type": "text/plain", "bytes": b"abc"})
             self.assertEqual(self.query(), {"wait": ["false"], "contentType": ["text/plain"], "sizeInBytes": ["3"]})
             self.assertEqual(self.calls[-1].get_header("Content-length"), str(len(self.bodies[-1])))
-        self.client.assets.classify(name='project', url='https://example.com', metadata=[{'id': 'a', 'value': 1}], tags=['landing'])
+        self.client.assets.classify(name='project', url='https://example.com', metadata={'a': 1}, tags=['landing'],
+                                    alt_text='Homepage')
         sent = json.loads(self.calls[-1].body)
-        self.assertEqual((sent["metadata"], sent["tags"]), ([{"id": "a", "value": 1}], ["landing"]))
+        self.assertEqual((sent["metadata"], sent["tags"], sent["altText"]), ({"a": 1}, ["landing"], "Homepage"))
         self.assertTrue(urlsplit(self.calls[-1].url).path.endswith("/assets"))
 
     def test_event_pages_send_their_types_as_one_value_and_keep_the_filters_on_every_page(self):
@@ -171,8 +175,8 @@ class ClientTests(ClientTestCase):
         self.assertEqual((self.calls[-1].method, self.json_body()),
                          ("PATCH", {"revision": 3, "settings": {"categorySettings": {"spam": {"action": "hide"}},
                                                                 "humanReview": None}}))
-        self.result = {"settings": {}, "revision": 2}
-        self.client.project_settings.patch(settings={"humanReview": {"autoRequestAppeals": None}}, revision=1)
+        self.result = {"projectId": "p", "revision": 2, "avatarUploaderId": None, "attachmentUploaderId": None, "settings": {}}
+        self.client.project_settings.update(settings={"humanReview": {"autoRequestAppeals": None}}, revision=1)
         self.assertEqual((self.calls[-1].method, urlsplit(self.calls[-1].url).path, self.json_body()),
                          ("PATCH", "/v1/projects/p%20%2F%3F/settings",
                           {"settings": {"humanReview": {"autoRequestAppeals": None}}, "revision": 1}))
@@ -259,7 +263,7 @@ class ClientTests(ClientTestCase):
             lambda: self.client.text.classify(text='hi', extrenal_id='post-1'),
             lambda: self.client.assets.retrieve(asset_id='a', asset_i_d='b'),
             lambda: self.client.assets.create(name='a.txt', content={'plain_text': 'a', 'type': 'text/plain'}, visiblity='private'),
-            lambda: self.client.upload_tokens.sign(uploader_id='preset_1', external='x'),
+            lambda: self.client.client_tokens.sign(upload={'uploader_id': 'preset_1'}, external='x'),
         ]
         for call in calls:
             # A misspelt option is an unknown keyword argument, which Python refuses itself.
@@ -825,8 +829,84 @@ class FindSimilarTests(ClientTestCase):
         self.assertEqual((urlsplit(self.calls[-1].url).path, self.query()), ("/v1/assets/a1/similar", {}))
 
     def test_update_sends_auto_tags_and_clears_alt_text_with_none(self):
-        self.client.assets.update(asset_id="a1", auto_tags=["beach"], alt_text=None)
-        self.assertEqual(self.json_body(), {"autoTags": ["beach"], "altText": None})
+        self.client.assets.update(asset_id="a1", auto_tags=["beach"], alt_text=None, metadata={"drop_me": None, "keep": "v"})
+        self.assertEqual(self.json_body(), {"autoTags": ["beach"], "altText": None,
+                                            "metadata": {"drop_me": None, "keep": "v"}})
+
+    def test_pre_users_cleanup_routes_and_options(self):
+        # Timeline route is unscoped under /v1/assets/{asset_id}/timeline.
+        self.result = {"items": [], "hasMore": False, "nextCursor": None}
+        self.client.assets.list_timeline(asset_id="a 1", page_size=5)
+        self.assertEqual((self.calls[-1].method, urlsplit(self.calls[-1].url).path, self.query()),
+                         ("GET", "/v1/assets/a%201/timeline", {"pageSize": ["5"]}))
+
+        # Batch set-visibility and update-metadata preserving None values.
+        self.result = {"batchId": "batch_1", "status": "queued", "assetCount": 1}
+        self.client.assets.batch(asset_ids=["a1"], operation="set-visibility", visibility="public")
+        self.assertEqual((urlsplit(self.calls[-1].url).path, self.json_body()),
+                         ("/v1/projects/p%20%2F%3F/assets/batch",
+                          {"assetIds": ["a1"], "operation": "set-visibility", "visibility": "public"}))
+        self.client.assets.batch(asset_ids=["a1"], operation="update-metadata", metadata={"a": 1, "b": None})
+        self.assertEqual(self.json_body(),
+                         {"assetIds": ["a1"], "operation": "update-metadata", "metadata": {"a": 1, "b": None}})
+
+        # Search sends cursor, folderId, accept and decodes next_cursor & has_more.
+        self.result = {"query": "cat", "items": [], "semanticStatus": "disabled", "nextCursor": "cur_2", "hasMore": True}
+        found = self.client.assets.search(query="cat", cursor="cur_1", folder_id="fldr_1", accept="image/*")
+        self.assertEqual((found.next_cursor, found.has_more), ("cur_2", True))
+        self.assertEqual(self.query(), {"query": ["cat"], "cursor": ["cur_1"], "folderId": ["fldr_1"], "accept": ["image/*"]})
+
+        # Authors list_signals limit query param.
+        self.result = {"items": []}
+        self.client.authors.list_signals(author_id="u/1", limit=15)
+        self.assertEqual((urlsplit(self.calls[-1].url).path, self.query()),
+                         ("/v1/projects/p%20%2F%3F/authors/u%2F1/signals", {"limit": ["15"]}))
+
+        # Removed projects platform settings methods.
+        self.assertFalse(hasattr(self.client.projects, "get_platform_settings"))
+        self.assertFalse(hasattr(self.client.projects, "update_platform_settings"))
+
+        # Uploaders retrieve, create, update.
+        self.result = {"id": "upl_1", "projectId": "p", "key": "avatars", "name": "Avatars", "access": "token",
+                       "enabled": True, "allowedContentTypes": None, "maxSizeInBytes": None, "folderId": None,
+                       "policyId": None, "visibility": "private", "processingOptions": None, "revealDecision": False,
+                       "allowOverwrite": False, "dailyUploadLimit": None, "revision": 1, "createdAt": 1, "updatedAt": 1}
+        self.client.uploaders.retrieve(uploader_id="upl_1")
+        self.assertEqual((self.calls[-1].method, urlsplit(self.calls[-1].url).path), ("GET", "/v1/uploaders/upl_1"))
+        self.client.uploaders.create(key="avatars", name="Avatars")
+        self.assertEqual((self.calls[-1].method, urlsplit(self.calls[-1].url).path, self.json_body()),
+                         ("POST", "/v1/projects/p%20%2F%3F/uploaders", {"key": "avatars", "name": "Avatars"}))
+        self.client.uploaders.update(uploader_id="upl_1", revision=1, name="New Avatars", folder_id=None)
+        self.assertEqual((self.calls[-1].method, urlsplit(self.calls[-1].url).path, self.json_body()),
+                         ("PATCH", "/v1/uploaders/upl_1", {"revision": 1, "name": "New Avatars", "folderId": None}))
+
+        # Metadata fields retrieve, create, update.
+        self.result = {"id": "userId", "title": "User", "type": "string", "icon": "tag", "color": "#64748b"}
+        self.client.metadata_fields.retrieve(field_id="userId")
+        self.assertEqual((self.calls[-1].method, urlsplit(self.calls[-1].url).path),
+                         ("GET", "/v1/projects/p%20%2F%3F/metadata-fields/userId"))
+        self.client.metadata_fields.create(id="userId", title="User", type="string")
+        self.assertEqual((self.calls[-1].method, urlsplit(self.calls[-1].url).path, self.json_body()),
+                         ("POST", "/v1/projects/p%20%2F%3F/metadata-fields",
+                          {"id": "userId", "title": "User", "type": "string"}))
+        self.client.metadata_fields.update(field_id="userId", revision=2, description=None)
+        self.assertEqual((self.calls[-1].method, urlsplit(self.calls[-1].url).path, self.json_body()),
+                         ("PATCH", "/v1/projects/p%20%2F%3F/metadata-fields/userId",
+                          {"revision": 2, "description": None}))
+
+        # Project settings retrieve, replace, update.
+        self.result = {"projectId": "p", "revision": 1, "avatarUploaderId": None, "attachmentUploaderId": None, "settings": {}}
+        self.client.project_settings.retrieve()
+        self.assertEqual((self.calls[-1].method, urlsplit(self.calls[-1].url).path),
+                         ("GET", "/v1/projects/p%20%2F%3F/settings"))
+        self.client.project_settings.replace(settings={"retainContent": False}, revision=1)
+        self.assertEqual((self.calls[-1].method, urlsplit(self.calls[-1].url).path, self.json_body()),
+                         ("PUT", "/v1/projects/p%20%2F%3F/settings", {"settings": {"retainContent": False}, "revision": 1}))
+
+        # Multipart upload keeps altText in options JSON part.
+        self.result = {**ASSET, "id": "a1"}
+        self.client.assets.create(name="pic.png", content={"data": b"png", "type": "image/png"}, alt_text="Alt")
+        self.assertEqual(self.form()["options"], {"name": "pic.png", "altText": "Alt"})
 
 
 class ListObjectTests(ClientTestCase):
@@ -1018,7 +1098,7 @@ class AsyncClientTests(unittest.TestCase):
         import inspect
         sync = CalmLensServerClient(api_key="k", project_id="p")
         async_client = calmlens.AsyncCalmLensServerClient.from_client(sync)
-        namespaces = ["assets", "folders", "hash_lists", "authors", "upload_tokens", "author_tokens", "projects",
+        namespaces = ["assets", "folders", "hash_lists", "authors", "client_tokens", "projects",
                       "threads", "posts", "policies", "lenses", "uploaders",
                       "project_settings", "metadata_fields", "text", "events", "cdn"]
         pairs = [(sync, async_client, name) for name in ("ensure_lens", "ensure_lenses", "request")]

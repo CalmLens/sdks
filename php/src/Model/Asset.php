@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace CalmLens\Model;
 
 use CalmLens\CalmLensObject;
+use CalmLens\Types;
 
 /**
  * An uploaded asset: its content, classification and moderation decision.
+ *
+ * @phpstan-import-type MetadataValue from Types
  *
  * @property-read string $id
  * @property-read string $projectId
@@ -30,7 +33,7 @@ use CalmLens\CalmLensObject;
  * @property-read null|string $authorId
  * @property-read null|AssetContext $context
  * @property-read list<int> $parentPages
- * @property-read list<AssetMetadata> $metadata
+ * @property-read array<string, MetadataValue> $metadata
  * @property-read list<string> $tags
  * @property-read list<string> $autoTags tags automatic tagging gave the asset, kept apart from your own `tags`
  * @property-read null|string $altText a short description of the asset for people who can't see or hear it
@@ -73,11 +76,19 @@ final class Asset extends CalmLensObject
 
     protected const FIELDS = [
         'context' => AssetContext::class,
-        'metadata' => [AssetMetadata::class],
         'upload' => AssetUpload::class,
         'classification' => AssetClassification::class,
         'content' => AssetContent::class,
         'author' => UploadAuthor::class,
         'bundle' => AssetBundle::class,
     ];
+
+    public function jsonSerialize(): mixed
+    {
+        $serialized = parent::jsonSerialize();
+        if (is_array($serialized) && ($serialized['metadata'] ?? null) === []) {
+            $serialized['metadata'] = new \stdClass();
+        }
+        return $serialized;
+    }
 }

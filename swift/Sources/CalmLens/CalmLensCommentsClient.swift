@@ -1,8 +1,8 @@
 import Foundation
 
 /// A discussion project's threads for a signed-in or signed-out reader, for apps: the same requests as the
-/// comments widget, without an Origin. The project must have native apps on. Readers sign in with an
-/// author token your server signs (`authorTokens.sign`); when the project asks for its human
+/// comments widget, without an Origin. The project must have native apps on. Readers sign in with a
+/// client token your server signs (`clientTokens.sign`); when the project asks for its human
 /// check, posting runs ``HumanCheck``, gets a pass and posts again.
 public actor CalmLensCommentsClient {
   public static let countsMaxThreads = 50
@@ -51,10 +51,10 @@ public actor CalmLensCommentsClient {
     return params.isEmpty ? "" : "?" + params.map { CdnUrls.encodeComponent($0.0) + "=" + CdnUrls.encodeComponent($0.1) }.joined(separator: "&")
   }
 
-  /// Signs a reader in with an author token (`clat_…`) your server signed for its signed-in user.
+  /// Signs a reader in with a client token (`clct_…`) with `author` capability your server signed.
   @discardableResult
-  public func signIn(authorToken: String) async throws -> AuthorSession {
-    let body: JSONValue = ["token": .string(try Self.requireText(authorToken, "authorToken"))]
+  public func signIn(token: String) async throws -> AuthorSession {
+    let body: JSONValue = ["token": .string(try Self.requireText(token, "token"))]
     let signedIn = try AuthorSession(try await connection.json("POST", base + "/sessions/sso", body: body, retryable: false))
     setSession(signedIn.session)
     return signedIn
@@ -124,7 +124,7 @@ public actor CalmLensCommentsClient {
       else { throw CalmLensError.argument("Invalid attachment session") }
       for (file, token) in zip(attachments, tokens) {
         guard let value = token.string else { throw CalmLensError.argument("Invalid attachment token") }
-        let client = try CalmLensAppClient(uploaderId: uploader, uploadToken: value, baseURL: connection.baseURL,
+        let client = try CalmLensAppClient(uploaderId: uploader, token: value, projectId: projectId, baseURL: connection.baseURL,
           humanCheck: humanCheck, transport: connection.transport)
         _ = try await client.create(file)
       }
@@ -135,9 +135,13 @@ public actor CalmLensCommentsClient {
       return try Comment(try await connection.json("POST", base + "/posts", body: .object(payload), headers: postHeaders, retryable: false))
     } catch let refusal as CalmLensError {
       guard let humanCheck, refusal.code == CalmLensError.humanCheckRequired else { throw refusal }
-      let required = HumanCheckRequired(mode: refusal.details["mode"]?.string ?? "invisible", action: refusal.details["action"]?.string ?? "discussion-post")
-      humanPass = try await HumanPass.exchange(humanCheck, required, refusal: refusal, path: base + "/human-check", headers: sessionHeaders,
-        connection: connection)
+      let project = refusal.details["projectId"]?.string ?? projectId
+      let action = refusal.details["action"]?.string ?? "discussion-post"
+      let required = HumanCheckRequired(
+        mode: refusal.details["mode"]?.string ?? "invisible", action: action, projectId: project)
+      let path = "/projects/\(try CdnUrls.id(project))/human-check"
+      humanPass = try await HumanPass.exchange(humanCheck, required, refusal: refusal, path: path, body: ["action": .string(action)],
+        headers: sessionHeaders, connection: connection)
       return try Comment(try await connection.json("POST", base + "/posts", body: .object(payload), headers: postHeaders, retryable: false))
     }
   }

@@ -48,30 +48,31 @@ Native apps send no browser `Origin` header, so enable **Native apps** in your p
 
 ### Comments
 
-Pass an author token (`clat_…`) or an async function that fetches one from your server (returning `null` when signed out). The view grows to fit its thread, so wrap it in a `ScrollView`:
+Pass a client token (`clct_…`) with `author` capability, an async `getToken` callback (returning `null` when signed out), or a `tokenUrl` endpoint. The view grows to fit its thread, so wrap it in a `ScrollView`:
 
 ```tsx
 import { CalmLensComments } from "@calmlens/react-native";
 
 <CalmLensComments
-  projectId="proj_…"
+  project="proj_…"
   thread={String(post.id)}
   namespace="posts"
-  authorToken={() => api.fetchAuthorToken()}
+  getToken={() => api.fetchClientToken()}
   onCommentPosted={(comment) => console.log("Posted", comment.id)}
 />;
 ```
 
 ### Uploads
 
-Provide an `uploaderId` and `uploadTokens` callback so each uploaded file gets a short-lived token signed by your server (`uploadTokens.sign`):
+Provide an `uploaderId` and `getToken` (or `tokenUrl` / `token`) so each uploaded file gets a short-lived client token signed by your server (`clientTokens.sign`):
 
 ```tsx
 import { CalmLensUploader } from "@calmlens/react-native";
 
 <CalmLensUploader
+  project="proj_…"
   uploaderId="upl_…"
-  uploadTokens={() => api.fetchUploadToken()}
+  getToken={() => api.fetchClientToken()}
   multiple
   accept={["image/*", "video/*"]}
   onUploaded={(file) => save(file.assetId)}
@@ -89,10 +90,9 @@ Browse folders, search project assets, and optionally upload new files from `"ca
 import { CalmLensMediaPicker } from "@calmlens/react-native";
 
 <CalmLensMediaPicker
-  projectId="proj_…"
-  pickerTokens={() => api.fetchPickerToken()}
+  project="proj_…"
+  getToken={() => api.fetchClientToken()}
   uploaderId="upl_…"
-  uploadTokens={() => api.fetchUploadToken()}
   multiple
   maxSelected={4}
   accept="image/*"

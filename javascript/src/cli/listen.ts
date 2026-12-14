@@ -11,7 +11,7 @@ type Event = EventsPage["items"][number];
 
 export interface EventSource {
   events: {
-    list: (options: { cursor?: string; pageSize?: number }) => Promise<EventsPage>;
+    list: (options: { cursor?: string; since?: number; pageSize?: number }) => Promise<EventsPage>;
   };
 }
 
@@ -114,7 +114,7 @@ export const forwardEvent = async (
     // Each attempt is signed again, with its own timestamp, as real deliveries are.
     const headers = await createWebhookHeaders({
       secret: options.secret,
-      body,
+      payload: body,
       deliveryId: options.deliveryId ?? newId("dlv"),
     });
     const response = await (options.fetchImpl ?? fetch)(options.forwardTo, {
@@ -294,7 +294,7 @@ export const listen = async (options: ListenOptions): Promise<void> => {
   const intervalMs = options.intervalMs ?? 2000;
   const eventTypes = new Set(options.eventTypes ?? []);
 
-  const start = await client.events.list({});
+  const start = await client.events.list({ since: Date.now() });
   let cursor = start.nextCursor;
   options.onReady?.({ unavailableTypes: unavailableEventTypes(start.excludedTypes, eventTypes) });
   let failures = 0;

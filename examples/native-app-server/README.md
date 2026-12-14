@@ -9,4 +9,4 @@ bun server.ts
 
 It listens on port 6480 (`PORT` changes it). The API is `http://localhost:6480/v1` and the CDN `http://localhost:6480/cdn/v1`; the Android emulator reaches them at `10.0.2.2`. It has no comments, so the apps show their comment thread only against a real project.
 
-Nothing here is how CalmLens works inside. A real app's server signs tokens with its API key (`uploadTokens.sign`, `projects.createPickerToken`, `authorTokens.sign`), and the app talks to CalmLens directly.
+Nothing here is how CalmLens works inside. A real app's server signs client tokens with its API key (`clientTokens.sign`), and the app talks to CalmLens directly.

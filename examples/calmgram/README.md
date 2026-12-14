@@ -140,8 +140,9 @@ for anything still pending.
                  │
                  └────────────── photo: the browser uploads, the server checks ────┐
   1. browser ──► POST /api/uploads ──► server checks the user,
-                                       client.uploadTokens.sign({ uploaderId,
-                                         externalId: "post-<id>" })      (local, no request)
+                                       client.clientTokens.sign({
+                                         upload: { uploaderId, externalId: "post-<id>" },
+                                       })                                (local, no request)
   2. browser ──► new CalmLensAppClient({ uploaderId, token })
                  .assets.create({ content: { data: file } }) ──► CalmLens (returns undecided)
   3. browser ──► POST /posts { postId, assetId, caption }
@@ -234,7 +235,7 @@ is moderated as ordinary content.
 - **Demo mode:** **New post** shows test images and a text code made with the simulator's public
   key `1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d`, painted on request. They mean nothing to a real project.
 - **Your project:** Calmgram never shows a real project's test inputs to visitors. Make them in
-  your own tests with `calmlens/test-inputs` (see
+  your own tests with `calmlens/testing` (see
   [JavaScript testing](https://calmlens.com/docs/sdk/javascript/testing#generate-test-inputs)), or
   locally with `CALMLENS_TEST_INPUT_KEY=<key> bun run test-images`, which writes the images to the
   ignored `test-images/` directory and prints a text code for each category. Without the variable
@@ -297,7 +298,7 @@ a template for your own deployment; replace the KV namespace placeholder before 
 MIT
 
 The test-input presets, grid encoding and authenticated decoding come
-from `calmlens/test-inputs`, also used by CalmLens itself. Calmgram only
+from `calmlens/testing`, also used by CalmLens itself. Calmgram only
 encodes/decodes PNG files and supplies the simulator's demo key. When developing
 against this repository, rebuild `javascript` after changing the shared
 test-input helpers.

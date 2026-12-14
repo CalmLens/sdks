@@ -10,6 +10,8 @@ use CalmLens\CalmLensObject;
  * @property-read string $query
  * @property-read list<AssetSearchMatch> $items
  * @property-read self::SEMANTIC_STATUS_* $semanticStatus
+ * @property-read null|string $nextCursor
+ * @property-read bool $hasMore
  */
 final class AssetSearchResults extends CalmLensObject
 {

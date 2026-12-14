@@ -93,8 +93,10 @@ public struct CalmLensUploader: View {
   @StateObject private var webCheck: WebViewHumanCheck
   @State private var importing = false
   private let uploaderId: String
-  private let uploadToken: String?
-  private let uploadTokens: (@Sendable () async throws -> String)?
+  private let token: String?
+  private let getToken: (@Sendable () async throws -> String)?
+  private let tokenURL: String?
+  private let projectId: String?
   private let multiple: Bool
   private let accept: [UTType]
   private let baseURL: String?
@@ -113,28 +115,33 @@ public struct CalmLensUploader: View {
 
   /// - Parameters:
   ///   - uploaderId: the uploader
-  ///   - uploadToken: a token your server signed for the reader (`uploadTokens.sign`), when the uploader needs one
-  ///   - uploadTokens: fetches a new token from your server for each upload, instead of `uploadToken`
+  ///   - token: a client token (`clct_…`) your server signed (`clientTokens.sign`), when the uploader needs one
+  ///   - getToken: fetches a new client token from your server for each upload, instead of `token`
+  ///   - tokenURL: an endpoint on your server that answers a `POST` of `{ name, type, size }` with `{ token }`
+  ///   - projectId: the project whose theme the uploader reads (optional when `token` is a static `clct_…` token)
   ///   - multiple: whether the reader can pick several files
   ///   - accept: the types to offer
   ///   - onUploaded: called with each upload that wasn't rejected
   ///   - onRejected: called with each upload that was blocked or purged
   ///   - onFailed: called with each file that couldn't be uploaded or processed; its row offers Retry
-  public init(uploaderId: String, uploadToken: String? = nil, uploadTokens: (@Sendable () async throws -> String)? = nil,
-    multiple: Bool = false, accept: [UTType] = [.item], baseURL: String? = nil, cdnBaseURL: String? = nil,
-    messages: CalmLensMessages = .uploader, humanCheck: (any HumanCheck)? = nil, transport: (any CalmLensTransport)? = nil,
-    filePicker: (any CalmLensFilePicker)? = nil, onUploaded: @escaping (UploadResult) -> Void = { _ in },
-    onRejected: @escaping (UploadResult) -> Void = { _ in }, onFailed: @escaping (UploadFailure) -> Void = { _ in })
+  public init(uploaderId: String, token: String? = nil, getToken: (@Sendable () async throws -> String)? = nil,
+    tokenURL: String? = nil, projectId: String? = nil, multiple: Bool = false, accept: [UTType] = [.item], baseURL: String? = nil,
+    cdnBaseURL: String? = nil, messages: CalmLensMessages = .uploader, humanCheck: (any HumanCheck)? = nil,
+    transport: (any CalmLensTransport)? = nil, filePicker: (any CalmLensFilePicker)? = nil,
+    onUploaded: @escaping (UploadResult) -> Void = { _ in }, onRejected: @escaping (UploadResult) -> Void = { _ in },
+    onFailed: @escaping (UploadFailure) -> Void = { _ in })
   {
     let effectiveCDN = cdnBaseURL ?? WebViewHumanCheck.defaultCDNBaseURL
-    let webCheck = WebViewHumanCheck(cdnBaseURL: effectiveCDN)
+    let webCheck = WebViewHumanCheck(cdnBaseURL: effectiveCDN, projectId: projectId)
     _webCheck = StateObject(wrappedValue: webCheck)
-    let client = try? CalmLensAppClient(uploaderId: uploaderId, uploadToken: uploadToken, uploadTokens: uploadTokens, baseURL: baseURL,
-      cdnBaseURL: effectiveCDN, humanCheck: humanCheck ?? webCheck, transport: transport)
+    let client = try? CalmLensAppClient(uploaderId: uploaderId, token: token, getToken: getToken, tokenURL: tokenURL,
+      projectId: projectId, baseURL: baseURL, cdnBaseURL: effectiveCDN, humanCheck: humanCheck ?? webCheck, transport: transport)
     _model = StateObject(wrappedValue: UploaderModel(client: client, onUploaded: onUploaded, onRejected: onRejected, onFailed: onFailed))
     self.uploaderId = uploaderId
-    self.uploadToken = uploadToken
-    self.uploadTokens = uploadTokens
+    self.token = token
+    self.getToken = getToken
+    self.tokenURL = tokenURL
+    self.projectId = projectId
     self.multiple = multiple
     self.accept = accept
     self.baseURL = baseURL
@@ -164,11 +171,13 @@ public struct CalmLensUploader: View {
       }
     }
     .siteStyle(model.siteTheme)
-    .task(id: "\(uploaderId)|\(uploadToken ?? "")|\(resolvedBase ?? "")|\(resolvedCDN)") {
+    .task(id: "\(uploaderId)|\(token ?? "")|\(tokenURL ?? "")|\(projectId ?? "")|\(resolvedBase ?? "")|\(resolvedCDN)") {
       model.configure(
         uploaderId: uploaderId,
-        uploadToken: uploadToken,
-        uploadTokens: uploadTokens,
+        token: token,
+        getToken: getToken,
+        tokenURL: tokenURL,
+        projectId: projectId,
         baseURL: resolvedBase,
         cdnBaseURL: resolvedCDN,
         humanCheck: humanCheck ?? webCheck,
@@ -316,19 +325,19 @@ final class UploaderModel: ObservableObject {
     self.onFailed = onFailed
   }
 
-  func configure(uploaderId: String, uploadToken: String?, uploadTokens: (@Sendable () async throws -> String)?,
-    baseURL: String?, cdnBaseURL: String, humanCheck: any HumanCheck, transport: (any CalmLensTransport)?,
+  func configure(uploaderId: String, token: String?, getToken: (@Sendable () async throws -> String)?, tokenURL: String?,
+    projectId: String?, baseURL: String?, cdnBaseURL: String, humanCheck: any HumanCheck, transport: (any CalmLensTransport)?,
     onUploaded: @escaping (UploadResult) -> Void, onRejected: @escaping (UploadResult) -> Void,
     onFailed: @escaping (UploadFailure) -> Void)
   {
     self.onUploaded = onUploaded
     self.onRejected = onRejected
     self.onFailed = onFailed
-    let key = "\(uploaderId)|\(uploadToken ?? "")|\(baseURL ?? "")|\(cdnBaseURL)"
+    let key = "\(uploaderId)|\(token ?? "")|\(tokenURL ?? "")|\(projectId ?? "")|\(baseURL ?? "")|\(cdnBaseURL)"
     if key != configuredKey {
       configuredKey = key
-      if let rebuilt = try? CalmLensAppClient(uploaderId: uploaderId, uploadToken: uploadToken, uploadTokens: uploadTokens,
-        baseURL: baseURL, cdnBaseURL: cdnBaseURL, humanCheck: humanCheck, transport: transport)
+      if let rebuilt = try? CalmLensAppClient(uploaderId: uploaderId, token: token, getToken: getToken, tokenURL: tokenURL,
+        projectId: projectId, baseURL: baseURL, cdnBaseURL: cdnBaseURL, humanCheck: humanCheck, transport: transport)
       {
         client = rebuilt
       }

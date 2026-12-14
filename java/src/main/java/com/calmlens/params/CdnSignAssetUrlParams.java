@@ -12,7 +12,7 @@ public final class CdnSignAssetUrlParams extends ApiParams {
   private final @Nullable String projectId;
   private final @Nullable String assetId;
   private final @Nullable String externalId;
-  private final @Nullable Long expiresIn;
+  private final @Nullable Integer expiresIn;
   private final @Nullable CdnResource resource;
   private final @Nullable String lens;
   private final transient @Nullable Object transform;
@@ -42,8 +42,8 @@ public final class CdnSignAssetUrlParams extends ApiParams {
   /** @return the external ID the asset was uploaded with; set this or assetId, not both; empty when unset */
   public java.util.Optional<String> getExternalId() { return java.util.Optional.ofNullable(externalId); }
 
-  /** @return the grant's lifetime in whole seconds, from 1 to 86400; 3600 when unset; empty when unset */
-  public java.util.Optional<Long> getExpiresIn() { return java.util.Optional.ofNullable(expiresIn); }
+  /** @return the grant's lifetime in whole seconds, from 1 to 86400; 900 when unset; empty when unset */
+  public java.util.Optional<Integer> getExpiresIn() { return java.util.Optional.ofNullable(expiresIn); }
 
   /** @return the resource the URL is signed for and ends in (only a URL signed for {@code original} serves the exact upload); {@code rendered} when unset; empty when unset */
   public java.util.Optional<CdnResource> getResource() { return java.util.Optional.ofNullable(resource); }
@@ -62,7 +62,7 @@ public final class CdnSignAssetUrlParams extends ApiParams {
     private @Nullable String projectId;
     private @Nullable String assetId;
     private @Nullable String externalId;
-    private @Nullable Long expiresIn;
+    private @Nullable Integer expiresIn;
     private @Nullable CdnResource resource;
     private @Nullable String lens;
     private @Nullable Object transform;
@@ -89,32 +89,33 @@ public final class CdnSignAssetUrlParams extends ApiParams {
     public Builder setExternalId(@Nullable String value) { this.externalId = value; return this; }
 
     /**
-     * @param value the grant's lifetime in whole seconds, from 1 to 86400; 3600 when unset; null unsets it
+     * @param value the grant's lifetime in whole seconds, from 1 to 86400; 900 when unset; null unsets it
      * @return this builder
      */
-    public Builder setExpiresIn(@Nullable Long value) { this.expiresIn = value; return this; }
+    public Builder setExpiresIn(@Nullable Integer value) { this.expiresIn = value; return this; }
 
     /**
-     * @param value the grant's lifetime in whole seconds, from 1 to 86400; 3600 when unset
+     * @param value the grant's lifetime in whole seconds, from 1 to 86400; 900 when unset
      * @return this builder
      */
-    public Builder setExpiresIn(int value) { this.expiresIn = (long) value; return this; }
+    public Builder setExpiresIn(int value) { this.expiresIn = value; return this; }
 
     /**
      * @param value the grant's lifetime as a duration, in whole seconds from 1 to 86400; null unsets it
      * @return this builder
-     * @throws com.calmlens.exception.InvalidArgumentException when {@code value} has sub-second precision
+     * @throws com.calmlens.exception.InvalidArgumentException when {@code value} has sub-second precision or exceeds int seconds
      */
     public Builder setExpiresIn(@Nullable Duration value) {
       if (value == null) {
         this.expiresIn = null;
         return this;
       }
-      if (value.getNano() != 0) {
+      long seconds = value.getSeconds();
+      if (value.getNano() != 0 || seconds > Integer.MAX_VALUE || seconds < Integer.MIN_VALUE) {
         throw com.calmlens.exception.CalmLensException.of(com.calmlens.ErrorCodes.SDK_INVALID_ARGUMENT,
             "expiresIn must be a whole number of seconds, at least 1");
       }
-      this.expiresIn = value.getSeconds();
+      this.expiresIn = (int) seconds;
       return this;
     }
 

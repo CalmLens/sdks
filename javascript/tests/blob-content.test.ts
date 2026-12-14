@@ -159,7 +159,7 @@ describe("content given as a Blob or File", () => {
     const { sent, fetch } = recording();
     const client = new CalmLensAppClient({
       uploaderId: PRESET_ID,
-      token: () => "clut_token",
+      token: () => "clct_token",
       fetch,
       uploadFetch: fetch,
     });
@@ -169,7 +169,7 @@ describe("content given as a Blob or File", () => {
     });
     expect(sent).toHaveLength(1);
     expect(sent[0]!.path).toBe(`/v1/uploaders/${PRESET_ID}/assets`);
-    expect(sent[0]!.authorization).toBe("Bearer clut_token");
+    expect(sent[0]!.authorization).toBe("Bearer clct_token");
     expect(sent[0]!.query.get("contentType")).toBe("image/webp");
     expect(sent[0]!.options?.name).toBe("avatar.webp");
     expect(sent[0]!.body).toEqual(bytes);

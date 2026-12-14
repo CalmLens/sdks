@@ -198,18 +198,7 @@
       },
       "default": "./esm/testing.js"
     },
-    "./package.json": "./package.json",
-    "./test-inputs": {
-      "import": {
-        "types": "./esm/test-inputs.d.ts",
-        "default": "./esm/test-inputs.js"
-      },
-      "require": {
-        "types": "./cjs/test-inputs.d.ts",
-        "default": "./cjs/test-inputs.js"
-      },
-      "default": "./esm/test-inputs.js"
-    }
+    "./package.json": "./package.json"
   },
   "bugs": {
     "url": "https://github.com/CalmLens/sdks/issues"

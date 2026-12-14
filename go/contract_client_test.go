@@ -515,7 +515,7 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 	case "authors.delete":
 		return fixtureCall{}, c.Authors.Delete(ctx, into[AuthorIDOptions](t, args))
 	case "authors.listSignals":
-		return one(c.Authors.ListSignals(ctx, into[AuthorIDOptions](t, args)))
+		return one(c.Authors.ListSignals(ctx, into[ListAuthorSignalsOptions](t, args)))
 	case "authors.export":
 		return one(c.Authors.Export(ctx, into[AuthorIDOptions](t, args)))
 	case "authors.deleteAvatar":
@@ -524,10 +524,6 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Authors.UpdateProfile(ctx, into[UpdateAuthorProfileOptions](t, args)))
 	case "authors.endSessions":
 		return fixtureCall{}, c.Authors.EndSessions(ctx, into[AuthorIDOptions](t, args))
-	case "projects.getPlatformSettings":
-		return one(c.Projects.GetPlatformSettings(ctx, GetPlatformSettingsOptions{}))
-	case "projects.updatePlatformSettings":
-		return one(c.Projects.UpdatePlatformSettings(ctx, into[UpdatePlatformSettingsOptions](t, args)))
 	case "domains.list":
 		return one(c.Domains.List(ctx, into[ListDomainsOptions](t, args)))
 	case "domains.iterate":
@@ -542,8 +538,6 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return fixtureCall{}, c.Domains.Delete(ctx, into[DomainIDOptions](t, args))
 	case "projects.importDiscussions":
 		return one(c.Projects.ImportDiscussions(ctx, into[ImportDiscussionsOptions](t, args)))
-	case "projects.createPickerToken":
-		return one(c.Projects.CreatePickerToken(ctx, into[CreatePickerTokenOptions](t, args)))
 	case "threads.list":
 		return one(c.Threads.List(ctx, into[ListThreadsOptions](t, args)))
 	case "threads.iterate":
@@ -610,18 +604,30 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Uploaders.List(ctx, into[ListUploadersOptions](t, args)))
 	case "uploaders.iterate":
 		return collect(ctx, c.Uploaders.ListAll(into[ListUploadersOptions](t, args)))
+	case "uploaders.retrieve":
+		return one(c.Uploaders.Retrieve(ctx, into[UploaderIDOptions](t, args)))
+	case "uploaders.create":
+		return one(c.Uploaders.Create(ctx, into[CreateUploaderOptions](t, args)))
+	case "uploaders.update":
+		return one(c.Uploaders.Update(ctx, into[UpdateUploaderOptions](t, args)))
 	case "uploaders.ensure":
 		return one(c.Uploaders.Ensure(ctx, into[EnsureUploadersOptions](t, args)))
 	case "uploaders.delete":
 		return fixtureCall{}, c.Uploaders.Delete(ctx, into[UploaderIDOptions](t, args))
-	case "projectSettings.get":
-		return one(c.ProjectSettings.Get(ctx, GetProjectSettingsOptions{}))
-	case "projectSettings.patch":
-		return one(c.ProjectSettings.Patch(ctx, into[PatchProjectSettingsOptions](t, args)))
+	case "projectSettings.retrieve":
+		return one(c.ProjectSettings.Retrieve(ctx, RetrieveProjectSettingsOptions{}))
+	case "projectSettings.replace":
+		return one(c.ProjectSettings.Replace(ctx, into[ReplaceProjectSettingsOptions](t, args)))
 	case "projectSettings.update":
 		return one(c.ProjectSettings.Update(ctx, into[UpdateProjectSettingsOptions](t, args)))
 	case "metadataFields.list":
 		return one(c.MetadataFields.List(ctx, ListMetadataFieldsOptions{}))
+	case "metadataFields.retrieve":
+		return one(c.MetadataFields.Retrieve(ctx, into[MetadataFieldIDOptions](t, args)))
+	case "metadataFields.create":
+		return one(c.MetadataFields.Create(ctx, into[CreateMetadataFieldOptions](t, args)))
+	case "metadataFields.update":
+		return one(c.MetadataFields.Update(ctx, into[UpdateMetadataFieldOptions](t, args)))
 	case "metadataFields.ensure":
 		return one(c.MetadataFields.Ensure(ctx, into[EnsureMetadataFieldsOptions](t, args)))
 	case "metadataFields.delete":
@@ -1598,7 +1604,7 @@ func TestClientDefaults(t *testing.T) {
 		"retryAfterMaxMs":                   ms(RetryAfterMax),
 		"maxResponseBytes":                  float64(c.options.MaxResponseBytes),
 		"signedUrlExpiresIn":                float64(DefaultSignedURLExpiresIn),
-		"uploadTokenExpiresInSeconds":       float64(uploadTokenDefaultTTLSeconds),
+		"clientTokenExpiresInSeconds":       float64(clientTokenDefaultTTLSeconds),
 		"waitForDecisionTimeoutMs":          ms(DefaultDecisionTimeout),
 		"waitForDecisionFirstIntervalMs":    ms(decisionPollFirstDelay),
 		"waitForDecisionIntervalFactor":     decisionPollFactor,

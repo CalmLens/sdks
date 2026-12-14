@@ -859,24 +859,20 @@ describe("rejections", () => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// Upload tokens and webhook receivers: testdata/upload-tokens.json and webhooks.json, written by
+// Client tokens and webhook receivers: testdata/client-tokens.json and webhooks.json, written by
 // packages/sdk-contract/tokensAndWebhooks.ts (format in packages/sdk-contract/README.md).
 
-const { decodeUploadToken, verifyUploadTokenSignature } = await import(
-  "../src/contract/UploadToken.js"
+const { decodeClientToken, verifyClientTokenSignature } = await import(
+  "../src/contract/ClientToken.js"
 );
 const { sha256Hex } = await import("../src/contract/CryptoUtils.js");
 
-interface TokenOptions {
-  uploaderId: string;
-  externalId?: string;
-  expiresIn?: number;
-}
-const uploadTokens: {
+const clientTokens: {
   signing: {
     name: string;
     apiKey: string;
-    options: TokenOptions;
+    projectId: string;
+    options: Omit<server.SignClientTokenOptions, "projectId">;
     now: number;
     nonce: string;
     expected: {
@@ -888,56 +884,70 @@ const uploadTokens: {
       signature: string;
     };
   }[];
-  rejections: { name: string; apiKey: string; options: TokenOptions; error: string }[];
+  rejections: {
+    name: string;
+    apiKey: string;
+    options: server.SignClientTokenOptions;
+    error: string;
+  }[];
   verification: { name: string; token: string; apiKey: string; decodesAndVerifies: boolean }[];
-} = testdata("upload-tokens.json");
+} = testdata("client-tokens.json");
 
-describe("upload token signing", () => {
-  for (const { name, apiKey, options, now, nonce, expected } of uploadTokens.signing) {
+describe("client token signing", () => {
+  for (const { name, apiKey, projectId, options, now, nonce, expected } of clientTokens.signing) {
     test(`signs exactly: ${name}`, async () => {
-      expect(await testing.signUploadToken(apiKey, options, { now, nonce })).toEqual({
+      expect(
+        await testing.signClientToken(apiKey, { ...options, projectId }, { now, nonce }),
+      ).toEqual({
         token: expected.token,
         expiresAt: expected.expiresAt,
       });
     });
 
     test(`signs with the client's clock and a fresh nonce: ${name}`, async () => {
-      const client = new server.CalmLensServerClient({ apiKey, projectId: "project-1" });
+      const client = new server.CalmLensServerClient({ apiKey, projectId });
       const before = Date.now();
-      const { token, expiresAt } = await client.uploadTokens.sign(options);
-      const decoded = decodeUploadToken(token);
+      const { token, expiresAt } = await client.clientTokens.sign(options);
+      const decoded = decodeClientToken(token);
       const lifetime = expected.expiresAt - now;
-      expect(decoded?.claims).toEqual({ ...expected.claims, e: expiresAt, n: decoded?.claims.n });
-      expect(decoded?.claims.n).not.toBe(nonce);
+      const expectedClaims = { ...expected.claims, e: expiresAt };
+      if (decoded?.claims.u?.n !== undefined) {
+        expectedClaims.u = {
+          ...(expected.claims.u as Record<string, unknown>),
+          n: decoded.claims.u.n,
+        };
+        expect(decoded.claims.u.n).not.toBe(nonce);
+      }
+      expect(decoded?.claims).toEqual(expectedClaims as never);
       expect(expiresAt - before).toBeGreaterThanOrEqual(lifetime);
       expect(expiresAt - Date.now()).toBeLessThanOrEqual(lifetime);
       expect(
-        await verifyUploadTokenSignature(decoded!.body, decoded!.signature, expected.signingSecret),
+        await verifyClientTokenSignature(decoded!.body, decoded!.signature, expected.signingSecret),
       ).toBe(true);
     });
   }
 
-  for (const { name, apiKey, options, error } of uploadTokens.rejections) {
+  for (const { name, apiKey, options, error } of clientTokens.rejections) {
     test(`refuses ${name}`, async () => {
-      const client = new server.CalmLensServerClient({ apiKey, projectId: "project-1" });
+      const client = new server.CalmLensServerClient({ apiKey, projectId: options.projectId });
       const code = (promise: Promise<unknown>) =>
         promise.then(
           () => "signed",
           (failure: CalmLensError) => failure.code,
         );
-      expect(await code(client.uploadTokens.sign(options))).toBe(error);
-      expect(await code(testing.signUploadToken(apiKey, options, { now: 0, nonce: "n" }))).toBe(
+      expect(await code(client.clientTokens.sign(options))).toBe(error);
+      expect(await code(testing.signClientToken(apiKey, options, { now: 0, nonce: "n" }))).toBe(
         error,
       );
     });
   }
 
-  for (const { name, token, apiKey, decodesAndVerifies } of uploadTokens.verification) {
+  for (const { name, token, apiKey, decodesAndVerifies } of clientTokens.verification) {
     test(`${decodesAndVerifies ? "decodes and verifies" : "fails to decode or verify"}: ${name}`, async () => {
-      const decoded = decodeUploadToken(token);
+      const decoded = decodeClientToken(token);
       const verified =
         !!decoded &&
-        (await verifyUploadTokenSignature(
+        (await verifyClientTokenSignature(
           decoded.body,
           decoded.signature,
           await sha256Hex(apiKey),
@@ -945,79 +955,20 @@ describe("upload token signing", () => {
       expect(verified).toBe(decodesAndVerifies);
     });
   }
-});
 
-const authorTokens: {
-  signing: {
-    name: string;
-    apiKey: string;
-    options: server.SignAuthorTokenOptions & { projectId: string };
-    now: number;
-    expected: { token: string; expiresAt: number };
-  }[];
-  rejections: {
-    name: string;
-    apiKey: string;
-    options: server.SignAuthorTokenOptions & { projectId: string };
-    error: string;
-  }[];
-} = testdata("author-tokens.json");
-
-describe("author token signing", () => {
-  for (const { name, apiKey, options, now, expected } of authorTokens.signing) {
-    test(`signs exactly: ${name}`, async () => {
-      expect(await testing.signAuthorToken(apiKey, options, { now })).toEqual({
-        token: expected.token,
-        expiresAt: expected.expiresAt,
-      });
-    });
-
-    test(`signs through the server client: ${name}`, async () => {
-      const client = new server.CalmLensServerClient({ apiKey, projectId: options.projectId });
-      const before = Date.now();
-      const { expiresAt } = await client.authorTokens.sign({
-        user: options.user,
-        expiresInSeconds: options.expiresInSeconds,
-      });
-      const lifetime = expected.expiresAt - now;
-      expect(expiresAt - before).toBeGreaterThanOrEqual(lifetime);
-      expect(expiresAt - Date.now()).toBeLessThanOrEqual(lifetime);
-    });
-  }
-
-  for (const { name, apiKey, options, error } of authorTokens.rejections) {
-    test(`refuses ${name}`, async () => {
-      const client = new server.CalmLensServerClient({ apiKey, projectId: options.projectId });
-      const code = (promise: Promise<unknown>) =>
-        promise.then(
-          () => "signed",
-          (failure: CalmLensError) => failure.code,
-        );
-      expect(
-        await code(
-          client.authorTokens.sign({
-            user: options.user,
-            expiresInSeconds: options.expiresInSeconds,
-          }),
-        ),
-      ).toBe(error);
-      expect(await code(testing.signAuthorToken(apiKey, options, { now: 0 }))).toBe(error);
-    });
-  }
-
-  const user = { id: "user-1", name: "Priya" };
-  const signed = (options: server.SignAuthorTokenOptions & { projectId: string }) =>
-    testing.signAuthorToken("clsk_test_key", options, { now: 0 }).then(
+  const author = { id: "user-1", name: "Priya" };
+  const signed = (options: server.SignClientTokenOptions) =>
+    testing.signClientToken("clsk_test_key", options, { now: 0 }).then(
       ({ expiresAt }) => expiresAt,
       (failure: CalmLensError) => failure.code,
     );
 
   test("refuses a lifetime over an hour rather than shortening it", async () => {
-    expect(await signed({ projectId: "proj_1", user, expiresInSeconds: 3600 })).toBe(3_600_000);
-    expect(await signed({ projectId: "proj_1", user, expiresInSeconds: 3601 })).toBe(
+    expect(await signed({ projectId: "proj_1", author, expiresIn: 3600 })).toBe(3_600_000);
+    expect(await signed({ projectId: "proj_1", author, expiresIn: 3601 })).toBe(
       "sdk/invalid-argument",
     );
-    expect(await signed({ projectId: "proj_1", user, expiresInSeconds: 7200 })).toBe(
+    expect(await signed({ projectId: "proj_1", author, expiresIn: 7200 })).toBe(
       "sdk/invalid-argument",
     );
   });
@@ -1031,11 +982,11 @@ describe("author token signing", () => {
       "a@b@c",
       `${"a".repeat(310)}@example.com`,
     ])
-      expect(await signed({ projectId: "proj_1", user: { ...user, email } })).toBe(
+      expect(await signed({ projectId: "proj_1", author: { ...author, email } })).toBe(
         "sdk/invalid-argument",
       );
     expect(
-      await signed({ projectId: "proj_1", user: { ...user, email: "priya@example.com" } }),
+      await signed({ projectId: "proj_1", author: { ...author, email: "priya@example.com" } }),
     ).toBe(600_000);
   });
 });
@@ -1343,7 +1294,7 @@ describe("webhook receivers", () => {
       expect(testing.toWebhookEventPayload(event as never)).toEqual(payload as never);
       expect(JSON.stringify(payload)).toBe(body);
       expect(
-        await testing.createWebhookHeaders({ secret, body, deliveryId, timestampSeconds }),
+        await testing.createWebhookHeaders({ secret, payload: body, deliveryId, timestampSeconds }),
       ).toEqual(headers);
       const received = await parseWebhookEvent({
         payload: body,

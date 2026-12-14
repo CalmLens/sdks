@@ -247,7 +247,7 @@ const PICKER_OPTION_NAMES: ReadonlySet<string> = /* @__PURE__ */ new Set(MEDIA_P
 
 /**
  * Lists a site's folders and assets for your users to choose one or several, with search, and
- * calls `onSelect` with each chosen asset's ID and URL. It needs a picker token from your server:
+ * calls `onSelect` with each chosen asset's ID and URL. It needs a client token from your server:
  * `token`, `getToken` or `tokenUrl`.
  */
 export const CalmLensMediaPicker = /* @__PURE__ */ forwardRef<

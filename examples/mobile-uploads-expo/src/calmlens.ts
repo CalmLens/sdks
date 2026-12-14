@@ -79,7 +79,7 @@ const MESSAGES: Record<string, string> = {
   [CALMLENS_ERROR_CODES.UPLOADER_NOT_FOUND]:
     "This app's uploader doesn't exist. Check EXPO_PUBLIC_CALMLENS_UPLOADER_ID.",
   [CALMLENS_ERROR_CODES.UPLOADER_DISABLED]: "Uploads are paused right now. Try again later.",
-  [CALMLENS_ERROR_CODES.UPLOADER_TOKEN_REQUIRED]:
+  [CALMLENS_ERROR_CODES.CLIENT_TOKEN_REQUIRED]:
     "The uploader requires a token, and none was sent.",
   [CALMLENS_ERROR_CODES.UPLOAD_UNSUPPORTED_TYPE]:
     "This type of file can't be uploaded here. Choose a photo.",
@@ -90,11 +90,11 @@ const MESSAGES: Record<string, string> = {
     "Turn on Native apps in the project settings to allow uploads from this app.",
   [CALMLENS_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED]:
     "The upload set a field that the preset controls.",
-  [CALMLENS_ERROR_CODES.UPLOAD_TOKEN_INVALID]:
-    "The upload token was rejected. Check that the token server signs for this preset with a key from the same project.",
-  [CALMLENS_ERROR_CODES.UPLOAD_TOKEN_EXPIRED]: "The upload took too long to start. Try again.",
-  [CALMLENS_ERROR_CODES.UPLOAD_TOKEN_USED]:
-    "This upload token was already used. Each upload needs a new one.",
+  [CALMLENS_ERROR_CODES.CLIENT_TOKEN_INVALID]:
+    "The client token was rejected. Check that the token server signs for this preset with a key from the same project.",
+  [CALMLENS_ERROR_CODES.CLIENT_TOKEN_EXPIRED]: "The upload took too long to start. Try again.",
+  [CALMLENS_ERROR_CODES.CLIENT_TOKEN_USED]:
+    "This client token was already used. Each upload needs a new one.",
   [CALMLENS_ERROR_CODES.TIMEOUT]:
     "CalmLens took too long to answer. Check your connection and try again.",
   [CALMLENS_ERROR_CODES.TRANSPORT_ERROR]: "Couldn't reach CalmLens. Check your connection.",

@@ -42,8 +42,7 @@ var surfaceFunctions = map[string]any{
 	"GetEventFact":                  calmlens.GetEventFact,
 	"GetEventFacts":                 calmlens.GetEventFacts,
 	"EventFacts.IsTest":             calmlens.EventFacts.IsTest,
-	"calmlenstest.SignUploadToken":  SignUploadToken,
-	"calmlenstest.SignAuthorToken":  SignAuthorToken,
+	"calmlenstest.SignClientToken":  SignClientToken,
 	"calmlenstest.NewServerClient":  NewServerClient,
 	"calmlenstest.NewDecision":      NewDecision,
 	"calmlenstest.CreateMockAPIKey": CreateMockAPIKey,
@@ -1000,7 +999,7 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 	case "authors.delete":
 		err = m.Authors.Delete(ctx, decode[calmlens.AuthorIDOptions](t, args))
 	case "authors.listSignals":
-		result, err = m.Authors.ListSignals(ctx, decode[calmlens.AuthorIDOptions](t, args))
+		result, err = m.Authors.ListSignals(ctx, decode[calmlens.ListAuthorSignalsOptions](t, args))
 	case "authors.export":
 		result, err = m.Authors.Export(ctx, decode[calmlens.AuthorIDOptions](t, args))
 	case "authors.deleteAvatar":
@@ -1009,10 +1008,6 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = m.Authors.UpdateProfile(ctx, decode[calmlens.UpdateAuthorProfileOptions](t, args))
 	case "authors.endSessions":
 		err = m.Authors.EndSessions(ctx, decode[calmlens.AuthorIDOptions](t, args))
-	case "projects.getPlatformSettings":
-		result, err = m.Projects.GetPlatformSettings(ctx, calmlens.GetPlatformSettingsOptions{})
-	case "projects.updatePlatformSettings":
-		result, err = m.Projects.UpdatePlatformSettings(ctx, decode[calmlens.UpdatePlatformSettingsOptions](t, args))
 	case "domains.list":
 		result, err = m.Domains.List(ctx, decode[calmlens.ListDomainsOptions](t, args))
 	case "domains.iterate":
@@ -1027,8 +1022,6 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		err = m.Domains.Delete(ctx, decode[calmlens.DomainIDOptions](t, args))
 	case "projects.importDiscussions":
 		result, err = m.Projects.ImportDiscussions(ctx, decode[calmlens.ImportDiscussionsOptions](t, args))
-	case "projects.createPickerToken":
-		result, err = m.Projects.CreatePickerToken(ctx, decode[calmlens.CreatePickerTokenOptions](t, args))
 	case "threads.list":
 		result, err = m.Threads.List(ctx, decode[calmlens.ListThreadsOptions](t, args))
 	case "threads.iterate":
@@ -1099,16 +1092,30 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = m.Uploaders.List(ctx, decode[calmlens.ListUploadersOptions](t, args))
 	case "uploaders.iterate":
 		result, err = collect(ctx, m.Uploaders.ListAll(decode[calmlens.ListUploadersOptions](t, args)))
+	case "uploaders.retrieve":
+		result, err = m.Uploaders.Retrieve(ctx, decode[calmlens.UploaderIDOptions](t, args))
+	case "uploaders.create":
+		result, err = m.Uploaders.Create(ctx, decode[calmlens.CreateUploaderOptions](t, args))
+	case "uploaders.update":
+		result, err = m.Uploaders.Update(ctx, decode[calmlens.UpdateUploaderOptions](t, args))
 	case "uploaders.ensure":
 		result, err = m.Uploaders.Ensure(ctx, decode[calmlens.EnsureUploadersOptions](t, args))
 	case "uploaders.delete":
 		err = m.Uploaders.Delete(ctx, decode[calmlens.UploaderIDOptions](t, args))
-	case "projectSettings.get":
-		result, err = m.ProjectSettings.Get(ctx, calmlens.GetProjectSettingsOptions{})
+	case "projectSettings.retrieve":
+		result, err = m.ProjectSettings.Retrieve(ctx, calmlens.RetrieveProjectSettingsOptions{})
+	case "projectSettings.replace":
+		result, err = m.ProjectSettings.Replace(ctx, decode[calmlens.ReplaceProjectSettingsOptions](t, args))
 	case "projectSettings.update":
 		result, err = m.ProjectSettings.Update(ctx, decode[calmlens.UpdateProjectSettingsOptions](t, args))
 	case "metadataFields.list":
 		result, err = m.MetadataFields.List(ctx, calmlens.ListMetadataFieldsOptions{})
+	case "metadataFields.retrieve":
+		result, err = m.MetadataFields.Retrieve(ctx, decode[calmlens.MetadataFieldIDOptions](t, args))
+	case "metadataFields.create":
+		result, err = m.MetadataFields.Create(ctx, decode[calmlens.CreateMetadataFieldOptions](t, args))
+	case "metadataFields.update":
+		result, err = m.MetadataFields.Update(ctx, decode[calmlens.UpdateMetadataFieldOptions](t, args))
 	case "metadataFields.ensure":
 		result, err = m.MetadataFields.Ensure(ctx, decode[calmlens.EnsureMetadataFieldsOptions](t, args))
 	case "metadataFields.delete":

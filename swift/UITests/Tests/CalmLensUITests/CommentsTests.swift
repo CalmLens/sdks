@@ -135,7 +135,7 @@ import ViewInspector
     await transport.waitForAnonymousRequest()
     initialTask.cancel()
 
-    await model.load("clat_user")
+    await model.load("clct_user")
     await initialTask.value
 
     #expect(!model.loadFailed)
@@ -152,7 +152,7 @@ import ViewInspector
     let staleTask = Task { await model.load(nil) }
     await transport.waitForAnonymousRequest()
 
-    await model.load("clat_user")
+    await model.load("clct_user")
     await transport.releaseHeldAnonymousFailure()
     await staleTask.value
 
@@ -225,13 +225,13 @@ import ViewInspector
 
     let unrestrictedModel = CommentsModel(projectId: "proj_1", thread: "article-1", baseURL: "https://api.example/v1",
       humanCheck: NoHumanCheck(), transport: OwnCommentTransport(restricted: false))
-    await unrestrictedModel.load("clat_user")
+    await unrestrictedModel.load("clct_user")
     let unrestrictedView = CommentsContent(model: unrestrictedModel, messages: .comments)
     #expect((try? unrestrictedView.inspect().find(viewWithAccessibilityIdentifier: "comment.post_own.edit")) != nil)
 
     let restrictedModel = CommentsModel(projectId: "proj_1", thread: "article-1", baseURL: "https://api.example/v1",
       humanCheck: NoHumanCheck(), transport: OwnCommentTransport(restricted: true))
-    await restrictedModel.load("clat_user")
+    await restrictedModel.load("clct_user")
     let restrictedView = CommentsContent(model: restrictedModel, messages: .comments)
     #expect((try? restrictedView.inspect().find(viewWithAccessibilityIdentifier: "comment.post_own.edit")) == nil)
     #expect((try? restrictedView.inspect().find(viewWithAccessibilityIdentifier: "comment.post_own.delete")) != nil)

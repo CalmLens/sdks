@@ -158,8 +158,8 @@ type ServerClient struct {
 	Events *EventsService
 	// CDN builds CDN URLs and fetches content.
 	CDN *CDNService
-	// UploadTokens signs upload tokens for uploaders, locally.
-	UploadTokens *UploadTokensService
+	// ClientTokens signs scoped client tokens (`clct_…`) locally for browsers and apps.
+	ClientTokens *ClientTokensService
 	Projects     *ProjectsService
 	// Domains manages the project's custom domains: hostnames of your own that serve its assets.
 	Domains *DomainsService
@@ -167,8 +167,6 @@ type ServerClient struct {
 	Threads *ThreadsService
 	// Posts moderates a project's discussion posts.
 	Posts *PostsService
-	// AuthorTokens signs author tokens for CalmLens Discussions, locally.
-	AuthorTokens *AuthorTokensService
 
 	options    Options
 	maxRetries int
@@ -295,10 +293,10 @@ func NewServerClient(options Options) (*ServerClient, error) {
 func (c *ServerClient) services() {
 	c.Assets, c.Text = &AssetsService{c}, &TextService{c}
 	c.Folders, c.Events, c.CDN = &FoldersService{c}, &EventsService{c}, &CDNService{c}
-	c.UploadTokens, c.HashLists, c.Policies = &UploadTokensService{c}, &HashListsService{c}, &PoliciesService{c}
+	c.ClientTokens, c.HashLists, c.Policies = &ClientTokensService{c}, &HashListsService{c}, &PoliciesService{c}
 	c.Lenses, c.Authors = &LensesService{c}, &AuthorsService{c}
 	c.Projects, c.Threads, c.Posts = &ProjectsService{c}, &ThreadsService{c}, &PostsService{c}
-	c.AuthorTokens, c.Domains = &AuthorTokensService{c}, &DomainsService{c}
+	c.Domains = &DomainsService{c}
 	c.Uploaders, c.ProjectSettings, c.MetadataFields = &UploadersService{c}, &ProjectSettingsService{c}, &MetadataFieldsService{c}
 }
 

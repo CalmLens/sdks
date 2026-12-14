@@ -91,8 +91,8 @@ An asset is settled once `classification.status` is `completed` or `failed`; whi
   and `metadataFields->list`, `ensure` and `delete`.
 - Configure web origins and native apps in [platform settings](https://calmlens.com/docs/guides/platform-settings) with `$client->projects->updatePlatformSettings`. Use a thread namespace to keep discussions with the same key separate.
 - Let editors pick from the project's library in the media picker without an API key in the browser.
-  `$client->projects->createPickerToken(['expiresInSeconds' => ..., 'folderId' => ..., 'accept' => 'image/*'])`
-  returns a short-lived, read-only `token` and its `expiresAt` for the picker to list with.
+  `$client->clientTokens->sign(['read' => ['folderId' => ..., 'accept' => 'image/*']])`
+  signs a short-lived, read-only `clct_…` token locally with no network request.
 - [Page through lists and the events feed](https://calmlens.com/docs/sdk/php/reference#pagination-and-filters),
   with [filters](https://calmlens.com/docs/guides/pagination-and-filtering).
 - [Build CDN URLs, sign URLs and stream content](https://calmlens.com/docs/sdk/php/reference#cdn-urls-and-transforms),
@@ -100,8 +100,8 @@ An asset is settled once `classification.status` is `completed` or `failed`; whi
   content and [named lenses](https://calmlens.com/docs/sdk/php/reference#lenses).
 - [Verify and parse webhooks](https://calmlens.com/docs/sdk/php/reference#webhooks); see also the
   [webhooks guide](https://calmlens.com/docs/guides/webhooks).
-- [Sign browser upload tokens](https://calmlens.com/docs/sdk/php/reference#upload-tokens) for
-  [uploaders](https://calmlens.com/docs/guides/uploaders).
+- [Sign client tokens](https://calmlens.com/docs/sdk/php/reference#client-tokens) for
+  [uploaders](https://calmlens.com/docs/guides/uploaders), the media picker, and discussions.
 - [Handle errors](https://calmlens.com/docs/sdk/php/reference#errors) with typed exceptions and
   [automatic retries](https://calmlens.com/docs/sdk/php/reference#retries-and-idempotency).
 - [Configure timeouts, retries and the HTTP client](https://calmlens.com/docs/sdk/php/reference#client-settings).

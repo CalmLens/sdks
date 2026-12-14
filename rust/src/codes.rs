@@ -194,14 +194,16 @@ error_codes! {
     CustomDomainUnavailable = "custom-domain/unavailable", 503;
     /// `project/origin-not-allowed` (HTTP 403): This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, in the project's settings.
     ProjectOriginNotAllowed = "project/origin-not-allowed", 403;
-    /// `picker/token-required` (HTTP 401): The media picker needs a picker token. Create one on your server with projects.createPickerToken and send it as `Authorization: Bearer <token>`.
-    PickerTokenRequired = "picker/token-required", 401;
-    /// `picker/token-invalid` (HTTP 401): The picker token isn't valid for this project, or the API key or member it acts for can no longer see these assets. Create a new one on your server.
-    PickerTokenInvalid = "picker/token-invalid", 401;
-    /// `picker/token-expired` (HTTP 401): The picker token has expired. Create a new one on your server.
-    PickerTokenExpired = "picker/token-expired", 401;
-    /// `picker/rate-limited` (HTTP 429): The media picker is listing too quickly. Wait a minute and try again.
-    PickerRateLimited = "picker/rate-limited", 429;
+    /// `client-token/required` (HTTP 401): This request needs a client token. Sign one on your server with clientTokens.sign and send it as `Authorization: Bearer <token>`.
+    ClientTokenRequired = "client-token/required", 401;
+    /// `client-token/invalid` (HTTP 401): The client token isn't valid for this project, lacks the required capability, or the API key that signed it can no longer access these resources.
+    ClientTokenInvalid = "client-token/invalid", 401;
+    /// `client-token/expired` (HTTP 401): The client token has expired. Sign a new one on your server.
+    ClientTokenExpired = "client-token/expired", 401;
+    /// `client-token/used` (HTTP 409): This single-use client token has already been used for an upload.
+    ClientTokenUsed = "client-token/used", 409;
+    /// `client-token/rate-limited` (HTTP 429): Too many client read requests. Wait a minute and try again.
+    ClientTokenRateLimited = "client-token/rate-limited", 429;
     /// `discussions/disabled` (HTTP 403): Discussions are switched off for this project.
     DiscussionsDisabled = "discussions/disabled", 403;
     /// `thread/not-found` (HTTP 404): Thread not found.
@@ -218,16 +220,14 @@ error_codes! {
     PostEditRefused = "post/edit-refused", 422;
     /// `post/removed-by-moderation` (HTTP 409): Moderation removed this post, so its status follows its upload's decision. Allow the upload (`details.assetId`) with a reviewer decision to bring the post back.
     PostRemovedByModeration = "post/removed-by-moderation", 409;
+    /// `post/not-visible` (HTTP 409): Only published or limited posts can be featured.
+    PostNotVisible = "post/not-visible", 409;
     /// `post/rate-limited` (HTTP 429): You're posting too quickly. Wait a minute and try again.
     PostRateLimited = "post/rate-limited", 429;
     /// `author/session-required` (HTTP 401): Sign in to post.
     AuthorSessionRequired = "author/session-required", 401;
     /// `author/session-invalid` (HTTP 401): Your session has ended. Sign in again.
     AuthorSessionInvalid = "author/session-invalid", 401;
-    /// `author/token-invalid` (HTTP 401): The author token isn't valid for this project. Sign it with an active API key of the project.
-    AuthorTokenInvalid = "author/token-invalid", 401;
-    /// `author/token-expired` (HTTP 401): The author token has expired. Sign a new one.
-    AuthorTokenExpired = "author/token-expired", 401;
     /// `author/erased` (HTTP 409): This author's profile on the project was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.
     AuthorErased = "author/erased", 409;
     /// `author/sign-in-disabled` (HTTP 403): This project doesn't let authors sign in this way.
@@ -280,8 +280,6 @@ error_codes! {
     UploaderNotFound = "uploader/not-found", 404;
     /// `uploader/disabled` (HTTP 403): This uploader is paused. Turn it on in the portal to accept uploads.
     UploaderDisabled = "uploader/disabled", 403;
-    /// `uploader/token-required` (HTTP 401): This uploader only accepts uploads with an upload token. Sign one on your server with uploadTokens.sign and pass it to the client.
-    UploaderTokenRequired = "uploader/token-required", 401;
     /// `remote-url/not-allowed` (HTTP 403): This project doesn't accept URLs from this domain. Change the allowed or blocked domains under Project settings.
     RemoteUrlNotAllowed = "remote-url/not-allowed", 403;
     /// `upload/rate-limit-reached` (HTTP 429): This organisation has started too many uploads in the last 10 seconds. Wait for the Retry-After period, or lower the pace of uploads.
@@ -308,12 +306,8 @@ error_codes! {
     SearchEstimateChanged = "search/estimate-changed", 409;
     /// `metadata-field/not-found` (HTTP 404): The project has no metadata field with this ID.
     MetadataFieldNotFound = "metadata-field/not-found", 404;
-    /// `upload-token/invalid` (HTTP 401): The upload token is invalid. Sign a new one on your server with an active API key for this project.
-    UploadTokenInvalid = "upload-token/invalid", 401;
-    /// `upload-token/expired` (HTTP 401): The upload token has expired. Sign a new one on your server.
-    UploadTokenExpired = "upload-token/expired", 401;
-    /// `upload-token/used` (HTTP 409): The upload token has already been used. Each token uploads one asset.
-    UploadTokenUsed = "upload-token/used", 409;
+    /// `metadata-field/already-exists` (HTTP 409): A metadata field with this ID already exists in this project.
+    MetadataFieldAlreadyExists = "metadata-field/already-exists", 409;
     /// `remote-url/invalid` (HTTP 400): Remote URLs must use HTTP or HTTPS and cannot target private networks, localhost names or URL credentials.
     RemoteUrlInvalid = "remote-url/invalid", 400;
     /// `remote-url/unavailable` (HTTP 422): The URL responded with an error status. Check that it is publicly reachable.

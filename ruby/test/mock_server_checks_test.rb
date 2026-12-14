@@ -70,12 +70,25 @@ class MockServerChecksTest < Minitest::Test
                  [response.status, *JSON.parse(response.body).values_at('code', 'details')]
   end
 
-  def test_an_upload_token_lasting_over_an_hour_is_refused
-    mock = CalmLens::MockServerClient.new
+  def test_a_client_token_lasting_over_an_hour_or_expired_is_refused
+    now = 1_700_000_000_000
+    api_key = CalmLens::MockServerClient.create_api_key
+    mock = CalmLens::MockServerClient.new(api_key: api_key, now: -> { now })
     uploader = mock.uploaders.ensure(uploaders: [{ key: 'avatars', name: 'Avatars', access: 'token' }])['uploaders'][0]
-    token = mock.upload_tokens.sign(uploader_id: uploader['id'], expires_in: 2 * 60 * 60)['token']
-    refused = refusal { mock.receive_uploader_upload(uploader['id'], 'hi', name: 'a.txt', upload_token: token) }
-    assert_equal ['upload-token/invalid', { 'maxExpiresInSeconds' => 3600 }], refused.values_at(0, 2)
+    expired = CalmLens::MockServerClient.sign_client_token(
+      api_key,
+      { project_id: mock.project_id, upload: { uploader_id: uploader['id'] }, expires_in: 600 },
+      now: now - 700_000
+    )['token']
+    assert_equal ['client-token/expired', nil],
+                 refusal { mock.receive_uploader_upload(uploader['id'], 'hi', name: 'a.txt', client_token: expired) }.values_at(0, 2)
+    long_lived = CalmLens::MockServerClient.sign_client_token(
+      api_key,
+      { project_id: mock.project_id, upload: { uploader_id: uploader['id'] }, expires_in: 3600 },
+      now: now + 120_000
+    )['token']
+    refused = refusal { mock.receive_uploader_upload(uploader['id'], 'hi', name: 'a.txt', client_token: long_lived) }
+    assert_equal ['client-token/invalid', { 'maxExpiresInSeconds' => 3600 }], refused.values_at(0, 2)
     assert_empty mock.state.assets
   end
 
@@ -96,40 +109,57 @@ class MockServerChecksTest < Minitest::Test
 
   def test_sites_handle_attachment_settings
     mock = CalmLens::MockServerClient.new
-    site = mock.projects.get_platform_settings
-    assert_nil site.attachment_uploader_id
-    assert_equal false, site.discussions.attachments
-    assert_equal true, mock.projects.update_platform_settings(discussions: { attachments: true }).discussions.attachments
-    assert_equal true, mock.projects.update_platform_settings(discussions: { attachments: true }).discussions.attachments
+    resource = mock.project_settings.retrieve
+    assert_nil resource.attachment_uploader_id
+    assert_nil resource.avatar_uploader_id
+    assert_equal false, resource.settings.discussions.attachments
+    assert_equal true,
+                 mock.project_settings.update(settings: { discussions: { attachments: true } }).settings.discussions.attachments
+    assert_equal true,
+                 mock.project_settings.update(settings: { discussions: { attachments: true } }).settings.discussions.attachments
 
-    bad = assert_raises(CalmLens::APIError) { mock.projects.update_platform_settings(discussions: { attachments: 'yes' }) }
+    bad = assert_raises(CalmLens::APIError) do
+      mock.project_settings.update(settings: { discussions: { attachments: 'yes' } })
+    end
     issues = bad.details['issues'].map { |issue| issue.values_at('path', 'code') }
-    assert_equal [['discussions.attachments', 'validation/invalid-type']], issues
+    assert_equal [['settings.discussions.attachments', 'validation/invalid-type']], issues
+
+    mock.project_settings.update(settings: { discussions: { close_after_days: 7 } })
+    assert_equal 7, mock.project_settings.retrieve.settings.discussions.close_after_days
+    cleared = mock.project_settings.update(settings: { discussions: { close_after_days: nil } })
+    assert_nil cleared.settings.discussions.close_after_days
   end
 
   def test_site_theme_palettes_are_validated_and_replaced_whole
     mock = CalmLens::MockServerClient.new
-    theme = mock.projects.update_platform_settings(theme: { dark: { primary: ' #A1B2C3 ', surface: nil } }).theme
+    theme = mock.project_settings.update(settings: { theme: { dark: { primary: ' #A1B2C3 ', surface: nil } } }).settings.theme
     assert_equal({ 'primary' => '#A1B2C3', 'surface' => nil }, theme.dark.to_h)
     assert_equal({ 'primary' => nil, 'surface' => nil }, theme.light.to_h)
 
     [
-      [{ dark: { primary: '#a1b2c3', surface: '#12345' } }, 'theme.dark.surface', 'validation/invalid-format'],
-      [{ light: { primary: '#a1b2c3' } }, 'theme.light.surface', 'validation/invalid-type'],
-      [{ light: { primary: 1, surface: nil } }, 'theme.light.primary', 'validation/invalid-type'],
-      [{ dark: { primary: nil, surface: nil, background: nil } }, 'theme.dark', 'validation/unknown-field'],
-      [{ dark: 'black' }, 'theme.dark', 'validation/invalid-type'],
-      [{ background: '#ffffff' }, 'theme', 'validation/unknown-field']
+      [{ dark: { primary: '#a1b2c3', surface: '#12345' } }, 'settings.theme.dark.surface', 'validation/invalid-format'],
+      [{ light: { primary: '#a1b2c3' } }, 'settings.theme.light.surface', 'validation/invalid-type'],
+      [{ light: { primary: 1, surface: nil } }, 'settings.theme.light.primary', 'validation/invalid-type'],
+      [{ dark: { primary: nil, surface: nil, background: nil } }, 'settings.theme.dark', 'validation/unknown-field'],
+      [{ dark: 'black' }, 'settings.theme.dark', 'validation/invalid-type'],
+      [{ background: '#ffffff' }, 'settings.theme', 'validation/unknown-field']
     ].each do |value, path, code|
-      bad = assert_raises(CalmLens::APIError) { mock.projects.update_platform_settings(theme: value) }
+      bad = assert_raises(CalmLens::APIError) { mock.project_settings.update(settings: { theme: value }) }
       assert_includes bad.details['issues'].map { |issue| issue.values_at('path', 'code') }, [path, code], value.inspect
     end
-    assert_equal '#A1B2C3', mock.projects.get_platform_settings.theme.dark.primary
+    assert_equal '#A1B2C3', mock.project_settings.retrieve.settings.theme.dark.primary
+
+    reset_theme = mock.project_settings.update(
+      settings: { theme: { dark: { primary: nil, surface: nil }, radius: nil, font_family: nil } }
+    ).settings.theme
+    assert_equal({ 'primary' => nil, 'surface' => nil }, reset_theme.dark.to_h)
+    assert_nil reset_theme.radius
+    assert_nil reset_theme.font_family
   end
 
   def test_discussion_imports_validate_attachments
     mock = CalmLens::MockServerClient.new
-    mock.projects.get_platform_settings
+    mock.project_settings.retrieve
     base = { id: 'c1', thread: { key: 'post-1' }, body: 'Look', created_at: 1_700_000_000_000,
              author: { id: 'u-1', name: 'Ada' } }
     urls = (0...4).map { |n| { url: "https://example.com/#{n}.jpg" } }

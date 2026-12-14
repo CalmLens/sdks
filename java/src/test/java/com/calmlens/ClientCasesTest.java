@@ -90,7 +90,7 @@ class ClientCasesTest {
     values.put("retryAfterMaxMs", CalmLensServerClient.RETRY_AFTER_MAX.toMillis());
     values.put("maxResponseBytes", client.getMaxResponseBytes());
     values.put("signedUrlExpiresIn", CalmLensServerClient.DEFAULT_SIGNED_URL_EXPIRES_IN_SECONDS);
-    values.put("uploadTokenExpiresInSeconds", (long) CalmLensServerClient.DEFAULT_UPLOAD_TOKEN_EXPIRES_IN_SECONDS);
+    values.put("clientTokenExpiresInSeconds", (long) CalmLensServerClient.DEFAULT_CLIENT_TOKEN_EXPIRES_IN_SECONDS);
     values.put("waitForDecisionTimeoutMs", CalmLensServerClient.DEFAULT_DECISION_TIMEOUT.toMillis());
     values.put("waitForDecisionFirstIntervalMs", CalmLensServerClient.DECISION_POLL_FIRST_DELAY.toMillis());
     values.put("waitForDecisionIntervalFactor", CalmLensServerClient.DECISION_POLL_DELAY_FACTOR);

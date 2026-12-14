@@ -116,15 +116,8 @@ fn invoke_discussions<'a>(
     options: Value,
 ) -> Call<'a> {
     match operation {
-        "projects.getPlatformSettings" => call!(client.projects().get_platform_settings()),
-        "projects.updatePlatformSettings" => {
-            call!(client.projects().update_platform_settings(input(options)?))
-        }
         "projects.importDiscussions" => {
             call!(client.projects().import_discussions(input(options)?))
-        }
-        "projects.createPickerToken" => {
-            call!(client.projects().create_picker_token(input(options)?))
         }
         "domains.list" => call!(client.domains().list(input(options)?)),
         "domains.create" => call!(client.domains().create(input(options)?)),
@@ -234,12 +227,18 @@ fn invoke_operation<'a>(
         "lenses.update" => call!(client.lenses().update(input(options)?)),
         "lenses.delete" => call!(client.lenses().delete(input(options)?)),
         "uploaders.list" => call!(client.uploaders().list(input(options)?)),
+        "uploaders.retrieve" => call!(client.uploaders().retrieve(input(options)?)),
+        "uploaders.create" => call!(client.uploaders().create(input(options)?)),
+        "uploaders.update" => call!(client.uploaders().update(input(options)?)),
         "uploaders.ensure" => call!(client.uploaders().ensure(input(options)?)),
         "uploaders.delete" => call!(client.uploaders().delete(input(options)?)),
-        "projectSettings.get" => call!(client.project_settings().get()),
+        "projectSettings.retrieve" => call!(client.project_settings().retrieve()),
+        "projectSettings.replace" => call!(client.project_settings().replace(input(options)?)),
         "projectSettings.update" => call!(client.project_settings().update(input(options)?)),
-        "projectSettings.patch" => call!(client.project_settings().patch(input(options)?)),
         "metadataFields.list" => call!(client.metadata_fields().list()),
+        "metadataFields.retrieve" => call!(client.metadata_fields().retrieve(input(options)?)),
+        "metadataFields.create" => call!(client.metadata_fields().create(input(options)?)),
+        "metadataFields.update" => call!(client.metadata_fields().update(input(options)?)),
         "metadataFields.ensure" => call!(client.metadata_fields().ensure(input(options)?)),
         "metadataFields.delete" => call!(client.metadata_fields().delete(input(options)?)),
         "events.list" => call!(client.events().list(input(options)?)),

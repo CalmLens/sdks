@@ -49,7 +49,7 @@ const OPTION_NAMES: ReadonlySet<string> = /* @__PURE__ */ new Set(COMMENTS_OPTIO
 
 /**
  * A page's comment thread: comments with their replies, the comment box, sign-in (with your
- * server's author `token` or `getToken`, or by email), likes, reports, live updates and the
+ * server's commenter `token`, `getToken`, or `tokenUrl`, or by email), likes, reports, live updates and the
  * author's own account.
  */
 export const CalmLensComments = /* @__PURE__ */ forwardRef<

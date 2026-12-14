@@ -31,6 +31,7 @@ import uuid
 import zlib
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Literal, Optional, TypedDict, Union, cast
 from urllib.parse import parse_qsl, quote, unquote, urlsplit
 
@@ -48,7 +49,7 @@ from .client import (AppInfo, RequestAttempt, TransportRequest, DEFAULT_CONNECT_
                      _HEX_COLOUR, _TRANSFORM_INDEX_PART, _UNSET, _check_transform_options, _invalid, _invalid_upload_mime_type,
                      _transform_colour_key, _transform_drawing_issues,
                      _is_accepted_upload_mime_type, _json, _merge, _normalize_upload_mime_type,
-                     _asset_grant_transform_hash, _sign_asset_grant, _sign_author_token, _sign_upload_token,
+                     _asset_grant_transform_hash, _sign_asset_grant, _sign_client_token,
                      _signed_transform_selector)
 from ._signed_test_inputs import (MEDIA_TEST_SIGNALS, TEST_INPUT_PRESETS, TEST_INPUT_QUALIFIER_ERRORS, TEXT_TEST_SIGNALS,
                                   ClassificationTestSignal, TestInputSignal,
@@ -62,13 +63,14 @@ from ._signed_test_inputs import (MEDIA_TEST_SIGNALS, TEST_INPUT_PRESETS, TEST_I
                                   COMPACT_TEST_CODE_ALIASES, COMPACT_TEST_CODE_LENGTH, TEST_LINKS)
 from .errors import CalmLensError, _error
 from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, CdnResource, CdnTransform, Event, EventSeverity, EventType,
-                    AuthorTokenUser, SignedAssetUrl, SignedAuthorToken, SignedUploadToken, ViewerClaims)
+                    SignClientTokenAuthorOptions, SignClientTokenReadOptions, SignClientTokenUploadOptions,
+                    SignedAssetUrl, SignedClientToken, ViewerClaims)
 
 __all__ = ["MockCalmLensServerClient", "MOCK_PROJECT_ID", "MockRequest", "MockOptions", "MockAssetOutcome",
            "MockDecision", "MockPendingReviewReason", "MockRegionalStatus", "MockModerationContent", "MockModerationInput", "MockModerationTrigger", "MockModerate",
            "MockApiKeyGrant", "MockFailure", "StoredContent", "MOCK_API_KEY_ID",
            "InMemoryMockDatabaseStorage", "InMemoryMockImageStorage", "create_mock_api_key", "default_moderate",
-           "mock_decision", "sign_upload_token", "sign_author_token", "sign_asset_url",
+           "mock_decision", "sign_client_token", "sign_asset_url",
            "ClassificationTestSignal", "TestInputSignal", "SignedTestInput", "SignedTestInstance", "SignedTestAction",
            "SignedTestRegionalAction", "SignedTestRegion", "SignedTestRegionalActionName",
            "SignedTestReview", "SignedTestReviewReason",
@@ -366,10 +368,10 @@ _MAX_UPLOAD_PARTS = 10_000
 _CONTEXT_USED_ITEMS = 10
 _CONTEXT_USED_CHARACTERS = 8_000
 _CONTEXT_MAX_ITEM_CHARACTERS = 2_000
-_INT_QUERY = {"pageSize", "partNumber", "sizeInBytes", "totalSizeInBytes", "revision", "since", "waitTimeout"}
+_INT_QUERY = {"pageSize", "partNumber", "sizeInBytes", "totalSizeInBytes", "revision", "since", "waitTimeout", "limit"}
 _BOOL_QUERY = {"wait", "isFinal", "trashed", "includeTrashed", "permanent"}
 #: The asset fields an upload carries in its body: the API refuses them in the query string.
-_UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "authorId",
+_UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "altText", "authorId",
                        "context", "externalId", "overwrite", "parentId", "externalUrl", "folderId", "uploaderId")
 _MIB = 1024 * 1024
 #: Like the API (BUNDLE_OPEN_MS): how long a bundle stays open for sub-assets, in milliseconds.
@@ -394,26 +396,23 @@ class MockApiKeyGrant(TypedDict):
     include_subfolders: bool
 
 
-def sign_upload_token(api_key: str, *, now: int, nonce: str,
-                      uploader_id: str = _UNSET, external_id: str = _UNSET,
-                      author_id: str = _UNSET, parent_id: str = _UNSET, expires_in: int = _UNSET) -> SignedUploadToken:
-    """Sign an upload token like ``client.upload_tokens.sign``, with the same validation, at a
+def sign_client_token(api_key: str, *, project_id: str, now: int, nonce: str | None = None,
+                      read: bool | SignClientTokenReadOptions = _UNSET,
+                      upload: SignClientTokenUploadOptions = _UNSET,
+                      author: SignClientTokenAuthorOptions = _UNSET,
+                      expires_in: int = _UNSET) -> SignedClientToken:
+    """Sign a client token like ``client.client_tokens.sign``, with the same validation, at a
     fixed ``now`` (milliseconds since the epoch) with a fixed ``nonce``, so the token is the
-    same every time, for comparing with known tokens in tests. Options are the same keyword
-    arguments as ``upload_tokens.sign``."""
-    merged = _merge("uploadTokens.sign", uploader_id=uploader_id, external_id=external_id,
-                    author_id=author_id, parent_id=parent_id, expires_in=expires_in)
-    return _sign_upload_token(api_key, merged, now, nonce)
-
-
-def sign_author_token(api_key: str, *, now: int, project_id: str, user: AuthorTokenUser = _UNSET,
-                      expires_in_seconds: int = _UNSET) -> SignedAuthorToken:
-    """Sign an author token like ``client.author_tokens.sign``, with the same validation, at a
-    fixed ``now`` (milliseconds since the epoch), so the token is the same every time, for
-    comparing with known tokens in tests. Options are the same keyword arguments as
-    ``author_tokens.sign``."""
-    merged = _merge("authorTokens.sign", user=user, expires_in_seconds=expires_in_seconds)
-    return _sign_author_token(api_key, {**merged, "projectId": project_id}, now)
+    same every time, for comparing with known tokens in tests. ``project_id`` is the client's
+    project; the other options are the same keyword arguments as ``client_tokens.sign``."""
+    if isinstance(now, bool) or not isinstance(now, int):
+        raise _invalid("now must be an int")
+    if nonce is None:
+        nonce = str(uuid.uuid4())
+    elif not isinstance(nonce, str):
+        raise _invalid("nonce must be a string")
+    merged = _merge("clientTokens.sign", read=read, upload=upload, author=author, expires_in=expires_in)
+    return _sign_client_token(api_key, {**merged, "projectId": project_id}, now, nonce)
 
 
 def sign_asset_url(api_key: str, *, project_id: str, now: int, cdn_base_url: str = "https://cdn.calmlens.com/v1",
@@ -533,6 +532,28 @@ def _merge_patch(target: Any, patch: Any) -> Any:
         else:
             merged[key] = _merge_patch(merged.get(key), value)
     return merged
+
+
+def _normalize_patched_project_settings(value: Any) -> Any:
+    """Restore ``None`` on nested nullable fields after RFC 7396 ``_merge_patch``."""
+    if not isinstance(value, dict):
+        return value
+    copy_value = dict(value)
+    discussions = copy_value.get("discussions")
+    if isinstance(discussions, dict):
+        copy_value["discussions"] = {**discussions, "closeAfterDays": discussions.get("closeAfterDays")}
+    theme = copy_value.get("theme")
+    if isinstance(theme, dict):
+        next_theme: dict[str, Any] = {
+            **theme,
+            "radius": theme.get("radius"),
+            "fontFamily": theme.get("fontFamily"),
+        }
+        for scheme in _SITE_THEME_SCHEMES:
+            if isinstance(theme.get(scheme), dict):
+                next_theme[scheme] = {"primary": None, "surface": None, **theme[scheme]}
+        copy_value["theme"] = next_theme
+    return copy_value
 
 
 def _not_restorable(reason: str) -> _Failure:
@@ -953,8 +974,6 @@ _SITE_ORIGINS_MAX = 20
 #: ``capacitor``, ``ionic`` or ``tauri`` scheme names a host only.
 _SITE_ORIGIN = re.compile(
     r"https?://(?:[a-z0-9.-]+(?::[0-9]{1,5})?|(?:localhost|127\.0\.0\.1):\*)|(?:capacitor|ionic|tauri)://[a-z0-9.-]+")
-_SITE_UPDATE_KEYS = ("origins", "defaultFolderId", "humanCheck", "nativeApps", "discussions", "theme",
-                     "revision")
 #: How a project checks visitors are people (HumanCheck.ts); ``invisible`` when a new project leaves it out.
 _HUMAN_CHECK_MODES = ("off", "invisible", "always")
 #: The most custom domains a project can have (CustomDomain.ts, CUSTOM_DOMAINS_MAX_PER_PROJECT).
@@ -1026,7 +1045,7 @@ _OPERATIONS = frozenset({
     "authors.delete", "authors.export", "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions",
     "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create",
     "hashLists.update", "hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
-    "hashLists.removeEntry", "projects.getPlatformSettings", "projects.updatePlatformSettings", "projects.createPickerToken", "projects.importDiscussions",
+    "hashLists.removeEntry", "projects.importDiscussions",
     "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
     "threads.list", "threads.iterate", "threads.retrieve",
     "threads.update", "posts.list", "posts.iterate", "posts.retrieve", "posts.update",
@@ -1034,8 +1053,10 @@ _OPERATIONS = frozenset({
     "policies.update", "policies.reset", "policies.upgrade", "policies.setAutomaticUpdates", "policies.delete",
     "policies.retrieveAssigned", "policies.assign", "lenses.list", "lenses.iterate", "lenses.create",
     "lenses.retrieve", "lenses.update", "lenses.delete", "ensureLens", "ensureLenses", "uploaders.list",
-    "uploaders.iterate", "uploaders.ensure", "uploaders.delete", "projectSettings.get",
-    "projectSettings.update", "projectSettings.patch", "metadataFields.list", "metadataFields.ensure", "metadataFields.delete"})
+    "uploaders.iterate", "uploaders.retrieve", "uploaders.create", "uploaders.update", "uploaders.ensure",
+    "uploaders.delete", "projectSettings.retrieve", "projectSettings.replace", "projectSettings.update",
+    "metadataFields.list", "metadataFields.retrieve", "metadataFields.create", "metadataFields.update",
+    "metadataFields.ensure", "metadataFields.delete"})
 
 
 #: The built-in presets the mock knows, by display name.
@@ -1445,50 +1466,83 @@ def _sane_name(name: Any, path: str) -> str:
     return trimmed
 
 
+_ISO_DATE_PATTERN = re.compile(
+    r"^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$", re.IGNORECASE)
+_CLIENT_TOKEN_ACCEPT_PART = re.compile(r"^[a-z0-9!#$&^_.+-]+/(?:\*|[a-z0-9!#$&^_.+-]+)$", re.IGNORECASE)
+
+
+def _is_valid_iso_date(value: str) -> bool:
+    if not _ISO_DATE_PATTERN.fullmatch(value):
+        return False
+    try:
+        datetime.fromisoformat(value.replace(" ", "T", 1))
+        return True
+    except ValueError:
+        return False
+
+
+def _is_valid_http_url(value: str) -> bool:
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return False
+    return parsed.scheme in ("http", "https") and bool(parsed.netloc)
+
+
+def _encode_search_cursor(offset: int, query: str, mode: str, uploader_id: str | None,
+                          folder_id: str | None, accept: str | None) -> str:
+    payload = json.dumps([offset, query, mode, uploader_id, folder_id, accept], separators=(",", ":"))
+    return base64.urlsafe_b64encode(payload.encode("utf-8")).decode("ascii").rstrip("=")
+
+
+def _decode_search_cursor(token: str, query: str, mode: str, uploader_id: str | None,
+                          folder_id: str | None, accept: str | None) -> int | None:
+    try:
+        padded = token + "=" * (-len(token) % 4)
+        parsed = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
+    except Exception:
+        return None
+    if not isinstance(parsed, list) or len(parsed) != 6:
+        return None
+    offset, c_query, c_mode, c_uploader, c_folder, c_accept = parsed
+    if (isinstance(offset, bool) or not isinstance(offset, int) or offset < 1
+            or c_query != query or c_mode != mode
+            or c_uploader != uploader_id or c_folder != folder_id or c_accept != accept):
+        return None
+    return offset
+
+
 def _check_metadata(metadata: Any) -> None:
-    """Refuse ``metadata`` the API's schema refuses: it is ``None`` or a list of ``{id, value}``
-    objects with a string ``id`` and any JSON ``value``."""
+    """Refuse ``metadata`` the API's schema refuses: ``None`` or a plain dict of at most 100 keys."""
     if metadata is None:
         return
-    if not isinstance(metadata, list):
+    if not isinstance(metadata, dict):
         raise _invalid_field("validation/invalid-type", "metadata", metadata)
-    for index, item in enumerate(metadata):
-        if not isinstance(item, dict):
-            raise _invalid_field("validation/invalid-type", f"metadata.{index}", item)
-        if not isinstance(item.get("id", _ABSENT), str):
-            raise _invalid_field("validation/invalid-type", f"metadata.{index}.id", item.get("id", _ABSENT))
-        if "value" not in item:
-            raise _invalid_field("validation/invalid-value", f"metadata.{index}.value")
+    if len(metadata) > 100:
+        raise _invalid_field("validation/too-big", "metadata", metadata)
+
+
+def _clean_metadata(metadata: Any) -> dict[str, Any]:
+    """Normalize input metadata map into stored public metadata (``None`` entries omitted)."""
+    if not isinstance(metadata, dict):
+        return {}
+    return {k: v for k, v in metadata.items() if v is not None}
 
 
 #: The operations ``assets.batch`` takes (ASSET_BATCH_OPERATIONS).
 _BATCH_OPERATIONS = ("delete", "delete-permanently", "restore", "remove-content", "add-tags", "remove-tags", "move",
-                     "update-metadata", "auto-tag")
+                     "set-visibility", "update-metadata", "auto-tag")
 #: The argument each batch operation needs (POST_ASSET_BATCH_OPERATION_BODY_SCHEMA).
-_BATCH_ARGUMENTS = {"add-tags": "tags", "remove-tags": "tags", "move": "folderId", "update-metadata": "metadata"}
+_BATCH_ARGUMENTS = {"add-tags": "tags", "remove-tags": "tags", "move": "folderId",
+                    "set-visibility": "visibility", "update-metadata": "metadata"}
 _FOLDER_ID_PATTERN = re.compile(r"fldr_[0-9A-Za-z]{20}")
 
-#: A picker token's lifetime when none is asked for, and the longest it can be, in seconds.
-_PICKER_TOKEN_DEFAULT_TTL_SECONDS = 600
-_PICKER_TOKEN_MAX_TTL_SECONDS = 3600
-#: The longest ``accept`` a picker token takes, and the most types in it.
-_PICKER_ACCEPT_MAX_LENGTH = 500
-_PICKER_ACCEPT_MAX_TYPES = 20
-_PICKER_MIME_PATTERN = re.compile(r"[a-z0-9][a-z0-9!#$&^_.+-]*/(\*|[a-z0-9][a-z0-9!#$&^_.+-]*)")
-
-
-def _parse_picker_accept(accept: str) -> list[str] | None:
-    """The MIME patterns of a picker token's ``accept``, lower-cased: ``image/*`` or ``video/mp4``,
-    comma-separated, as PickerToken.ts reads them. ``None`` when one isn't a MIME type or pattern
-    (file extensions such as ``.jpg`` aren't taken)."""
-    types = list(dict.fromkeys(part.strip().lower() for part in accept.split(",") if part.strip()))
-    if not types or len(types) > _PICKER_ACCEPT_MAX_TYPES:
-        return None
-    return types if all(_PICKER_MIME_PATTERN.fullmatch(type_) for type_ in types) else None
+#: The characters ``encodeURIComponent`` leaves as they are, besides letters and digits.
+_COMPONENT_SAFE = "~!*'()-._"
 
 
 def _check_batch_arguments(body: Mapping[str, Any]) -> None:
-    """Check a batch's ``tags``, ``folderId`` and ``metadata`` as the API's schema does, when sent."""
+    """Check a batch's ``tags``, ``folderId``, ``visibility`` and ``metadata`` as the API's schema does, when sent."""
     if "tags" in body:
         tags = body["tags"]
         if not isinstance(tags, list):
@@ -1508,21 +1562,21 @@ def _check_batch_arguments(body: Mapping[str, Any]) -> None:
             raise _invalid_field("validation/invalid-type", "folderId", folder_id)
         if not _FOLDER_ID_PATTERN.fullmatch(folder_id):
             raise _invalid_field("validation/invalid-format", "folderId", folder_id)
+    if "visibility" in body and body["visibility"] not in ("public", "private"):
+        raise _invalid_field("validation/invalid-value", "visibility", body["visibility"])
     if "metadata" in body:
         metadata = body["metadata"]
-        if metadata is None:
+        if metadata is None or not isinstance(metadata, dict):
             raise _invalid_field("validation/invalid-type", "metadata", metadata)
         _check_metadata(metadata)
         if not metadata:
             raise _invalid_field("validation/too-small", "metadata", metadata)
-        if len(metadata) > 100:
-            raise _invalid_field("validation/too-big", "metadata", metadata)
 
 
 def _batch_edited_values(asset: Mapping[str, Any], operation: str, body: Mapping[str, Any]) -> dict[str, Any] | None:
     """What a batch edit changes on an asset, as the API applies it (editedValues), or ``None``
-    when it changes nothing: tags added or removed keep the asset's others, and metadata items are
-    set by ID, a ``None`` value removing one."""
+    when it changes nothing: tags added or removed keep the asset's others, and metadata keys are
+    updated individually, a ``None`` value removing a key."""
     tags = list(asset.get("tags") or [])
     if operation == "add-tags":
         added = list(dict.fromkeys([*tags, *(tag.strip() for tag in body["tags"])]))
@@ -1531,23 +1585,23 @@ def _batch_edited_values(asset: Mapping[str, Any], operation: str, body: Mapping
         removing = {tag.strip() for tag in body["tags"]}
         kept = [tag for tag in tags if tag not in removing]
         return None if len(kept) == len(tags) else {"tags": kept}
+    if operation == "set-visibility":
+        return None if asset.get("visibility") == body["visibility"] else {"visibility": body["visibility"]}
     if operation == "update-metadata":
-        items = {item["id"]: item for item in asset.get("metadata") or []}
-        for item in body["metadata"]:
-            if item["value"] is None:
-                items.pop(item["id"], None)
+        next_meta = dict(asset.get("metadata") or {})
+        for key, value in body["metadata"].items():
+            if value is None:
+                next_meta.pop(key, None)
             else:
-                items[item["id"]] = item
-        return {"metadata": list(items.values())}
+                next_meta[key] = value
+        return {"metadata": next_meta}
     return None
 
 
-#: The characters ``encodeURIComponent`` leaves as they are, besides letters and digits.
-_COMPONENT_SAFE = "~!*'()-._"
 #: How far ahead of the mock's clock a signing clock may run, as the CDN allows.
 _GRANT_CLOCK_SKEW_MS = 60_000
-#: The longest an upload token may last, as the API allows.
-_UPLOAD_TOKEN_MAX_TTL_SECONDS = 3600
+#: The longest a client token may last, as the API allows.
+_CLIENT_TOKEN_MAX_TTL_SECONDS = 3600
 #: A key-signed grant's payload: ``k1.<key ID>.<expiry, base 36>.<scope>.<asset>``, the scope
 #: nothing (everything but the original), ``o`` (the original too), ``@<lens>`` (only that
 #: lens's images) or ``t:<hash>`` (only that resource and normalized transform selector).
@@ -1832,23 +1886,23 @@ def _check_domain_hostname(hostname: Any) -> str:
     return normalized
 
 
-def _check_site_origins(origins: Any) -> list[str]:
+def _check_site_origins(origins: Any, path: str = "origins") -> list[str]:
     """A project's origins: up to 20, each trimmed and lowercased, a scheme and host with no path."""
     if not isinstance(origins, list):
-        raise _invalid_field("validation/invalid-type", "origins", origins)
+        raise _invalid_field("validation/invalid-type", path, origins)
     checked: list[str] = []
     for index, origin in enumerate(origins):
-        path = f"origins.{index}"
+        item_path = f"{path}.{index}"
         if not isinstance(origin, str):
-            raise _invalid_field("validation/invalid-type", path, origin)
+            raise _invalid_field("validation/invalid-type", item_path, origin)
         normalized = origin.strip().lower()
         if _js_length(normalized) > _SITE_ORIGIN_MAX_LENGTH:
-            raise _invalid_field("validation/too-big", path, normalized)
+            raise _invalid_field("validation/too-big", item_path, normalized)
         if not _SITE_ORIGIN.fullmatch(normalized):
-            raise _invalid_field("validation/invalid-format", path, normalized)
+            raise _invalid_field("validation/invalid-format", item_path, normalized)
         checked.append(normalized)
     if len(checked) > _SITE_ORIGINS_MAX:
-        raise _invalid_field("validation/too-big", "origins", origins)
+        raise _invalid_field("validation/too-big", path, origins)
     return checked
 
 
@@ -1871,27 +1925,28 @@ def _check_thread_title(title: Any, path: str) -> str | None:
     return None if title is None else _check_string(title, path, 0, _THREAD_TITLE_MAX_LENGTH)
 
 
-def _check_discussion_settings(value: Any, path: str) -> dict[str, Any] | None:
-    """Discussions settings to change, as DISCUSSION_SETTINGS_UPDATE_SCHEMA reads them: every key
-    optional, ``signIn`` a whole object of its own. ``None`` when left out."""
-    if value is _ABSENT:
+def _check_discussion_settings(value: Any, path: str, *, patch: bool = False) -> dict[str, Any] | None:
+    """Discussions settings to change: every key optional. ``None`` when left out (or reset on patch)."""
+    if value is _ABSENT or (patch and value is None):
         return None
     settings = dict(_check_object(value, path))
     _reject_unknown_keys(settings, path, _DEFAULT_DISCUSSION_SETTINGS)
     for key in _DISCUSSION_SETTING_BOOLEANS:
-        if key in settings and not isinstance(settings[key], bool):
+        if key in settings and not (patch and settings[key] is None) and not isinstance(settings[key], bool):
             raise _invalid_field("validation/invalid-type", f"{path}.{key}", settings[key])
-    if "signIn" in settings:
+    if "signIn" in settings and not (patch and settings["signIn"] is None):
         sign_in = _check_object(settings["signIn"], f"{path}.signIn")
         _reject_unknown_keys(sign_in, f"{path}.signIn", ("sso", "email"))
         for key in ("sso", "email"):
+            if patch and (key not in sign_in or sign_in[key] is None):
+                continue
             if not isinstance(sign_in.get(key), bool):
                 raise _invalid_field("validation/invalid-type", f"{path}.signIn.{key}", sign_in.get(key, _ABSENT))
-    if "premoderation" in settings:
+    if "premoderation" in settings and not (patch and settings["premoderation"] is None):
         _check_enum(settings["premoderation"], f"{path}.premoderation", _DISCUSSION_PREMODERATIONS)
-    if "newAuthorPosts" in settings:
+    if "newAuthorPosts" in settings and not (patch and settings["newAuthorPosts"] is None):
         _check_integer(settings["newAuthorPosts"], f"{path}.newAuthorPosts", 1, 50)
-    if "sort" in settings:
+    if "sort" in settings and not (patch and settings["sort"] is None):
         _check_enum(settings["sort"], f"{path}.sort", _DISCUSSION_SORTS)
     if settings.get("closeAfterDays") is not None:
         _check_integer(settings["closeAfterDays"], f"{path}.closeAfterDays", 1, 3650)
@@ -1905,22 +1960,24 @@ def _resolve_discussion_settings(settings: Mapping[str, Any] | None,
     return copy.deepcopy({**base, **given, "signIn": {**base["signIn"], **given.get("signIn", {})}})
 
 
-def _check_site_theme(value: Any, path: str) -> dict[str, Any] | None:
-    """Theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every key optional, and a
-    palette given is a whole palette. ``None`` when left out."""
-    if value is _ABSENT:
+def _check_site_theme(value: Any, path: str, *, patch: bool = False) -> dict[str, Any] | None:
+    """Theme values to change: every key optional, and on replace a palette given is a whole
+    palette. ``None`` when left out (or reset on patch)."""
+    if value is _ABSENT or (patch and value is None):
         return None
     theme = dict(_check_object(value, path))
     _reject_unknown_keys(theme, path, _DEFAULT_SITE_THEME)
-    if "colorScheme" in theme:
+    if "colorScheme" in theme and not (patch and theme["colorScheme"] is None):
         _check_enum(theme["colorScheme"], f"{path}.colorScheme", ("auto", "light", "dark"))
-    # A palette given is a whole palette: both colours, each a hex colour or None.
+    # On replace, a palette given is a whole palette: both colours, each a hex colour or None.
     for scheme in _SITE_THEME_SCHEMES:
-        if scheme not in theme:
+        if scheme not in theme or (patch and theme[scheme] is None):
             continue
         palette = dict(_check_object(theme[scheme], f"{path}.{scheme}"))
         _reject_unknown_keys(palette, f"{path}.{scheme}", _SITE_THEME_COLORS)
         for key in _SITE_THEME_COLORS:
+            if patch and key not in palette:
+                continue
             color = palette.get(key, _ABSENT)
             if color is None:
                 continue
@@ -1936,6 +1993,15 @@ def _check_site_theme(value: Any, path: str) -> dict[str, Any] | None:
         # The API also refuses a family missing from Google Fonts; the mock takes any name.
         theme["fontFamily"] = _check_string(theme["fontFamily"], f"{path}.fontFamily", 1, 100)
     return theme
+
+
+def _resolve_site_theme(theme: Mapping[str, Any] | None) -> dict[str, Any]:
+    given = theme or {}
+    return copy.deepcopy({
+        **_DEFAULT_SITE_THEME, **given,
+        "light": {**_DEFAULT_SITE_THEME["light"], **(given.get("light") or {})},
+        "dark": {**_DEFAULT_SITE_THEME["dark"], **(given.get("dark") or {})},
+    })
 
 
 def _check_source_id(value: Any, path: str) -> str:
@@ -2078,14 +2144,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._policies: dict[str, dict[str, Any]] = {}
         self._project_policy_id: str | None = None
         self._uploaders: dict[str, dict[str, Any]] = {}
-        # Nonces of the upload tokens ``receive_uploader_upload`` has used.
-        self._used_upload_tokens: set[str] = set()
+        # Nonces of the client tokens ``receive_uploader_upload`` has used.
+        self._used_client_tokens: set[str] = set()
         self._settings_revision = 1
         self._project_settings_values: dict[str, Any] = {}
         self._metadata_field_list: list[dict[str, Any]] = []
-        # Platform settings, discussion threads, posts and authors by ID, as the API keeps them:
-        # a stored post adds ``importId`` and ``updatedAt``.
-        self._platform: dict[str, Any] = {}
         # Custom domains by ID. The mock has no edge provider: a new domain waits for its DNS
         # record (``pending-dns``) and is never checked, so it stays there.
         self._domains: dict[str, dict[str, Any]] = {}
@@ -2265,16 +2328,17 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return Asset(self._published(asset))
 
     def receive_uploader_upload(self, uploader_id: str, content: bytes | str, *, name: str,
-                              content_type: str | None = None, upload_token: str | None = None,
+                              content_type: str | None = None, client_token: str | None = None,
                               wait: bool = True) -> Asset:
         """Receive an upload through an uploader as if a browser sent it, for testing what
         your server does with uploads it never makes itself (its ``asset.*`` events, webhooks or
-        lookups). ``upload_token`` is a token from ``upload_tokens.sign``: like the API, an uploader
-        with ``access: "token"`` needs one, each token uploads one asset, and the asset takes the
-        token's external ID and author ID, and joins the bundle named by the token as a sub-asset. The uploader's folder, visibility, processing options, accepted types and
-        size limit apply. It arrives as a file, as browsers send them: ``content`` as a string is a
-        ``text/plain`` file unless ``content_type`` says otherwise. ``wait=False`` queues it, as ``?wait=false`` does. Raises the API's errors,
-        such as ``uploader/token-required`` or ``upload-token/used``."""
+        lookups). ``client_token`` is a token from ``client_tokens.sign``: like the API, an uploader
+        with ``access: "token"`` needs one, single-use tokens upload one asset, and the asset takes
+        the token's external ID and author ID, and joins the bundle named by the token as a sub-asset.
+        The uploader's folder, visibility, processing options, accepted types and size limit apply.
+        It arrives as a file, as browsers send them: ``content`` as a string is a ``text/plain``
+        file unless ``content_type`` says otherwise. ``wait=False`` queues it, as ``?wait=false``
+        does. Raises the API's errors, such as ``client-token/required`` or ``client-token/used``."""
         if not isinstance(name, str) or not name:
             raise _invalid("name is required")
         data = content.encode("utf-8") if isinstance(content, str) else content
@@ -2284,7 +2348,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         with self._state_lock:
             try:
                 return Asset(self._published(self._receive_uploader_upload(
-                    uploader_id, data, name, mime, upload_token, wait)))
+                    uploader_id, data, name, mime, client_token, wait)))
             except _Failure as failure:
                 raise _error(failure.code, failure.message or failure.code, failure.details,
                              status=failure.status) from None
@@ -2297,17 +2361,19 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _Failure(error_codes.UPLOADER_NOT_FOUND)
         if not uploader["enabled"]:
             raise _Failure(error_codes.UPLOADER_DISABLED)
-        claims = self._read_upload_token(token, uploader_id) if token is not None else None
-        if uploader["access"] == "token" and claims is None:
-            raise _Failure(error_codes.UPLOADER_TOKEN_REQUIRED)
+        if uploader["access"] == "token" and token is None:
+            raise _Failure("client-token/required", status=401)
+        claims = self._read_client_upload_token(token, uploader_id) if token is not None else None
         options: dict[str, Any] = {"name": name, "uploaderId": uploader_id}
-        if claims is not None and claims.get("x") is not None:
-            options["externalId"] = claims["x"]
-        if claims is not None and claims.get("a") is not None:
-            options["authorId"] = claims["a"]
-        if claims is not None and claims.get("p") is not None:
+        upload_claims = claims.get("u") if claims is not None else None
+        author_claims = claims.get("a") if claims is not None else None
+        if isinstance(upload_claims, dict) and upload_claims.get("x") is not None:
+            options["externalId"] = upload_claims["x"]
+        if isinstance(author_claims, dict) and author_claims.get("u") is not None:
+            options["authorId"] = author_claims["u"]
+        if isinstance(upload_claims, dict) and upload_claims.get("p") is not None:
             # Like the API, the bundle the server signed into the token takes the upload as a sub-asset.
-            options["parentId"] = claims["p"]
+            options["parentId"] = upload_claims["p"]
         # The upload form a browser sends: the options part, then the file.
         boundary = f"calmlens-mock-{uuid.uuid4().hex}"
         form = (f'--{boundary}\r\nContent-Disposition: form-data; name="options"\r\n'
@@ -2316,38 +2382,50 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 f"Content-Type: {mime}\r\n\r\n").encode("utf-8") + content + f"\r\n--{boundary}--\r\n".encode()
         asset = self._create_asset("content", f"multipart/form-data; boundary={boundary}",
                                    {"wait": wait, "contentType": mime}, {}, form, self.now())
-        if claims is not None:
-            # Like the API, a token is used once its upload is stored.
-            self._used_upload_tokens.add(claims["n"])
+        if isinstance(upload_claims, dict) and isinstance(upload_claims.get("n"), str):
+            # Like the API, a single-use token is used once its upload is stored.
+            self._used_client_tokens.add(upload_claims["n"])
         return asset
 
-    def _read_upload_token(self, token: str, uploader_id: str) -> dict[str, Any]:
-        """An upload token's claims, checked as the API checks them: signed with the mock's key for
-        this uploader, unexpired and unused."""
-        match = re.fullmatch(r"clut_([A-Za-z0-9_-]+)\.([0-9a-f]{64})", token)
+    def _read_client_upload_token(self, token: str, uploader_id: str) -> dict[str, Any]:
+        """A client token's claims, checked as the API checks them for an uploader upload: signed
+        with the mock's key for this project and uploader, unexpired and unused."""
+        match = re.fullmatch(r"clct_([A-Za-z0-9_-]+)\.([0-9a-f]{64})", token)
         if match is None:
-            raise _Failure(error_codes.UPLOAD_TOKEN_INVALID)
+            raise _Failure("client-token/invalid", status=401)
         body, signature = match.groups()
         secret = hashlib.sha256(self.api_key.encode("utf-8")).hexdigest().encode("ascii")
-        expected = hmac.new(secret, f"calmlens-upload-token:v1:{body}".encode("utf-8"), hashlib.sha256).hexdigest()
+        expected = hmac.new(secret, f"calmlens-client-token:v1:{body}".encode("utf-8"), hashlib.sha256).hexdigest()
         try:
             claims = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
         except ValueError:
             claims = None
-        # In the API's order: the uploader, the expiry, the lifetime, then the signature.
-        if not isinstance(claims, dict) or claims.get("u") != uploader_id:
-            raise _Failure(error_codes.UPLOAD_TOKEN_INVALID)
-        if not isinstance(claims.get("e"), int) or claims["e"] <= self.now():
-            raise _Failure(error_codes.UPLOAD_TOKEN_EXPIRED)
-        if claims["e"] > self.now() + _UPLOAD_TOKEN_MAX_TTL_SECONDS * 1000 + _GRANT_CLOCK_SKEW_MS:
-            raise _Failure(error_codes.UPLOAD_TOKEN_INVALID,
-                           f"The upload token lasts longer than {_UPLOAD_TOKEN_MAX_TTL_SECONDS} seconds, the longest an "
-                           "upload token may last. Sign it with a shorter expiresIn.",
-                           details={"maxExpiresInSeconds": _UPLOAD_TOKEN_MAX_TTL_SECONDS})
+        if (not isinstance(claims, dict) or claims.get("v") != 1
+                or claims.get("p") != self.project_id
+                or not isinstance(claims.get("k"), str) or not claims["k"]):
+            raise _Failure("client-token/invalid", status=401)
+        upload = claims.get("u")
+        if not isinstance(upload, dict) or upload.get("u") != uploader_id:
+            raise _Failure("client-token/invalid", status=401)
+        exp = claims.get("e")
+        if isinstance(exp, bool) or not isinstance(exp, (int, float)) or not math.isfinite(exp):
+            raise _Failure("client-token/invalid", status=401)
+        if exp <= self.now():
+            raise _Failure("client-token/expired", status=401)
+        if exp > self.now() + _CLIENT_TOKEN_MAX_TTL_SECONDS * 1000 + _GRANT_CLOCK_SKEW_MS:
+            raise _Failure("client-token/invalid",
+                           f"The client token lasts longer than {_CLIENT_TOKEN_MAX_TTL_SECONDS} seconds, the longest a "
+                           "client token may last. Sign it with a shorter expiresIn.",
+                           details={"maxExpiresInSeconds": _CLIENT_TOKEN_MAX_TTL_SECONDS},
+                           status=401)
         if not hmac.compare_digest(signature, expected):
-            raise _Failure(error_codes.UPLOAD_TOKEN_INVALID)
-        if claims.get("n") in self._used_upload_tokens:
-            raise _Failure(error_codes.UPLOAD_TOKEN_USED)
+            raise _Failure("client-token/invalid", status=401)
+        nonce = upload.get("n")
+        if nonce is not None:
+            if not isinstance(nonce, str) or not nonce:
+                raise _Failure("client-token/invalid", status=401)
+            if nonce in self._used_client_tokens:
+                raise _Failure("client-token/used", status=409)
         return claims
 
     def set_api_key_grants(self, grants: list[MockApiKeyGrant]) -> None:
@@ -2738,12 +2816,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return [f"{kind}.list", f"{kind}.iterate"] if method == "GET" else [f"{kind}.create"]
             if route == "authors":
                 return ["authors.list"]
-            if route == "platform-settings":
-                return ["projects.getPlatformSettings" if method == "GET" else "projects.updatePlatformSettings"]
             if route == "discussion-imports":
                 return ["projects.importDiscussions"]
-            if route == "picker-tokens":
-                return ["projects.createPickerToken"]
             if route == "posts":
                 return ["posts.list", "posts.iterate"]
             if route == "threads":
@@ -2759,19 +2833,20 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if route == "policy":
                 return ["policies.retrieveAssigned"] if method == "GET" else ["policies.assign"]
             if route == "uploaders":
-                return ["uploaders.list", "uploaders.iterate"] if method == "GET" else ["uploaders.ensure"]
+                return {"GET": ["uploaders.list", "uploaders.iterate"], "POST": ["uploaders.create"]}.get(
+                    method, ["uploaders.ensure"])
             if route == "settings":
-                return {"GET": ["projectSettings.get"], "PATCH": ["projectSettings.patch"]}.get(method, ["projectSettings.update"])
+                return {"GET": ["projectSettings.retrieve"], "PATCH": ["projectSettings.update"]}.get(
+                    method, ["projectSettings.replace"])
             if route == "metadata-fields":
-                return ["metadataFields.list"] if method == "GET" else ["metadataFields.ensure"]
+                return {"GET": ["metadataFields.list"], "POST": ["metadataFields.create"]}.get(
+                    method, ["metadataFields.ensure"])
             if len(parts) == 4 and parts[2] == "metadata-fields":
-                return ["metadataFields.delete"]
+                return ["metadataFields." + {"GET": "retrieve", "PATCH": "update", "DELETE": "delete"}.get(method, "")]
             if route in ("assets/search", "assets/batch"):
                 return ["assets." + parts[3]]
             if len(parts) == 5 and parts[2] == "assets" and parts[3] == "by-external-id":
                 return ["assets.retrieveByExternalId"]
-            if len(parts) == 5 and parts[2] == "assets" and parts[4] == "timeline":
-                return ["assets.listTimeline", "assets.iterateTimeline"]
             if route == "assets":
                 if method == "GET":
                     return ["assets.list", "assets.iterate"]
@@ -2796,7 +2871,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if resource == "lenses":
             return [] if suffix else ["lenses." + by_method.get(method, "")]
         if resource == "uploaders":
-            return [] if suffix else ["uploaders.delete"]
+            return [] if suffix else ["uploaders." + by_method.get(method, "")]
         if resource == "domains":
             return [] if suffix else ["domains." + by_method.get(method, "")]
         if resource == "folders":
@@ -2817,6 +2892,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return {"content": ["assets.removeContent"], "restore": ["assets.restore"], "rollback": ["assets.rollback"],
                 "versions": ["assets.listVersions", "assets.iterateVersions"],
                 "children": ["assets.listChildren", "assets.iterateChildren"],
+                "timeline": ["assets.listTimeline", "assets.iterateTimeline"],
                 "similar": ["assets.findSimilar"], "part": ["assets.uploadPart"], "move": ["assets.move"],
                 "classify-features": ["assets.classifyFeatures"], "retry": ["assets.retry"], "complete": ["assets.completeBundle"],
                 "decision": ["assets.decide"], "review-requests": ["assets.requestReview"]}.get(suffix, [])
@@ -2956,7 +3032,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return self._failure_response(failure_response.for_operation(operation))
             # Like the API: a new folder or hash list is 201 Created, a queued batch 202 Accepted,
             # and deletes answer 200 with an empty object.
-            status = {"folders.create": 201, "hashLists.create": 201, "projects.createPickerToken": 201, "domains.create": 201, "policies.create": 201, "lenses.create": 201,
+            status = {"folders.create": 201, "hashLists.create": 201, "domains.create": 201, "policies.create": 201,
+                      "lenses.create": 201, "uploaders.create": 201, "metadataFields.create": 201,
                       "assets.batch": 202}.get(operation, 200)
             if isinstance(result, _Answer):
                 status, result = result.status, result.body
@@ -3032,9 +3109,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if resource == "lenses" and not suffix:
             return self._dispatch_lens(method, identifier, body)
         if resource == "uploaders":
-            if method != "DELETE" or suffix:
+            if suffix or method not in ("GET", "PATCH", "DELETE"):
                 raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
-            return self._delete_uploader(identifier)
+            if method == "GET":
+                return self._find_uploader(identifier)
+            return self._update_uploader(identifier, body) if method == "PATCH" else self._delete_uploader(identifier)
         if resource == "hash-list-entries":
             if method != "DELETE" or suffix:
                 raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
@@ -3060,17 +3139,27 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if resource == "uploaders":
             if method == "GET":
                 return self._list_uploaders(query)
+            if method == "POST":
+                return self._create_uploader(body)
             return self._ensure_uploaders(body)
         if resource == "settings":
             if method == "PATCH":
-                return self._patch_project_settings(body)
-            return self._project_settings_view() if method == "GET" else self._update_project_settings(body)
+                return self._update_project_settings(body)
+            return self._project_settings_view() if method == "GET" else self._replace_project_settings(body)
         if resource == "metadata-fields":
             if len(parts) > 1:
-                if method != "DELETE" or len(parts) > 2:
+                if len(parts) > 2 or method not in ("GET", "PATCH", "DELETE"):
                     raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
+                if method == "GET":
+                    return self._get_metadata_field(parts[1])
+                if method == "PATCH":
+                    return self._update_metadata_field(parts[1], body)
                 return self._delete_metadata_field(parts[1], query)
-            return self._metadata_fields_view() if method == "GET" else self._ensure_metadata_fields(body)
+            if method == "GET":
+                return self._metadata_fields_view()
+            if method == "POST":
+                return self._create_metadata_field(body)
+            return self._ensure_metadata_fields(body)
         if resource == "folders":
             if method == "GET":
                 return self._folders_list(query)
@@ -3096,6 +3185,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return self._list_authors(query)
             if len(parts) == 3 and parts[2] == "signals" and method == "GET":
                 # The mock records no bot or spam signals: a known author has none.
+                _bounded_int(query.get("limit", 50), "limit", 100, coerce=True)
                 self._author(parts[1])
                 return {"items": []}
             if len(parts) == 3 and parts[2] == "export" and method == "GET":
@@ -3117,15 +3207,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return self._update_author(parts[1], body)
             self._delete_author(parts[1])
             return None
-        if len(parts)==1:
-            if resource=="platform-settings" and method=="GET":
-                return self._platform_settings()
-            if resource=="platform-settings" and method=="PATCH":
-                return self._update_platform_settings(body)
+        if len(parts) == 1:
             if resource == "discussion-imports" and method == "POST":
                 return self._import_discussions(self.project_id, body)
-            if resource == "picker-tokens" and method == "POST":
-                return self._create_picker_token(body)
             if resource == "posts" and method == "GET":
                 return self._list_posts(self.project_id, query)
             if resource == "threads" and method == "GET":
@@ -3143,8 +3227,6 @@ class MockCalmLensServerClient(CalmLensServerClient):
         suffix = parts[1] if len(parts) > 1 else ""
         if len(parts) == 3 and suffix == "by-external-id" and method == "GET":
             return self._find_by_external_id(parts[2])
-        if len(parts) == 3 and parts[2] == "timeline" and method == "GET":
-            return self._timeline(self._asset(parts[1]), query)
         if suffix == "batch":
             return self._batch(body, now)
         if suffix == "search":
@@ -3160,6 +3242,29 @@ class MockCalmLensServerClient(CalmLensServerClient):
         trashed = query.get("trashed", False)
         if not isinstance(trashed, bool):
             raise _invalid_field("validation/invalid-type", "trashed", trashed)
+        has_folder_filter = "folderId" in query
+        raw_folder_id = query.get("folderId")
+        folder_filter: str | None = None
+        if has_folder_filter:
+            if raw_folder_id not in (None, "null", ""):
+                if not isinstance(raw_folder_id, str):
+                    raise _invalid_field("validation/invalid-type", "folderId", raw_folder_id)
+                if not _FOLDER_ID_PATTERN.fullmatch(raw_folder_id):
+                    raise _invalid_field("validation/invalid-format", "folderId", raw_folder_id)
+                self._folder(raw_folder_id)
+                folder_filter = raw_folder_id
+        raw_accept = query.get("accept")
+        accept_patterns: list[str] | None = None
+        if raw_accept is not None:
+            if not isinstance(raw_accept, str):
+                raise _invalid_field("validation/invalid-type", "accept", raw_accept)
+            trimmed_accept = raw_accept.strip()
+            if len(trimmed_accept) > 200:
+                raise _invalid_field("validation/too-big", "accept", raw_accept)
+            parts = [part.strip().lower() for part in trimmed_accept.split(",")]
+            if not parts or any(not _CLIENT_TOKEN_ACCEPT_PART.fullmatch(p) for p in parts):
+                raise _invalid_field("validation/invalid-format", "accept", raw_accept)
+            accept_patterns = parts
         # Like the API (trashListCondition): the trash lists only the folders where the key holds
         # ``assets:trash``, and is refused when it holds it nowhere.
         if trashed and self._grants and not any("assets:trash" in g["actions"] for g in self._grants):
@@ -3167,9 +3272,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
         assets = [a for a in self._project_assets()
                   if bool(a.get("trashedAt")) == trashed and not a.get("replacedByAssetId")
                   and (not trashed or not self._grants or self._permits("assets:trash", a.get("folderId")))
-                  and (not uploader_id or a.get("uploaderId") == uploader_id)]
-        page_query = {k: v for k, v in query.items() if k not in ("uploaderId", "trashed")}
-        return self._page(assets, page_query, [self.project_id, query.get("filter"), uploader_id, trashed])
+                  and (not uploader_id or a.get("uploaderId") == uploader_id)
+                  and (not has_folder_filter or a.get("folderId") == folder_filter)
+                  and (not accept_patterns or _is_file_accepted(None, (a.get("content") or {}).get("format") or "", accept_patterns))]
+        page_query = {k: v for k, v in query.items() if k not in ("uploaderId", "trashed", "folderId", "accept")}
+        return self._page(assets, page_query, [self.project_id, query.get("filter"), uploader_id, trashed,
+                                               [has_folder_filter, folder_filter], accept_patterns])
 
     def _list_uploaders(self, query: dict[str, Any]) -> dict[str, Any]:
         return self._page(list(self._uploaders.values()), query, ["uploaders", self.project_id],
@@ -3247,9 +3355,56 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _invalid_field("validation/unknown-field", "", options, unknown)
         if not isinstance(options.get("name", _ABSENT), str):
             raise _invalid_field("validation/invalid-type", "name", options.get("name", _ABSENT))
+        if "altText" in options and options["altText"] is not None and not isinstance(options["altText"], str):
+            raise _invalid_field("validation/invalid-type", "altText", options["altText"])
         multipart = upload == "part"
         return ({**options, "contentType": query.get("contentType", "")}, file, multipart,
                 not multipart or bool(query.get("isFinal")), query.get("totalSizeInBytes"))
+
+    def _assert_valid_metadata(self, metadata: Any) -> None:
+        _check_metadata(metadata)
+        if not isinstance(metadata, dict) or not self._metadata_field_list:
+            return
+        fields_by_id = {field["id"]: field for field in self._metadata_field_list}
+        issues: list[dict[str, str]] = []
+        for key, value in metadata.items():
+            if value is None:
+                continue
+            field = fields_by_id.get(key)
+            if field is None:
+                continue
+            path = f"metadata.{key}"
+            kind = field["type"]
+            if kind == "string":
+                if not isinstance(value, str):
+                    issues.append({"path": path, "message": f"Expected a string for {key}",
+                                   "code": "validation/invalid-type"})
+            elif kind == "number":
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                    issues.append({"path": path, "message": f"Expected a finite number for {key}",
+                                   "code": "validation/invalid-type"})
+            elif kind == "boolean":
+                if not isinstance(value, bool):
+                    issues.append({"path": path, "message": f"Expected a boolean for {key}",
+                                   "code": "validation/invalid-type"})
+            elif kind == "date":
+                if not isinstance(value, str):
+                    issues.append({"path": path, "message": f"Expected an ISO-8601 date string for {key}",
+                                   "code": "validation/invalid-type"})
+                elif not _is_valid_iso_date(value):
+                    issues.append({"path": path, "message": f"Expected a valid ISO-8601 date for {key}",
+                                   "code": "validation/invalid-value"})
+            elif kind == "url":
+                if not isinstance(value, str):
+                    issues.append({"path": path, "message": f"Expected a URL string for {key}",
+                                   "code": "validation/invalid-type"})
+                elif not _is_valid_http_url(value):
+                    issues.append({"path": path, "message": f"Expected an HTTP or HTTPS URL for {key}",
+                                   "code": "validation/invalid-value"})
+        if issues:
+            message = f"{issues[0]['path']}: {issues[0]['message']}" if len(issues) == 1 \
+                else f"The request has {len(issues)} problems; details.issues lists each."
+            raise _Failure(error_codes.VALIDATION_INVALID_REQUEST, message, details={"issues": issues})
 
     def _create_asset(self, upload: str, content_type: str, query: dict[str, Any], body: dict[str, Any],
                       raw: bytes | None, now: int) -> dict[str, Any]:
@@ -3292,7 +3447,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if served is not None and _infer_asset_type(served[1]) != "website":
             content = served[0]
             options = {**options, "contentType": served[1]}
-        _check_metadata(options.get("metadata"))
+        self._assert_valid_metadata(options.get("metadata"))
+        if "altText" in options and options["altText"] is not None and not isinstance(options["altText"], str):
+            raise _invalid_field("validation/invalid-type", "altText", options["altText"])
         mime = options.get("contentType", "")
         if content is not None and not (isinstance(mime, str) and _is_accepted_upload_mime_type(mime)):
             # Like the API: an upload of a type CalmLens can't moderate is refused before it is stored.
@@ -3341,13 +3498,14 @@ class MockCalmLensServerClient(CalmLensServerClient):
             "externalId": external_id, "externalUrl": options.get("url", options.get("externalUrl")), "type": kind,
             "trashedAt": None, "versionExternalId": version_external_id, "previousAssetId": None,
             "replacedByAssetId": None,
-            "metadata": options.get("metadata") or [], "authorId": options.get("authorId"),
+            "metadata": _clean_metadata(options.get("metadata")), "authorId": options.get("authorId"),
             # Like the API, only the posts CalmLens uses are kept, and only while the content is held.
             "context": context_items,
             "tags": options.get("tags") or [],
             # Like the API, automatic tags and alt text are empty until automatic tagging runs, when
-            # the asset is decided (see :meth:`_with_auto_tags`).
-            "autoTags": [], "altText": None,
+            # the asset is decided (see :meth:`_with_auto_tags`), unless supplied on upload.
+            "autoTags": [],
+            "altText": options["altText"].strip() or None if isinstance(options.get("altText"), str) else None,
             "autoTaggingStatus": "pending" if self._asks_for_auto_tagging(processing_options) else None,
             "visibility": options.get("visibility") or "private",
             # Like the API, an open bundle takes sub-assets for an hour; every other asset has no bundle state.
@@ -3469,7 +3627,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if not uploader["enabled"]:
             raise _Failure(error_codes.UPLOADER_DISABLED)
         # An upload through an uploader takes its project.
-        settings = self._platform_settings()
+        settings = self._project_settings_view()["settings"]
         if uploader["folderId"] and options.get("folderId") and options["folderId"] != uploader["folderId"]:
             raise _Failure(error_codes.UPLOADER_FIELD_NOT_ALLOWED, details={"field": "folderId"})
         if options.get("visibility") and options["visibility"] != uploader["visibility"]:
@@ -3956,9 +4114,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if method == "PATCH" and not suffix:
             # Like the API's strict schema: a field the asset can't be updated with is refused.
             _reject_unknown_keys(body, "", _ASSET_UPDATE_KEYS)
-            _check_metadata(body.get("metadata"))
+            self._assert_valid_metadata(body.get("metadata"))
             if "name" in body and body["name"] is None:
                 raise _invalid_field("validation/invalid-type", "name", None)
+            if "altText" in body and body["altText"] is not None and not isinstance(body["altText"], str):
+                raise _invalid_field("validation/invalid-type", "altText", body["altText"])
         note = self._review_note(body) if suffix == "review-requests" else None
         reporter_id = self._reporter_id(body) if suffix == "review-requests" else None
         retrieving = method == "GET" and not suffix
@@ -4003,6 +4163,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if suffix == "children":
                 return self._page([a for a in self._project_assets() if a.get("parentId") == identifier], query,
                                   identifier)
+            if suffix == "timeline":
+                return self._timeline(asset, query)
             if suffix == "similar":
                 return self._find_similar(query)
             return self._wait_for_decision(asset, query)
@@ -4049,9 +4211,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
             holder = self._external_id_holder(body["externalId"], identifier) if body.get("externalId") else None
             if holder is not None:
                 raise _duplicate_external_id(holder)
-            asset.update(body)
-            # Like the API, null tags and metadata are empty lists, and a null visibility is private.
-            for key in ("tags", "metadata", "autoTags"):
+            asset.update({k: v for k, v in body.items() if k != "metadata"})
+            if "metadata" in body:
+                asset["metadata"] = {} if body["metadata"] is None else _clean_metadata(body["metadata"])
+            # Like the API, null tags are empty lists, and a null visibility is private.
+            for key in ("tags", "autoTags"):
                 if key in body and body[key] is None:
                     asset[key] = []
             if "visibility" in body and body["visibility"] is None:
@@ -4106,9 +4270,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
         needed = _BATCH_ARGUMENTS.get(operation)
         if needed is not None and needed not in body:
             raise _invalid_field("validation/invalid-value", needed)
-        for field in ("tags", "folderId", "metadata"):
+        for field in ("tags", "folderId", "visibility", "metadata"):
             if field != needed and field in body:
                 raise _invalid_field("validation/invalid-value", field, body[field])
+        if operation == "update-metadata":
+            self._assert_valid_metadata(body["metadata"])
         if operation == "move" and isinstance(body["folderId"], str):
             self._folder(body["folderId"])
         assets = []
@@ -4408,57 +4574,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._update_post(identifier, body)
         raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
 
-    def _platform_settings(self) -> dict[str, Any]:
-        if self._platform:
-            return self._platform
-        now = self.now()
-        self._platform = {"projectId": self.project_id, "origins": [], "defaultFolderId": None, "humanCheck": "invisible",
-                          "nativeApps": False, "discussions": _resolve_discussion_settings({}),
-                          "theme": copy.deepcopy(_DEFAULT_SITE_THEME),
-                          # The mock makes no avatar or attachment uploader: its authors never have pictures
-                          # or attachments.
-                          "avatarUploaderId": None, "attachmentUploaderId": None, "createdAt": now,
-                          "updatedAt": now, "revision": 1}
-        return self._platform
-
-    def _update_platform_settings(self, body: dict[str, Any]) -> dict[str, Any]:
-        """``PATCH /projects/:projectId/platform-settings``: a ``revision`` other than the
-        project's is ``project/platform-settings-changed``; ``discussions`` and ``theme`` change
-        only the values they hold, ``signIn`` included."""
-        _reject_unknown_keys(body, "", _SITE_UPDATE_KEYS)
-        origins = _check_site_origins(body["origins"]) if "origins" in body else None
-        discussions = _check_discussion_settings(body.get("discussions", _ABSENT), "discussions")
-        theme = _check_site_theme(body.get("theme", _ABSENT), "theme")
-        if "humanCheck" in body:
-            _check_enum(body["humanCheck"], "humanCheck", _HUMAN_CHECK_MODES)
-        if "nativeApps" in body and not isinstance(body["nativeApps"], bool):
-            raise _invalid_field("validation/invalid-type", "nativeApps", body["nativeApps"])
-        revision = body.get("revision", _ABSENT)
-        if revision is not _ABSENT and not _is_whole_number(revision):
-            raise _invalid_field("validation/invalid-type", "revision", revision)
-        project = self._platform_settings()
-        if revision is not _ABSENT and revision != project["revision"]:
-            raise _Failure(error_codes.PROJECT_PLATFORM_SETTINGS_CHANGED)
-        if "defaultFolderId" in body:
-            project["defaultFolderId"] = self._site_folder_id(body["defaultFolderId"])
-        if "humanCheck" in body:
-            project["humanCheck"] = body["humanCheck"]
-        if "nativeApps" in body:
-            project["nativeApps"] = body["nativeApps"]
-        if origins is not None:
-            project["origins"] = origins
-        if theme is not None:
-            project["theme"] = {**project["theme"], **theme}
-        project.update(discussions=_resolve_discussion_settings(discussions, project["discussions"]),
-                       updatedAt=self.now(), revision=project["revision"] + 1)
-        return project
-
-    def _site_folder_id(self, folder_id: Any) -> str | None:
+    def _site_folder_id(self, folder_id: Any, path: str = "settings.defaultFolderId") -> str | None:
         """A project's default folder: ``None`` (the project's root) or one of the project's folders."""
         if folder_id is None:
             return None
         if not isinstance(folder_id, str):
-            raise _invalid_field("validation/invalid-type", "defaultFolderId", folder_id)
+            raise _invalid_field("validation/invalid-type", path, folder_id)
         return cast(str, self._folder(folder_id)["id"])
 
     # Custom domains live in memory, as CustomDomains.ts keeps them, and are never checked: each
@@ -4518,38 +4639,6 @@ class MockCalmLensServerClient(CalmLensServerClient):
         """``DELETE /domains/:domainId``: the domain stops serving; its assets stay."""
         self._domain(domain_id)
         del self._domains[domain_id]
-
-    def _create_picker_token(self, body: dict[str, Any]) -> dict[str, Any]:
-        """``POST /projects/:projectId/picker-tokens``, as PickerApi.ts checks it: the lifetime (an hour at
-        most, 10 minutes by default), a folder of the project and MIME types. The token is the
-        mock's own: it names no project or expiry, and nothing serves the picker's list from it."""
-        _reject_unknown_keys(body, "", ("expiresInSeconds", "folderId", "accept"))
-        expires_in = body.get("expiresInSeconds", _ABSENT)
-        if expires_in is not _ABSENT:
-            if not _is_whole_number(expires_in):
-                raise _invalid_field("validation/invalid-type", "expiresInSeconds", expires_in)
-            if expires_in < 1:
-                raise _invalid_field("validation/too-small", "expiresInSeconds", expires_in)
-            if expires_in > _PICKER_TOKEN_MAX_TTL_SECONDS:
-                raise _invalid_field("validation/too-big", "expiresInSeconds", expires_in)
-        folder_id = body.get("folderId", _ABSENT)
-        if folder_id is not _ABSENT:
-            if not isinstance(folder_id, str):
-                raise _invalid_field("validation/invalid-type", "folderId", folder_id)
-            if not _FOLDER_ID_PATTERN.fullmatch(folder_id):
-                raise _invalid_field("validation/invalid-format", "folderId", folder_id)
-        accept = body.get("accept", _ABSENT)
-        if accept is not _ABSENT:
-            if not isinstance(accept, str):
-                raise _invalid_field("validation/invalid-type", "accept", accept)
-            if _js_length(accept) > _PICKER_ACCEPT_MAX_LENGTH:
-                raise _invalid_field("validation/too-big", "accept", accept)
-            if _parse_picker_accept(accept) is None:
-                raise _invalid_field("validation/invalid-format", "accept", accept)
-        if folder_id is not _ABSENT:
-            self._folder(cast(str, folder_id))
-        lifetime = _PICKER_TOKEN_DEFAULT_TTL_SECONDS if expires_in is _ABSENT else int(expires_in)
-        return {"token": f"clpt_mock.{uuid.uuid4().hex}", "expiresAt": self.now() + lifetime * 1000}
 
     def _import_discussions(self, project_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """``POST /projects/:projectId/discussion-imports``, line by line in order, like DiscussionServerApi.ts:
@@ -5155,6 +5244,98 @@ class MockCalmLensServerClient(CalmLensServerClient):
     # Configuration: uploaders by key in ``_uploaders``. Project settings and metadata fields share
     # one revision, which only a real change moves.
 
+    def _find_uploader(self, uploader_id: str) -> dict[str, Any]:
+        uploader = next((u for u in self._uploaders.values() if u["id"] == uploader_id), None)
+        if uploader is None:
+            raise _Failure(error_codes.UPLOADER_NOT_FOUND)
+        return uploader
+
+    @staticmethod
+    def _parse_uploader_definition(definition: Any, path: str, *, allow_revision: bool = True) -> dict[str, Any]:
+        if not isinstance(definition, dict):
+            raise _invalid_field("validation/invalid-type", path, definition)
+        allowed = (
+            ("revision",) if allow_revision else ()
+        ) + (
+            "key", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes",
+            "folderId", "policyId", "visibility", "processingOptions", "revealDecision",
+            "allowOverwrite", "dailyUploadLimit",
+        )
+        _reject_unknown_keys(definition, path, allowed)
+        key = definition.get("key", _ABSENT)
+        if not isinstance(key, str):
+            raise _invalid_field("validation/invalid-type", f"{path}.key" if path else "key", key)
+        if not key:
+            raise _invalid_field("validation/too-small", f"{path}.key" if path else "key", key)
+        _sane_name(definition.get("name", _ABSENT), f"{path}.name" if path else "name")
+        raw_allowed = definition.get("allowedContentTypes")
+        allowed_types = list(dict.fromkeys(raw_allowed)) if isinstance(raw_allowed, list) and raw_allowed else None
+        values = {
+            "key": key, "name": definition["name"],
+            "access": definition.get("access", "token"),
+            "enabled": definition.get("enabled", True),
+            "allowedContentTypes": allowed_types,
+            "maxSizeInBytes": definition.get("maxSizeInBytes"),
+            "folderId": definition.get("folderId"),
+            "policyId": definition.get("policyId"),
+            "visibility": definition.get("visibility", "private"),
+            "processingOptions": definition.get("processingOptions"),
+            "revealDecision": definition.get("revealDecision", False),
+            "allowOverwrite": definition.get("allowOverwrite", False),
+            "dailyUploadLimit": definition.get("dailyUploadLimit"),
+        }
+        if values["access"] == "anyone" and not values["dailyUploadLimit"]:
+            raise _Failure(error_codes.UPLOADER_DAILY_LIMIT_REQUIRED)
+        return values
+
+    def _create_uploader(self, body: dict[str, Any]) -> dict[str, Any]:
+        values = self._parse_uploader_definition(body, "", allow_revision=False)
+        if values["key"] in self._uploaders:
+            raise _Failure(error_codes.UPLOADER_KEY_TAKEN, details={"key": values["key"]})
+        now = self.now()
+        uploader = {
+            "id": self.create_id("upl"), "projectId": self.project_id,
+            "createdByUserId": None, **values, "revision": 1,
+            "createdAt": now, "updatedAt": now,
+        }
+        self._uploaders[uploader["key"]] = uploader
+        return uploader
+
+    def _update_uploader(self, uploader_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        existing = self._find_uploader(uploader_id)
+        _reject_unknown_keys(body, "", (
+            "revision", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes",
+            "folderId", "policyId", "visibility", "processingOptions", "revealDecision",
+            "allowOverwrite", "dailyUploadLimit",
+        ))
+        if "revision" in body and body["revision"] is not None and body["revision"] != existing["revision"]:
+            raise _Failure(error_codes.UPLOADER_REVISION_CONFLICT,
+                           details={"key": existing["key"], "revision": existing["revision"]})
+        merged = {
+            "key": existing["key"],
+            "name": body["name"] if "name" in body else existing["name"],
+            "access": body["access"] if "access" in body else existing["access"],
+            "enabled": body["enabled"] if "enabled" in body else existing["enabled"],
+            "allowedContentTypes": (
+                (list(dict.fromkeys(body["allowedContentTypes"])) if isinstance(body["allowedContentTypes"], list) and body["allowedContentTypes"] else None)
+                if "allowedContentTypes" in body else existing["allowedContentTypes"]
+            ),
+            "maxSizeInBytes": body["maxSizeInBytes"] if "maxSizeInBytes" in body else existing["maxSizeInBytes"],
+            "folderId": body["folderId"] if "folderId" in body else existing["folderId"],
+            "policyId": body["policyId"] if "policyId" in body else existing["policyId"],
+            "visibility": body["visibility"] if "visibility" in body else existing["visibility"],
+            "processingOptions": body["processingOptions"] if "processingOptions" in body else existing["processingOptions"],
+            "revealDecision": body["revealDecision"] if "revealDecision" in body else existing["revealDecision"],
+            "allowOverwrite": body["allowOverwrite"] if "allowOverwrite" in body else existing["allowOverwrite"],
+            "dailyUploadLimit": body["dailyUploadLimit"] if "dailyUploadLimit" in body else existing["dailyUploadLimit"],
+        }
+        values = self._parse_uploader_definition(merged, "", allow_revision=False)
+        if all(existing[k] == v for k, v in values.items()):
+            return existing
+        uploader = {**existing, **values, "revision": existing["revision"] + 1, "updatedAt": self.now()}
+        self._uploaders[uploader["key"]] = uploader
+        return uploader
+
     def _ensure_uploaders(self, body: dict[str, Any]) -> dict[str, Any]:
         """Like the API: every uploader's revision and settings are checked before any is saved."""
         definitions = body.get("uploaders", _ABSENT)
@@ -5163,38 +5344,14 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if not definitions:
             raise _invalid_field("validation/too-small", "uploaders", definitions)
 
-        def unique(value: Any) -> list[str] | None:
-            return list(dict.fromkeys(value)) if isinstance(value, list) and value else None
-
         plans: list[tuple[dict[str, Any] | None, dict[str, Any]]] = []
         for index, definition in enumerate(definitions):
-            if not isinstance(definition, dict):
-                raise _invalid_field("validation/invalid-type", f"uploaders.{index}", definition)
-            key = definition.get("key", _ABSENT)
-            if not isinstance(key, str):
-                raise _invalid_field("validation/invalid-type", f"uploaders.{index}.key", key)
-            if not key:
-                raise _invalid_field("validation/too-small", f"uploaders.{index}.key", key)
-            _sane_name(definition.get("name", _ABSENT), f"uploaders.{index}.name")
-            existing = self._uploaders.get(definition["key"])
+            values = self._parse_uploader_definition(definition, f"uploaders.{index}", allow_revision=True)
+            existing = self._uploaders.get(values["key"])
             current = existing["revision"] if existing else 0
             if "revision" in definition and definition["revision"] != current:
                 raise _Failure(error_codes.UPLOADER_REVISION_CONFLICT,
-                               details={"key": definition["key"], "revision": current})
-            values = {
-                "key": definition["key"], "name": definition["name"],
-                "access": definition.get("access", "token"),
-                "enabled": definition.get("enabled", True),
-                "allowedContentTypes": unique(definition.get("allowedContentTypes")),
-                "maxSizeInBytes": definition.get("maxSizeInBytes"), "folderId": definition.get("folderId"),
-                "policyId": definition.get("policyId"), "visibility": definition.get("visibility", "private"),
-                "processingOptions": definition.get("processingOptions"),
-                "revealDecision": definition.get("revealDecision", False),
-                "allowOverwrite": definition.get("allowOverwrite", False),
-                "dailyUploadLimit": definition.get("dailyUploadLimit"),
-            }
-            if values["access"] == "anyone" and not values["dailyUploadLimit"]:
-                raise _Failure(error_codes.UPLOADER_DAILY_LIMIT_REQUIRED)
+                               details={"key": values["key"], "revision": current})
             plans.append((existing, values))
 
         def save(existing: dict[str, Any] | None, values: dict[str, Any]) -> dict[str, Any]:
@@ -5209,65 +5366,162 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return {"uploaders": [save(existing, values) for existing, values in plans]}
 
     def _delete_uploader(self, uploader_id: str) -> None:
-        uploader = next((uploader for uploader in self._uploaders.values() if uploader["id"] == uploader_id), None)
-        if uploader is None:
-            raise _Failure(error_codes.UPLOADER_NOT_FOUND)
+        uploader = self._find_uploader(uploader_id)
         del self._uploaders[uploader["key"]]
 
     def _project_settings_view(self) -> dict[str, Any]:
         stored = self._project_settings_values
-        return {"projectId": self.project_id, "revision": self._settings_revision, "settings": {
-            "retainContent": True, "blockUnmoderatedAssets": True, "storeSensitiveMetadata": False,
-            "streamingEnabled": False, "autoTaggingEnabled": False, "aiMediaSearchEnabled": False, "remoteUrlRule": None,
-            "trashRetentionDays": 30, **stored,
-            # Like the API, which merges what is stored with the defaults member by member.
-            "authorRules": _merge_patch(_DEFAULT_AUTHOR_RULES, stored.get("authorRules") or {}),
-            "authorSignals": _merge_patch(_DEFAULT_AUTHOR_SIGNALS, stored.get("authorSignals") or {}),
-            "humanReview": {"allowedSamplePercent": 0, "restrictedSamplePercent": 0, "uncertaintyMarginPercent": 0,
-                            "reviewMissingEvidence": False, **(stored.get("humanReview") or {})}}}
+        return {
+            "projectId": self.project_id, "revision": self._settings_revision,
+            "avatarUploaderId": None, "attachmentUploaderId": None,
+            "settings": {
+                "retainContent": True, "blockUnmoderatedAssets": True, "storeSensitiveMetadata": False,
+                "streamingEnabled": False, "autoTaggingEnabled": False, "aiMediaSearchEnabled": False,
+                "remoteUrlRule": None, "trashRetentionDays": 30,
+                "origins": [], "defaultFolderId": None, "humanCheck": "invisible", "nativeApps": False,
+                **stored,
+                "discussions": _resolve_discussion_settings(stored.get("discussions")),
+                "theme": _resolve_site_theme(stored.get("theme")),
+                # Like the API, which merges what is stored with the defaults member by member.
+                "authorRules": _merge_patch(_DEFAULT_AUTHOR_RULES, stored.get("authorRules") or {}),
+                "authorSignals": _merge_patch(_DEFAULT_AUTHOR_SIGNALS, stored.get("authorSignals") or {}),
+                "humanReview": {"allowedSamplePercent": 0, "restrictedSamplePercent": 0, "uncertaintyMarginPercent": 0,
+                                "reviewMissingEvidence": False, **(stored.get("humanReview") or {})}}}
 
     def _check_settings_revision(self, revision: Any) -> None:
         if revision is not None and revision != self._settings_revision:
             raise _Failure(error_codes.PROJECT_SETTINGS_REVISION_CONFLICT)
 
-    def _update_project_settings(self, body: dict[str, Any]) -> dict[str, Any]:
+    def _replace_project_settings(self, body: dict[str, Any]) -> dict[str, Any]:
         """Replace the settings: those left out return to their defaults."""
         self._check_settings_revision(body.get("revision"))
         settings = body.get("settings", _ABSENT)
         if not isinstance(settings, dict):
             raise _invalid_field("validation/invalid-type", "settings", settings)
+        checked_origins = _check_site_origins(settings["origins"], "settings.origins") if "origins" in settings else None
+        if "defaultFolderId" in settings:
+            self._site_folder_id(settings["defaultFolderId"], "settings.defaultFolderId")
+        if "humanCheck" in settings:
+            _check_enum(settings["humanCheck"], "settings.humanCheck", _HUMAN_CHECK_MODES)
+        if "nativeApps" in settings and not isinstance(settings["nativeApps"], bool):
+            raise _invalid_field("validation/invalid-type", "settings.nativeApps", settings["nativeApps"])
+        checked_discussions = _check_discussion_settings(settings.get("discussions", _ABSENT), "settings.discussions")
+        checked_theme = _check_site_theme(settings.get("theme", _ABSENT), "settings.theme")
+        next_stored = dict(settings)
+        if checked_origins is not None:
+            next_stored["origins"] = checked_origins
+        if checked_discussions is not None:
+            next_stored["discussions"] = _resolve_discussion_settings(checked_discussions)
+        if checked_theme is not None:
+            next_stored["theme"] = _resolve_site_theme(checked_theme)
         before, previous = self._project_settings_view()["settings"], self._project_settings_values
-        self._project_settings_values = settings
+        self._project_settings_values = next_stored
         if self._project_settings_view()["settings"] == before:
             self._project_settings_values = previous
         else:
             self._settings_revision += 1
         return self._project_settings_view()
 
-    def _patch_project_settings(self, body: dict[str, Any]) -> dict[str, Any]:
+    def _update_project_settings(self, body: dict[str, Any]) -> dict[str, Any]:
         """Like the API: the merge patch applies to the current settings, defaults included, and
         ``None`` returns a setting to its default."""
+        self._check_settings_revision(body.get("revision"))
         settings = body.get("settings", _ABSENT)
         if not isinstance(settings, dict):
             raise _invalid_field("validation/invalid-type", "settings", settings)
+        if settings.get("origins") is not None:
+            _check_site_origins(settings["origins"], "settings.origins")
+        if "defaultFolderId" in settings:
+            self._site_folder_id(settings["defaultFolderId"], "settings.defaultFolderId")
+        if settings.get("humanCheck") is not None:
+            _check_enum(settings["humanCheck"], "settings.humanCheck", _HUMAN_CHECK_MODES)
+        if settings.get("nativeApps") is not None and not isinstance(settings["nativeApps"], bool):
+            raise _invalid_field("validation/invalid-type", "settings.nativeApps", settings["nativeApps"])
+        if "discussions" in settings:
+            _check_discussion_settings(settings["discussions"], "settings.discussions", patch=True)
+        if "theme" in settings:
+            _check_site_theme(settings["theme"], "settings.theme", patch=True)
         current = self._project_settings_view()["settings"]
-        return self._update_project_settings({**body, "settings": _merge_patch(current, settings)})
+        merged = _normalize_patched_project_settings(_merge_patch(current, settings))
+        return self._replace_project_settings({**body, "settings": merged})
+
+    @staticmethod
+    def _normalize_metadata_field(raw: Any, path: str = "") -> dict[str, Any]:
+        if not isinstance(raw, dict):
+            raise _invalid_field("validation/invalid-type", path, raw)
+        prefix = f"{path}." if path else ""
+        field_id = _check_string(raw.get("id", _ABSENT), f"{prefix}id", 1, 128)
+        if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9._-]*", field_id):
+            raise _invalid_field("validation/invalid-format", f"{prefix}id", field_id)
+        title = _check_string(raw.get("title", _ABSENT), f"{prefix}title", 1, 100)
+        description = None if raw.get("description") is None else _check_string(
+            raw["description"], f"{prefix}description", 0, 500)
+        field_type = raw.get("type", _ABSENT)
+        _check_enum(field_type, f"{prefix}type", ("string", "number", "boolean", "date", "url"))
+        icon = "tag" if raw.get("icon") is None else raw.get("icon")
+        _check_enum(icon, f"{prefix}icon", ("tag", "hash", "user", "folder", "layers", "photo", "link"))
+        color = "#64748b" if raw.get("color") is None else raw.get("color")
+        if not isinstance(color, str):
+            raise _invalid_field("validation/invalid-type", f"{prefix}color", color)
+        if not _HEX_COLOR.fullmatch(color):
+            raise _invalid_field("validation/invalid-format", f"{prefix}color", color)
+        result: dict[str, Any] = {"id": field_id, "title": title, "type": field_type, "icon": icon, "color": color}
+        if description is not None:
+            result["description"] = description
+        return result
 
     def _metadata_fields_view(self) -> dict[str, Any]:
         return {"projectId": self.project_id, "revision": self._settings_revision, "fields": self._metadata_field_list}
 
+    def _get_metadata_field(self, field_id: str) -> dict[str, Any]:
+        field = next((item for item in self._metadata_field_list if item["id"] == field_id), None)
+        if field is None:
+            raise _Failure(error_codes.METADATA_FIELD_NOT_FOUND, details={"fieldId": field_id})
+        return field
+
+    def _create_metadata_field(self, body: dict[str, Any]) -> dict[str, Any]:
+        _reject_unknown_keys(body, "", ("revision", "id", "title", "description", "type", "icon", "color"))
+        self._check_settings_revision(body.get("revision"))
+        created = self._normalize_metadata_field(body)
+        if any(field["id"] == created["id"] for field in self._metadata_field_list):
+            raise _Failure(error_codes.METADATA_FIELD_ALREADY_EXISTS, details={"fieldId": created["id"]})
+        self._metadata_field_list = [*self._metadata_field_list, created]
+        self._settings_revision += 1
+        return created
+
+    def _update_metadata_field(self, field_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        _reject_unknown_keys(body, "", ("revision", "title", "description", "type", "icon", "color"))
+        index = next((i for i, item in enumerate(self._metadata_field_list) if item["id"] == field_id), None)
+        if index is None:
+            raise _Failure(error_codes.METADATA_FIELD_NOT_FOUND, details={"fieldId": field_id})
+        self._check_settings_revision(body.get("revision"))
+        existing = self._metadata_field_list[index]
+        raw_merged: dict[str, Any] = {
+            **existing,
+            **{k: body[k] for k in ("title", "type", "icon", "color") if k in body},
+            "description": None if body.get("description") is None and "description" in body
+            else body.get("description", existing.get("description")),
+        }
+        merged = self._normalize_metadata_field(raw_merged)
+        if merged != existing:
+            self._metadata_field_list = [merged if i == index else entry
+                                         for i, entry in enumerate(self._metadata_field_list)]
+            self._settings_revision += 1
+        return merged
+
     def _ensure_metadata_fields(self, body: dict[str, Any]) -> dict[str, Any]:
         """Create or replace fields by ID, keeping the others in order."""
         self._check_settings_revision(body.get("revision"))
-        fields = body.get("fields", _ABSENT)
-        if not isinstance(fields, list):
-            raise _invalid_field("validation/invalid-type", "fields", fields)
-        if not fields:
-            raise _invalid_field("validation/too-small", "fields", fields)
-        by_id = {field.get("id"): field for field in fields}
+        raw_fields = body.get("fields", _ABSENT)
+        if not isinstance(raw_fields, list):
+            raise _invalid_field("validation/invalid-type", "fields", raw_fields)
+        if not raw_fields:
+            raise _invalid_field("validation/too-small", "fields", raw_fields)
+        fields = [self._normalize_metadata_field(field, f"fields.{index}") for index, field in enumerate(raw_fields)]
+        by_id = {field["id"]: field for field in fields}
         known = {field["id"] for field in self._metadata_field_list}
         merged = [by_id.get(field["id"], field) for field in self._metadata_field_list]
-        merged += [field for field in fields if field.get("id") not in known]
+        merged += [field for field in fields if field["id"] not in known]
         if merged != self._metadata_field_list:
             self._metadata_field_list = merged
             self._settings_revision += 1
@@ -5413,7 +5667,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             following = next((index for index, event in enumerate(events) if event["createdAt"] >= since),
                              len(events))
         elif not cursor:
-            return {"items": [], "nextCursor": f"mock_{len(events)}~{filters}", "hasMore": False, "excludedTypes": []}
+            following = 0
         else:
             found = re.fullmatch(r"mock_([0-9]+)~(.*)", str(cursor))
             if not found or found.group(2) != filters or int(found.group(1)) > len(events):
@@ -5444,21 +5698,80 @@ class MockCalmLensServerClient(CalmLensServerClient):
         # Keyword search like the API's; the mock has no semantic index, so every mode is
         # keyword matching. Like the API's query schema: a trimmed query of 1 to 200 characters
         # and a page size of 1 to 20.
-        text = str(query.get("query", "")).strip()
         if "query" not in query:
             raise _invalid_field("validation/invalid-type", "query")
+        if not isinstance(query["query"], str):
+            raise _invalid_field("validation/invalid-type", "query", query["query"])
+        text = query["query"].strip()
         if not text:
             raise _invalid_field("validation/too-small", "query", text)
         if len(text) > _MAX_SEARCH_QUERY_LENGTH:
             raise _invalid_field("validation/too-big", "query", text)
         limit = _bounded_int(query.get("pageSize", 10), "pageSize", _MAX_SEARCH_LIMIT, coerce=True)
+        mode = query.get("mode", "hybrid")
+        if mode not in ("keyword", "semantic", "hybrid"):
+            raise _invalid_field("validation/invalid-value", "mode", mode)
+        uploader_id = query.get("uploaderId")
+        if uploader_id is not None:
+            if not isinstance(uploader_id, str):
+                raise _invalid_field("validation/invalid-type", "uploaderId", uploader_id)
+            if not re.fullmatch(r"upl_[0-9A-Za-z]{20}", uploader_id):
+                raise _invalid_field("validation/invalid-format", "uploaderId", uploader_id)
+        folder_id = query.get("folderId")
+        filter_subtree: set[str] | None = None
+        if folder_id is not None:
+            if not isinstance(folder_id, str):
+                raise _invalid_field("validation/invalid-type", "folderId", folder_id)
+            if not _FOLDER_ID_PATTERN.fullmatch(folder_id):
+                raise _invalid_field("validation/invalid-format", "folderId", folder_id)
+            self._folder(folder_id)
+            all_folders = self._project_folders()
+            subtree = {folder_id}
+            growing = True
+            while growing:
+                growing = False
+                for f in all_folders:
+                    if f.get("parentId") in subtree and f["id"] not in subtree:
+                        subtree.add(f["id"])
+                        growing = True
+            filter_subtree = subtree
+        raw_accept = query.get("accept")
+        accept_patterns: list[str] | None = None
+        if raw_accept is not None:
+            if not isinstance(raw_accept, str):
+                raise _invalid_field("validation/invalid-type", "accept", raw_accept)
+            trimmed_accept = raw_accept.strip()
+            if len(trimmed_accept) > 200:
+                raise _invalid_field("validation/too-big", "accept", raw_accept)
+            parts = [part.strip().lower() for part in trimmed_accept.split(",")]
+            if not parts or any(not _CLIENT_TOKEN_ACCEPT_PART.fullmatch(p) for p in parts):
+                raise _invalid_field("validation/invalid-format", "accept", raw_accept)
+            raw_accept = trimmed_accept
+            accept_patterns = parts
+        raw_cursor = query.get("cursor")
+        offset = 0
+        if raw_cursor is not None:
+            if not isinstance(raw_cursor, str):
+                raise _invalid_field("validation/invalid-type", "cursor", raw_cursor)
+            if not raw_cursor:
+                raise _invalid_field("validation/too-small", "cursor", raw_cursor)
+            if len(raw_cursor) > 2048:
+                raise _invalid_field("validation/too-big", "cursor", raw_cursor)
+            decoded = _decode_search_cursor(raw_cursor, text, mode, uploader_id, folder_id, raw_accept)
+            if decoded is None:
+                raise _Failure(error_codes.CURSOR_INVALID)
+            offset = decoded
         normalized = text.lower()
         tokens = list(dict.fromkeys(normalized.split()))[:_MAX_SEARCH_TOKENS]
         items: list[dict[str, Any]] = []
         for asset in self._project_assets():
-            if query.get("uploaderId") and asset.get("uploaderId") != query["uploaderId"]:
+            if uploader_id and asset.get("uploaderId") != uploader_id:
+                continue
+            if filter_subtree is not None and asset.get("folderId") not in filter_subtree:
                 continue
             content = asset.get("content") or {}
+            if accept_patterns and not _is_file_accepted(None, content.get("format") or "", accept_patterns):
+                continue
             fields = {
                 "name": asset.get("name"), "id": asset.get("id"), "externalId": asset.get("externalId"),
                 "tags": " ".join(asset.get("tags") or []),
@@ -5477,7 +5790,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
                        if any(_matches_field(name, value, token) for token in tokens)]
             items.append({"asset": asset, "score": _keyword_score(values, normalized), "matchedFields": matched})
         items.sort(key=lambda item: (-item["score"], -item["asset"]["createdAt"]))
-        return {"query": text, "items": items[:limit], "semanticStatus": "disabled"}
+        page = items[offset:offset + limit]
+        has_more = offset + limit < len(items)
+        next_cursor = _encode_search_cursor(offset + limit, text, mode, uploader_id, folder_id, raw_accept) if has_more else None
+        return {"query": text, "items": page, "semanticStatus": "disabled", "nextCursor": next_cursor, "hasMore": has_more}
 
     @staticmethod
     def _page(items: list[dict[str, Any]], query: dict[str, Any], scope: Any,

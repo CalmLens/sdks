@@ -69,7 +69,6 @@ final class MockState: @unchecked Sendable {
   let authors = J.object()
   let hashLists = J.object()
   let hashListEntries = J.object()
-  let platformSettings = J.object()
   let domains = J.object()
   let threads = J.object()
   let posts = J.object()
@@ -218,12 +217,7 @@ final class FakeAPI: @unchecked Sendable {
   static let regionalRank = ["allowed": 0, "limited": 1, "age-restricted": 2, "blocked": 3, "purged": 4]
   static let grantClockSkewMs = 60_000
   static let maxSignedUrlExpiresIn = 24 * 60 * 60
-  static let maxUploadTokenExpiresIn = 60 * 60
-  static let defaultPickerTokenExpiresIn = 10 * 60
-  static let maxPickerTokenExpiresIn = 60 * 60
-  static let maxPickerAcceptLength = 500
-  static let maxPickerAcceptTypes = 20
-  static let pickerMimePattern = #"\A[a-z0-9][a-z0-9!#$&^_.+-]*/(\*|[a-z0-9][a-z0-9!#$&^_.+-]*)\z"#
+  static let maxClientTokenExpiresIn = 60 * 60
   static let maxDecisionNoteLength = 1499
   /// The ID of every mock API key.
   static let apiKeyId = "key_mock0000000000000000"
@@ -293,9 +287,11 @@ final class FakeAPI: @unchecked Sendable {
   /// The fields `PATCH /assets/:assetId` takes (strict).
   static let assetUpdateKeys = ["name", "externalId", "externalUrl", "metadata", "tags", "autoTags", "altText", "visibility"]
   /// The argument each batch operation needs.
-  static let batchArguments = ["add-tags": "tags", "remove-tags": "tags", "move": "folderId", "update-metadata": "metadata"]
+  static let batchArguments = [
+    "add-tags": "tags", "remove-tags": "tags", "move": "folderId", "set-visibility": "visibility", "update-metadata": "metadata",
+  ]
   static let batchOperations = [
-    "delete", "delete-permanently", "restore", "remove-content", "add-tags", "remove-tags", "move", "update-metadata", "auto-tag",
+    "delete", "delete-permanently", "restore", "remove-content", "add-tags", "remove-tags", "move", "set-visibility", "update-metadata", "auto-tag",
   ]
 
   let state = MockState()
@@ -492,19 +488,20 @@ final class FakeAPI: @unchecked Sendable {
     var queue = queue
     guard let uploader = uploaders.values.first(where: { $0["id"].string == uploaderId }) else { try fail(ErrorCodes.uploaderNotFound) }
     if !uploader["enabled"].truthy { try fail(ErrorCodes.uploaderDisabled) }
-    let claims = try token.map { try uploadTokenClaims($0, uploaderId) }
-    if uploader["access"].string == "token" && claims == nil { try fail(ErrorCodes.uploaderTokenRequired) }
+    let claims = try token.map { try clientTokenUploadClaims($0, uploaderId) }
+    if uploader["access"].string == "token" && claims == nil { try fail(ErrorCodes.clientTokenRequired) }
     let fields: J = ["name": J(name), "uploaderId": J(uploaderId), "contentType": J(type)]
-    if let claims, claims.has("x") { fields["externalId"] = claims["x"] }
-    if let claims, claims.has("a") { fields["authorId"] = claims["a"] }
-    // Like the API, the token's bundle (claim `p`) takes the upload as one of its sub-assets, queued.
-    if let claims, claims.has("p") {
-      fields["parentId"] = claims["p"]
+    let uploadClaims = claims?["u"]
+    if let uploadClaims, uploadClaims.has("x") { fields["externalId"] = uploadClaims["x"] }
+    if let claims, claims["a"].has("u") { fields["authorId"] = claims["a"]["u"] }
+    // Like the API, the token's bundle (`u.p`) takes the upload as one of its sub-assets, queued.
+    if let uploadClaims, uploadClaims.has("p") {
+      fields["parentId"] = uploadClaims["p"]
       try checkBundleSubAsset(fields.slice(["parentId", "externalId"]))
       queue = true
     }
     let asset = try createWhole(try applyUploader(fields, data), data, queue)
-    if let nonce = claims?["n"].string { usedUploadTokens.insert(nonce) }
+    if let nonce = uploadClaims?["n"].string { usedUploadTokens.insert(nonce) }
     return asset.copy()
   }
 
@@ -552,24 +549,28 @@ final class FakeAPI: @unchecked Sendable {
   }
   func reply(_ value: HTTPResponse) -> HTTPResponse { value }
 
-  /// An upload token's claims, checked as the API checks them: signed with the mock's key for this
-  /// uploader, unexpired and unused.
-  func uploadTokenClaims(_ token: String, _ uploaderId: String) throws -> J {
-    guard let match = firstMatch(token, #"\Aclut_([A-Za-z0-9_-]+)\.([0-9a-f]{64})\z"#), let body = match[1], let signature = match[2] else {
-      try fail(ErrorCodes.uploadTokenInvalid)
+  /// A client token's claims, checked as the API checks them for an upload: signed with the mock's
+  /// key for this project and uploader, unexpired and unused.
+  func clientTokenUploadClaims(_ token: String, _ uploaderId: String) throws -> J {
+    guard let match = firstMatch(token, #"\Aclct_([A-Za-z0-9_-]+)\.([0-9a-f]{64})\z"#), let body = match[1], let signature = match[2] else {
+      throw Failure("client-token/invalid", status: 401)
     }
-    let expected = hmacSHA256Hex(key: sha256Hex(apiKey), "calmlens-upload-token:v1:" + body)
+    let expected = hmacSHA256Hex(key: sha256Hex(apiKey), "calmlens-client-token:v1:" + body)
     var base64 = body.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
     base64 += String(repeating: "=", count: (4 - base64.count % 4) % 4)
     let claims = Data(base64Encoded: base64).flatMap { J.parse($0) }
-    guard signature == expected, let claims, claims.isObject, claims["u"].string == uploaderId else { try fail(ErrorCodes.uploadTokenInvalid) }
-    guard let expires = claims["e"].int, expires > now() else { try fail(ErrorCodes.uploadTokenExpired) }
-    if expires > now() + Self.maxUploadTokenExpiresIn * 1000 + Self.grantClockSkewMs {
-      try fail(
-        ErrorCodes.uploadTokenInvalid, "The upload token lasts longer than an upload token may last",
-        details: ["maxExpiresInSeconds": J(Self.maxUploadTokenExpiresIn)])
+    guard signature == expected, let claims, claims.isObject, claims["v"].int == 1, claims["p"].string == projectId else {
+      throw Failure("client-token/invalid", status: 401)
     }
-    if let nonce = claims["n"].string, usedUploadTokens.contains(nonce) { try fail(ErrorCodes.uploadTokenUsed) }
+    let upload = claims["u"]
+    guard upload.isObject, upload["u"].string == uploaderId else { throw Failure("client-token/invalid", status: 401) }
+    guard let expires = claims["e"].int, expires > now() else { throw Failure("client-token/expired", status: 401) }
+    if expires > now() + Self.maxClientTokenExpiresIn * 1000 + Self.grantClockSkewMs {
+      throw Failure(
+        "client-token/invalid", "The client token lasts longer than a client token may last",
+        details: ["maxExpiresInSeconds": J(Self.maxClientTokenExpiresIn)], status: 401)
+    }
+    if let nonce = upload["n"].string, usedUploadTokens.contains(nonce) { throw Failure("client-token/used", status: 409) }
     return claims
   }
 
@@ -945,15 +946,99 @@ final class FakeAPI: @unchecked Sendable {
     if trimmed.contains("/") { try invalid("validation/invalid-value", "name", J(trimmed), variant: "slash") }
   }
 
-  /// Like the API's schema: metadata is nil or a list of `{id, value}` objects.
+  /// Like the API's schema (`ASSET_METADATA_MAP_SCHEMA`): `null` or a `{ [fieldId]: value }` object of at most 100 keys.
   func checkMetadata(_ metadata: J?) throws {
     guard let metadata, !metadata.isNull else { return }
-    guard let items = metadata.array else { try invalid("validation/invalid-type", "metadata", metadata) }
-    for (index, item) in items.enumerated() {
-      if !item.isObject { try invalid("validation/invalid-type", "metadata.\(index)", item) }
-      if !item["id"].isString { try invalid("validation/invalid-type", "metadata.\(index).id", MockValidation.at(item, "id")) }
-      if !item.has("value") { try invalid("validation/invalid-value", "metadata.\(index).value") }
+    guard metadata.isObject else { try invalid("validation/invalid-type", "metadata", metadata) }
+    if metadata.count > 100 { try invalid("validation/too-big", "metadata", metadata) }
+  }
+
+  /// Normalizes input metadata map into stored public metadata (`null` entries omitted).
+  func cleanMetadata(_ metadata: J?) -> J {
+    guard let metadata, metadata.isObject else { return .object() }
+    return J(metadata.entries.filter { !$0.value.isNull }.map { ($0.key, $0.value.copy()) })
+  }
+
+  /// Checks metadata schema and validates values against any matching declared metadata field definitions.
+  func assertValidMetadata(_ metadata: J?) throws {
+    try checkMetadata(metadata)
+    guard let metadata, metadata.isObject else { return }
+    let fieldsById = Dictionary(uniqueKeysWithValues: metadataFields.items.compactMap { field in
+      field["id"].string.map { ($0, field) }
+    })
+    guard !fieldsById.isEmpty else { return }
+    var issues: [J] = []
+    for (key, value) in metadata.entries where !value.isNull {
+      guard let field = fieldsById[key], let type = field["type"].string else { continue }
+      let path = "metadata.\(key)"
+      switch type {
+      case "string":
+        if !value.isString {
+          issues.append(["path": J(path), "message": J("Expected a string for \(key)"), "code": "validation/invalid-type"])
+        }
+      case "number":
+        if !value.isNumber || !(value.double?.isFinite ?? false) {
+          issues.append(["path": J(path), "message": J("Expected a finite number for \(key)"), "code": "validation/invalid-type"])
+        }
+      case "boolean":
+        if !value.isBool {
+          issues.append(["path": J(path), "message": J("Expected a boolean for \(key)"), "code": "validation/invalid-type"])
+        }
+      case "date":
+        if !value.isString {
+          issues.append(["path": J(path), "message": J("Expected an ISO-8601 date string for \(key)"), "code": "validation/invalid-type"])
+        } else if !isValidIsoDate(value.string ?? "") {
+          issues.append(["path": J(path), "message": J("Expected a valid ISO-8601 date for \(key)"), "code": "validation/invalid-value"])
+        }
+      case "url":
+        if !value.isString {
+          issues.append(["path": J(path), "message": J("Expected a URL string for \(key)"), "code": "validation/invalid-type"])
+        } else if !isValidHttpUrl(value.string ?? "") {
+          issues.append(["path": J(path), "message": J("Expected an HTTP or HTTPS URL for \(key)"), "code": "validation/invalid-value"])
+        }
+      default:
+        break
+      }
     }
+    guard !issues.isEmpty else { return }
+    let message = issues.count == 1
+      ? "\(issues[0]["path"].string ?? ""): \(issues[0]["message"].string ?? "")"
+      : "The request has \(issues.count) problems; details.issues lists each."
+    throw Failure(ErrorCodes.validationInvalidRequest, message, details: ["issues": J(issues)], status: 400)
+  }
+
+  private func isValidIsoDate(_ text: String) -> Bool {
+    guard matches(text, #"\A\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\z"#, caseInsensitive: true) else {
+      return false
+    }
+    let parts = text.prefix(10).split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3 else { return false }
+    var components = DateComponents()
+    components.calendar = Calendar(identifier: .gregorian)
+    components.timeZone = TimeZone(secondsFromGMT: 0)
+    components.year = parts[0]
+    components.month = parts[1]
+    components.day = parts[2]
+    guard components.isValidDate else { return false }
+    if text.count > 10 {
+      let timeStart = text.index(text.startIndex, offsetBy: 11)
+      let rest = String(text[timeStart...])
+      let hms = rest.split(whereSeparator: { "Z+-.".contains($0) }).first.map(String.init) ?? ""
+      let timeParts = hms.split(separator: ":").compactMap { Int($0) }
+      guard timeParts.count >= 2, (0...23).contains(timeParts[0]), (0...59).contains(timeParts[1]),
+        timeParts.count < 3 || (0...59).contains(timeParts[2])
+      else { return false }
+    }
+    return true
+  }
+
+  private func isValidHttpUrl(_ text: String) -> Bool {
+    guard let components = URLComponents(string: text),
+      let scheme = components.scheme?.lowercased(),
+      scheme == "http" || scheme == "https",
+      let host = components.host, !host.isEmpty
+    else { return false }
+    return true
   }
 
   /// Like the API's schema, checked before the asset is looked up.
@@ -961,8 +1046,11 @@ final class FakeAPI: @unchecked Sendable {
     if method == "POST" && action == "review-requests" { return try checkReviewNote(json) }
     guard method == "PATCH" && action == nil else { return }
     try rejectUnknownKeys(json, "", Self.assetUpdateKeys)
-    try checkMetadata(json.has("metadata") ? json["metadata"] : nil)
+    try assertValidMetadata(json.has("metadata") ? json["metadata"] : nil)
     if json.has("name") && json["name"].isNull { try invalid("validation/invalid-type", "name", J.null) }
+    if json.has("altText") && !json["altText"].isNull && !json["altText"].isString {
+      try invalid("validation/invalid-type", "altText", json["altText"])
+    }
   }
 
   func checkReviewNote(_ json: J) throws {
@@ -975,7 +1063,10 @@ final class FakeAPI: @unchecked Sendable {
 
   /// Like the API: an upload's metadata is checked, then its MIME type.
   func checkUpload(_ options: J) throws {
-    try checkMetadata(options.has("metadata") ? options["metadata"] : nil)
+    try assertValidMetadata(options.has("metadata") ? options["metadata"] : nil)
+    if options.has("altText") && !options["altText"].isNull && !options["altText"].isString {
+      try invalid("validation/invalid-type", "altText", options["altText"])
+    }
     guard let type = options["contentType"].string, !UploadMimeTypes.accepted(type) else { return }
     try fail(ErrorCodes.uploadUnsupportedType, "\(type) is not a valid upload file type", details: ["mimeType": J(type), "source": "calmlens"])
   }
@@ -1107,7 +1198,7 @@ final class FakeAPI: @unchecked Sendable {
     case "posts": return reply(try post(method, parts, json))
     case "policies": return reply(try policies(method, parts, query, json))
     case "lenses": return reply(try lens(method, parts, json))
-    case "uploaders": return reply(try uploader(method, parts))
+    case "uploaders": return reply(try uploader(method, parts, json))
     default: try routeNotFound(method, parts)
     }
   }
@@ -1130,9 +1221,6 @@ final class FakeAPI: @unchecked Sendable {
     if get && route(rest, ["folders"]) { return reply(try folderPage(query)) }
     if method == "POST" && route(rest, ["folders"]) { return reply(try createFolder(json)) }
     if rest.first == "authors" || route(rest, ["domains"]) { return try projectPeople(method, parts, query, json) }
-    if get && route(rest, ["platform-settings"]) { return reply(platformSettings().copy()) }
-    if method == "PATCH" && route(rest, ["platform-settings"]) { return reply(try updatePlatformSettings(json)) }
-    if method == "POST" && route(rest, ["picker-tokens"]) { return reply(try createPickerToken(json)) }
     if method == "POST" && route(rest, ["discussion-imports"]) { return reply(try importDiscussions(projectId, json)) }
     if get && route(rest, ["threads"]) { return reply(try listThreads(projectId, query)) }
     if get && route(rest, ["posts"]) { return reply(try listPosts(projectId, query)) }
@@ -1143,7 +1231,6 @@ final class FakeAPI: @unchecked Sendable {
     if get && route(rest, ["assets"]) { return reply(try list(query)) }
     if get && route(rest, ["assets", "search"]) { return reply(try search(query)) }
     if get && route(rest, ["assets", "by-external-id", nil]) { return reply(try byExternalId(rest[2])) }
-    if get && route(rest, ["assets", nil, "timeline"]) { return reply(try timeline(rest[1], query)) }
     if method == "POST" && route(rest, ["assets", "batch"]) { return reply(try batch(json)) }
     if method == "POST" && route(rest, ["assets"]) { return reply(try createUpload(request)) }
     return try configuration(method, parts, query, json)
@@ -1154,7 +1241,7 @@ final class FakeAPI: @unchecked Sendable {
     let rest = Array(parts.dropFirst(2))
     if method == "GET" && route(rest, ["authors"]) { return reply(try listAuthors(query)) }
     if route(rest, ["authors", nil]) { return reply(try author(method, rest[1], json)) }
-    if method == "GET" && route(rest, ["authors", nil, "signals"]) { return reply(try authorSignals(rest[1])) }
+    if method == "GET" && route(rest, ["authors", nil, "signals"]) { return reply(try authorSignals(rest[1], query)) }
     if method == "GET" && route(rest, ["authors", nil, "export"]) { return reply(try exportAuthor(rest[1])) }
     // The mock keeps no pictures, so there is none to remove.
     if method == "DELETE" && route(rest, ["authors", nil, "avatar"]) { return reply(showAuthor(try findAuthor(rest[1]))) }
@@ -1186,13 +1273,22 @@ final class FakeAPI: @unchecked Sendable {
   func configuration(_ method: String, _ parts: [String], _ query: J, _ json: J) throws -> HTTPResponse {
     let rest = Array(parts.dropFirst(2))
     if method == "GET" && route(rest, ["uploaders"]) { return reply(try uploaderPage(query)) }
+    if method == "POST" && route(rest, ["uploaders"]) { return respond(201, try createUploader(json)) }
     if method == "PUT" && route(rest, ["uploaders"]) { return reply(try ensureUploaders(json)) }
     if method == "GET" && route(rest, ["settings"]) { return reply(showProjectSettings()) }
-    if method == "PUT" && route(rest, ["settings"]) { return reply(try updateProjectSettings(json)) }
-    if method == "PATCH" && route(rest, ["settings"]) { return reply(try patchProjectSettings(json)) }
+    if method == "PUT" && route(rest, ["settings"]) { return reply(try replaceProjectSettings(json)) }
+    if method == "PATCH" && route(rest, ["settings"]) { return reply(try updateProjectSettings(json)) }
     if method == "GET" && route(rest, ["metadata-fields"]) { return reply(showMetadataFields()) }
+    if method == "POST" && route(rest, ["metadata-fields"]) { return respond(201, try createMetadataField(json)) }
     if method == "PUT" && route(rest, ["metadata-fields"]) { return reply(try ensureMetadataFields(json)) }
-    if method == "DELETE" && route(rest, ["metadata-fields", nil]) { return reply(try deleteMetadataField(rest[1], query)) }
+    if route(rest, ["metadata-fields", nil]) {
+      switch method {
+      case "GET": return reply(try getMetadataField(rest[1]))
+      case "PATCH": return reply(try updateMetadataField(rest[1], json))
+      case "DELETE": return reply(try deleteMetadataField(rest[1], query))
+      default: break
+      }
+    }
     try routeNotFound(method, parts)
   }
 
@@ -1212,9 +1308,10 @@ final class FakeAPI: @unchecked Sendable {
     // Like the API's schema, each operation takes the one argument it needs and no other.
     let needed = Self.batchArguments[operation]
     if let needed, !json.has(needed) { try invalid("validation/invalid-value", needed) }
-    for field in ["tags", "folderId", "metadata"] where field != needed && json.has(field) {
+    for field in ["tags", "folderId", "visibility", "metadata"] where field != needed && json.has(field) {
       try invalid("validation/invalid-value", field, json[field])
     }
+    if operation == "update-metadata" { try assertValidMetadata(json["metadata"]) }
     if operation == "move", let folderId = json["folderId"].string { try checkFolder(folderId) }
     // Only restoring and deleting for good see assets in the trash, and both need `assets:trash`.
     let includeTrashed = ["delete-permanently", "restore"].contains(operation)
@@ -1258,7 +1355,7 @@ final class FakeAPI: @unchecked Sendable {
     }
   }
 
-  /// Checks a batch's `tags`, `folderId` and `metadata` as the API's schema does, when sent.
+  /// Checks a batch's `tags`, `folderId`, `visibility` and `metadata` as the API's schema does, when sent.
   func checkBatchArguments(_ json: J) throws {
     if json.has("tags") {
       let tags = json["tags"]
@@ -1275,12 +1372,17 @@ final class FakeAPI: @unchecked Sendable {
       guard let text = folderId.string else { try invalid("validation/invalid-type", "folderId", folderId) }
       if !matches(text, #"\Afldr_[0-9A-Za-z]{20}\z"#) { try invalid("validation/invalid-format", "folderId", folderId) }
     }
+    if json.has("visibility") {
+      let visibility = json["visibility"]
+      if !["public", "private"].contains(visibility.string ?? "\u{0}") {
+        try invalid("validation/invalid-value", "visibility", visibility)
+      }
+    }
     guard json.has("metadata") else { return }
     let metadata = json["metadata"]
     if metadata.isNull { try invalid("validation/invalid-type", "metadata", metadata) }
     try checkMetadata(metadata)
     if metadata.isEmpty { try invalid("validation/too-small", "metadata", metadata) }
-    if metadata.count > 100 { try invalid("validation/too-big", "metadata", metadata) }
   }
 
   /// What a batch edit changes on an asset, as the API applies it, or nil when it changes nothing.
@@ -1294,14 +1396,14 @@ final class FakeAPI: @unchecked Sendable {
       let removing = json["tags"].items.compactMap(\.string).map(strip)
       let kept = tags.filter { !removing.contains($0) }
       return kept.count == tags.count ? nil : ["tags": J(kept)]
+    case "set-visibility":
+      return item["visibility"] == json["visibility"] ? nil : ["visibility": json["visibility"]]
     case "update-metadata":
-      let items = J.object()
-      for entry in item["metadata"].items { items[entry["id"].string ?? ""] = entry }
-      for entry in json["metadata"].items {
-        let id = entry["id"].string ?? ""
-        if entry["value"].isNull { items.delete(id) } else { items[id] = entry.copy() }
+      let next = item["metadata"].isObject ? item["metadata"].copy() : J.object()
+      for (key, value) in json["metadata"].entries {
+        if value.isNull { next.delete(key) } else { next[key] = value.copy() }
       }
-      return J(items.values) == item["metadata"] ? nil : ["metadata": J(items.values)]
+      return next == item["metadata"] ? nil : ["metadata": next]
     default: return nil
     }
   }
@@ -1571,9 +1673,7 @@ final class FakeAPI: @unchecked Sendable {
       (types.isEmpty || types.contains(event["type"].string ?? "")) && (assetId == nil || event["resource"]["id"].string == assetId)
     }
     let feed = state.events.items
-    guard let position = try feedStart(query, filter) else {
-      return ["items": J.array(), "nextCursor": J("mock_\(feed.count)~\(filter)"), "hasMore": false, "excludedTypes": J.array()]
-    }
+    let position = try feedStart(query, filter)
     var taken: [J] = []
     var following = position
     while following < feed.count && taken.count < size {
@@ -1587,8 +1687,8 @@ final class FakeAPI: @unchecked Sendable {
     ]
   }
 
-  /// Where an events page starts, or nil for a first request without a cursor or `since`.
-  func feedStart(_ query: J, _ filter: String) throws -> Int? {
+  /// Where an events page starts: `0` when neither `cursor` nor `since` is sent.
+  func feedStart(_ query: J, _ filter: String) throws -> Int {
     let feed = state.events.items
     if query.has("since") {
       let since = query["since"]
@@ -1597,7 +1697,7 @@ final class FakeAPI: @unchecked Sendable {
       if query["cursor"].truthy { try invalid("validation/invalid-value", "since", since) }
       return feed.firstIndex { ($0["createdAt"].double ?? 0) >= value } ?? feed.count
     }
-    guard let cursor = query["cursor"].string ?? (query["cursor"].isNull ? nil : query["cursor"].jsonText) else { return nil }
+    guard let cursor = query["cursor"].string ?? (query["cursor"].isNull ? nil : query["cursor"].jsonText) else { return 0 }
     let match = firstMatch(cursor, #"\Amock_(\d+)~(.*)\z"#)
     let position = match.flatMap { $0[2] == filter ? Int($0[1] ?? "") : nil }
     guard let position, position <= feed.count else { try fail(ErrorCodes.cursorInvalid) }

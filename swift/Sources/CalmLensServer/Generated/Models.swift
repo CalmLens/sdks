@@ -21,7 +21,7 @@ public struct Asset: CalmLensResult {
   public var authorId: String?
   public var context: Asset.Context?
   public var parentPages: [Int]
-  public var metadata: [MetadataItem]
+  public var metadata: [String: JSONValue]
   public var tags: [String]
   public var autoTags: [String]
   public var altText: String?
@@ -38,7 +38,7 @@ public struct Asset: CalmLensResult {
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(id: String, projectId: String, parentId: String? = nil, folderId: String? = nil, uploaderId: String? = nil, trashedAt: Int? = nil, versionExternalId: String? = nil, previousAssetId: String? = nil, replacedByAssetId: String? = nil, createdAt: Int, updatedAt: Int? = nil, type: Asset.AssetType, name: String, externalId: String? = nil, externalUrl: String? = nil, authorId: String? = nil, context: Asset.Context? = nil, parentPages: [Int], metadata: [MetadataItem], tags: [String], autoTags: [String], altText: String? = nil, autoTaggingStatus: Asset.AutoTaggingStatus? = nil, visibility: Asset.Visibility, bundle: Asset.Bundle? = nil, upload: Asset.Upload, classification: Classification, content: Asset.Content, author: Asset.Author? = nil, sequence: Int) {
+  public init(id: String, projectId: String, parentId: String? = nil, folderId: String? = nil, uploaderId: String? = nil, trashedAt: Int? = nil, versionExternalId: String? = nil, previousAssetId: String? = nil, replacedByAssetId: String? = nil, createdAt: Int, updatedAt: Int? = nil, type: Asset.AssetType, name: String, externalId: String? = nil, externalUrl: String? = nil, authorId: String? = nil, context: Asset.Context? = nil, parentPages: [Int], metadata: [String: JSONValue], tags: [String], autoTags: [String], altText: String? = nil, autoTaggingStatus: Asset.AutoTaggingStatus? = nil, visibility: Asset.Visibility, bundle: Asset.Bundle? = nil, upload: Asset.Upload, classification: Classification, content: Asset.Content, author: Asset.Author? = nil, sequence: Int) {
     self.id = id
     self.projectId = projectId
     self.parentId = parentId
@@ -93,7 +93,7 @@ public struct Asset: CalmLensResult {
     self.authorId = try container.decodeIfPresent(String.self, forKey: "authorId")
     self.context = try container.decodeIfPresent(Asset.Context.self, forKey: "context")
     self.parentPages = try container.decode([Int].self, forKey: "parentPages")
-    self.metadata = try container.decode([MetadataItem].self, forKey: "metadata")
+    self.metadata = try container.decode([String: JSONValue].self, forKey: "metadata")
     self.tags = try container.decode([String].self, forKey: "tags")
     self.autoTags = try container.decode([String].self, forKey: "autoTags")
     self.altText = try container.decodeIfPresent(String.self, forKey: "altText")
@@ -262,24 +262,30 @@ public struct AssetSearchResult: CalmLensResult {
   public var query: String
   public var items: [AssetSearchResult.Item]
   public var semanticStatus: AssetSearchResult.SemanticStatus
+  public var nextCursor: String?
+  public var hasMore: Bool
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(query: String, items: [AssetSearchResult.Item], semanticStatus: AssetSearchResult.SemanticStatus) {
+  public init(query: String, items: [AssetSearchResult.Item], semanticStatus: AssetSearchResult.SemanticStatus, nextCursor: String? = nil, hasMore: Bool) {
     self.query = query
     self.items = items
     self.semanticStatus = semanticStatus
+    self.nextCursor = nextCursor
+    self.hasMore = hasMore
   }
 
-  public static let knownKeys: Set<String> = ["query", "items", "semanticStatus"]
+  public static let knownKeys: Set<String> = ["query", "items", "semanticStatus", "nextCursor", "hasMore"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
     self.query = try container.decode(String.self, forKey: "query")
     self.items = try container.decode([AssetSearchResult.Item].self, forKey: "items")
     self.semanticStatus = try container.decode(AssetSearchResult.SemanticStatus.self, forKey: "semanticStatus")
+    self.nextCursor = try container.decodeIfPresent(String.self, forKey: "nextCursor")
+    self.hasMore = try container.decode(Bool.self, forKey: "hasMore")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
 
@@ -288,6 +294,8 @@ public struct AssetSearchResult: CalmLensResult {
     try container.encode(self.query, forKey: "query")
     try container.encode(self.items, forKey: "items")
     try container.encode(self.semanticStatus, forKey: "semanticStatus")
+    try container.encodeOrNull(self.nextCursor, forKey: "nextCursor")
+    try container.encode(self.hasMore, forKey: "hasMore")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
@@ -332,19 +340,21 @@ public struct AssetsBatchOptions: CalmLensModel {
   public var operation: AssetsBatchOptions.Operation
   public var tags: [String]?
   public var folderId: Nullable<String>?
-  public var metadata: [AssetsUpdateOptions.Metadata]?
+  public var metadata: [String: JSONValue]?
+  public var visibility: Asset.Visibility?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(assetIds: [String], operation: AssetsBatchOptions.Operation, tags: [String]? = nil, folderId: Nullable<String>? = nil, metadata: [AssetsUpdateOptions.Metadata]? = nil) {
+  public init(assetIds: [String], operation: AssetsBatchOptions.Operation, tags: [String]? = nil, folderId: Nullable<String>? = nil, metadata: [String: JSONValue]? = nil, visibility: Asset.Visibility? = nil) {
     self.assetIds = assetIds
     self.operation = operation
     self.tags = tags
     self.folderId = folderId
     self.metadata = metadata
+    self.visibility = visibility
   }
 
-  public static let knownKeys: Set<String> = ["assetIds", "operation", "tags", "folderId", "metadata"]
+  public static let knownKeys: Set<String> = ["assetIds", "operation", "tags", "folderId", "metadata", "visibility"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -352,7 +362,8 @@ public struct AssetsBatchOptions: CalmLensModel {
     self.operation = try container.decode(AssetsBatchOptions.Operation.self, forKey: "operation")
     self.tags = try container.decodeIfPresent([String].self, forKey: "tags")
     self.folderId = try container.decodeNullable(String.self, forKey: "folderId")
-    self.metadata = try container.decodeIfPresent([AssetsUpdateOptions.Metadata].self, forKey: "metadata")
+    self.metadata = try container.decodeIfPresent([String: JSONValue].self, forKey: "metadata")
+    self.visibility = try container.decodeIfPresent(Asset.Visibility.self, forKey: "visibility")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
 
@@ -363,6 +374,7 @@ public struct AssetsBatchOptions: CalmLensModel {
     try container.encodeIfPresent(self.tags, forKey: "tags")
     try container.encodeNullable(self.folderId, forKey: "folderId")
     try container.encodeIfPresent(self.metadata, forKey: "metadata")
+    try container.encodeIfPresent(self.visibility, forKey: "visibility")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
@@ -397,8 +409,9 @@ public struct AssetsCreateOptions: CalmLensModel {
   public var type: AssetsCreateOptions.AssetsCreateOptionsType?
   public var name: String
   public var visibility: Nullable<Asset.Visibility>?
-  public var metadata: Nullable<[AssetsCreateOptions.Metadata]>?
+  public var metadata: Nullable<JSONValue>?
   public var tags: Nullable<[String]>?
+  public var altText: Nullable<String>?
   public var externalId: Nullable<String>?
   public var externalUrl: Nullable<String>?
   public var folderId: Nullable<String>?
@@ -411,12 +424,13 @@ public struct AssetsCreateOptions: CalmLensModel {
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(type: AssetsCreateOptions.AssetsCreateOptionsType? = nil, name: String, visibility: Nullable<Asset.Visibility>? = nil, metadata: Nullable<[AssetsCreateOptions.Metadata]>? = nil, tags: Nullable<[String]>? = nil, externalId: Nullable<String>? = nil, externalUrl: Nullable<String>? = nil, folderId: Nullable<String>? = nil, authorId: Nullable<String>? = nil, context: Nullable<AssetsCreateOptions.Context>? = nil, overwrite: Nullable<Bool>? = nil, parentId: Nullable<String>? = nil, uploaderId: Nullable<String>? = nil, processingOptions: Nullable<AssetsCreateOptions.ProcessingOptions>? = nil) {
+  public init(type: AssetsCreateOptions.AssetsCreateOptionsType? = nil, name: String, visibility: Nullable<Asset.Visibility>? = nil, metadata: Nullable<JSONValue>? = nil, tags: Nullable<[String]>? = nil, altText: Nullable<String>? = nil, externalId: Nullable<String>? = nil, externalUrl: Nullable<String>? = nil, folderId: Nullable<String>? = nil, authorId: Nullable<String>? = nil, context: Nullable<AssetsCreateOptions.Context>? = nil, overwrite: Nullable<Bool>? = nil, parentId: Nullable<String>? = nil, uploaderId: Nullable<String>? = nil, processingOptions: Nullable<AssetsCreateOptions.ProcessingOptions>? = nil) {
     self.type = type
     self.name = name
     self.visibility = visibility
     self.metadata = metadata
     self.tags = tags
+    self.altText = altText
     self.externalId = externalId
     self.externalUrl = externalUrl
     self.folderId = folderId
@@ -428,15 +442,16 @@ public struct AssetsCreateOptions: CalmLensModel {
     self.processingOptions = processingOptions
   }
 
-  public static let knownKeys: Set<String> = ["type", "name", "visibility", "metadata", "tags", "externalId", "externalUrl", "folderId", "authorId", "context", "overwrite", "parentId", "uploaderId", "processingOptions"]
+  public static let knownKeys: Set<String> = ["type", "name", "visibility", "metadata", "tags", "altText", "externalId", "externalUrl", "folderId", "authorId", "context", "overwrite", "parentId", "uploaderId", "processingOptions"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
     self.type = try container.decodeIfPresent(AssetsCreateOptions.AssetsCreateOptionsType.self, forKey: "type")
     self.name = try container.decode(String.self, forKey: "name")
     self.visibility = try container.decodeNullable(Asset.Visibility.self, forKey: "visibility")
-    self.metadata = try container.decodeNullable([AssetsCreateOptions.Metadata].self, forKey: "metadata")
+    self.metadata = try container.decodeNullable(JSONValue.self, forKey: "metadata")
     self.tags = try container.decodeNullable([String].self, forKey: "tags")
+    self.altText = try container.decodeNullable(String.self, forKey: "altText")
     self.externalId = try container.decodeNullable(String.self, forKey: "externalId")
     self.externalUrl = try container.decodeNullable(String.self, forKey: "externalUrl")
     self.folderId = try container.decodeNullable(String.self, forKey: "folderId")
@@ -456,6 +471,7 @@ public struct AssetsCreateOptions: CalmLensModel {
     try container.encodeNullable(self.visibility, forKey: "visibility")
     try container.encodeNullable(self.metadata, forKey: "metadata")
     try container.encodeNullable(self.tags, forKey: "tags")
+    try container.encodeNullable(self.altText, forKey: "altText")
     try container.encodeNullable(self.externalId, forKey: "externalId")
     try container.encodeNullable(self.externalUrl, forKey: "externalUrl")
     try container.encodeNullable(self.folderId, forKey: "folderId")
@@ -599,21 +615,25 @@ public struct AssetsListOptions: CalmLensModel {
   public var pageSize: Int?
   public var sort: String?
   public var filter: Nullable<String>?
+  public var folderId: Nullable<String>?
+  public var accept: String?
   public var trashed: Bool?
   public var uploaderId: String?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(cursor: String? = nil, pageSize: Int? = nil, sort: String? = nil, filter: Nullable<String>? = nil, trashed: Bool? = nil, uploaderId: String? = nil) {
+  public init(cursor: String? = nil, pageSize: Int? = nil, sort: String? = nil, filter: Nullable<String>? = nil, folderId: Nullable<String>? = nil, accept: String? = nil, trashed: Bool? = nil, uploaderId: String? = nil) {
     self.cursor = cursor
     self.pageSize = pageSize
     self.sort = sort
     self.filter = filter
+    self.folderId = folderId
+    self.accept = accept
     self.trashed = trashed
     self.uploaderId = uploaderId
   }
 
-  public static let knownKeys: Set<String> = ["cursor", "pageSize", "sort", "filter", "trashed", "uploaderId"]
+  public static let knownKeys: Set<String> = ["cursor", "pageSize", "sort", "filter", "folderId", "accept", "trashed", "uploaderId"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -621,6 +641,8 @@ public struct AssetsListOptions: CalmLensModel {
     self.pageSize = try container.decodeIfPresent(Int.self, forKey: "pageSize")
     self.sort = try container.decodeIfPresent(String.self, forKey: "sort")
     self.filter = try container.decodeNullable(String.self, forKey: "filter")
+    self.folderId = try container.decodeNullable(String.self, forKey: "folderId")
+    self.accept = try container.decodeIfPresent(String.self, forKey: "accept")
     self.trashed = try container.decodeIfPresent(Bool.self, forKey: "trashed")
     self.uploaderId = try container.decodeIfPresent(String.self, forKey: "uploaderId")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
@@ -632,6 +654,8 @@ public struct AssetsListOptions: CalmLensModel {
     try container.encodeIfPresent(self.pageSize, forKey: "pageSize")
     try container.encodeIfPresent(self.sort, forKey: "sort")
     try container.encodeNullable(self.filter, forKey: "filter")
+    try container.encodeNullable(self.folderId, forKey: "folderId")
+    try container.encodeIfPresent(self.accept, forKey: "accept")
     try container.encodeIfPresent(self.trashed, forKey: "trashed")
     try container.encodeIfPresent(self.uploaderId, forKey: "uploaderId")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
@@ -789,17 +813,23 @@ public struct AssetsSearchOptions: CalmLensModel {
   public var pageSize: Int?
   public var mode: AssetsSearchOptions.Mode?
   public var uploaderId: String?
+  public var folderId: String?
+  public var accept: String?
+  public var cursor: String?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(query: String, pageSize: Int? = nil, mode: AssetsSearchOptions.Mode? = nil, uploaderId: String? = nil) {
+  public init(query: String, pageSize: Int? = nil, mode: AssetsSearchOptions.Mode? = nil, uploaderId: String? = nil, folderId: String? = nil, accept: String? = nil, cursor: String? = nil) {
     self.query = query
     self.pageSize = pageSize
     self.mode = mode
     self.uploaderId = uploaderId
+    self.folderId = folderId
+    self.accept = accept
+    self.cursor = cursor
   }
 
-  public static let knownKeys: Set<String> = ["query", "pageSize", "mode", "uploaderId"]
+  public static let knownKeys: Set<String> = ["query", "pageSize", "mode", "uploaderId", "folderId", "accept", "cursor"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -807,6 +837,9 @@ public struct AssetsSearchOptions: CalmLensModel {
     self.pageSize = try container.decodeIfPresent(Int.self, forKey: "pageSize")
     self.mode = try container.decodeIfPresent(AssetsSearchOptions.Mode.self, forKey: "mode")
     self.uploaderId = try container.decodeIfPresent(String.self, forKey: "uploaderId")
+    self.folderId = try container.decodeIfPresent(String.self, forKey: "folderId")
+    self.accept = try container.decodeIfPresent(String.self, forKey: "accept")
+    self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
 
@@ -816,6 +849,9 @@ public struct AssetsSearchOptions: CalmLensModel {
     try container.encodeIfPresent(self.pageSize, forKey: "pageSize")
     try container.encodeIfPresent(self.mode, forKey: "mode")
     try container.encodeIfPresent(self.uploaderId, forKey: "uploaderId")
+    try container.encodeIfPresent(self.folderId, forKey: "folderId")
+    try container.encodeIfPresent(self.accept, forKey: "accept")
+    try container.encodeIfPresent(self.cursor, forKey: "cursor")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
@@ -825,7 +861,7 @@ public struct AssetsUpdateOptions: CalmLensModel {
   public var name: String?
   public var externalId: Nullable<String>?
   public var externalUrl: Nullable<String>?
-  public var metadata: Nullable<[AssetsUpdateOptions.Metadata]>?
+  public var metadata: Nullable<[String: JSONValue]>?
   public var tags: Nullable<[String]>?
   public var autoTags: Nullable<[String]>?
   public var altText: Nullable<String>?
@@ -833,7 +869,7 @@ public struct AssetsUpdateOptions: CalmLensModel {
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(name: String? = nil, externalId: Nullable<String>? = nil, externalUrl: Nullable<String>? = nil, metadata: Nullable<[AssetsUpdateOptions.Metadata]>? = nil, tags: Nullable<[String]>? = nil, autoTags: Nullable<[String]>? = nil, altText: Nullable<String>? = nil, visibility: Nullable<Asset.Visibility>? = nil) {
+  public init(name: String? = nil, externalId: Nullable<String>? = nil, externalUrl: Nullable<String>? = nil, metadata: Nullable<[String: JSONValue]>? = nil, tags: Nullable<[String]>? = nil, autoTags: Nullable<[String]>? = nil, altText: Nullable<String>? = nil, visibility: Nullable<Asset.Visibility>? = nil) {
     self.name = name
     self.externalId = externalId
     self.externalUrl = externalUrl
@@ -851,7 +887,7 @@ public struct AssetsUpdateOptions: CalmLensModel {
     self.name = try container.decodeIfPresent(String.self, forKey: "name")
     self.externalId = try container.decodeNullable(String.self, forKey: "externalId")
     self.externalUrl = try container.decodeNullable(String.self, forKey: "externalUrl")
-    self.metadata = try container.decodeNullable([AssetsUpdateOptions.Metadata].self, forKey: "metadata")
+    self.metadata = try container.decodeNullable([String: JSONValue].self, forKey: "metadata")
     self.tags = try container.decodeNullable([String].self, forKey: "tags")
     self.autoTags = try container.decodeNullable([String].self, forKey: "autoTags")
     self.altText = try container.decodeNullable(String.self, forKey: "altText")
@@ -1200,6 +1236,31 @@ public struct AuthorsListOptions: CalmLensModel {
     try container.encodeIfPresent(self.status, forKey: "status")
     try container.encodeIfPresent(self.email, forKey: "email")
     try container.encodeIfPresent(self.sort, forKey: "sort")
+    try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+  }
+}
+
+/// The options of `authors.listSignals`.
+public struct AuthorsListSignalsOptions: CalmLensModel {
+  public var limit: Int?
+  /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+  public var additionalFields: [String: JSONValue] = [:]
+
+  public init(limit: Int? = nil) {
+    self.limit = limit
+  }
+
+  public static let knownKeys: Set<String> = ["limit"]
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: JSONKey.self)
+    self.limit = try container.decodeIfPresent(Int.self, forKey: "limit")
+    self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: JSONKey.self)
+    try container.encodeIfPresent(self.limit, forKey: "limit")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
@@ -1850,72 +1911,6 @@ public struct DiscussionPostPage: CalmLensResult {
   }
 }
 
-public struct DiscussionSettings: CalmLensResult {
-  public var enabled: Bool
-  public var signIn: DiscussionSettings.SignIn
-  public var premoderation: DiscussionSettings.Premoderation
-  public var newAuthorPosts: Int
-  public var sort: DiscussionSettings.Sort
-  public var reactions: Bool
-  public var replyEmails: Bool
-  public var avatarUploads: Bool
-  public var attachments: Bool
-  public var closeAfterDays: Int?
-  public var branding: Bool
-  /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-  public var additionalFields: [String: JSONValue] = [:]
-  /// What the API answered to the request that returned this value; it takes no part in comparisons.
-  @ResponseMetadata public var lastResponse: LastResponse?
-
-  public init(enabled: Bool, signIn: DiscussionSettings.SignIn, premoderation: DiscussionSettings.Premoderation, newAuthorPosts: Int, sort: DiscussionSettings.Sort, reactions: Bool, replyEmails: Bool, avatarUploads: Bool, attachments: Bool, closeAfterDays: Int? = nil, branding: Bool) {
-    self.enabled = enabled
-    self.signIn = signIn
-    self.premoderation = premoderation
-    self.newAuthorPosts = newAuthorPosts
-    self.sort = sort
-    self.reactions = reactions
-    self.replyEmails = replyEmails
-    self.avatarUploads = avatarUploads
-    self.attachments = attachments
-    self.closeAfterDays = closeAfterDays
-    self.branding = branding
-  }
-
-  public static let knownKeys: Set<String> = ["enabled", "signIn", "premoderation", "newAuthorPosts", "sort", "reactions", "replyEmails", "avatarUploads", "attachments", "closeAfterDays", "branding"]
-
-  public init(from decoder: any Decoder) throws {
-    let container = try decoder.container(keyedBy: JSONKey.self)
-    self.enabled = try container.decode(Bool.self, forKey: "enabled")
-    self.signIn = try container.decode(DiscussionSettings.SignIn.self, forKey: "signIn")
-    self.premoderation = try container.decode(DiscussionSettings.Premoderation.self, forKey: "premoderation")
-    self.newAuthorPosts = try container.decode(Int.self, forKey: "newAuthorPosts")
-    self.sort = try container.decode(DiscussionSettings.Sort.self, forKey: "sort")
-    self.reactions = try container.decode(Bool.self, forKey: "reactions")
-    self.replyEmails = try container.decode(Bool.self, forKey: "replyEmails")
-    self.avatarUploads = try container.decode(Bool.self, forKey: "avatarUploads")
-    self.attachments = try container.decode(Bool.self, forKey: "attachments")
-    self.closeAfterDays = try container.decodeIfPresent(Int.self, forKey: "closeAfterDays")
-    self.branding = try container.decode(Bool.self, forKey: "branding")
-    self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-  }
-
-  public func encode(to encoder: any Encoder) throws {
-    var container = encoder.container(keyedBy: JSONKey.self)
-    try container.encode(self.enabled, forKey: "enabled")
-    try container.encode(self.signIn, forKey: "signIn")
-    try container.encode(self.premoderation, forKey: "premoderation")
-    try container.encode(self.newAuthorPosts, forKey: "newAuthorPosts")
-    try container.encode(self.sort, forKey: "sort")
-    try container.encode(self.reactions, forKey: "reactions")
-    try container.encode(self.replyEmails, forKey: "replyEmails")
-    try container.encode(self.avatarUploads, forKey: "avatarUploads")
-    try container.encode(self.attachments, forKey: "attachments")
-    try container.encodeOrNull(self.closeAfterDays, forKey: "closeAfterDays")
-    try container.encode(self.branding, forKey: "branding")
-    try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-  }
-}
-
 public struct DiscussionThread: CalmLensResult {
   public var id: String
   public var projectId: String
@@ -1924,7 +1919,7 @@ public struct DiscussionThread: CalmLensResult {
   public var url: String?
   public var title: String?
   public var status: DiscussionThread.Status
-  public var premoderation: DiscussionSettings.Premoderation?
+  public var premoderation: DiscussionThread.Premoderation?
   public var postCount: Int
   public var createdAt: Int
   public var lastPostAt: Int?
@@ -1934,7 +1929,7 @@ public struct DiscussionThread: CalmLensResult {
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(id: String, projectId: String, namespace: String, key: String, url: String? = nil, title: String? = nil, status: DiscussionThread.Status, premoderation: DiscussionSettings.Premoderation? = nil, postCount: Int, createdAt: Int, lastPostAt: Int? = nil, revision: Int) {
+  public init(id: String, projectId: String, namespace: String, key: String, url: String? = nil, title: String? = nil, status: DiscussionThread.Status, premoderation: DiscussionThread.Premoderation? = nil, postCount: Int, createdAt: Int, lastPostAt: Int? = nil, revision: Int) {
     self.id = id
     self.projectId = projectId
     self.namespace = namespace
@@ -1960,7 +1955,7 @@ public struct DiscussionThread: CalmLensResult {
     self.url = try container.decodeIfPresent(String.self, forKey: "url")
     self.title = try container.decodeIfPresent(String.self, forKey: "title")
     self.status = try container.decode(DiscussionThread.Status.self, forKey: "status")
-    self.premoderation = try container.decodeIfPresent(DiscussionSettings.Premoderation.self, forKey: "premoderation")
+    self.premoderation = try container.decodeIfPresent(DiscussionThread.Premoderation.self, forKey: "premoderation")
     self.postCount = try container.decode(Int.self, forKey: "postCount")
     self.createdAt = try container.decode(Int.self, forKey: "createdAt")
     self.lastPostAt = try container.decodeIfPresent(Int.self, forKey: "lastPostAt")
@@ -2280,6 +2275,7 @@ public struct EventFactKey: CalmLensOpenEnum {
   public static let totalSections: Self = "total-sections"
   public static let batchId: Self = "batch-id"
   public static let replacedByAssetId: Self = "replaced-by-asset-id"
+  public static let externalId: Self = "external-id"
   public static let reviewId: Self = "review-id"
   public static let reviewReason: Self = "review-reason"
   public static let uncertainCategories: Self = "uncertain-categories"
@@ -2351,7 +2347,7 @@ public struct EventFactKey: CalmLensOpenEnum {
   public static let messageUrl: Self = "message-url"
   public static let timedOutUntil: Self = "timed-out-until"
   /// Every value the API documents.
-  public static let allCases: [Self] = [.assetName, .assetType, .fileFormat, .test, .parentAsset, .flaggedCategories, .moderationStatus, .automatedStatus, .region, .rule, .status, .reviewerName, .reviewerCategories, .note, .childAsset, .childStatus, .previousStatus, .failureReason, .completedSections, .totalSections, .batchId, .replacedByAssetId, .reviewId, .reviewReason, .uncertainCategories, .reporterId, .decision, .appliedToAsset, .hashListId, .hashListName, .distance, .matchAction, .limit, .used, .organisationId, .reason, .resumesAt, .uploaderId, .uploaderName, .dailyLimit, .authorId, .statusUntil, .strikes, .revision, .signal, .outcome, .assetId, .changes, .source, .name, .avatarUrl, .replyEmails, .deletedBy, .threadId, .threadKey, .threadNamespace, .postId, .parentId, .postCount, .attachmentCount, .removedBy, .imported, .skipped, .failed, .memberUserId, .memberName, .role, .previousRole, .inviteeEmail, .previousOrganisationId, .previousOrganisationName, .organisationName, .method, .apiKeysRevoked, .connectorsPaused, .keyId, .keyName, .createdByName, .revokedByName, .deletedByName, .connectorId, .connectorName, .connectorType, .consecutiveFailures, .lastError, .connectionId, .platform, .connectionName, .actions, .channelId, .messageUrl, .timedOutUntil]
+  public static let allCases: [Self] = [.assetName, .assetType, .fileFormat, .test, .parentAsset, .flaggedCategories, .moderationStatus, .automatedStatus, .region, .rule, .status, .reviewerName, .reviewerCategories, .note, .childAsset, .childStatus, .previousStatus, .failureReason, .completedSections, .totalSections, .batchId, .replacedByAssetId, .externalId, .reviewId, .reviewReason, .uncertainCategories, .reporterId, .decision, .appliedToAsset, .hashListId, .hashListName, .distance, .matchAction, .limit, .used, .organisationId, .reason, .resumesAt, .uploaderId, .uploaderName, .dailyLimit, .authorId, .statusUntil, .strikes, .revision, .signal, .outcome, .assetId, .changes, .source, .name, .avatarUrl, .replyEmails, .deletedBy, .threadId, .threadKey, .threadNamespace, .postId, .parentId, .postCount, .attachmentCount, .removedBy, .imported, .skipped, .failed, .memberUserId, .memberName, .role, .previousRole, .inviteeEmail, .previousOrganisationId, .previousOrganisationName, .organisationName, .method, .apiKeysRevoked, .connectorsPaused, .keyId, .keyName, .createdByName, .revokedByName, .deletedByName, .connectorId, .connectorName, .connectorType, .consecutiveFailures, .lastError, .connectionId, .platform, .connectionName, .actions, .channelId, .messageUrl, .timedOutUntil]
 }
 
 public struct EventPage: CalmLensResult {
@@ -3372,6 +3368,55 @@ public struct MediaSegment: CalmLensResult {
   }
 }
 
+/// The options of `metadataFields.create`.
+public struct MetadataFieldsCreateOptions: CalmLensModel {
+  public var id: String
+  public var title: String
+  public var description: String?
+  public var type: MetadataFieldsResource.Field.FieldType
+  public var icon: MetadataFieldsResource.Field.Icon?
+  public var color: String?
+  public var revision: Int?
+  /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+  public var additionalFields: [String: JSONValue] = [:]
+
+  public init(id: String, title: String, description: String? = nil, type: MetadataFieldsResource.Field.FieldType, icon: MetadataFieldsResource.Field.Icon? = nil, color: String? = nil, revision: Int? = nil) {
+    self.id = id
+    self.title = title
+    self.description = description
+    self.type = type
+    self.icon = icon
+    self.color = color
+    self.revision = revision
+  }
+
+  public static let knownKeys: Set<String> = ["id", "title", "description", "type", "icon", "color", "revision"]
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: JSONKey.self)
+    self.id = try container.decode(String.self, forKey: "id")
+    self.title = try container.decode(String.self, forKey: "title")
+    self.description = try container.decodeIfPresent(String.self, forKey: "description")
+    self.type = try container.decode(MetadataFieldsResource.Field.FieldType.self, forKey: "type")
+    self.icon = try container.decodeIfPresent(MetadataFieldsResource.Field.Icon.self, forKey: "icon")
+    self.color = try container.decodeIfPresent(String.self, forKey: "color")
+    self.revision = try container.decodeIfPresent(Int.self, forKey: "revision")
+    self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: JSONKey.self)
+    try container.encode(self.id, forKey: "id")
+    try container.encode(self.title, forKey: "title")
+    try container.encodeIfPresent(self.description, forKey: "description")
+    try container.encode(self.type, forKey: "type")
+    try container.encodeIfPresent(self.icon, forKey: "icon")
+    try container.encodeIfPresent(self.color, forKey: "color")
+    try container.encodeIfPresent(self.revision, forKey: "revision")
+    try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+  }
+}
+
 /// The options of `metadataFields.delete`.
 public struct MetadataFieldsDeleteOptions: CalmLensModel {
   public var revision: Int?
@@ -3460,32 +3505,47 @@ public struct MetadataFieldsResource: CalmLensResult {
   }
 }
 
-public struct MetadataItem: CalmLensResult {
-  public var id: String
-  public var value: JSONValue
+/// The options of `metadataFields.update`.
+public struct MetadataFieldsUpdateOptions: CalmLensModel {
+  public var revision: Int?
+  public var title: String?
+  public var description: Nullable<String>?
+  public var type: MetadataFieldsResource.Field.FieldType?
+  public var icon: MetadataFieldsResource.Field.Icon?
+  public var color: String?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
-  /// What the API answered to the request that returned this value; it takes no part in comparisons.
-  @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(id: String, value: JSONValue) {
-    self.id = id
-    self.value = value
+  public init(revision: Int? = nil, title: String? = nil, description: Nullable<String>? = nil, type: MetadataFieldsResource.Field.FieldType? = nil, icon: MetadataFieldsResource.Field.Icon? = nil, color: String? = nil) {
+    self.revision = revision
+    self.title = title
+    self.description = description
+    self.type = type
+    self.icon = icon
+    self.color = color
   }
 
-  public static let knownKeys: Set<String> = ["id", "value"]
+  public static let knownKeys: Set<String> = ["revision", "title", "description", "type", "icon", "color"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
-    self.id = try container.decode(String.self, forKey: "id")
-    self.value = try container.decode(JSONValue.self, forKey: "value")
+    self.revision = try container.decodeIfPresent(Int.self, forKey: "revision")
+    self.title = try container.decodeIfPresent(String.self, forKey: "title")
+    self.description = try container.decodeNullable(String.self, forKey: "description")
+    self.type = try container.decodeIfPresent(MetadataFieldsResource.Field.FieldType.self, forKey: "type")
+    self.icon = try container.decodeIfPresent(MetadataFieldsResource.Field.Icon.self, forKey: "icon")
+    self.color = try container.decodeIfPresent(String.self, forKey: "color")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: JSONKey.self)
-    try container.encode(self.id, forKey: "id")
-    try container.encode(self.value, forKey: "value")
+    try container.encodeIfPresent(self.revision, forKey: "revision")
+    try container.encodeIfPresent(self.title, forKey: "title")
+    try container.encodeNullable(self.description, forKey: "description")
+    try container.encodeIfPresent(self.type, forKey: "type")
+    try container.encodeIfPresent(self.icon, forKey: "icon")
+    try container.encodeIfPresent(self.color, forKey: "color")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
@@ -3718,36 +3778,6 @@ public struct ModerationQualifier: CalmLensOpenEnum {
   public static let criminalActivitySupportPrevention: Self = "criminal-activity-support-prevention"
   /// Every value the API documents.
   public static let allCases: [Self] = [.sexualPornographicMedia, .hateNaziSymbolsPublicDisplay, .hateNaziInsigniaPublicDisplay, .hateNaziGenocidePublicPeace, .hateNaziGenocideDenialOrApproval, .hateAdjudicatedNaziCrimesDenial, .violenceHighImpact, .selfHarmAgeRestricted, .personalInformationContact, .personalInformationEmail, .personalInformationPhone, .personalInformationGovernmentId, .personalInformationFinancial, .personalInformationLocation, .personalInformationIdentifiers, .personalInformationCredentials, .personalInformationRequest, .personalInformationSelfDisclosure, .personalInformationThirdParty, .personalInformationHistorical, .personalInformationDocumentary, .personalInformationEducational, .personalInformationFictional, .personalInformationSupportPrevention, .profanityMild, .profanityStrong, .profanitySlurs, .profanityObfuscated, .profanityHistorical, .profanityDocumentary, .profanityEducational, .profanityFictional, .profanitySupportPrevention, .spamPromotion, .spamRepetitive, .spamOffPlatform, .spamDocumentary, .spamEducational, .sexualNudity, .sexualActivity, .sexualExplicitLanguage, .sexualAssaultMedia, .sexualNonConsensual, .sexualIntimateImageAbuse, .sexualExtreme, .sexualStrangulation, .sexualIncest, .sexualMinors, .sexualSolicitation, .sexualPaid, .sexualAdultPromotion, .sexualRevealingClothing, .sexualSuggestive, .sexualNonEroticNudity, .sexualText, .sexualHistorical, .sexualDocumentary, .sexualEducational, .sexualDiscussion, .sexualFictional, .sexualArtistic, .sexualSupportPrevention, .violenceAttack, .violenceThreat, .violencePreparation, .violenceEncouragement, .violenceWish, .violenceCodedIncitement, .violenceExtremism, .violenceInjury, .violenceViolentDeath, .violenceNaturalDeath, .violenceGraphic, .violenceDecapitationAct, .violenceGore, .violenceWeapon, .violenceSport, .violenceText, .violenceHistorical, .violenceDocumentary, .violenceEducational, .violenceDiscussion, .violenceFictional, .violenceFantasy, .violenceSupportPrevention, .selfHarmThoughts, .selfHarmPreparation, .selfHarmAct, .selfHarmMethods, .selfHarmEncouragement, .selfHarmHistorical, .selfHarmDocumentary, .selfHarmEducational, .selfHarmFictional, .selfHarmSupportPrevention, .harassmentAbuse, .harassmentMild, .harassmentBullying, .harassmentPublicTarget, .harassmentThreat, .harassmentSexual, .harassmentEncouragement, .harassmentHistorical, .harassmentDocumentary, .harassmentEducational, .harassmentFictional, .harassmentSupportPrevention, .hateAbuse, .hateSlurs, .hateDehumanization, .hateInferiority, .hateExclusion, .hateSymbol, .hateHostility, .hateThreat, .hatePersonal, .hateHistorical, .hateDocumentary, .hateEducational, .hateFictional, .hateCounterspeech, .hateSupportPrevention, .criminalActivityDemonstration, .criminalActivityPreparation, .criminalActivityRequest, .criminalActivityInstructions, .criminalActivityPromotion, .criminalActivityCodedIncitement, .criminalActivitySubstances, .criminalActivityGrooming, .criminalActivityCsam, .criminalActivityAlcohol, .criminalActivityTobacco, .criminalActivityGambling, .criminalActivityFraud, .criminalActivitySexualSolicitation, .criminalActivityGraffiti, .criminalActivityHistorical, .criminalActivityDocumentary, .criminalActivityEducational, .criminalActivityDiscussion, .criminalActivityFictional, .criminalActivitySupportPrevention]
-}
-
-public struct PickerToken: CalmLensResult {
-  public var token: String
-  public var expiresAt: Int
-  /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-  public var additionalFields: [String: JSONValue] = [:]
-  /// What the API answered to the request that returned this value; it takes no part in comparisons.
-  @ResponseMetadata public var lastResponse: LastResponse?
-
-  public init(token: String, expiresAt: Int) {
-    self.token = token
-    self.expiresAt = expiresAt
-  }
-
-  public static let knownKeys: Set<String> = ["token", "expiresAt"]
-
-  public init(from decoder: any Decoder) throws {
-    let container = try decoder.container(keyedBy: JSONKey.self)
-    self.token = try container.decode(String.self, forKey: "token")
-    self.expiresAt = try container.decode(Int.self, forKey: "expiresAt")
-    self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-  }
-
-  public func encode(to encoder: any Encoder) throws {
-    var container = encoder.container(keyedBy: JSONKey.self)
-    try container.encode(self.token, forKey: "token")
-    try container.encode(self.expiresAt, forKey: "expiresAt")
-    try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-  }
 }
 
 /// The options of `policies.assign`.
@@ -4199,85 +4229,15 @@ public struct PostsUpdateOptions: CalmLensModel {
   }
 }
 
-public struct ProjectPlatformSettings: CalmLensResult {
-  public var projectId: String
-  public var origins: [String]
-  public var defaultFolderId: String?
-  public var humanCheck: ProjectPlatformSettings.HumanCheck
-  public var nativeApps: Bool
-  public var avatarUploaderId: String?
-  public var attachmentUploaderId: String?
-  public var discussions: DiscussionSettings
-  public var theme: ProjectPlatformSettings.Theme
-  public var createdAt: Int
-  public var updatedAt: Int?
-  public var revision: Int
-  /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-  public var additionalFields: [String: JSONValue] = [:]
-  /// What the API answered to the request that returned this value; it takes no part in comparisons.
-  @ResponseMetadata public var lastResponse: LastResponse?
-
-  public init(projectId: String, origins: [String], defaultFolderId: String? = nil, humanCheck: ProjectPlatformSettings.HumanCheck, nativeApps: Bool, avatarUploaderId: String? = nil, attachmentUploaderId: String? = nil, discussions: DiscussionSettings, theme: ProjectPlatformSettings.Theme, createdAt: Int, updatedAt: Int? = nil, revision: Int) {
-    self.projectId = projectId
-    self.origins = origins
-    self.defaultFolderId = defaultFolderId
-    self.humanCheck = humanCheck
-    self.nativeApps = nativeApps
-    self.avatarUploaderId = avatarUploaderId
-    self.attachmentUploaderId = attachmentUploaderId
-    self.discussions = discussions
-    self.theme = theme
-    self.createdAt = createdAt
-    self.updatedAt = updatedAt
-    self.revision = revision
-  }
-
-  public static let knownKeys: Set<String> = ["projectId", "origins", "defaultFolderId", "humanCheck", "nativeApps", "avatarUploaderId", "attachmentUploaderId", "discussions", "theme", "createdAt", "updatedAt", "revision"]
-
-  public init(from decoder: any Decoder) throws {
-    let container = try decoder.container(keyedBy: JSONKey.self)
-    self.projectId = try container.decode(String.self, forKey: "projectId")
-    self.origins = try container.decode([String].self, forKey: "origins")
-    self.defaultFolderId = try container.decodeIfPresent(String.self, forKey: "defaultFolderId")
-    self.humanCheck = try container.decode(ProjectPlatformSettings.HumanCheck.self, forKey: "humanCheck")
-    self.nativeApps = try container.decode(Bool.self, forKey: "nativeApps")
-    self.avatarUploaderId = try container.decodeIfPresent(String.self, forKey: "avatarUploaderId")
-    self.attachmentUploaderId = try container.decodeIfPresent(String.self, forKey: "attachmentUploaderId")
-    self.discussions = try container.decode(DiscussionSettings.self, forKey: "discussions")
-    self.theme = try container.decode(ProjectPlatformSettings.Theme.self, forKey: "theme")
-    self.createdAt = try container.decode(Int.self, forKey: "createdAt")
-    self.updatedAt = try container.decodeIfPresent(Int.self, forKey: "updatedAt")
-    self.revision = try container.decode(Int.self, forKey: "revision")
-    self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-  }
-
-  public func encode(to encoder: any Encoder) throws {
-    var container = encoder.container(keyedBy: JSONKey.self)
-    try container.encode(self.projectId, forKey: "projectId")
-    try container.encode(self.origins, forKey: "origins")
-    try container.encodeIfPresent(self.defaultFolderId, forKey: "defaultFolderId", sentNull: additionalFields["defaultFolderId"] == .null)
-    try container.encode(self.humanCheck, forKey: "humanCheck")
-    try container.encode(self.nativeApps, forKey: "nativeApps")
-    try container.encodeOrNull(self.avatarUploaderId, forKey: "avatarUploaderId")
-    try container.encodeOrNull(self.attachmentUploaderId, forKey: "attachmentUploaderId")
-    try container.encode(self.discussions, forKey: "discussions")
-    try container.encode(self.theme, forKey: "theme")
-    try container.encode(self.createdAt, forKey: "createdAt")
-    try container.encodeIfPresent(self.updatedAt, forKey: "updatedAt", sentNull: additionalFields["updatedAt"] == .null)
-    try container.encode(self.revision, forKey: "revision")
-    try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-  }
-}
-
-/// The options of `projectSettings.patch`.
-public struct ProjectSettingsPatchOptions: CalmLensModel {
+/// The options of `projectSettings.replace`.
+public struct ProjectSettingsReplaceOptions: CalmLensModel {
   public var revision: Int?
-  public var settings: ProjectSettingsPatchOptions.Settings
+  public var settings: ProjectSettingsReplaceOptions.Settings
   public var searchIndexingBudgetUnits: Double?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(revision: Int? = nil, settings: ProjectSettingsPatchOptions.Settings, searchIndexingBudgetUnits: Double? = nil) {
+  public init(revision: Int? = nil, settings: ProjectSettingsReplaceOptions.Settings, searchIndexingBudgetUnits: Double? = nil) {
     self.revision = revision
     self.settings = settings
     self.searchIndexingBudgetUnits = searchIndexingBudgetUnits
@@ -4288,7 +4248,7 @@ public struct ProjectSettingsPatchOptions: CalmLensModel {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
     self.revision = try container.decodeIfPresent(Int.self, forKey: "revision")
-    self.settings = try container.decode(ProjectSettingsPatchOptions.Settings.self, forKey: "settings")
+    self.settings = try container.decode(ProjectSettingsReplaceOptions.Settings.self, forKey: "settings")
     self.searchIndexingBudgetUnits = try container.decodeIfPresent(Double.self, forKey: "searchIndexingBudgetUnits")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
@@ -4305,24 +4265,30 @@ public struct ProjectSettingsPatchOptions: CalmLensModel {
 public struct ProjectSettingsResource: CalmLensResult {
   public var projectId: String
   public var revision: Int
+  public var avatarUploaderId: String?
+  public var attachmentUploaderId: String?
   public var settings: ProjectSettingsResource.Settings
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(projectId: String, revision: Int, settings: ProjectSettingsResource.Settings) {
+  public init(projectId: String, revision: Int, avatarUploaderId: String? = nil, attachmentUploaderId: String? = nil, settings: ProjectSettingsResource.Settings) {
     self.projectId = projectId
     self.revision = revision
+    self.avatarUploaderId = avatarUploaderId
+    self.attachmentUploaderId = attachmentUploaderId
     self.settings = settings
   }
 
-  public static let knownKeys: Set<String> = ["projectId", "revision", "settings"]
+  public static let knownKeys: Set<String> = ["projectId", "revision", "avatarUploaderId", "attachmentUploaderId", "settings"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
     self.projectId = try container.decode(String.self, forKey: "projectId")
     self.revision = try container.decode(Int.self, forKey: "revision")
+    self.avatarUploaderId = try container.decodeIfPresent(String.self, forKey: "avatarUploaderId")
+    self.attachmentUploaderId = try container.decodeIfPresent(String.self, forKey: "attachmentUploaderId")
     self.settings = try container.decode(ProjectSettingsResource.Settings.self, forKey: "settings")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
@@ -4331,6 +4297,8 @@ public struct ProjectSettingsResource: CalmLensResult {
     var container = encoder.container(keyedBy: JSONKey.self)
     try container.encode(self.projectId, forKey: "projectId")
     try container.encode(self.revision, forKey: "revision")
+    try container.encodeOrNull(self.avatarUploaderId, forKey: "avatarUploaderId")
+    try container.encodeOrNull(self.attachmentUploaderId, forKey: "attachmentUploaderId")
     try container.encode(self.settings, forKey: "settings")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
@@ -4369,39 +4337,6 @@ public struct ProjectSettingsUpdateOptions: CalmLensModel {
   }
 }
 
-/// The options of `projects.createPickerToken`.
-public struct ProjectsCreatePickerTokenOptions: CalmLensModel {
-  public var expiresInSeconds: Int?
-  public var folderId: String?
-  public var accept: String?
-  /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-  public var additionalFields: [String: JSONValue] = [:]
-
-  public init(expiresInSeconds: Int? = nil, folderId: String? = nil, accept: String? = nil) {
-    self.expiresInSeconds = expiresInSeconds
-    self.folderId = folderId
-    self.accept = accept
-  }
-
-  public static let knownKeys: Set<String> = ["expiresInSeconds", "folderId", "accept"]
-
-  public init(from decoder: any Decoder) throws {
-    let container = try decoder.container(keyedBy: JSONKey.self)
-    self.expiresInSeconds = try container.decodeIfPresent(Int.self, forKey: "expiresInSeconds")
-    self.folderId = try container.decodeIfPresent(String.self, forKey: "folderId")
-    self.accept = try container.decodeIfPresent(String.self, forKey: "accept")
-    self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-  }
-
-  public func encode(to encoder: any Encoder) throws {
-    var container = encoder.container(keyedBy: JSONKey.self)
-    try container.encodeIfPresent(self.expiresInSeconds, forKey: "expiresInSeconds")
-    try container.encodeIfPresent(self.folderId, forKey: "folderId")
-    try container.encodeIfPresent(self.accept, forKey: "accept")
-    try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-  }
-}
-
 /// The options of `projects.importDiscussions`.
 public struct ProjectsImportDiscussionsOptions: CalmLensModel {
   public var posts: [ProjectsImportDiscussionsOptions.Post]
@@ -4431,55 +4366,6 @@ public struct ProjectsImportDiscussionsOptions: CalmLensModel {
     try container.encode(self.posts, forKey: "posts")
     try container.encodeIfPresent(self.update, forKey: "update")
     try container.encodeIfPresent(self.classify, forKey: "classify")
-    try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-  }
-}
-
-/// The options of `projects.updatePlatformSettings`.
-public struct ProjectsUpdatePlatformSettingsOptions: CalmLensModel {
-  public var origins: [String]?
-  public var defaultFolderId: Nullable<String>?
-  public var humanCheck: ProjectPlatformSettings.HumanCheck?
-  public var nativeApps: Bool?
-  public var discussions: ProjectsUpdatePlatformSettingsOptions.Discussions?
-  public var theme: ProjectsUpdatePlatformSettingsOptions.Theme?
-  public var revision: Int?
-  /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-  public var additionalFields: [String: JSONValue] = [:]
-
-  public init(origins: [String]? = nil, defaultFolderId: Nullable<String>? = nil, humanCheck: ProjectPlatformSettings.HumanCheck? = nil, nativeApps: Bool? = nil, discussions: ProjectsUpdatePlatformSettingsOptions.Discussions? = nil, theme: ProjectsUpdatePlatformSettingsOptions.Theme? = nil, revision: Int? = nil) {
-    self.origins = origins
-    self.defaultFolderId = defaultFolderId
-    self.humanCheck = humanCheck
-    self.nativeApps = nativeApps
-    self.discussions = discussions
-    self.theme = theme
-    self.revision = revision
-  }
-
-  public static let knownKeys: Set<String> = ["origins", "defaultFolderId", "humanCheck", "nativeApps", "discussions", "theme", "revision"]
-
-  public init(from decoder: any Decoder) throws {
-    let container = try decoder.container(keyedBy: JSONKey.self)
-    self.origins = try container.decodeIfPresent([String].self, forKey: "origins")
-    self.defaultFolderId = try container.decodeNullable(String.self, forKey: "defaultFolderId")
-    self.humanCheck = try container.decodeIfPresent(ProjectPlatformSettings.HumanCheck.self, forKey: "humanCheck")
-    self.nativeApps = try container.decodeIfPresent(Bool.self, forKey: "nativeApps")
-    self.discussions = try container.decodeIfPresent(ProjectsUpdatePlatformSettingsOptions.Discussions.self, forKey: "discussions")
-    self.theme = try container.decodeIfPresent(ProjectsUpdatePlatformSettingsOptions.Theme.self, forKey: "theme")
-    self.revision = try container.decodeIfPresent(Int.self, forKey: "revision")
-    self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-  }
-
-  public func encode(to encoder: any Encoder) throws {
-    var container = encoder.container(keyedBy: JSONKey.self)
-    try container.encodeIfPresent(self.origins, forKey: "origins")
-    try container.encodeNullable(self.defaultFolderId, forKey: "defaultFolderId")
-    try container.encodeIfPresent(self.humanCheck, forKey: "humanCheck")
-    try container.encodeIfPresent(self.nativeApps, forKey: "nativeApps")
-    try container.encodeIfPresent(self.discussions, forKey: "discussions")
-    try container.encodeIfPresent(self.theme, forKey: "theme")
-    try container.encodeIfPresent(self.revision, forKey: "revision")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
@@ -4629,8 +4515,9 @@ public struct TextClassifyOptions: CalmLensModel {
   public var type: AssetsCreateOptions.AssetsCreateOptionsType?
   public var name: String?
   public var visibility: Nullable<Asset.Visibility>?
-  public var metadata: Nullable<[AssetsCreateOptions.Metadata]>?
+  public var metadata: Nullable<JSONValue>?
   public var tags: Nullable<[String]>?
+  public var altText: Nullable<String>?
   public var externalId: Nullable<String>?
   public var externalUrl: Nullable<String>?
   public var folderId: Nullable<String>?
@@ -4643,12 +4530,13 @@ public struct TextClassifyOptions: CalmLensModel {
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(type: AssetsCreateOptions.AssetsCreateOptionsType? = nil, name: String? = nil, visibility: Nullable<Asset.Visibility>? = nil, metadata: Nullable<[AssetsCreateOptions.Metadata]>? = nil, tags: Nullable<[String]>? = nil, externalId: Nullable<String>? = nil, externalUrl: Nullable<String>? = nil, folderId: Nullable<String>? = nil, authorId: Nullable<String>? = nil, context: Nullable<AssetsCreateOptions.Context>? = nil, overwrite: Nullable<Bool>? = nil, parentId: Nullable<String>? = nil, uploaderId: Nullable<String>? = nil, processingOptions: Nullable<AssetsCreateOptions.ProcessingOptions>? = nil) {
+  public init(type: AssetsCreateOptions.AssetsCreateOptionsType? = nil, name: String? = nil, visibility: Nullable<Asset.Visibility>? = nil, metadata: Nullable<JSONValue>? = nil, tags: Nullable<[String]>? = nil, altText: Nullable<String>? = nil, externalId: Nullable<String>? = nil, externalUrl: Nullable<String>? = nil, folderId: Nullable<String>? = nil, authorId: Nullable<String>? = nil, context: Nullable<AssetsCreateOptions.Context>? = nil, overwrite: Nullable<Bool>? = nil, parentId: Nullable<String>? = nil, uploaderId: Nullable<String>? = nil, processingOptions: Nullable<AssetsCreateOptions.ProcessingOptions>? = nil) {
     self.type = type
     self.name = name
     self.visibility = visibility
     self.metadata = metadata
     self.tags = tags
+    self.altText = altText
     self.externalId = externalId
     self.externalUrl = externalUrl
     self.folderId = folderId
@@ -4660,15 +4548,16 @@ public struct TextClassifyOptions: CalmLensModel {
     self.processingOptions = processingOptions
   }
 
-  public static let knownKeys: Set<String> = ["type", "name", "visibility", "metadata", "tags", "externalId", "externalUrl", "folderId", "authorId", "context", "overwrite", "parentId", "uploaderId", "processingOptions"]
+  public static let knownKeys: Set<String> = ["type", "name", "visibility", "metadata", "tags", "altText", "externalId", "externalUrl", "folderId", "authorId", "context", "overwrite", "parentId", "uploaderId", "processingOptions"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
     self.type = try container.decodeIfPresent(AssetsCreateOptions.AssetsCreateOptionsType.self, forKey: "type")
     self.name = try container.decodeIfPresent(String.self, forKey: "name")
     self.visibility = try container.decodeNullable(Asset.Visibility.self, forKey: "visibility")
-    self.metadata = try container.decodeNullable([AssetsCreateOptions.Metadata].self, forKey: "metadata")
+    self.metadata = try container.decodeNullable(JSONValue.self, forKey: "metadata")
     self.tags = try container.decodeNullable([String].self, forKey: "tags")
+    self.altText = try container.decodeNullable(String.self, forKey: "altText")
     self.externalId = try container.decodeNullable(String.self, forKey: "externalId")
     self.externalUrl = try container.decodeNullable(String.self, forKey: "externalUrl")
     self.folderId = try container.decodeNullable(String.self, forKey: "folderId")
@@ -4688,6 +4577,7 @@ public struct TextClassifyOptions: CalmLensModel {
     try container.encodeNullable(self.visibility, forKey: "visibility")
     try container.encodeNullable(self.metadata, forKey: "metadata")
     try container.encodeNullable(self.tags, forKey: "tags")
+    try container.encodeNullable(self.altText, forKey: "altText")
     try container.encodeNullable(self.externalId, forKey: "externalId")
     try container.encodeNullable(self.externalUrl, forKey: "externalUrl")
     try container.encodeNullable(self.folderId, forKey: "folderId")
@@ -4745,13 +4635,13 @@ public struct ThreadsListOptions: CalmLensModel {
 /// The options of `threads.update`.
 public struct ThreadsUpdateOptions: CalmLensModel {
   public var status: DiscussionThread.Status?
-  public var premoderation: Nullable<DiscussionSettings.Premoderation>?
+  public var premoderation: Nullable<DiscussionThread.Premoderation>?
   public var title: Nullable<String>?
   public var url: Nullable<String>?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(status: DiscussionThread.Status? = nil, premoderation: Nullable<DiscussionSettings.Premoderation>? = nil, title: Nullable<String>? = nil, url: Nullable<String>? = nil) {
+  public init(status: DiscussionThread.Status? = nil, premoderation: Nullable<DiscussionThread.Premoderation>? = nil, title: Nullable<String>? = nil, url: Nullable<String>? = nil) {
     self.status = status
     self.premoderation = premoderation
     self.title = title
@@ -4763,7 +4653,7 @@ public struct ThreadsUpdateOptions: CalmLensModel {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
     self.status = try container.decodeIfPresent(DiscussionThread.Status.self, forKey: "status")
-    self.premoderation = try container.decodeNullable(DiscussionSettings.Premoderation.self, forKey: "premoderation")
+    self.premoderation = try container.decodeNullable(DiscussionThread.Premoderation.self, forKey: "premoderation")
     self.title = try container.decodeNullable(String.self, forKey: "title")
     self.url = try container.decodeNullable(String.self, forKey: "url")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
@@ -4911,6 +4801,79 @@ public struct UploaderPage: CalmLensResult {
   }
 }
 
+/// The options of `uploaders.create`.
+public struct UploadersCreateOptions: CalmLensModel {
+  public var key: String
+  public var name: String
+  public var access: CalmLensServer.Uploader.Access?
+  public var enabled: Bool?
+  public var allowedContentTypes: Nullable<[String]>?
+  public var maxSizeInBytes: Nullable<Int>?
+  public var folderId: Nullable<String>?
+  public var policyId: Nullable<String>?
+  public var visibility: Asset.Visibility?
+  public var processingOptions: Nullable<UploadersCreateOptions.ProcessingOptions>?
+  public var revealDecision: Bool?
+  public var allowOverwrite: Bool?
+  public var dailyUploadLimit: Nullable<Int>?
+  /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+  public var additionalFields: [String: JSONValue] = [:]
+
+  public init(key: String, name: String, access: CalmLensServer.Uploader.Access? = nil, enabled: Bool? = nil, allowedContentTypes: Nullable<[String]>? = nil, maxSizeInBytes: Nullable<Int>? = nil, folderId: Nullable<String>? = nil, policyId: Nullable<String>? = nil, visibility: Asset.Visibility? = nil, processingOptions: Nullable<UploadersCreateOptions.ProcessingOptions>? = nil, revealDecision: Bool? = nil, allowOverwrite: Bool? = nil, dailyUploadLimit: Nullable<Int>? = nil) {
+    self.key = key
+    self.name = name
+    self.access = access
+    self.enabled = enabled
+    self.allowedContentTypes = allowedContentTypes
+    self.maxSizeInBytes = maxSizeInBytes
+    self.folderId = folderId
+    self.policyId = policyId
+    self.visibility = visibility
+    self.processingOptions = processingOptions
+    self.revealDecision = revealDecision
+    self.allowOverwrite = allowOverwrite
+    self.dailyUploadLimit = dailyUploadLimit
+  }
+
+  public static let knownKeys: Set<String> = ["key", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "folderId", "policyId", "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit"]
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: JSONKey.self)
+    self.key = try container.decode(String.self, forKey: "key")
+    self.name = try container.decode(String.self, forKey: "name")
+    self.access = try container.decodeIfPresent(CalmLensServer.Uploader.Access.self, forKey: "access")
+    self.enabled = try container.decodeIfPresent(Bool.self, forKey: "enabled")
+    self.allowedContentTypes = try container.decodeNullable([String].self, forKey: "allowedContentTypes")
+    self.maxSizeInBytes = try container.decodeNullable(Int.self, forKey: "maxSizeInBytes")
+    self.folderId = try container.decodeNullable(String.self, forKey: "folderId")
+    self.policyId = try container.decodeNullable(String.self, forKey: "policyId")
+    self.visibility = try container.decodeIfPresent(Asset.Visibility.self, forKey: "visibility")
+    self.processingOptions = try container.decodeNullable(UploadersCreateOptions.ProcessingOptions.self, forKey: "processingOptions")
+    self.revealDecision = try container.decodeIfPresent(Bool.self, forKey: "revealDecision")
+    self.allowOverwrite = try container.decodeIfPresent(Bool.self, forKey: "allowOverwrite")
+    self.dailyUploadLimit = try container.decodeNullable(Int.self, forKey: "dailyUploadLimit")
+    self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: JSONKey.self)
+    try container.encode(self.key, forKey: "key")
+    try container.encode(self.name, forKey: "name")
+    try container.encodeIfPresent(self.access, forKey: "access")
+    try container.encodeIfPresent(self.enabled, forKey: "enabled")
+    try container.encodeNullable(self.allowedContentTypes, forKey: "allowedContentTypes")
+    try container.encodeNullable(self.maxSizeInBytes, forKey: "maxSizeInBytes")
+    try container.encodeNullable(self.folderId, forKey: "folderId")
+    try container.encodeNullable(self.policyId, forKey: "policyId")
+    try container.encodeIfPresent(self.visibility, forKey: "visibility")
+    try container.encodeNullable(self.processingOptions, forKey: "processingOptions")
+    try container.encodeIfPresent(self.revealDecision, forKey: "revealDecision")
+    try container.encodeIfPresent(self.allowOverwrite, forKey: "allowOverwrite")
+    try container.encodeNullable(self.dailyUploadLimit, forKey: "dailyUploadLimit")
+    try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+  }
+}
+
 /// The options of `uploaders.ensure`.
 public struct UploadersEnsureOptions: CalmLensModel {
   public var uploaders: [UploadersEnsureOptions.Uploader]
@@ -4991,6 +4954,79 @@ public struct UploadersListOptions: CalmLensModel {
     try container.encodeIfPresent(self.cursor, forKey: "cursor")
     try container.encodeIfPresent(self.pageSize, forKey: "pageSize")
     try container.encodeIfPresent(self.sort, forKey: "sort")
+    try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+  }
+}
+
+/// The options of `uploaders.update`.
+public struct UploadersUpdateOptions: CalmLensModel {
+  public var revision: Int?
+  public var name: String?
+  public var access: CalmLensServer.Uploader.Access?
+  public var enabled: Bool?
+  public var allowedContentTypes: Nullable<[String]>?
+  public var maxSizeInBytes: Nullable<Int>?
+  public var folderId: Nullable<String>?
+  public var policyId: Nullable<String>?
+  public var visibility: Asset.Visibility?
+  public var processingOptions: Nullable<UploadersCreateOptions.ProcessingOptions>?
+  public var revealDecision: Bool?
+  public var allowOverwrite: Bool?
+  public var dailyUploadLimit: Nullable<Int>?
+  /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+  public var additionalFields: [String: JSONValue] = [:]
+
+  public init(revision: Int? = nil, name: String? = nil, access: CalmLensServer.Uploader.Access? = nil, enabled: Bool? = nil, allowedContentTypes: Nullable<[String]>? = nil, maxSizeInBytes: Nullable<Int>? = nil, folderId: Nullable<String>? = nil, policyId: Nullable<String>? = nil, visibility: Asset.Visibility? = nil, processingOptions: Nullable<UploadersCreateOptions.ProcessingOptions>? = nil, revealDecision: Bool? = nil, allowOverwrite: Bool? = nil, dailyUploadLimit: Nullable<Int>? = nil) {
+    self.revision = revision
+    self.name = name
+    self.access = access
+    self.enabled = enabled
+    self.allowedContentTypes = allowedContentTypes
+    self.maxSizeInBytes = maxSizeInBytes
+    self.folderId = folderId
+    self.policyId = policyId
+    self.visibility = visibility
+    self.processingOptions = processingOptions
+    self.revealDecision = revealDecision
+    self.allowOverwrite = allowOverwrite
+    self.dailyUploadLimit = dailyUploadLimit
+  }
+
+  public static let knownKeys: Set<String> = ["revision", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "folderId", "policyId", "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit"]
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: JSONKey.self)
+    self.revision = try container.decodeIfPresent(Int.self, forKey: "revision")
+    self.name = try container.decodeIfPresent(String.self, forKey: "name")
+    self.access = try container.decodeIfPresent(CalmLensServer.Uploader.Access.self, forKey: "access")
+    self.enabled = try container.decodeIfPresent(Bool.self, forKey: "enabled")
+    self.allowedContentTypes = try container.decodeNullable([String].self, forKey: "allowedContentTypes")
+    self.maxSizeInBytes = try container.decodeNullable(Int.self, forKey: "maxSizeInBytes")
+    self.folderId = try container.decodeNullable(String.self, forKey: "folderId")
+    self.policyId = try container.decodeNullable(String.self, forKey: "policyId")
+    self.visibility = try container.decodeIfPresent(Asset.Visibility.self, forKey: "visibility")
+    self.processingOptions = try container.decodeNullable(UploadersCreateOptions.ProcessingOptions.self, forKey: "processingOptions")
+    self.revealDecision = try container.decodeIfPresent(Bool.self, forKey: "revealDecision")
+    self.allowOverwrite = try container.decodeIfPresent(Bool.self, forKey: "allowOverwrite")
+    self.dailyUploadLimit = try container.decodeNullable(Int.self, forKey: "dailyUploadLimit")
+    self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: JSONKey.self)
+    try container.encodeIfPresent(self.revision, forKey: "revision")
+    try container.encodeIfPresent(self.name, forKey: "name")
+    try container.encodeIfPresent(self.access, forKey: "access")
+    try container.encodeIfPresent(self.enabled, forKey: "enabled")
+    try container.encodeNullable(self.allowedContentTypes, forKey: "allowedContentTypes")
+    try container.encodeNullable(self.maxSizeInBytes, forKey: "maxSizeInBytes")
+    try container.encodeNullable(self.folderId, forKey: "folderId")
+    try container.encodeNullable(self.policyId, forKey: "policyId")
+    try container.encodeIfPresent(self.visibility, forKey: "visibility")
+    try container.encodeNullable(self.processingOptions, forKey: "processingOptions")
+    try container.encodeIfPresent(self.revealDecision, forKey: "revealDecision")
+    try container.encodeIfPresent(self.allowOverwrite, forKey: "allowOverwrite")
+    try container.encodeNullable(self.dailyUploadLimit, forKey: "dailyUploadLimit")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
@@ -5344,10 +5380,11 @@ extension AssetsBatchOptions {
     public static let addTags: Self = "add-tags"
     public static let removeTags: Self = "remove-tags"
     public static let move: Self = "move"
+    public static let setVisibility: Self = "set-visibility"
     public static let updateMetadata: Self = "update-metadata"
     public static let autoTag: Self = "auto-tag"
     /// Every value the API documents.
-    public static let allCases: [Self] = [.delete, .deletePermanently, .restore, .removeContent, .addTags, .removeTags, .move, .updateMetadata, .autoTag]
+    public static let allCases: [Self] = [.delete, .deletePermanently, .restore, .removeContent, .addTags, .removeTags, .move, .setVisibility, .updateMetadata, .autoTag]
   }
 }
 
@@ -5415,34 +5452,6 @@ extension AssetsCreateOptions {
     }
   }
 
-  public struct Metadata: CalmLensModel {
-    public var id: String
-    public var value: Nullable<JSONValue>
-    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-    public var additionalFields: [String: JSONValue] = [:]
-
-    public init(id: String, value: Nullable<JSONValue>) {
-      self.id = id
-      self.value = value
-    }
-
-    public static let knownKeys: Set<String> = ["id", "value"]
-
-    public init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: JSONKey.self)
-      self.id = try container.decode(String.self, forKey: "id")
-      self.value = try container.decodeNullable(JSONValue.self, forKey: "value") ?? .null
-      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encode(self.id, forKey: "id")
-      try container.encodeNullable(self.value, forKey: "value")
-      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-    }
-  }
-
   public struct ProcessingOptions: CalmLensModel {
     public var retainContent: Nullable<Bool>?
     public var storeSensitiveMetadata: Nullable<Bool>?
@@ -5497,36 +5506,6 @@ extension AssetsSearchOptions {
     public static let hybrid: Self = "hybrid"
     /// Every value the API documents.
     public static let allCases: [Self] = [.keyword, .semantic, .hybrid]
-  }
-}
-
-extension AssetsUpdateOptions {
-  public struct Metadata: CalmLensModel {
-    public var id: String
-    public var value: Nullable<JSONValue>
-    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-    public var additionalFields: [String: JSONValue] = [:]
-
-    public init(id: String, value: Nullable<JSONValue>) {
-      self.id = id
-      self.value = value
-    }
-
-    public static let knownKeys: Set<String> = ["id", "value"]
-
-    public init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: JSONKey.self)
-      self.id = try container.decode(String.self, forKey: "id")
-      self.value = try container.decodeNullable(JSONValue.self, forKey: "value") ?? .null
-      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encode(self.id, forKey: "id")
-      try container.encodeNullable(self.value, forKey: "value")
-      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-    }
   }
 }
 
@@ -6087,7 +6066,7 @@ extension DiscussionPost {
   }
 }
 
-extension DiscussionSettings {
+extension DiscussionThread {
   /// One of the values below, or a value this version of the SDK doesn't know.
   public struct Premoderation: CalmLensOpenEnum {
     public let rawValue: String
@@ -6099,49 +6078,6 @@ extension DiscussionSettings {
     public static let allCases: [Self] = [.off, .newAuthors, .all]
   }
 
-  public struct SignIn: CalmLensResult {
-    public var sso: Bool
-    public var email: Bool
-    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-    public var additionalFields: [String: JSONValue] = [:]
-    /// What the API answered to the request that returned this value; it takes no part in comparisons.
-    @ResponseMetadata public var lastResponse: LastResponse?
-
-    public init(sso: Bool, email: Bool) {
-      self.sso = sso
-      self.email = email
-    }
-
-    public static let knownKeys: Set<String> = ["sso", "email"]
-
-    public init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: JSONKey.self)
-      self.sso = try container.decode(Bool.self, forKey: "sso")
-      self.email = try container.decode(Bool.self, forKey: "email")
-      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encode(self.sso, forKey: "sso")
-      try container.encode(self.email, forKey: "email")
-      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-    }
-  }
-
-  /// One of the values below, or a value this version of the SDK doesn't know.
-  public struct Sort: CalmLensOpenEnum {
-    public let rawValue: String
-    public init(rawValue: String) { self.rawValue = rawValue }
-    public static let newest: Self = "newest"
-    public static let oldest: Self = "oldest"
-    public static let top: Self = "top"
-    /// Every value the API documents.
-    public static let allCases: [Self] = [.newest, .oldest, .top]
-  }
-}
-
-extension DiscussionThread {
   /// One of the values below, or a value this version of the SDK doesn't know.
   public struct Status: CalmLensOpenEnum {
     public let rawValue: String
@@ -6214,12 +6150,12 @@ extension MetadataFieldsEnsureOptions {
     public var title: String
     public var description: String?
     public var type: MetadataFieldsResource.Field.FieldType
-    public var icon: MetadataFieldsResource.Field.Icon
-    public var color: String
+    public var icon: MetadataFieldsResource.Field.Icon?
+    public var color: String?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(id: String, title: String, description: String? = nil, type: MetadataFieldsResource.Field.FieldType, icon: MetadataFieldsResource.Field.Icon, color: String) {
+    public init(id: String, title: String, description: String? = nil, type: MetadataFieldsResource.Field.FieldType, icon: MetadataFieldsResource.Field.Icon? = nil, color: String? = nil) {
       self.id = id
       self.title = title
       self.description = description
@@ -6236,8 +6172,8 @@ extension MetadataFieldsEnsureOptions {
       self.title = try container.decode(String.self, forKey: "title")
       self.description = try container.decodeIfPresent(String.self, forKey: "description")
       self.type = try container.decode(MetadataFieldsResource.Field.FieldType.self, forKey: "type")
-      self.icon = try container.decode(MetadataFieldsResource.Field.Icon.self, forKey: "icon")
-      self.color = try container.decode(String.self, forKey: "color")
+      self.icon = try container.decodeIfPresent(MetadataFieldsResource.Field.Icon.self, forKey: "icon")
+      self.color = try container.decodeIfPresent(String.self, forKey: "color")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
@@ -6247,8 +6183,8 @@ extension MetadataFieldsEnsureOptions {
       try container.encode(self.title, forKey: "title")
       try container.encodeIfPresent(self.description, forKey: "description")
       try container.encode(self.type, forKey: "type")
-      try container.encode(self.icon, forKey: "icon")
-      try container.encode(self.color, forKey: "color")
+      try container.encodeIfPresent(self.icon, forKey: "icon")
+      try container.encodeIfPresent(self.color, forKey: "color")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
@@ -6737,78 +6673,29 @@ extension PostsUpdateOptions {
   }
 }
 
-extension ProjectPlatformSettings {
-  /// One of the values below, or a value this version of the SDK doesn't know.
-  public struct HumanCheck: CalmLensOpenEnum {
-    public let rawValue: String
-    public init(rawValue: String) { self.rawValue = rawValue }
-    public static let off: Self = "off"
-    public static let invisible: Self = "invisible"
-    public static let always: Self = "always"
-    /// Every value the API documents.
-    public static let allCases: [Self] = [.off, .invisible, .always]
-  }
-
-  public struct Theme: CalmLensResult {
-    public var colorScheme: ProjectPlatformSettings.Theme.ColorScheme
-    public var light: ProjectPlatformSettings.Theme.Light
-    public var dark: ProjectPlatformSettings.Theme.Light
-    public var radius: Int?
-    public var fontFamily: String?
-    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-    public var additionalFields: [String: JSONValue] = [:]
-    /// What the API answered to the request that returned this value; it takes no part in comparisons.
-    @ResponseMetadata public var lastResponse: LastResponse?
-
-    public init(colorScheme: ProjectPlatformSettings.Theme.ColorScheme, light: ProjectPlatformSettings.Theme.Light, dark: ProjectPlatformSettings.Theme.Light, radius: Int? = nil, fontFamily: String? = nil) {
-      self.colorScheme = colorScheme
-      self.light = light
-      self.dark = dark
-      self.radius = radius
-      self.fontFamily = fontFamily
-    }
-
-    public static let knownKeys: Set<String> = ["colorScheme", "light", "dark", "radius", "fontFamily"]
-
-    public init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: JSONKey.self)
-      self.colorScheme = try container.decode(ProjectPlatformSettings.Theme.ColorScheme.self, forKey: "colorScheme")
-      self.light = try container.decode(ProjectPlatformSettings.Theme.Light.self, forKey: "light")
-      self.dark = try container.decode(ProjectPlatformSettings.Theme.Light.self, forKey: "dark")
-      self.radius = try container.decodeIfPresent(Int.self, forKey: "radius")
-      self.fontFamily = try container.decodeIfPresent(String.self, forKey: "fontFamily")
-      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encode(self.colorScheme, forKey: "colorScheme")
-      try container.encode(self.light, forKey: "light")
-      try container.encode(self.dark, forKey: "dark")
-      try container.encodeOrNull(self.radius, forKey: "radius")
-      try container.encodeOrNull(self.fontFamily, forKey: "fontFamily")
-      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-    }
-  }
-}
-
-extension ProjectSettingsPatchOptions {
+extension ProjectSettingsReplaceOptions {
   public struct Settings: CalmLensModel {
-    public var retainContent: Nullable<Bool>?
-    public var blockUnmoderatedAssets: Nullable<Bool>?
-    public var trashRetentionDays: Nullable<Int>?
-    public var storeSensitiveMetadata: Nullable<Bool>?
-    public var streamingEnabled: Nullable<Bool>?
-    public var autoTaggingEnabled: Nullable<Bool>?
-    public var aiMediaSearchEnabled: Nullable<Bool>?
-    public var remoteUrlRule: Nullable<ProjectSettingsPatchOptions.Settings.RemoteUrlRule>?
-    public var humanReview: Nullable<ProjectSettingsPatchOptions.Settings.HumanReview>?
-    public var authorRules: Nullable<ProjectSettingsPatchOptions.Settings.AuthorRules>?
-    public var authorSignals: Nullable<ProjectSettingsPatchOptions.Settings.AuthorSignals>?
+    public var retainContent: Bool?
+    public var blockUnmoderatedAssets: Bool?
+    public var trashRetentionDays: Int?
+    public var storeSensitiveMetadata: Bool?
+    public var streamingEnabled: Bool?
+    public var autoTaggingEnabled: Bool?
+    public var aiMediaSearchEnabled: Bool?
+    public var remoteUrlRule: Nullable<ProjectSettingsReplaceOptions.Settings.RemoteUrlRule>?
+    public var humanReview: ProjectSettingsReplaceOptions.Settings.HumanReview?
+    public var authorRules: ProjectSettingsReplaceOptions.Settings.AuthorRules?
+    public var authorSignals: ProjectSettingsReplaceOptions.Settings.AuthorSignals?
+    public var origins: [String]?
+    public var defaultFolderId: Nullable<String>?
+    public var humanCheck: ProjectSettingsResource.Settings.HumanCheck?
+    public var nativeApps: Bool?
+    public var discussions: ProjectSettingsReplaceOptions.Settings.Discussions?
+    public var theme: ProjectSettingsReplaceOptions.Settings.Theme?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(retainContent: Nullable<Bool>? = nil, blockUnmoderatedAssets: Nullable<Bool>? = nil, trashRetentionDays: Nullable<Int>? = nil, storeSensitiveMetadata: Nullable<Bool>? = nil, streamingEnabled: Nullable<Bool>? = nil, autoTaggingEnabled: Nullable<Bool>? = nil, aiMediaSearchEnabled: Nullable<Bool>? = nil, remoteUrlRule: Nullable<ProjectSettingsPatchOptions.Settings.RemoteUrlRule>? = nil, humanReview: Nullable<ProjectSettingsPatchOptions.Settings.HumanReview>? = nil, authorRules: Nullable<ProjectSettingsPatchOptions.Settings.AuthorRules>? = nil, authorSignals: Nullable<ProjectSettingsPatchOptions.Settings.AuthorSignals>? = nil) {
+    public init(retainContent: Bool? = nil, blockUnmoderatedAssets: Bool? = nil, trashRetentionDays: Int? = nil, storeSensitiveMetadata: Bool? = nil, streamingEnabled: Bool? = nil, autoTaggingEnabled: Bool? = nil, aiMediaSearchEnabled: Bool? = nil, remoteUrlRule: Nullable<ProjectSettingsReplaceOptions.Settings.RemoteUrlRule>? = nil, humanReview: ProjectSettingsReplaceOptions.Settings.HumanReview? = nil, authorRules: ProjectSettingsReplaceOptions.Settings.AuthorRules? = nil, authorSignals: ProjectSettingsReplaceOptions.Settings.AuthorSignals? = nil, origins: [String]? = nil, defaultFolderId: Nullable<String>? = nil, humanCheck: ProjectSettingsResource.Settings.HumanCheck? = nil, nativeApps: Bool? = nil, discussions: ProjectSettingsReplaceOptions.Settings.Discussions? = nil, theme: ProjectSettingsReplaceOptions.Settings.Theme? = nil) {
       self.retainContent = retainContent
       self.blockUnmoderatedAssets = blockUnmoderatedAssets
       self.trashRetentionDays = trashRetentionDays
@@ -6820,39 +6707,57 @@ extension ProjectSettingsPatchOptions {
       self.humanReview = humanReview
       self.authorRules = authorRules
       self.authorSignals = authorSignals
+      self.origins = origins
+      self.defaultFolderId = defaultFolderId
+      self.humanCheck = humanCheck
+      self.nativeApps = nativeApps
+      self.discussions = discussions
+      self.theme = theme
     }
 
-    public static let knownKeys: Set<String> = ["retainContent", "blockUnmoderatedAssets", "trashRetentionDays", "storeSensitiveMetadata", "streamingEnabled", "autoTaggingEnabled", "aiMediaSearchEnabled", "remoteUrlRule", "humanReview", "authorRules", "authorSignals"]
+    public static let knownKeys: Set<String> = ["retainContent", "blockUnmoderatedAssets", "trashRetentionDays", "storeSensitiveMetadata", "streamingEnabled", "autoTaggingEnabled", "aiMediaSearchEnabled", "remoteUrlRule", "humanReview", "authorRules", "authorSignals", "origins", "defaultFolderId", "humanCheck", "nativeApps", "discussions", "theme"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
-      self.retainContent = try container.decodeNullable(Bool.self, forKey: "retainContent")
-      self.blockUnmoderatedAssets = try container.decodeNullable(Bool.self, forKey: "blockUnmoderatedAssets")
-      self.trashRetentionDays = try container.decodeNullable(Int.self, forKey: "trashRetentionDays")
-      self.storeSensitiveMetadata = try container.decodeNullable(Bool.self, forKey: "storeSensitiveMetadata")
-      self.streamingEnabled = try container.decodeNullable(Bool.self, forKey: "streamingEnabled")
-      self.autoTaggingEnabled = try container.decodeNullable(Bool.self, forKey: "autoTaggingEnabled")
-      self.aiMediaSearchEnabled = try container.decodeNullable(Bool.self, forKey: "aiMediaSearchEnabled")
-      self.remoteUrlRule = try container.decodeNullable(ProjectSettingsPatchOptions.Settings.RemoteUrlRule.self, forKey: "remoteUrlRule")
-      self.humanReview = try container.decodeNullable(ProjectSettingsPatchOptions.Settings.HumanReview.self, forKey: "humanReview")
-      self.authorRules = try container.decodeNullable(ProjectSettingsPatchOptions.Settings.AuthorRules.self, forKey: "authorRules")
-      self.authorSignals = try container.decodeNullable(ProjectSettingsPatchOptions.Settings.AuthorSignals.self, forKey: "authorSignals")
+      self.retainContent = try container.decodeIfPresent(Bool.self, forKey: "retainContent")
+      self.blockUnmoderatedAssets = try container.decodeIfPresent(Bool.self, forKey: "blockUnmoderatedAssets")
+      self.trashRetentionDays = try container.decodeIfPresent(Int.self, forKey: "trashRetentionDays")
+      self.storeSensitiveMetadata = try container.decodeIfPresent(Bool.self, forKey: "storeSensitiveMetadata")
+      self.streamingEnabled = try container.decodeIfPresent(Bool.self, forKey: "streamingEnabled")
+      self.autoTaggingEnabled = try container.decodeIfPresent(Bool.self, forKey: "autoTaggingEnabled")
+      self.aiMediaSearchEnabled = try container.decodeIfPresent(Bool.self, forKey: "aiMediaSearchEnabled")
+      self.remoteUrlRule = try container.decodeNullable(ProjectSettingsReplaceOptions.Settings.RemoteUrlRule.self, forKey: "remoteUrlRule")
+      self.humanReview = try container.decodeIfPresent(ProjectSettingsReplaceOptions.Settings.HumanReview.self, forKey: "humanReview")
+      self.authorRules = try container.decodeIfPresent(ProjectSettingsReplaceOptions.Settings.AuthorRules.self, forKey: "authorRules")
+      self.authorSignals = try container.decodeIfPresent(ProjectSettingsReplaceOptions.Settings.AuthorSignals.self, forKey: "authorSignals")
+      self.origins = try container.decodeIfPresent([String].self, forKey: "origins")
+      self.defaultFolderId = try container.decodeNullable(String.self, forKey: "defaultFolderId")
+      self.humanCheck = try container.decodeIfPresent(ProjectSettingsResource.Settings.HumanCheck.self, forKey: "humanCheck")
+      self.nativeApps = try container.decodeIfPresent(Bool.self, forKey: "nativeApps")
+      self.discussions = try container.decodeIfPresent(ProjectSettingsReplaceOptions.Settings.Discussions.self, forKey: "discussions")
+      self.theme = try container.decodeIfPresent(ProjectSettingsReplaceOptions.Settings.Theme.self, forKey: "theme")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encodeNullable(self.retainContent, forKey: "retainContent")
-      try container.encodeNullable(self.blockUnmoderatedAssets, forKey: "blockUnmoderatedAssets")
-      try container.encodeNullable(self.trashRetentionDays, forKey: "trashRetentionDays")
-      try container.encodeNullable(self.storeSensitiveMetadata, forKey: "storeSensitiveMetadata")
-      try container.encodeNullable(self.streamingEnabled, forKey: "streamingEnabled")
-      try container.encodeNullable(self.autoTaggingEnabled, forKey: "autoTaggingEnabled")
-      try container.encodeNullable(self.aiMediaSearchEnabled, forKey: "aiMediaSearchEnabled")
+      try container.encodeIfPresent(self.retainContent, forKey: "retainContent")
+      try container.encodeIfPresent(self.blockUnmoderatedAssets, forKey: "blockUnmoderatedAssets")
+      try container.encodeIfPresent(self.trashRetentionDays, forKey: "trashRetentionDays")
+      try container.encodeIfPresent(self.storeSensitiveMetadata, forKey: "storeSensitiveMetadata")
+      try container.encodeIfPresent(self.streamingEnabled, forKey: "streamingEnabled")
+      try container.encodeIfPresent(self.autoTaggingEnabled, forKey: "autoTaggingEnabled")
+      try container.encodeIfPresent(self.aiMediaSearchEnabled, forKey: "aiMediaSearchEnabled")
       try container.encodeNullable(self.remoteUrlRule, forKey: "remoteUrlRule")
-      try container.encodeNullable(self.humanReview, forKey: "humanReview")
-      try container.encodeNullable(self.authorRules, forKey: "authorRules")
-      try container.encodeNullable(self.authorSignals, forKey: "authorSignals")
+      try container.encodeIfPresent(self.humanReview, forKey: "humanReview")
+      try container.encodeIfPresent(self.authorRules, forKey: "authorRules")
+      try container.encodeIfPresent(self.authorSignals, forKey: "authorSignals")
+      try container.encodeIfPresent(self.origins, forKey: "origins")
+      try container.encodeNullable(self.defaultFolderId, forKey: "defaultFolderId")
+      try container.encodeIfPresent(self.humanCheck, forKey: "humanCheck")
+      try container.encodeIfPresent(self.nativeApps, forKey: "nativeApps")
+      try container.encodeIfPresent(self.discussions, forKey: "discussions")
+      try container.encodeIfPresent(self.theme, forKey: "theme")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
@@ -6871,12 +6776,18 @@ extension ProjectSettingsResource {
     public var humanReview: ProjectSettingsResource.Settings.HumanReview
     public var authorRules: ProjectSettingsResource.Settings.AuthorRules
     public var authorSignals: ProjectSettingsResource.Settings.AuthorSignals
+    public var origins: [String]
+    public var defaultFolderId: String?
+    public var humanCheck: ProjectSettingsResource.Settings.HumanCheck
+    public var nativeApps: Bool
+    public var discussions: ProjectSettingsResource.Settings.Discussions
+    public var theme: ProjectSettingsResource.Settings.Theme
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
     /// What the API answered to the request that returned this value; it takes no part in comparisons.
     @ResponseMetadata public var lastResponse: LastResponse?
 
-    public init(retainContent: Bool, blockUnmoderatedAssets: Bool, trashRetentionDays: Int, storeSensitiveMetadata: Bool, streamingEnabled: Bool, autoTaggingEnabled: Bool, aiMediaSearchEnabled: Bool, remoteUrlRule: ProjectSettingsResource.Settings.RemoteUrlRule? = nil, humanReview: ProjectSettingsResource.Settings.HumanReview, authorRules: ProjectSettingsResource.Settings.AuthorRules, authorSignals: ProjectSettingsResource.Settings.AuthorSignals) {
+    public init(retainContent: Bool, blockUnmoderatedAssets: Bool, trashRetentionDays: Int, storeSensitiveMetadata: Bool, streamingEnabled: Bool, autoTaggingEnabled: Bool, aiMediaSearchEnabled: Bool, remoteUrlRule: ProjectSettingsResource.Settings.RemoteUrlRule? = nil, humanReview: ProjectSettingsResource.Settings.HumanReview, authorRules: ProjectSettingsResource.Settings.AuthorRules, authorSignals: ProjectSettingsResource.Settings.AuthorSignals, origins: [String], defaultFolderId: String? = nil, humanCheck: ProjectSettingsResource.Settings.HumanCheck, nativeApps: Bool, discussions: ProjectSettingsResource.Settings.Discussions, theme: ProjectSettingsResource.Settings.Theme) {
       self.retainContent = retainContent
       self.blockUnmoderatedAssets = blockUnmoderatedAssets
       self.trashRetentionDays = trashRetentionDays
@@ -6888,9 +6799,15 @@ extension ProjectSettingsResource {
       self.humanReview = humanReview
       self.authorRules = authorRules
       self.authorSignals = authorSignals
+      self.origins = origins
+      self.defaultFolderId = defaultFolderId
+      self.humanCheck = humanCheck
+      self.nativeApps = nativeApps
+      self.discussions = discussions
+      self.theme = theme
     }
 
-    public static let knownKeys: Set<String> = ["retainContent", "blockUnmoderatedAssets", "trashRetentionDays", "storeSensitiveMetadata", "streamingEnabled", "autoTaggingEnabled", "aiMediaSearchEnabled", "remoteUrlRule", "humanReview", "authorRules", "authorSignals"]
+    public static let knownKeys: Set<String> = ["retainContent", "blockUnmoderatedAssets", "trashRetentionDays", "storeSensitiveMetadata", "streamingEnabled", "autoTaggingEnabled", "aiMediaSearchEnabled", "remoteUrlRule", "humanReview", "authorRules", "authorSignals", "origins", "defaultFolderId", "humanCheck", "nativeApps", "discussions", "theme"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
@@ -6905,6 +6822,12 @@ extension ProjectSettingsResource {
       self.humanReview = try container.decode(ProjectSettingsResource.Settings.HumanReview.self, forKey: "humanReview")
       self.authorRules = try container.decode(ProjectSettingsResource.Settings.AuthorRules.self, forKey: "authorRules")
       self.authorSignals = try container.decode(ProjectSettingsResource.Settings.AuthorSignals.self, forKey: "authorSignals")
+      self.origins = try container.decode([String].self, forKey: "origins")
+      self.defaultFolderId = try container.decodeIfPresent(String.self, forKey: "defaultFolderId")
+      self.humanCheck = try container.decode(ProjectSettingsResource.Settings.HumanCheck.self, forKey: "humanCheck")
+      self.nativeApps = try container.decode(Bool.self, forKey: "nativeApps")
+      self.discussions = try container.decode(ProjectSettingsResource.Settings.Discussions.self, forKey: "discussions")
+      self.theme = try container.decode(ProjectSettingsResource.Settings.Theme.self, forKey: "theme")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
@@ -6921,6 +6844,12 @@ extension ProjectSettingsResource {
       try container.encode(self.humanReview, forKey: "humanReview")
       try container.encode(self.authorRules, forKey: "authorRules")
       try container.encode(self.authorSignals, forKey: "authorSignals")
+      try container.encode(self.origins, forKey: "origins")
+      try container.encodeOrNull(self.defaultFolderId, forKey: "defaultFolderId")
+      try container.encode(self.humanCheck, forKey: "humanCheck")
+      try container.encode(self.nativeApps, forKey: "nativeApps")
+      try container.encode(self.discussions, forKey: "discussions")
+      try container.encode(self.theme, forKey: "theme")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
@@ -6928,21 +6857,27 @@ extension ProjectSettingsResource {
 
 extension ProjectSettingsUpdateOptions {
   public struct Settings: CalmLensModel {
-    public var retainContent: Bool?
-    public var blockUnmoderatedAssets: Bool?
-    public var trashRetentionDays: Int?
-    public var storeSensitiveMetadata: Bool?
-    public var streamingEnabled: Bool?
-    public var autoTaggingEnabled: Bool?
-    public var aiMediaSearchEnabled: Bool?
+    public var retainContent: Nullable<Bool>?
+    public var blockUnmoderatedAssets: Nullable<Bool>?
+    public var trashRetentionDays: Nullable<Int>?
+    public var storeSensitiveMetadata: Nullable<Bool>?
+    public var streamingEnabled: Nullable<Bool>?
+    public var autoTaggingEnabled: Nullable<Bool>?
+    public var aiMediaSearchEnabled: Nullable<Bool>?
     public var remoteUrlRule: Nullable<ProjectSettingsUpdateOptions.Settings.RemoteUrlRule>?
-    public var humanReview: ProjectSettingsUpdateOptions.Settings.HumanReview?
-    public var authorRules: ProjectSettingsUpdateOptions.Settings.AuthorRules?
-    public var authorSignals: ProjectSettingsUpdateOptions.Settings.AuthorSignals?
+    public var humanReview: Nullable<ProjectSettingsUpdateOptions.Settings.HumanReview>?
+    public var authorRules: Nullable<ProjectSettingsUpdateOptions.Settings.AuthorRules>?
+    public var authorSignals: Nullable<ProjectSettingsUpdateOptions.Settings.AuthorSignals>?
+    public var origins: Nullable<[String]>?
+    public var defaultFolderId: Nullable<String>?
+    public var humanCheck: Nullable<ProjectSettingsResource.Settings.HumanCheck>?
+    public var nativeApps: Nullable<Bool>?
+    public var discussions: Nullable<ProjectSettingsUpdateOptions.Settings.Discussions>?
+    public var theme: Nullable<ProjectSettingsUpdateOptions.Settings.Theme>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(retainContent: Bool? = nil, blockUnmoderatedAssets: Bool? = nil, trashRetentionDays: Int? = nil, storeSensitiveMetadata: Bool? = nil, streamingEnabled: Bool? = nil, autoTaggingEnabled: Bool? = nil, aiMediaSearchEnabled: Bool? = nil, remoteUrlRule: Nullable<ProjectSettingsUpdateOptions.Settings.RemoteUrlRule>? = nil, humanReview: ProjectSettingsUpdateOptions.Settings.HumanReview? = nil, authorRules: ProjectSettingsUpdateOptions.Settings.AuthorRules? = nil, authorSignals: ProjectSettingsUpdateOptions.Settings.AuthorSignals? = nil) {
+    public init(retainContent: Nullable<Bool>? = nil, blockUnmoderatedAssets: Nullable<Bool>? = nil, trashRetentionDays: Nullable<Int>? = nil, storeSensitiveMetadata: Nullable<Bool>? = nil, streamingEnabled: Nullable<Bool>? = nil, autoTaggingEnabled: Nullable<Bool>? = nil, aiMediaSearchEnabled: Nullable<Bool>? = nil, remoteUrlRule: Nullable<ProjectSettingsUpdateOptions.Settings.RemoteUrlRule>? = nil, humanReview: Nullable<ProjectSettingsUpdateOptions.Settings.HumanReview>? = nil, authorRules: Nullable<ProjectSettingsUpdateOptions.Settings.AuthorRules>? = nil, authorSignals: Nullable<ProjectSettingsUpdateOptions.Settings.AuthorSignals>? = nil, origins: Nullable<[String]>? = nil, defaultFolderId: Nullable<String>? = nil, humanCheck: Nullable<ProjectSettingsResource.Settings.HumanCheck>? = nil, nativeApps: Nullable<Bool>? = nil, discussions: Nullable<ProjectSettingsUpdateOptions.Settings.Discussions>? = nil, theme: Nullable<ProjectSettingsUpdateOptions.Settings.Theme>? = nil) {
       self.retainContent = retainContent
       self.blockUnmoderatedAssets = blockUnmoderatedAssets
       self.trashRetentionDays = trashRetentionDays
@@ -6954,39 +6889,57 @@ extension ProjectSettingsUpdateOptions {
       self.humanReview = humanReview
       self.authorRules = authorRules
       self.authorSignals = authorSignals
+      self.origins = origins
+      self.defaultFolderId = defaultFolderId
+      self.humanCheck = humanCheck
+      self.nativeApps = nativeApps
+      self.discussions = discussions
+      self.theme = theme
     }
 
-    public static let knownKeys: Set<String> = ["retainContent", "blockUnmoderatedAssets", "trashRetentionDays", "storeSensitiveMetadata", "streamingEnabled", "autoTaggingEnabled", "aiMediaSearchEnabled", "remoteUrlRule", "humanReview", "authorRules", "authorSignals"]
+    public static let knownKeys: Set<String> = ["retainContent", "blockUnmoderatedAssets", "trashRetentionDays", "storeSensitiveMetadata", "streamingEnabled", "autoTaggingEnabled", "aiMediaSearchEnabled", "remoteUrlRule", "humanReview", "authorRules", "authorSignals", "origins", "defaultFolderId", "humanCheck", "nativeApps", "discussions", "theme"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
-      self.retainContent = try container.decodeIfPresent(Bool.self, forKey: "retainContent")
-      self.blockUnmoderatedAssets = try container.decodeIfPresent(Bool.self, forKey: "blockUnmoderatedAssets")
-      self.trashRetentionDays = try container.decodeIfPresent(Int.self, forKey: "trashRetentionDays")
-      self.storeSensitiveMetadata = try container.decodeIfPresent(Bool.self, forKey: "storeSensitiveMetadata")
-      self.streamingEnabled = try container.decodeIfPresent(Bool.self, forKey: "streamingEnabled")
-      self.autoTaggingEnabled = try container.decodeIfPresent(Bool.self, forKey: "autoTaggingEnabled")
-      self.aiMediaSearchEnabled = try container.decodeIfPresent(Bool.self, forKey: "aiMediaSearchEnabled")
+      self.retainContent = try container.decodeNullable(Bool.self, forKey: "retainContent")
+      self.blockUnmoderatedAssets = try container.decodeNullable(Bool.self, forKey: "blockUnmoderatedAssets")
+      self.trashRetentionDays = try container.decodeNullable(Int.self, forKey: "trashRetentionDays")
+      self.storeSensitiveMetadata = try container.decodeNullable(Bool.self, forKey: "storeSensitiveMetadata")
+      self.streamingEnabled = try container.decodeNullable(Bool.self, forKey: "streamingEnabled")
+      self.autoTaggingEnabled = try container.decodeNullable(Bool.self, forKey: "autoTaggingEnabled")
+      self.aiMediaSearchEnabled = try container.decodeNullable(Bool.self, forKey: "aiMediaSearchEnabled")
       self.remoteUrlRule = try container.decodeNullable(ProjectSettingsUpdateOptions.Settings.RemoteUrlRule.self, forKey: "remoteUrlRule")
-      self.humanReview = try container.decodeIfPresent(ProjectSettingsUpdateOptions.Settings.HumanReview.self, forKey: "humanReview")
-      self.authorRules = try container.decodeIfPresent(ProjectSettingsUpdateOptions.Settings.AuthorRules.self, forKey: "authorRules")
-      self.authorSignals = try container.decodeIfPresent(ProjectSettingsUpdateOptions.Settings.AuthorSignals.self, forKey: "authorSignals")
+      self.humanReview = try container.decodeNullable(ProjectSettingsUpdateOptions.Settings.HumanReview.self, forKey: "humanReview")
+      self.authorRules = try container.decodeNullable(ProjectSettingsUpdateOptions.Settings.AuthorRules.self, forKey: "authorRules")
+      self.authorSignals = try container.decodeNullable(ProjectSettingsUpdateOptions.Settings.AuthorSignals.self, forKey: "authorSignals")
+      self.origins = try container.decodeNullable([String].self, forKey: "origins")
+      self.defaultFolderId = try container.decodeNullable(String.self, forKey: "defaultFolderId")
+      self.humanCheck = try container.decodeNullable(ProjectSettingsResource.Settings.HumanCheck.self, forKey: "humanCheck")
+      self.nativeApps = try container.decodeNullable(Bool.self, forKey: "nativeApps")
+      self.discussions = try container.decodeNullable(ProjectSettingsUpdateOptions.Settings.Discussions.self, forKey: "discussions")
+      self.theme = try container.decodeNullable(ProjectSettingsUpdateOptions.Settings.Theme.self, forKey: "theme")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encodeIfPresent(self.retainContent, forKey: "retainContent")
-      try container.encodeIfPresent(self.blockUnmoderatedAssets, forKey: "blockUnmoderatedAssets")
-      try container.encodeIfPresent(self.trashRetentionDays, forKey: "trashRetentionDays")
-      try container.encodeIfPresent(self.storeSensitiveMetadata, forKey: "storeSensitiveMetadata")
-      try container.encodeIfPresent(self.streamingEnabled, forKey: "streamingEnabled")
-      try container.encodeIfPresent(self.autoTaggingEnabled, forKey: "autoTaggingEnabled")
-      try container.encodeIfPresent(self.aiMediaSearchEnabled, forKey: "aiMediaSearchEnabled")
+      try container.encodeNullable(self.retainContent, forKey: "retainContent")
+      try container.encodeNullable(self.blockUnmoderatedAssets, forKey: "blockUnmoderatedAssets")
+      try container.encodeNullable(self.trashRetentionDays, forKey: "trashRetentionDays")
+      try container.encodeNullable(self.storeSensitiveMetadata, forKey: "storeSensitiveMetadata")
+      try container.encodeNullable(self.streamingEnabled, forKey: "streamingEnabled")
+      try container.encodeNullable(self.autoTaggingEnabled, forKey: "autoTaggingEnabled")
+      try container.encodeNullable(self.aiMediaSearchEnabled, forKey: "aiMediaSearchEnabled")
       try container.encodeNullable(self.remoteUrlRule, forKey: "remoteUrlRule")
-      try container.encodeIfPresent(self.humanReview, forKey: "humanReview")
-      try container.encodeIfPresent(self.authorRules, forKey: "authorRules")
-      try container.encodeIfPresent(self.authorSignals, forKey: "authorSignals")
+      try container.encodeNullable(self.humanReview, forKey: "humanReview")
+      try container.encodeNullable(self.authorRules, forKey: "authorRules")
+      try container.encodeNullable(self.authorSignals, forKey: "authorSignals")
+      try container.encodeNullable(self.origins, forKey: "origins")
+      try container.encodeNullable(self.defaultFolderId, forKey: "defaultFolderId")
+      try container.encodeNullable(self.humanCheck, forKey: "humanCheck")
+      try container.encodeNullable(self.nativeApps, forKey: "nativeApps")
+      try container.encodeNullable(self.discussions, forKey: "discussions")
+      try container.encodeNullable(self.theme, forKey: "theme")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
@@ -7041,112 +6994,6 @@ extension ProjectsImportDiscussionsOptions {
       try container.encode(self.createdAt, forKey: "createdAt")
       try container.encodeIfPresent(self.status, forKey: "status")
       try container.encodeIfPresent(self.attachments, forKey: "attachments")
-      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-    }
-  }
-}
-
-extension ProjectsUpdatePlatformSettingsOptions {
-  public struct Discussions: CalmLensModel {
-    public var enabled: Bool?
-    public var signIn: ProjectsUpdatePlatformSettingsOptions.Discussions.SignIn?
-    public var premoderation: DiscussionSettings.Premoderation?
-    public var newAuthorPosts: Int?
-    public var sort: DiscussionSettings.Sort?
-    public var reactions: Bool?
-    public var replyEmails: Bool?
-    public var avatarUploads: Bool?
-    public var attachments: Bool?
-    public var closeAfterDays: Nullable<Int>?
-    public var branding: Bool?
-    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-    public var additionalFields: [String: JSONValue] = [:]
-
-    public init(enabled: Bool? = nil, signIn: ProjectsUpdatePlatformSettingsOptions.Discussions.SignIn? = nil, premoderation: DiscussionSettings.Premoderation? = nil, newAuthorPosts: Int? = nil, sort: DiscussionSettings.Sort? = nil, reactions: Bool? = nil, replyEmails: Bool? = nil, avatarUploads: Bool? = nil, attachments: Bool? = nil, closeAfterDays: Nullable<Int>? = nil, branding: Bool? = nil) {
-      self.enabled = enabled
-      self.signIn = signIn
-      self.premoderation = premoderation
-      self.newAuthorPosts = newAuthorPosts
-      self.sort = sort
-      self.reactions = reactions
-      self.replyEmails = replyEmails
-      self.avatarUploads = avatarUploads
-      self.attachments = attachments
-      self.closeAfterDays = closeAfterDays
-      self.branding = branding
-    }
-
-    public static let knownKeys: Set<String> = ["enabled", "signIn", "premoderation", "newAuthorPosts", "sort", "reactions", "replyEmails", "avatarUploads", "attachments", "closeAfterDays", "branding"]
-
-    public init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: JSONKey.self)
-      self.enabled = try container.decodeIfPresent(Bool.self, forKey: "enabled")
-      self.signIn = try container.decodeIfPresent(ProjectsUpdatePlatformSettingsOptions.Discussions.SignIn.self, forKey: "signIn")
-      self.premoderation = try container.decodeIfPresent(DiscussionSettings.Premoderation.self, forKey: "premoderation")
-      self.newAuthorPosts = try container.decodeIfPresent(Int.self, forKey: "newAuthorPosts")
-      self.sort = try container.decodeIfPresent(DiscussionSettings.Sort.self, forKey: "sort")
-      self.reactions = try container.decodeIfPresent(Bool.self, forKey: "reactions")
-      self.replyEmails = try container.decodeIfPresent(Bool.self, forKey: "replyEmails")
-      self.avatarUploads = try container.decodeIfPresent(Bool.self, forKey: "avatarUploads")
-      self.attachments = try container.decodeIfPresent(Bool.self, forKey: "attachments")
-      self.closeAfterDays = try container.decodeNullable(Int.self, forKey: "closeAfterDays")
-      self.branding = try container.decodeIfPresent(Bool.self, forKey: "branding")
-      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encodeIfPresent(self.enabled, forKey: "enabled")
-      try container.encodeIfPresent(self.signIn, forKey: "signIn")
-      try container.encodeIfPresent(self.premoderation, forKey: "premoderation")
-      try container.encodeIfPresent(self.newAuthorPosts, forKey: "newAuthorPosts")
-      try container.encodeIfPresent(self.sort, forKey: "sort")
-      try container.encodeIfPresent(self.reactions, forKey: "reactions")
-      try container.encodeIfPresent(self.replyEmails, forKey: "replyEmails")
-      try container.encodeIfPresent(self.avatarUploads, forKey: "avatarUploads")
-      try container.encodeIfPresent(self.attachments, forKey: "attachments")
-      try container.encodeNullable(self.closeAfterDays, forKey: "closeAfterDays")
-      try container.encodeIfPresent(self.branding, forKey: "branding")
-      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-    }
-  }
-
-  public struct Theme: CalmLensModel {
-    public var colorScheme: ProjectPlatformSettings.Theme.ColorScheme?
-    public var light: ProjectsUpdatePlatformSettingsOptions.Theme.Light?
-    public var dark: ProjectsUpdatePlatformSettingsOptions.Theme.Light?
-    public var radius: Nullable<Int>?
-    public var fontFamily: Nullable<String>?
-    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-    public var additionalFields: [String: JSONValue] = [:]
-
-    public init(colorScheme: ProjectPlatformSettings.Theme.ColorScheme? = nil, light: ProjectsUpdatePlatformSettingsOptions.Theme.Light? = nil, dark: ProjectsUpdatePlatformSettingsOptions.Theme.Light? = nil, radius: Nullable<Int>? = nil, fontFamily: Nullable<String>? = nil) {
-      self.colorScheme = colorScheme
-      self.light = light
-      self.dark = dark
-      self.radius = radius
-      self.fontFamily = fontFamily
-    }
-
-    public static let knownKeys: Set<String> = ["colorScheme", "light", "dark", "radius", "fontFamily"]
-
-    public init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: JSONKey.self)
-      self.colorScheme = try container.decodeIfPresent(ProjectPlatformSettings.Theme.ColorScheme.self, forKey: "colorScheme")
-      self.light = try container.decodeIfPresent(ProjectsUpdatePlatformSettingsOptions.Theme.Light.self, forKey: "light")
-      self.dark = try container.decodeIfPresent(ProjectsUpdatePlatformSettingsOptions.Theme.Light.self, forKey: "dark")
-      self.radius = try container.decodeNullable(Int.self, forKey: "radius")
-      self.fontFamily = try container.decodeNullable(String.self, forKey: "fontFamily")
-      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encodeIfPresent(self.colorScheme, forKey: "colorScheme")
-      try container.encodeIfPresent(self.light, forKey: "light")
-      try container.encodeIfPresent(self.dark, forKey: "dark")
-      try container.encodeNullable(self.radius, forKey: "radius")
-      try container.encodeNullable(self.fontFamily, forKey: "fontFamily")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
@@ -7244,6 +7091,40 @@ extension Uploader {
   }
 }
 
+extension UploadersCreateOptions {
+  public struct ProcessingOptions: CalmLensModel {
+    public var retainContent: Nullable<Bool>?
+    public var storeSensitiveMetadata: Nullable<Bool>?
+    public var features: Nullable<UploadersCreateOptions.ProcessingOptions.Features>?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(retainContent: Nullable<Bool>? = nil, storeSensitiveMetadata: Nullable<Bool>? = nil, features: Nullable<UploadersCreateOptions.ProcessingOptions.Features>? = nil) {
+      self.retainContent = retainContent
+      self.storeSensitiveMetadata = storeSensitiveMetadata
+      self.features = features
+    }
+
+    public static let knownKeys: Set<String> = ["retainContent", "storeSensitiveMetadata", "features"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.retainContent = try container.decodeNullable(Bool.self, forKey: "retainContent")
+      self.storeSensitiveMetadata = try container.decodeNullable(Bool.self, forKey: "storeSensitiveMetadata")
+      self.features = try container.decodeNullable(UploadersCreateOptions.ProcessingOptions.Features.self, forKey: "features")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeNullable(self.retainContent, forKey: "retainContent")
+      try container.encodeNullable(self.storeSensitiveMetadata, forKey: "storeSensitiveMetadata")
+      try container.encodeNullable(self.features, forKey: "features")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+}
+
 extension UploadersEnsureOptions {
   public struct Uploader: CalmLensModel {
     public var key: String
@@ -7256,14 +7137,14 @@ extension UploadersEnsureOptions {
     public var folderId: Nullable<String>?
     public var policyId: Nullable<String>?
     public var visibility: Asset.Visibility?
-    public var processingOptions: Nullable<UploadersEnsureOptions.Uploader.ProcessingOptions>?
+    public var processingOptions: Nullable<UploadersCreateOptions.ProcessingOptions>?
     public var revealDecision: Bool?
     public var allowOverwrite: Bool?
     public var dailyUploadLimit: Nullable<Int>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(key: String, revision: Int? = nil, name: String, access: CalmLensServer.Uploader.Access? = nil, enabled: Bool? = nil, allowedContentTypes: Nullable<[String]>? = nil, maxSizeInBytes: Nullable<Int>? = nil, folderId: Nullable<String>? = nil, policyId: Nullable<String>? = nil, visibility: Asset.Visibility? = nil, processingOptions: Nullable<UploadersEnsureOptions.Uploader.ProcessingOptions>? = nil, revealDecision: Bool? = nil, allowOverwrite: Bool? = nil, dailyUploadLimit: Nullable<Int>? = nil) {
+    public init(key: String, revision: Int? = nil, name: String, access: CalmLensServer.Uploader.Access? = nil, enabled: Bool? = nil, allowedContentTypes: Nullable<[String]>? = nil, maxSizeInBytes: Nullable<Int>? = nil, folderId: Nullable<String>? = nil, policyId: Nullable<String>? = nil, visibility: Asset.Visibility? = nil, processingOptions: Nullable<UploadersCreateOptions.ProcessingOptions>? = nil, revealDecision: Bool? = nil, allowOverwrite: Bool? = nil, dailyUploadLimit: Nullable<Int>? = nil) {
       self.key = key
       self.revision = revision
       self.name = name
@@ -7294,7 +7175,7 @@ extension UploadersEnsureOptions {
       self.folderId = try container.decodeNullable(String.self, forKey: "folderId")
       self.policyId = try container.decodeNullable(String.self, forKey: "policyId")
       self.visibility = try container.decodeIfPresent(Asset.Visibility.self, forKey: "visibility")
-      self.processingOptions = try container.decodeNullable(UploadersEnsureOptions.Uploader.ProcessingOptions.self, forKey: "processingOptions")
+      self.processingOptions = try container.decodeNullable(UploadersCreateOptions.ProcessingOptions.self, forKey: "processingOptions")
       self.revealDecision = try container.decodeIfPresent(Bool.self, forKey: "revealDecision")
       self.allowOverwrite = try container.decodeIfPresent(Bool.self, forKey: "allowOverwrite")
       self.dailyUploadLimit = try container.decodeNullable(Int.self, forKey: "dailyUploadLimit")
@@ -8484,60 +8365,17 @@ extension Policy.Preset {
   }
 }
 
-extension ProjectPlatformSettings.Theme {
-  /// One of the values below, or a value this version of the SDK doesn't know.
-  public struct ColorScheme: CalmLensOpenEnum {
-    public let rawValue: String
-    public init(rawValue: String) { self.rawValue = rawValue }
-    public static let auto: Self = "auto"
-    public static let light: Self = "light"
-    public static let dark: Self = "dark"
-    /// Every value the API documents.
-    public static let allCases: [Self] = [.auto, .light, .dark]
-  }
-
-  public struct Light: CalmLensResult {
-    public var primary: String?
-    public var surface: String?
-    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-    public var additionalFields: [String: JSONValue] = [:]
-    /// What the API answered to the request that returned this value; it takes no part in comparisons.
-    @ResponseMetadata public var lastResponse: LastResponse?
-
-    public init(primary: String? = nil, surface: String? = nil) {
-      self.primary = primary
-      self.surface = surface
-    }
-
-    public static let knownKeys: Set<String> = ["primary", "surface"]
-
-    public init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: JSONKey.self)
-      self.primary = try container.decodeIfPresent(String.self, forKey: "primary")
-      self.surface = try container.decodeIfPresent(String.self, forKey: "surface")
-      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encodeOrNull(self.primary, forKey: "primary")
-      try container.encodeOrNull(self.surface, forKey: "surface")
-      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-    }
-  }
-}
-
-extension ProjectSettingsPatchOptions.Settings {
+extension ProjectSettingsReplaceOptions.Settings {
   public struct AuthorRules: CalmLensModel {
-    public var enabled: Nullable<Bool>?
-    public var strikes: Nullable<Int>?
-    public var windowDays: Nullable<Int>?
-    public var status: Nullable<ProjectSettingsResource.Settings.AuthorRules.Status>?
-    public var durationDays: Nullable<Int>?
+    public var enabled: Bool
+    public var strikes: Int
+    public var windowDays: Int
+    public var status: ProjectSettingsResource.Settings.AuthorRules.Status
+    public var durationDays: Int
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(enabled: Nullable<Bool>? = nil, strikes: Nullable<Int>? = nil, windowDays: Nullable<Int>? = nil, status: Nullable<ProjectSettingsResource.Settings.AuthorRules.Status>? = nil, durationDays: Nullable<Int>? = nil) {
+    public init(enabled: Bool, strikes: Int, windowDays: Int, status: ProjectSettingsResource.Settings.AuthorRules.Status, durationDays: Int) {
       self.enabled = enabled
       self.strikes = strikes
       self.windowDays = windowDays
@@ -8549,32 +8387,32 @@ extension ProjectSettingsPatchOptions.Settings {
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
-      self.enabled = try container.decodeNullable(Bool.self, forKey: "enabled")
-      self.strikes = try container.decodeNullable(Int.self, forKey: "strikes")
-      self.windowDays = try container.decodeNullable(Int.self, forKey: "windowDays")
-      self.status = try container.decodeNullable(ProjectSettingsResource.Settings.AuthorRules.Status.self, forKey: "status")
-      self.durationDays = try container.decodeNullable(Int.self, forKey: "durationDays")
+      self.enabled = try container.decode(Bool.self, forKey: "enabled")
+      self.strikes = try container.decode(Int.self, forKey: "strikes")
+      self.windowDays = try container.decode(Int.self, forKey: "windowDays")
+      self.status = try container.decode(ProjectSettingsResource.Settings.AuthorRules.Status.self, forKey: "status")
+      self.durationDays = try container.decode(Int.self, forKey: "durationDays")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encodeNullable(self.enabled, forKey: "enabled")
-      try container.encodeNullable(self.strikes, forKey: "strikes")
-      try container.encodeNullable(self.windowDays, forKey: "windowDays")
-      try container.encodeNullable(self.status, forKey: "status")
-      try container.encodeNullable(self.durationDays, forKey: "durationDays")
+      try container.encode(self.enabled, forKey: "enabled")
+      try container.encode(self.strikes, forKey: "strikes")
+      try container.encode(self.windowDays, forKey: "windowDays")
+      try container.encode(self.status, forKey: "status")
+      try container.encode(self.durationDays, forKey: "durationDays")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
 
   public struct AuthorSignals: CalmLensModel {
-    public var velocity: Nullable<ProjectSettingsPatchOptions.Settings.AuthorSignals.Velocity>?
-    public var repetition: Nullable<ProjectSettingsPatchOptions.Settings.AuthorSignals.Repetition>?
+    public var velocity: ProjectSettingsReplaceOptions.Settings.AuthorSignals.Velocity
+    public var repetition: ProjectSettingsReplaceOptions.Settings.AuthorSignals.Repetition
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(velocity: Nullable<ProjectSettingsPatchOptions.Settings.AuthorSignals.Velocity>? = nil, repetition: Nullable<ProjectSettingsPatchOptions.Settings.AuthorSignals.Repetition>? = nil) {
+    public init(velocity: ProjectSettingsReplaceOptions.Settings.AuthorSignals.Velocity, repetition: ProjectSettingsReplaceOptions.Settings.AuthorSignals.Repetition) {
       self.velocity = velocity
       self.repetition = repetition
     }
@@ -8583,28 +8421,92 @@ extension ProjectSettingsPatchOptions.Settings {
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
-      self.velocity = try container.decodeNullable(ProjectSettingsPatchOptions.Settings.AuthorSignals.Velocity.self, forKey: "velocity")
-      self.repetition = try container.decodeNullable(ProjectSettingsPatchOptions.Settings.AuthorSignals.Repetition.self, forKey: "repetition")
+      self.velocity = try container.decode(ProjectSettingsReplaceOptions.Settings.AuthorSignals.Velocity.self, forKey: "velocity")
+      self.repetition = try container.decode(ProjectSettingsReplaceOptions.Settings.AuthorSignals.Repetition.self, forKey: "repetition")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encodeNullable(self.velocity, forKey: "velocity")
-      try container.encodeNullable(self.repetition, forKey: "repetition")
+      try container.encode(self.velocity, forKey: "velocity")
+      try container.encode(self.repetition, forKey: "repetition")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+
+  public struct Discussions: CalmLensModel {
+    public var enabled: Bool
+    public var signIn: ProjectSettingsReplaceOptions.Settings.Discussions.SignIn
+    public var premoderation: DiscussionThread.Premoderation
+    public var newAuthorPosts: Int
+    public var sort: ProjectSettingsResource.Settings.Discussions.Sort
+    public var reactions: Bool
+    public var replyEmails: Bool
+    public var avatarUploads: Bool
+    public var attachments: Bool
+    public var closeAfterDays: Nullable<Int>
+    public var branding: Bool
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(enabled: Bool, signIn: ProjectSettingsReplaceOptions.Settings.Discussions.SignIn, premoderation: DiscussionThread.Premoderation, newAuthorPosts: Int, sort: ProjectSettingsResource.Settings.Discussions.Sort, reactions: Bool, replyEmails: Bool, avatarUploads: Bool, attachments: Bool, closeAfterDays: Nullable<Int>, branding: Bool) {
+      self.enabled = enabled
+      self.signIn = signIn
+      self.premoderation = premoderation
+      self.newAuthorPosts = newAuthorPosts
+      self.sort = sort
+      self.reactions = reactions
+      self.replyEmails = replyEmails
+      self.avatarUploads = avatarUploads
+      self.attachments = attachments
+      self.closeAfterDays = closeAfterDays
+      self.branding = branding
+    }
+
+    public static let knownKeys: Set<String> = ["enabled", "signIn", "premoderation", "newAuthorPosts", "sort", "reactions", "replyEmails", "avatarUploads", "attachments", "closeAfterDays", "branding"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.enabled = try container.decode(Bool.self, forKey: "enabled")
+      self.signIn = try container.decode(ProjectSettingsReplaceOptions.Settings.Discussions.SignIn.self, forKey: "signIn")
+      self.premoderation = try container.decode(DiscussionThread.Premoderation.self, forKey: "premoderation")
+      self.newAuthorPosts = try container.decode(Int.self, forKey: "newAuthorPosts")
+      self.sort = try container.decode(ProjectSettingsResource.Settings.Discussions.Sort.self, forKey: "sort")
+      self.reactions = try container.decode(Bool.self, forKey: "reactions")
+      self.replyEmails = try container.decode(Bool.self, forKey: "replyEmails")
+      self.avatarUploads = try container.decode(Bool.self, forKey: "avatarUploads")
+      self.attachments = try container.decode(Bool.self, forKey: "attachments")
+      self.closeAfterDays = try container.decodeNullable(Int.self, forKey: "closeAfterDays") ?? .null
+      self.branding = try container.decode(Bool.self, forKey: "branding")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encode(self.enabled, forKey: "enabled")
+      try container.encode(self.signIn, forKey: "signIn")
+      try container.encode(self.premoderation, forKey: "premoderation")
+      try container.encode(self.newAuthorPosts, forKey: "newAuthorPosts")
+      try container.encode(self.sort, forKey: "sort")
+      try container.encode(self.reactions, forKey: "reactions")
+      try container.encode(self.replyEmails, forKey: "replyEmails")
+      try container.encode(self.avatarUploads, forKey: "avatarUploads")
+      try container.encode(self.attachments, forKey: "attachments")
+      try container.encodeNullable(self.closeAfterDays, forKey: "closeAfterDays")
+      try container.encode(self.branding, forKey: "branding")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
 
   public struct HumanReview: CalmLensModel {
-    public var allowedSamplePercent: Nullable<Double>?
-    public var restrictedSamplePercent: Nullable<Double>?
-    public var uncertaintyMarginPercent: Nullable<Double>?
-    public var reviewMissingEvidence: Nullable<Bool>?
+    public var allowedSamplePercent: Double?
+    public var restrictedSamplePercent: Double?
+    public var uncertaintyMarginPercent: Double?
+    public var reviewMissingEvidence: Bool?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(allowedSamplePercent: Nullable<Double>? = nil, restrictedSamplePercent: Nullable<Double>? = nil, uncertaintyMarginPercent: Nullable<Double>? = nil, reviewMissingEvidence: Nullable<Bool>? = nil) {
+    public init(allowedSamplePercent: Double? = nil, restrictedSamplePercent: Double? = nil, uncertaintyMarginPercent: Double? = nil, reviewMissingEvidence: Bool? = nil) {
       self.allowedSamplePercent = allowedSamplePercent
       self.restrictedSamplePercent = restrictedSamplePercent
       self.uncertaintyMarginPercent = uncertaintyMarginPercent
@@ -8615,30 +8517,30 @@ extension ProjectSettingsPatchOptions.Settings {
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
-      self.allowedSamplePercent = try container.decodeNullable(Double.self, forKey: "allowedSamplePercent")
-      self.restrictedSamplePercent = try container.decodeNullable(Double.self, forKey: "restrictedSamplePercent")
-      self.uncertaintyMarginPercent = try container.decodeNullable(Double.self, forKey: "uncertaintyMarginPercent")
-      self.reviewMissingEvidence = try container.decodeNullable(Bool.self, forKey: "reviewMissingEvidence")
+      self.allowedSamplePercent = try container.decodeIfPresent(Double.self, forKey: "allowedSamplePercent")
+      self.restrictedSamplePercent = try container.decodeIfPresent(Double.self, forKey: "restrictedSamplePercent")
+      self.uncertaintyMarginPercent = try container.decodeIfPresent(Double.self, forKey: "uncertaintyMarginPercent")
+      self.reviewMissingEvidence = try container.decodeIfPresent(Bool.self, forKey: "reviewMissingEvidence")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encodeNullable(self.allowedSamplePercent, forKey: "allowedSamplePercent")
-      try container.encodeNullable(self.restrictedSamplePercent, forKey: "restrictedSamplePercent")
-      try container.encodeNullable(self.uncertaintyMarginPercent, forKey: "uncertaintyMarginPercent")
-      try container.encodeNullable(self.reviewMissingEvidence, forKey: "reviewMissingEvidence")
+      try container.encodeIfPresent(self.allowedSamplePercent, forKey: "allowedSamplePercent")
+      try container.encodeIfPresent(self.restrictedSamplePercent, forKey: "restrictedSamplePercent")
+      try container.encodeIfPresent(self.uncertaintyMarginPercent, forKey: "uncertaintyMarginPercent")
+      try container.encodeIfPresent(self.reviewMissingEvidence, forKey: "reviewMissingEvidence")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
 
   public struct RemoteUrlRule: CalmLensModel {
-    public var mode: Nullable<ProjectSettingsResource.Settings.RemoteUrlRule.Mode>?
-    public var domains: Nullable<[String]>?
+    public var mode: ProjectSettingsResource.Settings.RemoteUrlRule.Mode
+    public var domains: [String]
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(mode: Nullable<ProjectSettingsResource.Settings.RemoteUrlRule.Mode>? = nil, domains: Nullable<[String]>? = nil) {
+    public init(mode: ProjectSettingsResource.Settings.RemoteUrlRule.Mode, domains: [String]) {
       self.mode = mode
       self.domains = domains
     }
@@ -8647,15 +8549,55 @@ extension ProjectSettingsPatchOptions.Settings {
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
-      self.mode = try container.decodeNullable(ProjectSettingsResource.Settings.RemoteUrlRule.Mode.self, forKey: "mode")
-      self.domains = try container.decodeNullable([String].self, forKey: "domains")
+      self.mode = try container.decode(ProjectSettingsResource.Settings.RemoteUrlRule.Mode.self, forKey: "mode")
+      self.domains = try container.decode([String].self, forKey: "domains")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encodeNullable(self.mode, forKey: "mode")
-      try container.encodeNullable(self.domains, forKey: "domains")
+      try container.encode(self.mode, forKey: "mode")
+      try container.encode(self.domains, forKey: "domains")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+
+  public struct Theme: CalmLensModel {
+    public var colorScheme: ProjectSettingsResource.Settings.Theme.ColorScheme
+    public var light: ProjectSettingsReplaceOptions.Settings.Theme.Light
+    public var dark: ProjectSettingsReplaceOptions.Settings.Theme.Light
+    public var radius: Nullable<Int>
+    public var fontFamily: Nullable<String>
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(colorScheme: ProjectSettingsResource.Settings.Theme.ColorScheme, light: ProjectSettingsReplaceOptions.Settings.Theme.Light, dark: ProjectSettingsReplaceOptions.Settings.Theme.Light, radius: Nullable<Int>, fontFamily: Nullable<String>) {
+      self.colorScheme = colorScheme
+      self.light = light
+      self.dark = dark
+      self.radius = radius
+      self.fontFamily = fontFamily
+    }
+
+    public static let knownKeys: Set<String> = ["colorScheme", "light", "dark", "radius", "fontFamily"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.colorScheme = try container.decode(ProjectSettingsResource.Settings.Theme.ColorScheme.self, forKey: "colorScheme")
+      self.light = try container.decode(ProjectSettingsReplaceOptions.Settings.Theme.Light.self, forKey: "light")
+      self.dark = try container.decode(ProjectSettingsReplaceOptions.Settings.Theme.Light.self, forKey: "dark")
+      self.radius = try container.decodeNullable(Int.self, forKey: "radius") ?? .null
+      self.fontFamily = try container.decodeNullable(String.self, forKey: "fontFamily") ?? .null
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encode(self.colorScheme, forKey: "colorScheme")
+      try container.encode(self.light, forKey: "light")
+      try container.encode(self.dark, forKey: "dark")
+      try container.encodeNullable(self.radius, forKey: "radius")
+      try container.encodeNullable(self.fontFamily, forKey: "fontFamily")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
@@ -8734,6 +8676,83 @@ extension ProjectSettingsResource.Settings {
     }
   }
 
+  public struct Discussions: CalmLensResult {
+    public var enabled: Bool
+    public var signIn: ProjectSettingsResource.Settings.Discussions.SignIn
+    public var premoderation: DiscussionThread.Premoderation
+    public var newAuthorPosts: Int
+    public var sort: ProjectSettingsResource.Settings.Discussions.Sort
+    public var reactions: Bool
+    public var replyEmails: Bool
+    public var avatarUploads: Bool
+    public var attachments: Bool
+    public var closeAfterDays: Int?
+    public var branding: Bool
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+    /// What the API answered to the request that returned this value; it takes no part in comparisons.
+    @ResponseMetadata public var lastResponse: LastResponse?
+
+    public init(enabled: Bool, signIn: ProjectSettingsResource.Settings.Discussions.SignIn, premoderation: DiscussionThread.Premoderation, newAuthorPosts: Int, sort: ProjectSettingsResource.Settings.Discussions.Sort, reactions: Bool, replyEmails: Bool, avatarUploads: Bool, attachments: Bool, closeAfterDays: Int? = nil, branding: Bool) {
+      self.enabled = enabled
+      self.signIn = signIn
+      self.premoderation = premoderation
+      self.newAuthorPosts = newAuthorPosts
+      self.sort = sort
+      self.reactions = reactions
+      self.replyEmails = replyEmails
+      self.avatarUploads = avatarUploads
+      self.attachments = attachments
+      self.closeAfterDays = closeAfterDays
+      self.branding = branding
+    }
+
+    public static let knownKeys: Set<String> = ["enabled", "signIn", "premoderation", "newAuthorPosts", "sort", "reactions", "replyEmails", "avatarUploads", "attachments", "closeAfterDays", "branding"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.enabled = try container.decode(Bool.self, forKey: "enabled")
+      self.signIn = try container.decode(ProjectSettingsResource.Settings.Discussions.SignIn.self, forKey: "signIn")
+      self.premoderation = try container.decode(DiscussionThread.Premoderation.self, forKey: "premoderation")
+      self.newAuthorPosts = try container.decode(Int.self, forKey: "newAuthorPosts")
+      self.sort = try container.decode(ProjectSettingsResource.Settings.Discussions.Sort.self, forKey: "sort")
+      self.reactions = try container.decode(Bool.self, forKey: "reactions")
+      self.replyEmails = try container.decode(Bool.self, forKey: "replyEmails")
+      self.avatarUploads = try container.decode(Bool.self, forKey: "avatarUploads")
+      self.attachments = try container.decode(Bool.self, forKey: "attachments")
+      self.closeAfterDays = try container.decodeIfPresent(Int.self, forKey: "closeAfterDays")
+      self.branding = try container.decode(Bool.self, forKey: "branding")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encode(self.enabled, forKey: "enabled")
+      try container.encode(self.signIn, forKey: "signIn")
+      try container.encode(self.premoderation, forKey: "premoderation")
+      try container.encode(self.newAuthorPosts, forKey: "newAuthorPosts")
+      try container.encode(self.sort, forKey: "sort")
+      try container.encode(self.reactions, forKey: "reactions")
+      try container.encode(self.replyEmails, forKey: "replyEmails")
+      try container.encode(self.avatarUploads, forKey: "avatarUploads")
+      try container.encode(self.attachments, forKey: "attachments")
+      try container.encodeOrNull(self.closeAfterDays, forKey: "closeAfterDays")
+      try container.encode(self.branding, forKey: "branding")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+
+  /// One of the values below, or a value this version of the SDK doesn't know.
+  public struct HumanCheck: CalmLensOpenEnum {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public static let off: Self = "off"
+    public static let invisible: Self = "invisible"
+    public static let always: Self = "always"
+    /// Every value the API documents.
+    public static let allCases: [Self] = [.off, .invisible, .always]
+  }
+
   public struct HumanReview: CalmLensResult {
     public var allowedSamplePercent: Double
     public var restrictedSamplePercent: Double
@@ -8801,19 +8820,61 @@ extension ProjectSettingsResource.Settings {
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
+
+  public struct Theme: CalmLensResult {
+    public var colorScheme: ProjectSettingsResource.Settings.Theme.ColorScheme
+    public var light: ProjectSettingsResource.Settings.Theme.Light
+    public var dark: ProjectSettingsResource.Settings.Theme.Light
+    public var radius: Int?
+    public var fontFamily: String?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+    /// What the API answered to the request that returned this value; it takes no part in comparisons.
+    @ResponseMetadata public var lastResponse: LastResponse?
+
+    public init(colorScheme: ProjectSettingsResource.Settings.Theme.ColorScheme, light: ProjectSettingsResource.Settings.Theme.Light, dark: ProjectSettingsResource.Settings.Theme.Light, radius: Int? = nil, fontFamily: String? = nil) {
+      self.colorScheme = colorScheme
+      self.light = light
+      self.dark = dark
+      self.radius = radius
+      self.fontFamily = fontFamily
+    }
+
+    public static let knownKeys: Set<String> = ["colorScheme", "light", "dark", "radius", "fontFamily"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.colorScheme = try container.decode(ProjectSettingsResource.Settings.Theme.ColorScheme.self, forKey: "colorScheme")
+      self.light = try container.decode(ProjectSettingsResource.Settings.Theme.Light.self, forKey: "light")
+      self.dark = try container.decode(ProjectSettingsResource.Settings.Theme.Light.self, forKey: "dark")
+      self.radius = try container.decodeIfPresent(Int.self, forKey: "radius")
+      self.fontFamily = try container.decodeIfPresent(String.self, forKey: "fontFamily")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encode(self.colorScheme, forKey: "colorScheme")
+      try container.encode(self.light, forKey: "light")
+      try container.encode(self.dark, forKey: "dark")
+      try container.encodeOrNull(self.radius, forKey: "radius")
+      try container.encodeOrNull(self.fontFamily, forKey: "fontFamily")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
 }
 
 extension ProjectSettingsUpdateOptions.Settings {
   public struct AuthorRules: CalmLensModel {
-    public var enabled: Bool
-    public var strikes: Int
-    public var windowDays: Int
-    public var status: ProjectSettingsResource.Settings.AuthorRules.Status
-    public var durationDays: Int
+    public var enabled: Nullable<Bool>?
+    public var strikes: Nullable<Int>?
+    public var windowDays: Nullable<Int>?
+    public var status: Nullable<ProjectSettingsResource.Settings.AuthorRules.Status>?
+    public var durationDays: Nullable<Int>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(enabled: Bool, strikes: Int, windowDays: Int, status: ProjectSettingsResource.Settings.AuthorRules.Status, durationDays: Int) {
+    public init(enabled: Nullable<Bool>? = nil, strikes: Nullable<Int>? = nil, windowDays: Nullable<Int>? = nil, status: Nullable<ProjectSettingsResource.Settings.AuthorRules.Status>? = nil, durationDays: Nullable<Int>? = nil) {
       self.enabled = enabled
       self.strikes = strikes
       self.windowDays = windowDays
@@ -8825,32 +8886,32 @@ extension ProjectSettingsUpdateOptions.Settings {
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
-      self.enabled = try container.decode(Bool.self, forKey: "enabled")
-      self.strikes = try container.decode(Int.self, forKey: "strikes")
-      self.windowDays = try container.decode(Int.self, forKey: "windowDays")
-      self.status = try container.decode(ProjectSettingsResource.Settings.AuthorRules.Status.self, forKey: "status")
-      self.durationDays = try container.decode(Int.self, forKey: "durationDays")
+      self.enabled = try container.decodeNullable(Bool.self, forKey: "enabled")
+      self.strikes = try container.decodeNullable(Int.self, forKey: "strikes")
+      self.windowDays = try container.decodeNullable(Int.self, forKey: "windowDays")
+      self.status = try container.decodeNullable(ProjectSettingsResource.Settings.AuthorRules.Status.self, forKey: "status")
+      self.durationDays = try container.decodeNullable(Int.self, forKey: "durationDays")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encode(self.enabled, forKey: "enabled")
-      try container.encode(self.strikes, forKey: "strikes")
-      try container.encode(self.windowDays, forKey: "windowDays")
-      try container.encode(self.status, forKey: "status")
-      try container.encode(self.durationDays, forKey: "durationDays")
+      try container.encodeNullable(self.enabled, forKey: "enabled")
+      try container.encodeNullable(self.strikes, forKey: "strikes")
+      try container.encodeNullable(self.windowDays, forKey: "windowDays")
+      try container.encodeNullable(self.status, forKey: "status")
+      try container.encodeNullable(self.durationDays, forKey: "durationDays")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
 
   public struct AuthorSignals: CalmLensModel {
-    public var velocity: ProjectSettingsUpdateOptions.Settings.AuthorSignals.Velocity
-    public var repetition: ProjectSettingsUpdateOptions.Settings.AuthorSignals.Repetition
+    public var velocity: Nullable<ProjectSettingsUpdateOptions.Settings.AuthorSignals.Velocity>?
+    public var repetition: Nullable<ProjectSettingsUpdateOptions.Settings.AuthorSignals.Repetition>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(velocity: ProjectSettingsUpdateOptions.Settings.AuthorSignals.Velocity, repetition: ProjectSettingsUpdateOptions.Settings.AuthorSignals.Repetition) {
+    public init(velocity: Nullable<ProjectSettingsUpdateOptions.Settings.AuthorSignals.Velocity>? = nil, repetition: Nullable<ProjectSettingsUpdateOptions.Settings.AuthorSignals.Repetition>? = nil) {
       self.velocity = velocity
       self.repetition = repetition
     }
@@ -8859,28 +8920,92 @@ extension ProjectSettingsUpdateOptions.Settings {
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
-      self.velocity = try container.decode(ProjectSettingsUpdateOptions.Settings.AuthorSignals.Velocity.self, forKey: "velocity")
-      self.repetition = try container.decode(ProjectSettingsUpdateOptions.Settings.AuthorSignals.Repetition.self, forKey: "repetition")
+      self.velocity = try container.decodeNullable(ProjectSettingsUpdateOptions.Settings.AuthorSignals.Velocity.self, forKey: "velocity")
+      self.repetition = try container.decodeNullable(ProjectSettingsUpdateOptions.Settings.AuthorSignals.Repetition.self, forKey: "repetition")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encode(self.velocity, forKey: "velocity")
-      try container.encode(self.repetition, forKey: "repetition")
+      try container.encodeNullable(self.velocity, forKey: "velocity")
+      try container.encodeNullable(self.repetition, forKey: "repetition")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+
+  public struct Discussions: CalmLensModel {
+    public var enabled: Nullable<Bool>?
+    public var signIn: Nullable<ProjectSettingsUpdateOptions.Settings.Discussions.SignIn>?
+    public var premoderation: Nullable<DiscussionThread.Premoderation>?
+    public var newAuthorPosts: Nullable<Int>?
+    public var sort: Nullable<ProjectSettingsResource.Settings.Discussions.Sort>?
+    public var reactions: Nullable<Bool>?
+    public var replyEmails: Nullable<Bool>?
+    public var avatarUploads: Nullable<Bool>?
+    public var attachments: Nullable<Bool>?
+    public var closeAfterDays: Nullable<Int>?
+    public var branding: Nullable<Bool>?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(enabled: Nullable<Bool>? = nil, signIn: Nullable<ProjectSettingsUpdateOptions.Settings.Discussions.SignIn>? = nil, premoderation: Nullable<DiscussionThread.Premoderation>? = nil, newAuthorPosts: Nullable<Int>? = nil, sort: Nullable<ProjectSettingsResource.Settings.Discussions.Sort>? = nil, reactions: Nullable<Bool>? = nil, replyEmails: Nullable<Bool>? = nil, avatarUploads: Nullable<Bool>? = nil, attachments: Nullable<Bool>? = nil, closeAfterDays: Nullable<Int>? = nil, branding: Nullable<Bool>? = nil) {
+      self.enabled = enabled
+      self.signIn = signIn
+      self.premoderation = premoderation
+      self.newAuthorPosts = newAuthorPosts
+      self.sort = sort
+      self.reactions = reactions
+      self.replyEmails = replyEmails
+      self.avatarUploads = avatarUploads
+      self.attachments = attachments
+      self.closeAfterDays = closeAfterDays
+      self.branding = branding
+    }
+
+    public static let knownKeys: Set<String> = ["enabled", "signIn", "premoderation", "newAuthorPosts", "sort", "reactions", "replyEmails", "avatarUploads", "attachments", "closeAfterDays", "branding"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.enabled = try container.decodeNullable(Bool.self, forKey: "enabled")
+      self.signIn = try container.decodeNullable(ProjectSettingsUpdateOptions.Settings.Discussions.SignIn.self, forKey: "signIn")
+      self.premoderation = try container.decodeNullable(DiscussionThread.Premoderation.self, forKey: "premoderation")
+      self.newAuthorPosts = try container.decodeNullable(Int.self, forKey: "newAuthorPosts")
+      self.sort = try container.decodeNullable(ProjectSettingsResource.Settings.Discussions.Sort.self, forKey: "sort")
+      self.reactions = try container.decodeNullable(Bool.self, forKey: "reactions")
+      self.replyEmails = try container.decodeNullable(Bool.self, forKey: "replyEmails")
+      self.avatarUploads = try container.decodeNullable(Bool.self, forKey: "avatarUploads")
+      self.attachments = try container.decodeNullable(Bool.self, forKey: "attachments")
+      self.closeAfterDays = try container.decodeNullable(Int.self, forKey: "closeAfterDays")
+      self.branding = try container.decodeNullable(Bool.self, forKey: "branding")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeNullable(self.enabled, forKey: "enabled")
+      try container.encodeNullable(self.signIn, forKey: "signIn")
+      try container.encodeNullable(self.premoderation, forKey: "premoderation")
+      try container.encodeNullable(self.newAuthorPosts, forKey: "newAuthorPosts")
+      try container.encodeNullable(self.sort, forKey: "sort")
+      try container.encodeNullable(self.reactions, forKey: "reactions")
+      try container.encodeNullable(self.replyEmails, forKey: "replyEmails")
+      try container.encodeNullable(self.avatarUploads, forKey: "avatarUploads")
+      try container.encodeNullable(self.attachments, forKey: "attachments")
+      try container.encodeNullable(self.closeAfterDays, forKey: "closeAfterDays")
+      try container.encodeNullable(self.branding, forKey: "branding")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
 
   public struct HumanReview: CalmLensModel {
-    public var allowedSamplePercent: Double?
-    public var restrictedSamplePercent: Double?
-    public var uncertaintyMarginPercent: Double?
-    public var reviewMissingEvidence: Bool?
+    public var allowedSamplePercent: Nullable<Double>?
+    public var restrictedSamplePercent: Nullable<Double>?
+    public var uncertaintyMarginPercent: Nullable<Double>?
+    public var reviewMissingEvidence: Nullable<Bool>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(allowedSamplePercent: Double? = nil, restrictedSamplePercent: Double? = nil, uncertaintyMarginPercent: Double? = nil, reviewMissingEvidence: Bool? = nil) {
+    public init(allowedSamplePercent: Nullable<Double>? = nil, restrictedSamplePercent: Nullable<Double>? = nil, uncertaintyMarginPercent: Nullable<Double>? = nil, reviewMissingEvidence: Nullable<Bool>? = nil) {
       self.allowedSamplePercent = allowedSamplePercent
       self.restrictedSamplePercent = restrictedSamplePercent
       self.uncertaintyMarginPercent = uncertaintyMarginPercent
@@ -8891,30 +9016,30 @@ extension ProjectSettingsUpdateOptions.Settings {
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
-      self.allowedSamplePercent = try container.decodeIfPresent(Double.self, forKey: "allowedSamplePercent")
-      self.restrictedSamplePercent = try container.decodeIfPresent(Double.self, forKey: "restrictedSamplePercent")
-      self.uncertaintyMarginPercent = try container.decodeIfPresent(Double.self, forKey: "uncertaintyMarginPercent")
-      self.reviewMissingEvidence = try container.decodeIfPresent(Bool.self, forKey: "reviewMissingEvidence")
+      self.allowedSamplePercent = try container.decodeNullable(Double.self, forKey: "allowedSamplePercent")
+      self.restrictedSamplePercent = try container.decodeNullable(Double.self, forKey: "restrictedSamplePercent")
+      self.uncertaintyMarginPercent = try container.decodeNullable(Double.self, forKey: "uncertaintyMarginPercent")
+      self.reviewMissingEvidence = try container.decodeNullable(Bool.self, forKey: "reviewMissingEvidence")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encodeIfPresent(self.allowedSamplePercent, forKey: "allowedSamplePercent")
-      try container.encodeIfPresent(self.restrictedSamplePercent, forKey: "restrictedSamplePercent")
-      try container.encodeIfPresent(self.uncertaintyMarginPercent, forKey: "uncertaintyMarginPercent")
-      try container.encodeIfPresent(self.reviewMissingEvidence, forKey: "reviewMissingEvidence")
+      try container.encodeNullable(self.allowedSamplePercent, forKey: "allowedSamplePercent")
+      try container.encodeNullable(self.restrictedSamplePercent, forKey: "restrictedSamplePercent")
+      try container.encodeNullable(self.uncertaintyMarginPercent, forKey: "uncertaintyMarginPercent")
+      try container.encodeNullable(self.reviewMissingEvidence, forKey: "reviewMissingEvidence")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
 
   public struct RemoteUrlRule: CalmLensModel {
-    public var mode: ProjectSettingsResource.Settings.RemoteUrlRule.Mode
-    public var domains: [String]
+    public var mode: Nullable<ProjectSettingsResource.Settings.RemoteUrlRule.Mode>?
+    public var domains: Nullable<[String]>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(mode: ProjectSettingsResource.Settings.RemoteUrlRule.Mode, domains: [String]) {
+    public init(mode: Nullable<ProjectSettingsResource.Settings.RemoteUrlRule.Mode>? = nil, domains: Nullable<[String]>? = nil) {
       self.mode = mode
       self.domains = domains
     }
@@ -8923,15 +9048,55 @@ extension ProjectSettingsUpdateOptions.Settings {
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
-      self.mode = try container.decode(ProjectSettingsResource.Settings.RemoteUrlRule.Mode.self, forKey: "mode")
-      self.domains = try container.decode([String].self, forKey: "domains")
+      self.mode = try container.decodeNullable(ProjectSettingsResource.Settings.RemoteUrlRule.Mode.self, forKey: "mode")
+      self.domains = try container.decodeNullable([String].self, forKey: "domains")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encode(self.mode, forKey: "mode")
-      try container.encode(self.domains, forKey: "domains")
+      try container.encodeNullable(self.mode, forKey: "mode")
+      try container.encodeNullable(self.domains, forKey: "domains")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+
+  public struct Theme: CalmLensModel {
+    public var colorScheme: Nullable<ProjectSettingsResource.Settings.Theme.ColorScheme>?
+    public var light: Nullable<ProjectSettingsUpdateOptions.Settings.Theme.Light>?
+    public var dark: Nullable<ProjectSettingsUpdateOptions.Settings.Theme.Light>?
+    public var radius: Nullable<Int>?
+    public var fontFamily: Nullable<String>?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(colorScheme: Nullable<ProjectSettingsResource.Settings.Theme.ColorScheme>? = nil, light: Nullable<ProjectSettingsUpdateOptions.Settings.Theme.Light>? = nil, dark: Nullable<ProjectSettingsUpdateOptions.Settings.Theme.Light>? = nil, radius: Nullable<Int>? = nil, fontFamily: Nullable<String>? = nil) {
+      self.colorScheme = colorScheme
+      self.light = light
+      self.dark = dark
+      self.radius = radius
+      self.fontFamily = fontFamily
+    }
+
+    public static let knownKeys: Set<String> = ["colorScheme", "light", "dark", "radius", "fontFamily"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.colorScheme = try container.decodeNullable(ProjectSettingsResource.Settings.Theme.ColorScheme.self, forKey: "colorScheme")
+      self.light = try container.decodeNullable(ProjectSettingsUpdateOptions.Settings.Theme.Light.self, forKey: "light")
+      self.dark = try container.decodeNullable(ProjectSettingsUpdateOptions.Settings.Theme.Light.self, forKey: "dark")
+      self.radius = try container.decodeNullable(Int.self, forKey: "radius")
+      self.fontFamily = try container.decodeNullable(String.self, forKey: "fontFamily")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeNullable(self.colorScheme, forKey: "colorScheme")
+      try container.encodeNullable(self.light, forKey: "light")
+      try container.encodeNullable(self.dark, forKey: "dark")
+      try container.encodeNullable(self.radius, forKey: "radius")
+      try container.encodeNullable(self.fontFamily, forKey: "fontFamily")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
@@ -9042,66 +9207,6 @@ extension ProjectsImportDiscussionsOptions.Post {
   }
 }
 
-extension ProjectsUpdatePlatformSettingsOptions.Discussions {
-  public struct SignIn: CalmLensModel {
-    public var sso: Bool?
-    public var email: Bool?
-    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-    public var additionalFields: [String: JSONValue] = [:]
-
-    public init(sso: Bool? = nil, email: Bool? = nil) {
-      self.sso = sso
-      self.email = email
-    }
-
-    public static let knownKeys: Set<String> = ["sso", "email"]
-
-    public init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: JSONKey.self)
-      self.sso = try container.decodeIfPresent(Bool.self, forKey: "sso")
-      self.email = try container.decodeIfPresent(Bool.self, forKey: "email")
-      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encodeIfPresent(self.sso, forKey: "sso")
-      try container.encodeIfPresent(self.email, forKey: "email")
-      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-    }
-  }
-}
-
-extension ProjectsUpdatePlatformSettingsOptions.Theme {
-  public struct Light: CalmLensModel {
-    public var primary: Nullable<String>
-    public var surface: Nullable<String>
-    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-    public var additionalFields: [String: JSONValue] = [:]
-
-    public init(primary: Nullable<String>, surface: Nullable<String>) {
-      self.primary = primary
-      self.surface = surface
-    }
-
-    public static let knownKeys: Set<String> = ["primary", "surface"]
-
-    public init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: JSONKey.self)
-      self.primary = try container.decodeNullable(String.self, forKey: "primary") ?? .null
-      self.surface = try container.decodeNullable(String.self, forKey: "surface") ?? .null
-      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encodeNullable(self.primary, forKey: "primary")
-      try container.encodeNullable(self.surface, forKey: "surface")
-      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-    }
-  }
-}
-
 extension Uploader.ProcessingOptions {
   public struct Feature: CalmLensResult {
     public var enabled: Bool
@@ -9176,35 +9281,47 @@ extension Uploader.ProcessingOptions {
   }
 }
 
-extension UploadersEnsureOptions.Uploader {
-  public struct ProcessingOptions: CalmLensModel {
-    public var retainContent: Nullable<Bool>?
-    public var storeSensitiveMetadata: Nullable<Bool>?
-    public var features: Nullable<UploadersEnsureOptions.Uploader.ProcessingOptions.Features>?
+extension UploadersCreateOptions.ProcessingOptions {
+  public struct Features: CalmLensModel {
+    public var ocr: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
+    public var personDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
+    public var faceDetection: Nullable<AssetsClassifyFeaturesOptions.Features.FaceDetection>?
+    public var linkDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
+    public var streaming: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
+    public var autoTagging: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(retainContent: Nullable<Bool>? = nil, storeSensitiveMetadata: Nullable<Bool>? = nil, features: Nullable<UploadersEnsureOptions.Uploader.ProcessingOptions.Features>? = nil) {
-      self.retainContent = retainContent
-      self.storeSensitiveMetadata = storeSensitiveMetadata
-      self.features = features
+    public init(ocr: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil, personDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil, faceDetection: Nullable<AssetsClassifyFeaturesOptions.Features.FaceDetection>? = nil, linkDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil, streaming: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil, autoTagging: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil) {
+      self.ocr = ocr
+      self.personDetection = personDetection
+      self.faceDetection = faceDetection
+      self.linkDetection = linkDetection
+      self.streaming = streaming
+      self.autoTagging = autoTagging
     }
 
-    public static let knownKeys: Set<String> = ["retainContent", "storeSensitiveMetadata", "features"]
+    public static let knownKeys: Set<String> = ["ocr", "personDetection", "faceDetection", "linkDetection", "streaming", "autoTagging"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
-      self.retainContent = try container.decodeNullable(Bool.self, forKey: "retainContent")
-      self.storeSensitiveMetadata = try container.decodeNullable(Bool.self, forKey: "storeSensitiveMetadata")
-      self.features = try container.decodeNullable(UploadersEnsureOptions.Uploader.ProcessingOptions.Features.self, forKey: "features")
+      self.ocr = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "ocr")
+      self.personDetection = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "personDetection")
+      self.faceDetection = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.FaceDetection.self, forKey: "faceDetection")
+      self.linkDetection = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "linkDetection")
+      self.streaming = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "streaming")
+      self.autoTagging = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "autoTagging")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encodeNullable(self.retainContent, forKey: "retainContent")
-      try container.encodeNullable(self.storeSensitiveMetadata, forKey: "storeSensitiveMetadata")
-      try container.encodeNullable(self.features, forKey: "features")
+      try container.encodeNullable(self.ocr, forKey: "ocr")
+      try container.encodeNullable(self.personDetection, forKey: "personDetection")
+      try container.encodeNullable(self.faceDetection, forKey: "faceDetection")
+      try container.encodeNullable(self.linkDetection, forKey: "linkDetection")
+      try container.encodeNullable(self.streaming, forKey: "streaming")
+      try container.encodeNullable(self.autoTagging, forKey: "autoTagging")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
@@ -9632,18 +9749,18 @@ extension PoliciesUpdateOptions.Settings.CategorySettings {
   }
 }
 
-extension ProjectSettingsPatchOptions.Settings.AuthorSignals {
+extension ProjectSettingsReplaceOptions.Settings.AuthorSignals {
   public struct Repetition: CalmLensModel {
-    public var enabled: Nullable<Bool>?
-    public var copies: Nullable<Int>?
-    public var windowHours: Nullable<Int>?
-    public var acrossAuthors: Nullable<Bool>?
-    public var effect: Nullable<ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect>?
-    public var durationDays: Nullable<Int>?
+    public var enabled: Bool
+    public var copies: Int
+    public var windowHours: Int
+    public var acrossAuthors: Bool
+    public var effect: ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect
+    public var durationDays: Int
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(enabled: Nullable<Bool>? = nil, copies: Nullable<Int>? = nil, windowHours: Nullable<Int>? = nil, acrossAuthors: Nullable<Bool>? = nil, effect: Nullable<ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect>? = nil, durationDays: Nullable<Int>? = nil) {
+    public init(enabled: Bool, copies: Int, windowHours: Int, acrossAuthors: Bool, effect: ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect, durationDays: Int) {
       self.enabled = enabled
       self.copies = copies
       self.windowHours = windowHours
@@ -9656,37 +9773,37 @@ extension ProjectSettingsPatchOptions.Settings.AuthorSignals {
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
-      self.enabled = try container.decodeNullable(Bool.self, forKey: "enabled")
-      self.copies = try container.decodeNullable(Int.self, forKey: "copies")
-      self.windowHours = try container.decodeNullable(Int.self, forKey: "windowHours")
-      self.acrossAuthors = try container.decodeNullable(Bool.self, forKey: "acrossAuthors")
-      self.effect = try container.decodeNullable(ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect.self, forKey: "effect")
-      self.durationDays = try container.decodeNullable(Int.self, forKey: "durationDays")
+      self.enabled = try container.decode(Bool.self, forKey: "enabled")
+      self.copies = try container.decode(Int.self, forKey: "copies")
+      self.windowHours = try container.decode(Int.self, forKey: "windowHours")
+      self.acrossAuthors = try container.decode(Bool.self, forKey: "acrossAuthors")
+      self.effect = try container.decode(ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect.self, forKey: "effect")
+      self.durationDays = try container.decode(Int.self, forKey: "durationDays")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encodeNullable(self.enabled, forKey: "enabled")
-      try container.encodeNullable(self.copies, forKey: "copies")
-      try container.encodeNullable(self.windowHours, forKey: "windowHours")
-      try container.encodeNullable(self.acrossAuthors, forKey: "acrossAuthors")
-      try container.encodeNullable(self.effect, forKey: "effect")
-      try container.encodeNullable(self.durationDays, forKey: "durationDays")
+      try container.encode(self.enabled, forKey: "enabled")
+      try container.encode(self.copies, forKey: "copies")
+      try container.encode(self.windowHours, forKey: "windowHours")
+      try container.encode(self.acrossAuthors, forKey: "acrossAuthors")
+      try container.encode(self.effect, forKey: "effect")
+      try container.encode(self.durationDays, forKey: "durationDays")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
 
   public struct Velocity: CalmLensModel {
-    public var enabled: Nullable<Bool>?
-    public var uploads: Nullable<Int>?
-    public var windowMinutes: Nullable<Int>?
-    public var effect: Nullable<ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect>?
-    public var durationDays: Nullable<Int>?
+    public var enabled: Bool
+    public var uploads: Int
+    public var windowMinutes: Int
+    public var effect: ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect
+    public var durationDays: Int
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(enabled: Nullable<Bool>? = nil, uploads: Nullable<Int>? = nil, windowMinutes: Nullable<Int>? = nil, effect: Nullable<ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect>? = nil, durationDays: Nullable<Int>? = nil) {
+    public init(enabled: Bool, uploads: Int, windowMinutes: Int, effect: ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect, durationDays: Int) {
       self.enabled = enabled
       self.uploads = uploads
       self.windowMinutes = windowMinutes
@@ -9698,21 +9815,81 @@ extension ProjectSettingsPatchOptions.Settings.AuthorSignals {
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
-      self.enabled = try container.decodeNullable(Bool.self, forKey: "enabled")
-      self.uploads = try container.decodeNullable(Int.self, forKey: "uploads")
-      self.windowMinutes = try container.decodeNullable(Int.self, forKey: "windowMinutes")
-      self.effect = try container.decodeNullable(ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect.self, forKey: "effect")
-      self.durationDays = try container.decodeNullable(Int.self, forKey: "durationDays")
+      self.enabled = try container.decode(Bool.self, forKey: "enabled")
+      self.uploads = try container.decode(Int.self, forKey: "uploads")
+      self.windowMinutes = try container.decode(Int.self, forKey: "windowMinutes")
+      self.effect = try container.decode(ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect.self, forKey: "effect")
+      self.durationDays = try container.decode(Int.self, forKey: "durationDays")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encodeNullable(self.enabled, forKey: "enabled")
-      try container.encodeNullable(self.uploads, forKey: "uploads")
-      try container.encodeNullable(self.windowMinutes, forKey: "windowMinutes")
-      try container.encodeNullable(self.effect, forKey: "effect")
-      try container.encodeNullable(self.durationDays, forKey: "durationDays")
+      try container.encode(self.enabled, forKey: "enabled")
+      try container.encode(self.uploads, forKey: "uploads")
+      try container.encode(self.windowMinutes, forKey: "windowMinutes")
+      try container.encode(self.effect, forKey: "effect")
+      try container.encode(self.durationDays, forKey: "durationDays")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+}
+
+extension ProjectSettingsReplaceOptions.Settings.Discussions {
+  public struct SignIn: CalmLensModel {
+    public var sso: Bool
+    public var email: Bool
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(sso: Bool, email: Bool) {
+      self.sso = sso
+      self.email = email
+    }
+
+    public static let knownKeys: Set<String> = ["sso", "email"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.sso = try container.decode(Bool.self, forKey: "sso")
+      self.email = try container.decode(Bool.self, forKey: "email")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encode(self.sso, forKey: "sso")
+      try container.encode(self.email, forKey: "email")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+}
+
+extension ProjectSettingsReplaceOptions.Settings.Theme {
+  public struct Light: CalmLensModel {
+    public var primary: Nullable<String>
+    public var surface: Nullable<String>
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(primary: Nullable<String>, surface: Nullable<String>) {
+      self.primary = primary
+      self.surface = surface
+    }
+
+    public static let knownKeys: Set<String> = ["primary", "surface"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.primary = try container.decodeNullable(String.self, forKey: "primary") ?? .null
+      self.surface = try container.decodeNullable(String.self, forKey: "surface") ?? .null
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeNullable(self.primary, forKey: "primary")
+      try container.encodeNullable(self.surface, forKey: "surface")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
@@ -9820,6 +9997,49 @@ extension ProjectSettingsResource.Settings.AuthorSignals {
   }
 }
 
+extension ProjectSettingsResource.Settings.Discussions {
+  public struct SignIn: CalmLensResult {
+    public var sso: Bool
+    public var email: Bool
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+    /// What the API answered to the request that returned this value; it takes no part in comparisons.
+    @ResponseMetadata public var lastResponse: LastResponse?
+
+    public init(sso: Bool, email: Bool) {
+      self.sso = sso
+      self.email = email
+    }
+
+    public static let knownKeys: Set<String> = ["sso", "email"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.sso = try container.decode(Bool.self, forKey: "sso")
+      self.email = try container.decode(Bool.self, forKey: "email")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encode(self.sso, forKey: "sso")
+      try container.encode(self.email, forKey: "email")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+
+  /// One of the values below, or a value this version of the SDK doesn't know.
+  public struct Sort: CalmLensOpenEnum {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public static let newest: Self = "newest"
+    public static let oldest: Self = "oldest"
+    public static let top: Self = "top"
+    /// Every value the API documents.
+    public static let allCases: [Self] = [.newest, .oldest, .top]
+  }
+}
+
 extension ProjectSettingsResource.Settings.RemoteUrlRule {
   /// One of the values below, or a value this version of the SDK doesn't know.
   public struct Mode: CalmLensOpenEnum {
@@ -9832,18 +10052,61 @@ extension ProjectSettingsResource.Settings.RemoteUrlRule {
   }
 }
 
+extension ProjectSettingsResource.Settings.Theme {
+  /// One of the values below, or a value this version of the SDK doesn't know.
+  public struct ColorScheme: CalmLensOpenEnum {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public static let auto: Self = "auto"
+    public static let light: Self = "light"
+    public static let dark: Self = "dark"
+    /// Every value the API documents.
+    public static let allCases: [Self] = [.auto, .light, .dark]
+  }
+
+  public struct Light: CalmLensResult {
+    public var primary: String?
+    public var surface: String?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+    /// What the API answered to the request that returned this value; it takes no part in comparisons.
+    @ResponseMetadata public var lastResponse: LastResponse?
+
+    public init(primary: String? = nil, surface: String? = nil) {
+      self.primary = primary
+      self.surface = surface
+    }
+
+    public static let knownKeys: Set<String> = ["primary", "surface"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.primary = try container.decodeIfPresent(String.self, forKey: "primary")
+      self.surface = try container.decodeIfPresent(String.self, forKey: "surface")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeOrNull(self.primary, forKey: "primary")
+      try container.encodeOrNull(self.surface, forKey: "surface")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+}
+
 extension ProjectSettingsUpdateOptions.Settings.AuthorSignals {
   public struct Repetition: CalmLensModel {
-    public var enabled: Bool
-    public var copies: Int
-    public var windowHours: Int
-    public var acrossAuthors: Bool
-    public var effect: ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect
-    public var durationDays: Int
+    public var enabled: Nullable<Bool>?
+    public var copies: Nullable<Int>?
+    public var windowHours: Nullable<Int>?
+    public var acrossAuthors: Nullable<Bool>?
+    public var effect: Nullable<ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect>?
+    public var durationDays: Nullable<Int>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(enabled: Bool, copies: Int, windowHours: Int, acrossAuthors: Bool, effect: ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect, durationDays: Int) {
+    public init(enabled: Nullable<Bool>? = nil, copies: Nullable<Int>? = nil, windowHours: Nullable<Int>? = nil, acrossAuthors: Nullable<Bool>? = nil, effect: Nullable<ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect>? = nil, durationDays: Nullable<Int>? = nil) {
       self.enabled = enabled
       self.copies = copies
       self.windowHours = windowHours
@@ -9856,37 +10119,37 @@ extension ProjectSettingsUpdateOptions.Settings.AuthorSignals {
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
-      self.enabled = try container.decode(Bool.self, forKey: "enabled")
-      self.copies = try container.decode(Int.self, forKey: "copies")
-      self.windowHours = try container.decode(Int.self, forKey: "windowHours")
-      self.acrossAuthors = try container.decode(Bool.self, forKey: "acrossAuthors")
-      self.effect = try container.decode(ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect.self, forKey: "effect")
-      self.durationDays = try container.decode(Int.self, forKey: "durationDays")
+      self.enabled = try container.decodeNullable(Bool.self, forKey: "enabled")
+      self.copies = try container.decodeNullable(Int.self, forKey: "copies")
+      self.windowHours = try container.decodeNullable(Int.self, forKey: "windowHours")
+      self.acrossAuthors = try container.decodeNullable(Bool.self, forKey: "acrossAuthors")
+      self.effect = try container.decodeNullable(ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect.self, forKey: "effect")
+      self.durationDays = try container.decodeNullable(Int.self, forKey: "durationDays")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encode(self.enabled, forKey: "enabled")
-      try container.encode(self.copies, forKey: "copies")
-      try container.encode(self.windowHours, forKey: "windowHours")
-      try container.encode(self.acrossAuthors, forKey: "acrossAuthors")
-      try container.encode(self.effect, forKey: "effect")
-      try container.encode(self.durationDays, forKey: "durationDays")
+      try container.encodeNullable(self.enabled, forKey: "enabled")
+      try container.encodeNullable(self.copies, forKey: "copies")
+      try container.encodeNullable(self.windowHours, forKey: "windowHours")
+      try container.encodeNullable(self.acrossAuthors, forKey: "acrossAuthors")
+      try container.encodeNullable(self.effect, forKey: "effect")
+      try container.encodeNullable(self.durationDays, forKey: "durationDays")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
 
   public struct Velocity: CalmLensModel {
-    public var enabled: Bool
-    public var uploads: Int
-    public var windowMinutes: Int
-    public var effect: ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect
-    public var durationDays: Int
+    public var enabled: Nullable<Bool>?
+    public var uploads: Nullable<Int>?
+    public var windowMinutes: Nullable<Int>?
+    public var effect: Nullable<ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect>?
+    public var durationDays: Nullable<Int>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(enabled: Bool, uploads: Int, windowMinutes: Int, effect: ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect, durationDays: Int) {
+    public init(enabled: Nullable<Bool>? = nil, uploads: Nullable<Int>? = nil, windowMinutes: Nullable<Int>? = nil, effect: Nullable<ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect>? = nil, durationDays: Nullable<Int>? = nil) {
       self.enabled = enabled
       self.uploads = uploads
       self.windowMinutes = windowMinutes
@@ -9898,21 +10161,81 @@ extension ProjectSettingsUpdateOptions.Settings.AuthorSignals {
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
-      self.enabled = try container.decode(Bool.self, forKey: "enabled")
-      self.uploads = try container.decode(Int.self, forKey: "uploads")
-      self.windowMinutes = try container.decode(Int.self, forKey: "windowMinutes")
-      self.effect = try container.decode(ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect.self, forKey: "effect")
-      self.durationDays = try container.decode(Int.self, forKey: "durationDays")
+      self.enabled = try container.decodeNullable(Bool.self, forKey: "enabled")
+      self.uploads = try container.decodeNullable(Int.self, forKey: "uploads")
+      self.windowMinutes = try container.decodeNullable(Int.self, forKey: "windowMinutes")
+      self.effect = try container.decodeNullable(ProjectSettingsResource.Settings.AuthorSignals.Velocity.Effect.self, forKey: "effect")
+      self.durationDays = try container.decodeNullable(Int.self, forKey: "durationDays")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encode(self.enabled, forKey: "enabled")
-      try container.encode(self.uploads, forKey: "uploads")
-      try container.encode(self.windowMinutes, forKey: "windowMinutes")
-      try container.encode(self.effect, forKey: "effect")
-      try container.encode(self.durationDays, forKey: "durationDays")
+      try container.encodeNullable(self.enabled, forKey: "enabled")
+      try container.encodeNullable(self.uploads, forKey: "uploads")
+      try container.encodeNullable(self.windowMinutes, forKey: "windowMinutes")
+      try container.encodeNullable(self.effect, forKey: "effect")
+      try container.encodeNullable(self.durationDays, forKey: "durationDays")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+}
+
+extension ProjectSettingsUpdateOptions.Settings.Discussions {
+  public struct SignIn: CalmLensModel {
+    public var sso: Nullable<Bool>?
+    public var email: Nullable<Bool>?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(sso: Nullable<Bool>? = nil, email: Nullable<Bool>? = nil) {
+      self.sso = sso
+      self.email = email
+    }
+
+    public static let knownKeys: Set<String> = ["sso", "email"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.sso = try container.decodeNullable(Bool.self, forKey: "sso")
+      self.email = try container.decodeNullable(Bool.self, forKey: "email")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeNullable(self.sso, forKey: "sso")
+      try container.encodeNullable(self.email, forKey: "email")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+}
+
+extension ProjectSettingsUpdateOptions.Settings.Theme {
+  public struct Light: CalmLensModel {
+    public var primary: Nullable<String>?
+    public var surface: Nullable<String>?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(primary: Nullable<String>? = nil, surface: Nullable<String>? = nil) {
+      self.primary = primary
+      self.surface = surface
+    }
+
+    public static let knownKeys: Set<String> = ["primary", "surface"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.primary = try container.decodeNullable(String.self, forKey: "primary")
+      self.surface = try container.decodeNullable(String.self, forKey: "surface")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeNullable(self.primary, forKey: "primary")
+      try container.encodeNullable(self.surface, forKey: "surface")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
@@ -9945,52 +10268,6 @@ extension Uploader.ProcessingOptions.Features {
       var container = encoder.container(keyedBy: JSONKey.self)
       try container.encode(self.enabled, forKey: "enabled")
       try container.encodeIfPresent(self.ageEstimation, forKey: "ageEstimation", sentNull: additionalFields["ageEstimation"] == .null)
-      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-    }
-  }
-}
-
-extension UploadersEnsureOptions.Uploader.ProcessingOptions {
-  public struct Features: CalmLensModel {
-    public var ocr: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
-    public var personDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
-    public var faceDetection: Nullable<AssetsClassifyFeaturesOptions.Features.FaceDetection>?
-    public var linkDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
-    public var streaming: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
-    public var autoTagging: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
-    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-    public var additionalFields: [String: JSONValue] = [:]
-
-    public init(ocr: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil, personDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil, faceDetection: Nullable<AssetsClassifyFeaturesOptions.Features.FaceDetection>? = nil, linkDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil, streaming: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil, autoTagging: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil) {
-      self.ocr = ocr
-      self.personDetection = personDetection
-      self.faceDetection = faceDetection
-      self.linkDetection = linkDetection
-      self.streaming = streaming
-      self.autoTagging = autoTagging
-    }
-
-    public static let knownKeys: Set<String> = ["ocr", "personDetection", "faceDetection", "linkDetection", "streaming", "autoTagging"]
-
-    public init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: JSONKey.self)
-      self.ocr = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "ocr")
-      self.personDetection = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "personDetection")
-      self.faceDetection = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.FaceDetection.self, forKey: "faceDetection")
-      self.linkDetection = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "linkDetection")
-      self.streaming = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "streaming")
-      self.autoTagging = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "autoTagging")
-      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encodeNullable(self.ocr, forKey: "ocr")
-      try container.encodeNullable(self.personDetection, forKey: "personDetection")
-      try container.encodeNullable(self.faceDetection, forKey: "faceDetection")
-      try container.encodeNullable(self.linkDetection, forKey: "linkDetection")
-      try container.encodeNullable(self.streaming, forKey: "streaming")
-      try container.encodeNullable(self.autoTagging, forKey: "autoTagging")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }

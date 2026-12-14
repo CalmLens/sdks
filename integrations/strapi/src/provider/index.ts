@@ -118,7 +118,7 @@ export const createProvider = (
       ...(options.uploaderId
         ? { uploaderId: options.uploaderId }
         : { visibility: "public" as const }),
-      metadata: [{ id: "strapi.hash", value: file.hash }],
+      metadata: { "strapi.hash": file.hash },
     });
     const { asset, outcome } = await decide(created);
     if (outcome === "hold") {

@@ -50,16 +50,16 @@ __all__ = [
     "FolderPage", "AssetRendered", "AssetRenderedKind", "AssetHls", "AssetHlsRendition", "AssetCaptions", "StreamingFeatureOptions",
     "AssetPreview", "AssetModerationTimeline", "AssetInfo", "AssetInfoContent", "AssetAvailability", "ImageTransformBorder",
     "ImageTransformGravityPoint", "ImageTransformOptions", "ImageTransformOverlay", "ImageTransformTrim", "ImageTransformTrimBorder", "InlineExtractedText", "Lens",
-    "LensDefinition", "LensType", "Likelihood", "MediaClassificationSegment", "MediaSegmentSource", "MetadataItem",
+    "LensDefinition", "LensType", "Likelihood", "MediaClassificationSegment", "MediaSegmentSource",
     "ModerationAction", "NotEvaluatedCategoryResult", "FeatureNotEvaluatedReason", "NotEvaluatedFeatureResult", "NotEvaluatedQualifierResult", "NotEvaluatedReason",
     "OcrFeatureOptions", "PartContent", "PartialCategoryResult", "PersonDetectionFeatureOptions", "PersonDetectionResult", "ProcessingFeatures",
     "ProcessingOptions", "QualifierResult", "QualifierResults", "SafetyHold", "SafetyHoldReason", "SearchMode",
-    "SemanticStatus", "ServeInit", "SignedAssetUrl", "StoredExtractedText", "SignedUploadToken", "Visibility",
+    "SemanticStatus", "ServeInit", "SignedAssetUrl", "StoredExtractedText", "SignedClientToken", "Visibility",
     "WebhookEventPayload", "ImageTransformRedaction", "TextRegion", "DetectedQrCode", "DetectedLink", "EvaluatedLinkDetectionResult", "LinkDetectionResult",
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
     "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorAvatar", "AuthorProfile", "Author", "AuthorPage", "UploadAuthor",
     "AuthorSignalKind", "AuthorSignalOutcome", "AuthorSignal", "AuthorSignalList", "HumanCheckMode",
-    "DiscussionPremoderation", "DiscussionSort", "DiscussionThreadStatus", "DiscussionPostStatus", "DiscussionImportStatus", "PostAttachmentType", "SiteColorScheme", "SiteThemePalette", "SiteTheme", "DiscussionSignIn", "DiscussionSettings", "ProjectPlatformSettings", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "DiscussionSignInParams", "SiteThemePaletteParams", "SiteThemeParams", "DiscussionSettingsParams", "DiscussionImportThreadParams", "DiscussionImportAuthorParams", "DiscussionImportAttachmentParams", "DiscussionImportLineParams", "DiscussionImportFailure", "DiscussionImportResult", "PickerToken", "DiscussionThread", "DiscussionThreadPage", "PostAuthor", "PostAttachment", "DiscussionPost", "DiscussionPostPage", "ExportedPost", "ExportedLike", "AuthorExport", "AuthorTokenUser", "SignedAuthorToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
+    "DiscussionPremoderation", "DiscussionSort", "DiscussionThreadStatus", "DiscussionPostStatus", "DiscussionImportStatus", "PostAttachmentType", "SiteColorScheme", "SiteThemePalette", "SiteTheme", "DiscussionSignIn", "DiscussionSettings", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "DiscussionSignInParams", "SiteThemePaletteParams", "SiteThemeParams", "DiscussionSettingsParams", "DiscussionSignInPatch", "DiscussionSettingsPatch", "SiteThemePalettePatch", "SiteThemePatch", "DiscussionImportThreadParams", "DiscussionImportAuthorParams", "DiscussionImportAttachmentParams", "DiscussionImportLineParams", "DiscussionImportFailure", "DiscussionImportResult", "DiscussionThread", "DiscussionThreadPage", "PostAuthor", "PostAttachment", "DiscussionPost", "DiscussionPostPage", "ExportedPost", "ExportedLike", "AuthorExport", "SignClientTokenReadOptions", "SignClientTokenUploadOptions", "SignClientTokenAuthorOptions", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
@@ -67,7 +67,7 @@ __all__ = [
     "RemoteUrlRule", "AuthorRuleStatus", "AuthorSignalEffect", "AuthorRules", "AuthorRulesParams", "AuthorRulesPatch", "VelocitySignalRule", "RepetitionSignalRule", "AuthorSignalRules", "VelocitySignalRuleParams", "RepetitionSignalRuleParams", "AuthorSignalRulesParams", "VelocitySignalRulePatch", "RepetitionSignalRulePatch", "AuthorSignalRulesPatch", "HumanReviewSettings", "HumanReviewSettingsInput", "PublicProjectSettings", "PublicProjectSettingsInput",
     "ProjectSettingsResource", "MetadataFieldType", "MetadataFieldIcon", "MetadataField", "MetadataFieldDefinition", "MetadataFieldsResource",
     "AiGeneratedDetectionFeatureParams", "CategoryPolicySettingsParams", "CategorySettingsParams", "FaceDetectionFeatureParams", "LinkDetectionFeatureParams",
-    "MetadataItemParams", "ModerationContextItemParams", "ModerationContextParams", "OcrFeatureParams", "PersonDetectionFeatureParams",
+    "ModerationContextItemParams", "ModerationContextParams", "OcrFeatureParams", "PersonDetectionFeatureParams",
     "PolicyRuleSnapshotParams", "PolicySettingsParams", "DetectionFeaturesParams", "ProcessingFeaturesParams", "ProcessingParams", "RemoteUrlRuleParams", "RemoteUrlRulePatch", "StreamingFeatureParams",
 ]
 
@@ -207,7 +207,7 @@ EventFactKey = Union[Literal[
     "strikes", "signal", "outcome", "asset-id", "replaced-by-asset-id", "changes", "source", "name", "avatar-url",
     "reply-emails", "deleted-by", "thread-id", "thread-key", "thread-namespace", "post-id", "parent-id", "post-count", "attachment-count", "removed-by", "imported", "skipped",
     "failed", "connection-id", "platform", "connection-name", "actions", "channel-id", "message-url",
-    "timed-out-until", "test",
+    "timed-out-until", "external-id", "test",
 ], str]
 #: A registered fact value: text, an integer count, a time in epoch milliseconds (such as
 #: ``resumes-at``), a boolean, a list of values (such as ``flagged-categories``) or ``None``.
@@ -292,18 +292,6 @@ class PartContent(TypedDict, total=False):
     size_in_bytes: int
     part_number: int
     is_final: bool
-
-
-class MetadataItem(CalmLensObject):
-    """A custom metadata item. ``value`` is any JSON value you choose, so it is untyped."""
-    id: str
-    value: Any
-
-
-class MetadataItemParams(TypedDict):
-    """A custom metadata item. ``value`` is any JSON value you choose, so it is untyped."""
-    id: str
-    value: Any
 
 
 class ModerationContextItem(CalmLensObject):
@@ -486,8 +474,9 @@ class BundleSubAssetParams(_BundleSubAssetRequired, total=False):
     content: Content
     url: str
     processing_options: ProcessingParams
-    metadata: List[MetadataItemParams]
+    metadata: Mapping[str, Any]
     tags: List[str]
+    alt_text: Optional[str]
     author_id: str
     context: ModerationContextParams
     external_url: str
@@ -1197,8 +1186,8 @@ class Asset(CalmLensObject):
     #: For a child extracted from a document, the pages of the parent it shows, numbered from 1;
     #: empty when its page isn't known or it has no parent document.
     parent_pages: list[int]
-    #: The asset's custom metadata items; empty when it has none.
-    metadata: list[MetadataItem]
+    #: The asset's custom metadata map; empty when it has none.
+    metadata: Dict[str, Any]
     #: The asset's tags; empty when it has none.
     tags: list[str]
     #: Tags automatic tagging gave the asset, kept apart from your own ``tags``. Empty until it runs,
@@ -1272,6 +1261,8 @@ class AssetSearchResponse(CalmLensObject):
     query: str
     items: list[AssetSearchMatch]
     semantic_status: SemanticStatus
+    next_cursor: Optional[str]
+    has_more: bool
 
 
 class SimilarAsset(CalmLensObject):
@@ -1871,7 +1862,7 @@ class SiteTheme(CalmLensObject):
 
 class DiscussionSignIn(CalmLensObject):
     """How readers sign in to participate in discussions."""
-    #: With a token your server signs for its signed-in user (``author_tokens.sign``).
+    #: With a token your server signs for its signed-in user (``client_tokens.sign``).
     sso: bool
     #: With a code sent to their email address.
     email: bool
@@ -1897,35 +1888,6 @@ class DiscussionSettings(CalmLensObject):
     #: Whether the widget shows a "Comments by CalmLens" link under the thread. Turning it off
     #: needs a payment method in the organisation's billing, and the link shows while there is none.
     branding: bool
-
-
-class ProjectPlatformSettings(CalmLensObject):
-    """A website or app the project serves to its visitors, with the origins its pages load from."""
-    project_id: str
-    #: Origins such as ``https://example.com``; requests from visitors are accepted only from these.
-    origins: List[str]
-    #: Folder that new uploads from the project's visitors go into, unless an uploader names its own;
-    #: ``None`` puts them in the project's root.
-    default_folder_id: Optional[str]
-    #: How the project checks visitors are people before they post or start an upload
-    #: through one of its uploaders.
-    human_check: Union[HumanCheckMode, str]
-    #: Whether the project's native and React Native apps, which send no ``Origin``, may upload and
-    #: post in discussions.
-    native_apps: bool
-    discussions: DiscussionSettings
-    #: How the project's discussions and uploaders look.
-    theme: SiteTheme
-    #: The uploader authors' profile pictures go through; ``None`` until the project has one.
-    avatar_uploader_id: Optional[str]
-    #: The uploader authors' post attachments go through; ``None`` until ``discussions.attachments``
-    #: is first turned on.
-    attachment_uploader_id: Optional[str]
-    created_at: int
-    updated_at: Optional[int]
-    #: Changes with every update: pass it as ``revision`` to refuse an update if the project changed.
-    revision: int
-
 
 
 #: ``pending-dns`` until the DNS record points the hostname at CalmLens, ``pending-certificate``
@@ -1976,7 +1938,7 @@ class CustomDomainPage(ListObject[CustomDomain]):
     next_cursor: Optional[str]
 
 
-class DiscussionSignInParams(TypedDict, total=False):
+class DiscussionSignInParams(TypedDict):
     sso: bool
     email: bool
 
@@ -1990,9 +1952,9 @@ class SiteThemePaletteParams(TypedDict):
     surface: Optional[str]
 
 
-class SiteThemeParams(TypedDict, total=False):
-    """Theme values to set: those left out take their default on a new project, and stay as they are
-    on an update; ``None`` keeps a value's default. A palette given replaces that whole palette."""
+class SiteThemeParams(TypedDict):
+    """Theme values to set: ``None`` for ``radius``, ``font_family`` or palette colours keeps the
+    default."""
     #: Which palette readers see: ``light``, ``dark``, or ``auto`` to follow the page and the
     #: visitor's system setting.
     color_scheme: SiteColorScheme
@@ -2004,9 +1966,8 @@ class SiteThemeParams(TypedDict, total=False):
     font_family: Optional[str]
 
 
-class DiscussionSettingsParams(TypedDict, total=False):
-    """Discussions settings to set: those left out take their default on a new project, and stay as
-    they are on an update."""
+class DiscussionSettingsParams(TypedDict):
+    """Discussions settings to set."""
     enabled: bool
     sign_in: DiscussionSignInParams
     premoderation: DiscussionPremoderation
@@ -2086,13 +2047,6 @@ class DiscussionImportResult(CalmLensObject):
     #: Posts imported before, skipped.
     skipped: int
     failed: List[DiscussionImportFailure]
-
-
-class PickerToken(CalmLensObject):
-    """A picker token for the media picker on your page, from ``projects.create_picker_token``."""
-    token: str
-    #: When the token expires, in milliseconds since the epoch.
-    expires_at: int
 
 
 class DiscussionThread(CalmLensObject):
@@ -2199,15 +2153,38 @@ class AuthorExport(CalmLensObject):
     likes: List[ExportedLike]
 
 
-class _AuthorTokenUserRequired(TypedDict):
-    #: Your user's ID: the same ID signs in as the same author.
+class SignClientTokenReadOptions(TypedDict, total=False):
+    """Scoped read/browse capability for ``client_tokens.sign``."""
+    #: Limit reading to this folder and its subfolders.
+    folder_id: str
+    #: Limit reading to these MIME types or patterns (e.g. ``image/*,video/mp4``).
+    accept: str
+
+
+class _SignClientTokenUploadOptionsRequired(TypedDict):
+    #: The uploader the token uploads through.
+    uploader_id: str
+
+
+class SignClientTokenUploadOptions(_SignClientTokenUploadOptionsRequired, total=False):
+    """Upload capability for ``client_tokens.sign``."""
+    #: Make the token single-use (defaults to ``True``). Set ``False`` for reusable tokens.
+    single_use: bool
+    #: Your ID for the upload, such as the draft post it belongs to. The asset gets it.
+    external_id: str
+    #: An open bundle the upload joins as one of its sub-assets.
+    parent_id: str
+
+
+class _SignClientTokenAuthorOptionsRequired(TypedDict):
+    #: Your user's ID: the same ID signs in as the same author (``authorId``).
     id: str
-    #: The name readers see.
+
+
+class SignClientTokenAuthorOptions(_SignClientTokenAuthorOptionsRequired, total=False):
+    """Signed-in user identity for ``client_tokens.sign``."""
+    #: Display name readers see (required when signing in to CalmLens Comments).
     name: str
-
-
-class AuthorTokenUser(_AuthorTokenUserRequired, total=False):
-    """Your server's signed-in user, as CalmLens Discussions / Comments shows them."""
     #: The user's picture's URL. CalmLens imports it once per URL, moderates it and serves it from
     #: its CDN; a picture the author uploaded themselves takes precedence.
     avatar_url: str
@@ -2215,18 +2192,11 @@ class AuthorTokenUser(_AuthorTokenUserRequired, total=False):
     email: str
 
 
-class SignedAuthorToken(CalmLensObject):
-    #: Pass this to the comments widget on your page.
+class SignedClientToken(CalmLensObject):
+    """A signed ``clct_…`` client token from ``client_tokens.sign``."""
+    #: Pass this ``clct_…`` token to CalmLens widgets or ``CalmLensAppClient``.
     token: str
-    #: When the token stops signing in, in milliseconds since the Unix epoch.
-    expires_at: int
-
-
-# ---- Request options --------------------------------------------------------------------------
-
-
-class SignedUploadToken(CalmLensObject):
-    token: str
+    #: When the token stops being accepted, in milliseconds since the Unix epoch.
     expires_at: int
 
 
@@ -2239,7 +2209,7 @@ class SignedUploadToken(CalmLensObject):
 #: ``metadata``); and ``auto-tag`` has it ask for automatic tagging and describes it, unless it is
 #: already described.
 AssetBatchOperation = Literal["delete", "delete-permanently", "restore", "remove-content", "add-tags",
-                              "remove-tags", "move", "update-metadata", "auto-tag"]
+                              "remove-tags", "move", "set-visibility", "update-metadata", "auto-tag"]
 
 
 class BatchAssetsResponse(CalmLensObject):
@@ -2269,7 +2239,7 @@ class LensDefinition(_LensDefinitionRequired, total=False):
 
 # ---- Configuration: uploaders, project settings, metadata fields -----------------------
 
-#: Who can upload through an uploader from a browser: ``token`` needs an upload token signed by your
+#: Who can upload through an uploader from a browser: ``token`` needs a client token signed by your
 #: server, ``anyone`` accepts the uploader ID alone.
 UploaderAccess = Literal["token", "anyone"]
 
@@ -2526,6 +2496,42 @@ class HumanReviewSettingsInput(TypedDict, total=False):
     review_missing_evidence: bool
 
 
+class DiscussionSignInPatch(TypedDict, total=False):
+    """Changes to discussion sign-in options; ``None`` returns a setting to its default."""
+    sso: Optional[bool]
+    email: Optional[bool]
+
+
+class DiscussionSettingsPatch(TypedDict, total=False):
+    """Changes to discussion settings; ``None`` returns a setting to its default."""
+    enabled: Optional[bool]
+    sign_in: Optional[DiscussionSignInPatch]
+    premoderation: Optional[DiscussionPremoderation]
+    new_author_posts: Optional[int]
+    sort: Optional[DiscussionSort]
+    reactions: Optional[bool]
+    reply_emails: Optional[bool]
+    avatar_uploads: Optional[bool]
+    attachments: Optional[bool]
+    close_after_days: Optional[int]
+    branding: Optional[bool]
+
+
+class SiteThemePalettePatch(TypedDict, total=False):
+    """Changes to a theme palette; ``None`` returns a colour to its default."""
+    primary: Optional[str]
+    surface: Optional[str]
+
+
+class SiteThemePatch(TypedDict, total=False):
+    """Changes to the project's widget theme; ``None`` returns a setting to its default."""
+    color_scheme: Optional[SiteColorScheme]
+    light: Optional[SiteThemePalettePatch]
+    dark: Optional[SiteThemePalettePatch]
+    radius: Optional[int]
+    font_family: Optional[str]
+
+
 class PublicProjectSettings(CalmLensObject):
     """A project's settings, with defaults filled in. Its policy and metadata fields have their own
     methods."""
@@ -2553,6 +2559,18 @@ class PublicProjectSettings(CalmLensObject):
     author_rules: AuthorRules
     #: Preview. The signals that strike or watch authors on their own. Repetition is on by default.
     author_signals: AuthorSignalRules
+    #: Origins such as ``https://example.com``; requests from visitors are accepted only from these.
+    origins: List[str]
+    #: Folder that new uploads from the project's visitors go into, unless an uploader names its
+    #: own; ``None`` puts them in the project's root.
+    default_folder_id: Optional[str]
+    #: How the project checks visitors are people before they create a discussion post or start an
+    #: upload through one of its uploaders.
+    human_check: Union[HumanCheckMode, str]
+    #: Whether the project's native and React Native apps may call CalmLens without an ``Origin``.
+    native_apps: bool
+    discussions: DiscussionSettings
+    theme: SiteTheme
 
 
 class PublicProjectSettingsInput(TypedDict, total=False):
@@ -2572,6 +2590,12 @@ class PublicProjectSettingsInput(TypedDict, total=False):
     author_rules: AuthorRulesParams
     #: Preview.
     author_signals: AuthorSignalRulesParams
+    origins: List[str]
+    default_folder_id: Optional[str]
+    human_check: HumanCheckMode
+    native_apps: bool
+    discussions: DiscussionSettingsParams
+    theme: SiteThemeParams
 
 
 class HumanReviewSettingsPatch(TypedDict, total=False):
@@ -2583,7 +2607,7 @@ class HumanReviewSettingsPatch(TypedDict, total=False):
 
 
 class PublicProjectSettingsPatch(TypedDict, total=False):
-    """A JSON Merge Patch (RFC 7396) of the project's settings, as ``project_settings.patch`` takes
+    """A JSON Merge Patch (RFC 7396) of the project's settings, as ``project_settings.update`` takes
     it: settings left out are unchanged, ``None`` returns one to its default, objects merge member
     by member and a list replaces the whole list. The patched settings are checked whole."""
     retain_content: Optional[bool]
@@ -2599,6 +2623,12 @@ class PublicProjectSettingsPatch(TypedDict, total=False):
     author_rules: Optional[AuthorRulesPatch]
     #: Preview.
     author_signals: Optional[AuthorSignalRulesPatch]
+    origins: Optional[List[str]]
+    default_folder_id: Optional[str]
+    human_check: Optional[HumanCheckMode]
+    native_apps: Optional[bool]
+    discussions: Optional[DiscussionSettingsPatch]
+    theme: Optional[SiteThemePatch]
 
 
 class ProjectSettingsResource(CalmLensObject):
@@ -2606,6 +2636,11 @@ class ProjectSettingsResource(CalmLensObject):
     project_id: str
     #: Counts changes to the project's settings and metadata fields, starting at 1.
     revision: int
+    #: Built-in uploader ID for author pictures. Configure it in ``discussions``.
+    avatar_uploader_id: Optional[str]
+    #: Built-in uploader ID for discussion post attachments, assigned when attachments are first
+    #: enabled. Configure it in ``discussions``.
+    attachment_uploader_id: Optional[str]
     settings: PublicProjectSettings
 
 
@@ -2627,14 +2662,14 @@ class _MetadataFieldDefinitionRequired(TypedDict):
     id: str
     title: str
     type: MetadataFieldType
-    icon: MetadataFieldIcon
-    #: A hex colour such as ``#2563eb``.
-    color: str
 
 
 class MetadataFieldDefinition(_MetadataFieldDefinitionRequired, total=False):
     """A metadata field to create or replace, by ``id``."""
     description: str
+    icon: MetadataFieldIcon
+    #: A hex colour such as ``#2563eb``.
+    color: str
 
 
 class MetadataFieldsResource(CalmLensObject):

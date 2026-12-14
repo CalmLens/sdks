@@ -168,7 +168,7 @@ export class Moderator {
         text,
         name: entry ? `${uid} ${entry.documentId}` : uid,
         ...(externalId ? { externalId } : {}),
-        metadata: [{ id: "strapi.contentType", value: uid }],
+        metadata: { "strapi.contentType": uid },
       });
       return { outcome: outcomeOf(asset, this.config), asset };
     } catch (error) {

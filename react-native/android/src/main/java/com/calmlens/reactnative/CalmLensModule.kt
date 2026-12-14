@@ -53,10 +53,10 @@ import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withTimeout
 
 data class CalmLensCommentsProps(
-  val projectId: String = "",
+  val project: String = "",
   val thread: String = "",
   val namespace: String? = null,
-  val authorToken: String? = null,
+  val token: String? = null,
   val baseUrl: String? = null,
   val cdnBaseUrl: String? = null,
   val live: Boolean = true,
@@ -66,10 +66,11 @@ data class CalmLensCommentsProps(
 ) : ComposeProps
 
 data class CalmLensUploaderProps(
+  val project: String? = null,
   val uploaderId: String = "",
-  val uploadToken: String? = null,
-  /** Whether JavaScript supplies a new token for each upload, through onUploadTokenRequest. */
-  val requestsUploadTokens: Boolean = false,
+  val token: String? = null,
+  /** Whether JavaScript supplies a new client token for each upload, through onTokenRequest. */
+  val requestsTokens: Boolean = false,
   /** Whether JavaScript runs the app's picker, through onPickRequest. */
   val picksFiles: Boolean = false,
   val multiple: Boolean = false,
@@ -99,27 +100,6 @@ data class CalmLensVideoProps(
   val alt: String? = null,
   val region: String? = null,
   val ageConfirmed: Boolean = false,
-  val messages: Map<String, String> = emptyMap(),
-  val theme: String? = null,
-) : ComposeProps
-
-data class CalmLensComposerProps(
-  val defaultValue: String = "",
-  val placeholder: String? = null,
-  val maxLength: Int? = null,
-  val allowEmpty: Boolean = false,
-  val clearOnSubmit: Boolean = true,
-  val accept: List<String> = listOf("image/*", "video/*"),
-  val multiple: Boolean = true,
-  val maxFiles: Int = 4,
-  val attachments: Boolean = true,
-  val uploaderId: String? = null,
-  val uploadToken: String? = null,
-  val requestsUploadTokens: Boolean = false,
-  val picksFiles: Boolean = false,
-  val cancellable: Boolean = false,
-  val baseUrl: String? = null,
-  val cdnBaseUrl: String? = null,
   val messages: Map<String, String> = emptyMap(),
   val theme: String? = null,
 ) : ComposeProps
@@ -156,19 +136,16 @@ data class CalmLensAssetProps(
 ) : ComposeProps
 
 data class CalmLensMediaPickerProps(
-  val projectId: String = "",
-  val pickerToken: String? = null,
-  /** Whether JavaScript supplies a fresh picker token, through onPickerTokenRequest. */
-  val requestsPickerTokens: Boolean = false,
+  val project: String = "",
+  val token: String? = null,
+  /** Whether JavaScript supplies a fresh client token, through onTokenRequest. */
+  val requestsTokens: Boolean = false,
   val multiple: Boolean = false,
   val maxSelected: Int? = null,
   val accept: String? = null,
-  val folder: String = "/",
+  val folderId: String? = null,
   val cancellable: Boolean = false,
   val uploaderId: String? = null,
-  val uploadToken: String? = null,
-  /** Whether JavaScript supplies a new upload token for each upload, through onUploadTokenRequest. */
-  val requestsUploadTokens: Boolean = false,
   /** Where the reader can add files from: `camera`, `photos` and `files`. */
   val sources: List<String> = listOf("camera", "photos", "files"),
   /** Whether JavaScript runs the app's picker, through onPickRequest. */
@@ -212,9 +189,10 @@ data class CalmLensComposerProps(
   val multiple: Boolean = true,
   val maxFiles: Int = 4,
   val attachments: Boolean = true,
+  val project: String? = null,
   val uploaderId: String? = null,
-  val uploadToken: String? = null,
-  val requestsUploadTokens: Boolean = false,
+  val token: String? = null,
+  val requestsTokens: Boolean = false,
   val picksFiles: Boolean = false,
   val cancellable: Boolean = false,
   val baseUrl: String? = null,
@@ -259,13 +237,13 @@ class CalmLensModule : Module() {
       val onCommentPosted by Event<Map<String, Any?>>()
       Content { props ->
         AutoSizingComposable(view.shadowNodeProxy, EnumSet.of(Direction.VERTICAL)) {
-          key(props.projectId, props.thread, props.namespace, props.baseUrl, props.cdnBaseUrl, props.live) {
+          key(props.project, props.thread, props.namespace, props.baseUrl, props.cdnBaseUrl, props.live) {
             Styled(props.theme) {
             CalmLensComments(
-              projectId = props.projectId,
               thread = props.thread,
+              projectId = props.project,
+              token = props.token,
               namespace = props.namespace,
-              authorToken = props.authorToken,
               baseUrl = props.baseUrl,
               cdnBaseUrl = props.cdnBaseUrl ?: WebViewHumanCheck.DEFAULT_CDN_BASE_URL,
               live = props.live,
@@ -284,11 +262,11 @@ class CalmLensModule : Module() {
       val onUploaded by Event<Map<String, Any?>>()
       val onRejected by Event<Map<String, Any?>>()
       val onFailed by Event<Map<String, Any?>>()
-      val onUploadTokenRequest by Event<Map<String, Any?>>()
+      val onTokenRequest by Event<Map<String, Any?>>()
       val onPickRequest by Event<Map<String, Any?>>()
       Content { props ->
-        val tokens = if (props.requestsUploadTokens) {
-          CalmLensAppClient.UploadTokenProvider { TextRequests.request { onUploadTokenRequest(it) } }
+        val tokens = if (props.requestsTokens) {
+          CalmLensAppClient.UploadTokenProvider { TextRequests.request { onTokenRequest(it) } }
         } else {
           null
         }
@@ -302,12 +280,13 @@ class CalmLensModule : Module() {
           null
         }
         AutoSizingComposable(view.shadowNodeProxy, EnumSet.of(Direction.VERTICAL)) {
-          key(props.uploaderId, props.requestsUploadTokens, props.baseUrl, props.cdnBaseUrl) {
+          key(props.project, props.uploaderId, props.requestsTokens, props.baseUrl, props.cdnBaseUrl) {
             Styled(props.theme) {
             CalmLensUploader(
               uploaderId = props.uploaderId,
-              uploadToken = if (props.requestsUploadTokens) null else props.uploadToken,
-              uploadTokens = tokens,
+              token = if (props.requestsTokens) null else props.token,
+              getToken = tokens,
+              projectId = props.project,
               multiple = props.multiple,
               accept = props.accept.ifEmpty { listOf("*/*") },
               baseUrl = props.baseUrl,
@@ -364,17 +343,11 @@ class CalmLensModule : Module() {
       val onChoose by Event<Map<String, Any?>>()
       val onCancel by Event<Map<String, Any?>>()
       val onSelectionChange by Event<Map<String, Any?>>()
-      val onPickerTokenRequest by Event<Map<String, Any?>>()
-      val onUploadTokenRequest by Event<Map<String, Any?>>()
+      val onTokenRequest by Event<Map<String, Any?>>()
       val onPickRequest by Event<Map<String, Any?>>()
       Content { props ->
-        val tokens = if (props.requestsPickerTokens) {
-          CalmLensPickerClient.TokenProvider { TextRequests.request { onPickerTokenRequest(it) } }
-        } else {
-          null
-        }
-        val uploadTokens = if (props.requestsUploadTokens) {
-          CalmLensAppClient.UploadTokenProvider { TextRequests.request { onUploadTokenRequest(it) } }
+        val tokens = if (props.requestsTokens) {
+          CalmLensPickerClient.TokenProvider { TextRequests.request { onTokenRequest(it) } }
         } else {
           null
         }
@@ -389,22 +362,20 @@ class CalmLensModule : Module() {
         }
         val sources = props.sources.mapNotNull { id -> CalmLensFileSource.entries.firstOrNull { it.name.lowercase() == id } }
         key(
-          props.projectId, props.requestsPickerTokens, props.multiple, props.maxSelected, props.accept, props.folder,
-          props.uploaderId, props.requestsUploadTokens, props.sources, props.picksFiles, props.baseUrl, props.cdnBaseUrl,
+          props.project, props.requestsTokens, props.multiple, props.maxSelected, props.accept, props.folderId,
+          props.uploaderId, props.sources, props.picksFiles, props.baseUrl, props.cdnBaseUrl,
         ) {
           Styled(props.theme) {
             CalmLensMediaPicker(
-              projectId = props.projectId,
               onSelect = { assets -> onChoose(mapOf("assets" to assets.map(::asset))) },
-              pickerToken = props.pickerToken,
-              pickerTokens = tokens,
+              projectId = props.project,
+              token = if (props.requestsTokens) null else props.token,
+              getToken = tokens,
               multiple = props.multiple,
               maxSelected = props.maxSelected,
               accept = props.accept,
-              folder = props.folder,
+              folderId = props.folderId,
               uploaderId = props.uploaderId,
-              uploadToken = if (props.requestsUploadTokens) null else props.uploadToken,
-              uploadTokens = uploadTokens,
               sources = sources,
               baseUrl = props.baseUrl,
               cdnBaseUrl = props.cdnBaseUrl ?: WebViewHumanCheck.DEFAULT_CDN_BASE_URL,
@@ -462,11 +433,11 @@ class CalmLensModule : Module() {
     View<CalmLensComposerProps>("CalmLensComposerView") {
       val onSubmit by Event<Map<String, Any?>>()
       val onCancel by Event<Map<String, Any?>>()
-      val onUploadTokenRequest by Event<Map<String, Any?>>()
+      val onTokenRequest by Event<Map<String, Any?>>()
       val onPickRequest by Event<Map<String, Any?>>()
       Content { props ->
-        val uploadTokens = if (props.requestsUploadTokens) {
-          CalmLensAppClient.UploadTokenProvider { TextRequests.request { onUploadTokenRequest(it) } }
+        val uploadTokens = if (props.requestsTokens) {
+          CalmLensAppClient.UploadTokenProvider { TextRequests.request { onTokenRequest(it) } }
         } else {
           null
         }
@@ -480,7 +451,7 @@ class CalmLensModule : Module() {
           null
         }
         AutoSizingComposable(view.shadowNodeProxy, EnumSet.of(Direction.VERTICAL)) {
-          key(props.uploaderId, props.requestsUploadTokens, props.baseUrl, props.cdnBaseUrl) {
+          key(props.project, props.uploaderId, props.requestsTokens, props.baseUrl, props.cdnBaseUrl) {
             Styled(props.theme) {
               CalmLensComposer(
                 defaultValue = props.defaultValue,
@@ -493,8 +464,9 @@ class CalmLensModule : Module() {
                 maxFiles = props.maxFiles,
                 attachments = props.attachments,
                 uploaderId = props.uploaderId,
-                uploadToken = if (props.requestsUploadTokens) null else props.uploadToken,
-                uploadTokens = uploadTokens,
+                token = if (props.requestsTokens) null else props.token,
+                getToken = uploadTokens,
+                projectId = props.project,
                 baseUrl = props.baseUrl,
                 cdnBaseUrl = props.cdnBaseUrl ?: WebViewHumanCheck.DEFAULT_CDN_BASE_URL,
                 filePicker = picker,
@@ -525,7 +497,7 @@ class CalmLensModule : Module() {
     "size" to asset.size(),
     "width" to asset.width(),
     "height" to asset.height(),
-    "folder" to asset.folder(),
+    "folderId" to asset.folderId(),
     "createdAt" to asset.createdAt(),
     "url" to asset.url(),
     "previewUrl" to asset.previewUrl(),

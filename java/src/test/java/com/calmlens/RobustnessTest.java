@@ -159,7 +159,7 @@ class RobustnessTest {
     fields.put("content", Map.of("status", "archived", "removalReason", "expired"));
     fields.put("visibility", "unlisted");
     fields.put("futureField", Map.of("a", 1));
-    fields.put("metadata", List.of(Map.of("id", "big", "value", 9007199254740993L), Map.of("id", "small", "value", 5), Map.of("id", "ratio", "value", 0.5)));
+    fields.put("metadata", Map.of("big", 9007199254740993L, "small", 5, "ratio", 0.5));
     fields.put("createdAt", 1700000000123L);
     Asset asset = new Scripted(reply(200, Fixtures.WITH_NULLS.toJson(fields))).client().assets().retrieve("asset");
     assertSame(AssetClassificationStatus.UNKNOWN, asset.getClassification().getStatus());
@@ -173,9 +173,9 @@ class RobustnessTest {
     assertSame(Visibility.UNKNOWN, asset.getVisibility());
     assertEquals("unlisted", asset.getRawJsonObject().get("visibility").getAsString());
     assertEquals(JsonParser.parseString("{\"a\":1}"), asset.getAdditionalProperties().get("futureField"));
-    assertEquals(9007199254740993L, asset.getMetadata().get(0).getValue());
-    assertEquals(5L, asset.getMetadata().get(1).getValue());
-    assertEquals(0.5, asset.getMetadata().get(2).getValue());
+    assertEquals(9007199254740993L, asset.getMetadata().get("big"));
+    assertEquals(5L, asset.getMetadata().get("small"));
+    assertEquals(0.5, asset.getMetadata().get("ratio"));
     assertEquals(java.time.Instant.ofEpochMilli(1700000000123L), asset.getCreatedAt());
     assertSame(AssetModerationDecision.AGE_RESTRICTED, AssetModerationDecision.fromValue("age-restricted"));
     assertSame(AssetModerationDecision.LIMITED, AssetModerationDecision.fromValue("limited"));

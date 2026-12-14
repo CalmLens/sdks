@@ -162,7 +162,7 @@ final class Demo implements Calmmarket.Backend {
     asset.put("name", "listing-photo");
     asset.put("projectId", PROJECT);
     asset.put("type", "image");
-    asset.put("metadata", List.of());
+    asset.put("metadata", Map.of());
     asset.put("parentPages", List.of());
     asset.put("createdAt", System.currentTimeMillis());
     asset.put("tags", List.of());

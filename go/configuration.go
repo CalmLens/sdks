@@ -56,6 +56,7 @@ type Uploader struct {
 	CreatedAt        int64 `json:"createdAt"`
 	// UpdatedAt is when it last changed; nil when the API leaves it out.
 	UpdatedAt *int64 `json:"updatedAt,omitempty"`
+	APIResource
 }
 
 // ListUploadersOptions selects a page of the project's uploaders. Cursor is the previous
@@ -122,35 +123,118 @@ func (d UploaderDefinition) MarshalJSON() ([]byte, error) {
 	if d.Revision != nil {
 		body["revision"] = *d.Revision
 	}
-	if d.Access != "" {
-		body["access"] = d.Access
+	putUploaderCreateFields(body, d.Access, d.Enabled, d.AllowedContentTypes, d.MaxSizeInBytes, d.FolderID, d.PolicyID, d.Visibility, d.ProcessingOptions, d.RevealDecision, d.AllowOverwrite, d.DailyUploadLimit)
+	return json.Marshal(body)
+}
+
+func putUploaderCreateFields(body map[string]any, access UploaderAccess, enabled *bool, allowed []string, maxSize *int64, folderID, policyID Patch[string], visibility Visibility, processing *ProcessingOptions, revealDecision, allowOverwrite *bool, dailyLimit *int) {
+	if access != "" {
+		body["access"] = access
 	}
-	if d.Enabled != nil {
-		body["enabled"] = *d.Enabled
+	if enabled != nil {
+		body["enabled"] = *enabled
 	}
-	if d.AllowedContentTypes != nil {
-		body["allowedContentTypes"] = d.AllowedContentTypes
+	if allowed != nil {
+		body["allowedContentTypes"] = allowed
 	}
-	if d.MaxSizeInBytes != nil {
-		body["maxSizeInBytes"] = *d.MaxSizeInBytes
+	if maxSize != nil {
+		body["maxSizeInBytes"] = *maxSize
 	}
-	d.FolderID.put(body, "folderId")
-	d.PolicyID.put(body, "policyId")
-	if d.Visibility != "" {
-		body["visibility"] = d.Visibility
+	folderID.put(body, "folderId")
+	policyID.put(body, "policyId")
+	if visibility != "" {
+		body["visibility"] = visibility
 	}
-	if d.ProcessingOptions != nil {
-		body["processingOptions"] = d.ProcessingOptions
+	if processing != nil {
+		body["processingOptions"] = processing
 	}
-	if d.RevealDecision != nil {
-		body["revealDecision"] = *d.RevealDecision
+	if revealDecision != nil {
+		body["revealDecision"] = *revealDecision
 	}
-	if d.AllowOverwrite != nil {
-		body["allowOverwrite"] = *d.AllowOverwrite
+	if allowOverwrite != nil {
+		body["allowOverwrite"] = *allowOverwrite
 	}
-	if d.DailyUploadLimit != nil {
-		body["dailyUploadLimit"] = *d.DailyUploadLimit
+	if dailyLimit != nil {
+		body["dailyUploadLimit"] = *dailyLimit
 	}
+}
+
+// CreateUploaderOptions creates a new uploader in the project. Key and Name are required; fields
+// left unset take their defaults.
+type CreateUploaderOptions struct {
+	Key                 string
+	Name                string
+	Access              UploaderAccess
+	Enabled             *bool
+	AllowedContentTypes []string
+	MaxSizeInBytes      *int64
+	FolderID            Patch[string]
+	PolicyID            Patch[string]
+	Visibility          Visibility
+	ProcessingOptions   *ProcessingOptions
+	RevealDecision      *bool
+	AllowOverwrite      *bool
+	DailyUploadLimit    *int
+	Params              `json:"-"`
+}
+
+// MarshalJSON encodes the request body with only the fields that are set.
+func (o CreateUploaderOptions) MarshalJSON() ([]byte, error) {
+	body := map[string]any{"key": o.Key, "name": o.Name}
+	putUploaderCreateFields(body, o.Access, o.Enabled, o.AllowedContentTypes, o.MaxSizeInBytes, o.FolderID, o.PolicyID, o.Visibility, o.ProcessingOptions, o.RevealDecision, o.AllowOverwrite, o.DailyUploadLimit)
+	return json.Marshal(body)
+}
+
+// UpdateUploaderOptions updates an existing uploader. Fields left unset are unchanged; Null
+// clears a nullable field. Send Revision to refuse concurrent edits.
+type UpdateUploaderOptions struct {
+	UploaderID          string `json:"uploaderId"`
+	Revision            *int
+	Name                *string
+	Access              UploaderAccess
+	Enabled             *bool
+	AllowedContentTypes Patch[[]string]
+	MaxSizeInBytes      Patch[int64]
+	FolderID            Patch[string]
+	PolicyID            Patch[string]
+	Visibility          Visibility
+	ProcessingOptions   Patch[ProcessingOptionsPatch]
+	RevealDecision      *bool
+	AllowOverwrite      *bool
+	DailyUploadLimit    Patch[int]
+	Params              `json:"-"`
+}
+
+// MarshalJSON encodes only the fields that are set, without UploaderID.
+func (o UpdateUploaderOptions) MarshalJSON() ([]byte, error) {
+	body := map[string]any{}
+	if o.Revision != nil {
+		body["revision"] = *o.Revision
+	}
+	if o.Name != nil {
+		body["name"] = *o.Name
+	}
+	if o.Access != "" {
+		body["access"] = o.Access
+	}
+	if o.Enabled != nil {
+		body["enabled"] = *o.Enabled
+	}
+	o.AllowedContentTypes.put(body, "allowedContentTypes")
+	o.MaxSizeInBytes.put(body, "maxSizeInBytes")
+	o.FolderID.put(body, "folderId")
+	o.PolicyID.put(body, "policyId")
+	if o.Visibility != "" {
+		body["visibility"] = o.Visibility
+	}
+	o.ProcessingOptions.put(body, "processingOptions")
+	if o.RevealDecision != nil {
+		body["revealDecision"] = *o.RevealDecision
+	}
+	if o.AllowOverwrite != nil {
+		body["allowOverwrite"] = *o.AllowOverwrite
+	}
+	o.DailyUploadLimit.put(body, "dailyUploadLimit")
 	return json.Marshal(body)
 }
 
@@ -205,6 +289,53 @@ func (s *UploadersService) ListAll(options ListUploadersOptions) *Iterator[Uploa
 		}
 		return page.Items, cursorOf(page.NextCursor), page.HasMore, nil
 	})
+}
+
+// Retrieve returns an uploader by ID.
+func (s *UploadersService) Retrieve(ctx context.Context, options UploaderIDOptions) (*Uploader, error) {
+	ctx, paramsErr := withCall(ctx, "uploaders.retrieve", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	path, err := resourcePath("uploaders", options.UploaderID, "")
+	if err != nil {
+		return nil, err
+	}
+	var result Uploader
+	if err := s.c.request(ctx, "GET", path, nil, nil, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// Create creates a new uploader in the project. Its key must be unique within the project.
+func (s *UploadersService) Create(ctx context.Context, options CreateUploaderOptions) (*Uploader, error) {
+	ctx, paramsErr := withCall(ctx, "uploaders.create", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	var result Uploader
+	if err := s.c.request(ctx, "POST", s.c.project("uploaders"), nil, options, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// Update updates an existing uploader.
+func (s *UploadersService) Update(ctx context.Context, options UpdateUploaderOptions) (*Uploader, error) {
+	ctx, paramsErr := withCall(ctx, "uploaders.update", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	path, err := resourcePath("uploaders", options.UploaderID, "")
+	if err != nil {
+		return nil, err
+	}
+	var result Uploader
+	if err := s.c.request(ctx, "PATCH", path, nil, options, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
 }
 
 // Ensure creates each uploader, or replaces it with the definition sent, by key. An unchanged uploader
@@ -297,6 +428,22 @@ type ProjectSettings struct {
 	AuthorRules AuthorRules `json:"authorRules"`
 	// AuthorSignals (preview) say what CalmLens does when an author posts like a bot.
 	AuthorSignals AuthorSignalRules `json:"authorSignals"`
+	// Origins are the scheme, host and port the project's pages load from, such as
+	// "https://dailybugle.example".
+	Origins []string `json:"origins"`
+	// DefaultFolderID is the folder new uploads from the project's visitors go into, through its
+	// uploaders and discussions, unless an uploader names its own folder; nil puts them in the
+	// project's root.
+	DefaultFolderID *string `json:"defaultFolderId"`
+	// HumanCheck is how the project checks visitors are people before they post or start
+	// an upload through one of its uploaders.
+	HumanCheck ProjectHumanCheck `json:"humanCheck"`
+	// NativeApps is whether the project's native and React Native apps, which send no Origin, may
+	// upload and post.
+	NativeApps  bool               `json:"nativeApps"`
+	Discussions DiscussionSettings `json:"discussions"`
+	// Theme is how the project's discussions and uploaders look.
+	Theme SiteTheme `json:"theme"`
 }
 
 // AuthorRules (preview) give authors a status automatically: an author who collects Strikes
@@ -464,8 +611,14 @@ type ProjectSettingsResource struct {
 	responseJSON
 	ProjectID string `json:"projectId"`
 	// Revision counts changes to the project's settings and metadata fields, starting at 1.
-	Revision int             `json:"revision"`
-	Settings ProjectSettings `json:"settings"`
+	Revision int `json:"revision"`
+	// AvatarUploaderID is the uploader authors' profile pictures go through; nil until the
+	// project has one.
+	AvatarUploaderID *string `json:"avatarUploaderId"`
+	// AttachmentUploaderID is the uploader post attachments go through, created when
+	// Discussions.Attachments is first turned on; nil until then.
+	AttachmentUploaderID *string         `json:"attachmentUploaderId"`
+	Settings             ProjectSettings `json:"settings"`
 	APIResource
 }
 
@@ -483,7 +636,7 @@ type ProjectSettingsInput struct {
 	// AutoTaggingEnabled defaults to false.
 	AutoTaggingEnabled *bool `json:"autoTaggingEnabled"`
 	// AIMediaSearchEnabled defaults to false. Turning it on needs
-	// UpdateProjectSettingsOptions.SearchIndexingBudgetUnits.
+	// ReplaceProjectSettingsOptions.SearchIndexingBudgetUnits.
 	AIMediaSearchEnabled *bool `json:"aiMediaSearchEnabled"`
 	// RemoteURLRule defaults to null, which accepts every public domain.
 	RemoteURLRule Patch[RemoteURLRule] `json:"remoteUrlRule"`
@@ -496,7 +649,13 @@ type ProjectSettingsInput struct {
 	AuthorRules *AuthorRules `json:"authorRules"`
 	// AuthorSignals (preview) defaults to repetition on (5 copies in 24 hours watch the author for
 	// 7 days) and velocity off (30 uploads in 10 minutes watch the author for 1 day).
-	AuthorSignals *AuthorSignalRules `json:"authorSignals"`
+	AuthorSignals   *AuthorSignalRules  `json:"authorSignals"`
+	Origins         []string            `json:"origins"`
+	DefaultFolderID Patch[string]       `json:"defaultFolderId"`
+	HumanCheck      ProjectHumanCheck   `json:"humanCheck"`
+	NativeApps      *bool               `json:"nativeApps"`
+	Discussions     *DiscussionSettings `json:"discussions"`
+	Theme           *SiteTheme          `json:"theme"`
 }
 
 // MarshalJSON encodes the settings with only the fields that are set.
@@ -533,11 +692,27 @@ func (s ProjectSettingsInput) MarshalJSON() ([]byte, error) {
 	if s.AuthorSignals != nil {
 		body["authorSignals"] = s.AuthorSignals
 	}
+	if s.Origins != nil {
+		body["origins"] = s.Origins
+	}
+	s.DefaultFolderID.put(body, "defaultFolderId")
+	if s.HumanCheck != "" {
+		body["humanCheck"] = s.HumanCheck
+	}
+	if s.NativeApps != nil {
+		body["nativeApps"] = *s.NativeApps
+	}
+	if s.Discussions != nil {
+		body["discussions"] = s.Discussions
+	}
+	if s.Theme != nil {
+		body["theme"] = s.Theme
+	}
 	return json.Marshal(body)
 }
 
-// UpdateProjectSettingsOptions replaces the project's settings.
-type UpdateProjectSettingsOptions struct {
+// ReplaceProjectSettingsOptions replaces the project's settings.
+type ReplaceProjectSettingsOptions struct {
 	// Revision is the revision you last read. Settings or metadata fields changed since are
 	// refused with CodeProjectSettingsRevisionConflict; 0 replaces them whatever their revision.
 	Revision int                  `json:"revision,omitempty"`
@@ -549,9 +724,9 @@ type UpdateProjectSettingsOptions struct {
 	Params                    `json:"-"`
 }
 
-// PatchProjectSettingsOptions changes some of the project's settings, leaving the rest as they
-// are. Revision and SearchIndexingBudgetUnits work as in UpdateProjectSettingsOptions.
-type PatchProjectSettingsOptions struct {
+// UpdateProjectSettingsOptions changes some of the project's settings, leaving the rest as they
+// are. Revision and SearchIndexingBudgetUnits work as in ReplaceProjectSettingsOptions.
+type UpdateProjectSettingsOptions struct {
 	Revision                  int                  `json:"revision,omitempty"`
 	Settings                  ProjectSettingsPatch `json:"settings"`
 	SearchIndexingBudgetUnits *float64             `json:"searchIndexingBudgetUnits,omitempty"`
@@ -560,14 +735,15 @@ type PatchProjectSettingsOptions struct {
 
 // ProjectSettingsPatch is a JSON Merge Patch of the project's settings: fields left unset are
 // unchanged, Null returns a setting to its default, and a set list replaces the whole list.
-// HumanReview changes only the fields it sets. See ProjectSettings for what each one does.
+// HumanReview, AuthorRules, AuthorSignals, Discussions and Theme change only the fields they set.
+// See ProjectSettings for what each one does.
 type ProjectSettingsPatch struct {
 	RetainContent          Patch[bool]
 	BlockUnmoderatedAssets Patch[bool]
 	StoreSensitiveMetadata Patch[bool]
 	StreamingEnabled       Patch[bool]
 	AutoTaggingEnabled     Patch[bool]
-	// AIMediaSearchEnabled needs PatchProjectSettingsOptions.SearchIndexingBudgetUnits to turn on.
+	// AIMediaSearchEnabled needs UpdateProjectSettingsOptions.SearchIndexingBudgetUnits to turn on.
 	AIMediaSearchEnabled Patch[bool]
 	// RemoteURLRule changes the fields it sets; Null accepts every public domain.
 	RemoteURLRule Patch[RemoteURLRulePatch]
@@ -578,7 +754,13 @@ type ProjectSettingsPatch struct {
 	AuthorRules Patch[AuthorRulesPatch]
 	// AuthorSignals (preview) changes the fields it sets in each signal; Null returns both signals
 	// to their defaults.
-	AuthorSignals Patch[AuthorSignalRulesPatch]
+	AuthorSignals   Patch[AuthorSignalRulesPatch]
+	Origins         Patch[[]string]
+	DefaultFolderID Patch[string]
+	HumanCheck      Patch[ProjectHumanCheck]
+	NativeApps      Patch[bool]
+	Discussions     Patch[DiscussionSettingsPatch]
+	Theme           Patch[SiteThemePatch]
 }
 
 // MarshalJSON encodes only the fields that are set.
@@ -595,6 +777,12 @@ func (p ProjectSettingsPatch) MarshalJSON() ([]byte, error) {
 	p.TrashRetentionDays.put(body, "trashRetentionDays")
 	p.AuthorRules.put(body, "authorRules")
 	p.AuthorSignals.put(body, "authorSignals")
+	p.Origins.put(body, "origins")
+	p.DefaultFolderID.put(body, "defaultFolderId")
+	p.HumanCheck.put(body, "humanCheck")
+	p.NativeApps.put(body, "nativeApps")
+	p.Discussions.put(body, "discussions")
+	p.Theme.put(body, "theme")
 	return json.Marshal(body)
 }
 
@@ -634,15 +822,15 @@ func (p HumanReviewSettingsPatch) MarshalJSON() ([]byte, error) {
 // ProjectSettingsService reads, changes and replaces the project's settings.
 type ProjectSettingsService struct{ c *ServerClient }
 
-// GetProjectSettingsOptions holds the per-call Params of ProjectSettingsService.Get.
-type GetProjectSettingsOptions struct {
+// RetrieveProjectSettingsOptions holds the per-call Params of ProjectSettingsService.Retrieve.
+type RetrieveProjectSettingsOptions struct {
 	Params `json:"-"`
 }
 
-// Get returns the project's settings, with every default filled in, and the revision to send back
+// Retrieve returns the project's settings, with every default filled in, and the revision to send back
 // with a change.
-func (s *ProjectSettingsService) Get(ctx context.Context, options GetProjectSettingsOptions) (*ProjectSettingsResource, error) {
-	ctx, paramsErr := withCall(ctx, "projectSettings.get", options.Params)
+func (s *ProjectSettingsService) Retrieve(ctx context.Context, options RetrieveProjectSettingsOptions) (*ProjectSettingsResource, error) {
+	ctx, paramsErr := withCall(ctx, "projectSettings.retrieve", options.Params)
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
@@ -653,10 +841,10 @@ func (s *ProjectSettingsService) Get(ctx context.Context, options GetProjectSett
 	return &result, nil
 }
 
-// Update replaces the project's settings: settings left out return to their defaults. Unchanged
+// Replace replaces the project's settings: settings left out return to their defaults. Unchanged
 // settings keep their revision.
-func (s *ProjectSettingsService) Update(ctx context.Context, options UpdateProjectSettingsOptions) (*ProjectSettingsResource, error) {
-	ctx, paramsErr := withCall(ctx, "projectSettings.update", options.Params)
+func (s *ProjectSettingsService) Replace(ctx context.Context, options ReplaceProjectSettingsOptions) (*ProjectSettingsResource, error) {
+	ctx, paramsErr := withCall(ctx, "projectSettings.replace", options.Params)
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
@@ -667,10 +855,10 @@ func (s *ProjectSettingsService) Update(ctx context.Context, options UpdateProje
 	return &result, nil
 }
 
-// Patch changes some of the project's settings, leaving the rest as they are. The patched
+// Update changes some of the project's settings, leaving the rest as they are. The patched
 // settings are checked whole. Unchanged settings keep their revision.
-func (s *ProjectSettingsService) Patch(ctx context.Context, options PatchProjectSettingsOptions) (*ProjectSettingsResource, error) {
-	ctx, paramsErr := withCall(ctx, "projectSettings.patch", options.Params)
+func (s *ProjectSettingsService) Update(ctx context.Context, options UpdateProjectSettingsOptions) (*ProjectSettingsResource, error) {
+	ctx, paramsErr := withCall(ctx, "projectSettings.update", options.Params)
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
@@ -689,10 +877,30 @@ type MetadataField struct {
 	Description string `json:"description,omitempty"`
 	// Type is "string", "number", "boolean", "date" or "url".
 	Type MetadataFieldType `json:"type"`
-	// Icon is "tag", "hash", "user", "folder", "layers", "photo" or "link".
+	// Icon is "tag", "hash", "user", "folder", "layers", "photo" or "link" (defaults to "tag").
 	Icon MetadataFieldIcon `json:"icon"`
-	// Color is a hex color such as "#2563eb".
+	// Color is a hex color such as "#2563eb" (defaults to "#64748b").
 	Color string `json:"color"`
+	APIResource
+}
+
+// MarshalJSON omits unset Description, Icon and Color so create and ensure apply defaults.
+func (f MetadataField) MarshalJSON() ([]byte, error) {
+	body := map[string]any{
+		"id":    f.ID,
+		"title": f.Title,
+		"type":  f.Type,
+	}
+	if f.Description != "" {
+		body["description"] = f.Description
+	}
+	if f.Icon != "" {
+		body["icon"] = f.Icon
+	}
+	if f.Color != "" {
+		body["color"] = f.Color
+	}
+	return json.Marshal(body)
 }
 
 // MetadataFieldsResource is a project's metadata fields, in display order, and the revision to
@@ -703,6 +911,62 @@ type MetadataFieldsResource struct {
 	Revision  int             `json:"revision"`
 	Fields    []MetadataField `json:"fields"`
 	APIResource
+}
+
+// MetadataFieldIDOptions identifies a metadata field.
+type MetadataFieldIDOptions struct {
+	FieldID string
+	Params  `json:"-"`
+}
+
+// CreateMetadataFieldOptions creates a metadata field definition. Icon defaults to "tag" and
+// Color defaults to "#64748b".
+type CreateMetadataFieldOptions struct {
+	// Revision is the revision you last read. Settings or metadata fields changed since are
+	// refused with CodeProjectSettingsRevisionConflict; 0 changes them whatever their revision.
+	Revision    int               `json:"revision,omitempty"`
+	ID          string            `json:"id"`
+	Title       string            `json:"title"`
+	Description string            `json:"description,omitempty"`
+	Type        MetadataFieldType `json:"type"`
+	Icon        MetadataFieldIcon `json:"icon,omitempty"`
+	Color       string            `json:"color,omitempty"`
+	Params      `json:"-"`
+}
+
+// UpdateMetadataFieldOptions updates a metadata field definition. Fields left unset are unchanged;
+// Null clears Description. Send Revision to refuse concurrent edits.
+type UpdateMetadataFieldOptions struct {
+	FieldID     string `json:"fieldId"`
+	Revision    int
+	Title       *string
+	Description Patch[string]
+	Type        MetadataFieldType
+	Icon        MetadataFieldIcon
+	Color       *string
+	Params      `json:"-"`
+}
+
+// MarshalJSON encodes only the fields that are set, without FieldID.
+func (o UpdateMetadataFieldOptions) MarshalJSON() ([]byte, error) {
+	body := map[string]any{}
+	if o.Revision != 0 {
+		body["revision"] = o.Revision
+	}
+	if o.Title != nil {
+		body["title"] = *o.Title
+	}
+	o.Description.put(body, "description")
+	if o.Type != "" {
+		body["type"] = o.Type
+	}
+	if o.Icon != "" {
+		body["icon"] = o.Icon
+	}
+	if o.Color != nil {
+		body["color"] = *o.Color
+	}
+	return json.Marshal(body)
 }
 
 // EnsureMetadataFieldsOptions are the fields to create, or replace by ID.
@@ -738,6 +1002,53 @@ func (s *MetadataFieldsService) List(ctx context.Context, options ListMetadataFi
 	}
 	var result MetadataFieldsResource
 	if err := s.c.request(ctx, "GET", s.c.project("metadata-fields"), nil, nil, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// Retrieve returns one metadata field definition by ID.
+func (s *MetadataFieldsService) Retrieve(ctx context.Context, options MetadataFieldIDOptions) (*MetadataField, error) {
+	ctx, paramsErr := withCall(ctx, "metadataFields.retrieve", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	escaped, err := segment(options.FieldID)
+	if err != nil {
+		return nil, err
+	}
+	var result MetadataField
+	if err := s.c.request(ctx, "GET", s.c.project("metadata-fields/"+escaped), nil, nil, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// Create creates a metadata field definition in the project.
+func (s *MetadataFieldsService) Create(ctx context.Context, options CreateMetadataFieldOptions) (*MetadataField, error) {
+	ctx, paramsErr := withCall(ctx, "metadataFields.create", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	var result MetadataField
+	if err := s.c.request(ctx, "POST", s.c.project("metadata-fields"), nil, options, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// Update updates a metadata field definition.
+func (s *MetadataFieldsService) Update(ctx context.Context, options UpdateMetadataFieldOptions) (*MetadataField, error) {
+	ctx, paramsErr := withCall(ctx, "metadataFields.update", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	escaped, err := segment(options.FieldID)
+	if err != nil {
+		return nil, err
+	}
+	var result MetadataField
+	if err := s.c.request(ctx, "PATCH", s.c.project("metadata-fields/"+escaped), nil, options, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil

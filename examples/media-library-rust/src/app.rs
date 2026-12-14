@@ -24,13 +24,13 @@ use axum::{middleware, Form, Router};
 use calmlens::models::{
     Actor, ActorType, Asset, AssetClassificationStatus, AssetContentStatus, AssetHistoryEntry,
     AssetHistoryEntryType, AssetModerationDecision, AssetPage, AssetSearchResponse,
-    ClassificationCategory, EventFact, EventResource, EventResourceKind, Folder, MetadataItem,
+    ClassificationCategory, EventFact, EventResource, EventResourceKind, Folder,
     WebhookEventPayload,
 };
 use calmlens::ErrorCode;
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 use std::collections::{HashSet, VecDeque};
 use std::future::Future;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -1317,9 +1317,8 @@ fn valid_catalogue_id(id: &str) -> bool {
 pub(crate) fn metadata_value<'a>(asset: &'a Asset, id: &str) -> &'a str {
     asset
         .metadata
-        .iter()
-        .find(|item| item.id == id)
-        .and_then(|item| item.value.as_str())
+        .get(id)
+        .and_then(Value::as_str)
         .unwrap_or("")
 }
 
@@ -1327,7 +1326,7 @@ fn metadata_items(
     photographer: &str,
     licence: &str,
     campaign: &str,
-) -> Result<Vec<MetadataItem>, Failure> {
+) -> Result<Map<String, Value>, Failure> {
     let licence = licence.trim();
     if !licence.is_empty() && !LICENCES.iter().any(|(key, _)| *key == licence) {
         return Err(rejected(
@@ -1335,7 +1334,7 @@ fn metadata_items(
             "Choose a licence from the list.",
         ));
     }
-    let mut items = Vec::new();
+    let mut items = Map::new();
     for (id, value) in [
         (META_PHOTOGRAPHER, photographer),
         (META_LICENCE, licence),
@@ -1349,7 +1348,7 @@ fn metadata_items(
             ));
         }
         if !value.is_empty() {
-            items.push(MetadataItem::new(id, value));
+            items.insert(id.to_string(), Value::String(value.to_string()));
         }
     }
     Ok(items)

@@ -6,7 +6,7 @@ import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/d
 import { html, nothing, render, type TemplateResult } from "lit-html";
 import { live } from "lit-html/directives/live.js";
 import { repeat } from "lit-html/directives/repeat.js";
-import { decodeAuthorToken } from "../../contract/AuthorToken";
+import { decodeClientToken } from "../../contract/ClientToken.js";
 import {
   AUTHOR_NAME_MAX_LENGTH,
   POST_ATTACHMENTS_MAX,
@@ -23,6 +23,7 @@ import { createIcon, type IconName, iconPath, type WidgetIcons } from "../Icons"
 import { isUploadItemBusy } from "../Messages";
 import { isSafeHttpUrl, isSafeMediaUrl } from "../SafeUrl";
 import { applySiteTheme } from "../SiteTheme";
+import { tokenRequestHeaders } from "../TokenRequest";
 import type { UploadController, UploadControllerOptions, UploadItem } from "../UploadController";
 import {
   COMMENTS_BRANDING_URL,
@@ -56,8 +57,8 @@ import {
 
 export type CommentsThread = WidgetPostPage["thread"];
 
-/** An author token, or `null`/`undefined` when your page's user isn't signed in. */
-export type AuthorTokenSource = () =>
+/** A client token (`clct_…`) with author claims, or `null`/`undefined` when signed out. */
+export type ClientTokenSource = () =>
   | string
   | null
   | undefined
@@ -76,10 +77,15 @@ export interface CommentsWidgetOptions {
   url?: string;
   /** The page's title. */
   title?: string;
-  /** A token your server signed for its signed-in user, for single sign-on. */
+  /** A client token your server signed for its signed-in user, for single sign-on. */
   token?: string;
-  /** Returns an author token for your page's signed-in user, or nothing when signed out. */
-  getToken?: AuthorTokenSource;
+  /** Returns a client token for your page's signed-in user, or nothing when signed out. */
+  getToken?: ClientTokenSource;
+  /**
+   * An endpoint on your server that answers a `POST` of `{ projectId }` with `{ token }`,
+   * for single sign-on when `token` and `getToken` aren't given.
+   */
+  tokenUrl?: string;
   /** The order the thread opens in, instead of the project's. */
   sort?: DiscussionSort;
   /** Heading level (`1`–`6`) for the thread title; defaults to `2` (`<h2>`). */
@@ -500,8 +506,12 @@ class CommentsWidgetView implements CommentsWidget {
     const key = threadKey(options);
     const tokenChanged = options.token !== previous?.token;
     const getTokenChanged = options.getToken !== previous?.getToken;
+    const tokenUrlChanged = options.tokenUrl !== previous?.tokenUrl;
     const ssoRemoved = Boolean(
-      (previous?.token || previous?.getToken) && !options.token && !options.getToken,
+      (previous?.token || previous?.getToken || previous?.tokenUrl) &&
+        !options.token &&
+        !options.getToken &&
+        !options.tokenUrl,
     );
     if (key !== this.#key) {
       const shown = this.#currentHeightKey ? threadHeights.get(this.#currentHeightKey) : undefined;
@@ -539,6 +549,7 @@ class CommentsWidgetView implements CommentsWidget {
         this.#thread &&
         !tokenChanged &&
         !getTokenChanged &&
+        !tokenUrlChanged &&
         Boolean(options.live ?? true) === Boolean(previous?.live ?? true) &&
         (this.#state === "loaded" || (this.#state === "loading" && this.#comments.length))
       ) {
@@ -552,7 +563,7 @@ class CommentsWidgetView implements CommentsWidget {
       return;
     }
 
-    if (tokenChanged || getTokenChanged) {
+    if (tokenChanged || getTokenChanged || tokenUrlChanged) {
       if (ssoRemoved) this.#tokenTried = undefined;
       void this.#trySingleSignOn(ssoRemoved).then((changed) => {
         if (changed) void this.#reload({ checkSso: false });
@@ -563,8 +574,8 @@ class CommentsWidgetView implements CommentsWidget {
       messagesChanged ||
       iconsChanged ||
       options.headingLevel !== previous?.headingLevel ||
-      Boolean(options.getToken || options.onSignInRequest) !==
-        Boolean(previous?.getToken || previous?.onSignInRequest);
+      Boolean(options.getToken || options.tokenUrl || options.onSignInRequest) !==
+        Boolean(previous?.getToken || previous?.tokenUrl || previous?.onSignInRequest);
     if (visualChanged) this.#render();
   }
 
@@ -658,7 +669,7 @@ class CommentsWidgetView implements CommentsWidget {
         !ssoRemoved &&
         !this.#session &&
         !this.#options.token &&
-        Boolean(this.#options.getToken) &&
+        Boolean(this.#options.getToken || this.#options.tokenUrl) &&
         !this.#stayedOut;
       let page: Awaited<ReturnType<typeof list>> | undefined;
       if (parallelPublic) {
@@ -990,21 +1001,50 @@ class CommentsWidgetView implements CommentsWidget {
 
   // ------ Signing in
 
+  async #resolveTokenUrl(signal?: AbortSignal): Promise<string | null | undefined> {
+    const { tokenUrl, project, fetch: customFetch } = this.#options;
+    if (!tokenUrl) return undefined;
+    const fetchFn =
+      customFetch ?? ((url: string, init: RequestInit) => globalThis.fetch(url, init));
+    const response = await fetchFn(tokenUrl, {
+      method: "POST",
+      headers: tokenRequestHeaders(tokenUrl),
+      body: JSON.stringify({ projectId: project }),
+      credentials: "same-origin",
+      signal,
+    });
+    const body = (await response.json().catch(() => ({}))) as { token?: unknown };
+    if (!response.ok) {
+      throw new CommentsApiError(
+        "client-token/refused",
+        `Your token endpoint answered ${response.status}`,
+        response.status,
+      );
+    }
+    return typeof body.token === "string" ? body.token : null;
+  }
+
   /** Follows your page's sign-in; resolves whether the signed-in reader changed. */
   async #trySingleSignOn(ssoRemoved = false): Promise<boolean> {
     const requestKey = this.#key;
-    const { token } = this.#options;
-    const hasGetToken = Boolean(this.#options.getToken);
+    const { token, tokenUrl } = this.#options;
+    const hasTokenSource = Boolean(this.#options.getToken || tokenUrl);
     const before = this.#session?.author.authorId;
     try {
       const signedInThroughSite = isSsoSession(this.#session);
       if (!this.#session && this.#stayedOut) return false;
-      const asked = !token && hasGetToken && (!this.#session || signedInThroughSite);
-      const source = token ?? (asked ? await this.#options.getToken?.() : undefined);
+      const asked = !token && hasTokenSource && (!this.#session || signedInThroughSite);
+      const source =
+        token ??
+        (asked
+          ? this.#options.getToken
+            ? await this.#options.getToken()
+            : await this.#resolveTokenUrl(this.#load?.signal)
+          : undefined);
       if (
         this.#isStale(requestKey) ||
         this.#options.token !== token ||
-        Boolean(this.#options.getToken) !== hasGetToken
+        Boolean(this.#options.getToken || this.#options.tokenUrl) !== hasTokenSource
       )
         return false;
       if (!source) {
@@ -1018,10 +1058,12 @@ class CommentsWidgetView implements CommentsWidget {
         return false;
       }
       if (source === this.#tokenTried) return false;
-      const claims = decodeAuthorToken(source)?.claims;
-      const fromToken = claims && { name: claims.n, avatarUrl: claims.a ?? null };
+      const authorClaims = decodeClientToken(source)?.claims.a;
+      const fromToken = authorClaims?.n
+        ? { name: authorClaims.n, avatarUrl: authorClaims.a ?? null }
+        : undefined;
       this.#tokenTried = source;
-      if (this.#session && claims && this.#session.author.authorId === claims.u) {
+      if (this.#session && authorClaims && this.#session.author.authorId === authorClaims.u) {
         const known = this.#session.token;
         if (known?.name !== fromToken?.name || known?.avatarUrl !== fromToken?.avatarUrl)
           void this.#syncProfile(source, fromToken);
@@ -1034,7 +1076,7 @@ class CommentsWidgetView implements CommentsWidget {
       if (
         this.#isStale(requestKey) ||
         this.#options.token !== token ||
-        Boolean(this.#options.getToken) !== hasGetToken
+        Boolean(this.#options.getToken || this.#options.tokenUrl) !== hasTokenSource
       )
         return false;
       this.#setSession({
@@ -1110,19 +1152,23 @@ class CommentsWidgetView implements CommentsWidget {
   async #requestSignIn() {
     const requestKey = this.#key;
     const { signIn } = this.#thread?.settings ?? { signIn: { sso: true, email: true } };
-    if (signIn.sso && (this.#options.token || this.#options.getToken)) {
+    if (signIn.sso && (this.#options.token || this.#options.getToken || this.#options.tokenUrl)) {
       this.#tokenTried = undefined;
-      const token = this.#options.token ?? (await this.#options.getToken?.());
+      const token =
+        this.#options.token ??
+        (this.#options.getToken ? await this.#options.getToken() : await this.#resolveTokenUrl());
       if (this.#isStale(requestKey)) return;
       if (token) {
         this.#tokenTried = token;
-        const claims = decodeAuthorToken(token)?.claims;
+        const authorClaims = decodeClientToken(token)?.claims.a;
         try {
           const authenticated = await this.#api.signInWithToken(token);
           if (this.#isStale(requestKey)) return;
           this.#setSession({
             ...authenticated,
-            token: claims && { name: claims.n, avatarUrl: claims.a ?? null },
+            token: authorClaims?.n
+              ? { name: authorClaims.n, avatarUrl: authorClaims.a ?? null }
+              : undefined,
           });
         } catch (error) {
           if (this.#isStale(requestKey)) return;
@@ -2415,7 +2461,9 @@ class CommentsWidgetView implements CommentsWidget {
 
     if (this.#thread?.status === "closed") return {};
     const canSignIn =
-      signIn.email || (signIn.sso && (this.#options.getToken || this.#options.onSignInRequest));
+      signIn.email ||
+      (signIn.sso &&
+        (this.#options.getToken || this.#options.tokenUrl || this.#options.onSignInRequest));
     return {
       header: canSignIn
         ? html`

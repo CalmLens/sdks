@@ -340,8 +340,6 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     public final Map<String, JsonObject> folders = new LinkedHashMap<>();
     /** Authors by project ID, then by author ID. */
     public final Map<String, Map<String, JsonObject>> authors = new LinkedHashMap<>();
-    /** Platform settings by project ID. */
-    public final Map<String, JsonObject> platformSettings = new LinkedHashMap<>();
     /** Custom domains by ID. */
     public final Map<String, JsonObject> domains = new LinkedHashMap<>();
     /** Discussion threads by ID, without their counts, which are counted when read. */
@@ -390,34 +388,20 @@ public final class MockCalmLensServerClient implements AutoCloseable {
   }
 
   /**
-   * Signs an upload token like {@code client.uploadTokens().sign}, with the same validation, at a
+   * Signs a client token like {@code client.clientTokens().sign}, with the same validation, at a
    * fixed time and nonce, so a test can compare exact tokens.
    *
    * @param apiKey the API key that signs it
-   * @param options the uploader, optional external ID and lifetime
+   * @param projectId the project ID
+   * @param options the capabilities and lifetime
    * @param now the signing time, in milliseconds since the Unix epoch
-   * @param nonce the token's nonce
+   * @param nonce the upload grant's nonce
    * @return the token and when it expires
    */
-  public static SignedUploadToken signUploadToken(String apiKey, UploadTokenSignParams options, long now, String nonce) {
+  public static SignedClientToken signClientToken(String apiKey, String projectId, ClientTokenSignParams options, long now, String nonce) {
     if (apiKey == null || apiKey.isEmpty()) throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "An API key is required");
     if (nonce == null || nonce.isEmpty()) throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "A nonce is required");
-    return ClientAccess.Holder.get().signUploadToken(apiKey, options, now, nonce);
-  }
-
-  /**
-   * Signs an author token like {@code client.authorTokens().sign}, with the same validation, at
-   * a fixed time, so a test can compare exact tokens.
-   *
-   * @param apiKey the API key that signs it
-   * @param projectId the project ID
-   * @param options the user and the lifetime
-   * @param now the signing time, in milliseconds since the Unix epoch
-   * @return the token and when it expires
-   */
-  public static SignedAuthorToken signAuthorToken(String apiKey, String projectId, AuthorTokenSignParams options, long now) {
-    if (apiKey == null || apiKey.isEmpty()) throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "An API key is required");
-    return ClientAccess.Holder.get().signAuthorToken(apiKey, projectId, options, now);
+    return ClientAccess.Holder.get().signClientToken(apiKey, projectId, options, now, nonce);
   }
 
   /**
@@ -837,12 +821,12 @@ public final class MockCalmLensServerClient implements AutoCloseable {
 
   /**
    * What a browser sends when it uploads through an uploader: the file and, as the page sends
-   * them, the upload token your server signed ({@code uploadTokens().sign}) and the page's origin.
+   * them, the client token your server signed ({@code clientTokens().sign}) and the page's origin.
    *
    * @param name the file's name
    * @param content the file's bytes
    * @param contentType the file's content type, such as {@code image/png}
-   * @param token the upload token, or null for an uploader anyone may upload through
+   * @param token the client token, or null for an uploader anyone may upload through
    * @param origin the page's origin, such as {@code https://app.example.com}, or null
    * @param queue whether the upload returns as soon as it is stored, with its decision pending, as
    *     an upload sent with {@code ?wait=false} does; otherwise it waits for its decision, as in CalmLens
@@ -859,7 +843,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
       return new BrowserUpload(name, content, contentType, null, null, false);
     }
 
-    /** @param value the upload token @return this upload with it */
+    /** @param value the client token @return this upload with it */
     public BrowserUpload withToken(@org.jspecify.annotations.Nullable String value) { return new BrowserUpload(name, content, contentType, value, origin, queue); }
 
     /** @param value the page's origin @return this upload with it */
@@ -874,9 +858,9 @@ public final class MockCalmLensServerClient implements AutoCloseable {
   /**
    * Simulates a browser uploading through an uploader, as CalmLens receives it at {@code POST
    * /uploaders/:id/assets}: the uploader (made with {@code uploaders().ensure}) must be on and its
-   * project must list the page's origin (a project with no origins accepts any), its upload token must be
-   * one this client's API key signed for the uploader and still good, and an uploader that needs a
-   * token refuses an upload without one. Each token uploads one asset, under the external ID it was
+   * project must list the page's origin (a project with no origins accepts any), its client token must be
+   * one this client's API key signed for this project and uploader and still good, and an uploader that needs a
+   * token refuses an upload without one. Each single-use token uploads one asset, under the external ID it was
    * signed for. The asset then goes through the uploader (its project, folder, visibility, content
    * types, size and processing options) and is processed
    * like any upload, with its {@code asset.uploaded} event, and waits for its decision unless the upload
@@ -886,8 +870,8 @@ public final class MockCalmLensServerClient implements AutoCloseable {
    * @param upload the file, token and origin
    * @return the stored asset, as your server sees it
    * @throws ApiException the API's code for a refused upload, such as {@link
-   *     ErrorCodes#UPLOADER_TOKEN_REQUIRED}, {@link ErrorCodes#UPLOAD_TOKEN_INVALID}, {@link
-   *     ErrorCodes#UPLOAD_TOKEN_EXPIRED}, {@link ErrorCodes#UPLOAD_TOKEN_USED} or {@link
+   *     ErrorCodes#CLIENT_TOKEN_REQUIRED}, {@link ErrorCodes#CLIENT_TOKEN_INVALID}, {@link
+   *     ErrorCodes#CLIENT_TOKEN_EXPIRED}, {@link ErrorCodes#CLIENT_TOKEN_USED} or {@link
    *     ErrorCodes#UPLOADER_ORIGIN_NOT_ALLOWED}
    */
   public synchronized Asset receiveBrowserUpload(String uploaderId, BrowserUpload upload) {

@@ -114,46 +114,46 @@ describe("MockCalmLensServerClient listing", () => {
       fields: [
         { id: "priority", title: "Priority", type: "number", icon: "hash", color: "#2563eb" },
         { id: "cms-status", title: "Status", type: "string", icon: "tag", color: "#2563eb" },
-        { id: "featured", title: "Featured", type: "boolean", icon: "star", color: "#2563eb" },
+        { id: "featured", title: "Featured", type: "boolean", icon: "layers", color: "#2563eb" },
         {
           id: "publishedAt",
           title: "Published",
           type: "date",
-          icon: "calendar",
+          icon: "link",
           color: "#2563eb",
         },
       ],
     });
     await client.assets.create({
       ...text("p2"),
-      metadata: [
-        { id: "priority", value: 2 },
-        { id: "cms-status", value: "Draft" },
-        { id: "featured", value: false },
-        { id: "publishedAt", value: "2026-01-02T00:00:00Z" },
-      ],
+      metadata: {
+        priority: 2,
+        "cms-status": "Draft",
+        featured: false,
+        publishedAt: "2026-01-02T00:00:00Z",
+      },
     });
     await client.assets.create({
       ...text("p10"),
-      metadata: [
-        { id: "priority", value: 10 },
-        { id: "cms-status", value: "Published" },
-        { id: "featured", value: true },
-        { id: "publishedAt", value: "2026-01-10T00:00:00Z" },
-      ],
+      metadata: {
+        priority: 10,
+        "cms-status": "Published",
+        featured: true,
+        publishedAt: "2026-01-10T00:00:00Z",
+      },
     });
     await client.assets.create({
       ...text("p5"),
-      metadata: [
-        { id: "priority", value: "5" },
-        { id: "cms-status", value: "Archived" },
-        { id: "featured", value: true },
-        { id: "publishedAt", value: "2026-01-05T00:00:00Z" },
-      ],
+      metadata: {
+        priority: 5,
+        "cms-status": "Archived",
+        featured: true,
+        publishedAt: "2026-01-05T00:00:00Z",
+      },
     });
     await client.assets.create({
       ...text("missing"),
-      metadata: [{ id: "cms-status", value: "draft-notes" }],
+      metadata: { "cms-status": "draft-notes" },
     });
 
     // Descending numeric sort puts 10 > 5 > 2 (not string order) and keeps missing/null last.
@@ -558,11 +558,11 @@ describe("MockCalmLensServerClient CDN", () => {
   });
 });
 
-describe("MockCalmLensServerClient project settings patch", () => {
+describe("MockCalmLensServerClient project settings update", () => {
   it("changes only the settings sent, replaces arrays whole and resets a null one", async () => {
     const client = createClient();
-    const before = await client.projectSettings.get();
-    const patched = await client.projectSettings.patch({
+    const before = await client.projectSettings.retrieve();
+    const patched = await client.projectSettings.update({
       revision: before.revision,
       settings: {
         humanReview: { uncertaintyMarginPercent: 5 },
@@ -574,16 +574,16 @@ describe("MockCalmLensServerClient project settings patch", () => {
       uncertaintyMarginPercent: 5,
     });
     expect(patched.settings.retainContent).toBe(before.settings.retainContent);
-    const replaced = await client.projectSettings.patch({
+    const replaced = await client.projectSettings.update({
       settings: { remoteUrlRule: { domains: ["c.example"] } },
     });
     expect(replaced.settings.remoteUrlRule).toEqual({ mode: "deny", domains: ["c.example"] });
-    const reset = await client.projectSettings.patch({ settings: { remoteUrlRule: null } });
+    const reset = await client.projectSettings.update({ settings: { remoteUrlRule: null } });
     expect(reset.settings.remoteUrlRule).toEqual(before.settings.remoteUrlRule);
     expect(reset.settings.humanReview.uncertaintyMarginPercent).toBe(5);
     expect(
       await caught(
-        client.projectSettings.patch({
+        client.projectSettings.update({
           revision: before.revision,
           settings: { retainContent: true },
         }),

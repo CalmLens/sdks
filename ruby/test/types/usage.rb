@@ -39,7 +39,8 @@ matched_decision = case asset
 raw = asset.to_h['classification']
 
 uploaded = client.assets.create(name: 'photo.jpg', content: { type: 'image/jpeg', data: File.open('photo.jpg', 'rb') },
-                                metadata: [{ id: 'author', value: { 'name' => 'Ada' } }], tags: %w[catalogue backpacks],
+                                alt_text: 'A backpack',
+                                metadata: { 'author' => { 'name' => 'Ada' } }, tags: %w[catalogue backpacks],
                                 visibility: 'private',
                                 processing_options: { features: { face_detection: { enabled: true, age_estimation: true },
                                                                   ocr: { enabled: true }, streaming: { enabled: true } } },
@@ -113,25 +114,33 @@ authors.map(&:strikes)
 client.authors.list.auto_paging_each.map(&:author_id)
 client.authors.list.map(&:last_seen_at)
 client.authors.list(email: 'priya@example.com').map(&:author_id)
-client.assets.search(query: 'cat', uploader_id: 'upl_1').map { |match| match.asset.uploader_id }
+search = client.assets.search(query: 'cat', uploader_id: 'upl_1')
+search.map { |match| match.asset.uploader_id }
+client.assets.search(query: 'cat', cursor: search.next_cursor) if search.has_more && search.next_cursor
 record = client.authors.retrieve('user-42')
 client.authors.update(record.author_id, status: 'suspended', status_until: 1_767_225_600_000, reason: 'Spam',
                                         revision: record.revision)
 client.authors.update('user-42', status: 'active', reason: nil)
-client.authors.list_signals('user-42').map { |signal| [signal.kind, signal.outcome, signal.asset_id, signal.created_at] }
+client.authors.list_signals('user-42', limit: 10).map do |signal|
+  [signal.kind, signal.outcome, signal.asset_id, signal.created_at]
+end
 client.authors.delete('user-42')
 
-site = client.projects.update_platform_settings(origins: ['https://dailybugle.example'], human_check: 'off',
-                                                discussions: { premoderation: 'new-authors', sign_in: { sso: true, email: false },
-                                                               avatar_uploads: false, attachments: true })
-site.discussions.sign_in.email
-[site.discussions.avatar_uploads, site.discussions.attachments, site.avatar_uploader_id, site.attachment_uploader_id]
-client.projects.update_platform_settings(discussions: { close_after_days: nil }, revision: site.revision)
-updated_site = client.projects.update_platform_settings(human_check: 'always', native_apps: true)
-[updated_site.human_check, updated_site.native_apps]
-client.projects.get_platform_settings.origins
-picker_token = client.projects.create_picker_token(expires_in_seconds: 300, folder_id: 'fldr_1', accept: 'image/*')
-[picker_token.token, picker_token.expires_at]
+site = client.project_settings.update(
+  settings: {
+    origins: ['https://dailybugle.example'],
+    human_check: 'off',
+    discussions: { premoderation: 'new-authors', sign_in: { sso: true, email: false },
+                   avatar_uploads: false, attachments: true }
+  }
+)
+site.settings.discussions.sign_in.email
+[site.settings.discussions.avatar_uploads, site.settings.discussions.attachments, site.avatar_uploader_id,
+ site.attachment_uploader_id]
+client.project_settings.update(settings: { discussions: { close_after_days: nil } }, revision: site.revision)
+updated_site = client.project_settings.update(settings: { human_check: 'always', native_apps: true })
+[updated_site.settings.human_check, updated_site.settings.native_apps]
+client.project_settings.retrieve.settings.origins
 imported = client.projects.import_discussions(posts: [
                                                 { id: 'c-1', thread: { key: 'article-1', url: 'https://dailybugle.example/1' },
                                                   author: { id: 'u-7', name: 'Priya', email: nil }, body: 'Great piece.',
@@ -215,29 +224,37 @@ uploaders = client.uploaders.ensure(
   uploaders: [{ key: 'avatars', name: 'Avatars', revision: 0, allowed_content_types: ['image/*'], folder_id: nil }]
 )
 avatars = uploaders.uploaders.first
+created_uploader = client.uploaders.create(key: 'docs', name: 'Docs', access: 'anyone', daily_upload_limit: 50)
+client.uploaders.retrieve(created_uploader.id)
+client.uploaders.update(created_uploader.id, name: 'Documents', revision: created_uploader.revision)
 client.uploaders.list(page_size: 10, sort: '-createdAt').map(&:key)
 client.uploaders.list.auto_paging_each.map(&:revision)
 client.uploaders.delete(avatars&.id || 'upl_1')
-project_settings = client.project_settings.get
-client.project_settings.update(revision: project_settings.revision, settings: { block_unmoderated_assets: false, remote_url_rule: nil })
-client.project_settings.update(settings: { ai_media_search_enabled: true }, search_indexing_budget_units: 120)
-author_settings = client.project_settings.patch(
+project_settings = client.project_settings.retrieve
+client.project_settings.replace(revision: project_settings.revision, settings: { block_unmoderated_assets: false, remote_url_rule: nil })
+client.project_settings.replace(settings: { ai_media_search_enabled: true }, search_indexing_budget_units: 120)
+author_settings = client.project_settings.update(
   settings: { author_rules: { enabled: true, status: 'suspended' }, author_signals: { velocity: { uploads: 50 } } }
 ).settings
 [author_settings.author_signals.velocity.window_minutes, author_settings.author_signals.repetition.copies].sum
 author_settings.author_rules.status.to_s
 sampled_percent = project_settings.settings.human_review.allowed_sample_percent
 fields = client.metadata_fields.ensure(fields: [{ id: 'userId', title: 'User', type: 'string', icon: 'user', color: '#2563eb' }])
+created_field = client.metadata_fields.create(id: 'score', title: 'Score', type: 'number')
+client.metadata_fields.retrieve(created_field.id)
+client.metadata_fields.update('score', title: 'Score v2', revision: fields.revision)
 client.metadata_fields.list.fields.map(&:id)
 client.metadata_fields.delete('userId', revision: fields.revision)
-author_token = client.author_tokens.sign(
-  expires_in_seconds: 300,
-  user: { id: 'user-42', name: 'Priya', avatar_url: 'https://example.com/42.png' }
+client_token = client.client_tokens.sign(
+  expires_in: 300,
+  read: { folder_id: 'fldr_1', accept: 'image/*' },
+  upload: { uploader_id: 'upl_1', external_id: 'post-42' },
+  author: { id: 'user-42', name: 'Priya', avatar_url: 'https://example.com/42.png' }
 )
-author_token.expires_at
-CalmLens::MockServerClient.sign_author_token('clsk_test', { user: { id: 'u', name: 'P' } }, now: 0).token
-token = client.upload_tokens.sign(uploader_id: 'upl_1', external_id: 'post-42', author_id: 'user-42', expires_in: 120).token
-sub_asset_token = client.upload_tokens.sign(uploader_id: 'upl_1', parent_id: bundle.id).token
+client_token.expires_at
+CalmLens::MockServerClient.sign_client_token('clsk_test', { project_id: 'proj_1', author: { id: 'u', name: 'P' } },
+                                             now: 0, nonce: 'n').token
+sub_asset_token = client.client_tokens.sign(upload: { uploader_id: 'upl_1', parent_id: bundle.id }).token
 
 url = client.cdn.get_asset_url(asset_id: 'post-1', resource: 'preview', lens: lens.identifier, viewer_claims: { age_confirmed: true })
 renditions = asset.content.hls&.renditions&.map { |rendition| [rendition.kind, rendition.bandwidth] }
@@ -254,7 +271,8 @@ client.events.list(cursor: cursor, types: %w[asset.blocked asset.purged], asset_
 batched = client.assets.batch(asset_ids: ['asset-1'], operation: 'delete').batch_id
 client.assets.batch(asset_ids: ['asset-1'], operation: 'add-tags', tags: %w[a b])
 client.assets.batch(asset_ids: ['asset-1'], operation: 'move', folder_id: nil)
-client.assets.batch(asset_ids: ['asset-1'], operation: 'update-metadata', metadata: [{ id: 'userId', value: nil }])
+client.assets.batch(asset_ids: ['asset-1'], operation: 'set-visibility', visibility: 'public')
+client.assets.batch(asset_ids: ['asset-1'], operation: 'update-metadata', metadata: { 'userId' => nil })
 client.events.list(cursor: cursor).auto_paging_each do |event|
   case event.type
   when 'asset.blocked', 'asset.purged'

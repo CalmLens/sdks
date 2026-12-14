@@ -15,7 +15,7 @@ The emulator reaches the demo server at `10.0.2.2:6480` (`-Pcalmlens.demoServer=
 ## Run it against CalmLens
 
 1. In the portal, turn on your project's **Native apps** setting, and note the project ID and an uploader ID.
-2. Serve three endpoints on your server for the signed-in user, each answering `{ "token": "…" }`: `GET /upload` (an upload token, `uploadTokens.sign`), `GET /picker` (a picker token, `projects.createPickerToken`) and `GET /author` (an author token, `authorTokens.sign`).
+2. Serve three endpoints on your server for the signed-in user, each answering `{ "token": "…" }`: `GET /upload` (upload capability, `clientTokens.sign({ upload: { uploaderId } })`), `GET /picker` (read capability, `clientTokens.sign({ read: true })`) and `GET /author` (author capability, `clientTokens.sign({ author: user })`).
 3. Install the app on a device or emulator:
 
 ```bash

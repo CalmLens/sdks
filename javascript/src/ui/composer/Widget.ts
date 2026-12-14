@@ -2,6 +2,7 @@ import { nothing, render } from "lit-html";
 import CalmLensAppClient from "../../client/CalmLensAppClient";
 import { CalmLensError } from "../../client/CalmLensError";
 import type { AssetModerationStatus } from "../../client/CalmLensTypes";
+import { decodeClientToken } from "../../contract/ClientToken.js";
 import { browserDefaultHumanCheck, createUploadController } from "../BrowserUpload";
 import type { WidgetIcons } from "../Icons";
 import { isUploadItemBusy } from "../Messages";
@@ -62,8 +63,10 @@ export interface ComposerOptions {
   cancelLabel?: string;
   /** Whether to show attachment picking & drag/drop. Defaults to `true`. */
   attachments?: boolean;
+  project?: string;
   uploaderId?: string;
   token?: UploadControllerOptions<File>["token"];
+  getToken?: UploadControllerOptions<File>["getToken"];
   tokenUrl?: string;
   baseUrl?: string;
   cdnBaseUrl?: string;
@@ -100,8 +103,10 @@ export const COMPOSER_OPTION_NAMES = [
   "submitLabel",
   "cancelLabel",
   "attachments",
+  "project",
   "uploaderId",
   "token",
+  "getToken",
   "tokenUrl",
   "baseUrl",
   "cdnBaseUrl",
@@ -306,14 +311,28 @@ class ComposerWidgetView implements ComposerWidget {
     signal?: AbortSignal,
     file?: Pick<File, "name" | "type" | "size">,
   ): UploadClient {
-    const { uploaderId, token, tokenUrl, baseUrl, cdnBaseUrl, humanCheck, createUploadClient } =
-      this.#options;
-    const resolvedToken = tokenOverride ?? this.#resolveToken(token, tokenUrl, signal, file);
+    const {
+      project,
+      uploaderId,
+      token,
+      getToken,
+      tokenUrl,
+      baseUrl,
+      cdnBaseUrl,
+      humanCheck,
+      createUploadClient,
+    } = this.#options;
+    const resolvedToken =
+      tokenOverride ?? this.#resolveToken(getToken ?? token, tokenUrl, signal, file);
     const resolvedHumanCheck =
       humanCheck ??
-      browserDefaultHumanCheck({ uploaderId, cdnBaseUrl, element: () => this.#root }, signal);
+      browserDefaultHumanCheck(
+        { uploaderId, project, cdnBaseUrl, element: () => this.#root },
+        signal,
+      );
     const clientOptions = {
       uploaderId: uploaderId ?? "",
+      projectId: project,
       token: resolvedToken as string | (() => Promise<string>) | undefined,
       baseUrl,
       cdnBaseUrl,
@@ -348,15 +367,15 @@ class ComposerWidgetView implements ComposerWidget {
         signal,
       });
       if (!response.ok) {
-        throw new CalmLensError("upload/token-failed" as never, {
-          message: "Could not get an upload token",
+        throw new CalmLensError("client-token/refused" as never, {
+          message: "Could not get a client token",
           status: response.status,
         });
       }
       const body = (await response.json()) as { token?: string };
       if (!body.token) {
-        throw new CalmLensError("upload/token-failed" as never, {
-          message: "Upload token response missing token",
+        throw new CalmLensError("client-token/refused" as never, {
+          message: "Token response missing token",
           status: response.status,
         });
       }
@@ -365,17 +384,22 @@ class ComposerWidgetView implements ComposerWidget {
   }
 
   #syncTheme(): void {
-    const key = `${uploaderThemeKey(this.#options)} ${this.#options.uploaderId ?? ""} ${this.#options.baseUrl ?? ""}`;
+    const projectId =
+      this.#options.project ??
+      (typeof this.#options.token === "string"
+        ? decodeClientToken(this.#options.token)?.claims.p
+        : undefined);
+    const key = `${uploaderThemeKey(this.#options)} ${projectId ?? ""} ${this.#options.baseUrl ?? ""}`;
     if (key === this.#themeKey) return;
     this.#themeKey = key;
     this.#stopTheme?.();
-    const { theme, font, uploaderId } = this.#options;
-    if (theme === undefined && !uploaderId) {
+    const { theme, font } = this.#options;
+    if (theme === undefined && !projectId) {
       this.#stopTheme = undefined;
       return;
     }
     this.#stopTheme = syncUploaderTheme(this.#root, { theme, font }, async () => {
-      if (!uploaderId) return undefined;
+      if (!projectId) return undefined;
       const client = this.#createClient();
       return client.getTheme ? client.getTheme() : undefined;
     });
@@ -389,9 +413,11 @@ class ComposerWidgetView implements ComposerWidget {
     const o = this.#options;
     const autoUpload = this.#autoUpload;
     return {
+      project: o.project,
       uploaderId: override?.uploaderId ?? o.uploaderId,
       upload: o.upload,
       token: override?.token ?? o.token,
+      getToken: override ? undefined : o.getToken,
       tokenUrl: override ? undefined : o.tokenUrl,
       accept: o.accept ?? DEFAULT_ACCEPT,
       maxFileSize: o.maxFileSize,

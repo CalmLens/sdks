@@ -14,17 +14,33 @@ import java.util.List;
  * @param nextCursor pass it as the next query's cursor for the following page; null on the last
  */
 public record PickerPage(List<PickedAsset> items, List<PickerFolder> folders, String nextCursor) {
-  static PickerPage from(JsonObject o) {
+  static PickerPage fromAssetsAndFolders(JsonObject assetsResponse, JsonObject foldersResponse) {
     List<PickedAsset> items = new ArrayList<>();
-    for (JsonElement item : JsonValues.array(o, "items")) if (item.isJsonObject()) items.add(PickedAsset.from(item.getAsJsonObject()));
-    List<PickerFolder> folders = new ArrayList<>();
-    for (JsonElement folder : JsonValues.array(o, "folders")) {
-      if (!folder.isJsonObject()) continue;
-      String path = JsonValues.string(folder.getAsJsonObject(), "path");
-      if (path == null) continue;
-      String name = JsonValues.string(folder.getAsJsonObject(), "name");
-      folders.add(new PickerFolder(path, name == null ? path : name));
+    for (JsonElement item : JsonValues.array(assetsResponse, "items")) {
+      if (item.isJsonObject()) items.add(PickedAsset.from(item.getAsJsonObject()));
     }
-    return new PickerPage(List.copyOf(items), List.copyOf(folders), JsonValues.string(o, "nextCursor"));
+    List<PickerFolder> folders = new ArrayList<>();
+    if (foldersResponse != null) {
+      for (JsonElement folder : JsonValues.array(foldersResponse, "items")) {
+        if (!folder.isJsonObject()) continue;
+        JsonObject folderObject = folder.getAsJsonObject();
+        String id = JsonValues.string(folderObject, "id");
+        if (id == null) continue;
+        String name = JsonValues.string(folderObject, "name");
+        folders.add(new PickerFolder(id, name == null ? id : name));
+      }
+    }
+    return new PickerPage(List.copyOf(items), List.copyOf(folders), JsonValues.string(assetsResponse, "nextCursor"));
+  }
+
+  static PickerPage fromSearch(JsonObject searchResponse) {
+    List<PickedAsset> items = new ArrayList<>();
+    for (JsonElement item : JsonValues.array(searchResponse, "items")) {
+      if (!item.isJsonObject()) continue;
+      JsonObject obj = item.getAsJsonObject();
+      JsonObject asset = JsonValues.object(obj, "asset");
+      items.add(PickedAsset.from(asset != null ? asset : obj));
+    }
+    return new PickerPage(List.copyOf(items), List.of(), JsonValues.string(searchResponse, "nextCursor"));
   }
 }

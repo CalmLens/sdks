@@ -38,17 +38,8 @@ const DISCUSSION_IMPORT_CLOCK_SKEW_MS: i64 = 24 * 60 * 60 * 1000;
 /// The name an imported author without one gets, as the API gives it.
 const DEFAULT_AUTHOR_NAME: &str = "Reader";
 
-const PLATFORM_UPDATE_KEYS: [&str; 7] = [
-    "origins",
-    "defaultFolderId",
-    "humanCheck",
-    "nativeApps",
-    "discussions",
-    "theme",
-    "revision",
-];
 /// How a project can check visitors are people (`humanCheck`).
-const HUMAN_CHECK_MODES: [&str; 3] = ["off", "invisible", "always"];
+pub(super) const HUMAN_CHECK_MODES: [&str; 3] = ["off", "invisible", "always"];
 const DISCUSSION_SETTING_KEYS: [&str; 11] = [
     "enabled",
     "signIn",
@@ -80,20 +71,19 @@ const DISCUSSION_SORTS: [&str; 3] = ["newest", "oldest", "top"];
 const POST_STATUSES: [&str; 5] = ["published", "limited", "pending", "removed", "deleted"];
 const THREAD_STATUSES: [&str; 2] = ["open", "closed"];
 
-/// The mock's platform settings, threads, posts and discussion profiles, oldest first. Threads
+/// The mock's discussion threads, posts and discussion profiles, oldest first. Threads
 /// keep their stored fields (no `postCount`); posts keep `authorId`, `importId` and `updatedAt`;
 /// profiles keep `authorId`, `subject` (`sso:<id>` or `email:<sha256>`), `name`, `email`,
 /// `replyEmails`, `createdAt`, `lastSeenAt`.
 #[derive(Default)]
 pub(super) struct Discussions {
-    pub(super) settings: Option<Value>,
     threads: Vec<Value>,
     posts: Vec<Value>,
     profiles: Vec<Value>,
 }
 
 /// The settings a new project starts with (`DEFAULT_DISCUSSION_SETTINGS`).
-fn default_discussion_settings() -> Value {
+pub(super) fn default_discussion_settings() -> Value {
     json!({
         "enabled": true,
         "signIn": { "sso": true, "email": true },
@@ -110,7 +100,7 @@ fn default_discussion_settings() -> Value {
 }
 
 /// The theme a new project starts with (`DEFAULT_SITE_THEME`).
-fn default_site_theme() -> Value {
+pub(super) fn default_site_theme() -> Value {
     json!({
         "colorScheme": "auto",
         "light": { "primary": null, "surface": null },
@@ -120,16 +110,26 @@ fn default_site_theme() -> Value {
 }
 
 /// `theme` over `base` (`resolveSiteTheme`).
-fn resolve_site_theme(theme: Option<&Map<String, Value>>, base: &Value) -> Value {
+pub(super) fn resolve_site_theme(theme: Option<&Map<String, Value>>, base: &Value) -> Value {
     let mut resolved = base.clone();
     for (key, value) in theme.into_iter().flatten() {
-        resolved[key] = value.clone();
+        match (key.as_str(), value) {
+            ("light" | "dark", Value::Object(members)) => {
+                for (member, val) in members {
+                    resolved[key][member] = val.clone();
+                }
+            }
+            _ => resolved[key] = value.clone(),
+        }
     }
     resolved
 }
 
 /// `settings` over `base` (`resolveDiscussionSettings`): `signIn` merges one level.
-fn resolve_discussion_settings(settings: Option<&Map<String, Value>>, base: &Value) -> Value {
+pub(super) fn resolve_discussion_settings(
+    settings: Option<&Map<String, Value>>,
+    base: &Value,
+) -> Value {
     let mut resolved = base.clone();
     for (key, value) in settings.into_iter().flatten() {
         match (key.as_str(), value) {
@@ -153,35 +153,10 @@ fn utf16_len(text: &str) -> usize {
     text.encode_utf16().count()
 }
 
-fn is_integer(value: Option<&Value>) -> bool {
+pub(super) fn is_integer(value: Option<&Value>) -> bool {
     value
         .and_then(Value::as_f64)
         .is_some_and(|number| number.fract() == 0.0)
-}
-
-const PICKER_TOKEN_DEFAULT_TTL_SECONDS: u64 = 600;
-const PICKER_TOKEN_MAX_TTL_SECONDS: u64 = 3600;
-const PICKER_ACCEPT_MAX_LENGTH: usize = 500;
-const PICKER_ACCEPT_MAX_TYPES: usize = 20;
-
-/// Whether `accept` lists 1 to 20 MIME types or patterns (`image/*`, `video/mp4`), comma-separated,
-/// like the API's picker tokens; file extensions such as `.jpg` aren't taken.
-fn is_picker_accept(accept: &str) -> bool {
-    static PATTERN: OnceLock<Regex> = OnceLock::new();
-    let pattern = PATTERN.get_or_init(|| {
-        Regex::new(r"^[a-z0-9][a-z0-9!#$&^_.+-]*/(\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$")
-            .expect("the MIME pattern compiles")
-    });
-    let mut types: Vec<String> = Vec::new();
-    for part in accept.split(',') {
-        let kind = part.trim().to_lowercase();
-        if !kind.is_empty() && !types.contains(&kind) {
-            types.push(kind);
-        }
-    }
-    !types.is_empty()
-        && types.len() <= PICKER_ACCEPT_MAX_TYPES
-        && types.iter().all(|kind| pattern.is_match(kind))
 }
 
 pub(super) fn is_id(value: &str, prefix: &str) -> bool {
@@ -191,7 +166,7 @@ pub(super) fn is_id(value: &str, prefix: &str) -> bool {
         .is_some_and(|body| body.len() == 20 && body.bytes().all(|b| b.is_ascii_alphanumeric()))
 }
 
-fn regex(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
+pub(super) fn regex(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
     cell.get_or_init(|| Regex::new(pattern).expect("a valid pattern"))
 }
 
@@ -213,7 +188,7 @@ fn check_object<'a>(value: Option<&'a Value>, path: &str) -> Outcome<&'a Map<Str
         .ok_or_else(|| validation(IssueCode::InvalidType, path, value))
 }
 
-fn check_enum(value: Option<&Value>, path: &str, values: &[&str]) -> Outcome<()> {
+pub(super) fn check_enum(value: Option<&Value>, path: &str, values: &[&str]) -> Outcome<()> {
     match value.and_then(Value::as_str) {
         Some(text) if values.contains(&text) => Ok(()),
         _ => Err(validation(IssueCode::InvalidValue, path, value)),
@@ -221,27 +196,32 @@ fn check_enum(value: Option<&Value>, path: &str, values: &[&str]) -> Outcome<()>
 }
 
 /// A body's `nativeApps`: a boolean; `None` when left out.
-fn check_native_apps(sent: Option<&Value>) -> Outcome<Option<bool>> {
+pub(super) fn check_native_apps(sent: Option<&Value>, path: &str) -> Outcome<Option<bool>> {
     match sent {
         None => Ok(None),
         Some(Value::Bool(value)) => Ok(Some(*value)),
-        Some(_) => Err(validation(IssueCode::InvalidType, "nativeApps", sent)),
+        Some(_) => Err(validation(IssueCode::InvalidType, path, sent)),
     }
 }
 
 /// A body's `humanCheck`: one of [`HUMAN_CHECK_MODES`]; `None` when left out.
-fn check_human_check(sent: Option<&Value>) -> Outcome<Option<Value>> {
+pub(super) fn check_human_check(sent: Option<&Value>, path: &str) -> Outcome<Option<Value>> {
     match sent {
         None => Ok(None),
         Some(value) => {
-            check_enum(sent, "humanCheck", &HUMAN_CHECK_MODES)?;
+            check_enum(sent, path, &HUMAN_CHECK_MODES)?;
             Ok(Some(value.clone()))
         }
     }
 }
 
 /// A string the schema trims, of `min` to `max` characters.
-fn check_string(value: Option<&Value>, path: &str, min: usize, max: usize) -> Outcome<String> {
+pub(super) fn check_string(
+    value: Option<&Value>,
+    path: &str,
+    min: usize,
+    max: usize,
+) -> Outcome<String> {
     let Some(text) = value.and_then(Value::as_str) else {
         return Err(validation(IssueCode::InvalidType, path, value));
     };
@@ -272,14 +252,14 @@ fn check_integer(value: Option<&Value>, path: &str, min: f64, max: f64) -> Outco
 }
 
 /// A project's origins: up to 20, each trimmed and lowercased, a scheme and host with no path.
-fn check_site_origins(origins: Option<&Value>) -> Outcome<Vec<String>> {
+pub(super) fn check_site_origins(origins: Option<&Value>, field_path: &str) -> Outcome<Vec<String>> {
     static ORIGIN: OnceLock<Regex> = OnceLock::new();
     let Some(list) = origins.and_then(Value::as_array) else {
-        return Err(validation(IssueCode::InvalidType, "origins", origins));
+        return Err(validation(IssueCode::InvalidType, field_path, origins));
     };
     let mut checked = Vec::with_capacity(list.len());
     for (index, origin) in list.iter().enumerate() {
-        let path = format!("origins.{index}");
+        let path = format!("{field_path}.{index}");
         let Some(text) = origin.as_str() else {
             return Err(validation(IssueCode::InvalidType, &path, Some(origin)));
         };
@@ -299,7 +279,7 @@ fn check_site_origins(origins: Option<&Value>) -> Outcome<Vec<String>> {
         checked.push(normalized);
     }
     if checked.len() > SITE_ORIGINS_MAX {
-        return Err(validation(IssueCode::TooBig, "origins", origins));
+        return Err(validation(IssueCode::TooBig, field_path, origins));
     }
     Ok(checked)
 }
@@ -331,11 +311,12 @@ fn check_thread_title(title: &Value, path: &str) -> Outcome<Value> {
     check_string(Some(title), path, 0, THREAD_TITLE_MAX_LENGTH).map(Value::from)
 }
 
-/// Discussions settings to change, as DISCUSSION_SETTINGS_UPDATE_SCHEMA reads them: every key
-/// optional, `signIn` a whole object of its own. `None` when left out.
-fn check_discussion_settings(
+/// Discussions settings to validate: every key optional, `signIn` checked recursively.
+/// When `partial` is true (JSON Merge Patch), `null` resets any member back to its default.
+pub(super) fn check_discussion_settings(
     value: Option<&Value>,
     path: &str,
+    partial: bool,
 ) -> Outcome<Option<Map<String, Value>>> {
     let Some(value) = value else {
         return Ok(None);
@@ -344,16 +325,25 @@ fn check_discussion_settings(
     reject_unknown_keys(&settings, path, &DISCUSSION_SETTING_KEYS)?;
     let at = |key: &str| format!("{path}.{key}");
     for key in DISCUSSION_SETTING_BOOLEANS {
-        if let Some(flag) = settings.get(key).filter(|flag| !flag.is_boolean()) {
+        if let Some(flag) = settings
+            .get(key)
+            .filter(|flag| !(partial && flag.is_null()) && !flag.is_boolean())
+        {
             return Err(validation(IssueCode::InvalidType, &at(key), Some(flag)));
         }
     }
-    if let Some(sign_in) = settings.get("signIn") {
+    if let Some(sign_in) = settings
+        .get("signIn")
+        .filter(|sign_in| !(partial && sign_in.is_null()))
+    {
         let sign_in_path = at("signIn");
         let sign_in = check_object(Some(sign_in), &sign_in_path)?;
         reject_unknown_keys(sign_in, &sign_in_path, &["sso", "email"])?;
         for key in ["sso", "email"] {
-            if let Some(flag) = sign_in.get(key).filter(|flag| !flag.is_boolean()) {
+            if let Some(flag) = sign_in
+                .get(key)
+                .filter(|flag| !(partial && flag.is_null()) && !flag.is_boolean())
+            {
                 return Err(validation(
                     IssueCode::InvalidType,
                     &format!("{sign_in_path}.{key}"),
@@ -362,17 +352,26 @@ fn check_discussion_settings(
             }
         }
     }
-    if let Some(premoderation) = settings.get("premoderation") {
+    if let Some(premoderation) = settings
+        .get("premoderation")
+        .filter(|value| !(partial && value.is_null()))
+    {
         check_enum(
             Some(premoderation),
             &at("premoderation"),
             &DISCUSSION_PREMODERATIONS,
         )?;
     }
-    if let Some(count) = settings.get("newAuthorPosts") {
+    if let Some(count) = settings
+        .get("newAuthorPosts")
+        .filter(|value| !(partial && value.is_null()))
+    {
         check_integer(Some(count), &at("newAuthorPosts"), 1.0, 50.0)?;
     }
-    if let Some(sort) = settings.get("sort") {
+    if let Some(sort) = settings
+        .get("sort")
+        .filter(|value| !(partial && value.is_null()))
+    {
         check_enum(Some(sort), &at("sort"), &DISCUSSION_SORTS)?;
     }
     if let Some(days) = settings
@@ -384,9 +383,13 @@ fn check_discussion_settings(
     Ok(Some(settings))
 }
 
-/// Theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every key optional. `None`
-/// when left out.
-fn check_site_theme(value: Option<&Value>, path: &str) -> Outcome<Option<Map<String, Value>>> {
+/// Theme values to validate: every key optional. When `partial` is true (JSON Merge Patch),
+/// `null` resets any member back to its default.
+pub(super) fn check_site_theme(
+    value: Option<&Value>,
+    path: &str,
+    partial: bool,
+) -> Outcome<Option<Map<String, Value>>> {
     static COLOR: OnceLock<Regex> = OnceLock::new();
     let Some(value) = value else {
         return Ok(None);
@@ -394,12 +397,17 @@ fn check_site_theme(value: Option<&Value>, path: &str) -> Outcome<Option<Map<Str
     let mut theme = check_object(Some(value), path)?.clone();
     reject_unknown_keys(&theme, path, &SITE_THEME_KEYS)?;
     let at = |key: &str| format!("{path}.{key}");
-    if let Some(scheme) = theme.get("colorScheme") {
+    if let Some(scheme) = theme
+        .get("colorScheme")
+        .filter(|scheme| !(partial && scheme.is_null()))
+    {
         check_enum(Some(scheme), &at("colorScheme"), &["auto", "light", "dark"])?;
     }
-    // A palette given is a whole palette: both colours, each a hex colour or `null`.
     for scheme in SITE_THEME_SCHEMES {
-        let Some(palette) = theme.get(scheme) else {
+        let Some(palette) = theme
+            .get(scheme)
+            .filter(|palette| !(partial && palette.is_null()))
+        else {
             continue;
         };
         let palette_path = at(scheme);
@@ -408,7 +416,7 @@ fn check_site_theme(value: Option<&Value>, path: &str) -> Outcome<Option<Map<Str
         for key in SITE_THEME_COLORS {
             let color_path = format!("{palette_path}.{key}");
             let color = match palette.get(key) {
-                Some(Value::Null) => continue,
+                None | Some(Value::Null) => continue,
                 Some(Value::String(color)) => color.trim().to_owned(),
                 other => return Err(validation(IssueCode::InvalidType, &color_path, other)),
             };
@@ -753,7 +761,11 @@ impl Backend {
 
     /// A body's `defaultFolderId`: one of the project's folders (`folder/not-found` otherwise),
     /// or `null` for the project's root; `None` when left out.
-    fn check_site_folder_id(&self, sent: Option<&Value>) -> Outcome<Option<Value>> {
+    pub(super) fn check_site_folder_id(
+        &self,
+        sent: Option<&Value>,
+        path: &str,
+    ) -> Outcome<Option<Value>> {
         match sent {
             None => Ok(None),
             Some(Value::Null) => Ok(Some(Value::Null)),
@@ -761,147 +773,9 @@ impl Backend {
                 self.folder(id)?;
                 Ok(Some(id.as_str().into()))
             }
-            Some(Value::String(_)) => Err(validation(
-                IssueCode::InvalidFormat,
-                "defaultFolderId",
-                sent,
-            )),
-            Some(_) => Err(validation(IssueCode::InvalidType, "defaultFolderId", sent)),
+            Some(Value::String(_)) => Err(validation(IssueCode::InvalidFormat, path, sent)),
+            Some(_) => Err(validation(IssueCode::InvalidType, path, sent)),
         }
-    }
-
-    pub(super) fn platform_settings(&mut self, now: u64) -> Value {
-        if let Some(settings) = &self.discussions.settings {
-            return settings.clone();
-        }
-        let site = json!({
-            "projectId": self.options.project_id,
-            "origins": [],
-            "defaultFolderId": null,
-            "humanCheck": "invisible",
-            "nativeApps": false,
-            "discussions": default_discussion_settings(),
-            "theme": default_site_theme(),
-            // The mock makes no avatar or attachment uploader: its authors never have pictures or attachments.
-            "avatarUploaderId": null,
-            "attachmentUploaderId": null,
-            "createdAt": now,
-            "updatedAt": now,
-            "revision": 1,
-        });
-        self.discussions.settings = Some(site.clone());
-        site
-    }
-    pub(super) fn update_platform_settings(
-        &mut self,
-        body: Map<String, Value>,
-        now: u64,
-    ) -> Outcome<Value> {
-        reject_unknown_keys(&body, "", &PLATFORM_UPDATE_KEYS)?;
-        let origins = match body.get("origins") {
-            None => None,
-            sent => Some(check_site_origins(sent)?),
-        };
-        let default_folder_id = self.check_site_folder_id(body.get("defaultFolderId"))?;
-        let human_check = check_human_check(body.get("humanCheck"))?;
-        let native_apps = check_native_apps(body.get("nativeApps"))?;
-        let settings = check_discussion_settings(body.get("discussions"), "discussions")?;
-        let theme = check_site_theme(body.get("theme"), "theme")?;
-        let revision = body.get("revision");
-        if revision.is_some() && !is_integer(revision) {
-            return Err(validation(IssueCode::InvalidType, "revision", revision));
-        }
-        let mut site = self.platform_settings(now);
-        if revision.is_some_and(|revision| revision.as_f64() != site["revision"].as_f64()) {
-            return Err(fail(
-                ErrorCode::ProjectPlatformSettingsChanged,
-                "The platform settings changed after you read it",
-            ));
-        }
-        if let Some(origins) = origins {
-            site["origins"] = origins.into();
-        }
-        if let Some(default_folder_id) = default_folder_id {
-            site["defaultFolderId"] = default_folder_id;
-        }
-        if let Some(human_check) = human_check {
-            site["humanCheck"] = human_check;
-        }
-        if let Some(native_apps) = native_apps {
-            site["nativeApps"] = native_apps.into();
-        }
-        site["discussions"] = resolve_discussion_settings(settings.as_ref(), &site["discussions"]);
-        site["theme"] = resolve_site_theme(theme.as_ref(), &site["theme"]);
-        site["updatedAt"] = now.into();
-        site["revision"] = (site["revision"].as_u64().unwrap_or_default() + 1).into();
-        self.discussions.settings = Some(site.clone());
-        Ok(site)
-    }
-
-    /// `POST /projects/:projectId/picker-tokens`: a read-only token for the project's media picker, for
-    /// `expiresInSeconds` (1 to 3,600, ten minutes by default), in one of the project's folders
-    /// when `folderId` is sent and for the MIME patterns `accept` lists.
-    pub(super) fn create_picker_token(
-        &mut self,
-        body: Map<String, Value>,
-        now: u64,
-    ) -> Outcome<Value> {
-        reject_unknown_keys(&body, "", &["expiresInSeconds", "folderId", "accept"])?;
-        let lifetime = body.get("expiresInSeconds");
-        let seconds = match lifetime {
-            None => PICKER_TOKEN_DEFAULT_TTL_SECONDS,
-            Some(_) if !is_integer(lifetime) => {
-                return Err(validation(
-                    IssueCode::InvalidType,
-                    "expiresInSeconds",
-                    lifetime,
-                ))
-            }
-            Some(value) => {
-                let seconds = value.as_f64().unwrap_or_default();
-                if seconds < 1.0 {
-                    return Err(validation(
-                        IssueCode::TooSmall,
-                        "expiresInSeconds",
-                        lifetime,
-                    ));
-                }
-                if seconds > PICKER_TOKEN_MAX_TTL_SECONDS as f64 {
-                    return Err(validation(IssueCode::TooBig, "expiresInSeconds", lifetime));
-                }
-                seconds as u64
-            }
-        };
-        let folder_id = body.get("folderId");
-        match folder_id {
-            None => {}
-            Some(Value::String(id)) if is_id(id, "fldr") => {}
-            Some(Value::String(_)) => {
-                return Err(validation(IssueCode::InvalidFormat, "folderId", folder_id))
-            }
-            Some(_) => return Err(validation(IssueCode::InvalidType, "folderId", folder_id)),
-        }
-        let accept = body.get("accept");
-        match accept {
-            None => {}
-            Some(Value::String(text)) if text.chars().count() > PICKER_ACCEPT_MAX_LENGTH => {
-                return Err(validation(IssueCode::TooBig, "accept", accept))
-            }
-            Some(Value::String(text)) if !is_picker_accept(text) => {
-                return Err(validation(IssueCode::InvalidFormat, "accept", accept))
-            }
-            Some(Value::String(_)) => {}
-            Some(_) => return Err(validation(IssueCode::InvalidType, "accept", accept)),
-        }
-        if let Some(Value::String(id)) = folder_id {
-            self.folder(id)?;
-        }
-        let id = self.create_id("clpt");
-        let random = id.split_once('_').map_or(id.as_str(), |(_, rest)| rest);
-        Ok(json!({
-            "token": format!("clpt_mock.{random}"),
-            "expiresAt": now + seconds * 1000,
-        }))
     }
 
     fn imported_post(&self, project_id: &str, import_id: &str) -> Option<usize> {

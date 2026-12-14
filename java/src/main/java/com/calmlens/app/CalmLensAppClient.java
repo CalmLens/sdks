@@ -17,7 +17,7 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The CalmLens client for Android and other apps. It uploads through an uploader, with an upload
+ * The CalmLens client for Android and other apps. It uploads through an uploader, with a client
  * token from your server when the uploader requires one, and never holds an API key: API keys
  * belong on your server, in {@link com.calmlens.CalmLensServerClient}. It uploads ({@link #create},
  * {@link #classify}), checks its own uploads ({@link #retrieve}), reads the project's theme and builds
@@ -27,7 +27,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <pre>{@code
  * WebViewHumanCheck webCheck = new WebViewHumanCheck(); // render HumanCheckHost(webCheck) in Compose
  * CalmLensAppClient client = CalmLensAppClient.builder("upl_…")
- *     .uploadTokens(() -> myServer.fetchUploadToken())
+ *     .getToken(() -> myServer.fetchClientToken())
  *     .humanCheck(webCheck)
  *     .build();
  * UploadedAsset asset = client.classify(AppUpload.ofBytes("photo.jpg", "image/jpeg", bytes));
@@ -49,8 +49,9 @@ public final class CalmLensAppClient {
   private static final Map<String, HumanPass> PASSES = new ConcurrentHashMap<>();
 
   private final String uploaderId;
+  private final String staticToken;
   private final UploadTokenProvider tokens;
-  private final String projectId;
+  private volatile String projectId;
   private final String cdnBaseUrl;
   private final long partSizeBytes;
   private final Duration uploadTimeout;
@@ -59,11 +60,11 @@ public final class CalmLensAppClient {
   /** The token each upload started with, for its parts and status checks. */
   private final Map<String, String> uploadTokens = new ConcurrentHashMap<>();
 
-  /** Supplies a new upload token from your server for each upload. */
+  /** Supplies a new client token from your server for each upload. */
   @FunctionalInterface
   public interface UploadTokenProvider {
     /**
-     * @return a token your server signed with {@code uploadTokens.sign}
+     * @return a token your server signed with {@code clientTokens.sign}
      * @throws Exception when it can't be fetched; the upload fails with it as the cause
      */
     String get() throws Exception;
@@ -74,13 +75,21 @@ public final class CalmLensAppClient {
     if (b.partSizeBytes < MIN_PART_SIZE_BYTES) throw AppConnection.config("partSizeBytes must be at least 5 MiB");
     if (b.maxRetries < 0 || b.maxRetries > 10) throw AppConnection.config("maxRetries must be between 0 and 10");
     this.uploaderId = b.uploaderId;
-    this.tokens = b.tokens;
+    this.staticToken = b.token;
     this.projectId = b.projectId;
     this.cdnBaseUrl = AppConnection.trimBase(b.cdnBaseUrl == null ? AppConnection.DEFAULT_CDN_BASE_URL : b.cdnBaseUrl, "cdnBaseUrl");
     this.partSizeBytes = b.partSizeBytes;
     this.uploadTimeout = b.uploadTimeout;
     this.humanCheck = b.humanCheck;
     this.connection = new AppConnection(b.baseUrl, b.transport, b.timeout, b.maxRetries, b.sleeper);
+    if (b.tokens != null) {
+      this.tokens = b.tokens;
+    } else if (b.tokenUrl != null && !b.tokenUrl.trim().isEmpty()) {
+      String url = b.tokenUrl;
+      this.tokens = () -> AppConnection.fetchTokenFromUrl(this.connection.transport, this.connection.timeout, url, resolvedProjectId(null));
+    } else {
+      this.tokens = null;
+    }
   }
 
   /**
@@ -102,13 +111,23 @@ public final class CalmLensAppClient {
 
   private String uploadsPath() { return "/uploaders/" + CdnUrls.encodeComponent(uploaderId) + "/assets"; }
 
+  private String resolvedProjectId(String override) {
+    if (override != null && !override.trim().isEmpty()) return override;
+    if (projectId != null && !projectId.trim().isEmpty()) return projectId;
+    return AppConnection.decodeTokenProjectId(staticToken);
+  }
+
   /**
    * The theme of the uploader's project, so the app's upload views can look like the project.
    *
    * @return the theme
    */
   public UploaderTheme getTheme() {
-    JsonObject data = connection.json("GET", "/uploaders/" + CdnUrls.encodeComponent(uploaderId) + "/theme", null, Map.of(), true);
+    String project = resolvedProjectId(null);
+    if (project == null || project.trim().isEmpty()) {
+      throw AppConnection.config("projectId (or a static clct_ token) is required to read the project theme");
+    }
+    JsonObject data = connection.json("GET", "/projects/" + CdnUrls.encodeComponent(project) + "/theme", null, Map.of(), true);
     return UploaderTheme.from(JsonValues.object(data, "theme"));
   }
 
@@ -153,7 +172,7 @@ public final class CalmLensAppClient {
     Objects.requireNonNull(params, "params");
     JsonElement tree = Json.GSON.toJsonTree(params);
     JsonObject o = tree.getAsJsonObject();
-    String project = o.has("projectId") && !o.get("projectId").isJsonNull() ? o.get("projectId").getAsString() : projectId;
+    String project = o.has("projectId") && !o.get("projectId").isJsonNull() ? o.get("projectId").getAsString() : resolvedProjectId(null);
     if (project == null) throw AppConnection.argument("Pass projectId, here or in the client's builder");
     return CdnUrls.assetUrl(cdnBaseUrl, project, o, params.getTransform().orElse(null));
   }
@@ -161,7 +180,10 @@ public final class CalmLensAppClient {
   // ---------------------------------------------------------------- Uploads
 
   private String newToken() {
-    if (tokens == null) return null;
+    if (tokens == null) {
+      if (staticToken != null && staticToken.trim().isEmpty()) throw AppConnection.config("The upload token cannot be empty");
+      return staticToken;
+    }
     String token;
     try {
       token = tokens.get();
@@ -178,10 +200,12 @@ public final class CalmLensAppClient {
     return token == null ? Map.of() : Map.of("Authorization", "Bearer " + token);
   }
 
-  private String passKey() { return connection.baseUrl + " " + uploaderId; }
+  private String passKey(String project) {
+    return connection.baseUrl + " " + (project != null && !project.trim().isEmpty() ? project : uploaderId);
+  }
 
-  private Map<String, String> passHeaders() {
-    HumanPass pass = PASSES.get(passKey());
+  private Map<String, String> passHeaders(String project) {
+    HumanPass pass = PASSES.get(passKey(project));
     return pass != null && pass.expiresAt() > System.currentTimeMillis() ? Map.of(HUMAN_PASS_HEADER, pass.pass()) : Map.of();
   }
 
@@ -190,18 +214,22 @@ public final class CalmLensAppClient {
 
   private JsonObject withHumanPass(Start start) {
     try {
-      return start.send(passHeaders());
+      return start.send(passHeaders(resolvedProjectId(null)));
     } catch (CalmLensException refusal) {
       if (humanCheck == null || !HUMAN_CHECK_REQUIRED.equals(refusal.getCode())) throw refusal;
+      String refusalProjectId = refusal.getDetails().get("projectId") instanceof String s ? s : null;
+      String project = resolvedProjectId(refusalProjectId);
+      if (project == null || project.trim().isEmpty()) throw AppConnection.config("projectId is required for human check");
+      if (this.projectId == null) this.projectId = project;
       HumanCheck.Required required = new HumanCheck.Required(
           String.valueOf(refusal.getDetails().getOrDefault("mode", "invisible")),
           String.valueOf(refusal.getDetails().getOrDefault("action", "upload")));
-      // One check at a time per uploader: uploads refused together share its pass.
+      // One check at a time per project: uploads refused together share its pass.
       synchronized (PASSES) {
-        if (passHeaders().isEmpty()) PASSES.put(passKey(), exchange(humanCheck, required, refusal,
-            "/uploaders/" + CdnUrls.encodeComponent(uploaderId) + "/human-check", Map.of(), connection));
+        if (passHeaders(project).isEmpty()) PASSES.put(passKey(project), exchange(humanCheck, required, refusal,
+            "/projects/" + CdnUrls.encodeComponent(project) + "/human-check", Map.of(), connection));
       }
-      return start.send(passHeaders());
+      return start.send(passHeaders(project));
     }
   }
 
@@ -219,7 +247,9 @@ public final class CalmLensAppClient {
     }
     Map<String, String> sent = new LinkedHashMap<>(headers);
     if (token != null && !token.isEmpty()) sent.put(TURNSTILE_HEADER, token);
-    return HumanPass.from(connection.json("POST", path, null, sent, false));
+    JsonObject body = new JsonObject();
+    body.addProperty("action", required.action());
+    return HumanPass.from(connection.json("POST", path, body, sent, false));
   }
 
   private UploadedAsset submit(AppUpload upload, boolean wait) {
@@ -336,7 +366,9 @@ public final class CalmLensAppClient {
   /** Builds a {@link CalmLensAppClient}. */
   public static final class Builder {
     private final String uploaderId;
+    private String token;
     private UploadTokenProvider tokens;
+    private String tokenUrl;
     private String projectId;
     private String baseUrl;
     private String cdnBaseUrl;
@@ -351,15 +383,41 @@ public final class CalmLensAppClient {
     private Builder(String uploaderId) { this.uploaderId = uploaderId; }
 
     /**
-     * Uses one upload token, from your server's {@code uploadTokens.sign}, for every upload.
+     * Uses one client token, from your server's {@code clientTokens.sign}, for every upload.
      *
      * @param token the token
      * @return this builder
      */
-    public Builder uploadToken(String token) { this.tokens = token == null ? null : () -> token; return this; }
+    public Builder token(String token) { this.token = token; return this; }
 
     /**
-     * Fetches a new upload token from your server for each upload, as uploaders that require
+     * Fetches a fresh client token from your server for each upload, as uploaders that require
+     * tokens need.
+     *
+     * @param provider the token source, called on the upload's thread
+     * @return this builder
+     */
+    public Builder getToken(UploadTokenProvider provider) { this.tokens = provider; return this; }
+
+    /**
+     * Fetches a fresh client token by {@code POST}ing {@code { "projectId" }} to {@code value} and
+     * reading {@code { "token" }}.
+     *
+     * @param value your server's token endpoint URL
+     * @return this builder
+     */
+    public Builder tokenUrl(String value) { this.tokenUrl = value; return this; }
+
+    /**
+     * Uses one client token for every upload.
+     *
+     * @param token the token
+     * @return this builder
+     */
+    public Builder uploadToken(String token) { this.token = token; return this; }
+
+    /**
+     * Fetches a fresh client token from your server for each upload, as uploaders that require
      * tokens need.
      *
      * @param provider the token source, called on the upload's thread

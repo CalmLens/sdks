@@ -91,7 +91,7 @@ export class SanityModerator {
     const externalId = externalIdFor(this.sanity.dataset, documentId, part);
     const title = typeof document.title === "string" ? document.title : documentId;
     const name = `${document._type} ${title}`.slice(0, 200);
-    const metadata = [{ id: "sanity.document", value: documentId }];
+    const metadata = { "sanity.document": documentId };
     try {
       const existing = await this.#existing(externalId);
       if (existing) return outcomeOf(existing, this.options);

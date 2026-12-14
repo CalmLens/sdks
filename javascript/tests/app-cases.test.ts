@@ -193,7 +193,7 @@ const runUploader = async (
     ...(humanCheckToken
       ? {
           humanCheck: async (required: { mode: string; action: string }) => {
-            checks.push(required);
+            checks.push({ mode: required.mode, action: required.action });
             return humanCheckToken as string;
           },
         }

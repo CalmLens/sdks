@@ -33,8 +33,8 @@ pub const DEFAULT_UPLOAD_TIMEOUT: Option<Duration> = None;
 pub const DEFAULT_MAX_RETRIES: u32 = 2;
 /// A signed asset URL's lifetime in seconds when the options give none: 15 minutes.
 pub const DEFAULT_SIGNED_URL_EXPIRES_IN: u64 = 15 * 60;
-/// An upload token's lifetime in seconds when the options give none: 10 minutes.
-pub const DEFAULT_UPLOAD_TOKEN_SECONDS: u32 = 10 * 60;
+/// A client token's lifetime in seconds when the options give none: 10 minutes.
+pub const DEFAULT_CLIENT_TOKEN_SECONDS: u32 = 10 * 60;
 /// Content larger than this many bytes is uploaded in parts of this size by default: 8 MiB.
 pub const DEFAULT_PART_SIZE_BYTES: u64 = 8 * 1024 * 1024;
 /// The smallest `part_size_bytes`: every part but the last is at least 5 MiB.
@@ -767,13 +767,9 @@ impl ServerClient {
     pub fn text(&self) -> TextClient<'_> {
         TextClient(self)
     }
-    /// Upload tokens for uploaders, signed locally.
-    pub fn upload_tokens(&self) -> UploadTokensClient<'_> {
-        UploadTokensClient(self)
-    }
-    /// Author tokens for CalmLens Discussions, signed locally.
-    pub fn author_tokens(&self) -> AuthorTokensClient<'_> {
-        AuthorTokensClient(self)
+    /// Scoped client tokens (`clct_…`) for browsers and apps, signed locally.
+    pub fn client_tokens(&self) -> ClientTokensClient<'_> {
+        ClientTokensClient(self)
     }
 
     /// Creates a named lens, or changes it to this definition, and returns it. See
@@ -1153,6 +1149,7 @@ impl ServerClient {
         // never the query, which proxies and servers log. Null and unset values are left out.
         let fields = serde_json::to_value(UploadFields {
             name: &options.name,
+            alt_text: options.alt_text.as_ref(),
             processing_options: options.processing_options.as_ref(),
             visibility: options.visibility.as_ref(),
             metadata: options.metadata.as_ref(),
@@ -1198,11 +1195,13 @@ impl ServerClient {
                 name: &'a str,
                 url: &'a str,
                 #[serde(skip_serializing_if = "Option::is_none")]
+                alt_text: Option<&'a String>,
+                #[serde(skip_serializing_if = "Option::is_none")]
                 processing_options: Option<&'a ProcessingOptions>,
                 #[serde(skip_serializing_if = "Option::is_none")]
                 visibility: Option<&'a Visibility>,
                 #[serde(skip_serializing_if = "Option::is_none")]
-                metadata: Option<&'a Vec<MetadataItem>>,
+                metadata: Option<&'a serde_json::Map<String, serde_json::Value>>,
                 #[serde(skip_serializing_if = "Option::is_none")]
                 tags: Option<&'a Vec<String>>,
                 #[serde(skip_serializing_if = "Option::is_none")]
@@ -1233,6 +1232,7 @@ impl ServerClient {
                 .json(&UrlBody {
                     name: &options.name,
                     url,
+                    alt_text: options.alt_text.as_ref(),
                     processing_options: options.processing_options.as_ref(),
                     visibility: options.visibility.as_ref(),
                     metadata: options.metadata.as_ref(),
@@ -1582,6 +1582,8 @@ impl ServerClient {
         query.opt("sort", options.sort.as_ref());
         query.opt("trashed", options.trashed);
         query.opt("uploaderId", options.uploader_id.as_ref());
+        query.opt("folderId", options.folder_id.as_deref());
+        query.opt("accept", options.accept.as_deref());
         self.call(self.prepare_for(
             "assets.list",
             Method::GET,
@@ -1608,7 +1610,7 @@ impl ServerClient {
             .await
     }
     async fn timeline_page(&self, options: &ListTimeline) -> Result<AssetTimelinePage> {
-        let path = self.project_path(&format!("assets/{}/timeline", id(&options.asset_id)?))?;
+        let path = format!("/assets/{}/timeline", id(&options.asset_id)?);
         let mut query = Query::default();
         query.opt("cursor", options.cursor.as_deref());
         query.opt("pageSize", options.page_size);
@@ -1707,11 +1709,13 @@ fn upload_deadline(payload: &Payload) -> Deadline {
 struct UploadFields<'a> {
     name: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
+    alt_text: Option<&'a String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     processing_options: Option<&'a ProcessingOptions>,
     #[serde(skip_serializing_if = "Option::is_none")]
     visibility: Option<&'a Visibility>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    metadata: Option<&'a Vec<MetadataItem>>,
+    metadata: Option<&'a serde_json::Map<String, serde_json::Value>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     tags: Option<&'a Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1846,6 +1850,9 @@ impl AssetsClient<'_> {
         query.opt("mode", options.mode.as_ref());
         query.opt("pageSize", options.page_size);
         query.opt("uploaderId", options.uploader_id.as_ref());
+        query.opt("folderId", options.folder_id.as_deref());
+        query.opt("accept", options.accept.as_deref());
+        query.opt("cursor", options.cursor.as_deref());
         self.0
             .call(self.0.prepare_for(
                 "assets.search",
@@ -2565,12 +2572,14 @@ impl AuthorsClient<'_> {
     /// faster than a person could, or the same content again and again, with what each did.
     /// Signals never change an upload's decision. Fails with `author/not-found` when no upload
     /// has named them.
-    pub async fn list_signals(&self, options: AuthorId) -> Result<AuthorSignalList> {
+    pub async fn list_signals(&self, options: ListAuthorSignals) -> Result<AuthorSignalList> {
         let path = format!("{}/signals", self.path(&options.author_id)?);
+        let mut query = Query::default();
+        query.opt("limit", options.limit);
         self.0
             .call(
                 self.0
-                    .prepare_for("authors.listSignals", Method::GET, &path, &[])?,
+                    .prepare_for("authors.listSignals", Method::GET, &path, &query.0)?,
             )
             .await
     }
@@ -2640,29 +2649,6 @@ impl AuthorsClient<'_> {
 #[derive(Debug, Clone, Copy)]
 pub struct ProjectsClient<'a>(&'a ServerClient);
 impl ProjectsClient<'_> {
-    /// Reads this project's platform settings.
-    pub async fn get_platform_settings(&self) -> Result<ProjectPlatformSettings> {
-        let path = self.0.project_path("platform-settings")?;
-        self.0
-            .call(
-                self.0
-                    .prepare_for("projects.getPlatformSettings", Method::GET, &path, &[])?,
-            )
-            .await
-    }
-    /// Changes the project's origins, default folder, human check or comments settings;
-    /// comments settings left out stay.
-    pub async fn update_platform_settings(
-        &self,
-        options: UpdatePlatformSettings,
-    ) -> Result<ProjectPlatformSettings> {
-        let path = self.0.project_path("platform-settings")?;
-        let request = self
-            .0
-            .prepare_for("projects.updatePlatformSettings", Method::PATCH, &path, &[])?
-            .json(&options)?;
-        self.0.call(request).await
-    }
     /// Imports up to 1,000 posts from another system, with their threads, replies
     /// and authors, parents before their replies. Posts imported before are skipped, so a
     /// failed import can be sent again, or corrected with `update`.
@@ -2674,17 +2660,6 @@ impl ProjectsClient<'_> {
         let request = self
             .0
             .prepare_for("projects.importDiscussions", Method::POST, &path, &[])?
-            .json(&options)?;
-        self.0.call(request).await
-    }
-    /// Creates a short-lived, read-only token for the media picker on one of the project's pages,
-    /// which lists the project's allowed assets and folders without an API key in the browser. It
-    /// acts for this API key, which needs `assets:read`; create one per editor session.
-    pub async fn create_picker_token(&self, options: CreatePickerToken) -> Result<PickerToken> {
-        let path = self.0.project_path("picker-tokens")?;
-        let request = self
-            .0
-            .prepare_for("projects.createPickerToken", Method::POST, &path, &[])?
             .json(&options)?;
         self.0.call(request).await
     }
@@ -3267,6 +3242,34 @@ impl UploadersClient<'_> {
             },
         )
     }
+    /// Reads one uploader.
+    pub async fn retrieve(&self, options: UploaderId) -> Result<Uploader> {
+        let path = format!("/uploaders/{}", id(&options.uploader_id)?);
+        self.0
+            .call(
+                self.0
+                    .prepare_for("uploaders.retrieve", Method::GET, &path, &[])?,
+            )
+            .await
+    }
+    /// Creates an uploader; its `key` must be unique in the project.
+    pub async fn create(&self, options: CreateUploader) -> Result<Uploader> {
+        let path = self.0.project_path("uploaders")?;
+        let request = self
+            .0
+            .prepare_for("uploaders.create", Method::POST, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
+    }
+    /// Updates an uploader's fields. Pass the `revision` you read to refuse concurrent edits.
+    pub async fn update(&self, options: UpdateUploader) -> Result<Uploader> {
+        let path = format!("/uploaders/{}", id(&options.uploader_id)?);
+        let request = self
+            .0
+            .prepare_for("uploaders.update", Method::PATCH, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
+    }
     /// Creates each uploader, or replaces it with the definition sent, by key. Fields left out
     /// take their defaults. An unchanged uploader is returned as it is, with the same revision, so
     /// deploys can send their uploaders every time. Every uploader is checked before any is saved.
@@ -3297,22 +3300,22 @@ pub struct ProjectSettingsClient<'a>(&'a ServerClient);
 impl ProjectSettingsClient<'_> {
     /// The project's settings, with every default filled in, and the revision to send back with
     /// a change.
-    pub async fn get(&self) -> Result<ProjectSettingsResource> {
+    pub async fn retrieve(&self) -> Result<ProjectSettingsResource> {
         let path = self.0.project_path("settings")?;
         self.0
             .call(
                 self.0
-                    .prepare_for("projectSettings.get", Method::GET, &path, &[])?,
+                    .prepare_for("projectSettings.retrieve", Method::GET, &path, &[])?,
             )
             .await
     }
     /// Replaces the project's settings: settings left out return to their defaults. Unchanged
     /// settings keep their revision. Send the `revision` you read to refuse a change made since.
-    pub async fn update(&self, options: UpdateProjectSettings) -> Result<ProjectSettingsResource> {
+    pub async fn replace(&self, options: ReplaceProjectSettings) -> Result<ProjectSettingsResource> {
         let path = self.0.project_path("settings")?;
         let request = self
             .0
-            .prepare_for("projectSettings.update", Method::PUT, &path, &[])?
+            .prepare_for("projectSettings.replace", Method::PUT, &path, &[])?
             .json(&options)?;
         self.0.call(request).await
     }
@@ -3320,12 +3323,12 @@ impl ProjectSettingsClient<'_> {
     /// leave [`Patch::Missing`] keep their values, [`Patch::Null`] returns one to its default,
     /// objects such as `human_review` merge member by member and lists are replaced whole. The
     /// patched settings are checked whole, and the response is the same as
-    /// [`get`](Self::get)'s. Send the `revision` you read to refuse a change made since.
-    pub async fn patch(&self, options: PatchProjectSettings) -> Result<ProjectSettingsResource> {
+    /// [`retrieve`](Self::retrieve)'s. Send the `revision` you read to refuse a change made since.
+    pub async fn update(&self, options: UpdateProjectSettings) -> Result<ProjectSettingsResource> {
         let path = self.0.project_path("settings")?;
         let request = self
             .0
-            .prepare_for("projectSettings.patch", Method::PATCH, &path, &[])?
+            .prepare_for("projectSettings.update", Method::PATCH, &path, &[])?
             .json(&options)?;
         self.0.call(request).await
     }
@@ -3346,6 +3349,38 @@ impl MetadataFieldsClient<'_> {
                     .prepare_for("metadataFields.list", Method::GET, &path, &[])?,
             )
             .await
+    }
+    /// Reads one metadata field.
+    pub async fn retrieve(&self, options: MetadataFieldId) -> Result<MetadataField> {
+        let path = self
+            .0
+            .project_path(&format!("metadata-fields/{}", id(&options.field_id)?))?;
+        self.0
+            .call(
+                self.0
+                    .prepare_for("metadataFields.retrieve", Method::GET, &path, &[])?,
+            )
+            .await
+    }
+    /// Creates a metadata field. Pass the `revision` you read to refuse concurrent edits.
+    pub async fn create(&self, options: CreateMetadataField) -> Result<MetadataField> {
+        let path = self.0.project_path("metadata-fields")?;
+        let request = self
+            .0
+            .prepare_for("metadataFields.create", Method::POST, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
+    }
+    /// Updates a metadata field. Pass the `revision` you read to refuse concurrent edits.
+    pub async fn update(&self, options: UpdateMetadataField) -> Result<MetadataField> {
+        let path = self
+            .0
+            .project_path(&format!("metadata-fields/{}", id(&options.field_id)?))?;
+        let request = self
+            .0
+            .prepare_for("metadataFields.update", Method::PATCH, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
     }
     /// Creates each field, or replaces it with the definition sent, by ID. Other fields are kept,
     /// and new ones are added at the end. Unchanged fields keep their revision.
@@ -3553,17 +3588,17 @@ impl EventsClient<'_> {
     }
 }
 
-/// Signs upload tokens, which let a browser upload through an uploader. Get it from
-/// [`ServerClient::upload_tokens`]. Signing happens locally with the API key; no request is made.
+/// Signs scoped client tokens (`clct_…`) for browsers and apps without sharing an API key.
+/// Get it from [`ServerClient::client_tokens`]. Signing happens locally with the API key; no
+/// request is made.
 #[derive(Debug, Clone, Copy)]
-pub struct UploadTokensClient<'a>(&'a ServerClient);
-impl UploadTokensClient<'_> {
-    /// Signs a single-use token. Hand it to the browser as its bearer token and give each
-    /// upload its own.
-    pub fn sign(&self, options: SignUploadToken) -> Result<SignedUploadToken> {
+pub struct ClientTokensClient<'a>(&'a ServerClient);
+impl ClientTokensClient<'_> {
+    /// Signs a `clct_…` client token locally with the client's API key and project ID.
+    pub fn sign(&self, options: SignClientToken) -> Result<SignedClientToken> {
         let api_key = String::from_utf8_lossy(self.0.inner.config.api_key.as_bytes()).into_owned();
         let now = self.0.inner.transport.epoch_millis();
-        sign_upload_token(&api_key, options, now, &uuid())
+        sign_client_token(&api_key, self.0.project_id(), options, now, &uuid())
     }
 }
 
@@ -3652,109 +3687,65 @@ pub(crate) fn sign_asset_url(
     })
 }
 
-/// Signs an upload token for `api_key` at `now` (epoch milliseconds) with `nonce`.
-pub(crate) fn sign_upload_token(
-    api_key: &str,
-    options: SignUploadToken,
-    now: u64,
-    nonce: &str,
-) -> Result<SignedUploadToken> {
-    use base64::Engine;
-    use hmac::{Hmac, Mac};
-    use sha2::{Digest, Sha256};
+/// The longest lifetime a client token signs for, in seconds; longer ones are refused.
+const MAX_CLIENT_TOKEN_SECONDS: u32 = 60 * 60;
+/// The longest `read.accept` a client token takes, in UTF-16 code units.
+const CLIENT_TOKEN_ACCEPT_MAX_LENGTH: usize = 500;
+/// The most MIME types/patterns `read.accept` takes.
+const CLIENT_TOKEN_ACCEPT_MAX_TYPES: usize = 20;
+/// The longest user ID a client token's author capability takes, in UTF-16 code units.
+const CLIENT_TOKEN_AUTHOR_ID_MAX_LENGTH: usize = 256;
+/// The longest email address a client token's author capability takes, in UTF-16 code units.
+const CLIENT_TOKEN_EMAIL_MAX_LENGTH: usize = 320;
 
-    id(&options.uploader_id).map_err(|_| invalid_argument("Uploader ID is required"))?;
-    let ttl = options.expires_in.unwrap_or(DEFAULT_UPLOAD_TOKEN_SECONDS);
-    if ttl < 1 {
-        return Err(invalid_argument(
-            "expires_in must be a whole number of seconds, at least 1",
-        ));
-    }
-    if options.external_id.as_deref() == Some("") {
-        return Err(invalid_argument("externalId must be a non-empty string"));
-    }
-    if options.author_id.as_deref() == Some("") {
-        return Err(invalid_argument("authorId must be a non-empty string"));
-    }
-    if options.parent_id.as_deref() == Some("") {
-        return Err(invalid_argument("parentId must be a non-empty string"));
-    }
-    let prefix_length = if api_key.starts_with("clsk_") { 13 } else { 8 };
-    let prefix: String = api_key.chars().take(prefix_length).collect();
-    let expires_at = now + u64::from(ttl) * 1000;
-    // Field order and escaping as JavaScript's JSON.stringify writes them, which serde_json
-    // matches: no whitespace, raw UTF-8, and only quotes, backslashes and control characters
-    // escaped.
-    #[derive(Serialize)]
-    struct Claims<'a> {
-        v: u8,
-        u: &'a str,
-        k: &'a str,
-        e: u64,
-        n: &'a str,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        x: Option<&'a str>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        a: Option<&'a str>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        p: Option<&'a str>,
-    }
-    let claims = Claims {
-        v: 1,
-        u: &options.uploader_id,
-        k: &prefix,
-        e: expires_at,
-        n: nonce,
-        x: options.external_id.as_deref(),
-        a: options.author_id.as_deref(),
-        p: options.parent_id.as_deref(),
+fn is_mime_token_char(b: u8) -> bool {
+    matches!(
+        b,
+        b'a'..=b'z'
+            | b'0'..=b'9'
+            | b'!'
+            | b'#'
+            | b'$'
+            | b'&'
+            | b'^'
+            | b'_'
+            | b'.'
+            | b'+'
+            | b'-'
+    )
+}
+
+fn is_mime_segment(segment: &str) -> bool {
+    let bytes = segment.as_bytes();
+    !bytes.is_empty()
+        && matches!(bytes[0], b'a'..=b'z' | b'0'..=b'9')
+        && bytes.iter().all(|&b| is_mime_token_char(b))
+}
+
+fn is_mime_pattern(part: &str) -> bool {
+    let Some((kind, sub)) = part.split_once('/') else {
+        return false;
     };
-    let body = base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .encode(serde_json::to_vec(&claims).map_err(|e| invalid_argument(e.to_string()))?);
-    let secret: String = Sha256::digest(api_key.as_bytes())
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes())
-        .map_err(|e| invalid_argument(e.to_string()))?;
-    mac.update(format!("calmlens-upload-token:v1:{body}").as_bytes());
-    let signature: String = mac
-        .finalize()
-        .into_bytes()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-    Ok(SignedUploadToken {
-        token: format!("clut_{body}.{signature}"),
-        expires_at,
-    })
+    is_mime_segment(kind) && (sub == "*" || is_mime_segment(sub))
 }
 
-/// Signs author tokens, which sign your signed-in user in to CalmLens Discussions without a
-/// second account. Get it from [`ServerClient::author_tokens`]. Signing happens locally with
-/// the API key; no request is made.
-#[derive(Debug, Clone, Copy)]
-pub struct AuthorTokensClient<'a>(&'a ServerClient);
-impl AuthorTokensClient<'_> {
-    /// Signs a token for `options.user` on this project. Give its `token` to the Discussions
-    /// client or widget.
-    pub fn sign(&self, options: SignAuthorToken) -> Result<SignedAuthorToken> {
-        let api_key = String::from_utf8_lossy(self.0.inner.config.api_key.as_bytes()).into_owned();
-        let now = self.0.inner.transport.epoch_millis();
-        sign_author_token(&api_key, self.0.project_id(), options, now)
+fn is_client_token_accept(accept: &str) -> bool {
+    if accept.encode_utf16().count() > CLIENT_TOKEN_ACCEPT_MAX_LENGTH {
+        return false;
     }
+    let mut types: Vec<String> = Vec::new();
+    for part in accept.split(',') {
+        let kind = part.trim().to_lowercase();
+        if !kind.is_empty() && !types.contains(&kind) {
+            types.push(kind);
+        }
+    }
+    !types.is_empty()
+        && types.len() <= CLIENT_TOKEN_ACCEPT_MAX_TYPES
+        && types.iter().all(|kind| is_mime_pattern(kind))
 }
 
-/// An author token's lifetime when the options give none, in seconds.
-const DEFAULT_AUTHOR_TOKEN_SECONDS: u32 = 10 * 60;
-/// The longest lifetime an author token signs for, in seconds; longer ones are refused.
-const MAX_AUTHOR_TOKEN_SECONDS: u32 = 60 * 60;
-/// The longest user ID an author token takes, in UTF-16 code units as the API counts them.
-const AUTHOR_TOKEN_USER_ID_MAX_LENGTH: usize = 256;
-/// The longest email address an author token takes.
-const AUTHOR_TOKEN_EMAIL_MAX_LENGTH: usize = 320;
-
-/// Whether `text` is one `@` with text either side, no whitespace and at most 320 characters.
+/// Whether `text` is one `@` with text either side, no whitespace and at most 320 UTF-16 code units.
 fn is_email_address(text: &str) -> bool {
     let Some((local, domain)) = text.split_once('@') else {
         return false;
@@ -3762,67 +3753,155 @@ fn is_email_address(text: &str) -> bool {
     !local.is_empty()
         && !domain.is_empty()
         && !domain.contains('@')
-        && text.chars().count() <= AUTHOR_TOKEN_EMAIL_MAX_LENGTH
+        && text.encode_utf16().count() <= CLIENT_TOKEN_EMAIL_MAX_LENGTH
         && !text.chars().any(char::is_whitespace)
 }
 
-/// Signs an author token for `api_key` at `now` (epoch milliseconds).
-pub(crate) fn sign_author_token(
+/// Signs a client token for `api_key` and `project_id` at `now` (epoch milliseconds) with `nonce`.
+pub(crate) fn sign_client_token(
     api_key: &str,
     project_id: &str,
-    options: SignAuthorToken,
+    options: SignClientToken,
     now: u64,
-) -> Result<SignedAuthorToken> {
+    nonce: &str,
+) -> Result<SignedClientToken> {
     use base64::Engine;
     use hmac::{Hmac, Mac};
     use sha2::{Digest, Sha256};
 
-    let user = &options.user;
-    let id_length = user.id.encode_utf16().count();
-    if id_length == 0 || id_length > AUTHOR_TOKEN_USER_ID_MAX_LENGTH {
+    if project_id.is_empty() {
+        return Err(invalid_argument("project_id is required"));
+    }
+    let ttl = options.expires_in.unwrap_or(DEFAULT_CLIENT_TOKEN_SECONDS);
+    if !(1..=MAX_CLIENT_TOKEN_SECONDS).contains(&ttl) {
         return Err(invalid_argument(
-            "user.id must be a string of 1 to 256 characters",
+            "expires_in must be a whole number of seconds, 1 to 3600",
         ));
     }
-    let ttl = options
-        .expires_in_seconds
-        .unwrap_or(DEFAULT_AUTHOR_TOKEN_SECONDS);
-    if !(1..=MAX_AUTHOR_TOKEN_SECONDS).contains(&ttl) {
+    if options.read.is_none() && options.upload.is_none() && options.author.is_none() {
         return Err(invalid_argument(
-            "expires_in_seconds must be a whole number of seconds, 1 to 3600",
+            "Pass at least one capability: read, upload, or author",
         ));
     }
-    let email = user.email.as_deref().filter(|email| !email.is_empty());
-    if email.is_some_and(|email| !is_email_address(email)) {
-        return Err(invalid_argument("user.email must be an email address"));
+
+    if let Some(read) = &options.read {
+        if let Some(folder_id) = &read.folder_id {
+            id(folder_id)?;
+        }
+        if let Some(accept) = &read.accept {
+            if !is_client_token_accept(accept) {
+                return Err(invalid_argument(
+                    "read.accept must be comma-separated MIME types or patterns such as image/* or video/mp4",
+                ));
+            }
+        }
     }
+    let generated_nonce;
+    let upload_nonce = if let Some(upload) = &options.upload {
+        id(&upload.uploader_id).map_err(|_| invalid_argument("Uploader ID is required"))?;
+        if upload.external_id.as_deref() == Some("") {
+            return Err(invalid_argument(
+                "upload.external_id must be a non-empty string",
+            ));
+        }
+        if upload.parent_id.as_deref() == Some("") {
+            return Err(invalid_argument(
+                "upload.parent_id must be a non-empty string",
+            ));
+        }
+        if upload.single_use == Some(false) {
+            None
+        } else if nonce.is_empty() {
+            generated_nonce = uuid();
+            Some(generated_nonce.as_str())
+        } else {
+            Some(nonce)
+        }
+    } else {
+        None
+    };
+    if let Some(author) = &options.author {
+        let id_length = author.id.encode_utf16().count();
+        if id_length == 0 || id_length > CLIENT_TOKEN_AUTHOR_ID_MAX_LENGTH {
+            return Err(invalid_argument(
+                "author.id must be a string of 1 to 256 characters",
+            ));
+        }
+        let email = author.email.as_deref().filter(|email| !email.is_empty());
+        if email.is_some_and(|email| !is_email_address(email)) {
+            return Err(invalid_argument("author.email must be an email address"));
+        }
+    }
+
     let prefix_length = if api_key.starts_with("clsk_") { 13 } else { 8 };
     let prefix: String = api_key.chars().take(prefix_length).collect();
     let expires_at = now + u64::from(ttl) * 1000;
+
     // Field order and escaping as JavaScript's JSON.stringify writes them, which serde_json
-    // matches, as for upload tokens.
+    // matches: no whitespace, raw UTF-8, and only quotes, backslashes and control characters
+    // escaped.
+    #[derive(Serialize)]
+    struct ReadClaims<'a> {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        f: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        t: Option<&'a str>,
+    }
+    #[derive(Serialize)]
+    struct UploadClaims<'a> {
+        u: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        n: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        x: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        p: Option<&'a str>,
+    }
+    #[derive(Serialize)]
+    struct AuthorClaims<'a> {
+        u: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        n: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        a: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        m: Option<&'a str>,
+    }
     #[derive(Serialize)]
     struct Claims<'a> {
         v: u8,
         p: &'a str,
         k: &'a str,
         e: u64,
-        u: &'a str,
-        n: &'a str,
         #[serde(skip_serializing_if = "Option::is_none")]
-        a: Option<&'a str>,
+        r: Option<ReadClaims<'a>>,
         #[serde(skip_serializing_if = "Option::is_none")]
-        m: Option<&'a str>,
+        u: Option<UploadClaims<'a>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        a: Option<AuthorClaims<'a>>,
     }
+
     let claims = Claims {
         v: 1,
         p: project_id,
         k: &prefix,
         e: expires_at,
-        u: &user.id,
-        n: &user.name,
-        a: user.avatar_url.as_deref().filter(|url| !url.is_empty()),
-        m: email,
+        r: options.read.as_ref().map(|read| ReadClaims {
+            f: read.folder_id.as_deref(),
+            t: read.accept.as_deref(),
+        }),
+        u: options.upload.as_ref().map(|upload| UploadClaims {
+            u: &upload.uploader_id,
+            n: upload_nonce,
+            x: upload.external_id.as_deref(),
+            p: upload.parent_id.as_deref(),
+        }),
+        a: options.author.as_ref().map(|author| AuthorClaims {
+            u: &author.id,
+            n: author.name.as_deref(),
+            a: author.avatar_url.as_deref().filter(|url| !url.is_empty()),
+            m: author.email.as_deref().filter(|email| !email.is_empty()),
+        }),
     };
     let body = base64::engine::general_purpose::URL_SAFE_NO_PAD
         .encode(serde_json::to_vec(&claims).map_err(|e| invalid_argument(e.to_string()))?);
@@ -3832,15 +3911,15 @@ pub(crate) fn sign_author_token(
         .collect();
     let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes())
         .map_err(|e| invalid_argument(e.to_string()))?;
-    mac.update(format!("calmlens-author-token:v1:{body}").as_bytes());
+    mac.update(format!("calmlens-client-token:v1:{body}").as_bytes());
     let signature: String = mac
         .finalize()
         .into_bytes()
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect();
-    Ok(SignedAuthorToken {
-        token: format!("clat_{body}.{signature}"),
+    Ok(SignedClientToken {
+        token: format!("clct_{body}.{signature}"),
         expires_at,
     })
 }
@@ -3859,6 +3938,7 @@ impl TextClient<'_> {
         let options = SubmitAsset {
             name,
             content: Some(Content::text(options.text)),
+            alt_text: options.alt_text,
             visibility: options.visibility,
             processing_options: options.processing_options,
             metadata: options.metadata,
@@ -4055,7 +4135,7 @@ impl CdnClient<'_> {
         ))
     }
     /// Signs a private asset's URL on your server with the client's API key, as
-    /// [`UploadTokensClient::sign`] signs upload tokens: it sends no request. Browsers and apps
+    /// [`ClientTokensClient::sign`] signs client tokens: it sends no request. Browsers and apps
     /// can load the URL without an API key until it expires (15 minutes by default, at most 24
     /// hours). It is signed for `resource` ([`CdnResource::Rendered`] unless one is set) and
     /// ends in it; only a URL signed for the original serves the exact upload, and any other

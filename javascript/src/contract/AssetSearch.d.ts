@@ -23,7 +23,20 @@ declare const ASSET_SEARCH_QUERY_SCHEMA: zod.ZodObject<{
     semantic: "semantic";
   }>>;
   uploaderId: zod.ZodOptional<zod.ZodString>;
+  folderId: zod.ZodOptional<zod.ZodString>;
+  accept: zod.ZodOptional<zod.ZodString>;
+  cursor: zod.ZodOptional<zod.ZodString>;
 }, zod.core.$strip>;
+interface AssetSearchCursor {
+  offset: number;
+  query: string;
+  mode: "keyword" | "semantic" | "hybrid";
+  uploaderId?: string;
+  folderId?: string;
+  accept?: string;
+}
+export declare const encodeAssetSearchCursor: (cursor: AssetSearchCursor) => string;
+export declare const decodeAssetSearchCursor: (token: string, expected: Omit<AssetSearchCursor, "offset">) => number | null;
 declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
   asset: zod.ZodObject<{
     id: zod.ZodString;
@@ -60,10 +73,7 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
       website: "website";
     }>;
     parentPages: zod.ZodArray<zod.ZodNumber>;
-    metadata: zod.ZodArray<zod.ZodObject<{
-      id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
-      value: zod.ZodJSONSchema;
-    }, zod.core.$strip>>;
+    metadata: zod.ZodRecord<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>, zod.ZodJSONSchema>;
     tags: zod.ZodArray<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>;
     autoTags: zod.ZodArray<zod.ZodString>;
     altText: zod.ZodNullable<zod.ZodString>;

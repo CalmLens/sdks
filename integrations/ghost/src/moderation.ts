@@ -80,13 +80,23 @@ export class GhostModerator {
   async moderatePart(resource: GhostResource, post: GhostPost, part: PostPart): Promise<Outcome> {
     const externalId = externalIdFor(resource, post.id, part);
     const name = `${resource === "posts" ? "Post" : "Page"} ${post.title ?? post.id}`.slice(0, 200);
-    const metadata = [{ id: "ghost.url", value: post.url ?? null }];
+    const metadata = post.url !== undefined ? { "ghost.url": post.url } : undefined;
     try {
       const asset =
         (await this.#existing(externalId)) ??
         (part.kind === "text"
-          ? await this.client.text.classify({ text: part.value, name, externalId, metadata })
-          : await this.client.assets.classify({ url: part.value, name, externalId, metadata }));
+          ? await this.client.text.classify({
+              text: part.value,
+              name,
+              externalId,
+              ...(metadata ? { metadata } : {}),
+            })
+          : await this.client.assets.classify({
+              url: part.value,
+              name,
+              externalId,
+              ...(metadata ? { metadata } : {}),
+            }));
       return outcomeOf(asset, this.options);
     } catch (error) {
       if (CalmLensError.isCalmLensError(error) && error.code === "asset/duplicate-external-id") {

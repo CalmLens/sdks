@@ -16,7 +16,6 @@ export {
   PICKER_PAGE_SIZE,
   PickerApi,
   PickerApiError,
-  pickerAssetsPath,
 } from "./Api";
 export type { MediaPicker, MediaPickerOptions } from "./Widget";
 export { createMediaPicker, MEDIA_PICKER_OPTION_NAMES } from "./Widget";

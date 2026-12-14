@@ -63,7 +63,7 @@ const mockPreset = (
   mockOptions: ConstructorParameters<typeof MockCalmLensAppClient>[0]["mockOptions"] = {},
 ): Pick<UploaderProps, "uploaderId" | "token" | "createClient"> => ({
   uploaderId: PRESET_ID,
-  token: "clut_test",
+  token: `clct_${btoa(JSON.stringify({ v: 1, p: "project-1", k: "clsk_mock", e: Date.now() + 3_600_000, u: { u: PRESET_ID } })).replaceAll("=", "")}.${"a".repeat(64)}`,
   createClient: (options) =>
     new MockCalmLensAppClient({
       ...options,
@@ -460,12 +460,14 @@ for (const binding of BINDINGS) {
         apiKey: createMockApiKey(),
         projectId: "proj_8fK2mQx7Lp4NvB3tRz9Y",
       });
-      await server.projects.updatePlatformSettings({
-        origins: [],
-        theme: {
-          colorScheme: "dark",
-          dark: { primary: "#ff6600", surface: null },
-          radius: 4,
+      await server.projectSettings.update({
+        settings: {
+          origins: [],
+          theme: {
+            colorScheme: "dark",
+            dark: { primary: "#ff6600", surface: null },
+            radius: 4,
+          },
         },
       });
       const {
@@ -474,10 +476,11 @@ for (const binding of BINDINGS) {
         uploaders: [{ key: "photos", name: "Photos", access: "token" }],
       });
       return {
+        project: "proj_8fK2mQx7Lp4NvB3tRz9Y",
         uploaderId: uploader!.id,
         createClient: (options: ConstructorParameters<typeof MockCalmLensAppClient>[0]) =>
           new MockCalmLensAppClient({ ...options, mockOptions: { server } }),
-      } satisfies Pick<UploaderProps, "uploaderId" | "createClient">;
+      } satisfies Pick<UploaderProps, "project" | "uploaderId" | "createClient">;
     };
 
     it("draws with its site's theme when given none", async () => {
@@ -521,7 +524,7 @@ for (const binding of BINDINGS) {
           {
             code: "human-check/required",
             message: "check",
-            details: { mode: "always", action: "upload" },
+            details: { mode: "always", action: "upload", projectId: "proj_scheme" },
           },
           { status: 403 },
         )) as typeof fetch;
@@ -582,13 +585,14 @@ const themeChecking = (humanCheck: "off" | "invisible" | "always") => ({
 
 describe("the site's human check", () => {
   it("runs CalmLens's check once for files refused together, then uploads them with its pass", async () => {
+    const PROJECT = "proj_humanCheck1";
     const uploads: { pass: string | null }[] = [];
     const exchanges: { token: string | null }[] = [];
     const api = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = input instanceof Request ? input.url : String(input);
       const request = { headers: new Headers(init?.headers) };
       const path = new URL(url).pathname;
-      if (path === `/v1/uploaders/${PRESET_ID}/human-check`) {
+      if (path === `/v1/projects/${PROJECT}/human-check`) {
         exchanges.push({ token: request.headers.get("x-turnstile-token") });
         return Response.json({ pass: "clhp_ok", expiresAt: Date.now() + 600_000 });
       }
@@ -599,7 +603,7 @@ describe("the site's human check", () => {
           {
             code: "human-check/required",
             message: "check",
-            details: { mode: "always", action: "upload" },
+            details: { mode: "always", action: "upload", projectId: PROJECT },
           },
           { status: 403 },
         );
@@ -612,6 +616,7 @@ describe("the site's human check", () => {
     }) as typeof fetch;
     const attempts: RequestAttempt[] = [];
     const controller = createUploadController({
+      project: PROJECT,
       uploaderId: PRESET_ID,
       baseUrl: "https://api.test/v1",
       multiple: true,
@@ -654,7 +659,7 @@ describe("the site's human check", () => {
     // The exchange reports as its own operation, not as the upload that needed it.
     expect(
       attempts.filter((attempt) => attempt.path.endsWith("/human-check")).map((a) => a.operation),
-    ).toEqual(["uploaders.humanCheck"]);
+    ).toEqual(["projects.humanCheck"]);
     expect(uploads.filter((u) => u.pass === "clhp_ok")).toHaveLength(2);
     expect(within(document.body).queryByRole("dialog")).toBeNull();
     controller.clear();
@@ -663,6 +668,7 @@ describe("the site's human check", () => {
 
 describe("a site whose theme says it checks uploads", () => {
   it("runs the check as files are picked, so no upload is refused first", async () => {
+    const PROJECT = "proj_checksUpFront";
     const UPLOADER = "upl_checksUpFront";
     const uploads: { pass: string | null }[] = [];
     const exchanges: string[] = [];
@@ -670,9 +676,9 @@ describe("a site whose theme says it checks uploads", () => {
       const url = input instanceof Request ? input.url : String(input);
       const headers = new Headers(init?.headers);
       const path = new URL(url).pathname;
-      if (path === `/v1/uploaders/${UPLOADER}/theme`)
+      if (path === `/v1/projects/${PROJECT}/theme`)
         return Response.json(themeChecking("invisible"));
-      if (path === `/v1/uploaders/${UPLOADER}/human-check`) {
+      if (path === `/v1/projects/${PROJECT}/human-check`) {
         exchanges.push(headers.get("x-turnstile-token") ?? "");
         return Response.json({ pass: "clhp_early", expiresAt: Date.now() + 600_000 });
       }
@@ -683,7 +689,7 @@ describe("a site whose theme says it checks uploads", () => {
           {
             code: "human-check/required",
             message: "check",
-            details: { mode: "invisible", action: "upload" },
+            details: { mode: "invisible", action: "upload", projectId: PROJECT },
           },
           { status: 403 },
         );
@@ -695,6 +701,7 @@ describe("a site whose theme says it checks uploads", () => {
       });
     }) as typeof fetch;
     const controller = createUploadController({
+      project: PROJECT,
       uploaderId: UPLOADER,
       baseUrl: "https://api.test/v1",
       multiple: true,
@@ -732,6 +739,7 @@ describe("a site whose theme says it checks uploads", () => {
   });
 
   it("refetches theme and updated humanCheck mode when <calmlens-uploader> remounts while deduping concurrent in-flight requests", async () => {
+    const PROJECT = "proj_remountHumanCheck";
     const UPLOADER = "upl_remountHumanCheck";
     const BASE_URL = "https://remount-check.api.test/v1";
     let serverMode: "invisible" | "always" | "off" = "invisible";
@@ -749,7 +757,7 @@ describe("a site whose theme says it checks uploads", () => {
       const url = input instanceof Request ? input.url : String(input);
       const headers = new Headers(init?.headers);
       const path = new URL(url).pathname;
-      if (path === `/v1/uploaders/${UPLOADER}/theme`) {
+      if (path === `/v1/projects/${PROJECT}/theme`) {
         themeFetches++;
         if (themeFetches === 1) {
           await new Promise<void>((resolve) => {
@@ -758,7 +766,7 @@ describe("a site whose theme says it checks uploads", () => {
         }
         return Response.json(themeChecking(serverMode));
       }
-      if (path === `/v1/uploaders/${UPLOADER}/human-check`) {
+      if (path === `/v1/projects/${PROJECT}/human-check`) {
         return Response.json({
           pass: `clhp_${headers.get("x-turnstile-token") ?? ""}`,
           expiresAt: Date.now() + 10_000,
@@ -776,6 +784,7 @@ describe("a site whose theme says it checks uploads", () => {
 
     const mountUploader = () => {
       const el = document.createElement("calmlens-uploader");
+      el.setAttribute("project", PROJECT);
       el.setAttribute("uploader-id", UPLOADER);
       el.setAttribute("base-url", BASE_URL);
       document.body.append(el);
@@ -853,11 +862,12 @@ describe("a human check that can't finish", () => {
         {
           code: "human-check/required",
           message: "check",
-          details: { mode: "invisible", action: "upload" },
+          details: { mode: "invisible", action: "upload", projectId: "proj_failingCheck" },
         },
         { status: 403 },
       )) as typeof fetch;
     const controller = createUploadController({
+      project: "proj_failingCheck",
       uploaderId: PRESET_ID,
       // Its own API: the page shares one check per API and uploader.
       baseUrl: "https://failing-check.api.test/v1",

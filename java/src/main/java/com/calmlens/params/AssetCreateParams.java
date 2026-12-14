@@ -1,10 +1,13 @@
 package com.calmlens.params;
 
+import com.calmlens.internal.Json;
 import com.calmlens.internal.Patch;
 import com.calmlens.internal.Required;
 import com.calmlens.models.AssetCreateType;
 import com.calmlens.models.Visibility;
+import com.google.gson.annotations.JsonAdapter;
 import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -19,8 +22,10 @@ public final class AssetCreateParams extends ApiParams {
   private final @Nullable String url;
   private final @Nullable Visibility visibility;
   private final @Nullable ProcessingOptionsParams processingOptions;
-  private final @Nullable List<MetadataItemParams> metadata;
+  @JsonAdapter(value = Json.MetadataMapAdapter.class, nullSafe = false)
+  private final @Nullable Map<String, @Nullable Object> metadata;
   private final @Nullable List<String> tags;
+  private final @Nullable String altText;
   private final @Nullable String authorId;
   private final @Nullable ModerationContextParams context;
   private final @Nullable String externalId;
@@ -43,6 +48,7 @@ public final class AssetCreateParams extends ApiParams {
     this.processingOptions = builder.processingOptions;
     this.metadata = builder.metadata;
     this.tags = builder.tags;
+    this.altText = builder.altText;
     this.authorId = builder.authorId;
     this.context = builder.context;
     this.externalId = builder.externalId;
@@ -79,11 +85,14 @@ public final class AssetCreateParams extends ApiParams {
   /** @return processing options; they replace the uploader's; empty when unset */
   public java.util.Optional<ProcessingOptionsParams> getProcessingOptions() { return java.util.Optional.ofNullable(processingOptions); }
 
-  /** @return metadata entries; empty when unset */
-  public java.util.Optional<List<MetadataItemParams>> getMetadata() { return java.util.Optional.ofNullable(metadata); }
+  /** @return metadata map keyed by metadata field ID; empty when unset */
+  public java.util.Optional<Map<String, @Nullable Object>> getMetadata() { return java.util.Optional.ofNullable(metadata); }
 
   /** @return tags for the asset, such as {@code List.of("catalogue", "backpacks")}; empty when unset */
   public java.util.Optional<List<String>> getTags() { return java.util.Optional.ofNullable(tags); }
+
+  /** @return short accessible description of the asset; empty when unset */
+  public java.util.Optional<String> getAltText() { return java.util.Optional.ofNullable(altText); }
 
   /** @return your identifier for who wrote the content; CalmLens only compares it with the author IDs in the context, to tell which posts share a speaker; empty when unset */
   public java.util.Optional<String> getAuthorId() { return java.util.Optional.ofNullable(authorId); }
@@ -130,8 +139,9 @@ public final class AssetCreateParams extends ApiParams {
     private @Nullable String url;
     private @Nullable Visibility visibility;
     private @Nullable ProcessingOptionsParams processingOptions;
-    private @Nullable List<MetadataItemParams> metadata;
+    private @Nullable Map<String, @Nullable Object> metadata;
     private @Nullable List<String> tags;
+    private @Nullable String altText;
     private @Nullable String authorId;
     private @Nullable ModerationContextParams context;
     private @Nullable String externalId;
@@ -193,16 +203,22 @@ public final class AssetCreateParams extends ApiParams {
     public Builder setProcessingOptions(@Nullable ProcessingOptionsParams value) { this.processingOptions = value; return this; }
 
     /**
-     * @param value metadata entries; null unsets it
+     * @param value metadata map keyed by metadata field ID; null unsets it
      * @return this builder
      */
-    public Builder setMetadata(@Nullable List<MetadataItemParams> value) { this.metadata = value == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(value)); return this; }
+    public Builder setMetadata(@Nullable Map<String, @Nullable Object> value) { this.metadata = value == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(value)); return this; }
 
     /**
      * @param value tags for the asset, such as {@code List.of("catalogue", "backpacks")}; null unsets it
      * @return this builder
      */
     public Builder setTags(@Nullable List<String> value) { this.tags = value == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(value)); return this; }
+
+    /**
+     * @param value short accessible description of the asset; null unsets it
+     * @return this builder
+     */
+    public Builder setAltText(@Nullable String value) { this.altText = value; return this; }
 
     /**
      * @param value your identifier for who wrote the content; CalmLens only compares it with the author IDs in the context, to tell which posts share a speaker; null unsets it

@@ -85,7 +85,7 @@ final class ClientTest extends TestCase
             'assets.listChildren' => fn () => iterator_to_array($client->assets->eachChild(['assetId' => 'a', 'filter' => 'name==a'])),
             'assets.listTimeline' => fn () => $client->assets->listTimeline(['assetId' => 'a', 'sort' => 'createdAt']),
             'cdn.getAssetUrl' => fn () => $client->cdn->getAssetUrl(['assetId' => 'a', 'lenz' => 'thumbnail']),
-            'uploadTokens.sign' => fn () => $client->uploadTokens->sign(['uploaderId' => 'upl_1', 'external' => 'x']),
+            'clientTokens.sign' => fn () => $client->clientTokens->sign(['upload' => ['uploaderId' => 'upl_1'], 'external' => 'x']),
             'ensureLenses' => fn () => $client->ensureLenses(['lens' => [['identifier' => 'thumbnail']]]),
         ];
         foreach ($calls as $operation => $call) {
@@ -357,7 +357,7 @@ final class ClientTest extends TestCase
         $this->error('sdk/invalid-config', fn () => new ServerClient('key', 'p', maxRetries: -1));
         $client = new ServerClient('unique-secret-api-key', 'p');
         ob_start();
-        var_dump($client, $client->assets, $client->uploadTokens, $client->text);
+        var_dump($client, $client->assets, $client->clientTokens, $client->text);
         $debug = ob_get_clean();
         self::assertStringNotContainsString('unique-secret-api-key', $debug);
     }

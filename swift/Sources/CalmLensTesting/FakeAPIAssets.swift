@@ -43,6 +43,84 @@ extension FakeAPI {
       default: ["field": "createdAt", "direction": "asc"])
   }
 
+  func findUploaderById(_ uploaderId: String) throws -> J {
+    guard let uploader = uploaders.values.first(where: { $0["id"].string == uploaderId }) else {
+      try fail(ErrorCodes.uploaderNotFound)
+    }
+    return uploader
+  }
+
+  func parseUploaderDefinition(_ definition: J, _ path: String, allowRevision: Bool) throws -> J {
+    if !definition.isObject { try invalid("validation/invalid-type", path, definition) }
+    var allowedKeys = [
+      "key", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "folderId", "policyId",
+      "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit",
+    ]
+    if allowRevision { allowedKeys.append("revision") }
+    try rejectUnknownKeys(definition, path, allowedKeys)
+    func fieldPath(_ name: String) -> String { path.isEmpty ? name : "\(path).\(name)" }
+    let key = MockValidation.at(definition, "key")
+    guard let keyText = key?.string else { try invalid("validation/invalid-type", fieldPath("key"), key) }
+    if keyText.isEmpty { try invalid("validation/too-small", fieldPath("key"), key) }
+    try checkSaneName(fieldPath("name"), MockValidation.at(definition, "name") ?? .null)
+    if definition.has("access") { try checkEnum(definition["access"], fieldPath("access"), ["token", "anyone"]) }
+    if definition.has("enabled") && !definition["enabled"].isBool {
+      try invalid("validation/invalid-type", fieldPath("enabled"), definition["enabled"])
+    }
+    if definition.has("visibility") { try checkEnum(definition["visibility"], fieldPath("visibility"), ["public", "private"]) }
+    if definition.has("revealDecision") && !definition["revealDecision"].isBool {
+      try invalid("validation/invalid-type", fieldPath("revealDecision"), definition["revealDecision"])
+    }
+    if definition.has("allowOverwrite") && !definition["allowOverwrite"].isBool {
+      try invalid("validation/invalid-type", fieldPath("allowOverwrite"), definition["allowOverwrite"])
+    }
+    if definition.has("revision") && !wholeNumber(definition["revision"]) {
+      try invalid("validation/invalid-type", fieldPath("revision"), definition["revision"])
+    }
+    let values = uploaderValues(definition)
+    let daily = values["dailyUploadLimit"]
+    let limited = !(daily.isNull || daily.double == 0)
+    if values["access"].string == "anyone" && !limited { try fail(ErrorCodes.uploaderDailyLimitRequired) }
+    return values
+  }
+
+  /// POST /projects/:projectId/uploaders.
+  func createUploader(_ json: J) throws -> J {
+    let values = try parseUploaderDefinition(json, "", allowRevision: false)
+    let key = values["key"].string ?? ""
+    if uploaders.has(key) {
+      try fail(ErrorCodes.uploaderKeyTaken, details: ["key": J(key)])
+    }
+    return saveUploader(nil, values)
+  }
+
+  /// PATCH /uploaders/:uploaderId.
+  func updateUploader(_ uploaderId: String, _ json: J) throws -> J {
+    let existing = try findUploaderById(uploaderId)
+    try rejectUnknownKeys(json, "", [
+      "revision", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "folderId", "policyId",
+      "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit",
+    ])
+    if json.has("revision") {
+      if !wholeNumber(json["revision"]) { try invalid("validation/invalid-type", "revision", json["revision"]) }
+      if json["revision"] != existing["revision"] {
+        try fail(ErrorCodes.uploaderRevisionConflict, details: ["key": existing["key"], "revision": existing["revision"]])
+      }
+    }
+    let merged = existing.slice([
+      "key", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "folderId", "policyId",
+      "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit",
+    ])
+    for key in [
+      "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "folderId", "policyId",
+      "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit",
+    ] where json.has(key) {
+      merged[key] = json[key]
+    }
+    let values = try parseUploaderDefinition(merged, "", allowRevision: false)
+    return saveUploader(existing, values)
+  }
+
   /// Like the API: every uploader's revision and settings are checked before any is saved, and the
   /// stored uploaders come back in the order sent.
   func ensureUploaders(_ json: J) throws -> J {
@@ -54,18 +132,13 @@ extension FakeAPI {
 
     var plans: [(J?, J)] = []
     for (index, definition) in list.enumerated() {
-      if !definition.isObject { try invalid("validation/invalid-type", "uploaders.\(index)", definition) }
-      try checkUploaderNames(definition, index)
-      let found = uploaders[definition["key"].string ?? ""]
+      let values = try parseUploaderDefinition(definition, "uploaders.\(index)", allowRevision: true)
+      let found = uploaders[values["key"].string ?? ""]
       let existing: J? = found.isNull ? nil : found
       let stored = existing?["revision"] ?? J(0)
       if definition.has("revision") && definition["revision"] != stored {
-        try fail(ErrorCodes.uploaderRevisionConflict, details: ["key": definition["key"], "revision": stored])
+        try fail(ErrorCodes.uploaderRevisionConflict, details: ["key": values["key"], "revision": stored])
       }
-      let values = uploaderValues(definition)
-      let daily = values["dailyUploadLimit"]
-      let limited = !(daily.isNull || daily.double == 0)
-      if values["access"].string == "anyone" && !limited { try fail(ErrorCodes.uploaderDailyLimitRequired) }
       plans.append((existing, values))
     }
     return ["uploaders": J(plans.map { saveUploader($0.0, $0.1) })]
@@ -109,24 +182,28 @@ extension FakeAPI {
     return saved
   }
 
-  /// DELETE /uploaders/:id.
-  func uploader(_ method: String, _ parts: [String]) throws -> J {
-    guard method == "DELETE" && parts.count == 2 else { try routeNotFound(method, parts) }
-    guard let uploader = uploaders.values.first(where: { $0["id"].string == parts[1] }) else {
-      try fail(ErrorCodes.uploaderNotFound)
+  /// GET / PATCH / DELETE /uploaders/:id.
+  func uploader(_ method: String, _ parts: [String], _ json: J) throws -> J {
+    guard parts.count == 2 else { try routeNotFound(method, parts) }
+    switch method {
+    case "GET": return try findUploaderById(parts[1])
+    case "PATCH": return try updateUploader(parts[1], json)
+    case "DELETE":
+      let uploader = try findUploaderById(parts[1])
+      uploaders.delete(uploader["key"].string ?? "")
+      return .object()
+    default: try routeNotFound(method, parts)
     }
-    uploaders.delete(uploader["key"].string ?? "")
-    return .object()
   }
 
   // MARK: Project settings
 
   func showProjectSettings() -> J {
     let settings: J = [
-      "retainContent": true, "blockUnmoderatedAssets": true,
-      "storeSensitiveMetadata": false,
-      "streamingEnabled": false, "autoTaggingEnabled": false, "aiMediaSearchEnabled": false,
-      "remoteUrlRule": .null, "trashRetentionDays": 30,
+      "retainContent": true, "blockUnmoderatedAssets": true, "trashRetentionDays": 30,
+      "storeSensitiveMetadata": false, "streamingEnabled": false, "autoTaggingEnabled": false,
+      "aiMediaSearchEnabled": false, "remoteUrlRule": .null,
+      "origins": J.array(), "defaultFolderId": .null, "humanCheck": "invisible", "nativeApps": false,
     ]
     settings.merge(projectSettings.copy())
     settings["humanReview"] = J([
@@ -136,7 +213,19 @@ extension FakeAPI {
     // Like the API, which merges what is stored with the defaults member by member.
     settings["authorRules"] = mergePatch(FakeAPI.defaultAuthorRules, objectOrEmpty(projectSettings["authorRules"]))
     settings["authorSignals"] = mergePatch(FakeAPI.defaultAuthorSignals, objectOrEmpty(projectSettings["authorSignals"]))
-    return ["projectId": J(projectId), "revision": J(settingsRevision), "settings": settings]
+    settings["discussions"] = resolveDiscussionSettings(
+      projectSettings["discussions"].isObject ? projectSettings["discussions"] : nil
+    )
+    settings["theme"] = resolveSiteTheme(
+      projectSettings["theme"].isObject ? projectSettings["theme"] : nil
+    )
+    return [
+      "projectId": J(projectId),
+      "revision": J(settingsRevision),
+      "avatarUploaderId": .null,
+      "attachmentUploaderId": .null,
+      "settings": settings,
+    ]
   }
 
   /// A revision to check, from a body or the query; none refuses nothing.
@@ -148,25 +237,53 @@ extension FakeAPI {
     try fail(ErrorCodes.projectSettingsRevisionConflict)
   }
 
-  /// Like the API's schema: an uploader's `key` is 1 or more characters and
-  /// its `name` isn't empty.
-  func checkUploaderNames(_ definition: J, _ index: Int) throws {
-    let key = MockValidation.at(definition, "key")
-    guard let keyText = key?.string else { try invalid("validation/invalid-type", "uploaders.\(index).key", key) }
-    if keyText.isEmpty { try invalid("validation/too-small", "uploaders.\(index).key", key) }
-    try checkSaneName("uploaders.\(index).name", MockValidation.at(definition, "name") ?? .null)
+  /// Restores `null` values on nested nullable fields after RFC 7396 `mergePatch`.
+  func normalizePatchedProjectSettings(_ value: J) -> J {
+    guard value.isObject else { return value }
+    let copy = value.copy()
+    if copy["discussions"].isObject {
+      let disc = copy["discussions"]
+      if !disc.has("closeAfterDays") { disc["closeAfterDays"] = .null }
+    }
+    if copy["theme"].isObject {
+      let theme = copy["theme"]
+      if !theme.has("radius") { theme["radius"] = .null }
+      if !theme.has("fontFamily") { theme["fontFamily"] = .null }
+      for scheme in ["light", "dark"] where theme[scheme].isObject {
+        theme[scheme] = FakeAPI.defaultSiteTheme[scheme].merging(theme[scheme]).copy()
+      }
+    }
+    return copy
   }
 
   /// Replaces the settings: those left out return to their defaults. A real change bumps the revision.
-  func updateProjectSettings(_ json: J) throws -> J {
+  func replaceProjectSettings(_ json: J) throws -> J {
     try checkSettingsRevision(json["revision"])
-    if !json["settings"].isObject {
-      try invalid("validation/invalid-type", "settings", MockValidation.at(json, "settings"))
+    let settings = try checkObject(MockValidation.at(json, "settings"), "settings").shallowCopy()
+    if settings.has("origins") {
+      settings["origins"] = J(try checkSiteOrigins(settings["origins"], "settings.origins"))
+    }
+    if settings.has("defaultFolderId") {
+      settings["defaultFolderId"] = try checkProjectFolderId(settings["defaultFolderId"], "settings.defaultFolderId")
+    }
+    if settings.has("humanCheck") {
+      try checkEnum(settings["humanCheck"], "settings.humanCheck", FakeAPI.humanCheckModes)
+    }
+    if settings.has("nativeApps") {
+      try checkNativeApps(settings["nativeApps"], "settings.nativeApps")
+    }
+    if settings.has("discussions") {
+      let checkedDiscussions = try checkDiscussionSettings(settings["discussions"], "settings.discussions")
+      settings["discussions"] = resolveDiscussionSettings(checkedDiscussions)
+    }
+    if settings.has("theme") {
+      let checkedTheme = try checkSiteTheme(settings["theme"], "settings.theme")
+      settings["theme"] = resolveSiteTheme(checkedTheme)
     }
 
     let before = showProjectSettings()["settings"]
     let previous = projectSettings
-    projectSettings = json["settings"]
+    projectSettings = settings
     if showProjectSettings()["settings"] == before {
       projectSettings = previous
     } else {
@@ -177,13 +294,30 @@ extension FakeAPI {
 
   /// Like the API: the merge patch applies to the current settings, defaults included, and `null`
   /// returns a setting to its default.
-  func patchProjectSettings(_ json: J) throws -> J {
-    if !json["settings"].isObject {
-      try invalid("validation/invalid-type", "settings", MockValidation.at(json, "settings"))
+  func updateProjectSettings(_ json: J) throws -> J {
+    try checkSettingsRevision(json["revision"])
+    let settings = try checkObject(MockValidation.at(json, "settings"), "settings")
+    if settings.has("origins") && !settings["origins"].isNull {
+      _ = try checkSiteOrigins(settings["origins"], "settings.origins")
+    }
+    if settings.has("defaultFolderId") {
+      _ = try checkProjectFolderId(settings["defaultFolderId"], "settings.defaultFolderId")
+    }
+    if settings.has("humanCheck") && !settings["humanCheck"].isNull {
+      try checkEnum(settings["humanCheck"], "settings.humanCheck", FakeAPI.humanCheckModes)
+    }
+    if settings.has("nativeApps") && !settings["nativeApps"].isNull {
+      try checkNativeApps(settings["nativeApps"], "settings.nativeApps")
+    }
+    if settings.has("discussions") && !settings["discussions"].isNull {
+      _ = try checkDiscussionSettings(settings["discussions"], "settings.discussions")
+    }
+    if settings.has("theme") && !settings["theme"].isNull {
+      _ = try checkSiteTheme(settings["theme"], "settings.theme", partialPalette: true)
     }
 
-    return try updateProjectSettings(
-      json.merging([("settings", mergePatch(showProjectSettings()["settings"], json["settings"]))]))
+    let merged = normalizePatchedProjectSettings(mergePatch(showProjectSettings()["settings"], settings))
+    return try replaceProjectSettings(json.merging([("settings", merged)]))
   }
 
   /// `patch` applied to `target` as a JSON Merge Patch (RFC 7396): objects merge member by member
@@ -202,19 +336,93 @@ extension FakeAPI {
     return merged
   }
 
+  func normalizeMetadataField(_ raw: J, _ path: String = "") throws -> J {
+    if !raw.isObject { try invalid("validation/invalid-type", path, raw) }
+    func fieldPath(_ name: String) -> String { path.isEmpty ? name : "\(path).\(name)" }
+    let idVal = MockValidation.at(raw, "id")
+    guard let id = idVal?.string else { try invalid("validation/invalid-type", fieldPath("id"), idVal) }
+    if id.isEmpty { try invalid("validation/too-small", fieldPath("id"), idVal) }
+    if jsLength(id) > 128 { try invalid("validation/too-big", fieldPath("id"), idVal) }
+    if !matches(id, #"\A[a-zA-Z][a-zA-Z0-9._-]*\z"#) {
+      try invalid("validation/invalid-format", fieldPath("id"), idVal)
+    }
+    let title = try checkText(MockValidation.at(raw, "title"), fieldPath("title"), 1, 100)
+    var description: String?
+    if raw.has("description") && !raw["description"].isNull {
+      description = try checkText(raw["description"], fieldPath("description"), 0, 500)
+    }
+    try checkEnum(MockValidation.at(raw, "type"), fieldPath("type"), ["string", "number", "boolean", "date", "url"])
+    let icon = raw.has("icon") && !raw["icon"].isNull ? raw["icon"] : J("tag")
+    try checkEnum(icon, fieldPath("icon"), ["tag", "hash", "user", "folder", "layers", "photo", "link"])
+    let colorVal = raw.has("color") && !raw["color"].isNull ? raw["color"] : J("#64748b")
+    guard let color = colorVal.string else { try invalid("validation/invalid-type", fieldPath("color"), colorVal) }
+    if !matches(color, #"\A#[0-9a-fA-F]{6}\z"#) {
+      try invalid("validation/invalid-format", fieldPath("color"), colorVal)
+    }
+    var entries: [(String, J)] = [
+      ("id", J(id)), ("title", J(title)), ("type", raw["type"]), ("icon", icon), ("color", J(color)),
+    ]
+    if let description { entries.insert(("description", J(description)), at: 2) }
+    return J(entries)
+  }
+
   func showMetadataFields() -> J {
     ["projectId": J(projectId), "revision": J(settingsRevision), "fields": metadataFields]
+  }
+
+  func getMetadataField(_ fieldId: String) throws -> J {
+    guard let field = metadataFields.items.first(where: { $0["id"].string == fieldId }) else {
+      try fail(ErrorCodes.metadataFieldNotFound, details: ["fieldId": J(fieldId)])
+    }
+    return field
+  }
+
+  func createMetadataField(_ json: J) throws -> J {
+    try rejectUnknownKeys(json, "", ["revision", "id", "title", "description", "type", "icon", "color"])
+    try checkSettingsRevision(json["revision"])
+    let created = try normalizeMetadataField(json)
+    if metadataFields.items.contains(where: { $0["id"] == created["id"] }) {
+      try fail(ErrorCodes.metadataFieldAlreadyExists, details: ["fieldId": created["id"]])
+    }
+    metadataFields = J(metadataFields.items + [created])
+    settingsRevision += 1
+    return created
+  }
+
+  func updateMetadataField(_ fieldId: String, _ json: J) throws -> J {
+    try rejectUnknownKeys(json, "", ["revision", "title", "description", "type", "icon", "color"])
+    guard let index = metadataFields.items.firstIndex(where: { $0["id"].string == fieldId }) else {
+      try fail(ErrorCodes.metadataFieldNotFound, details: ["fieldId": J(fieldId)])
+    }
+    try checkSettingsRevision(json["revision"])
+    let existing = metadataFields.items[index]
+    let mergedInput = existing.copy()
+    for key in ["title", "type", "icon", "color"] where json.has(key) {
+      mergedInput[key] = json[key]
+    }
+    if json.has("description") {
+      if json["description"].isNull { mergedInput.delete("description") } else { mergedInput["description"] = json["description"] }
+    }
+    let merged = try normalizeMetadataField(mergedInput)
+    if merged != existing {
+      var updated = metadataFields.items
+      updated[index] = merged
+      metadataFields = J(updated)
+      settingsRevision += 1
+    }
+    return merged
   }
 
   /// Creates or replaces fields by ID, keeping the others in order. A real change bumps the revision.
   func ensureMetadataFields(_ json: J) throws -> J {
     try checkSettingsRevision(json["revision"])
     let fields = json["fields"]
-    guard let list = fields.array else {
+    guard let rawList = fields.array else {
       try invalid("validation/invalid-type", "fields", MockValidation.at(json, "fields"))
     }
-    if list.isEmpty { try invalid("validation/too-small", "fields", fields) }
+    if rawList.isEmpty { try invalid("validation/too-small", "fields", fields) }
 
+    let list = try rawList.enumerated().map { index, field in try normalizeMetadataField(field, "fields.\(index)") }
     var byId: [J] = []
     var byIdValues: [J] = []
     for field in list {
@@ -262,6 +470,26 @@ extension FakeAPI {
     // Search coerces its page size, as JavaScript's Number reads it.
     let size = query.has("pageSize") ? J(MockJsNumber.read(sentQuery("pageSize", .null))) : J(10)
     let limit = try checkRange(size, "pageSize", FakeAPI.maxSearchPageSize)
+    let mode = query.has("mode") ? (query["mode"].string ?? "") : "hybrid"
+    if !["keyword", "semantic", "hybrid"].contains(mode) {
+      try invalid("validation/invalid-value", "mode", query["mode"])
+    }
+    let uploaderId = query["uploaderId"].string
+    let folderId = query["folderId"].string
+    if let folderId { _ = try checkFolder(folderId) }
+    let accept = query["accept"].string
+    let acceptPatterns = try accept.map { try parseAcceptPatterns($0) }
+    var offset = 0
+    if query.has("cursor") {
+      guard let rawCursor = query["cursor"].string else { try invalid("validation/invalid-type", "cursor", query["cursor"]) }
+      if rawCursor.isEmpty || rawCursor.count > 2048 { try fail(ErrorCodes.cursorInvalid) }
+      guard let decoded = decodeSearchCursor(
+        rawCursor, query: text, mode: mode, uploaderId: uploaderId, folderId: folderId, accept: accept
+      ) else {
+        try fail(ErrorCodes.cursorInvalid)
+      }
+      offset = decoded
+    }
     let normalized = text.lowercased()
     var tokens: [String] = []
     for token in normalized.split(whereSeparator: { " \t\n\u{0B}\u{0C}\r".contains($0) }).map(String.init)
@@ -269,9 +497,16 @@ extension FakeAPI {
       tokens.append(token)
     }
     tokens = Array(tokens.prefix(FakeAPI.maxSearchTokens))
+    let filterSubtree = folderId.map { Set(folderSubtreeIds($0)) }
     var results: [(result: J, score: Int, createdAt: Int, index: Int)] = []
     for item in projectAssets() {
       guard fromUploader(item, query) else { continue }
+      if let filterSubtree {
+        guard let itemFolder = item["folderId"].string, filterSubtree.contains(itemFolder) else { continue }
+      }
+      if let acceptPatterns, !acceptPatternsMatch(acceptPatterns, item["content"]["format"].string ?? "") {
+        continue
+      }
 
       // An undecided asset's decision is searched as `pending`, as the API does.
       var values: [(String, String)] = FakeAPI.searchFields.map { field, path in
@@ -289,10 +524,83 @@ extension FakeAPI {
         ["asset": item, "score": J(score), "matchedFields": J(fields)], score, item["createdAt"].int ?? 0, results.count
       ))
     }
-    let items = results.sorted {
+    let allItems = results.sorted {
       ($0.score, $0.createdAt, -$0.index) > ($1.score, $1.createdAt, -$1.index)
     }.map(\.result)
-    return ["query": J(text), "items": J(Array(items.prefix(limit))), "semanticStatus": "disabled"]
+    let page = Array(allItems.dropFirst(offset).prefix(limit))
+    let hasMore = offset + limit < allItems.count
+    let nextCursor: J = hasMore
+      ? J(encodeSearchCursor(
+        offset: offset + limit, query: text, mode: mode, uploaderId: uploaderId, folderId: folderId, accept: accept
+      ))
+      : .null
+    return ["query": J(text), "items": J(page), "semanticStatus": "disabled", "nextCursor": nextCursor, "hasMore": J(hasMore)]
+  }
+
+  private func encodeSearchCursor(
+    offset: Int, query: String, mode: String, uploaderId: String?, folderId: String?, accept: String?
+  ) -> String {
+    let items: [J] = [J(offset), J(query), J(mode), J(uploaderId), J(folderId), J(accept)]
+    let payload = J(items).jsonData
+    return payload.base64EncodedString()
+      .replacingOccurrences(of: "+", with: "-")
+      .replacingOccurrences(of: "/", with: "_")
+      .replacingOccurrences(of: "=", with: "")
+  }
+
+  private func decodeSearchCursor(
+    _ token: String, query: String, mode: String, uploaderId: String?, folderId: String?, accept: String?
+  ) -> Int? {
+    var base64 = token.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+    base64 += String(repeating: "=", count: (4 - base64.count % 4) % 4)
+    guard let data = Data(base64Encoded: base64), let parsed = J.parse(data), let items = parsed.array, items.count == 6 else {
+      return nil
+    }
+    guard let offset = items[0].int, offset >= 1,
+      items[1].string == query,
+      items[2].string == mode,
+      items[3].string == uploaderId,
+      items[4].string == folderId,
+      items[5].string == accept
+    else { return nil }
+    return offset
+  }
+
+  private func folderSubtreeIds(_ rootId: String) -> [String] {
+    var children: [String: [String]] = [:]
+    for folder in projectFolders() {
+      if let parent = folder["parentId"].string, let id = folder["id"].string {
+        children[parent, default: []].append(id)
+      }
+    }
+    var ids = [rootId]
+    var index = 0
+    while index < ids.count {
+      ids.append(contentsOf: children[ids[index]] ?? [])
+      index += 1
+    }
+    return ids
+  }
+
+  private func parseAcceptPatterns(_ accept: String) throws -> [String] {
+    guard jsLength(accept) <= 500 else { try invalid("validation/too-big", "accept", J(accept)) }
+    var types: [String] = []
+    for part in accept.split(separator: ",", omittingEmptySubsequences: false) {
+      let trimmed = strip(String(part)).lowercased()
+      if !trimmed.isEmpty && !types.contains(trimmed) { types.append(trimmed) }
+    }
+    let mimePattern = #"\A[a-z0-9][a-z0-9!#$&^_.+-]*/(\*|[a-z0-9][a-z0-9!#$&^_.+-]*)\z"#
+    guard (1...20).contains(types.count), types.allSatisfy({ matches($0, mimePattern) }) else {
+      try invalid("validation/invalid-format", "accept", J(accept))
+    }
+    return types
+  }
+
+  private func acceptPatternsMatch(_ patterns: [String], _ mimeType: String) -> Bool {
+    let type = mimeType.lowercased()
+    return patterns.contains { pattern in
+      pattern.hasSuffix("/*") ? type.hasPrefix(String(pattern.dropLast())) : type == pattern
+    }
   }
 
   /// The API's keyword score for the whole normalized query.
@@ -387,13 +695,13 @@ extension FakeAPI {
       ("trashedAt", .null), ("versionExternalId", J(versionExternalId)), ("previousAssetId", .null),
       ("replacedByAssetId", .null), ("createdAt", J(now)), ("updatedAt", J(now)), ("name", options["name"]),
       ("externalId", J(externalId)), ("externalUrl", url.map { J($0) } ?? options["externalUrl"]),
-      ("type", J(bundle ? "bundle" : type ?? kind(mime, url))), ("metadata", or(options["metadata"], .array())),
+      ("type", J(bundle ? "bundle" : type ?? kind(mime, url))), ("metadata", cleanMetadata(options["metadata"])),
       ("authorId", options["authorId"]),
       // Like the API, only the posts CalmLens uses are kept, and only while the content is held.
       ("context", context), ("tags", or(options["tags"], .array())),
       // Like the API, automatic tags and alt text are empty until automatic tagging runs, which
-      // the mock does when the asset is decided (`withAutoTags`).
-      ("autoTags", .array()), ("altText", .null),
+      // the mock does when the asset is decided (`withAutoTags`), unless altText was given on upload.
+      ("autoTags", .array()), ("altText", trimmedAltText(options["altText"])),
       ("autoTaggingStatus", asksForAutoTagging(processing) ? "pending" : .null),
       ("visibility", options.has("visibility") ? options["visibility"] : "private"),
       // Set as the asset's events are added (addEvent).
@@ -602,7 +910,7 @@ extension FakeAPI {
     try checkUploaderLimits(uploader, fields, data)
     var retain = fields["processingOptions"]["retainContent"]
     if retain.isNull { retain = uploader["processingOptions"]["retainContent"] }
-    let defaultFolder = platformSettings()["defaultFolderId"]
+    let defaultFolder = showProjectSettings()["settings"]["defaultFolderId"]
     let processing = or(fields["processingOptions"], or(uploader["processingOptions"].copy(), .object()))
     return fields.merging([
       ("folderId", or(uploader["folderId"], or(fields["folderId"], defaultFolder))),
@@ -1255,6 +1563,7 @@ extension FakeAPI {
     case ("POST", "restore"): return .json(try restoreAsset(item))
     case ("POST", "rollback"): return .json(try rollbackVersion(item))
     case ("GET", "versions"): return .json(try listVersions(item, query))
+    case ("GET", "timeline"): return .json(try timeline(id, query))
     case ("DELETE", "content"): return .json(removeContent(item))
     case ("GET", "children"): return .json(try page(projectAssets().filter { $0["parentId"].string == id }, query, id))
     case ("GET", "similar"): return .json(try findSimilar(query))
@@ -1338,9 +1647,19 @@ extension FakeAPI {
     if json["externalId"].truthy, let holder = externalIdHolder(rubyText(json["externalId"]), item["id"].string) {
       try duplicateExternalId(holder)
     }
-    // Like the API, null automatic tags are an empty list.
-    let json = json.has("autoTags") && json["autoTags"].isNull ? json.merging([("autoTags", .array())]) : json
-    return touch(item.merge(json.except("id", "projectId", "upload", "classification", "content", "sequence")))
+    // Like the API, null automatic tags are an empty list, and metadata omits null entries.
+    let changes = json.except("id", "projectId", "upload", "classification", "content", "sequence")
+    if changes.has("autoTags") && changes["autoTags"].isNull { changes["autoTags"] = .array() }
+    if changes.has("metadata") {
+      changes["metadata"] = changes["metadata"].isNull ? .object() : cleanMetadata(changes["metadata"])
+    }
+    return touch(item.merge(changes))
+  }
+
+  private func trimmedAltText(_ value: J) -> J {
+    guard let text = value.string else { return .null }
+    let trimmed = strip(text)
+    return trimmed.isEmpty ? .null : J(trimmed)
   }
 
   /// Like the API: the record and report stay; stored content, extracted text, metadata, the
@@ -1481,7 +1800,7 @@ extension FakeAPI {
 private enum FakeAPIAssetsKeys {
   /// The asset fields an upload sends in its body (Ruby `Assets::UPLOAD_OPTION_KEYS`).
   static let uploadOptionKeys = [
-    "name", "processingOptions", "visibility", "metadata", "tags", "authorId", "context", "externalId", "overwrite", "parentId",
+    "name", "processingOptions", "visibility", "metadata", "tags", "altText", "authorId", "context", "externalId", "overwrite", "parentId",
     "externalUrl", "folderId", "uploaderId",
   ]
 

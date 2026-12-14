@@ -1,23 +1,30 @@
 package com.calmlens.params;
 
+import com.calmlens.internal.Json;
 import com.calmlens.internal.Patch;
 import com.calmlens.internal.Required;
 import com.calmlens.models.AssetBatchOperation;
+import com.calmlens.models.Visibility;
+import com.google.gson.annotations.JsonAdapter;
 import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Options for {@code assets().batch}: the assets, the operation and the one argument it needs:
  * {@code tags} for {@link AssetBatchOperation#ADD_TAGS} and {@link AssetBatchOperation#REMOVE_TAGS},
- * {@code folderId} for {@link AssetBatchOperation#MOVE} and {@code metadata} for {@link
- * AssetBatchOperation#UPDATE_METADATA}. The API refuses an argument the operation doesn't take.
+ * {@code folderId} for {@link AssetBatchOperation#MOVE}, {@code metadata} for {@link
+ * AssetBatchOperation#UPDATE_METADATA}, and {@code visibility} for {@link
+ * AssetBatchOperation#SET_VISIBILITY}. The API refuses an argument the operation doesn't take.
  */
 public final class AssetBatchParams extends ApiParams {
   @Required private final @Nullable List<String> assetIds;
   @Required private final @Nullable AssetBatchOperation operation;
   private final @Nullable List<String> tags;
   private final @Nullable Patch<String> folderId;
-  private final @Nullable List<MetadataItemParams> metadata;
+  @JsonAdapter(value = Json.MetadataMapAdapter.class, nullSafe = false)
+  private final @Nullable Map<String, @Nullable Object> metadata;
+  private final @Nullable Visibility visibility;
 
   private AssetBatchParams(Builder builder) {
     super(builder);
@@ -26,6 +33,7 @@ public final class AssetBatchParams extends ApiParams {
     this.tags = builder.tags;
     this.folderId = builder.folderId;
     this.metadata = builder.metadata;
+    this.visibility = builder.visibility;
   }
 
   /** @return a builder with nothing set */
@@ -43,8 +51,11 @@ public final class AssetBatchParams extends ApiParams {
   /** @return the folder to move to: empty when unset; a cleared option is sent as null, the project root (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getFolderId() { return java.util.Optional.ofNullable(folderId == null ? null : folderId.get()); }
 
-  /** @return the metadata items to set or, with a null value, remove; empty when unset */
-  public java.util.Optional<List<MetadataItemParams>> getMetadata() { return java.util.Optional.ofNullable(metadata); }
+  /** @return metadata map keyed by field ID to set or, with a null value, remove; empty when unset */
+  public java.util.Optional<Map<String, @Nullable Object>> getMetadata() { return java.util.Optional.ofNullable(metadata); }
+
+  /** @return for {@code set-visibility}: CDN visibility to apply; empty when unset */
+  public java.util.Optional<Visibility> getVisibility() { return java.util.Optional.ofNullable(visibility); }
 
   /**
    * @param name an option's API name
@@ -58,7 +69,8 @@ public final class AssetBatchParams extends ApiParams {
     private @Nullable AssetBatchOperation operation;
     private @Nullable List<String> tags;
     private @Nullable Patch<String> folderId;
-    private @Nullable List<MetadataItemParams> metadata;
+    private @Nullable Map<String, @Nullable Object> metadata;
+    private @Nullable Visibility visibility;
 
     private Builder() {}
 
@@ -94,10 +106,16 @@ public final class AssetBatchParams extends ApiParams {
     public Builder clearFolderId() { this.folderId = Patch.clear(); return this; }
 
     /**
-     * @param value for {@code update-metadata}: 1 to 100 items, each set by ID, or removed when its value is null; an asset keeps its other items; null unsets it
+     * @param value for {@code update-metadata}: 1 to 100 keys, each set by field ID, or removed when its value is null; an asset keeps its other entries; null unsets it
      * @return this builder
      */
-    public Builder setMetadata(@Nullable List<MetadataItemParams> value) { this.metadata = value == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(value)); return this; }
+    public Builder setMetadata(@Nullable Map<String, @Nullable Object> value) { this.metadata = value == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(value)); return this; }
+
+    /**
+     * @param value for {@code set-visibility}: CDN visibility to apply; null unsets it
+     * @return this builder
+     */
+    public Builder setVisibility(@Nullable Visibility value) { this.visibility = value; return this; }
 
     /**
      * @return the params

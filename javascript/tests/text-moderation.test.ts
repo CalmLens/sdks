@@ -46,7 +46,7 @@ describe("assets.classify", () => {
       externalId: "comment-42",
       authorId: "pupil-7",
       context,
-      metadata: [{ id: "kind", value: "comment" }],
+      metadata: { kind: "comment" },
       content: { plainText: "Lovely photo!", type: "text/plain" },
     });
 
@@ -64,7 +64,7 @@ describe("assets.classify", () => {
       externalId: "comment-42",
       authorId: "pupil-7",
       context,
-      metadata: [{ id: "kind", value: "comment" }],
+      metadata: { kind: "comment" },
       content: { plainText: "Lovely photo!", type: "text/plain" },
     });
   });

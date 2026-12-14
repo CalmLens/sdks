@@ -1,3 +1,4 @@
+import { decodeClientToken } from "../contract/ClientToken.js";
 import {
   HUMAN_CHECK_REQUIRED_ERROR_CODE,
   HUMAN_PASS_HEADER,
@@ -41,8 +42,8 @@ const humanPasses = new Map<string, { pass: string; expiresAt: number }>();
 /** Human checks running, by the same key, so uploads refused together share one check. */
 const humanChecks = new Map<string, Promise<void>>();
 
-/** What a site's human check needs: its mode, and the action it runs for. */
-type HumanCheckRequired = { mode: "invisible" | "always"; action: string };
+/** What a site's human check needs: its mode, the action it runs for, and optional project ID. */
+type HumanCheckRequired = { mode: "invisible" | "always"; action: string; projectId?: string };
 
 /** `options`, once `checkOptionKeys` finds only keys `operation` takes. */
 const checked = <T>(operation: string, options: T): T => {
@@ -59,19 +60,21 @@ const checked = <T>(operation: string, options: T): T => {
 export default class CalmLensAppClient {
   readonly #uploaderId: string;
   readonly #token: CalmLensAppClientOptions["token"];
+  readonly #getToken: CalmLensAppClientOptions["getToken"];
   /** The token each upload started with, for its parts and status checks. */
   readonly #uploadTokens = new Map<string, string>();
   readonly #connection: CalmLensConnection;
-  readonly #projectId: string | undefined;
+  #projectId: string | undefined;
   readonly #cdnBaseUrl: string;
   readonly #humanCheck: CalmLensAppClientOptions["humanCheck"];
 
   constructor(options: CalmLensAppClientOptions) {
     validateAppClientOptions(options);
-    const { token, uploaderId, projectId, cdnBaseUrl, humanCheck, ...rest } = options;
+    const { token, getToken, uploaderId, projectId, cdnBaseUrl, humanCheck, ...rest } = options;
     this.#humanCheck = humanCheck;
     this.#uploaderId = uploaderId;
     this.#token = token;
+    this.#getToken = getToken;
     this.#projectId = projectId;
     this.#cdnBaseUrl = (cdnBaseUrl ?? DEFAULT_CDN_BASE_URL).replace(/\/+$/, "");
     this.#connection = new CalmLensConnection(resolveConnectionOptions(rest));
@@ -86,20 +89,32 @@ export default class CalmLensAppClient {
     return { uploaderId: this.#uploaderId, baseUrl: this.#connection.options.baseUrl };
   }
 
+  private resolvedProjectId(override?: string): string | undefined {
+    return (
+      override ??
+      this.#projectId ??
+      (typeof this.#token === "string" ? decodeClientToken(this.#token)?.claims.p : undefined)
+    );
+  }
+
   /**
-   * The theme of the uploader's site, for browser components to look like the site: its colours,
+   * The theme of the project, for browser components to look like the site: its colours,
    * corner radius and colour scheme, with its font when it has one, and `humanCheck`, how the site
-   * checks visitors before they upload (`off` when it doesn't), so a component can run the check
-   * with `passHumanCheck` while files are picked. Anyone may read it, from the uploader's allowed
-   * origins.
+   * checks visitors before they upload (`off` when it doesn't).
    */
   async getTheme(
     requestOptions?: RequestOptions,
   ): Promise<{ theme: SiteTheme; font: SiteThemeFont; humanCheck: HumanCheckMode }> {
-    const connection = this.#connection.forCall("uploaders.theme", requestOptions);
+    const projectId = this.resolvedProjectId();
+    if (!projectId) {
+      throw invalidConfig(
+        "projectId (or a static clct_ token) is required to read the project theme",
+      );
+    }
+    const connection = this.#connection.forCall("projects.theme", requestOptions);
     return connection.json<{ theme: SiteTheme; font: SiteThemeFont; humanCheck: HumanCheckMode }>(
       "GET",
-      `/uploaders/${encodeURIComponent(this.#uploaderId)}/theme`,
+      `/projects/${encodeURIComponent(projectId)}/theme`,
     );
   }
 
@@ -109,7 +124,8 @@ export default class CalmLensAppClient {
 
   /** A fresh token for a new upload, when the client has one. */
   private async newUploadToken(): Promise<string | undefined> {
-    const token = typeof this.#token === "function" ? await this.#token() : this.#token;
+    const source = this.#getToken ?? this.#token;
+    const token = typeof source === "function" ? await source() : source;
     if (token !== undefined && (typeof token !== "string" || !token)) {
       throw invalidConfig("token must return a non-empty string");
     }
@@ -122,21 +138,21 @@ export default class CalmLensAppClient {
     return token ? { Authorization: `Bearer ${token}` } : {};
   }
 
-  private get passKey(): string {
-    return `${this.#connection.options.baseUrl} ${this.#uploaderId}`;
+  private passKeyFor(projectId?: string): string {
+    return `${this.#connection.options.baseUrl} ${this.resolvedProjectId(projectId) ?? this.#uploaderId}`;
   }
 
   /** The header carrying the human pass, while it lasts. */
   private passHeaders(): Record<string, string> {
-    const pass = humanPasses.get(this.passKey);
+    const pass = humanPasses.get(this.passKeyFor());
     return pass && pass.expiresAt > Date.now() ? { [HUMAN_PASS_HEADER]: pass.pass } : {};
   }
 
   /**
    * Starts an upload with `start`; when the site asks for its human check first, runs it through
-   * `humanCheck`, exchanges the token for a pass (as `uploaders.humanCheck`) and starts again with
-   * the pass. A check that fails or doesn't finish rejects with the `human-check/required` refusal,
-   * its failure as the `cause`.
+   * `humanCheck`, exchanges the token for a pass (`POST /projects/:projectId/human-check`) and
+   * starts again with the pass. A check that fails or doesn't finish rejects with the
+   * `human-check/required` refusal, its failure as the `cause`.
    */
   private async withHumanPass<T>(
     requestOptions: RequestOptions | undefined,
@@ -152,34 +168,39 @@ export default class CalmLensAppClient {
       ) {
         throw error;
       }
-      await this.runHumanCheck(error.details as HumanCheckRequired, requestOptions, error);
-      return start(this.passHeaders());
+      const required = error.details as HumanCheckRequired;
+      await this.runHumanCheck(required, requestOptions, error);
+      const pass = humanPasses.get(this.passKeyFor(required.projectId));
+      return start(pass && pass.expiresAt > Date.now() ? { [HUMAN_PASS_HEADER]: pass.pass } : {});
     }
   }
 
   /**
    * Runs the site's human check now, before the uploads that need it, so they start at once
    * instead of being refused first: `getTheme` says the site's `humanCheck` mode, and `upload` is
-   * the action. The pass covers this visitor's uploads through the uploader for a few minutes;
-   * with one still valid, or without a `humanCheck` option, nothing runs. Rejects with
-   * `human-check/required` when the check fails or doesn't finish.
+   * the action.
    */
   async passHumanCheck(
     required: HumanCheckRequired,
     requestOptions?: RequestOptions,
   ): Promise<void> {
-    const pass = humanPasses.get(this.passKey);
+    const pass = humanPasses.get(this.passKeyFor(required.projectId));
     if (!this.#humanCheck || (pass && pass.expiresAt > Date.now() + 60_000)) return;
     await this.runHumanCheck(required, requestOptions);
   }
 
-  /** Runs the check once for every client of the uploader, and keeps the pass. */
+  /** Runs the check once for every client of the project, and keeps the pass. */
   private async runHumanCheck(
     required: HumanCheckRequired,
     requestOptions: RequestOptions | undefined,
     refusal?: CalmLensError,
   ): Promise<void> {
-    const key = this.passKey;
+    const projectId = this.resolvedProjectId(required.projectId);
+    if (!projectId) {
+      throw invalidConfig("projectId is required for human check");
+    }
+    this.#projectId ??= projectId;
+    const key = this.passKeyFor(projectId);
     const humanCheck = this.#humanCheck;
     if (!humanCheck) return;
     let running = humanChecks.get(key);
@@ -199,13 +220,16 @@ export default class CalmLensAppClient {
             cause,
           });
         }
-        const connection = this.#connection.forCall("uploaders.humanCheck", requestOptions);
+        const connection = this.#connection.forCall("projects.humanCheck", requestOptions);
         humanPasses.set(
           key,
           await connection.json<{ pass: string; expiresAt: number }>(
             "POST",
-            `/uploaders/${encodeURIComponent(this.#uploaderId)}/human-check`,
-            { headers: token ? { "x-turnstile-token": token } : {} },
+            `/projects/${encodeURIComponent(projectId)}/human-check`,
+            {
+              headers: token ? { "x-turnstile-token": token } : {},
+              body: { action: required.action },
+            },
           ),
         );
       })().finally(() => humanChecks.delete(key));

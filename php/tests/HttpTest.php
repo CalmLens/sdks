@@ -55,13 +55,13 @@ final class HttpTest extends TestCase
         try {
             fwrite($file, "skip\0binary\xff✓");
             fseek($file, 4);
-            $received = $client->assets->create(['name' => 'file', 'content' => ['type' => 'image/png', 'data' => $file], 'metadata' => [['id' => 'source', 'value' => 'a&b']]]);
+            $received = $client->assets->create(['name' => 'file', 'content' => ['type' => 'image/png', 'data' => $file], 'metadata' => ['source' => 'a&b']]);
             self::assertSame('POST', $received['method']);
             self::assertSame('/v1/projects/project/assets', $received['path']);
             $form = UploadForm::parse($received['contentType'], base64_decode($received['bytes']));
             self::assertSame("\0binary\xff✓", $form['file']);
             self::assertSame('image/png', $form['fileType']);
-            self::assertSame(['name' => 'file', 'metadata' => [['id' => 'source', 'value' => 'a&b']]], json_decode($form['options'], true));
+            self::assertSame(['name' => 'file', 'metadata' => ['source' => 'a&b']], json_decode($form['options'], true));
             self::assertSame('local-key', $received['apiKey']);
             self::assertSame(['wait' => 'false', 'contentType' => 'image/png', 'sizeInBytes' => (string) strlen("\0binary\xff✓")], $received['query']);
             self::assertMatchesRegularExpression('/^[a-f0-9-]{36}$/', $received['idempotencyKey']);

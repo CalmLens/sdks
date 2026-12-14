@@ -248,7 +248,7 @@ type Asset struct {
 	PreviousAssetID *string `json:"previousAssetId"`
 	// ReplacedByAssetID is the newer version that replaced this one; nil for the current one.
 	ReplacedByAssetID *string        `json:"replacedByAssetId"`
-	Metadata          []MetadataItem `json:"metadata"`
+	Metadata          map[string]any `json:"metadata"`
 	// AuthorID is who wrote the content, as given when it was submitted.
 	AuthorID *string `json:"authorId"`
 	// Context holds the earlier posts CalmLens used, oldest first, and the ones it couldn't
@@ -875,13 +875,44 @@ type FaceDetectionFeatureOptions struct {
 	AgeEstimation *bool `json:"ageEstimation,omitempty"`
 }
 
-// MetadataItem is a custom metadata value attached to an asset. Value is any JSON value
-// (string, number, boolean, null, array or object) because the API stores it as given;
-// decoded numbers are json.Number so large integers keep their precision.
-type MetadataItem struct {
-	responseJSON
-	ID    string `json:"id"`
-	Value any    `json:"value"`
+// ProcessingOptionsPatch updates an uploader's processing options in a PATCH request; Null clears
+// a field back to its default.
+type ProcessingOptionsPatch struct {
+	RetainContent          Patch[bool]
+	StoreSensitiveMetadata Patch[bool]
+	Features               Patch[ProcessingFeaturesPatch]
+}
+
+// MarshalJSON encodes only the fields that are set.
+func (p ProcessingOptionsPatch) MarshalJSON() ([]byte, error) {
+	body := map[string]any{}
+	p.RetainContent.put(body, "retainContent")
+	p.StoreSensitiveMetadata.put(body, "storeSensitiveMetadata")
+	p.Features.put(body, "features")
+	return json.Marshal(body)
+}
+
+// ProcessingFeaturesPatch updates individual processing features in a PATCH request; Null clears
+// a feature back to its default.
+type ProcessingFeaturesPatch struct {
+	OCR             Patch[OCRFeatureOptions]
+	PersonDetection Patch[PersonDetectionFeatureOptions]
+	FaceDetection   Patch[FaceDetectionFeatureOptions]
+	LinkDetection   Patch[LinkDetectionFeatureOptions]
+	Streaming       Patch[StreamingFeatureOptions]
+	AutoTagging     Patch[AutoTaggingFeatureOptions]
+}
+
+// MarshalJSON encodes only the fields that are set.
+func (p ProcessingFeaturesPatch) MarshalJSON() ([]byte, error) {
+	body := map[string]any{}
+	p.OCR.put(body, "ocr")
+	p.PersonDetection.put(body, "personDetection")
+	p.FaceDetection.put(body, "faceDetection")
+	p.LinkDetection.put(body, "linkDetection")
+	p.Streaming.put(body, "streaming")
+	p.AutoTagging.put(body, "autoTagging")
+	return json.Marshal(body)
 }
 
 // CategoryPolicyScore is how strongly a category meets the policy, from 0 to 1, and the action
@@ -1192,7 +1223,11 @@ type ListAssetsOptions struct {
 	Trashed bool `json:"trashed,omitempty"`
 	// UploaderID lists only the assets uploaded through this uploader.
 	UploaderID string `json:"uploaderId,omitempty"`
-	Params     `json:"-"`
+	// FolderID lists only the assets inside this folder (and its subfolders).
+	FolderID string `json:"folderId,omitempty"`
+	// Accept limits results to these MIME types or patterns (e.g. "image/*,video/mp4").
+	Accept string `json:"accept,omitempty"`
+	Params `json:"-"`
 }
 
 // AssetPage is one page of assets. NextCursor is nil on the last page.
@@ -1463,10 +1498,12 @@ type SubmitAssetOptions struct {
 	ProcessingOptions *ProcessingOptions `json:"processingOptions,omitempty"`
 	// Visibility is VisibilityPrivate (the default) or VisibilityPublic.
 	Visibility Visibility     `json:"visibility,omitempty"`
-	Metadata   []MetadataItem `json:"metadata,omitempty"`
+	Metadata   map[string]any `json:"metadata,omitempty"`
 	// Tags are tags for the asset, such as []string{"catalogue", "backpacks"}, which it keeps in
 	// Asset.Tags.
 	Tags []string `json:"tags,omitempty"`
+	// AltText is a short description of the asset for accessibility.
+	AltText *string `json:"altText,omitempty"`
 	// AuthorID is your identifier for who wrote the content. CalmLens only compares it with the
 	// authors of the posts in Context, to tell which posts share a speaker.
 	AuthorID *string `json:"authorId,omitempty"`
@@ -1509,8 +1546,9 @@ type CreateBundleOptions struct {
 	ProcessingOptions *ProcessingOptions
 	// Visibility is VisibilityPrivate (the default) or VisibilityPublic; the sub-assets take it.
 	Visibility  Visibility
-	Metadata    []MetadataItem
+	Metadata    map[string]any
 	Tags        []string
+	AltText     *string
 	AuthorID    *string
 	Context     *ModerationContext
 	ExternalID  *string
@@ -1533,8 +1571,9 @@ type BundleSubAsset struct {
 	Content           *Content
 	URL               string
 	ProcessingOptions *ProcessingOptions
-	Metadata          []MetadataItem
+	Metadata          map[string]any
 	Tags              []string
+	AltText           *string
 	AuthorID          *string
 	Context           *ModerationContext
 	ExternalURL       *string
@@ -1548,7 +1587,7 @@ type UpdateAssetOptions struct {
 	Name        *string               `json:"name"`
 	ExternalID  Patch[string]         `json:"externalId"`
 	ExternalURL Patch[string]         `json:"externalUrl"`
-	Metadata    Patch[[]MetadataItem] `json:"metadata"`
+	Metadata    Patch[map[string]any] `json:"metadata"`
 	Tags        Patch[[]string]       `json:"tags"`
 	// AutoTags replaces the tags automatic tagging gave the asset; Null clears them.
 	AutoTags Patch[[]string] `json:"autoTags"`
@@ -1607,8 +1646,10 @@ const (
 	AssetBatchOperationRemoveTags AssetBatchOperation = "remove-tags"
 	// AssetBatchOperationMove moves each asset into BatchAssetsOptions.FolderID.
 	AssetBatchOperationMove AssetBatchOperation = "move"
-	// AssetBatchOperationUpdateMetadata sets each item of BatchAssetsOptions.Metadata by ID; an
-	// item whose Value is nil removes it.
+	// AssetBatchOperationSetVisibility sets each asset's Visibility to BatchAssetsOptions.Visibility.
+	AssetBatchOperationSetVisibility AssetBatchOperation = "set-visibility"
+	// AssetBatchOperationUpdateMetadata sets each entry of BatchAssetsOptions.Metadata by field
+	// ID; an entry whose value is nil removes that key.
 	AssetBatchOperationUpdateMetadata AssetBatchOperation = "update-metadata"
 	// AssetBatchOperationAutoTag has each asset ask for automatic tagging, as an upload with
 	// automatic tagging on does: an asset not yet described gets its AutoTags and AltText once it
@@ -1630,9 +1671,12 @@ type BatchAssetsOptions struct {
 	// FolderID is the folder AssetBatchOperationMove moves the assets into: Set(folderID), or
 	// Null for the project's root. Other operations take none.
 	FolderID Patch[string]
-	// Metadata are the 1 to 100 items AssetBatchOperationUpdateMetadata sets. Other operations
-	// take none.
-	Metadata []MetadataItem
+	// Visibility is the visibility AssetBatchOperationSetVisibility applies (VisibilityPublic or
+	// VisibilityPrivate). Other operations take none.
+	Visibility Visibility
+	// Metadata are the 1 to 100 entries AssetBatchOperationUpdateMetadata sets by field ID; a nil
+	// value removes that key. Other operations take none.
+	Metadata map[string]any
 	Params   `json:"-"`
 }
 
@@ -1956,6 +2000,14 @@ type ListAuthorsOptions struct {
 // sent as one encoded path segment.
 type AuthorIDOptions struct {
 	AuthorID string
+	Params   `json:"-"`
+}
+
+// ListAuthorSignalsOptions selects the bot and spam signals recorded on an author. Limit is 1 to
+// 100 (0 for the API's default of 50).
+type ListAuthorSignalsOptions struct {
+	AuthorID string `json:"authorId"`
+	Limit    int    `json:"limit,omitempty"`
 	Params   `json:"-"`
 }
 
@@ -2357,12 +2409,11 @@ type EventResource struct {
 }
 
 // ListEventsOptions reads events after Cursor, a previous page's NextCursor, or from Since, a
-// time in unix milliseconds (Ptr(int64(0)) reads every event kept, 90 days), oldest first, with
-// the first page returned at once; send one of them, not both. Without either, the response is
-// empty and its NextCursor marks "now". PageSize is 1 to 100 (0 for the
-// API's default of 50). Types (EventType constants) and AssetID narrow the feed to those event
-// types or one asset's events. A cursor belongs to the filters it was issued with, so pass the
-// same Types and AssetID with each Cursor.
+// time in unix milliseconds (0 reads every event kept, 90 days), oldest first, with the first
+// page returned at once; send one of them, not both. Without either, the feed starts from the
+// beginning (Since 0). PageSize is 1 to 100 (0 for the API's default of 50). Types (EventType
+// constants) and AssetID narrow the feed to those event types or one asset's events. A cursor
+// belongs to the filters it was issued with, so pass the same Types and AssetID with each Cursor.
 type ListEventsOptions struct {
 	Cursor   string      `json:"cursor,omitempty"`
 	Since    *int64      `json:"since,omitempty"`
@@ -2396,9 +2447,11 @@ type ClassifyTextOptions struct {
 	// Visibility works as in SubmitAssetOptions.
 	Visibility        Visibility
 	ProcessingOptions *ProcessingOptions
-	Metadata          []MetadataItem
+	Metadata          map[string]any
 	// Tags work as in SubmitAssetOptions.
 	Tags []string
+	// AltText works as in SubmitAssetOptions.
+	AltText *string
 	// AuthorID and Context work as in SubmitAssetOptions.
 	AuthorID   *string
 	Context    *ModerationContext
@@ -2464,7 +2517,13 @@ type SearchAssetsOptions struct {
 	PageSize int `json:"pageSize,omitempty"`
 	// UploaderID searches only the assets uploaded through this uploader.
 	UploaderID string `json:"uploaderId,omitempty"`
-	Params     `json:"-"`
+	// FolderID searches only the assets inside this folder (and its subfolders).
+	FolderID string `json:"folderId,omitempty"`
+	// Accept limits results to these MIME types or patterns (e.g. "image/*,video/mp4").
+	Accept string `json:"accept,omitempty"`
+	// Cursor is the NextCursor returned by the previous search page.
+	Cursor string `json:"cursor,omitempty"`
+	Params `json:"-"`
 }
 
 // AssetSearchMatch is one search result.
@@ -2482,6 +2541,8 @@ type AssetSearchResponse struct {
 	Query          string             `json:"query"`
 	Items          []AssetSearchMatch `json:"items"`
 	SemanticStatus SemanticStatus     `json:"semanticStatus"`
+	NextCursor     *string            `json:"nextCursor"`
+	HasMore        bool               `json:"hasMore"`
 	APIResource
 }
 

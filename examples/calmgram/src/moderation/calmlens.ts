@@ -103,10 +103,10 @@ export const createCalmLensProvider = (options: {
       const asset = await client.text.classify({
         name: `${kind}-${externalId}`,
         externalId,
-        metadata: [
-          { id: "calmgram.kind", value: kind },
-          { id: "calmgram.username", value: username },
-        ],
+        metadata: {
+          "calmgram.kind": kind,
+          "calmgram.username": username,
+        },
         text,
       });
       return toOutcome(asset);
@@ -119,9 +119,11 @@ export const createCalmLensProvider = (options: {
       await ensureLenses();
       // Signed locally with the API key; no request to CalmLens. The token uploads one photo
       // through the preset, and the asset gets our externalId, so the browser can't choose it.
-      return client.uploadTokens.sign({
-        uploaderId: options.uploaderId,
-        externalId,
+      return client.clientTokens.sign({
+        upload: {
+          uploaderId: options.uploaderId,
+          externalId,
+        },
         expiresIn: 10 * 60,
       });
     },
@@ -142,10 +144,10 @@ export const createCalmLensProvider = (options: {
         ...(options.uploaderId
           ? { uploaderId: options.uploaderId }
           : { visibility: "public" as const }),
-        metadata: [
-          { id: "calmgram.kind", value: "post-image" },
-          { id: "calmgram.username", value: username },
-        ],
+        metadata: {
+          "calmgram.kind": "post-image",
+          "calmgram.username": username,
+        },
         processingOptions: {
           retainContent: true,
           // Catch harmful text inside screenshots and memes.

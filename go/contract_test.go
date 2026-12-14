@@ -2,7 +2,7 @@ package calmlens
 
 // Replays the shared SDK contract fixtures that packages/sdk-contract/generate.ts writes to
 // testdata (format in packages/sdk-contract/README.md) and that need no HTTP transport:
-// transform options, webhooks, rejections and upload tokens. contract_client_test.go replays the
+// transform options, webhooks, rejections and client tokens. contract_client_test.go replays the
 // fixtures that drive the client; the mock scenarios and the SDK surface need calmlenstest, so
 // calmlenstest/contract_test.go replays them. Each fixture is replayed in one of these files,
 // read through internal/fixtures, and each fixture case is its own subtest.
@@ -527,178 +527,86 @@ func TestRetryableAndLocalFollowTheCodeAndStatus(t *testing.T) {
 	}
 }
 
-// ---- upload-tokens.json ---------------------------------------------------------------------
+// ---- client-tokens.json ---------------------------------------------------------------------
 
-type tokenOptions struct {
-	UploaderID string   `json:"uploaderId"`
-	ExternalID *string  `json:"externalId"`
-	AuthorID   *string  `json:"authorId"`
-	ParentID   *string  `json:"parentId"`
-	ExpiresIn  *float64 `json:"expiresIn"`
+type clientTokenOptions struct {
+	ProjectID string          `json:"projectId"`
+	Read      json.RawMessage `json:"read"`
+	Upload    *struct {
+		UploaderID string  `json:"uploaderId"`
+		SingleUse  *bool   `json:"singleUse"`
+		ExternalID *string `json:"externalId"`
+		ParentID   *string `json:"parentId"`
+	} `json:"upload"`
+	Author *struct {
+		ID        string  `json:"id"`
+		Name      *string `json:"name"`
+		AvatarURL string  `json:"avatarUrl"`
+		Email     string  `json:"email"`
+	} `json:"author"`
+	ExpiresIn *float64 `json:"expiresIn"`
 }
 
-// typed converts fixture token options. reason names a lifetime Go's int field cannot express:
-// a fraction, or 0, which means the default lifetime.
-func (o tokenOptions) typed() (options SignUploadTokenOptions, reason string) {
-	options = SignUploadTokenOptions{UploaderID: o.UploaderID, ExternalID: o.ExternalID, AuthorID: o.AuthorID, ParentID: o.ParentID}
+// typed converts fixture client token options. reason names a lifetime Go's int field cannot
+// express: a fraction, or 0, which means the default lifetime.
+func (o clientTokenOptions) typed(t *testing.T) (options SignClientTokenOptions, reason string) {
+	t.Helper()
+	if len(o.Read) > 0 && string(o.Read) != "null" {
+		var flag bool
+		if err := json.Unmarshal(o.Read, &flag); err == nil {
+			if flag {
+				options.Read = &ClientTokenReadOptions{}
+			}
+		} else {
+			var read ClientTokenReadOptions
+			if err := json.Unmarshal(o.Read, &read); err != nil {
+				t.Fatalf("read %s: %v", o.Read, err)
+			}
+			options.Read = &read
+		}
+	}
+	if o.Upload != nil {
+		options.Upload = &ClientTokenUploadOptions{
+			UploaderID: o.Upload.UploaderID,
+			SingleUse:  o.Upload.SingleUse,
+			ExternalID: o.Upload.ExternalID,
+			ParentID:   o.Upload.ParentID,
+		}
+	}
+	if o.Author != nil {
+		options.Author = &ClientTokenAuthorOptions{
+			ID:        o.Author.ID,
+			Name:      o.Author.Name,
+			AvatarURL: o.Author.AvatarURL,
+			Email:     o.Author.Email,
+		}
+	}
 	if o.ExpiresIn != nil {
 		switch seconds := *o.ExpiresIn; {
 		case seconds != float64(int(seconds)):
-			return options, "SignUploadTokenOptions.ExpiresIn is an int, which cannot hold a fraction"
+			return options, "SignClientTokenOptions.ExpiresIn is an int, which cannot hold a fraction"
 		case seconds == 0:
-			return options, "SignUploadTokenOptions.ExpiresIn zero means the default lifetime"
+			return options, "SignClientTokenOptions.ExpiresIn zero means the default lifetime"
 		}
 		options.ExpiresIn = int(*o.ExpiresIn)
 	}
 	return options, ""
 }
 
-func TestUploadTokenContract(t *testing.T) {
-	fixture := fixtures.Read[struct {
-		Prefix                  string
-		SigningContext          string
-		DefaultExpiresInSeconds int
-		Signing                 []struct {
-			Name     string
-			APIKey   string `json:"apiKey"`
-			Options  tokenOptions
-			Now      int64
-			Nonce    string
-			Expected struct {
-				Token         string
-				ExpiresAt     int64
-				Claims        map[string]any
-				SigningSecret string
-			}
-		}
-		Rejections []struct {
-			Name    string
-			APIKey  string `json:"apiKey"`
-			Options tokenOptions
-			Error   string
-		}
-		Verification []struct{ Name string }
-	}](t, "upload-tokens.json")
-	if fixture.Prefix != uploadTokenPrefix || fixture.SigningContext != uploadTokenSigningContext || fixture.DefaultExpiresInSeconds != uploadTokenDefaultTTLSeconds {
-		t.Fatalf("token constants differ: %+v", fixture)
-	}
-	for _, c := range fixture.Signing {
-		options, reason := c.Options.typed()
-		if reason != "" {
-			t.Fatalf("%s: %s", c.Name, reason)
-		}
-		t.Run("signs exactly: "+c.Name, func(t *testing.T) {
-			signed, err := signUploadToken(c.APIKey, options, time.UnixMilli(c.Now), c.Nonce)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if signed.Token != c.Expected.Token || signed.ExpiresAt != c.Expected.ExpiresAt {
-				t.Fatalf("got %+v, want %s expiring %d", signed, c.Expected.Token, c.Expected.ExpiresAt)
-			}
-		})
-		t.Run("signs with the clock and a fresh nonce: "+c.Name, func(t *testing.T) {
-			client, err := NewServerClient(Options{APIKey: c.APIKey, ProjectID: "project-1"})
-			if err != nil {
-				t.Fatal(err)
-			}
-			before := time.Now().UnixMilli()
-			signed, err := client.UploadTokens.Sign(context.Background(), options)
-			if err != nil {
-				t.Fatal(err)
-			}
-			after := time.Now().UnixMilli()
-			body, signature, _ := strings.Cut(strings.TrimPrefix(signed.Token, uploadTokenPrefix), ".")
-			data, err := base64.RawURLEncoding.DecodeString(body)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var claims map[string]any
-			if err = json.Unmarshal(data, &claims); err != nil {
-				t.Fatal(err)
-			}
-			lifetime := c.Expected.ExpiresAt - c.Now
-			nonce, _ := claims["n"].(string)
-			want := clone(c.Expected.Claims)
-			want["n"], want["e"] = nonce, float64(signed.ExpiresAt)
-			if !reflect.DeepEqual(claims, want) || nonce == c.Nonce || !uuidV4.MatchString(nonce) || signed.ExpiresAt < before+lifetime || signed.ExpiresAt > after+lifetime {
-				t.Fatalf("claims %v expiring %d, want %v", claims, signed.ExpiresAt, c.Expected.Claims)
-			}
-			mac := hmac.New(sha256.New, []byte(c.Expected.SigningSecret))
-			mac.Write([]byte(uploadTokenSigningContext + body))
-			if hex.EncodeToString(mac.Sum(nil)) != signature {
-				t.Fatal("the signature does not verify with the key's hash")
-			}
-		})
-	}
-	for _, c := range fixture.Rejections {
-		t.Run("refuses "+c.Name, func(t *testing.T) {
-			options, reason := c.Options.typed()
-			if reason != "" {
-				if options.ExpiresIn != 0 {
-					t.Fatalf("%s, yet the lifetime is %d", reason, options.ExpiresIn)
-				}
-				t.Skip(reason)
-			}
-			client, err := NewServerClient(Options{APIKey: c.APIKey, ProjectID: "project-1"})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err = client.UploadTokens.Sign(context.Background(), options); string(CodeOf(err)) != c.Error {
-				t.Fatalf("Sign: %v, want %s", err, c.Error)
-			}
-			if _, err = signUploadToken(c.APIKey, options, time.UnixMilli(0), "n"); string(CodeOf(err)) != c.Error {
-				t.Fatalf("signing at a fixed time: %v, want %s", err, c.Error)
-			}
-		})
-	}
-	for _, c := range fixture.Verification {
-		t.Run("verification: "+c.Name, func(t *testing.T) {
-			t.Skip("the Go SDK signs tokens but does not decode or verify them; the server's rules apply")
-		})
-	}
-}
-
-// ---- author-tokens.json ---------------------------------------------------------------------
-
-type authorTokenOptions struct {
-	ProjectID string `json:"projectId"`
-	User      struct {
-		ID        string `json:"id"`
-		Name      string `json:"name"`
-		AvatarURL string `json:"avatarUrl"`
-		Email     string `json:"email"`
-	} `json:"user"`
-	ExpiresInSeconds *float64 `json:"expiresInSeconds"`
-}
-
-// typed converts fixture author token options. reason names a lifetime Go's int field cannot
-// express: a fraction, or 0, which means the default lifetime.
-func (o authorTokenOptions) typed() (options SignAuthorTokenOptions, reason string) {
-	options = SignAuthorTokenOptions{User: AuthorTokenUser{ID: o.User.ID, Name: o.User.Name, AvatarURL: o.User.AvatarURL, Email: o.User.Email}}
-	if o.ExpiresInSeconds != nil {
-		switch seconds := *o.ExpiresInSeconds; {
-		case seconds != float64(int(seconds)):
-			return options, "SignAuthorTokenOptions.ExpiresInSeconds is an int, which cannot hold a fraction"
-		case seconds == 0:
-			return options, "SignAuthorTokenOptions.ExpiresInSeconds zero means the default lifetime"
-		}
-		options.ExpiresInSeconds = int(*o.ExpiresInSeconds)
-	}
-	return options, ""
-}
-
-func TestAuthorTokenContract(t *testing.T) {
+func TestClientTokenContract(t *testing.T) {
 	fixture := fixtures.Read[struct {
 		Prefix                  string
 		SigningContext          string
 		DefaultExpiresInSeconds int
 		MaxExpiresInSeconds     int
 		Signing                 []struct {
-			Name     string
-			APIKey   string `json:"apiKey"`
-			Options  authorTokenOptions
-			Now      int64
-			Expected struct {
+			Name      string
+			APIKey    string `json:"apiKey"`
+			ProjectID string `json:"projectId"`
+			Options   clientTokenOptions
+			Now       int64
+			Nonce     string
+			Expected  struct {
 				Token         string
 				ExpiresAt     int64
 				Claims        map[string]any
@@ -711,30 +619,32 @@ func TestAuthorTokenContract(t *testing.T) {
 		Rejections []struct {
 			Name    string
 			APIKey  string `json:"apiKey"`
-			Options authorTokenOptions
+			Options clientTokenOptions
 			Error   string
 		}
-	}](t, "author-tokens.json")
-	if fixture.Prefix != authorTokenPrefix || fixture.SigningContext != authorTokenSigningContext || fixture.DefaultExpiresInSeconds != authorTokenDefaultTTLSeconds || fixture.MaxExpiresInSeconds != authorTokenMaxTTLSeconds {
+		Verification []struct{ Name string }
+	}](t, "client-tokens.json")
+	if fixture.Prefix != clientTokenPrefix || fixture.SigningContext != clientTokenSigningContext ||
+		fixture.DefaultExpiresInSeconds != clientTokenDefaultTTLSeconds || fixture.MaxExpiresInSeconds != clientTokenMaxTTLSeconds {
 		t.Fatalf("token constants differ: %+v", fixture)
 	}
 	if len(fixture.Signing) == 0 || len(fixture.Rejections) == 0 {
-		t.Fatal("author-tokens.json has no cases")
+		t.Fatal("client-tokens.json has no cases")
 	}
 	for _, c := range fixture.Signing {
-		options, reason := c.Options.typed()
+		options, reason := c.Options.typed(t)
 		if reason != "" {
 			t.Fatalf("%s: %s", c.Name, reason)
 		}
 		t.Run("signs exactly: "+c.Name, func(t *testing.T) {
-			signed, err := signAuthorToken(c.APIKey, c.Options.ProjectID, options, time.UnixMilli(c.Now))
+			signed, err := signClientToken(c.APIKey, c.ProjectID, options, time.UnixMilli(c.Now), c.Nonce)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if signed.Token != c.Expected.Token || signed.ExpiresAt != c.Expected.ExpiresAt {
 				t.Fatalf("got %+v, want %s expiring %d", signed, c.Expected.Token, c.Expected.ExpiresAt)
 			}
-			body, signature, _ := strings.Cut(strings.TrimPrefix(signed.Token, authorTokenPrefix), ".")
+			body, signature, _ := strings.Cut(strings.TrimPrefix(signed.Token, clientTokenPrefix), ".")
 			data, err := base64.RawURLEncoding.DecodeString(body)
 			if err != nil {
 				t.Fatal(err)
@@ -747,18 +657,18 @@ func TestAuthorTokenContract(t *testing.T) {
 				t.Fatal("the signing secret isn't the hex SHA-256 of the API key")
 			}
 		})
-		t.Run("signs with the clock: "+c.Name, func(t *testing.T) {
-			client, err := NewServerClient(Options{APIKey: c.APIKey, ProjectID: c.Options.ProjectID})
+		t.Run("signs with the clock and a fresh nonce: "+c.Name, func(t *testing.T) {
+			client, err := NewServerClient(Options{APIKey: c.APIKey, ProjectID: c.ProjectID})
 			if err != nil {
 				t.Fatal(err)
 			}
 			before := time.Now().UnixMilli()
-			signed, err := client.AuthorTokens.Sign(context.Background(), options)
+			signed, err := client.ClientTokens.Sign(context.Background(), options)
 			if err != nil {
 				t.Fatal(err)
 			}
 			after := time.Now().UnixMilli()
-			body, signature, _ := strings.Cut(strings.TrimPrefix(signed.Token, authorTokenPrefix), ".")
+			body, signature, _ := strings.Cut(strings.TrimPrefix(signed.Token, clientTokenPrefix), ".")
 			data, err := base64.RawURLEncoding.DecodeString(body)
 			if err != nil {
 				t.Fatal(err)
@@ -770,11 +680,21 @@ func TestAuthorTokenContract(t *testing.T) {
 			lifetime := c.Expected.ExpiresAt - c.Now
 			want := clone(c.Expected.Claims)
 			want["e"] = float64(signed.ExpiresAt)
+			if uploadClaims, ok := claims["u"].(map[string]any); ok {
+				if nonce, hasNonce := uploadClaims["n"].(string); hasNonce {
+					if nonce == c.Nonce || !uuidV4.MatchString(nonce) {
+						t.Fatalf("nonce %q, expected fresh UUIDv4 != %q", nonce, c.Nonce)
+					}
+					wantUpload := clone(want["u"].(map[string]any))
+					wantUpload["n"] = nonce
+					want["u"] = wantUpload
+				}
+			}
 			if !reflect.DeepEqual(claims, want) || signed.ExpiresAt < before+lifetime || signed.ExpiresAt > after+lifetime {
-				t.Fatalf("claims %v expiring %d, want %v", claims, signed.ExpiresAt, c.Expected.Claims)
+				t.Fatalf("claims %v expiring %d, want %v", claims, signed.ExpiresAt, want)
 			}
 			mac := hmac.New(sha256.New, []byte(c.Expected.SigningSecret))
-			mac.Write([]byte(authorTokenSigningContext + body))
+			mac.Write([]byte(clientTokenSigningContext + body))
 			if hex.EncodeToString(mac.Sum(nil)) != signature {
 				t.Fatal("the signature does not verify with the key's hash")
 			}
@@ -782,10 +702,10 @@ func TestAuthorTokenContract(t *testing.T) {
 	}
 	for _, c := range fixture.Rejections {
 		t.Run("refuses "+c.Name, func(t *testing.T) {
-			options, reason := c.Options.typed()
+			options, reason := c.Options.typed(t)
 			if reason != "" {
-				if options.ExpiresInSeconds != 0 {
-					t.Fatalf("%s, yet the lifetime is %d", reason, options.ExpiresInSeconds)
+				if options.ExpiresIn != 0 {
+					t.Fatalf("%s, yet the lifetime is %d", reason, options.ExpiresIn)
 				}
 				t.Skip(reason)
 			}
@@ -793,38 +713,43 @@ func TestAuthorTokenContract(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err = client.AuthorTokens.Sign(context.Background(), options); string(CodeOf(err)) != c.Error {
+			if _, err = client.ClientTokens.Sign(context.Background(), options); string(CodeOf(err)) != c.Error {
 				t.Fatalf("Sign: %v, want %s", err, c.Error)
 			}
-			if _, err = signAuthorToken(c.APIKey, c.Options.ProjectID, options, time.UnixMilli(0)); string(CodeOf(err)) != c.Error {
+			if _, err = signClientToken(c.APIKey, c.Options.ProjectID, options, time.UnixMilli(0), "n"); string(CodeOf(err)) != c.Error {
 				t.Fatalf("signing at a fixed time: %v, want %s", err, c.Error)
 			}
+		})
+	}
+	for _, c := range fixture.Verification {
+		t.Run("verification: "+c.Name, func(t *testing.T) {
+			t.Skip("the Go SDK signs tokens but does not decode or verify them; the server's rules apply")
 		})
 	}
 }
 
 // A lifetime over an hour is refused rather than shortened, and an email must be an email address.
-func TestAuthorTokenLimits(t *testing.T) {
-	user := AuthorTokenUser{ID: "user-1", Name: "Priya"}
-	sign := func(user AuthorTokenUser, ttl int) (*SignedAuthorToken, error) {
-		return signAuthorToken("clsk_test_key", "project-1", SignAuthorTokenOptions{User: user, ExpiresInSeconds: ttl}, time.UnixMilli(0))
+func TestClientTokenLimits(t *testing.T) {
+	author := ClientTokenAuthorOptions{ID: "user-1", Name: Ptr("Priya")}
+	sign := func(author ClientTokenAuthorOptions, ttl int) (*SignedClientToken, error) {
+		return signClientToken("clsk_test_key", "project-1", SignClientTokenOptions{Author: &author, ExpiresIn: ttl}, time.UnixMilli(0), "n")
 	}
-	if signed, err := sign(user, 3600); err != nil || signed.ExpiresAt != 3_600_000 {
+	if signed, err := sign(author, 3600); err != nil || signed.ExpiresAt != 3_600_000 {
 		t.Fatalf("an hour: %+v, %v", signed, err)
 	}
 	for _, ttl := range []int{3601, 7200} {
-		if _, err := sign(user, ttl); CodeOf(err) != CodeSDKInvalidArgument {
+		if _, err := sign(author, ttl); CodeOf(err) != CodeSDKInvalidArgument {
 			t.Errorf("%d seconds: %v, want %s", ttl, err, CodeSDKInvalidArgument)
 		}
 	}
 	for _, email := range []string{"priya", "priya@", "@example.com", "pri ya@example.com", "a@b@c", strings.Repeat("a", 310) + "@example.com"} {
-		withEmail := user
+		withEmail := author
 		withEmail.Email = email
 		if _, err := sign(withEmail, 0); CodeOf(err) != CodeSDKInvalidArgument {
 			t.Errorf("email %q: %v, want %s", email, err, CodeSDKInvalidArgument)
 		}
 	}
-	withEmail := user
+	withEmail := author
 	withEmail.Email = "priya@example.com"
 	if signed, err := sign(withEmail, 0); err != nil || signed.ExpiresAt != 600_000 {
 		t.Fatalf("an email address: %+v, %v", signed, err)

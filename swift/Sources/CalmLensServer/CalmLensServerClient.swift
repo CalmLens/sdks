@@ -40,8 +40,7 @@ public final class CalmLensServerClient: Sendable {
   public let events: Events
   public let cdn: Cdn
   public let lenses: Lenses
-  public let uploadTokens: UploadTokens
-  public let authorTokens: AuthorTokens
+  public let clientTokens: ClientTokens
   public let authors: Authors
   public let projects: Projects
   public let domains: Domains
@@ -129,8 +128,7 @@ public final class CalmLensServerClient: Sendable {
     events = Events(client: core)
     cdn = Cdn(client: core)
     lenses = Lenses(client: core)
-    uploadTokens = UploadTokens(client: core)
-    authorTokens = AuthorTokens(client: core)
+    clientTokens = ClientTokens(client: core)
     authors = Authors(client: core)
     projects = Projects(client: core)
     domains = Domains(client: core)

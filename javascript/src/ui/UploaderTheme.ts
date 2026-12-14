@@ -1,10 +1,10 @@
-// The uploader's look in every web binding: the site theme given as `theme`, or else the uploader's
-// own (`GET /v1/uploaders/:id/theme`), applied through the shared site theme module, so a page
+// The uploader's look in every web binding: the site theme given as `theme`, or else the project's
+// own (`GET /v1/projects/:projectId/theme`), applied through the shared site theme module, so a page
 // that themes the comments widget themes the uploader the same way. Its human check is drawn in
 // the colour scheme the theme applied.
 
 import { applySiteTheme, type SiteTheme, type SiteThemeFont } from "./SiteTheme";
-import type { UploaderTheme } from "./UploadController";
+import type { ProjectTheme } from "./UploadController";
 
 export interface UploaderThemeOptions {
   /**
@@ -23,7 +23,7 @@ export interface UploaderThemeOptions {
 export const syncUploaderTheme = (
   element: HTMLElement,
   { theme, font }: UploaderThemeOptions,
-  load: () => Promise<UploaderTheme | undefined>,
+  load: () => Promise<ProjectTheme | undefined>,
 ): (() => void) => {
   let current = true;
   if (theme) applySiteTheme(element, theme, font ?? null);

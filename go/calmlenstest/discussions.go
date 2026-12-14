@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"maps"
+	"math"
 	"net/url"
 	"regexp"
 	"slices"
@@ -66,7 +67,7 @@ var (
 func defaultDiscussionSettings() calmlens.JSON {
 	return calmlens.JSON{
 		"enabled": true, "signIn": calmlens.JSON{"sso": true, "email": true}, "premoderation": "off",
-		"newAuthorPosts": 3, "sort": "newest", "reactions": true, "replyEmails": true, "avatarUploads": true, "attachments": false, "closeAfterDays": nil,
+		"newAuthorPosts": float64(3), "sort": "newest", "reactions": true, "replyEmails": true, "avatarUploads": true, "attachments": false, "closeAfterDays": nil,
 		"branding": true,
 	}
 }
@@ -150,10 +151,21 @@ func checkString(value any, path string, low, high int) (string, error) {
 
 // checkInteger checks an integer field of low to high.
 func checkInteger(value any, path string, low, high float64) error {
-	if !isInteger(value) {
+	var n float64
+	switch v := value.(type) {
+	case float64:
+		if v != math.Trunc(v) || math.IsInf(v, 0) {
+			return validation("validation/invalid-type", path, value)
+		}
+		n = v
+	case int:
+		n = float64(v)
+	case int64:
+		n = float64(v)
+	default:
 		return validation("validation/invalid-type", path, value)
 	}
-	switch n := value.(float64); {
+	switch {
 	case n < low:
 		return validation("validation/too-small", path, n)
 	case n > high:
@@ -165,14 +177,14 @@ func checkInteger(value any, path string, low, high float64) error {
 // checkSiteOrigins checks a project's origins: up to 20, each trimmed and lowercased, a scheme and
 // host with no path. An http or https origin may have a port, localhost and 127.0.0.1 may take
 // any port with ":*", and an app's capacitor://, ionic:// or tauri:// origin has none.
-func checkSiteOrigins(value any) ([]any, error) {
+func checkSiteOrigins(value any, basePath string) ([]any, error) {
 	origins, ok := value.([]any)
 	if !ok {
-		return nil, validation("validation/invalid-type", "origins", value)
+		return nil, validation("validation/invalid-type", basePath, value)
 	}
 	checked := make([]any, len(origins))
 	for i, origin := range origins {
-		path := "origins." + strconv.Itoa(i)
+		path := basePath + "." + strconv.Itoa(i)
 		text, ok := origin.(string)
 		if !ok {
 			return nil, validation("validation/invalid-type", path, origin)
@@ -187,7 +199,7 @@ func checkSiteOrigins(value any) ([]any, error) {
 		checked[i] = normalized
 	}
 	if len(checked) > siteOriginsMax {
-		return nil, validation("validation/too-big", "origins", value)
+		return nil, validation("validation/too-big", basePath, value)
 	}
 	return checked, nil
 }
@@ -219,10 +231,9 @@ func checkThreadTitle(value any, path string) (any, error) {
 	return checkString(value, path, 0, threadTitleMaxLength)
 }
 
-// checkDiscussionSettings checks discussion settings to change, as DISCUSSION_SETTINGS_UPDATE_SCHEMA
-// reads them: every key optional, signIn a whole object of its own. It returns the
-// settings as the API reads them, nil when left out.
-func checkDiscussionSettings(value any, path string) (calmlens.JSON, error) {
+// checkDiscussionSettings checks discussion settings to change, as DISCUSSION_SETTINGS_SCHEMA
+// (or its JSON Merge Patch when mergePatch is true) reads them. It returns nil when left out.
+func checkDiscussionSettings(value any, path string, mergePatch bool) (calmlens.JSON, error) {
 	if value == absent {
 		return nil, nil
 	}
@@ -236,12 +247,15 @@ func checkDiscussionSettings(value any, path string) (calmlens.JSON, error) {
 	checked := maps.Clone(settings)
 	for _, key := range []string{"enabled", "reactions", "replyEmails", "avatarUploads", "attachments", "branding"} {
 		if setting, ok := settings[key]; ok {
+			if mergePatch && setting == nil {
+				continue
+			}
 			if _, isBool := setting.(bool); !isBool {
 				return nil, validation("validation/invalid-type", path+"."+key, setting)
 			}
 		}
 	}
-	if value, ok := settings["signIn"]; ok {
+	if value, ok := settings["signIn"]; ok && !(mergePatch && value == nil) {
 		signIn, err := checkObject(value, path+".signIn")
 		if err != nil {
 			return nil, err
@@ -251,23 +265,26 @@ func checkDiscussionSettings(value any, path string) (calmlens.JSON, error) {
 		}
 		for _, key := range []string{"sso", "email"} {
 			if v, exists := signIn[key]; exists {
+				if mergePatch && v == nil {
+					continue
+				}
 				if _, isBool := v.(bool); !isBool {
 					return nil, validation("validation/invalid-type", path+".signIn."+key, v)
 				}
 			}
 		}
 	}
-	if value, ok := settings["premoderation"]; ok {
+	if value, ok := settings["premoderation"]; ok && !(mergePatch && value == nil) {
 		if err := checkEnum(value, path+".premoderation", discussionPremoderations); err != nil {
 			return nil, err
 		}
 	}
-	if value, ok := settings["newAuthorPosts"]; ok {
+	if value, ok := settings["newAuthorPosts"]; ok && !(mergePatch && value == nil) {
 		if err := checkInteger(value, path+".newAuthorPosts", 1, 50); err != nil {
 			return nil, err
 		}
 	}
-	if value, ok := settings["sort"]; ok {
+	if value, ok := settings["sort"]; ok && !(mergePatch && value == nil) {
 		if err := checkEnum(value, path+".sort", discussionSorts); err != nil {
 			return nil, err
 		}
@@ -280,10 +297,10 @@ func checkDiscussionSettings(value any, path string) (calmlens.JSON, error) {
 	return checked, nil
 }
 
-// checkSiteTheme checks theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every
-// key optional, and a palette given a whole palette (both colours, each a hex color or null). It
-// returns them as the API reads them (colors and the font trimmed), nil when left out.
-func checkSiteTheme(value any, path string) (calmlens.JSON, error) {
+// checkSiteTheme checks theme values to change, as SITE_THEME_SCHEMA (or its JSON Merge Patch when
+// mergePatch is true) reads them. It returns them as the API reads them (colors and font trimmed),
+// or nil when left out.
+func checkSiteTheme(value any, path string, mergePatch bool) (calmlens.JSON, error) {
 	if value == absent {
 		return nil, nil
 	}
@@ -294,7 +311,7 @@ func checkSiteTheme(value any, path string) (calmlens.JSON, error) {
 	if err = rejectUnknownKeys(theme, path, siteThemeKeys); err != nil {
 		return nil, err
 	}
-	if scheme, ok := theme["colorScheme"]; ok {
+	if scheme, ok := theme["colorScheme"]; ok && !(mergePatch && scheme == nil) {
 		if err = checkEnum(scheme, path+".colorScheme", []string{"auto", "light", "dark"}); err != nil {
 			return nil, err
 		}
@@ -302,7 +319,7 @@ func checkSiteTheme(value any, path string) (calmlens.JSON, error) {
 	checked := maps.Clone(theme)
 	for _, scheme := range []string{"light", "dark"} {
 		value, ok := theme[scheme]
-		if !ok {
+		if !ok || (mergePatch && value == nil) {
 			continue
 		}
 		palettePath := path + "." + scheme
@@ -315,7 +332,13 @@ func checkSiteTheme(value any, path string) (calmlens.JSON, error) {
 		}
 		checkedPalette := calmlens.JSON{}
 		for _, key := range siteThemeColors {
-			color := field(palette, key)
+			color, exists := palette[key]
+			if !exists {
+				if !mergePatch {
+					checkedPalette[key] = nil
+				}
+				continue
+			}
 			if color == nil {
 				checkedPalette[key] = nil
 				continue
@@ -534,90 +557,6 @@ func (m *MockServerClient) findPost(id string) (calmlens.JSON, error) {
 		return nil, fail(calmlens.CodePostNotFound)
 	}
 	return post, nil
-}
-
-func (m *MockServerClient) platformSettings(now int64) calmlens.JSON {
-	id := m.options.ProjectID
-	if m.DatabaseStorage.PlatformSettings[id] == nil {
-		m.DatabaseStorage.PlatformSettings[id] = calmlens.JSON{"projectId": id, "origins": []string{}, "defaultFolderId": nil, "humanCheck": "invisible", "nativeApps": false, "discussions": defaultDiscussionSettings(), "theme": defaultSiteTheme(), "avatarUploaderId": nil, "attachmentUploaderId": nil, "createdAt": now, "updatedAt": now, "revision": int64(1)}
-	}
-	return m.DatabaseStorage.PlatformSettings[id]
-}
-
-// siteDefaultFolder checks a project's defaultFolderId: null or absent, or one of the project's
-// folders.
-func (m *MockServerClient) siteDefaultFolder(value any) (any, error) {
-	if value == nil {
-		return nil, nil
-	}
-	id, isText := value.(string)
-	if !isText {
-		return nil, validation("validation/invalid-type", "defaultFolderId", value)
-	}
-	if _, err := m.folder(id); err != nil {
-		return nil, err
-	}
-	return id, nil
-}
-
-func (m *MockServerClient) updatePlatformSettings(body calmlens.JSON, now int64) (any, error) {
-	if err := rejectUnknownKeys(body, "", []string{"origins", "defaultFolderId", "discussions", "theme", "humanCheck", "nativeApps", "revision"}); err != nil {
-		return nil, err
-	}
-	var origins []any
-	var err error
-	if value, ok := body["origins"]; ok {
-		if origins, err = checkSiteOrigins(value); err != nil {
-			return nil, err
-		}
-	}
-	defaultFolderID, err := m.siteDefaultFolder(body["defaultFolderId"])
-	if err != nil {
-		return nil, err
-	}
-	discussions, err := checkDiscussionSettings(field(body, "discussions"), "discussions")
-	if err != nil {
-		return nil, err
-	}
-	theme, err := checkSiteTheme(field(body, "theme"), "theme")
-	if err != nil {
-		return nil, err
-	}
-	humanCheck, hasHumanCheck := body["humanCheck"]
-	if hasHumanCheck {
-		if err := checkEnum(humanCheck, "humanCheck", siteHumanChecks); err != nil {
-			return nil, err
-		}
-	}
-	nativeApps, hasNativeApps := body["nativeApps"]
-	if _, ok := nativeApps.(bool); hasNativeApps && !ok {
-		return nil, validation("validation/invalid-type", "nativeApps", nativeApps)
-	}
-	revision, hasRevision := body["revision"]
-	if hasRevision && !isInteger(revision) {
-		return nil, validation("validation/invalid-type", "revision", revision)
-	}
-	settings := m.platformSettings(now)
-	if hasRevision && number(revision) != number(settings["revision"]) {
-		return nil, fail(calmlens.CodeProjectPlatformSettingsChanged)
-	}
-	if origins != nil {
-		settings["origins"] = origins
-	}
-	if _, ok := body["defaultFolderId"]; ok {
-		settings["defaultFolderId"] = defaultFolderID
-	}
-	if hasHumanCheck {
-		settings["humanCheck"] = humanCheck
-	}
-	if hasNativeApps {
-		settings["nativeApps"] = nativeApps
-	}
-	settings["discussions"] = resolveDiscussionSettings(discussions, asJSON(settings["discussions"]))
-	settings["theme"] = resolveSiteTheme(theme, asJSON(settings["theme"]))
-	settings["updatedAt"] = now
-	settings["revision"] = int64(number(settings["revision"])) + 1
-	return settings, nil
 }
 
 // importDiscussions imports lines like the API (DiscussionServerApi.ts), in order: a line imported

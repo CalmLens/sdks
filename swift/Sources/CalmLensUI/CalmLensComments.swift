@@ -10,8 +10,8 @@ import UniformTypeIdentifiers
 /// edits, reports, a composer for signed-in readers, and the project's human check when it asks for
 /// one.
 ///
-/// Readers sign in with an author token your server signs for its signed-in user
-/// (`authorTokens.sign`); without one the thread is read-only. While it's shown, the view keeps a
+/// Readers sign in with a client token your server signs for its signed-in user
+/// (`clientTokens.sign`); without one the thread is read-only. While it's shown, the view keeps a
 /// live connection to the thread, as the comments widget does, so comments others post, edits,
 /// removals, the count and the thread closing appear without reloading. Accessibility identifiers follow
 /// the SDK's UI contract: `comments.composer`, `comments.post`, `comment.<id>.like` and so on.
@@ -21,7 +21,9 @@ public struct CalmLensComments: View {
   private let projectId: String
   private let thread: String
   private let namespace: String?
-  private let authorToken: String?
+  private let token: String?
+  private let getToken: (@Sendable () async throws -> String?)?
+  private let tokenURL: String?
   private let baseURL: String?
   private let cdnBaseURL: String?
   private let messages: CalmLensMessages
@@ -41,7 +43,9 @@ public struct CalmLensComments: View {
   /// - Parameters:
   ///   - projectId: the project
   ///   - thread: the thread's key, such as the article's ID
-  ///   - authorToken: the reader's author token (`clat_…`), or nil for a signed-out reader
+  ///   - token: the reader's client token (`clct_…`) with `author` capability, or nil for a signed-out reader
+  ///   - getToken: returns a client token for the signed-in reader, or nil when signed out
+  ///   - tokenURL: an endpoint on your server that answers a `POST` of `{ projectId }` with `{ token }`
   ///   - baseURL: the API, `https://api.calmlens.com/v1` by default
   ///   - cdnBaseURL: the CDN, for the human check
   ///   - messages: the text, to translate or reword it
@@ -52,7 +56,8 @@ public struct CalmLensComments: View {
   ///   - onCommentPosted: called with each comment the reader posts, with its `status`: `published`,
   ///     `limited`, `pending`, or `removed` when moderation refused it. A refused comment isn't
   ///     shown: its text stays in the comment box with a notice.
-  public init(projectId: String, thread: String, namespace: String? = nil, authorToken: String? = nil, baseURL: String? = nil,
+  public init(projectId: String, thread: String, namespace: String? = nil, token: String? = nil,
+    getToken: (@Sendable () async throws -> String?)? = nil, tokenURL: String? = nil, baseURL: String? = nil,
     cdnBaseURL: String? = nil, messages: CalmLensMessages = .comments, humanCheck: (any HumanCheck)? = nil,
     transport: (any CalmLensTransport)? = nil, live: Bool = true, liveTransport: (any CalmLensLiveTransport)? = nil,
     imageLoader: (any CalmLensImageLoader)? = nil,
@@ -66,7 +71,9 @@ public struct CalmLensComments: View {
     self.projectId = projectId
     self.thread = thread
     self.namespace = namespace
-    self.authorToken = authorToken
+    self.token = token
+    self.getToken = getToken
+    self.tokenURL = tokenURL
     self.baseURL = baseURL
     self.cdnBaseURL = cdnBaseURL
     self.messages = messages
@@ -90,10 +97,10 @@ public struct CalmLensComments: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .siteStyle(model.thread?.theme)
-    .task(id: "\(projectId)|\(thread)|\(namespace ?? "")|\(authorToken ?? "")|\(resolvedBase ?? "")|\(resolvedCDN)|\(live)") {
+    .task(id: "\(projectId)|\(thread)|\(namespace ?? "")|\(token ?? "")|\(tokenURL ?? "")|\(resolvedBase ?? "")|\(resolvedCDN)|\(live)") {
       model.configure(projectId: projectId, thread: thread, namespace: namespace, baseURL: resolvedBase, humanCheck: humanCheck ?? webCheck,
         transport: resolvedTransport, liveTransport: resolvedLiveTransport)
-      await model.run(authorToken, live: live)
+      await model.run(token, getToken: getToken, tokenURL: tokenURL, transport: resolvedTransport, live: live)
     }
   }
 }
@@ -519,8 +526,20 @@ final class CommentsModel: ObservableObject {
   }
 
   /// Loads the thread, then, with `live`, keeps its live connection until the task is cancelled.
-  func run(_ authorToken: String?, live: Bool) async {
-    await load(authorToken)
+  func run(_ token: String?, getToken: (@Sendable () async throws -> String?)? = nil, tokenURL: String? = nil,
+    transport: (any CalmLensTransport)? = nil, live: Bool) async
+  {
+    let resolved: String?
+    if let token {
+      resolved = token
+    } else if let getToken {
+      resolved = try? await getToken()
+    } else if let tokenURL, let projectId = client?.projectId {
+      resolved = try? await ClientTokenCodec.fetchToken(from: tokenURL, body: ["projectId": .string(projectId)], transport: transport)
+    } else {
+      resolved = nil
+    }
+    await load(resolved)
     if live && !Task.isCancelled { await listen() }
   }
 
@@ -667,7 +686,7 @@ final class CommentsModel: ObservableObject {
     }
     do {
       if let authorToken, await !client.isSignedIn {
-        try await client.signIn(authorToken: authorToken)
+        try await client.signIn(token: authorToken)
         guard generation == loadGeneration else { return }
       }
       let isSignedIn = await client.isSignedIn

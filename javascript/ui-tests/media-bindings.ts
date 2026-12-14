@@ -63,7 +63,7 @@ const ATTRIBUTES: Record<string, string> = {
   tokenUrl: "token-url",
   maxSelected: "max-selected",
   accept: "accept",
-  folder: "folder",
+  folderId: "folder-id",
   baseUrl: "base-url",
 };
 const FLAGS: Record<string, string> = { eager: "eager", multiple: "multiple" };

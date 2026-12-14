@@ -18,7 +18,7 @@ The iOS simulator reaches the demo server at `localhost:6480` and the Android em
 ## Run it against CalmLens
 
 1. In the portal, turn on your project's **Native apps** setting, and note the project ID and an uploader ID.
-2. Serve three endpoints on your server for the signed-in user, each answering `{ "token": "…" }`: `GET /upload` (an upload token, `uploadTokens.sign`), `GET /picker` (a picker token, `projects.createPickerToken`) and `GET /author` (an author token, `authorTokens.sign`).
+2. Serve three endpoints on your server for the signed-in user, each answering `{ "token": "…" }`: `GET /upload` (upload capability, `clientTokens.sign({ upload: { uploaderId } })`), `GET /picker` (read capability, `clientTokens.sign({ read: true })`) and `GET /author` (author capability, `clientTokens.sign({ author: user })`).
 3. Set `EXPO_PUBLIC_CALMLENS_PROJECT_ID`, `EXPO_PUBLIC_CALMLENS_UPLOADER_ID` and `EXPO_PUBLIC_CALMLENS_TOKEN_URL` (in `.env.local`, for example), and optionally `EXPO_PUBLIC_CALMLENS_ASSET_URL` and `EXPO_PUBLIC_CALMLENS_THREAD`, then run the app.
 
 ## This checkout's SDK

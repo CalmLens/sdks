@@ -58,16 +58,23 @@ export interface PostedComment {
 
 export interface CalmLensCommentsProps {
   /** The project ID. Enable Native apps in the project’s platform settings. */
-  projectId: string;
+  project: string;
   /** The thread's key, such as the article's ID. */
   thread: string;
   /** Namespaces separate discussions that share a thread key. Defaults to `default`. */
   namespace?: string;
   /**
-   * The reader's author token (`clat_…`) your server signs for its signed-in user, a function that
-   * fetches one, or null for a signed-out reader, who can read but not post.
+   * The reader's client token (`clct_…`) with `author` capability from your server, or null for a
+   * signed-out reader, who can read but not post.
    */
-  authorToken?: string | null | (() => Promise<string | null>);
+  token?: string | null;
+  /** Returns a client token for your signed-in reader, or null when signed out. */
+  getToken?: () => Promise<string | null>;
+  /**
+   * An endpoint on your server that answers a `POST` of `{ projectId }` with `{ token }`, when
+   * `token` and `getToken` aren't given.
+   */
+  tokenUrl?: string;
   /** The API, `https://api.calmlens.com/v1` by default. */
   baseUrl?: string;
   /** The CDN, which serves the human check; `https://cdn.calmlens.com/v1` by default. */
@@ -119,11 +126,15 @@ export interface UploadFailure {
 }
 
 export interface CalmLensUploaderProps {
+  /** The project ID (`proj_…`), used to load the project theme and human check. */
+  project?: string;
   uploaderId: string;
-  /** A token your server signed for the reader (`uploadTokens.sign`), when the uploader needs one. */
-  uploadToken?: string;
-  /** Fetches a new token from your server for each upload, instead of `uploadToken`. */
-  uploadTokens?: () => Promise<string>;
+  /** A client token (`clct_…`) your server signed (`clientTokens.sign`), when the uploader needs one. */
+  token?: string;
+  /** Fetches a new client token from your server for each upload, instead of `token`. */
+  getToken?: () => Promise<string>;
+  /** An endpoint on your server that answers a `POST` with `{ token }`. */
+  tokenUrl?: string;
   /** Whether the reader can pick several files. */
   multiple?: boolean;
   /** The MIME types to offer, such as `image/*`; any file by default. */
@@ -156,8 +167,8 @@ export interface PickedAsset {
   size: number;
   width: number | null;
   height: number | null;
-  /** The folder it is in, `/` for the top. */
-  folder: string;
+  /** The folder ID it is in, or `null` for the project root. */
+  folderId: string | null;
   /** When it was uploaded, in milliseconds since the Unix epoch. */
   createdAt: number;
   /** Its CDN URL, to show with `CalmLensAsset` or keep. */
@@ -169,29 +180,27 @@ export interface PickedAsset {
 
 export interface CalmLensMediaPickerProps {
   /** The project whose assets are listed. */
-  projectId: string;
-  /** A picker token your server created for the project (`projects.createPickerToken`). */
-  pickerToken?: string;
-  /** Fetches a fresh picker token from your server, when there's no `pickerToken` and once it expires. */
-  pickerTokens?: () => Promise<string>;
+  project: string;
+  /** A client token (`clct_…`) with `read` (and optional `upload`) capability from your server (`clientTokens.sign`). */
+  token?: string;
+  /** Fetches a fresh client token from your server, when there's no `token` and once it expires. */
+  getToken?: () => Promise<string>;
+  /** An endpoint on your server that answers a `POST` of `{ projectId }` with `{ token }`. */
+  tokenUrl?: string;
   /** Whether the reader can choose several assets. */
   multiple?: boolean;
   /** The most assets that can be chosen with `multiple`. */
   maxSelected?: number;
   /** The file types to list, as in an HTML `accept` attribute: `image/*,video/mp4`. */
   accept?: string;
-  /** The folder shown first, `/` (the top) by default. */
-  folder?: string;
+  /** The folder ID shown first (`fldr_…`), defaulting to the token's root folder or project root. */
+  folderId?: string;
   /**
    * An uploader of the project, to let the person add new files: from the camera, the photo library,
    * or files and cloud drives. Each uploads through it, and the picker chooses it once moderation
    * allows it for everyone.
    */
   uploaderId?: string;
-  /** A token your server signed for the reader (`uploadTokens.sign`), when the uploader needs one. */
-  uploadToken?: string;
-  /** Fetches a new upload token from your server for each upload, instead of `uploadToken`. */
-  uploadTokens?: () => Promise<string>;
   /** Where the person can add files from, with `uploaderId`; all three by default. The camera shows only on devices that have one. */
   sources?: readonly CalmLensFileSource[];
   /**
@@ -338,15 +347,45 @@ const NativeImage = nativeView("CalmLensImageView");
 const NativeVideo = nativeView("CalmLensVideoView");
 const NativeComposer = nativeView("CalmLensComposerView");
 
+async function fetchTokenFromUrl(
+  tokenUrl: string,
+  body: Record<string, unknown>,
+): Promise<string | null> {
+  const response = await fetch(tokenUrl, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = (await response.json().catch(() => ({}))) as { token?: unknown };
+  if (!response.ok) {
+    throw new Error(`Your token endpoint answered ${response.status} without a token`);
+  }
+  return typeof data.token === "string" && data.token ? data.token : null;
+}
+
+function resolveTokenSource(
+  getToken: (() => Promise<string>) | undefined,
+  tokenUrl: string | undefined,
+  body: Record<string, unknown>,
+): (() => Promise<string>) | undefined {
+  if (getToken) return getToken;
+  if (!tokenUrl) return undefined;
+  return async () => {
+    const value = await fetchTokenFromUrl(tokenUrl, body);
+    if (!value) throw new Error("Your token endpoint answered without a token");
+    return value;
+  };
+}
+
 /**
  * Lets the reader choose one or several of a project's assets: its folders, a search across every
  * folder, and a grid of files to choose from. It returns each chosen asset's ID and CDN URL. It
- * lists with a picker token your server creates for the project, never an API key. Give it a height:
- * its file grid scrolls within it.
+ * lists with a client token (`clct_…`) with `read` capability from your server, never an API key.
+ * Give it a height: its file grid scrolls within it.
  */
 export function CalmLensMediaPicker({
-  pickerTokens,
-  uploadTokens,
+  getToken,
+  tokenUrl,
   pick,
   onSelect,
   onCancel,
@@ -355,17 +394,14 @@ export function CalmLensMediaPicker({
   style,
   ...props
 }: CalmLensMediaPickerProps): ReactNode {
+  const tokenSource = resolveTokenSource(getToken, tokenUrl, { projectId: props.project });
   return (
     <NativeMediaPicker
       {...props}
       theme={themeProp(theme)}
-      requestsPickerTokens={pickerTokens !== undefined}
-      onPickerTokenRequest={(event: Event<{ requestId: string }>) =>
-        answerText(event.nativeEvent.requestId, pickerTokens)
-      }
-      requestsUploadTokens={uploadTokens !== undefined}
-      onUploadTokenRequest={(event: Event<{ requestId: string }>) =>
-        answerText(event.nativeEvent.requestId, uploadTokens)
+      requestsTokens={tokenSource !== undefined}
+      onTokenRequest={(event: Event<{ requestId: string }>) =>
+        answerText(event.nativeEvent.requestId, tokenSource)
       }
       picksFiles={pick !== undefined}
       onPickRequest={(event: Event<{ requestId: string } & PickRequest>) =>
@@ -388,19 +424,26 @@ export function CalmLensMediaPicker({
  * it in a `ScrollView`.
  */
 export function CalmLensComments({
-  authorToken,
+  token,
+  getToken,
+  tokenUrl,
   onCommentPosted,
   theme,
   style,
   ...props
 }: CalmLensCommentsProps): ReactNode {
-  const { token, pending } = useAuthorToken(authorToken);
+  const { resolvedToken, pending } = useResolvedCommentsToken({
+    project: props.project,
+    token,
+    getToken,
+    tokenUrl,
+  });
   if (pending) return null;
   return (
     <NativeComments
       {...props}
       theme={themeProp(theme)}
-      authorToken={token}
+      token={resolvedToken}
       onCommentPosted={(event: Event<PostedComment>) => onCommentPosted?.(event.nativeEvent)}
       style={style}
     />
@@ -418,46 +461,63 @@ function answerPick(
   );
 }
 
-type AuthorTokenState = {
-  token: string | null;
+type CommentsTokenState = {
+  resolvedToken: string | null;
   pending: boolean;
 };
 
 /**
- * The token as a string: waits for an initial async callback to resolve before mounting as
- * signed-out, and keeps the latest callback in a ref so inline functions do not re-trigger loads.
+ * The token as a string: waits for an initial async `getToken` or `tokenUrl` request to resolve
+ * before mounting as signed-out, and keeps the latest `getToken` callback in a ref.
  */
-function useAuthorToken(authorToken: CalmLensCommentsProps["authorToken"]): AuthorTokenState {
-  const isFunction = typeof authorToken === "function";
-  const getterRef = useRef(isFunction ? authorToken : undefined);
-  getterRef.current = isFunction ? authorToken : undefined;
+function useResolvedCommentsToken({
+  project,
+  token,
+  getToken,
+  tokenUrl,
+}: {
+  project: string;
+  token: string | null | undefined;
+  getToken: (() => Promise<string | null>) | undefined;
+  tokenUrl: string | undefined;
+}): CommentsTokenState {
+  const hasExplicitToken = token !== undefined;
+  const hasAsyncSource = !hasExplicitToken && (getToken !== undefined || tokenUrl !== undefined);
+  const getterRef = useRef(getToken);
+  getterRef.current = getToken;
 
-  const [state, setState] = useState<AuthorTokenState>(() => ({
-    token: isFunction ? null : (authorToken ?? null),
-    pending: isFunction,
+  const [state, setState] = useState<CommentsTokenState>(() => ({
+    resolvedToken: hasAsyncSource ? null : (token ?? null),
+    pending: hasAsyncSource,
   }));
 
   useEffect(() => {
-    if (!isFunction) return;
+    if (!hasAsyncSource) return;
     let current = true;
-    setState((prev) => (prev.pending ? prev : { token: prev.token, pending: true }));
+    setState((prev) => (prev.pending ? prev : { resolvedToken: prev.resolvedToken, pending: true }));
     Promise.resolve()
-      .then(() => getterRef.current?.())
+      .then(() =>
+        getterRef.current
+          ? getterRef.current()
+          : tokenUrl
+            ? fetchTokenFromUrl(tokenUrl, { projectId: project })
+            : null,
+      )
       .then(
         (value) => {
-          if (current) setState({ token: value ?? null, pending: false });
+          if (current) setState({ resolvedToken: value ?? null, pending: false });
         },
         () => {
-          if (current) setState({ token: null, pending: false });
+          if (current) setState({ resolvedToken: null, pending: false });
         },
       );
     return () => {
       current = false;
     };
-  }, [isFunction]);
+  }, [hasAsyncSource, project, tokenUrl]);
 
-  if (!isFunction) {
-    return { token: authorToken ?? null, pending: false };
+  if (!hasAsyncSource) {
+    return { resolvedToken: token ?? null, pending: false };
   }
   return state;
 }
@@ -468,7 +528,8 @@ function useAuthorToken(authorToken: CalmLensCommentsProps["authorToken"]): Auth
  * human check when it asks for one.
  */
 export function CalmLensUploader({
-  uploadTokens,
+  getToken,
+  tokenUrl,
   pick,
   onUploaded,
   onRejected,
@@ -477,13 +538,18 @@ export function CalmLensUploader({
   style,
   ...props
 }: CalmLensUploaderProps): ReactNode {
+  const tokenSource = resolveTokenSource(
+    getToken,
+    tokenUrl,
+    props.project ? { projectId: props.project, uploaderId: props.uploaderId } : { uploaderId: props.uploaderId },
+  );
   return (
     <NativeUploader
       {...props}
       theme={themeProp(theme)}
-      requestsUploadTokens={uploadTokens !== undefined}
-      onUploadTokenRequest={(event: Event<{ requestId: string }>) =>
-        answerText(event.nativeEvent.requestId, uploadTokens)
+      requestsTokens={tokenSource !== undefined}
+      onTokenRequest={(event: Event<{ requestId: string }>) =>
+        answerText(event.nativeEvent.requestId, tokenSource)
       }
       picksFiles={pick !== undefined}
       onPickRequest={(event: Event<{ requestId: string } & PickRequest>) =>
@@ -697,9 +763,11 @@ export interface CalmLensComposerProps {
   multiple?: boolean;
   maxFiles?: number;
   attachments?: boolean;
+  project?: string;
   uploaderId?: string;
-  uploadToken?: string;
-  uploadTokens?: () => Promise<string>;
+  token?: string;
+  getToken?: () => Promise<string>;
+  tokenUrl?: string;
   baseUrl?: string;
   cdnBaseUrl?: string;
   messages?: CalmLensMessageOverrides;
@@ -711,20 +779,26 @@ export interface CalmLensComposerProps {
 
 /** Native multiline text and media composer with optional direct CalmLens attachment uploads. */
 export function CalmLensComposer({
-  uploadTokens,
+  getToken,
+  tokenUrl,
   onSubmit,
   onCancel,
   theme,
   style,
   ...props
 }: CalmLensComposerProps): ReactNode {
+  const tokenSource = resolveTokenSource(
+    getToken,
+    tokenUrl,
+    props.project ? { projectId: props.project } : { uploaderId: props.uploaderId },
+  );
   return (
     <NativeComposer
       {...props}
       theme={themeProp(theme)}
-      requestsUploadTokens={uploadTokens !== undefined}
-      onUploadTokenRequest={(event: Event<{ requestId: string }>) =>
-        answerText(event.nativeEvent.requestId, uploadTokens)
+      requestsTokens={tokenSource !== undefined}
+      onTokenRequest={(event: Event<{ requestId: string }>) =>
+        answerText(event.nativeEvent.requestId, tokenSource)
       }
       cancellable={onCancel !== undefined}
       onSubmit={(event: Event<ComposerSubmission>) => onSubmit(event.nativeEvent)}

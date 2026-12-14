@@ -9,7 +9,7 @@ from calmlens.client import TransportRequest
 
 from calmlens import CalmLensAPIError, CalmLensError, CalmLensTimeoutError, CalmLensConnectionError, error_codes
 from calmlens import AssetHistoryDecided, CalmLensBadRequestError, CalmLensInvalidArgumentError
-from calmlens.testing import MOCK_API_KEY_ID, MockCalmLensServerClient, create_mock_api_key, default_moderate, mock_decision
+from calmlens.testing import MOCK_API_KEY_ID, MockCalmLensServerClient, create_mock_api_key, default_moderate, mock_decision, sign_client_token
 from calmlens.testing import generate_test_text_code, allowed_test_input_qualifiers
 from wire import to_json
 
@@ -112,11 +112,11 @@ class MockTests(unittest.TestCase):
         self.assertEqual((raised.exception.code, raised.exception.status, raised.exception.details),
                          (error_codes.UPLOAD_TOO_LARGE, 413, {"limitBytes": 4, "source": "uploader"}))
 
-    def test_signs_upload_tokens_with_the_mock_key_without_a_request(self):
-        signed = self.client.upload_tokens.sign(uploader_id="preset-1")
-        body, signature = signed["token"][len("clut_"):].split(".")
+    def test_signs_client_tokens_with_the_mock_key_without_a_request(self):
+        signed = self.client.client_tokens.sign(upload={"uploader_id": "preset-1"})
+        body, signature = signed["token"][len("clct_"):].split(".")
         secret = hashlib.sha256(self.client.api_key.encode()).hexdigest().encode()
-        expected = hmac.new(secret, f"calmlens-upload-token:v1:{body}".encode(), hashlib.sha256).hexdigest()
+        expected = hmac.new(secret, f"calmlens-client-token:v1:{body}".encode(), hashlib.sha256).hexdigest()
         self.assertEqual(signature, expected)
 
     def test_results_are_copies_of_the_stored_records(self):
@@ -1049,36 +1049,37 @@ class MockProjectConfigurationTests(unittest.TestCase):
                          [("posts.0.author.id", "validation/invalid-value")])
 
     def test_site_theme_palettes_are_validated_and_replaced_whole(self) -> None:
-        theme = self.client.projects.update_platform_settings(
-            theme={"dark": {"primary": " #A1B2C3 ", "surface": None}}).theme
+        theme = self.client.project_settings.update(
+            settings={"theme": {"dark": {"primary": " #A1B2C3 ", "surface": None}}}).settings.theme
         self.assertEqual(theme.dark.to_dict(), {"primary": "#A1B2C3", "surface": None})
         self.assertEqual(theme.light.to_dict(), {"primary": None, "surface": None})
         theme_cases: list[tuple[Any, str, str]] = [
-            ({"dark": {"primary": "#a1b2c3", "surface": "#12345"}}, "theme.dark.surface", "validation/invalid-format"),
-            ({"light": {"primary": "#a1b2c3"}}, "theme.light.surface", "validation/invalid-type"),
-            ({"light": {"primary": 1, "surface": None}}, "theme.light.primary", "validation/invalid-type"),
-            ({"dark": {"primary": None, "surface": None, "background": None}}, "theme.dark",
+            ({"dark": {"primary": "#a1b2c3", "surface": "#12345"}}, "settings.theme.dark.surface", "validation/invalid-format"),
+            ({"light": {"primary": "#a1b2c3"}}, "settings.theme.light.surface", "validation/invalid-type"),
+            ({"light": {"primary": 1, "surface": None}}, "settings.theme.light.primary", "validation/invalid-type"),
+            ({"dark": {"primary": None, "surface": None, "background": None}}, "settings.theme.dark",
              "validation/unknown-field"),
-            ({"dark": "black"}, "theme.dark", "validation/invalid-type"),
-            ({"background": "#ffffff"}, "theme", "validation/unknown-field"),
+            ({"dark": "black"}, "settings.theme.dark", "validation/invalid-type"),
+            ({"background": "#ffffff"}, "settings.theme", "validation/unknown-field"),
         ]
         for value, path, code in theme_cases:
             with self.subTest(theme=value):
                 with self.assertRaises(CalmLensAPIError) as raised:
-                    self.client.projects.update_platform_settings(theme=value)
+                    self.client.project_settings.replace(settings={"theme": value})
                 self.assertIn((path, code), [(i["path"], i["code"]) for i in raised.exception.details["issues"]])
-        self.assertEqual(self.client.projects.get_platform_settings().theme.dark.primary, "#A1B2C3")
+        self.assertEqual(self.client.project_settings.retrieve().settings.theme.dark.primary, "#A1B2C3")
 
-    def test_platform_settings_and_discussion_imports_handle_attachments(self) -> None:
-        created = self.client.projects.get_platform_settings()
+    def test_project_settings_and_discussion_imports_handle_attachments(self) -> None:
+        created = self.client.project_settings.retrieve()
+        self.assertIsNone(created.avatar_uploader_id)
         self.assertIsNone(created.attachment_uploader_id)
-        self.assertFalse(created.discussions.attachments)
-        updated = self.client.projects.update_platform_settings(discussions={"attachments": True})
-        self.assertTrue(updated.discussions.attachments)
+        self.assertFalse(created.settings.discussions.attachments)
+        updated = self.client.project_settings.update(settings={"discussions": {"attachments": True}})
+        self.assertTrue(updated.settings.discussions.attachments)
         with self.assertRaises(CalmLensAPIError) as raised:
-            self.client.projects.update_platform_settings(discussions={"attachments": "yes"})  # type: ignore[typeddict-item]
+            self.client.project_settings.update(settings={"discussions": {"attachments": "yes"}})  # type: ignore[typeddict-item]
         self.assertEqual([(i["path"], i["code"]) for i in raised.exception.details["issues"]],
-                         [("discussions.attachments", "validation/invalid-type")])
+                         [("settings.discussions.attachments", "validation/invalid-type")])
 
         base = {"id": "c1", "thread": {"key": "post-1"}, "body": "Look", "created_at": 1_700_000_000_000,
                 "author": {"id": "u-1", "name": "Ada"}}
@@ -1104,23 +1105,6 @@ class MockProjectConfigurationTests(unittest.TestCase):
             self.assertEqual([(i["path"], i["code"]) for i in raised.exception.details["issues"]],
                              [(expected_path, expected_code)])
 
-    def test_a_picker_token_expires_by_the_mock_clock_and_takes_only_mime_types(self) -> None:
-        client = MockCalmLensServerClient(mock_options={"now": lambda: 1_000})
-        default, hour = (client.projects.create_picker_token(**lifetime)
-                         for lifetime in ({}, {"expires_in_seconds": 3600}))
-        self.assertEqual((default.expires_at, hour.expires_at), (601_000, 3_601_000))
-        self.assertTrue(default.token.startswith("clpt_mock."))
-        self.assertNotEqual(default.token, hour.token)
-        client.projects.create_picker_token(accept=" Image/* , video/mp4,")
-        for accept in (".jpg", "image", ",".join(f"image/x-{i}" for i in range(21)), ","):
-            with self.subTest(accept=accept), self.assertRaises(CalmLensAPIError) as raised:
-                client.projects.create_picker_token(accept=accept)
-            self.assertEqual(raised.exception.details["issues"][0]["code"], "validation/invalid-format")
-        with self.assertRaises(CalmLensAPIError) as raised:
-            client.projects.create_picker_token(folder_id="fldr-1")
-        issue = raised.exception.details["issues"][0]
-        self.assertEqual((issue["path"], issue["code"]), ("folderId", "validation/invalid-format"))
-
     def test_a_revision_conflict_gives_the_key_and_current_revision_and_saves_nothing(self) -> None:
         self.client.uploaders.ensure(uploaders=[{"key": "avatars", "name": "Avatars"}])
         with self.assertRaises(CalmLensAPIError) as raised:
@@ -1137,41 +1121,53 @@ class MockProjectConfigurationTests(unittest.TestCase):
             "access": "token"}])["uploaders"][0]
         with self.assertRaises(CalmLensAPIError) as raised:
             self.client.receive_uploader_upload(preset["id"], b"\x89PNG", name="a.png", content_type="image/png")
-        self.assertEqual(raised.exception.code, error_codes.UPLOADER_TOKEN_REQUIRED)
-        token = self.client.upload_tokens.sign(uploader_id=preset["id"], external_id="user-7",
-                                               author_id="author-7")["token"]
+        self.assertEqual((raised.exception.code, raised.exception.status), ("client-token/required", 401))
+        token = self.client.client_tokens.sign(
+            upload={"uploader_id": preset["id"], "external_id": "user-7"},
+            author={"id": "author-7"},
+        )["token"]
         asset = self.client.receive_uploader_upload(preset["id"], b"\x89PNG", name="a.png", content_type="image/png",
-                                                  upload_token=token)
+                                                  client_token=token)
         stored = self.client.assets.retrieve_by_external_id(external_id="user-7")
         self.assertEqual((stored["id"], stored["uploaderId"], stored["visibility"], stored["type"], stored["authorId"]),
                          (asset["id"], preset["id"], "public", "image", "author-7"))
         with self.assertRaises(CalmLensAPIError) as raised:
             self.client.receive_uploader_upload(preset["id"], b"\x89PNG", name="b.png", content_type="image/png",
-                                              upload_token=token)
-        self.assertEqual(raised.exception.code, error_codes.UPLOAD_TOKEN_USED)
-        foreign = MockCalmLensServerClient(api_key=self.client.api_key + "x").upload_tokens.sign(
-            uploader_id=preset["id"])["token"]
+                                              client_token=token)
+        self.assertEqual((raised.exception.code, raised.exception.status), ("client-token/used", 409))
+        reusable = self.client.client_tokens.sign(
+            upload={"uploader_id": preset["id"], "single_use": False},
+        )["token"]
+        self.client.receive_uploader_upload(preset["id"], "one", name="1.txt", client_token=reusable)
+        self.client.receive_uploader_upload(preset["id"], "two", name="2.txt", client_token=reusable)
+        foreign = MockCalmLensServerClient(api_key=self.client.api_key + "x").client_tokens.sign(
+            upload={"uploader_id": preset["id"]})["token"]
         with self.assertRaises(CalmLensAPIError) as raised:
-            self.client.receive_uploader_upload(preset["id"], "hello", name="c.txt", upload_token=foreign)
-        self.assertEqual(raised.exception.code, error_codes.UPLOAD_TOKEN_INVALID)
+            self.client.receive_uploader_upload(preset["id"], "hello", name="c.txt", client_token=foreign)
+        self.assertEqual((raised.exception.code, raised.exception.status), ("client-token/invalid", 401))
+        other_project = MockCalmLensServerClient(api_key=self.client.api_key, project_id="other-proj").client_tokens.sign(
+            upload={"uploader_id": preset["id"]})["token"]
+        with self.assertRaises(CalmLensAPIError) as raised:
+            self.client.receive_uploader_upload(preset["id"], "hello", name="d.txt", client_token=other_project)
+        self.assertEqual((raised.exception.code, raised.exception.status), ("client-token/invalid", 401))
 
     def test_a_browser_upload_joins_the_bundle_its_token_names(self) -> None:
         preset = self.client.uploaders.ensure(uploaders=[{
             "key": "posts", "name": "Posts", "visibility": "public",
             "access": "token"}])["uploaders"][0]
         bundle = self.client.assets.create(type="bundle", name="Post", author_id="user-7")
-        token = self.client.upload_tokens.sign(uploader_id=preset["id"], parent_id=bundle["id"])["token"]
+        token = self.client.client_tokens.sign(upload={"uploader_id": preset["id"], "parent_id": bundle["id"]})["token"]
         sub_asset = self.client.receive_uploader_upload(
-            preset["id"], b"\x89PNG", name="a.png", content_type="image/png", upload_token=token)
+            preset["id"], b"\x89PNG", name="a.png", content_type="image/png", client_token=token)
         stored = self.client.assets.retrieve(asset_id=sub_asset["id"])
         # The sub-asset takes the bundle's author and visibility, not the uploader's.
         self.assertEqual((stored["parentId"], stored["authorId"], stored["visibility"]),
                          (bundle["id"], "user-7", "private"))
         self.assertEqual(self.client.assets.complete_bundle(asset_id=bundle["id"])["bundle"]["status"], "completed")
-        late = self.client.upload_tokens.sign(uploader_id=preset["id"], parent_id=bundle["id"])["token"]
+        late = self.client.client_tokens.sign(upload={"uploader_id": preset["id"], "parent_id": bundle["id"]})["token"]
         with self.assertRaises(CalmLensAPIError) as raised:
             self.client.receive_uploader_upload(preset["id"], b"\x89PNG", name="b.png", content_type="image/png",
-                                                upload_token=late)
+                                                client_token=late)
         self.assertEqual((raised.exception.code, raised.exception.details),
                          (error_codes.BUNDLE_CLOSED, {"status": "completed"}))
 
@@ -1180,15 +1176,25 @@ class MockProjectConfigurationTests(unittest.TestCase):
             type="bundle", name="Post")
         self.assertEqual(to_json(bundle["bundle"]), {"status": "open", "expiresAt": 1_700_000_000_000 + 3_600_000})
 
-    def test_an_upload_token_lasting_over_an_hour_is_refused_with_the_longest_lifetime(self) -> None:
-        preset = self.client.uploaders.ensure(uploaders=[{
+    def test_a_client_token_lasting_over_an_hour_or_expired_is_refused(self) -> None:
+        now = [1_700_000_000_000]
+        client = MockCalmLensServerClient(mock_options={"now": lambda: now[0]})
+        preset = client.uploaders.ensure(uploaders=[{
             "key": "avatars", "name": "Avatars", "access": "token"}])["uploaders"][0]
-        token = self.client.upload_tokens.sign(uploader_id=preset["id"], expires_in=7200)["token"]
+        expired = sign_client_token(
+            client.api_key, project_id=client.project_id, now=now[0] - 700_000,
+            upload={"uploader_id": preset["id"]}, expires_in=600)["token"]
         with self.assertRaises(CalmLensAPIError) as raised:
-            self.client.receive_uploader_upload(preset["id"], "hi", name="a.txt", upload_token=token)
-        self.assertEqual((raised.exception.code, raised.exception.details),
-                         (error_codes.UPLOAD_TOKEN_INVALID, {"maxExpiresInSeconds": 3600}))
-        self.assertEqual(self.client.database_storage.assets, {})
+            client.receive_uploader_upload(preset["id"], "hi", name="a.txt", client_token=expired)
+        self.assertEqual((raised.exception.code, raised.exception.status), ("client-token/expired", 401))
+        long_lived = sign_client_token(
+            client.api_key, project_id=client.project_id, now=now[0] + 120_000,
+            upload={"uploader_id": preset["id"]}, expires_in=3600)["token"]
+        with self.assertRaises(CalmLensAPIError) as raised:
+            client.receive_uploader_upload(preset["id"], "hi", name="a.txt", client_token=long_lived)
+        self.assertEqual((raised.exception.code, raised.exception.status, raised.exception.details),
+                         ("client-token/invalid", 401, {"maxExpiresInSeconds": 3600}))
+        self.assertEqual(client.database_storage.assets, {})
 
     def test_a_browser_upload_follows_the_presets_rules(self) -> None:
         preset = self.client.uploaders.ensure(uploaders=[{
@@ -1217,26 +1223,26 @@ class MockProjectConfigurationTests(unittest.TestCase):
 
     def test_settings_left_out_return_to_their_defaults_and_unchanged_settings_keep_the_revision(self) -> None:
         settings = self.client.project_settings
-        changed = settings.update(settings={"blockUnmoderatedAssets": False, "humanReview": {"allowedSamplePercent": 5}})
+        changed = settings.replace(settings={"blockUnmoderatedAssets": False, "humanReview": {"allowedSamplePercent": 5}})
         self.assertEqual((changed["revision"], changed["settings"]["blockUnmoderatedAssets"]), (2, False))
         self.assertEqual(changed["settings"]["humanReview"]["allowedSamplePercent"], 5)
         self.assertEqual(changed["settings"]["humanReview"]["restrictedSamplePercent"], 0)
-        self.assertEqual(settings.update(settings=changed["settings"])["revision"], 2)
-        reset = settings.update(settings={})
+        self.assertEqual(settings.replace(settings=changed["settings"])["revision"], 2)
+        reset = settings.replace(settings={})
         self.assertEqual((reset["revision"], reset["settings"]["blockUnmoderatedAssets"]), (3, True))
         self.assertEqual(reset["settings"]["humanReview"]["allowedSamplePercent"], 0)
 
     def test_author_rules_and_signals_patch_member_by_member_onto_their_defaults(self) -> None:
         settings = self.client.project_settings
-        initial = to_json(settings.get()["settings"])
+        initial = to_json(settings.retrieve()["settings"])
         self.assertEqual(initial["authorRules"], {"enabled": False, "strikes": 3, "windowDays": 30,
                                                   "status": "watched", "durationDays": 7})
         self.assertEqual(initial["authorSignals"], {
             "velocity": {"enabled": False, "uploads": 30, "windowMinutes": 10, "effect": "watch", "durationDays": 1},
             "repetition": {"enabled": True, "copies": 5, "windowHours": 24, "acrossAuthors": False,
                            "effect": "watch", "durationDays": 7}})
-        settings.patch(settings={"author_rules": {"enabled": True, "strikes": 2}})
-        patched = settings.patch(settings={"author_signals": {"velocity": {"enabled": True, "uploads": 5}}})
+        settings.update(settings={"author_rules": {"enabled": True, "strikes": 2}})
+        patched = settings.update(settings={"author_signals": {"velocity": {"enabled": True, "uploads": 5}}})
         self.assertEqual(self.client.requests[-1].body,
                          {"settings": {"authorSignals": {"velocity": {"enabled": True, "uploads": 5}}}})
         expected = json.loads(json.dumps(initial))
@@ -1244,11 +1250,11 @@ class MockProjectConfigurationTests(unittest.TestCase):
         expected["authorSignals"]["velocity"].update(enabled=True, uploads=5)
         self.assertEqual((patched["revision"], to_json(patched["settings"])), (3, expected))
         # ``None`` returns them to their defaults.
-        cleared = settings.patch(settings={"author_rules": None, "author_signals": None})
+        cleared = settings.update(settings={"author_rules": None, "author_signals": None})
         self.assertEqual((cleared["revision"], to_json(cleared["settings"])), (4, initial))
 
     def test_the_indexing_budget_is_sent_beside_the_settings(self) -> None:
-        self.client.project_settings.update(settings={"aiMediaSearchEnabled": True}, search_indexing_budget_units=12)
+        self.client.project_settings.replace(settings={"aiMediaSearchEnabled": True}, search_indexing_budget_units=12)
         self.assertEqual(self.client.requests[-1].body, {"settings": {"aiMediaSearchEnabled": True},
                                                          "searchIndexingBudgetUnits": 12})
 
@@ -1280,6 +1286,118 @@ class MockProjectConfigurationTests(unittest.TestCase):
         with self.assertRaises(CalmLensAPIError) as raised:
             self.client.metadata_fields.delete(field_id="userId")
         self.assertEqual(raised.exception.code, "usage/free-uploads-exhausted")
+
+    def test_uploaders_and_metadata_fields_crud_and_defaults(self) -> None:
+        # Uploader create, retrieve, update, duplicate key & revision conflict.
+        created = self.client.uploaders.create(key="avatars", name="Avatars")
+        self.assertEqual((created.last_response.status, created.revision, created.key), (201, 1, "avatars"))
+        self.assertEqual(self.client.uploaders.retrieve(uploader_id=created.id).id, created.id)
+        with self.assertRaises(CalmLensAPIError) as raised:
+            self.client.uploaders.create(key="avatars", name="Duplicate")
+        self.assertEqual((raised.exception.code, raised.exception.status), (error_codes.UPLOADER_KEY_TAKEN, 409))
+        updated = self.client.uploaders.update(uploader_id=created.id, revision=1, name="Member avatars")
+        self.assertEqual((updated.revision, updated.name), (2, "Member avatars"))
+        # Unchanged update keeps revision.
+        self.assertEqual(self.client.uploaders.update(uploader_id=created.id, name="Member avatars").revision, 2)
+        with self.assertRaises(CalmLensAPIError) as raised:
+            self.client.uploaders.update(uploader_id=created.id, revision=1, name="Stale")
+        self.assertEqual(raised.exception.code, error_codes.UPLOADER_REVISION_CONFLICT)
+
+        # Metadata field create (defaults icon/color), retrieve, update, duplicate.
+        field = self.client.metadata_fields.create(id="count", title="Count", type="number", description="Items")
+        self.assertEqual((field.last_response.status, field.icon, field.color, field.description),
+                         (201, "tag", "#64748b", "Items"))
+        self.assertEqual(self.client.metadata_fields.retrieve(field_id="count").title, "Count")
+        with self.assertRaises(CalmLensAPIError) as raised:
+            self.client.metadata_fields.create(id="count", title="Dup", type="number")
+        self.assertEqual((raised.exception.code, raised.exception.status),
+                         (error_codes.METADATA_FIELD_ALREADY_EXISTS, 409))
+        patched_field = self.client.metadata_fields.update(field_id="count", title="Total", description=None)
+        self.assertEqual(patched_field.title, "Total")
+        self.assertIsNone(patched_field.description)
+        self.assertIsNone(self.client.metadata_fields.retrieve(field_id="count").description)
+
+    def test_metadata_map_validation_alt_text_batch_visibility_search_cursor_events_and_signals(self) -> None:
+        self.client.metadata_fields.ensure(fields=[
+            {"id": "title", "title": "Title", "type": "string"},
+            {"id": "views", "title": "Views", "type": "number"},
+            {"id": "verified", "title": "Verified", "type": "boolean"},
+            {"id": "publishedAt", "title": "Published", "type": "date"},
+            {"id": "sourceUrl", "title": "Source", "type": "url"},
+        ])
+
+        # Asset create with valid metadata map and alt_text.
+        a1 = self.client.assets.create(
+            name="hero.png",
+            content={"data": b"png", "type": "image/png"},
+            alt_text="  Hero banner  ",
+            metadata={"title": "Main", "views": 42, "verified": True,
+                      "publishedAt": "2026-01-15T10:30:00Z", "sourceUrl": "https://example.com/a",
+                      "ignored": None},
+        )
+        a2 = self.client.assets.classify(
+            name="hero-two.png",
+            content={"data": b"png2", "type": "image/png"},
+            alt_text="Second hero",
+            metadata={"title": "Alt"},
+        )
+        self.assertEqual((a1.alt_text, a2.alt_text), ("Hero banner", "Second hero"))
+        self.assertEqual(a1.metadata, {"title": "Main", "views": 42, "verified": True,
+                                       "publishedAt": "2026-01-15T10:30:00Z", "sourceUrl": "https://example.com/a"})
+
+        # Declared field type enforcement on create, update, and batch update-metadata.
+        bad_metadata_cases = [
+            ({"views": "42"}, "validation/invalid-type"),
+            ({"views": True}, "validation/invalid-type"),
+            ({"verified": "true"}, "validation/invalid-type"),
+            ({"publishedAt": "not-a-date"}, "validation/invalid-value"),
+            ({"sourceUrl": "ftp://example.com/file"}, "validation/invalid-value"),
+        ]
+        for bad_meta, expected_code in bad_metadata_cases:
+            with self.subTest(bad_meta=bad_meta), self.assertRaises(CalmLensAPIError) as raised:
+                self.client.assets.create(name="bad.txt", content={"plainText": "hi"}, metadata=bad_meta)
+            self.assertEqual(raised.exception.details["issues"][0]["code"], expected_code)
+            with self.subTest(update=bad_meta), self.assertRaises(CalmLensAPIError) as raised:
+                self.client.assets.update(asset_id=a1.id, metadata=bad_meta)
+            self.assertEqual(raised.exception.details["issues"][0]["code"], expected_code)
+
+        # Batch update-metadata with None deletes key; set-visibility changes visibility.
+        self.client.assets.batch(asset_ids=[a1.id], operation="update-metadata",
+                                 metadata={"views": 99, "verified": None})
+        self.client.assets.batch(asset_ids=[a1.id, a2.id], operation="set-visibility", visibility="public")
+        refreshed = self.client.assets.retrieve(asset_id=a1.id)
+        self.assertEqual(refreshed.visibility, "public")
+        self.assertEqual(refreshed.metadata, {"title": "Main", "views": 99,
+                                              "publishedAt": "2026-01-15T10:30:00Z", "sourceUrl": "https://example.com/a"})
+        self.assertEqual(self.client.assets.update(asset_id=a1.id, metadata=None).metadata, {})
+
+        # Unscoped timeline route works & fail_next_request targets assets.listTimeline.
+        self.assertEqual(self.client.assets.list_timeline(asset_id=a1.id).items, [])
+        self.client.fail_next_request("usage/free-uploads-exhausted", operation="assets.listTimeline")
+        with self.assertRaises(CalmLensAPIError) as raised:
+            self.client.assets.list_timeline(asset_id=a1.id)
+        self.assertEqual(raised.exception.code, "usage/free-uploads-exhausted")
+
+        # Search cursor pagination & filters.
+        page1 = self.client.assets.search(query="hero", page_size=1, accept="image/*")
+        self.assertEqual((len(page1.items), page1.has_more, page1.next_cursor is not None), (1, True, True))
+        page2 = self.client.assets.search(query="hero", page_size=1, accept="image/*", cursor=page1.next_cursor)  # type: ignore[arg-type]
+        self.assertEqual((len(page2.items), page2.has_more, page2.next_cursor), (1, False, None))
+        self.assertNotEqual(page1.items[0].asset.id, page2.items[0].asset.id)
+        with self.assertRaises(CalmLensAPIError) as raised:
+            self.client.assets.search(query="other", cursor=page1.next_cursor)  # type: ignore[arg-type]
+        self.assertEqual(raised.exception.code, error_codes.CURSOR_INVALID)
+
+        # events.list defaults to since=0 when neither cursor nor since is supplied.
+        self.assertGreaterEqual(len(self.client.events.list().items), 2)
+
+        # authors.list_signals validates limit 1..100.
+        self.client.assets.classify(name="authored.txt", content={"plainText": "hi"}, author_id="author-1")
+        self.assertEqual(self.client.authors.list_signals(author_id="author-1", limit=10).items, [])
+        for bad_limit, code in ((0, "validation/too-small"), (101, "validation/too-big")):
+            with self.assertRaises(CalmLensAPIError) as raised:
+                self.client.authors.list_signals(author_id="author-1", limit=bad_limit)
+            self.assertEqual(raised.exception.details["issues"][0]["code"], code)
 
 
 if __name__ == "__main__":

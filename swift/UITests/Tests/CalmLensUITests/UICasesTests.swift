@@ -55,7 +55,7 @@ import ViewInspector
       listening = Task { await model.run(props.string("authorToken"), live: true) }
       view = AnyView(CommentsContent(model: model, messages: .comments, imageLoader: NoImages()))
     case "uploader":
-      let client = try CalmLensAppClient(uploaderId: props.string("uploaderId")!, uploadToken: props.string("uploadToken"), baseURL: baseURL,
+      let client = try CalmLensAppClient(uploaderId: props.string("uploaderId")!, token: props.string("uploadToken"), baseURL: baseURL,
         humanCheck: humanCheck, transport: script, retryBaseDelay: 0)
       let model = UploaderModel(client: client, onUploaded: { _ in }, onRejected: { _ in })
       view = AnyView(UploaderContent(model: model, messages: .uploader, multiple: false) {
@@ -74,11 +74,11 @@ import ViewInspector
         getToken: fresh.map { token in { @Sendable in token } }, baseURL: baseURL, transport: script)
       let uploaderId = props.string("uploaderId")
       let uploader = try uploaderId.map {
-        try CalmLensAppClient(uploaderId: $0, uploadToken: props.string("uploadToken"), baseURL: baseURL, humanCheck: humanCheck,
-          transport: script, retryBaseDelay: 0)
+        try CalmLensAppClient(uploaderId: $0, token: props.string("uploadToken"), projectId: props.string("projectId"),
+          baseURL: baseURL, humanCheck: humanCheck, transport: script, retryBaseDelay: 0)
       }
       let model = PickerModel(client: client, multiple: props["multiple"]?.bool ?? false, maxSelected: props["maxSelected"]?.double.map { Int($0) },
-        accept: props.string("accept"), folder: props.string("folder") ?? "/", uploads: uploaderId != nil, uploader: uploader,
+        accept: props.string("accept"), folderId: props.string("folderId"), uploads: uploaderId != nil, uploader: uploader,
         sources: uploaderId == nil ? [] : CalmLensFileSource.allCases, onSelect: { choices.chosen = $0.map(\.id) },
         onCancel: props["cancellable"]?.bool == true ? { choices.cancelled += 1 } : nil, onSelectionChange: nil)
       await model.loadIfNeeded()
@@ -133,8 +133,9 @@ import ViewInspector
     try await Task.sleep(nanoseconds: 50_000_000)
     #expect(script.mismatch == nil, "\(script.mismatch ?? "")")
     #expect(script.index == script.expected, "requests sent")
-    let wanted = c["humanChecks"]?.array?.map { HumanCheckRequired(mode: $0["mode"]!.string!, action: $0["action"]!.string!) } ?? []
-    #expect(await checks.all == wanted, "human checks")
+    let wanted = c["humanChecks"]?.array?.map { ($0["mode"]!.string!, $0["action"]!.string!) } ?? []
+    let actual = await checks.all.map { ($0.mode, $0.action) }
+    #expect(actual.count == wanted.count && zip(actual, wanted).allSatisfy { $0.0 == $1.0 && $0.1 == $1.1 }, "human checks")
   }
 
   typealias Element = InspectableView<ViewType.ClassifiedView>

@@ -3299,7 +3299,7 @@
     }
   },
   {
-    "code": "picker/token-required",
+    "code": "client-token/required",
     "status": 401,
     "kind": "authentication",
     "operation": "assets.retrieve",
@@ -3310,30 +3310,30 @@
       "status": 401,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-picker-token-required"
+        "x-request-id": "req-client-token-required"
       },
       "body": {
-        "code": "picker/token-required",
-        "message": "The media picker needs a picker token. Create one on your server with projects.createPickerToken and send it as `Authorization: Bearer <token>`.",
+        "code": "client-token/required",
+        "message": "This request needs a client token. Sign one on your server with clientTokens.sign and send it as `Authorization: Bearer <token>`.",
         "traceId": "trace-error",
-        "requestId": "req-picker-token-required",
+        "requestId": "req-client-token-required",
         "details": {
-          "reason": "picker_token_required"
+          "reason": "client_token_required"
         }
       }
     },
     "expected": {
-      "code": "picker/token-required",
+      "code": "client-token/required",
       "status": 401,
-      "requestId": "req-picker-token-required",
+      "requestId": "req-client-token-required",
       "retryAfter": null,
       "details": {
-        "reason": "picker_token_required"
+        "reason": "client_token_required"
       }
     }
   },
   {
-    "code": "picker/token-invalid",
+    "code": "client-token/invalid",
     "status": 401,
     "kind": "authentication",
     "operation": "assets.retrieve",
@@ -3344,30 +3344,30 @@
       "status": 401,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-picker-token-invalid"
+        "x-request-id": "req-client-token-invalid"
       },
       "body": {
-        "code": "picker/token-invalid",
-        "message": "The picker token isn't valid for this project, or the API key or member it acts for can no longer see these assets. Create a new one on your server.",
+        "code": "client-token/invalid",
+        "message": "The client token isn't valid for this project, lacks the required capability, or the API key that signed it can no longer access these resources.",
         "traceId": "trace-error",
-        "requestId": "req-picker-token-invalid",
+        "requestId": "req-client-token-invalid",
         "details": {
-          "reason": "picker_token_invalid"
+          "reason": "client_token_invalid"
         }
       }
     },
     "expected": {
-      "code": "picker/token-invalid",
+      "code": "client-token/invalid",
       "status": 401,
-      "requestId": "req-picker-token-invalid",
+      "requestId": "req-client-token-invalid",
       "retryAfter": null,
       "details": {
-        "reason": "picker_token_invalid"
+        "reason": "client_token_invalid"
       }
     }
   },
   {
-    "code": "picker/token-expired",
+    "code": "client-token/expired",
     "status": 401,
     "kind": "authentication",
     "operation": "assets.retrieve",
@@ -3378,30 +3378,64 @@
       "status": 401,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-picker-token-expired"
+        "x-request-id": "req-client-token-expired"
       },
       "body": {
-        "code": "picker/token-expired",
-        "message": "The picker token has expired. Create a new one on your server.",
+        "code": "client-token/expired",
+        "message": "The client token has expired. Sign a new one on your server.",
         "traceId": "trace-error",
-        "requestId": "req-picker-token-expired",
+        "requestId": "req-client-token-expired",
         "details": {
-          "reason": "picker_token_expired"
+          "reason": "client_token_expired"
         }
       }
     },
     "expected": {
-      "code": "picker/token-expired",
+      "code": "client-token/expired",
       "status": 401,
-      "requestId": "req-picker-token-expired",
+      "requestId": "req-client-token-expired",
       "retryAfter": null,
       "details": {
-        "reason": "picker_token_expired"
+        "reason": "client_token_expired"
       }
     }
   },
   {
-    "code": "picker/rate-limited",
+    "code": "client-token/used",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-client-token-used"
+      },
+      "body": {
+        "code": "client-token/used",
+        "message": "This single-use client token has already been used for an upload.",
+        "traceId": "trace-error",
+        "requestId": "req-client-token-used",
+        "details": {
+          "reason": "client_token_used"
+        }
+      }
+    },
+    "expected": {
+      "code": "client-token/used",
+      "status": 409,
+      "requestId": "req-client-token-used",
+      "retryAfter": null,
+      "details": {
+        "reason": "client_token_used"
+      }
+    }
+  },
+  {
+    "code": "client-token/rate-limited",
     "status": 429,
     "kind": "rate-limit",
     "operation": "assets.retrieve",
@@ -3412,26 +3446,26 @@
       "status": 429,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-picker-rate-limited",
+        "x-request-id": "req-client-token-rate-limited",
         "retry-after": "60"
       },
       "body": {
-        "code": "picker/rate-limited",
-        "message": "The media picker is listing too quickly. Wait a minute and try again.",
+        "code": "client-token/rate-limited",
+        "message": "Too many client read requests. Wait a minute and try again.",
         "traceId": "trace-error",
-        "requestId": "req-picker-rate-limited",
+        "requestId": "req-client-token-rate-limited",
         "details": {
-          "reason": "picker_rate_limited"
+          "reason": "client_token_rate_limited"
         }
       }
     },
     "expected": {
-      "code": "picker/rate-limited",
+      "code": "client-token/rate-limited",
       "status": 429,
-      "requestId": "req-picker-rate-limited",
+      "requestId": "req-client-token-rate-limited",
       "retryAfter": 60,
       "details": {
-        "reason": "picker_rate_limited"
+        "reason": "client_token_rate_limited"
       }
     }
   },
@@ -3708,6 +3742,40 @@
     }
   },
   {
+    "code": "post/not-visible",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-post-not-visible"
+      },
+      "body": {
+        "code": "post/not-visible",
+        "message": "Only published or limited posts can be featured.",
+        "traceId": "trace-error",
+        "requestId": "req-post-not-visible",
+        "details": {
+          "reason": "post_not_visible"
+        }
+      }
+    },
+    "expected": {
+      "code": "post/not-visible",
+      "status": 409,
+      "requestId": "req-post-not-visible",
+      "retryAfter": null,
+      "details": {
+        "reason": "post_not_visible"
+      }
+    }
+  },
+  {
     "code": "post/rate-limited",
     "status": 429,
     "kind": "rate-limit",
@@ -3807,74 +3875,6 @@
       "retryAfter": null,
       "details": {
         "reason": "author_session_invalid"
-      }
-    }
-  },
-  {
-    "code": "author/token-invalid",
-    "status": 401,
-    "kind": "authentication",
-    "operation": "assets.retrieve",
-    "args": {
-      "assetId": "asset-1"
-    },
-    "response": {
-      "status": 401,
-      "headers": {
-        "content-type": "application/json",
-        "x-request-id": "req-author-token-invalid"
-      },
-      "body": {
-        "code": "author/token-invalid",
-        "message": "The author token isn't valid for this project. Sign it with an active API key of the project.",
-        "traceId": "trace-error",
-        "requestId": "req-author-token-invalid",
-        "details": {
-          "reason": "author_token_invalid"
-        }
-      }
-    },
-    "expected": {
-      "code": "author/token-invalid",
-      "status": 401,
-      "requestId": "req-author-token-invalid",
-      "retryAfter": null,
-      "details": {
-        "reason": "author_token_invalid"
-      }
-    }
-  },
-  {
-    "code": "author/token-expired",
-    "status": 401,
-    "kind": "authentication",
-    "operation": "assets.retrieve",
-    "args": {
-      "assetId": "asset-1"
-    },
-    "response": {
-      "status": 401,
-      "headers": {
-        "content-type": "application/json",
-        "x-request-id": "req-author-token-expired"
-      },
-      "body": {
-        "code": "author/token-expired",
-        "message": "The author token has expired. Sign a new one.",
-        "traceId": "trace-error",
-        "requestId": "req-author-token-expired",
-        "details": {
-          "reason": "author_token_expired"
-        }
-      }
-    },
-    "expected": {
-      "code": "author/token-expired",
-      "status": 401,
-      "requestId": "req-author-token-expired",
-      "retryAfter": null,
-      "details": {
-        "reason": "author_token_expired"
       }
     }
   },
@@ -4763,40 +4763,6 @@
     }
   },
   {
-    "code": "uploader/token-required",
-    "status": 401,
-    "kind": "authentication",
-    "operation": "assets.retrieve",
-    "args": {
-      "assetId": "asset-1"
-    },
-    "response": {
-      "status": 401,
-      "headers": {
-        "content-type": "application/json",
-        "x-request-id": "req-uploader-token-required"
-      },
-      "body": {
-        "code": "uploader/token-required",
-        "message": "This uploader only accepts uploads with an upload token. Sign one on your server with uploadTokens.sign and pass it to the client.",
-        "traceId": "trace-error",
-        "requestId": "req-uploader-token-required",
-        "details": {
-          "reason": "uploader_token_required"
-        }
-      }
-    },
-    "expected": {
-      "code": "uploader/token-required",
-      "status": 401,
-      "requestId": "req-uploader-token-required",
-      "retryAfter": null,
-      "details": {
-        "reason": "uploader_token_required"
-      }
-    }
-  },
-  {
     "code": "remote-url/not-allowed",
     "status": 403,
     "kind": "permission-denied",
@@ -5241,75 +5207,7 @@
     }
   },
   {
-    "code": "upload-token/invalid",
-    "status": 401,
-    "kind": "authentication",
-    "operation": "assets.retrieve",
-    "args": {
-      "assetId": "asset-1"
-    },
-    "response": {
-      "status": 401,
-      "headers": {
-        "content-type": "application/json",
-        "x-request-id": "req-upload-token-invalid"
-      },
-      "body": {
-        "code": "upload-token/invalid",
-        "message": "The upload token is invalid. Sign a new one on your server with an active API key for this project.",
-        "traceId": "trace-error",
-        "requestId": "req-upload-token-invalid",
-        "details": {
-          "reason": "upload_token_invalid"
-        }
-      }
-    },
-    "expected": {
-      "code": "upload-token/invalid",
-      "status": 401,
-      "requestId": "req-upload-token-invalid",
-      "retryAfter": null,
-      "details": {
-        "reason": "upload_token_invalid"
-      }
-    }
-  },
-  {
-    "code": "upload-token/expired",
-    "status": 401,
-    "kind": "authentication",
-    "operation": "assets.retrieve",
-    "args": {
-      "assetId": "asset-1"
-    },
-    "response": {
-      "status": 401,
-      "headers": {
-        "content-type": "application/json",
-        "x-request-id": "req-upload-token-expired"
-      },
-      "body": {
-        "code": "upload-token/expired",
-        "message": "The upload token has expired. Sign a new one on your server.",
-        "traceId": "trace-error",
-        "requestId": "req-upload-token-expired",
-        "details": {
-          "reason": "upload_token_expired"
-        }
-      }
-    },
-    "expected": {
-      "code": "upload-token/expired",
-      "status": 401,
-      "requestId": "req-upload-token-expired",
-      "retryAfter": null,
-      "details": {
-        "reason": "upload_token_expired"
-      }
-    }
-  },
-  {
-    "code": "upload-token/used",
+    "code": "metadata-field/already-exists",
     "status": 409,
     "kind": "conflict",
     "operation": "assets.retrieve",
@@ -5320,25 +5218,25 @@
       "status": 409,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-upload-token-used"
+        "x-request-id": "req-metadata-field-already-exists"
       },
       "body": {
-        "code": "upload-token/used",
-        "message": "The upload token has already been used. Each token uploads one asset.",
+        "code": "metadata-field/already-exists",
+        "message": "A metadata field with this ID already exists in this project.",
         "traceId": "trace-error",
-        "requestId": "req-upload-token-used",
+        "requestId": "req-metadata-field-already-exists",
         "details": {
-          "reason": "upload_token_used"
+          "reason": "metadata_field_already_exists"
         }
       }
     },
     "expected": {
-      "code": "upload-token/used",
+      "code": "metadata-field/already-exists",
       "status": 409,
-      "requestId": "req-upload-token-used",
+      "requestId": "req-metadata-field-already-exists",
       "retryAfter": null,
       "details": {
-        "reason": "upload_token_used"
+        "reason": "metadata_field_already_exists"
       }
     }
   },

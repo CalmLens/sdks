@@ -124,8 +124,8 @@ asset with `client.events.retrieve_asset(event)` and acts on its **current**
   its `externalId`): nothing changes.
 
 **Events feed (pull).** Click **Check for decisions** in the review queue. The app calls
-`client.events.list(cursor: cursor, page_size: 50)` and follows `hasMore`. The first call without
-a cursor returns a cursor for "now". The app takes it before its first moderation request,
+`client.events.list(cursor: cursor, page_size: 50)` and follows `hasMore`. The first call passes
+`since:` set to "now" to get a cursor to poll from. The app takes it before its first moderation request,
 so only later events count. Pages are read with `client.events.each_page`. The cursor advances
 only after a whole page is applied, so a failed retrieval or deletion retries the page.
 Events already applied are skipped. A check that starts while another is running returns at

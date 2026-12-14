@@ -40,8 +40,10 @@ const PROPERTIES = [
   "submitLabel",
   "cancelLabel",
   "attachments",
+  "project",
   "uploaderId",
   "token",
+  "getToken",
   "tokenUrl",
   "baseUrl",
   "cdnBaseUrl",
@@ -93,6 +95,7 @@ export class CalmLensComposerElement extends BaseElement {
     "submit-label",
     "cancel-label",
     "no-attachments",
+    "project",
     "uploader-id",
     "token",
     "token-url",
@@ -107,6 +110,7 @@ export class CalmLensComposerElement extends BaseElement {
   #upgrading = false;
   #widget?: ComposerWidget;
   #tokenProp?: UploadControllerOptions<File>["token"];
+  #getToken?: UploadControllerOptions<File>["getToken"];
   #humanCheck?: UploadControllerOptions<File>["humanCheck"];
   #createUploadClient?: UploadControllerOptions<File>["createClient"];
   #upload?: UploadControllerOptions<File>["upload"];
@@ -241,6 +245,13 @@ export class CalmLensComposerElement extends BaseElement {
     setBooleanAttr(this, "no-attachments", !value);
   }
 
+  get project(): string | undefined {
+    return this.getAttribute("project") ?? undefined;
+  }
+  set project(value: string | undefined) {
+    setStringAttr(this, "project", value);
+  }
+
   get uploaderId(): string | undefined {
     return this.getAttribute("uploader-id") ?? undefined;
   }
@@ -285,6 +296,14 @@ export class CalmLensComposerElement extends BaseElement {
   }
   set token(value: UploadControllerOptions<File>["token"]) {
     this.#tokenProp = value;
+    if (!this.#upgrading) this.#render();
+  }
+
+  get getToken(): UploadControllerOptions<File>["getToken"] {
+    return this.#getToken;
+  }
+  set getToken(value: UploadControllerOptions<File>["getToken"]) {
+    this.#getToken = value;
     if (!this.#upgrading) this.#render();
   }
 
@@ -440,8 +459,10 @@ export class CalmLensComposerElement extends BaseElement {
       submitLabel: attribute("submit-label"),
       cancelLabel: attribute("cancel-label"),
       attachments: !this.hasAttribute("no-attachments"),
+      project: attribute("project"),
       uploaderId: attribute("uploader-id"),
       token: this.#tokenProp ?? attribute("token"),
+      getToken: this.#getToken,
       tokenUrl: attribute("token-url"),
       baseUrl: attribute("base-url"),
       cdnBaseUrl: attribute("cdn-base-url"),
@@ -525,6 +546,7 @@ declare global {
         cancelLabel?: string;
         "no-attachments"?: boolean | string;
         attachments?: boolean;
+        project?: string;
         "uploader-id"?: string;
         uploaderId?: string;
         token?: string;

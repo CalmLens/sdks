@@ -164,7 +164,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 107] = [
+pub(super) const OPERATIONS: [&str; 110] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -210,10 +210,7 @@ pub(super) const OPERATIONS: [&str; 107] = [
     "authors.deleteAvatar",
     "authors.updateProfile",
     "authors.endSessions",
-    "projects.getPlatformSettings",
-    "projects.updatePlatformSettings",
     "projects.importDiscussions",
-    "projects.createPickerToken",
     "domains.list",
     "domains.iterate",
     "domains.create",
@@ -257,12 +254,18 @@ pub(super) const OPERATIONS: [&str; 107] = [
     "lenses.delete",
     "uploaders.list",
     "uploaders.iterate",
+    "uploaders.retrieve",
+    "uploaders.create",
+    "uploaders.update",
     "uploaders.ensure",
     "uploaders.delete",
-    "projectSettings.get",
+    "projectSettings.retrieve",
+    "projectSettings.replace",
     "projectSettings.update",
-    "projectSettings.patch",
     "metadataFields.list",
+    "metadataFields.retrieve",
+    "metadataFields.create",
+    "metadataFields.update",
     "metadataFields.ensure",
     "metadataFields.delete",
     "events.list",
@@ -578,10 +581,13 @@ fn is_asset_id(value: &str) -> bool {
         body.len() == 20 && body.bytes().all(|byte| byte.is_ascii_alphanumeric())
     })
 }
-/// The asset fields the API always sets: `metadata`, `tags` and `autoTags` are lists, empty when
-/// there are none, and `visibility` is `private` unless the asset is public.
+/// The asset fields the API always sets: `metadata` is an object, `tags` and `autoTags` are lists,
+/// empty when there are none, and `visibility` is `private` unless the asset is public.
 fn always_set(asset: &mut Value) {
-    for key in ["metadata", "tags", "autoTags"] {
+    if asset["metadata"].is_null() {
+        asset["metadata"] = json!({});
+    }
+    for key in ["tags", "autoTags"] {
         if asset[key].is_null() {
             asset[key] = json!([]);
         }
@@ -802,36 +808,98 @@ fn coerced_count(path: &str, sent: Option<&Value>) -> Outcome<Option<u64>> {
     }
     Ok(Some(number as u64))
 }
-/// Refuses `metadata` the API's schema refuses: it is `null` or a list of `{ id, value }`
-/// objects with a string `id` and any JSON `value`.
+/// Refuses `metadata` the API's schema refuses: it is `null` or a JSON object of at most 100
+/// entries.
 fn check_metadata(metadata: Option<&Value>) -> Outcome<()> {
     let Some(metadata) = metadata.filter(|metadata| !metadata.is_null()) else {
         return Ok(());
     };
-    let items = metadata
-        .as_array()
+    let entries = metadata
+        .as_object()
         .ok_or_else(|| validation(IssueCode::InvalidType, "metadata", Some(metadata)))?;
-    for (index, item) in items.iter().enumerate() {
-        let path = format!("metadata.{index}");
-        let fields = item
-            .as_object()
-            .ok_or_else(|| validation(IssueCode::InvalidType, &path, Some(item)))?;
-        if !fields.get("id").is_some_and(Value::is_string) {
-            return Err(validation(
-                IssueCode::InvalidType,
-                &format!("{path}.id"),
-                fields.get("id"),
-            ));
-        }
-        if !fields.contains_key("value") {
-            return Err(validation(
-                IssueCode::InvalidValue,
-                &format!("{path}.value"),
-                None,
-            ));
-        }
+    if entries.len() > 100 {
+        return Err(validation(IssueCode::TooBig, "metadata", Some(metadata)));
     }
     Ok(())
+}
+
+/// Normalizes input metadata map into stored public metadata (`null` entries omitted).
+fn clean_metadata(metadata: &Map<String, Value>) -> Value {
+    let cleaned: Map<String, Value> = metadata
+        .iter()
+        .filter(|(_, value)| !value.is_null())
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect();
+    Value::Object(cleaned)
+}
+
+fn is_valid_iso_date(value: &str) -> bool {
+    static DATE: std::sync::OnceLock<regex_lite::Regex> = std::sync::OnceLock::new();
+    let re = DATE.get_or_init(|| {
+        regex_lite::Regex::new(
+            r"(?i)^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|([+-])(\d{2}):?(\d{2}))?)?$",
+        )
+        .expect("valid ISO date regex")
+    });
+    let Some(caps) = re.captures(value) else {
+        return false;
+    };
+    let year: u32 = caps[1].parse().unwrap_or(0);
+    let month: u32 = caps[2].parse().unwrap_or(0);
+    let day: u32 = caps[3].parse().unwrap_or(0);
+    let max_day = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 {
+                29
+            } else {
+                28
+            }
+        }
+        _ => return false,
+    };
+    if day == 0 || day > max_day {
+        return false;
+    }
+    if let (Some(hour), Some(minute)) = (caps.get(4), caps.get(5)) {
+        let h: u32 = hour.as_str().parse().unwrap_or(99);
+        let m: u32 = minute.as_str().parse().unwrap_or(99);
+        let s: u32 = caps
+            .get(6)
+            .map_or(0, |sec| sec.as_str().parse().unwrap_or(99));
+        if h > 23 || m > 59 || s > 59 {
+            return false;
+        }
+    }
+    if let (Some(oh), Some(om)) = (caps.get(8), caps.get(9)) {
+        let h: u32 = oh.as_str().parse().unwrap_or(99);
+        let m: u32 = om.as_str().parse().unwrap_or(99);
+        if h > 23 || m > 59 {
+            return false;
+        }
+    }
+    true
+}
+
+fn trim_alt_text(sent: Option<&Value>) -> Outcome<Option<Value>> {
+    match sent {
+        None => Ok(None),
+        Some(Value::Null) => Ok(Some(Value::Null)),
+        Some(Value::String(text)) => {
+            let trimmed = text.trim();
+            if trimmed.encode_utf16().count() > 500 {
+                let sent = Value::from(trimmed);
+                return Err(validation(IssueCode::TooBig, "altText", Some(&sent)));
+            }
+            if trimmed.is_empty() {
+                Ok(Some(Value::Null))
+            } else {
+                Ok(Some(Value::String(trimmed.to_owned())))
+            }
+        }
+        Some(other) => Err(validation(IssueCode::InvalidType, "altText", Some(other))),
+    }
 }
 /// Refuses a moderation `context` the API's schema refuses: an object holding only `items`, a
 /// list of at most 20 objects holding only a string `assetId`.
@@ -1241,8 +1309,9 @@ pub(super) fn under<'a>(url: &'a reqwest::Url, base: &str) -> Option<&'a str> {
     (rest.is_empty() || rest.starts_with('/')).then_some(rest)
 }
 /// The asset fields an upload carries in its body: the API refuses them in the query string.
-const UPLOAD_OPTION_KEYS: [&str; 13] = [
+const UPLOAD_OPTION_KEYS: [&str; 14] = [
     "name",
+    "altText",
     "processingOptions",
     "visibility",
     "metadata",
@@ -1670,13 +1739,14 @@ fn check_batch_tags(sent: Option<&Value>) -> Outcome<Vec<String>> {
     Ok(trimmed)
 }
 /// Applies a batch edit to `asset` as the API does (editedValues): tags added or removed keep the
-/// asset's others, and metadata items are set by ID, a `null` value removing one. Returns whether
-/// anything changed.
+/// asset's others, and metadata entries are merged by key, a `null` value removing one. Returns
+/// whether anything changed.
 fn batch_edit(
     asset: &mut Value,
     operation: &str,
     tags: &[String],
-    metadata: Option<&[Value]>,
+    visibility: Option<&str>,
+    metadata: Option<&Map<String, Value>>,
 ) -> bool {
     let current: Vec<String> = asset["tags"]
         .as_array()
@@ -1702,23 +1772,31 @@ fn batch_edit(
             asset["tags"] = json!(kept);
             changed
         }
+        "set-visibility" => {
+            let Some(visibility) = visibility else {
+                return false;
+            };
+            if asset["visibility"].as_str() == Some(visibility) {
+                false
+            } else {
+                asset["visibility"] = Value::String(visibility.to_owned());
+                true
+            }
+        }
         "update-metadata" => {
-            let mut items: Vec<Value> = asset["metadata"].as_array().cloned().unwrap_or_default();
-            for item in metadata.into_iter().flatten() {
-                let position = items
-                    .iter()
-                    .position(|existing| existing["id"] == item["id"]);
-                match (position, item["value"].is_null()) {
-                    (Some(position), true) => {
-                        items.remove(position);
-                    }
-                    (Some(position), false) => items[position] = item.clone(),
-                    (None, true) => {}
-                    (None, false) => items.push(item.clone()),
+            let mut entries: Map<String, Value> =
+                asset["metadata"].as_object().cloned().unwrap_or_default();
+            for (key, value) in metadata.into_iter().flatten() {
+                if value.is_null() {
+                    entries.remove(key);
+                } else {
+                    entries.insert(key.clone(), value.clone());
                 }
             }
-            asset["metadata"] = Value::Array(items);
-            true
+            let updated = Value::Object(entries);
+            let changed = updated != asset["metadata"];
+            asset["metadata"] = updated;
+            changed
         }
         _ => false,
     }
@@ -2737,7 +2815,8 @@ impl Backend {
         let operation = match body.get("operation").and_then(Value::as_str) {
             Some(
                 operation @ ("delete" | "delete-permanently" | "restore" | "remove-content"
-                | "add-tags" | "remove-tags" | "move" | "update-metadata" | "auto-tag"),
+                | "add-tags" | "remove-tags" | "move" | "set-visibility" | "update-metadata"
+                | "auto-tag"),
             ) => operation.to_owned(),
             _ => {
                 return Err(validation(
@@ -2762,25 +2841,25 @@ impl Backend {
             }
             sent => return Err(validation(IssueCode::InvalidType, "folderId", sent)),
         };
+        let visibility = match body.get("visibility") {
+            None => None,
+            Some(Value::String(vis)) if vis == "public" || vis == "private" => {
+                Some(vis.clone())
+            }
+            sent => return Err(validation(IssueCode::InvalidValue, "visibility", sent)),
+        };
         let metadata = match body.get("metadata") {
             None => None,
-            Some(Value::Array(items)) => {
-                check_metadata(body.get("metadata"))?;
-                if items.is_empty() {
+            Some(sent @ Value::Object(entries)) => {
+                self.assert_valid_metadata(Some(sent))?;
+                if entries.is_empty() {
                     return Err(validation(
                         IssueCode::TooSmall,
                         "metadata",
                         body.get("metadata"),
                     ));
                 }
-                if items.len() > 100 {
-                    return Err(validation(
-                        IssueCode::TooBig,
-                        "metadata",
-                        body.get("metadata"),
-                    ));
-                }
-                Some(items.clone())
+                Some(entries.clone())
             }
             sent => return Err(validation(IssueCode::InvalidType, "metadata", sent)),
         };
@@ -2788,13 +2867,14 @@ impl Backend {
         let needed = match operation.as_str() {
             "add-tags" | "remove-tags" => Some("tags"),
             "move" => Some("folderId"),
+            "set-visibility" => Some("visibility"),
             "update-metadata" => Some("metadata"),
             _ => None,
         };
         if let Some(needed) = needed.filter(|needed| !body.contains_key(*needed)) {
             return Err(validation(IssueCode::InvalidValue, needed, None));
         }
-        for field in ["tags", "folderId", "metadata"] {
+        for field in ["tags", "folderId", "visibility", "metadata"] {
             if Some(field) != needed && body.contains_key(field) {
                 return Err(validation(IssueCode::InvalidValue, field, body.get(field)));
             }
@@ -2810,6 +2890,9 @@ impl Backend {
             let asset = self.own_asset(id, include_trashed)?;
             if include_trashed {
                 self.require_grant("assets:trash", text(&asset["folderId"]))?;
+            }
+            if operation == "set-visibility" {
+                self.require_grant("assets:share", text(&asset["folderId"]))?;
             }
             // A child is part of its parent's one decision: deleted and restored only with it.
             if matches!(
@@ -2859,7 +2942,13 @@ impl Backend {
                     self.move_with_children(&asset, folder, now);
                 }
                 edit => {
-                    if batch_edit(&mut asset, edit, &tags, metadata.as_deref()) {
+                    if batch_edit(
+                        &mut asset,
+                        edit,
+                        &tags,
+                        visibility.as_deref(),
+                        metadata.as_ref(),
+                    ) {
                         asset["updatedAt"] = now.into();
                         self.storage
                             .assets
@@ -3059,7 +3148,7 @@ impl Backend {
         } else {
             Map::new()
         };
-        // Like the API: a new folder, hash list, entry, policy or picker token is 201 Created, a queued batch 202
+        // Like the API: a new folder, hash list, entry, policy or domain is 201 Created, a queued batch 202
         // Accepted. Adding a hash a list already holds returns the entry with 200.
         let entries = self.storage.hash_list_entries.len();
         self.created_review = false;
@@ -3071,7 +3160,8 @@ impl Backend {
                 | "policies.create"
                 | "lenses.create"
                 | "domains.create"
-                | "projects.createPickerToken",
+                | "uploaders.create"
+                | "metadataFields.create",
             ) => 201,
             Some("hashLists.addEntry") if self.storage.hash_list_entries.len() > entries => 201,
             // A new review; the one already waiting is 200.
@@ -3133,9 +3223,6 @@ impl Backend {
                     }
                     ("POST", "hash-lists") => self.create_hash_list(body, now),
                     ("GET", "authors") => self.list_authors(q),
-                    ("GET", "platform-settings") => Ok(self.platform_settings(now)),
-                    ("PATCH", "platform-settings") => self.update_platform_settings(body, now),
-                    ("POST", "picker-tokens") => self.create_picker_token(body, now),
                     ("POST", "discussion-imports") => {
                         self.import_discussions(&self.options.project_id.clone(), body)
                     }
@@ -3144,7 +3231,7 @@ impl Backend {
                     ("GET", "domains") => self.list_domains(q),
                     ("POST", "domains") => self.create_domain(body, now),
                     ("GET", _) if matches!(route, [authors, _, signals] if authors == "authors" && signals == "signals") => {
-                        self.list_author_signals(&route[1])
+                        self.list_author_signals(&route[1], q)
                     }
                     ("GET", _) if matches!(route, [authors, _, export] if authors == "authors" && export == "export") => {
                         self.export_author(&route[1])
@@ -3172,18 +3259,23 @@ impl Backend {
                     ("GET", _) if matches!(route, [assets, by, _] if assets == "assets" && by == "by-external-id") => {
                         self.find_by_external_id(&route[2])
                     }
-                    ("GET", _) if matches!(route, [assets, _, timeline] if assets == "assets" && timeline == "timeline") => {
-                        timeline_page(self.own_asset(&route[1], false)?, q)
-                    }
                     ("POST", "assets/batch") => self.batch(body, now),
                     (_, "policy") => self.project_policy_route(method, body),
                     ("GET", "uploaders") => self.list_uploaders(q),
+                    ("POST", "uploaders") => self.create_uploader(&body, now),
                     ("PUT", "uploaders") => self.ensure_uploaders(&body, now),
                     ("GET", "settings") => Ok(self.project_settings_json()),
                     ("PUT", "settings") => self.update_project_settings(&body),
                     ("PATCH", "settings") => self.patch_project_settings(&body),
                     ("GET", "metadata-fields") => Ok(self.metadata_fields_json()),
+                    ("POST", "metadata-fields") => self.create_metadata_field(&body),
                     ("PUT", "metadata-fields") => self.ensure_metadata_fields(&body),
+                    ("GET", _) if matches!(route, [fields, _] if fields == "metadata-fields") => {
+                        self.retrieve_metadata_field(&route[1])
+                    }
+                    ("PATCH", _) if matches!(route, [fields, _] if fields == "metadata-fields") => {
+                        self.update_metadata_field(&route[1], &body)
+                    }
                     ("DELETE", _) if matches!(route, [fields, _] if fields == "metadata-fields") => {
                         self.delete_metadata_field(&route[1], q)
                     }
@@ -3199,6 +3291,11 @@ impl Backend {
                     ),
                     _ => Err(unknown_route()),
                 }
+            }
+            [scope, id, suffix]
+                if scope == "assets" && method == "GET" && suffix == "timeline" =>
+            {
+                timeline_page(self.own_asset(id, false)?, q)
             }
             [scope, id, suffix]
                 if scope == "assets" && method == "POST" && suffix == "decision" =>
@@ -3221,6 +3318,10 @@ impl Backend {
             [scope, id] if scope == "domains" => self.domain_route(method, id, body, now),
             [scope, id] if scope == "threads" => self.thread_route(method, id, body),
             [scope, id] if scope == "posts" => self.post_route(method, id, body, now),
+            [scope, id] if scope == "uploaders" && method == "GET" => self.retrieve_uploader(id),
+            [scope, id] if scope == "uploaders" && method == "PATCH" => {
+                self.update_uploader(id, &body, now)
+            }
             [scope, id] if scope == "uploaders" && method == "DELETE" => self.delete_uploader(id),
             [scope, id, suffix @ ..] if scope == "hash-lists" => {
                 self.hash_list_route(method, id, &suffix.join("/"), body, q, now)
@@ -3958,12 +4059,14 @@ impl Backend {
             }
         };
         let start = match q.get("cursor") {
-            // Events are kept in the order they were created: start at the first at or after it.
-            None if since.is_some() => events
-                .iter()
-                .position(|event| event["createdAt"].as_u64() >= since)
-                .unwrap_or(events.len()),
-            None => events.len(),
+            // Events are kept in the order they were created: start at the first at or after it,
+            // defaulting to 0 (`since = 0`) when both `cursor` and `since` are omitted.
+            None => since.map_or(0, |since| {
+                events
+                    .iter()
+                    .position(|event| event["createdAt"].as_u64() >= Some(since))
+                    .unwrap_or(events.len())
+            }),
             Some(cursor) => cursor
                 .strip_suffix(&format!("_mock{filters}"))
                 .and_then(|n| n.parse::<usize>().ok())
@@ -4352,6 +4455,22 @@ impl Backend {
                 uploader_id,
             ));
         }
+        let raw_folder_id = q.get("folderId").map(String::as_str);
+        let folder_filter: Option<Option<&str>> = match raw_folder_id {
+            None => None,
+            Some("null" | "") => Some(None),
+            Some(id) => {
+                self.folder(id)?;
+                Some(Some(id))
+            }
+        };
+        let raw_accept = q.get("accept").filter(|value| !value.is_empty());
+        let accept_patterns: Option<Vec<String>> = raw_accept.map(|raw| {
+            raw.split(',')
+                .map(|part| part.trim().to_lowercase())
+                .filter(|part| !part.is_empty())
+                .collect()
+        });
         // Like the API (listedAssetCondition): the trash is left out unless `trashed=true` lists
         // only it, and earlier versions, replaced by a newer upload, are never listed.
         let trashed = match q.get("trashed").map(String::as_str) {
@@ -4380,6 +4499,8 @@ impl Backend {
         let scope = json!([
             self.options.project_id,
             uploader_id,
+            folder_filter,
+            raw_accept,
             q.get("filter"),
             trashed
         ])
@@ -4392,6 +4513,22 @@ impl Backend {
                         .is_ok())
                 && asset["replacedByAssetId"].is_null()
                 && uploader_id.is_none_or(|uploader| asset["uploaderId"] == uploader.as_str())
+                && folder_filter.is_none_or(|want| asset["folderId"].as_str() == want)
+                && accept_patterns.as_ref().is_none_or(|patterns| {
+                    let format = asset["content"]["format"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_lowercase();
+                    patterns.iter().any(|pattern| {
+                        if pattern == "*" || pattern == "*/*" {
+                            true
+                        } else if let Some(prefix) = pattern.strip_suffix('*') {
+                            format.starts_with(prefix)
+                        } else {
+                            format == *pattern
+                        }
+                    })
+                })
         })
     }
     /// `GET /projects/:projectId/authors`: most recently seen first unless `sort` says
@@ -4512,7 +4649,8 @@ impl Backend {
     }
     /// `GET /projects/:projectId/authors/:authorId/signals`: the mock records no bot or spam
     /// signals, so a known author's list is empty.
-    fn list_author_signals(&self, author_id: &str) -> Outcome<Value> {
+    fn list_author_signals(&self, author_id: &str, q: &HashMap<String, String>) -> Outcome<Value> {
+        let _limit = bounded(q.get("limit"), 50, 1, 100, "limit")?;
         self.author_index(author_id)?;
         Ok(json!({ "items": [] }))
     }
@@ -4809,6 +4947,63 @@ impl Backend {
         Ok(entry)
     }
 
+    fn assert_valid_metadata(&self, metadata: Option<&Value>) -> Outcome<()> {
+        check_metadata(metadata)?;
+        let Some(entries) = metadata.and_then(Value::as_object) else {
+            return Ok(());
+        };
+        let fields = self.metadata_fields();
+        if fields.is_empty() {
+            return Ok(());
+        }
+        for (key, value) in entries {
+            if value.is_null() {
+                continue;
+            }
+            let Some(field) = fields.iter().find(|field| field["id"] == key.as_str()) else {
+                continue;
+            };
+            let path = format!("metadata.{key}");
+            match field["type"].as_str() {
+                Some("string") => {
+                    if !value.is_string() {
+                        return Err(validation(IssueCode::InvalidType, &path, Some(value)));
+                    }
+                }
+                Some("number") => {
+                    if !value.as_f64().is_some_and(f64::is_finite) {
+                        return Err(validation(IssueCode::InvalidType, &path, Some(value)));
+                    }
+                }
+                Some("boolean") => {
+                    if !value.is_boolean() {
+                        return Err(validation(IssueCode::InvalidType, &path, Some(value)));
+                    }
+                }
+                Some("date") => {
+                    let Some(text) = value.as_str() else {
+                        return Err(validation(IssueCode::InvalidType, &path, Some(value)));
+                    };
+                    if !is_valid_iso_date(text) {
+                        return Err(validation(IssueCode::InvalidValue, &path, Some(value)));
+                    }
+                }
+                Some("url") => {
+                    let Some(text) = value.as_str() else {
+                        return Err(validation(IssueCode::InvalidType, &path, Some(value)));
+                    };
+                    let ok = reqwest::Url::parse(text)
+                        .is_ok_and(|parsed| matches!(parsed.scheme(), "http" | "https"));
+                    if !ok {
+                        return Err(validation(IssueCode::InvalidValue, &path, Some(value)));
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
     /// `POST /projects/:id/assets`. `x-calmlens-upload` is empty for a JSON body (plain text in
     /// `content` or `part`, or a URL), `content` for an upload form with the whole file and
     /// `part` for one with the first part of a multipart upload. Like the API, asset fields in
@@ -4937,7 +5132,8 @@ impl Backend {
         };
         let mime = mime.as_str();
         let raw = bytes.as_slice();
-        check_metadata(options.get("metadata"))?;
+        self.assert_valid_metadata(options.get("metadata"))?;
+        let alt_text = trim_alt_text(options.get("altText"))?;
         if !options.get("name").is_some_and(Value::is_string) {
             return Err(validation(
                 IssueCode::InvalidType,
@@ -5073,7 +5269,7 @@ impl Backend {
             "id": id, "projectId": self.options.project_id, "parentId": null, "parentPages": [],
             "folderId": null, "uploaderId": null, "createdAt": now, "updatedAt": now,
             "name": null, "externalId": null, "externalUrl": null,
-            "type": kind, "metadata": [], "authorId": null, "context": null, "tags": [],
+            "type": kind, "metadata": {}, "authorId": null, "context": null, "tags": [],
             "autoTags": [], "altText": null, "visibility": "private",
             // Set as the asset leaves the mock (`publish`).
             "sequence": 0,
@@ -5134,7 +5330,6 @@ impl Backend {
         self.processing_options.insert(id.clone(), processing);
         for key in [
             "name",
-            "metadata",
             "tags",
             "authorId",
             "externalUrl",
@@ -5145,6 +5340,12 @@ impl Backend {
             if let Some(value) = options.get(key) {
                 asset[key] = value.clone();
             }
+        }
+        if let Some(entries) = options.get("metadata").and_then(Value::as_object) {
+            asset["metadata"] = clean_metadata(entries);
+        }
+        if let Some(alt_text) = alt_text {
+            asset["altText"] = alt_text;
         }
         asset["externalId"] = external_id;
         asset["versionExternalId"] = version_external_id;
@@ -5387,7 +5588,8 @@ impl Backend {
             {
                 return Err(unknown_field("", unknown));
             }
-            check_metadata(body.get("metadata"))?;
+            self.assert_valid_metadata(body.get("metadata"))?;
+            trim_alt_text(body.get("altText"))?;
             if body.get("name").is_some_and(Value::is_null) {
                 return Err(validation(IssueCode::InvalidType, "name", body.get("name")));
             }
@@ -5527,7 +5729,18 @@ impl Backend {
                     self.check_external_id(external, Some(id))?;
                 }
                 for (key, value) in body {
-                    asset[key] = value;
+                    if key == "metadata" {
+                        asset["metadata"] = match value.as_object() {
+                            Some(entries) => clean_metadata(entries),
+                            None => json!({}),
+                        };
+                    } else if key == "altText" {
+                        if let Some(trimmed) = trim_alt_text(Some(&value))? {
+                            asset["altText"] = trimmed;
+                        }
+                    } else {
+                        asset[key] = value;
+                    }
                 }
                 always_set(&mut asset);
                 asset["updatedAt"] = now.into();
@@ -5646,6 +5859,7 @@ impl Backend {
     /// start of a word, the others anywhere. Results rank by the API's keyword score, then newest
     /// first. Semantic search is not simulated.
     fn search(&self, q: &HashMap<String, String>) -> Outcome<Value> {
+        use base64::Engine;
         // Like the API's query schema: a trimmed query of 1 to 200 characters, 1 to 20 results.
         let Some(sent) = q.get("query") else {
             return Err(validation(IssueCode::InvalidType, "query", None));
@@ -5659,6 +5873,82 @@ impl Backend {
             return Err(query_validation(IssueCode::TooBig, "query", Some(sent)));
         }
         let page_size = bounded_coerced(q.get("pageSize"), 10, 1, 20, "pageSize")?;
+        let mode = match q.get("mode").map(String::as_str) {
+            None => "hybrid",
+            Some(mode @ ("keyword" | "semantic" | "hybrid")) => mode,
+            Some(_) => return Err(query_validation(IssueCode::InvalidValue, "mode", q.get("mode"))),
+        };
+        let uploader_id = q.get("uploaderId");
+        if uploader_id.is_some_and(|id| !discussions::is_id(id, "upl")) {
+            return Err(query_validation(
+                IssueCode::InvalidFormat,
+                "uploaderId",
+                uploader_id,
+            ));
+        }
+        let folder_id = q.get("folderId").filter(|id| !id.is_empty());
+        let filter_subtree = match folder_id {
+            None => None,
+            Some(root) => {
+                self.folder(root)?;
+                let mut subtree = std::collections::HashSet::new();
+                subtree.insert(root.clone());
+                loop {
+                    let before = subtree.len();
+                    for (id, folder) in &self.storage.folders {
+                        if folder["projectId"] == self.options.project_id.as_str()
+                            && folder["parentId"]
+                                .as_str()
+                                .is_some_and(|parent| subtree.contains(parent))
+                        {
+                            subtree.insert(id.clone());
+                        }
+                    }
+                    if subtree.len() == before {
+                        break;
+                    }
+                }
+                Some(subtree)
+            }
+        };
+        let raw_accept = q.get("accept").filter(|value| !value.is_empty());
+        let accept_patterns: Option<Vec<String>> = raw_accept.map(|raw| {
+            raw.split(',')
+                .map(|part| part.trim().to_lowercase())
+                .filter(|part| !part.is_empty())
+                .collect()
+        });
+        let offset = match q.get("cursor") {
+            None => 0usize,
+            Some(raw_cursor) => {
+                if raw_cursor.is_empty() || raw_cursor.len() > 2048 {
+                    return Err(fail(ErrorCode::CursorInvalid, "Invalid cursor"));
+                }
+                let parsed = base64::engine::general_purpose::URL_SAFE_NO_PAD
+                    .decode(raw_cursor)
+                    .ok()
+                    .and_then(|bytes| String::from_utf8(bytes).ok())
+                    .and_then(|text| serde_json::from_str::<Vec<Value>>(&text).ok())
+                    .filter(|arr| arr.len() == 6);
+                let Some(arr) = parsed else {
+                    return Err(fail(ErrorCode::CursorInvalid, "Invalid cursor"));
+                };
+                let valid_offset = arr[0]
+                    .as_u64()
+                    .filter(|&n| n >= 1)
+                    .and_then(|n| usize::try_from(n).ok());
+                let matches_filter = valid_offset.is_some()
+                    && arr[1].as_str() == Some(query)
+                    && arr[2].as_str() == Some(mode)
+                    && arr[3].as_str() == uploader_id.map(String::as_str)
+                    && arr[4].as_str() == folder_id.map(String::as_str)
+                    && arr[5].as_str() == raw_accept.map(String::as_str);
+                if !matches_filter {
+                    return Err(fail(ErrorCode::CursorInvalid, "Invalid cursor"));
+                }
+                valid_offset.expect("checked above")
+            }
+        };
         let normalized = query.to_lowercase();
         let mut tokens: Vec<&str> = Vec::new();
         for token in normalized.split_whitespace() {
@@ -5670,6 +5960,35 @@ impl Backend {
         for asset in self.storage.assets.values() {
             if asset["projectId"] != self.options.project_id.as_str() {
                 continue;
+            }
+            if uploader_id.is_some_and(|uploader| asset["uploaderId"] != uploader.as_str()) {
+                continue;
+            }
+            if let Some(subtree) = &filter_subtree {
+                if !asset["folderId"]
+                    .as_str()
+                    .is_some_and(|folder| subtree.contains(folder))
+                {
+                    continue;
+                }
+            }
+            if let Some(patterns) = &accept_patterns {
+                let format = asset["content"]["format"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_lowercase();
+                let matches_accept = patterns.iter().any(|pattern| {
+                    if pattern == "*" || pattern == "*/*" {
+                        true
+                    } else if let Some(prefix) = pattern.strip_suffix('*') {
+                        format.starts_with(prefix)
+                    } else {
+                        format == *pattern
+                    }
+                });
+                if !matches_accept {
+                    continue;
+                }
             }
             let values = SEARCH_FIELDS.map(|field| {
                 match lookup(asset, field) {
@@ -5730,12 +6049,38 @@ impl Backend {
                 .then_with(|| compare(&b.2["createdAt"], &a.2["createdAt"]))
                 .then_with(|| compare(&b.2["id"], &a.2["id"]))
         });
+        let total = matches.len();
+        let has_more = offset.saturating_add(page_size) < total;
+        let next_cursor = if has_more {
+            Some(
+                base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(
+                    json!([
+                        offset + page_size,
+                        query,
+                        mode,
+                        uploader_id,
+                        folder_id,
+                        raw_accept
+                    ])
+                    .to_string(),
+                ),
+            )
+        } else {
+            None
+        };
         let items: Vec<Value> = matches
             .into_iter()
+            .skip(offset)
             .take(page_size)
             .map(|(score, fields, asset)| json!({"asset": asset, "score": score, "matchedFields": fields}))
             .collect();
-        Ok(json!({"query": query, "items": items, "semanticStatus": "disabled"}))
+        Ok(json!({
+            "query": query,
+            "items": items,
+            "semanticStatus": "disabled",
+            "nextCursor": next_cursor,
+            "hasMore": has_more,
+        }))
     }
 
     /// A CDN request, served like the CDN: `200` with `Content-Type`, `Content-Length`,
@@ -6283,12 +6628,12 @@ impl Backend {
             ("GET", ["projects", _, "assets", "by-external-id", _]) => {
                 "assets.retrieveByExternalId"
             }
-            ("GET", ["projects", _, "assets", _, "timeline"]) => "assets.listTimeline",
             ("POST", ["projects", _, "assets", "batch"]) => "assets.batch",
             ("POST", ["projects", _, "assets"]) if no_wait => "assets.create",
             ("POST", ["projects", _, "assets"]) if is_text_upload(headers, body) => "text.classify",
             ("POST", ["projects", _, "assets"]) => "assets.classify",
             ("GET", ["assets", _]) => "assets.retrieve",
+            ("GET", ["assets", _, "timeline"]) => "assets.listTimeline",
             ("PATCH", ["assets", _]) => "assets.update",
             ("DELETE", ["assets", _]) => "assets.delete",
             ("POST", ["assets", _, "restore"]) => "assets.restore",
@@ -6317,10 +6662,7 @@ impl Backend {
             ("DELETE", ["projects", _, "authors", _, "avatar"]) => "authors.deleteAvatar",
             ("PATCH", ["projects", _, "authors", _, "profile"]) => "authors.updateProfile",
             ("DELETE", ["projects", _, "authors", _, "sessions"]) => "authors.endSessions",
-            ("GET", ["projects", _, "platform-settings"]) => "projects.getPlatformSettings",
-            ("PATCH", ["projects", _, "platform-settings"]) => "projects.updatePlatformSettings",
             ("POST", ["projects", _, "discussion-imports"]) => "projects.importDiscussions",
-            ("POST", ["projects", _, "picker-tokens"]) => "projects.createPickerToken",
             ("GET", ["projects", _, "domains"]) => "domains.list",
             ("POST", ["projects", _, "domains"]) => "domains.create",
             ("GET", ["domains", _]) => "domains.retrieve",
@@ -6351,13 +6693,19 @@ impl Backend {
             ("GET", ["projects", _, "policy"]) => "policies.retrieveAssigned",
             ("PUT", ["projects", _, "policy"]) => "policies.assign",
             ("GET", ["projects", _, "uploaders"]) => "uploaders.list",
+            ("POST", ["projects", _, "uploaders"]) => "uploaders.create",
             ("PUT", ["projects", _, "uploaders"]) => "uploaders.ensure",
+            ("GET", ["uploaders", _]) => "uploaders.retrieve",
+            ("PATCH", ["uploaders", _]) => "uploaders.update",
             ("DELETE", ["uploaders", _]) => "uploaders.delete",
-            ("GET", ["projects", _, "settings"]) => "projectSettings.get",
-            ("PUT", ["projects", _, "settings"]) => "projectSettings.update",
-            ("PATCH", ["projects", _, "settings"]) => "projectSettings.patch",
+            ("GET", ["projects", _, "settings"]) => "projectSettings.retrieve",
+            ("PUT", ["projects", _, "settings"]) => "projectSettings.replace",
+            ("PATCH", ["projects", _, "settings"]) => "projectSettings.update",
             ("GET", ["projects", _, "metadata-fields"]) => "metadataFields.list",
+            ("POST", ["projects", _, "metadata-fields"]) => "metadataFields.create",
             ("PUT", ["projects", _, "metadata-fields"]) => "metadataFields.ensure",
+            ("GET", ["projects", _, "metadata-fields", _]) => "metadataFields.retrieve",
+            ("PATCH", ["projects", _, "metadata-fields", _]) => "metadataFields.update",
             ("DELETE", ["projects", _, "metadata-fields", _]) => "metadataFields.delete",
             _ => return None,
         })
@@ -6980,7 +7328,7 @@ fn grant_covers(
 
 #[cfg(test)]
 mod tests {
-    use super::{check_metadata, Backend};
+    use super::Backend;
     use crate::testing::MockOptions;
     use reqwest::{header::HeaderMap, Method};
     use serde_json::Value;
@@ -7028,24 +7376,32 @@ mod tests {
                 })
             })
             .expect("a metadata scenario");
+        let mut backend = Backend::new(MockOptions::default());
         let (mut refused, mut accepted) = (0, 0);
         for step in scenario["steps"].as_array().unwrap() {
+            if step["operation"] == "metadataFields.create" {
+                let body = step["args"].as_object().unwrap();
+                if let Err(err) = backend.create_metadata_field(body) {
+                    panic!("create_metadata_field failed: {}: {}", err.code, err.message);
+                }
+                continue;
+            }
             let Some(metadata) = step["args"].get("metadata") else {
                 continue;
             };
-            let outcome = check_metadata(Some(metadata));
+            let outcome = backend.assert_valid_metadata(Some(metadata));
             match step["expect"].get("error") {
                 Some(error) => {
                     refused += 1;
                     let failure = outcome.expect_err(&metadata.to_string());
                     assert_eq!(failure.code, error["code"], "{metadata}");
                     assert_eq!(failure.status, error["status"], "{metadata}");
-                    let (issue, want) = (
-                        &failure.details["issues"][0],
-                        &error["details"]["issues"][0],
-                    );
-                    assert_eq!(issue["path"], want["path"], "{metadata}");
-                    assert_eq!(issue["code"], want["code"], "{metadata}");
+                    if let Some(want) = error["details"]["issues"].as_array().and_then(|i| i.first())
+                    {
+                        let issue = &failure.details["issues"][0];
+                        assert_eq!(issue["path"], want["path"], "{metadata}");
+                        assert_eq!(issue["code"], want["code"], "{metadata}");
+                    }
                 }
                 None => {
                     accepted += 1;
