@@ -2,7 +2,7 @@
   "name": "calmlens/flarum-moderation",
   "description": "Checks new and edited posts with CalmLens and holds what your project's moderation policy blocks for approval.",
   "type": "flarum-extension",
-  "version": "0.52.1",
+  "version": "0.53.0",
   "license": "MIT",
   "homepage": "https://calmlens.com/docs/integrations/flarum",
   "keywords": [
