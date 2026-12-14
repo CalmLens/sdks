@@ -47,9 +47,11 @@ export interface CommentsMessages {
   likes: string;
   edited: string;
   featured: string;
+  /** Chip shown in the header of the author's own comment when shown with reduced reach. */
+  limited: string;
   /** Shown to its author under a comment waiting for moderation. */
   pendingNote: string;
-  /** Shown to its author under a comment shown with reduced reach. */
+  /** Tooltip on the limited chip and announcement when posting a comment with reduced reach. */
   limitedNote: string;
   /** Shown when moderation refused a comment just posted. */
   refused: string;
@@ -166,6 +168,7 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   likes: "{count}",
   edited: "edited",
   featured: "Featured",
+  limited: "Limited",
   pendingNote: "Only you can see this until it has been checked.",
   limitedNote: "Your comment is shown, but lower down.",
   refused: "Your comment wasn't posted because it may break the community guidelines.",

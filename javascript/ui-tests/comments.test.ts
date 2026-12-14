@@ -55,6 +55,7 @@ const messages = {
   loading: "msg:loading",
   loadMore: "msg:load-more",
   sort: "msg:sort",
+  limited: "msg:limited",
   pendingNote: "msg:pending-note",
   limitedNote: "msg:limited-note",
   refused: "msg:refused",
@@ -917,7 +918,7 @@ describe("<calmlens-comments>", () => {
       });
     });
 
-    it("shows its author a pending or limited comment with a note", async () => {
+    it("shows its author a pending note and a limited chip", async () => {
       let status: WidgetPost["status"] = "pending";
       const api = serve({
         "GET /posts": () => page([]),
@@ -933,7 +934,13 @@ describe("<calmlens-comments>", () => {
       );
       status = "limited";
       await post(element, "Second");
-      await within(element).findByText("msg:limited-note");
+      const limited = await within(element).findByText("msg:limited");
+      const article = limited.closest("article");
+      expect(article?.getAttribute("data-cl-comment-id")).toBe("cmt_limited");
+      expect(limited.getAttribute("title")).toBe("msg:limited-note");
+      expect(limited.getAttribute("data-cl-part")).toBe("comment-badge");
+      expect(limited.getAttribute("data-cl-tone")).toBe("warning");
+      expect(article?.querySelector('[data-cl-part="comment-note"]')).toBeNull();
     });
 
     it("keeps a refused comment's text and says why", async () => {

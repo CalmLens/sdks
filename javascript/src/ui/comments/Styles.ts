@@ -174,6 +174,10 @@ export const COMMENT_RULES = `
   padding-block: 1px; padding-inline: 8px; border-radius: 999px; font-size: 0.8125em; font-weight: 500;
   color: var(--calmlens-accent-text); background: var(--calmlens-accent);
 }
+[data-cl-part="comment-badge"][data-cl-tone="warning"] {
+  color: light-dark(color-mix(in srgb, var(--calmlens-warning) 85%, black), color-mix(in srgb, var(--calmlens-warning) 40%, #fef3c7));
+  background: light-dark(color-mix(in srgb, var(--calmlens-warning) 14%, transparent), color-mix(in srgb, var(--calmlens-warning) 24%, transparent));
+}
 [data-cl-part="comment-body"] { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
 [data-cl-part="comment-attachments"] {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-inline-size: 32rem;

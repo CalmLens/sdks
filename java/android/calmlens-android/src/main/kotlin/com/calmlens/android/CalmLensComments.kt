@@ -300,6 +300,9 @@ private fun CommentItem(
       }
       if (comment.editedAt() != null) Text(messages["edited"], color = style.mutedColor(), style = MaterialTheme.typography.labelSmall)
       if (comment.featured()) Text(messages["featured"], color = style.accentColor(), style = MaterialTheme.typography.labelSmall)
+      if (comment.own() && comment.status() == "limited") {
+        Text(messages["limited"], Modifier.testTag("comment.$id.limited"), color = style.warningColor(), style = MaterialTheme.typography.labelSmall)
+      }
     }
     val body = when (comment.status()) {
       "removed" -> messages["removedPlaceholder"]
@@ -320,9 +323,8 @@ private fun CommentItem(
         CommentAttachments(id, comment.attachments(), messages, imageLoader)
       }
     }
-    when (comment.status()) {
-      "pending" -> Text(messages["pendingNote"], Modifier.testTag("comment.$id.note"), style = MaterialTheme.typography.bodySmall)
-      "limited" -> if (comment.own()) Text(messages["limitedNote"], Modifier.testTag("comment.$id.note"), style = MaterialTheme.typography.bodySmall)
+    if (comment.status() == "pending") {
+      Text(messages["pendingNote"], Modifier.testTag("comment.$id.note"), style = MaterialTheme.typography.bodySmall)
     }
     if (!removed) {
       Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {

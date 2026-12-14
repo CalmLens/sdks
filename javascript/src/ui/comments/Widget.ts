@@ -2638,6 +2638,11 @@ class CommentsWidgetView implements CommentsWidget {
                 ? html`<span data-cl-part="comment-badge">${m.featured}</span>`
                 : nothing
             }
+            ${
+              comment.own && comment.status === "limited"
+                ? html`<span data-cl-part="comment-badge" data-cl-tone="warning" title=${m.limitedNote}>${m.limited}</span>`
+                : nothing
+            }
           </header>
           ${
             editing
@@ -2652,9 +2657,7 @@ class CommentsWidgetView implements CommentsWidget {
           ${
             comment.own && comment.status === "pending"
               ? html`<p data-cl-part="comment-note">${m.pendingNote}</p>`
-              : comment.own && comment.status === "limited"
-                ? html`<p data-cl-part="comment-note">${m.limitedNote}</p>`
-                : nothing
+              : nothing
           }
           ${
             !placeholder && !editing

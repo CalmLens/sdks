@@ -189,6 +189,10 @@ struct CommentRow: View {
         }
         if comment.editedAt != nil { Text(messages["edited"]).font(.caption).foregroundStyle(style.muted) }
         if comment.featured { Text(messages["featured"]).font(.caption).foregroundStyle(style.accent) }
+        if comment.own && comment.status == "limited" {
+          Text(messages["limited"]).font(.caption).foregroundStyle(style.warning)
+            .accessibilityIdentifier("comment.\(id).limited")
+        }
       }
       if model.editing == id {
         TextField("", text: $model.editDraft, axis: .vertical).textFieldStyle(.roundedBorder).accessibilityIdentifier("comment.\(id).edit-input")
@@ -205,8 +209,8 @@ struct CommentRow: View {
           attachments
         }
       }
-      if comment.status == "pending" || (comment.status == "limited" && comment.own) {
-        Text(messages[comment.status == "pending" ? "pendingNote" : "limitedNote"]).font(.footnote).foregroundStyle(style.muted).accessibilityIdentifier("comment.\(id).note")
+      if comment.status == "pending" {
+        Text(messages["pendingNote"]).font(.footnote).foregroundStyle(style.muted).accessibilityIdentifier("comment.\(id).note")
       }
       if comment.status != "removed" && comment.status != "deleted" { actions }
       if model.confirmingDelete == id {
