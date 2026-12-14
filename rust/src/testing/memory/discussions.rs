@@ -330,7 +330,7 @@ pub(super) fn check_discussion_settings(
     for key in DISCUSSION_SETTING_BOOLEANS {
         if let Some(flag) = settings
             .get(key)
-            .filter(|flag| !(partial && flag.is_null()) && !flag.is_boolean())
+            .filter(|flag| !(flag.is_boolean() || partial && flag.is_null()))
         {
             return Err(validation(IssueCode::InvalidType, &at(key), Some(flag)));
         }
@@ -345,7 +345,7 @@ pub(super) fn check_discussion_settings(
         for key in ["sso", "email"] {
             if let Some(flag) = sign_in
                 .get(key)
-                .filter(|flag| !(partial && flag.is_null()) && !flag.is_boolean())
+                .filter(|flag| !(flag.is_boolean() || partial && flag.is_null()))
             {
                 return Err(validation(
                     IssueCode::InvalidType,
