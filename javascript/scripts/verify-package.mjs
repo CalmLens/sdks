@@ -18,7 +18,7 @@ const SPECIFIER_PATTERNS = [
   new RegExp(`\\bimport\\s*\\(\\s*${SPECIFIER}\\s*\\)`, "g"),
   new RegExp(`\\brequire\\s*\\(\\s*${SPECIFIER}\\s*\\)`, "g"),
 ];
-const CHECKED_FILES = /\.(?:c|m)?js$|\.d\.(?:c|m)?ts$/;
+const CHECKED_FILES = /\.(?:c|m)?js$|\.d\.(?:c|m)?ts$|\.svelte$/;
 const BUILTINS = new Set(builtinModules);
 
 const packageNameOf = (specifier) => {
@@ -86,35 +86,51 @@ const exportTargets = (exportsField) => {
 };
 
 /**
- * Entry points that load no other package at runtime, so a page can use them through an import
- * map that points at a hosted copy of the module: the main, `/server` and `/app` entry points.
+ * Allowed external runtime package names per exported JS/Svelte entry point. Every runtime export in
+ * `package.json` must appear here so a new entry point or unexpected dependency (e.g. `zod` in
+ * browser UI bundles) cannot slip into published artifacts unnoticed.
  */
-export const SELF_CONTAINED_ENTRIES = [
-  "esm/index.js",
-  "esm/server.js",
-  "esm/app.js",
-  "cjs/index.js",
-  "cjs/server.js",
-  "cjs/app.js",
-];
+export const ENTRY_RUNTIME_PACKAGES = {
+  "esm/index.js": [],
+  "cjs/index.js": [],
+  "esm/server.js": [],
+  "cjs/server.js": [],
+  "esm/app.js": [],
+  "cjs/app.js": [],
+  "esm/ui.js": [],
+  "cjs/ui.js": [],
+  "esm/elements.js": [],
+  "cjs/elements.js": [],
+  "esm/file-icons.js": [],
+  "cjs/file-icons.js": [],
+  "esm/theme.js": [],
+  "cjs/theme.js": [],
+  "esm/react.js": ["react"],
+  "cjs/react.js": ["react"],
+  "esm/react-upload.js": ["react"],
+  "cjs/react-upload.js": ["react"],
+  "esm/vue.js": ["vue"],
+  "cjs/vue.js": ["vue"],
+  "esm/svelte/index.js": ["svelte"],
+  "esm/testing.js": ["zod"],
+  "cjs/testing.js": ["zod"],
+  "esm/test-inputs.js": ["zod"],
+  "cjs/test-inputs.js": ["zod"],
+};
 
 /**
- * Browser UI entry points that must not load schema validation packages (`zod` / `zodbase`)
- * at runtime through any chunk.
+ * Entry points that load no other package at runtime, so a page can use them through an import
+ * map that points at a hosted copy of the module.
  */
-export const NO_ZOD_ENTRIES = [
-  "esm/ui.js",
-  "esm/elements.js",
-  "esm/react.js",
-  "esm/vue.js",
-  "cjs/ui.js",
-  "cjs/elements.js",
-  "cjs/react.js",
-  "cjs/vue.js",
-];
+export const SELF_CONTAINED_ENTRIES = Object.entries(ENTRY_RUNTIME_PACKAGES)
+  .filter(([, allowed]) => allowed.length === 0)
+  .map(([entry]) => entry);
 
 const specifiersOf = (file) => {
-  const source = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
+  const source = readFileSync(file, "utf8").replace(
+    /<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm,
+    "",
+  );
   return new Set(
     SPECIFIER_PATTERNS.flatMap((pattern) => [...source.matchAll(pattern)].map((m) => m[1])),
   );
@@ -122,13 +138,13 @@ const specifiersOf = (file) => {
 
 const resolveRelativeScript = (fromFile, specifier) => {
   const target = resolve(dirname(fromFile), specifier);
-  return [target, `${target}.js`, `${target}.cjs`, `${target}/index.js`].find(
+  return [target, `${target}.js`, `${target}.cjs`, `${target}.svelte`, `${target}/index.js`].find(
     (candidate) => existsSync(candidate) && statSync(candidate).isFile(),
   );
 };
 
-/** Problems for packages an entry point's modules import at runtime, other than Node built-ins. */
-const findRuntimeImports = (packageDirectory, entry, forbiddenPackages) => {
+/** Problems for external packages an entry point's modules import at runtime outside `allowedPackages`. */
+const findRuntimeImports = (packageDirectory, entry, allowedPackages) => {
   const problems = [];
   const pending = [join(packageDirectory, entry)];
   const visited = new Set();
@@ -142,15 +158,13 @@ const findRuntimeImports = (packageDirectory, entry, forbiddenPackages) => {
         if (target) pending.push(target);
       } else if (!specifier.startsWith("node:") && !BUILTINS.has(specifier)) {
         const name = packageNameOf(specifier);
-        if (!forbiddenPackages) {
+        if (!allowedPackages.has(name)) {
+          const rule =
+            allowedPackages.size === 0
+              ? "it must load no other package"
+              : `it may load only ${[...allowedPackages].join(", ")}`;
           problems.push(
-            `${entry} loads "${specifier}" at runtime (from ${relative(packageDirectory, file)}); ` +
-              "it must load no other package",
-          );
-        } else if (forbiddenPackages.has(name)) {
-          problems.push(
-            `${entry} loads "${specifier}" at runtime (from ${relative(packageDirectory, file)}); ` +
-              `it must not load "${name}"`,
+            `${entry} loads "${specifier}" at runtime (from ${relative(packageDirectory, file)}); ${rule}`,
           );
         }
       }
@@ -200,15 +214,32 @@ export const findPackageProblems = (packageDirectory, options = {}) => {
       }
     }
   }
-  for (const entry of options.selfContainedEntries ?? SELF_CONTAINED_ENTRIES) {
-    if (existsSync(join(packageDirectory, entry))) {
-      problems.push(...findRuntimeImports(packageDirectory, entry));
+  const hasCustomRuntimeRules = Boolean(
+    options.entryRuntimePackages ?? options.selfContainedEntries,
+  );
+  const runtimeAllowlist =
+    options.entryRuntimePackages ??
+    (options.selfContainedEntries
+      ? Object.fromEntries(options.selfContainedEntries.map((entry) => [entry, []]))
+      : ENTRY_RUNTIME_PACKAGES);
+
+  if (!hasCustomRuntimeRules) {
+    for (const target of new Set(exportTargets(manifest.exports))) {
+      const normalized = target.replace(/^\.\//, "");
+      if (
+        /\.(?:c|m)?js$|\.svelte$/.test(normalized) &&
+        !Object.hasOwn(runtimeAllowlist, normalized)
+      ) {
+        problems.push(
+          `package.json exports "${target}", whose allowed runtime packages must be declared in ENTRY_RUNTIME_PACKAGES`,
+        );
+      }
     }
   }
-  const forbiddenBrowserPackages = new Set(["zod", "zodbase"]);
-  for (const entry of options.noZodEntries ?? NO_ZOD_ENTRIES) {
+
+  for (const [entry, allowed] of Object.entries(runtimeAllowlist)) {
     if (existsSync(join(packageDirectory, entry))) {
-      problems.push(...findRuntimeImports(packageDirectory, entry, forbiddenBrowserPackages));
+      problems.push(...findRuntimeImports(packageDirectory, entry, new Set(allowed)));
     }
   }
   return problems;
@@ -226,6 +257,6 @@ if (resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)) {
     );
   }
   process.stdout.write(
-    "SDK package verified: no internal or undeclared imports, and no runtime packages in the main, /server and /app entry points.\n",
+    "SDK package verified: no internal or undeclared imports, and every entry loads only its allowed runtime packages.\n",
   );
 }

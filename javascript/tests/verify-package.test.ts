@@ -23,13 +23,12 @@ const createPackage = (files: Record<string, string>, manifest: Record<string, u
 
 const check = (
   directory: string,
-  selfContainedEntries: string[] = [],
-  noZodEntries: string[] = [],
+  entryRuntimePackages: Record<string, string[]> = {},
+  { checkDeclaredExports = false } = {},
 ) =>
   findPackageProblems(directory, {
     internalPackageNames: new Set(["shared", "shared-backend"]),
-    selfContainedEntries,
-    noZodEntries,
+    ...(checkDeclaredExports ? {} : { entryRuntimePackages }),
   });
 
 afterEach(() => {
@@ -91,8 +90,53 @@ describe("verify-package", () => {
       },
       { dependencies: { zod: "4.0.0" } },
     );
-    expect(check(directory, ["esm/app.js"])).toEqual([
+    expect(check(directory, { "esm/app.js": [] })).toEqual([
       'esm/app.js loads "zod" at runtime (from esm/claims.js); it must load no other package',
+    ]);
+  });
+
+  test("enforces allowed peer runtime packages and rejects zod or hls.js in browser UI entries", () => {
+    const directory = createPackage(
+      {
+        "esm/ui.js": 'import { helper } from "./chunk.js";\nexport { helper };',
+        "esm/chunk.js": 'import * as z from "zod";\nexport const helper = z.string();',
+        "esm/elements.js": 'import Hls from "hls.js";\nexport { Hls };',
+        "esm/react.js": 'import { useState } from "react";\nexport { useState };',
+        "esm/vue.js":
+          'import { ref } from "vue";\nimport { bad } from "./bad.js";\nexport { ref, bad };',
+        "esm/bad.js": 'import * as z from "zod";\nexport const bad = z.string();',
+        "esm/svelte/index.js": 'export { default as Widget } from "./Widget.svelte";',
+        "esm/svelte/Widget.svelte":
+          '<script>import { onMount } from "svelte";\nimport { helper } from "../ui.js";</script>',
+      },
+      {
+        dependencies: { zod: "4.0.0" },
+        peerDependencies: { "hls.js": "^1.6.0", react: ">=19", svelte: ">=5", vue: ">=3.3" },
+      },
+    );
+    expect(
+      check(directory, {
+        "esm/ui.js": [],
+        "esm/elements.js": [],
+        "esm/react.js": ["react"],
+        "esm/vue.js": ["vue"],
+        "esm/svelte/index.js": ["svelte"],
+      }),
+    ).toEqual([
+      'esm/ui.js loads "zod" at runtime (from esm/chunk.js); it must load no other package',
+      'esm/elements.js loads "hls.js" at runtime (from esm/elements.js); it must load no other package',
+      'esm/vue.js loads "zod" at runtime (from esm/bad.js); it may load only vue',
+      'esm/svelte/index.js loads "zod" at runtime (from esm/chunk.js); it may load only svelte',
+    ]);
+  });
+
+  test("rejects exported runtime entry points omitted from ENTRY_RUNTIME_PACKAGES", () => {
+    const directory = createPackage(
+      { "esm/new-entry.js": "export const x = 1;", "esm/styles.css": "body {}" },
+      { exports: { "./new-entry": "./esm/new-entry.js", "./styles.css": "./esm/styles.css" } },
+    );
+    expect(check(directory, {}, { checkDeclaredExports: true })).toEqual([
+      'package.json exports "./esm/new-entry.js", whose allowed runtime packages must be declared in ENTRY_RUNTIME_PACKAGES',
     ]);
   });
 
@@ -124,18 +168,15 @@ describe("verify-package", () => {
     expect(check(directory)).toEqual([]);
   });
 
-  test("rejects zod runtime imports in browser UI entry points", () => {
+  test("accepts matching relative imports and ignores non-runtime prose", () => {
     const directory = createPackage(
       {
-        "esm/ui.js": 'import { chunk } from "./chunk.js";\nexport { chunk };',
-        "esm/chunk.js": 'import * as z from "zod";\nexport const chunk = z.string();',
-        "esm/elements.js": "export const el = 1;",
+        "esm/ui.js": 'export const label = "test";',
+        "esm/react.js": 'import { useState } from "react";\nexport { useState };',
       },
-      { dependencies: { zod: "4.0.0" } },
+      { peerDependencies: { react: ">=19" } },
     );
-    expect(check(directory, [], ["esm/ui.js", "esm/elements.js"])).toEqual([
-      'esm/ui.js loads "zod" at runtime (from esm/chunk.js); it must not load "zod"',
-    ]);
+    expect(check(directory, { "esm/ui.js": [], "esm/react.js": ["react"] })).toEqual([]);
   });
 
   test("treats every private workspace package as internal", () => {

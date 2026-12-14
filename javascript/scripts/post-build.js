@@ -61,10 +61,23 @@ function copySvelteComponents() {
   }
 }
 
+/** Schema modules that must never be bundled into production SDK entries. */
+const FORBIDDEN_SCHEMA_MODULES = [
+  /LazySchema/,
+  /zod-meta/,
+  /zodbase/,
+  /(?:^|\/)node_modules\/zod\//,
+];
+
 /** Source modules each production entry must not bundle, by the module markers rolldown writes. */
 const FORBIDDEN_MODULES = {
-  index: [/^src\/testing/, /CalmLensServerClient\.ts$/, /CalmLensAppClient\.ts$/],
-  server: [/^src\/testing/, /CalmLensAppClient\.ts$/],
+  index: [
+    /^src\/testing/,
+    /CalmLensServerClient\.ts$/,
+    /CalmLensAppClient\.ts$/,
+    ...FORBIDDEN_SCHEMA_MODULES,
+  ],
+  server: [/^src\/testing/, /CalmLensAppClient\.ts$/, ...FORBIDDEN_SCHEMA_MODULES],
   // Browsers and apps download this entry, so it carries uploads only.
   app: [
     /^src\/testing/,
@@ -73,6 +86,7 @@ const FORBIDDEN_MODULES = {
     /CalmLensUploadTokens\.ts$/,
     /UploadToken\.ts$/,
     /CryptoUtils\.ts$/,
+    ...FORBIDDEN_SCHEMA_MODULES,
   ],
 };
 const PEER_ENTRIES = new Set(["react", "react-upload", "vue"]);
@@ -85,6 +99,7 @@ FORBIDDEN_MODULES["react-upload"] = [
   /MediaStream\.ts$/,
   /WidgetStyles\.ts$/,
 ];
+for (const entry of ["file-icons", "theme"]) FORBIDDEN_MODULES[entry] = FORBIDDEN_MODULES.app;
 
 /** The source modules bundled into an entry and every chunk it imports. */
 function bundledModules(buildDir, entryFile) {
@@ -110,7 +125,11 @@ function checkProductionEntries(targetDir) {
   const buildDir = path.join(__dirname, "..", targetDir);
   for (const [entry, forbidden] of Object.entries(FORBIDDEN_MODULES)) {
     const modules = bundledModules(buildDir, `${entry}.js`);
-    if (!modules.has("src/client/CalmLensError.ts")) {
+    const hasExpectedMarker =
+      entry === "file-icons" || entry === "theme"
+        ? modules.size > 0
+        : modules.has("src/client/CalmLensError.ts");
+    if (!hasExpectedMarker) {
       throw new Error(`Could not read the modules bundled into ${targetDir}/${entry}.js`);
     }
     for (const name of modules) {
