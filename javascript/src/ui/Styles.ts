@@ -176,7 +176,10 @@ export const ASSET_STYLES = `
 [data-cl-part="asset-notice"] strong { font-weight: 600; }
 [data-cl-part="asset-notice"] [data-cl-button] { margin-top: 4px; }
 [data-cl-widget="asset"][data-cl-state="error"] [data-cl-part="asset-notice"], [data-cl-widget="asset"][data-cl-kind="unavailable"] [data-cl-part="asset-notice"] {
-  color: inherit; background: var(--calmlens-surface);
+  color: var(--calmlens-muted);
+  background: linear-gradient(color-mix(in srgb, currentColor 6%, transparent) 0 0), var(--calmlens-surface);
+  border: 1px solid var(--calmlens-border);
+  border-radius: inherit;
 }
 `;
 
