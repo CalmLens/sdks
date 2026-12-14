@@ -198,7 +198,8 @@ fn project_allows_origin(origins: &[Value], origin: &str) -> bool {
                     .strip_prefix(base)
                     .and_then(|rest| rest.strip_prefix(':'))
                     .is_some_and(|port| {
-                        (1..=5).contains(&port.len()) && port.bytes().all(|byte| byte.is_ascii_digit())
+                        (1..=5).contains(&port.len())
+                            && port.bytes().all(|byte| byte.is_ascii_digit())
                     });
         }
         false
@@ -258,9 +259,9 @@ impl Backend {
                     && claims["p"] == self.options.project_id
                     && claims["u"].is_object()
                     && claims["u"]["u"] == uploader_id
-                    && claims["u"].get("n").is_none_or(|n| {
-                        n.as_str().is_some_and(|value| !value.is_empty())
-                    })
+                    && claims["u"]
+                        .get("n")
+                        .is_none_or(|n| n.as_str().is_some_and(|value| !value.is_empty()))
             })
             .ok_or_else(|| error(ErrorCode::ClientTokenInvalid))?;
         let expires = claims["e"].as_u64();
@@ -289,7 +290,10 @@ impl Backend {
                     .map_or(400, |status| status.as_u16()),
             ));
         }
-        let nonce = claims["u"].get("n").and_then(Value::as_str).map(str::to_owned);
+        let nonce = claims["u"]
+            .get("n")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
         if let Some(nonce) = &nonce {
             if self.used_upload_tokens.contains(nonce) {
                 return Err(error(ErrorCode::ClientTokenUsed));
@@ -435,7 +439,11 @@ impl Backend {
     }
 
     /// Creates one uploader, failing with `uploader/key-taken` if the key already exists.
-    pub(super) fn create_uploader(&mut self, body: &Map<String, Value>, now: u64) -> Outcome<Value> {
+    pub(super) fn create_uploader(
+        &mut self,
+        body: &Map<String, Value>,
+        now: u64,
+    ) -> Outcome<Value> {
         reject_unknown_keys(body, "", &CREATE_UPLOADER_KEYS)?;
         let values = uploader_values(&Value::Object(body.clone()), None)?;
         if self
@@ -972,7 +980,10 @@ fn read_client_token(token: &str, api_key: &str) -> Option<Value> {
     use hmac::{Hmac, Mac};
     use sha2::{Digest, Sha256};
     let (body, signature) = token.strip_prefix("clct_")?.split_once('.')?;
-    if signature.len() != 64 || !signature.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    if signature.len() != 64
+        || !signature
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
     {
         return None;
     }

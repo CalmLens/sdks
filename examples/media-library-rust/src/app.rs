@@ -1315,11 +1315,7 @@ fn valid_catalogue_id(id: &str) -> bool {
 }
 
 pub(crate) fn metadata_value<'a>(asset: &'a Asset, id: &str) -> &'a str {
-    asset
-        .metadata
-        .get(id)
-        .and_then(Value::as_str)
-        .unwrap_or("")
+    asset.metadata.get(id).and_then(Value::as_str).unwrap_or("")
 }
 
 fn metadata_items(

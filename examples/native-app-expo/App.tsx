@@ -94,7 +94,7 @@ function Uploads() {
     <ScrollView>
       <Text style={styles.title}>Upload</Text>
       <CalmLensUploader
-        project={config.projectId}
+        projectId={config.projectId}
         uploaderId={config.uploaderId}
         getToken={() => fetchToken("upload")}
         multiple
@@ -139,7 +139,7 @@ function Library() {
         {/* The sheet fills the screen on Android, so keep the picker clear of the system bars. */}
         <SafeAreaView style={styles.picker}>
           <CalmLensMediaPicker
-            project={config.projectId}
+            projectId={config.projectId}
             getToken={() => fetchToken("picker")}
             multiple
             maxSelected={4}
@@ -165,7 +165,7 @@ function Comments() {
   return (
     <ScrollView>
       <CalmLensComments
-        project={config.projectId}
+        projectId={config.projectId}
         thread={config.thread}
         getToken={() => fetchToken("author").catch(() => null)}
       />

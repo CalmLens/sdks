@@ -252,7 +252,10 @@ fn check_integer(value: Option<&Value>, path: &str, min: f64, max: f64) -> Outco
 }
 
 /// A project's origins: up to 20, each trimmed and lowercased, a scheme and host with no path.
-pub(super) fn check_site_origins(origins: Option<&Value>, field_path: &str) -> Outcome<Vec<String>> {
+pub(super) fn check_site_origins(
+    origins: Option<&Value>,
+    field_path: &str,
+) -> Outcome<Vec<String>> {
     static ORIGIN: OnceLock<Regex> = OnceLock::new();
     let Some(list) = origins.and_then(Value::as_array) else {
         return Err(validation(IssueCode::InvalidType, field_path, origins));

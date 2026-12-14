@@ -58,25 +58,29 @@ module CalmLens
       project_id = api['projectId']
       raise Internal.invalid('projectId is required') unless project_id.is_a?(String) && !project_id.empty?
 
-      ttl = api.key?('expiresIn') && !api['expiresIn'].nil? ? api['expiresIn'] : DEFAULT_TTL_SECONDS
-      unless ttl.is_a?(Integer) && ttl.between?(1, MAX_TTL_SECONDS)
-        raise Internal.invalid("expiresIn must be a whole number of seconds, 1 to #{MAX_TTL_SECONDS}")
-      end
+      ttl = resolve_ttl(api['expiresIn'])
+      claims = build_token_claims(api_key, project_id, api, now, ttl, nonce)
+      SignedClientToken.new({ 'token' => seal(api_key, TOKEN_PREFIX, SIGNING_CONTEXT, claims), 'expiresAt' => claims['e'] })
+    end
 
-      read_claims = build_read_claims(api['read']) if api.key?('read') && !api['read'].nil? && api['read'] != false
-      upload_claims = build_upload_claims(api['upload'], nonce) if api.key?('upload') && !api['upload'].nil?
-      author_claims = build_author_claims(api['author']) if api.key?('author') && !api['author'].nil?
+    # @api private
+    def self.resolve_ttl(value)
+      ttl = value.nil? ? DEFAULT_TTL_SECONDS : value
+      return ttl if ttl.is_a?(Integer) && ttl.between?(1, MAX_TTL_SECONDS)
 
-      if read_claims.nil? && upload_claims.nil? && author_claims.nil?
-        raise Internal.invalid('Pass at least one capability: read, upload, or author')
-      end
+      raise Internal.invalid("expiresIn must be a whole number of seconds, 1 to #{MAX_TTL_SECONDS}")
+    end
 
-      expires_at = now + (ttl * 1000)
-      claims = { 'v' => 1, 'p' => project_id, 'k' => key_prefix(api_key), 'e' => expires_at }
-      claims['r'] = read_claims if read_claims
-      claims['u'] = upload_claims if upload_claims
-      claims['a'] = author_claims if author_claims
-      SignedClientToken.new({ 'token' => seal(api_key, TOKEN_PREFIX, SIGNING_CONTEXT, claims), 'expiresAt' => expires_at })
+    # @api private
+    def self.build_token_claims(api_key, project_id, api, now, ttl, nonce)
+      capabilities = {
+        'r' => (!api['read'].nil? && api['read'] != false ? build_read_claims(api['read']) : nil),
+        'u' => (api['upload'].nil? ? nil : build_upload_claims(api['upload'], nonce)),
+        'a' => (api['author'].nil? ? nil : build_author_claims(api['author']))
+      }.compact
+      raise Internal.invalid('Pass at least one capability: read, upload, or author') if capabilities.empty?
+
+      { 'v' => 1, 'p' => project_id, 'k' => key_prefix(api_key), 'e' => now + (ttl * 1000) }.merge(capabilities)
     end
 
     # @api private
@@ -94,6 +98,7 @@ module CalmLens
         unless accept.is_a?(String) && valid_accept?(accept)
           raise Internal.invalid('read.accept must be comma-separated MIME types or patterns such as image/* or video/mp4')
         end
+
         claims['t'] = accept
       end
       claims
@@ -106,9 +111,7 @@ module CalmLens
       uploader_id = upload['uploaderId']
       Internal.segment(uploader_id)
       single_use = upload.key?('singleUse') && !upload['singleUse'].nil? ? upload['singleUse'] : true
-      unless [true, false].include?(single_use)
-        raise Internal.invalid('upload.singleUse must be a boolean')
-      end
+      raise Internal.invalid('upload.singleUse must be a boolean') unless [true, false].include?(single_use)
 
       external_id = nil
       if upload.key?('externalId') && !upload['externalId'].nil?
@@ -141,12 +144,14 @@ module CalmLens
       claims = { 'u' => author_id }
       if author.key?('name') && !author['name'].nil?
         raise Internal.invalid('author.name must be a string') unless author['name'].is_a?(String)
+
         claims['n'] = author['name']
       end
       avatar_url = optional_text(author['avatarUrl'], 'author.avatarUrl')
       claims['a'] = avatar_url if avatar_url
       email = optional_text(author['email'], 'author.email')
       raise Internal.invalid('author.email must be an email address') if email && !email_address?(email)
+
       claims['m'] = email if email
       claims
     end

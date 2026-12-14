@@ -160,27 +160,19 @@ class ContractWebhooksTest < Minitest::Test
   end
 
   def replay_client_token_signing(entry)
-    assert_equal CalmLens::ClientTokens::TOKEN_PREFIX, CLIENT_TOKENS['prefix']
-    assert_equal CalmLens::ClientTokens::SIGNING_CONTEXT, CLIENT_TOKENS['signingContext']
-    assert_equal CalmLens::ClientTokens::DEFAULT_TTL_SECONDS, CLIENT_TOKENS['defaultExpiresInSeconds']
-    assert_equal CalmLens::ClientTokens::MAX_TTL_SECONDS, CLIENT_TOKENS['maxExpiresInSeconds']
-
+    assert_client_token_constants
     expected = entry['expected']
     signed = CalmLens::MockServerClient.sign_client_token(
-      entry['apiKey'],
-      entry['options'].merge('projectId' => entry['projectId']),
-      now: entry['now'],
-      nonce: entry['nonce']
+      entry['apiKey'], entry['options'].merge('projectId' => entry['projectId']), now: entry['now'], nonce: entry['nonce']
     )
     assert_equal expected.slice('token', 'expiresAt'), signed.to_h
     json, claims, body, signature = decode_client_token(signed.token)
-    assert_equal [expected['bodyJson'], expected['claims'], expected['body'], expected['signature']],
-                 [json, claims, body, signature]
+    assert_equal [expected['bodyJson'], expected['claims'], expected['body'], expected['signature']], [json, claims, body, signature]
     assert_equal OpenSSL::HMAC.hexdigest('SHA256', expected['signingSecret'], CLIENT_TOKENS['signingContext'] + body), signature
 
-    client = CalmLens::ServerClient.new(api_key: entry['apiKey'], project_id: entry['projectId'], transport: lambda { |_|
-      flunk 'sent a request'
-    })
+    client = CalmLens::ServerClient.new(
+      api_key: entry['apiKey'], project_id: entry['projectId'], transport: ->(_) { flunk 'sent a request' }
+    )
     before = (Time.now.to_f * 1000).to_i
     signed = call_operation(client, 'clientTokens.sign', entry['options'], nested: :snake)
     after = (Time.now.to_f * 1000).to_i
@@ -194,6 +186,13 @@ class ContractWebhooksTest < Minitest::Test
     assert_equal expected_claims, claims
     assert_includes (before + lifetime)..(after + lifetime), signed.expires_at
     assert_equal OpenSSL::HMAC.hexdigest('SHA256', expected['signingSecret'], CLIENT_TOKENS['signingContext'] + body), signature
+  end
+
+  def assert_client_token_constants
+    assert_equal CalmLens::ClientTokens::TOKEN_PREFIX, CLIENT_TOKENS['prefix']
+    assert_equal CalmLens::ClientTokens::SIGNING_CONTEXT, CLIENT_TOKENS['signingContext']
+    assert_equal CalmLens::ClientTokens::DEFAULT_TTL_SECONDS, CLIENT_TOKENS['defaultExpiresInSeconds']
+    assert_equal CalmLens::ClientTokens::MAX_TTL_SECONDS, CLIENT_TOKENS['maxExpiresInSeconds']
   end
   each_case('client_token_signing', CLIENT_TOKENS['signing']) { |entry| entry['name'] }
 

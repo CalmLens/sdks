@@ -503,33 +503,35 @@ module CalmLens
         fail!('client-token/invalid', status: 401) unless match
         body, signature = match.captures
         expected = OpenSSL::HMAC.hexdigest('SHA256', Digest::SHA256.hexdigest(@api_key), ClientTokens::SIGNING_CONTEXT + body)
-        claims = begin
-          JSON.parse("#{body.tr('-_', '+/')}#{'=' * (-body.size % 4)}".unpack1('m0'))
-        rescue ArgumentError, JSON::ParserError
-          nil
-        end
-        unless claims.is_a?(Hash) && claims['v'] == 1 && claims['p'] == @project_id &&
-               claims['k'].is_a?(String) && !claims['k'].empty?
-          fail!('client-token/invalid', status: 401)
-        end
-        upload = claims['u']
-        fail!('client-token/invalid', status: 401) unless upload.is_a?(Hash) && upload['u'] == uploader_id
-        unless claims['e'].is_a?(Integer) || (claims['e'].is_a?(Float) && claims['e'].finite?)
-          fail!('client-token/invalid', status: 401)
-        end
+        claims = decode_token_claims(body)
+        fail!('client-token/invalid', status: 401) unless valid_client_upload_claims?(claims, uploader_id)
         fail!('client-token/expired', status: 401) unless claims['e'] > @now.call
         if claims['e'] > @now.call + (MAX_CLIENT_TOKEN_EXPIRES_IN * 1000) + GRANT_CLOCK_SKEW_MS
           fail!('client-token/invalid',
-                "The client token lasts longer than #{MAX_CLIENT_TOKEN_EXPIRES_IN} seconds, the longest a client token may last. Sign it with a shorter expiresIn.",
+                "The client token lasts longer than #{MAX_CLIENT_TOKEN_EXPIRES_IN} seconds, " \
+                'the longest a client token may last. Sign it with a shorter expiresIn.',
                 details: { 'maxExpiresInSeconds' => MAX_CLIENT_TOKEN_EXPIRES_IN }, status: 401)
         end
         fail!('client-token/invalid', status: 401) unless OpenSSL.fixed_length_secure_compare(signature, expected)
-        nonce = upload['n']
+        nonce = claims['u']['n']
         unless nonce.nil?
           fail!('client-token/invalid', status: 401) unless nonce.is_a?(String) && !nonce.empty?
           fail!('client-token/used', status: 409) if @used_client_tokens.include?(nonce)
         end
         claims
+      end
+
+      def decode_token_claims(body)
+        JSON.parse("#{body.tr('-_', '+/')}#{'=' * (-body.size % 4)}".unpack1('m0'))
+      rescue ArgumentError, JSON::ParserError
+        nil
+      end
+
+      def valid_client_upload_claims?(claims, uploader_id)
+        claims.is_a?(Hash) && claims['v'] == 1 && claims['p'] == @project_id &&
+          claims['k'].is_a?(String) && !claims['k'].empty? &&
+          claims['u'].is_a?(Hash) && claims['u']['u'] == uploader_id &&
+          (claims['e'].is_a?(Integer) || (claims['e'].is_a?(Float) && claims['e'].finite?))
       end
 
       def own_asset(asset_id)

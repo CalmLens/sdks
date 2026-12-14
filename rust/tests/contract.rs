@@ -942,7 +942,10 @@ async fn client_token_signing_contracts() {
             {
                 if want_u.contains_key("n") {
                     assert_ne!(got_u.get("n"), want_u.get("n"));
-                    assert!(got_u.get("n").and_then(Value::as_str).is_some_and(|n| !n.is_empty()));
+                    assert!(got_u
+                        .get("n")
+                        .and_then(Value::as_str)
+                        .is_some_and(|n| !n.is_empty()));
                     got_u.remove("n");
                     want_u.remove("n");
                 }
@@ -994,10 +997,7 @@ async fn client_token_rejection_contracts() {
             let api_key = c["apiKey"].as_str().unwrap();
             let project_id = c["options"]["projectId"].as_str().unwrap();
             let client = ServerClient::new(api_key, project_id).unwrap();
-            let error = client
-                .client_tokens()
-                .sign(options.unwrap())
-                .unwrap_err();
+            let error = client.client_tokens().sign(options.unwrap()).unwrap_err();
             assert_eq!(error.code().as_str(), c["error"], "{name}");
             let error = testing::sign_client_token(
                 api_key,
@@ -1021,12 +1021,7 @@ fn client_token_limits() {
     let sign = |options: SignClientToken| {
         testing::sign_client_token("clsk_test_key", "project-1", options, 0, "n")
     };
-    let hour = sign(
-        SignClientToken::new()
-            .author(author())
-            .expires_in(3600),
-    )
-    .unwrap();
+    let hour = sign(SignClientToken::new().author(author()).expires_in(3600)).unwrap();
     assert_eq!(hour.expires_at, 3_600_000);
     let client = ServerClient::new("clsk_test_key", "project-1").unwrap();
     for ttl in [3601, 7200] {

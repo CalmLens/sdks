@@ -2814,8 +2814,8 @@ impl Backend {
         let operation = match body.get("operation").and_then(Value::as_str) {
             Some(
                 operation @ ("delete" | "delete-permanently" | "restore" | "remove-content"
-                | "add-tags" | "remove-tags" | "move" | "set-visibility" | "update-metadata"
-                | "auto-tag"),
+                | "add-tags" | "remove-tags" | "move" | "set-visibility"
+                | "update-metadata" | "auto-tag"),
             ) => operation.to_owned(),
             _ => {
                 return Err(validation(
@@ -2842,9 +2842,7 @@ impl Backend {
         };
         let visibility = match body.get("visibility") {
             None => None,
-            Some(Value::String(vis)) if vis == "public" || vis == "private" => {
-                Some(vis.clone())
-            }
+            Some(Value::String(vis)) if vis == "public" || vis == "private" => Some(vis.clone()),
             sent => return Err(validation(IssueCode::InvalidValue, "visibility", sent)),
         };
         let metadata = match body.get("metadata") {
@@ -3291,9 +3289,7 @@ impl Backend {
                     _ => Err(unknown_route()),
                 }
             }
-            [scope, id, suffix]
-                if scope == "assets" && method == "GET" && suffix == "timeline" =>
-            {
+            [scope, id, suffix] if scope == "assets" && method == "GET" && suffix == "timeline" => {
                 timeline_page(self.own_asset(id, false)?, q)
             }
             [scope, id, suffix]
@@ -5882,7 +5878,13 @@ impl Backend {
         let mode = match q.get("mode").map(String::as_str) {
             None => "hybrid",
             Some(mode @ ("keyword" | "semantic" | "hybrid")) => mode,
-            Some(_) => return Err(query_validation(IssueCode::InvalidValue, "mode", q.get("mode"))),
+            Some(_) => {
+                return Err(query_validation(
+                    IssueCode::InvalidValue,
+                    "mode",
+                    q.get("mode"),
+                ))
+            }
         };
         let uploader_id = q.get("uploaderId");
         if uploader_id.is_some_and(|id| !discussions::is_id(id, "upl")) {
@@ -7387,7 +7389,10 @@ mod tests {
             if step["operation"] == "metadataFields.create" {
                 let body = step["args"].as_object().unwrap();
                 if let Err(err) = backend.create_metadata_field(body) {
-                    panic!("create_metadata_field failed: {}: {}", err.code, err.message);
+                    panic!(
+                        "create_metadata_field failed: {}: {}",
+                        err.code, err.message
+                    );
                 }
                 continue;
             }
@@ -7401,7 +7406,9 @@ mod tests {
                     let failure = outcome.expect_err(&metadata.to_string());
                     assert_eq!(failure.code, error["code"], "{metadata}");
                     assert_eq!(failure.status, error["status"], "{metadata}");
-                    if let Some(want) = error["details"]["issues"].as_array().and_then(|i| i.first())
+                    if let Some(want) = error["details"]["issues"]
+                        .as_array()
+                        .and_then(|i| i.first())
                     {
                         let issue = &failure.details["issues"][0];
                         assert_eq!(issue["path"], want["path"], "{metadata}");

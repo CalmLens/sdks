@@ -2005,12 +2005,7 @@ async fn project_settings_patch_keeps_what_it_leaves_out() {
 #[tokio::test]
 async fn project_settings_author_signals_merge_with_their_defaults() {
     let mock = MockServerClient::in_memory(options()).unwrap();
-    let initial = mock
-        .projects()
-        .retrieve_settings()
-        .await
-        .unwrap()
-        .settings;
+    let initial = mock.projects().retrieve_settings().await.unwrap().settings;
     assert_eq!(
         (
             initial.author_rules.enabled,
@@ -2471,7 +2466,10 @@ async fn uploader_uploads_enforce_project_origins_and_native_apps() {
         .await
         .unwrap_err();
     assert_eq!(
-        (refused.code(), refused.status().map(|status| status.as_u16())),
+        (
+            refused.code(),
+            refused.status().map(|status| status.as_u16())
+        ),
         (&ErrorCode::UploaderOriginNotAllowed, Some(403))
     );
 
@@ -2481,7 +2479,10 @@ async fn uploader_uploads_enforce_project_origins_and_native_apps() {
         .await
         .unwrap_err();
     assert_eq!(
-        (omitted.code(), omitted.status().map(|status| status.as_u16())),
+        (
+            omitted.code(),
+            omitted.status().map(|status| status.as_u16())
+        ),
         (&ErrorCode::UploaderOriginNotAllowed, Some(403))
     );
 
@@ -2534,7 +2535,10 @@ async fn uploader_uploads_enforce_project_origins_and_native_apps() {
         .receive_uploader_upload(png.upload_token(app_token.token))
         .await
         .unwrap();
-    assert_eq!(from_native_app.uploader_id.as_deref(), Some(avatar.as_str()));
+    assert_eq!(
+        from_native_app.uploader_id.as_deref(),
+        Some(avatar.as_str())
+    );
 }
 
 /// An imported guest known only by their email address is the author of that address with an
@@ -2609,7 +2613,8 @@ async fn discussion_attachments_setting_and_import_validation() {
     let updated = mock
         .projects()
         .update_settings(UpdateProjectSettings::new(
-            ProjectSettingsPatch::new().discussions(DiscussionSettingsPatch::new().attachments(true)),
+            ProjectSettingsPatch::new()
+                .discussions(DiscussionSettingsPatch::new().attachments(true)),
         ))
         .await
         .unwrap();
@@ -2842,7 +2847,10 @@ async fn uploader_and_metadata_field_crud_and_field_type_enforcement() {
         .await
         .unwrap();
     assert_eq!(asset.alt_text.as_deref(), Some("A helpful caption"));
-    assert_eq!(asset.metadata.get("publishedDate"), Some(&json!("2026-04-01")));
+    assert_eq!(
+        asset.metadata.get("publishedDate"),
+        Some(&json!("2026-04-01"))
+    );
 
     // Batch set-visibility and update-metadata.
     let mut batch_meta = serde_json::Map::new();
@@ -2850,11 +2858,8 @@ async fn uploader_and_metadata_field_crud_and_field_type_enforcement() {
     let bad_batch = mock
         .assets()
         .batch(
-            BatchAssets::new(
-                vec![asset.id.clone()],
-                AssetBatchOperation::UpdateMetadata,
-            )
-            .metadata(batch_meta),
+            BatchAssets::new(vec![asset.id.clone()], AssetBatchOperation::UpdateMetadata)
+                .metadata(batch_meta),
         )
         .await
         .unwrap_err();
@@ -2887,9 +2892,12 @@ async fn timeline_route_events_since_zero_search_cursor_signals_and_webhooks() {
     for i in 1..=3 {
         mock.assets()
             .create(
-                SubmitAsset::new(format!("alpha-{i}"), Content::text(format!("alpha body {i}")))
-                    .folder_id(&folder.id)
-                    .author_id("author-1"),
+                SubmitAsset::new(
+                    format!("alpha-{i}"),
+                    Content::text(format!("alpha body {i}")),
+                )
+                .folder_id(&folder.id)
+                .author_id("author-1"),
             )
             .await
             .unwrap();

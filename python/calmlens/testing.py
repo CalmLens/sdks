@@ -1474,8 +1474,13 @@ _CLIENT_TOKEN_ACCEPT_PART = re.compile(r"^[a-z0-9!#$&^_.+-]+/(?:\*|[a-z0-9!#$&^_
 def _is_valid_iso_date(value: str) -> bool:
     if not _ISO_DATE_PATTERN.fullmatch(value):
         return False
+    normalized = value.replace(" ", "T", 1)
+    if normalized.endswith(("Z", "z")):
+        normalized = f"{normalized[:-1]}+00:00"
+    else:
+        normalized = re.sub(r"([+-]\d{2})(\d{2})$", r"\1:\2", normalized)
     try:
-        datetime.fromisoformat(value.replace(" ", "T", 1))
+        datetime.fromisoformat(normalized)
         return True
     except ValueError:
         return False
