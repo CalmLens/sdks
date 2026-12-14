@@ -16,6 +16,7 @@ const uploadOptions = ({ baseUrl, cdnBaseUrl, createUploadClient }: UploadOption
 export function createAttachmentQueue<F extends UploadFile = File>(
   options: UploadOptions,
   started: Awaited<ReturnType<CommentsApi["startAttachments"]>>,
+  replenishTokens?: () => Promise<readonly string[]>,
 ) {
   const tokens = [...started.tokens];
   return createUploadController<F>({
@@ -27,8 +28,13 @@ export function createAttachmentQueue<F extends UploadFile = File>(
     // A bundle's sub-assets are decided with the post, once it's posted.
     decisionTimeoutMs: 0,
     ...uploadOptions(options),
-    token: () => {
-      const token = tokens.shift();
+    token: async () => {
+      let token = tokens.shift();
+      if (!token && replenishTokens) {
+        const fresh = await replenishTokens();
+        tokens.push(...fresh);
+        token = tokens.shift();
+      }
       if (!token) {
         throw new CalmLensError("post-attachments/too-many" as never, {
           message: "No uploads left",

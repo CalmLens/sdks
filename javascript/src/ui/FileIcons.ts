@@ -184,7 +184,7 @@ export const renderFileIconSvg = (
   const bandSvg = compact
     ? ""
     : `<g transform="scale(0.5)" stroke="none"><rect x="${band.x}" y="${band.y}" width="${band.width}" height="${band.height}" rx="${band.rx}" fill="${tint}"/><text x="${label.x}" y="${label.y}" text-anchor="middle" fill="#fff" font-family="ui-monospace, monospace" font-size="${text.fontSize}" font-weight="700"${text.textLength ? ` textLength="${text.textLength}" lengthAdjust="spacingAndGlyphs"` : ""}>${escapeHtml(text.text)}</text></g>`;
-  return `<svg class="calmlens-file-icon" width="${safeSize}" height="${safeSize}" viewBox="0 0 24 24" fill="none" stroke="${tint}" stroke-width="${escapeHtml(outlineStroke)}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${FILE_ICON_OUTLINE}"/>${symbolSvg}${bandSvg}</g>`;
+  return `<svg class="calmlens-file-icon" width="${safeSize}" height="${safeSize}" viewBox="0 0 24 24" fill="none" stroke="${tint}" stroke-width="${escapeHtml(outlineStroke)}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${FILE_ICON_OUTLINE}"/>${symbolSvg}${bandSvg}</svg>`;
 };
 
 const SVG_NS = "http://www.w3.org/2000/svg";

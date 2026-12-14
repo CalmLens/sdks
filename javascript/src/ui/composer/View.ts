@@ -1,6 +1,10 @@
-import { widgetButton } from "../Button";
-import { el } from "../Dom";
-import { createIcon, createSpinner, type WidgetIcons } from "../Icons";
+import { html, nothing, render, type TemplateResult } from "lit-html";
+import { live } from "lit-html/directives/live.js";
+import { repeat } from "lit-html/directives/repeat.js";
+import { extractDroppedFiles, handleFileDragOver, hasDroppedFiles } from "../DragDrop";
+import { type IconName, iconPath, type WidgetIcons } from "../Icons";
+import { isSafeMediaUrl } from "../SafeUrl";
+import { isFileAccepted } from "../UploadController";
 
 export interface ComposerAttachmentItem {
   key: string;
@@ -8,6 +12,8 @@ export interface ComposerAttachmentItem {
   stage: string;
   previewUrl?: string;
   busy?: boolean;
+  progress?: number | null;
+  canRetry?: boolean;
   error?: string;
 }
 
@@ -21,9 +27,12 @@ export interface ComposerViewAttachments {
   attachLabel: string;
   uploadingLabel: string;
   removeLabel: (name: string) => string;
+  retryLabel?: (name: string) => string;
   focusKey?: string;
   onAddFiles: (files: File[]) => void;
   onRemove: (key: string) => void;
+  onRetry?: (key: string) => void;
+  onDirectoryDropped?: () => void;
 }
 
 export interface ComposerViewProps {
@@ -39,6 +48,7 @@ export interface ComposerViewProps {
   submittingLabel: string;
   cancelLabel?: string;
   error?: string;
+  errorId?: string;
   icons?: WidgetIcons;
   attachments?: ComposerViewAttachments;
   afterError?: Node | false | null;
@@ -51,8 +61,89 @@ export interface ComposerViewProps {
   onPasteFiles?: (files: File[]) => void;
 }
 
-/** Renders the shared composer form DOM (box, auto-sizing textarea, attachments, actions, error). */
-export function renderComposerView(props: ComposerViewProps): HTMLFormElement {
+const iconTemplate = (name: IconName, icons?: WidgetIcons, part?: string): TemplateResult => html`
+  <svg
+    data-cl-part=${part ?? nothing}
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d=${iconPath(name, icons)} />
+  </svg>
+`;
+
+const spinnerTemplate = (icons?: WidgetIcons): TemplateResult =>
+  iconTemplate("spinner", icons, "spinner");
+
+const attachmentTemplate = (
+  item: ComposerAttachmentItem,
+  attachments: ComposerViewAttachments,
+  props: ComposerViewProps,
+): TemplateResult => {
+  const safePreview =
+    item.previewUrl && isSafeMediaUrl(item.previewUrl) ? item.previewUrl : undefined;
+  const fallbackIcon: IconName = item.file.type.startsWith("video/") ? "video" : "image";
+  const showRetry = Boolean(item.canRetry && attachments.onRetry);
+  const retryLabel = attachments.retryLabel?.(item.file.name) ?? `Retry ${item.file.name}`;
+  const removeButton = html`
+    <button
+      type="button"
+      data-cl-button="bare"
+      data-cl-part="composer-action"
+      aria-label=${attachments.removeLabel(item.file.name)}
+      ?disabled=${Boolean(props.disabled || props.busy)}
+      @click=${() => attachments.onRemove(item.key)}
+    >
+      ${iconTemplate("remove", props.icons)}
+    </button>
+  `;
+
+  return html`
+    <li data-cl-part="composer-attachment" data-cl-stage=${item.stage}>
+      <span data-cl-part="composer-thumbnail">
+        ${
+          safePreview
+            ? html`<img src=${safePreview} alt="" width="48" height="48" />`
+            : iconTemplate(fallbackIcon, props.icons)
+        }
+        ${item.busy ? spinnerTemplate(props.icons) : nothing}
+      </span>
+      <span data-cl-part="composer-filename" title=${item.file.name} dir="auto">${item.file.name}</span>
+      ${
+        showRetry
+          ? html`
+            <span data-cl-part="composer-attachment-actions">
+              <button
+                type="button"
+                data-cl-button="bare"
+                data-cl-part="composer-action"
+                aria-label=${retryLabel}
+                ?disabled=${Boolean(props.disabled || props.busy)}
+                @click=${() => attachments.onRetry?.(item.key)}
+              >
+                ${iconTemplate("retry", props.icons)}
+              </button>
+              ${removeButton}
+            </span>
+          `
+          : removeButton
+      }
+      ${item.error ? html`<span data-cl-part="composer-error">${item.error}</span>` : nothing}
+    </li>
+  `;
+};
+
+/** Returns the shared `lit-html` composer form template (textarea, attachments, actions, error). */
+export function composerTemplate(
+  props: ComposerViewProps,
+  extraAfterError?: TemplateResult,
+): TemplateResult {
   const {
     value,
     label,
@@ -66,6 +157,7 @@ export function renderComposerView(props: ComposerViewProps): HTMLFormElement {
     submittingLabel,
     cancelLabel,
     error,
+    errorId = "calmlens-composer-error",
     icons,
     attachments,
     afterError,
@@ -77,205 +169,205 @@ export function renderComposerView(props: ComposerViewProps): HTMLFormElement {
     onPasteFiles,
   } = props;
 
-  const textarea = el("textarea", {
-    "data-cl-part": "composer-input",
-    rows,
-    maxlength: maxLength,
-    placeholder,
-    "aria-label": label,
-    required,
-    disabled,
-    "data-cl-focus": inputFocusKey,
-  });
-  if (rows > 8) textarea.style.setProperty("--calmlens-composer-rows", String(rows));
-  textarea.value = value;
-  textarea.addEventListener("input", () => onInput(textarea.value, textarea));
+  const dragDisabled = !attachments?.enabled || Boolean(disabled || busy);
+  const uploading = Boolean(attachments?.items.some((item) => item.busy));
 
-  if (onPasteFiles) {
-    textarea.addEventListener("paste", (event) => {
-      if (disabled || busy) return;
-      const files = Array.from(event.clipboardData?.files ?? []).filter(
-        (file) => file.type.startsWith("image/") || file.type.startsWith("video/"),
-      );
-      if (!files.length) return;
-      event.preventDefault();
-      onPasteFiles(files);
-    });
-  }
+  const onDragOver = (event: DragEvent) => {
+    if (!handleFileDragOver(event, dragDisabled)) return;
+    (event.currentTarget as HTMLElement).setAttribute("data-cl-dragging", "");
+  };
 
-  let attachmentListNode: HTMLElement | null = null;
-  let attachmentNode: HTMLElement | null = null;
-  if (attachments?.enabled) {
-    const input = el("input", {
-      type: "file",
-      accept: attachments.accept,
-      multiple: attachments.multiple,
-      hidden: true,
-      tabindex: -1,
-      disabled: disabled || busy,
-    });
-    input.addEventListener("change", () => {
-      const files = [...(input.files ?? [])];
-      input.value = "";
-      if (files.length) attachments.onAddFiles(files);
-    });
-    const uploading = attachments.items.some((item) => item.busy);
-    const attachButton = attachments.canAdd
-      ? el(
-          "button",
-          {
-            ...widgetButton("bare", { part: "composer-attach" }),
-            "aria-label": attachments.attachLabel,
-            title: attachments.attachLabel,
-            "data-cl-focus": attachments.focusKey,
-            disabled: Boolean(disabled || busy || attachments.busy),
-          },
-          [attachments.busy ? createSpinner(icons) : createIcon("attach", icons)],
-        )
-      : null;
-    attachButton?.addEventListener("click", () => input.click());
-
-    attachmentListNode =
-      attachments.items.length > 0
-        ? el(
-            "ul",
-            { "data-cl-part": "composer-attachment-list" },
-            attachments.items.map((item) => {
-              const removeButton = el(
-                "button",
-                {
-                  ...widgetButton("bare", { part: "composer-action" }),
-                  "aria-label": attachments.removeLabel(item.file.name),
-                  disabled: Boolean(disabled || busy),
-                },
-                [createIcon("remove", icons)],
-              );
-              removeButton.addEventListener("click", () => attachments.onRemove(item.key));
-              return el(
-                "li",
-                {
-                  "data-cl-part": "composer-attachment",
-                  "data-cl-stage": item.stage,
-                },
-                [
-                  el("span", { "data-cl-part": "composer-thumbnail" }, [
-                    item.previewUrl
-                      ? el("img", { src: item.previewUrl, alt: "", width: 48, height: 48 })
-                      : createIcon(item.file.type.startsWith("video/") ? "video" : "image", icons),
-                    item.busy && createSpinner(icons),
-                  ]),
-                  el(
-                    "span",
-                    {
-                      "data-cl-part": "composer-filename",
-                      title: item.file.name,
-                      dir: "auto",
-                    },
-                    [item.file.name],
-                  ),
-                  item.error && el("span", { "data-cl-part": "composer-error" }, [item.error]),
-                  removeButton,
-                ],
-              );
-            }),
-          )
-        : null;
-
-    attachmentNode = el("div", { "data-cl-part": "composer-attachments" }, [
-      uploading && el("p", { "data-cl-part": "sr", role: "status" }, [attachments.uploadingLabel]),
-      attachButton,
-      input,
-    ]);
-  }
-
-  const cancelButton =
-    onCancel && cancelLabel
-      ? el(
-          "button",
-          {
-            ...widgetButton("outline"),
-            disabled: Boolean(disabled || busy),
-          },
-          [cancelLabel],
-        )
-      : null;
-  cancelButton?.addEventListener("click", onCancel!);
-
-  const submitButton = el(
-    "button",
-    {
-      ...widgetButton("primary", { type: "submit" }),
-      disabled: Boolean(disabled || busy),
-      "aria-busy": busy ? "true" : undefined,
-      "aria-label": busy ? submittingLabel : undefined,
-    },
-    [
-      busy ? el("span", { "aria-hidden": "true" }, [submitLabel]) : submitLabel,
-      busy && createSpinner(icons),
-    ],
-  );
-
-  const box = el("div", { "data-cl-part": "composer-box" }, [
-    textarea,
-    attachmentListNode,
-    el("div", { "data-cl-part": "composer-footer" }, [
-      attachmentNode,
-      el("div", { "data-cl-part": "composer-buttons" }, [cancelButton, submitButton]),
-    ]),
-  ]);
-
-  if (attachments?.enabled && !disabled && !busy) {
-    const onDragOver = (event: DragEvent) => {
-      event.preventDefault();
-      box.setAttribute("data-cl-dragging", "");
-    };
-    box.addEventListener("dragenter", onDragOver);
-    box.addEventListener("dragover", onDragOver);
-    box.addEventListener("dragleave", (event) => {
-      if (!box.contains(event.relatedTarget as Node | null))
-        box.removeAttribute("data-cl-dragging");
-    });
-    box.addEventListener("drop", (event) => {
-      event.preventDefault();
+  const onDragLeave = (event: DragEvent) => {
+    const box = event.currentTarget as HTMLElement;
+    if (!box.contains(event.relatedTarget as Node | null)) {
       box.removeAttribute("data-cl-dragging");
-      const files = Array.from(event.dataTransfer?.files ?? []);
-      if (files.length) attachments.onAddFiles(files);
-    });
-  }
+    }
+  };
 
-  const errorNode = error
-    ? el(
-        "p",
-        {
-          "data-cl-part": "composer-error",
-          role: "alert",
-          tabindex: errorFocusKey ? -1 : undefined,
-          "data-cl-focus": errorFocusKey,
-        },
-        [error],
-      )
-    : null;
-
-  const form = el("form", { "data-cl-part": "composer", "aria-label": label }, [
-    box,
-    errorNode,
-    afterError,
-  ]);
-
-  form.addEventListener("submit", (event) => {
+  const onDrop = (event: DragEvent) => {
+    if (dragDisabled || !hasDroppedFiles(event.dataTransfer)) return;
     event.preventDefault();
-    onSubmit();
-  });
+    (event.currentTarget as HTMLElement).removeAttribute("data-cl-dragging");
+    const { files, hasDirectory } = extractDroppedFiles(event.dataTransfer);
+    if (hasDirectory) attachments?.onDirectoryDropped?.();
+    if (files.length) attachments?.onAddFiles(files);
+  };
 
-  textarea.addEventListener("keydown", (event) => {
+  const onPaste = onPasteFiles
+    ? (event: ClipboardEvent) => {
+        if (disabled || busy) return;
+        const pasted = Array.from(event.clipboardData?.files ?? []);
+        const files = pasted.filter((file) =>
+          attachments?.accept
+            ? isFileAccepted(file, attachments.accept)
+            : file.type.startsWith("image/") || file.type.startsWith("video/"),
+        );
+        if (!files.length) return;
+        event.preventDefault();
+        onPasteFiles(files);
+      }
+    : undefined;
+
+  const onTextareaKeyDown = (event: KeyboardEvent) => {
+    const target = event.currentTarget as HTMLTextAreaElement;
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.isComposing) {
       event.preventDefault();
-      form.requestSubmit();
+      target.form?.requestSubmit();
     } else if (event.key === "Escape" && onCancel) {
       event.preventDefault();
       onCancel();
     }
-  });
+  };
 
-  return form;
+  return html`
+    <form
+      data-cl-part="composer"
+      aria-label=${label}
+      @submit=${(event: SubmitEvent) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+    >
+      <div
+        data-cl-part="composer-box"
+        @dragenter=${onDragOver}
+        @dragover=${onDragOver}
+        @dragleave=${onDragLeave}
+        @drop=${onDrop}
+      >
+        <textarea
+          data-cl-part="composer-input"
+          rows=${rows}
+          style=${rows > 8 ? `--calmlens-composer-rows:${rows}` : nothing}
+          maxlength=${maxLength ?? nothing}
+          placeholder=${placeholder ?? nothing}
+          aria-label=${label}
+          aria-invalid=${error ? "true" : nothing}
+          aria-describedby=${error ? errorId : nothing}
+          ?required=${Boolean(required)}
+          ?disabled=${Boolean(disabled)}
+          data-cl-focus=${inputFocusKey ?? nothing}
+          .value=${live(value)}
+          @input=${(event: InputEvent) => {
+            const textarea = event.currentTarget as HTMLTextAreaElement;
+            onInput(textarea.value, textarea);
+          }}
+          @paste=${onPaste ?? nothing}
+          @keydown=${onTextareaKeyDown}
+        ></textarea>
+        ${
+          attachments?.enabled && attachments.items.length > 0
+            ? html`
+              <ul data-cl-part="composer-attachment-list">
+                ${repeat(
+                  attachments.items,
+                  (item) => item.key,
+                  (item) => attachmentTemplate(item, attachments, props),
+                )}
+              </ul>
+            `
+            : nothing
+        }
+        <div data-cl-part="composer-footer">
+          ${
+            attachments?.enabled
+              ? html`
+                <div data-cl-part="composer-attachments">
+                  ${
+                    uploading
+                      ? html`<p data-cl-part="sr" role="status">${attachments.uploadingLabel}</p>`
+                      : nothing
+                  }
+                  ${
+                    attachments.canAdd
+                      ? html`
+                        <button
+                          type="button"
+                          data-cl-button="bare"
+                          data-cl-part="composer-attach"
+                          aria-label=${attachments.attachLabel}
+                          title=${attachments.attachLabel}
+                          data-cl-focus=${attachments.focusKey ?? nothing}
+                          ?disabled=${Boolean(disabled || busy || attachments.busy)}
+                          @click=${(event: MouseEvent) => {
+                            const container = (event.currentTarget as HTMLElement).closest(
+                              '[data-cl-part="composer-attachments"]',
+                            );
+                            container
+                              ?.querySelector<HTMLInputElement>('input[type="file"]')
+                              ?.click();
+                          }}
+                        >
+                          ${
+                            attachments.busy
+                              ? spinnerTemplate(icons)
+                              : iconTemplate("attach", icons)
+                          }
+                        </button>
+                      `
+                      : nothing
+                  }
+                  <input
+                    type="file"
+                    accept=${attachments.accept ?? nothing}
+                    ?multiple=${Boolean(attachments.multiple)}
+                    hidden
+                    tabindex="-1"
+                    ?disabled=${Boolean(disabled || busy)}
+                    @change=${(event: Event) => {
+                      const input = event.currentTarget as HTMLInputElement;
+                      const files = [...(input.files ?? [])];
+                      input.value = "";
+                      if (files.length) attachments.onAddFiles(files);
+                    }}
+                  />
+                </div>
+              `
+              : nothing
+          }
+          <div data-cl-part="composer-buttons">
+            ${
+              onCancel && cancelLabel
+                ? html`
+                <button
+                    type="button"
+                    data-cl-button="outline"
+                    ?disabled=${Boolean(disabled || busy)}
+                    @click=${() => onCancel()}
+                  >${cancelLabel}</button>
+                `
+                : nothing
+            }
+            <button
+              type="submit"
+              data-cl-button="primary"
+              ?disabled=${Boolean(disabled || busy)}
+              aria-busy=${busy ? "true" : nothing}
+              aria-label=${busy ? submittingLabel : nothing}
+            >${busy ? html`<span aria-hidden="true">${submitLabel}</span>` : submitLabel}${busy ? spinnerTemplate(icons) : nothing}</button>
+          </div>
+        </div>
+      </div>
+      ${
+        error
+          ? html`<p
+            id=${errorId}
+            data-cl-part="composer-error"
+            role="alert"
+            tabindex=${errorFocusKey ? -1 : nothing}
+            data-cl-focus=${errorFocusKey ?? nothing}
+          >${error}</p>`
+          : nothing
+      }
+      ${afterError || nothing}
+      ${extraAfterError ?? nothing}
+    </form>
+  `;
+}
+
+/** Renders the shared composer form DOM (box, auto-sizing textarea, attachments, actions, error). */
+export function renderComposerView(props: ComposerViewProps): HTMLFormElement {
+  const host = document.createElement("div");
+  render(composerTemplate(props), host);
+  return host.firstElementChild as HTMLFormElement;
 }

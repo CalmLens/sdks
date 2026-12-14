@@ -81,9 +81,12 @@ export const COMPOSER_RULES = `
 }
 [data-cl-part="composer-thumbnail"] [data-cl-part="spinner"] { position: relative; color: white; font-size: 1rem; }
 [data-cl-part="composer-filename"] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-[data-cl-part="composer-attachment"] [data-cl-part="composer-action"] { grid-area: 1 / 3; padding: 6px; }
+[data-cl-part="composer-attachment"] > [data-cl-part="composer-action"] { grid-area: 1 / 3; }
+[data-cl-part="composer-attachment-actions"] { grid-area: 1 / 3; display: inline-flex; align-items: center; gap: 2px; }
+[data-cl-part="composer-attachment"] [data-cl-part="composer-action"] { padding: 6px; }
 [data-cl-part="composer-attachment"] [data-cl-part="composer-error"] { grid-column: 1 / -1; overflow-wrap: anywhere; }
 [data-cl-part="composer-attachment"][data-cl-stage="failed"] { border-color: var(--calmlens-danger); }
+[data-cl-part="composer-box"]:has(> [data-cl-part="composer-input"][aria-invalid="true"]) { border-color: var(--calmlens-danger); }
 [data-cl-part="composer-error"] { margin: 0; font-size: 0.875em; color: var(--calmlens-danger); }
 [data-cl-part="composer-error"]:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) {

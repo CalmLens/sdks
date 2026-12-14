@@ -2,11 +2,13 @@
 // components mount the same one: a project's folders and assets, a search box, and a grid to choose
 // one asset or several from, which returns each one's ID and URL.
 
-import { widgetButton } from "../Button";
-import { el } from "../Dom";
-import { getFileIcon, renderFileIconSvg } from "../FileIcons";
-import { createIcon, type WidgetIcons } from "../Icons";
+import { html, nothing, render, type TemplateResult } from "lit-html";
+import { live } from "lit-html/directives/live.js";
+import { repeat } from "lit-html/directives/repeat.js";
+import { createFileIconSvg, getFileIcon } from "../FileIcons";
+import { iconPath, type WidgetIcons } from "../Icons";
 import { type CalmLensMessages, formatMessage, resolveMessages } from "../Messages";
+import { isSafeMediaUrl } from "../SafeUrl";
 import { applySiteTheme, type SiteTheme } from "../SiteTheme";
 import {
   type PickedAsset,
@@ -90,10 +92,16 @@ export interface MediaPicker {
 const SEARCH_DELAY_MS = 250;
 const THUMB_SIZE = 40;
 
-const sameMessages = (first: CalmLensMessages, second: CalmLensMessages) => {
+const sameRecord = <T extends Record<string, unknown>>(
+  first: T | undefined,
+  second: T | undefined,
+): boolean => {
   if (first === second) return true;
-  for (const key of Object.keys(first) as (keyof CalmLensMessages)[]) {
-    if (first[key] !== second[key]) return false;
+  if (!first || !second) return false;
+  const keys = Object.keys(first);
+  if (keys.length !== Object.keys(second).length) return false;
+  for (const key of keys) {
+    if (!Object.hasOwn(second, key) || first[key] !== second[key]) return false;
   }
   return true;
 };
@@ -115,39 +123,48 @@ let nextPickerId = 0;
 const PLACEHOLDERS = 8;
 const PLACEHOLDERS_MORE = 4;
 
+const pickerIconTemplate = (name: "folder" | "check", icons?: WidgetIcons): TemplateResult => html`
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d=${iconPath(name, icons)} />
+  </svg>
+`;
+
 class Picker implements MediaPicker {
   readonly #root: HTMLElement;
   #options: MediaPickerOptions;
   #api: PickerApi;
   #apiKey: string;
+  #themeKey: string;
+  #iconsSig: string;
   #messages: CalmLensMessages;
   readonly #id = `calmlens-picker-${++nextPickerId}`;
 
   #folder: string;
   #search = "";
+  #searchInputValue = "";
   #items: PickedAsset[] = [];
   #folders: PickerFolder[] = [];
   #cursor: string | null | undefined;
   #loading = false;
   #errorCode: string | undefined;
+  #announcement = "";
   #selected = new Map<string, PickedAsset>();
   /** The asset whose option is in the tab order. */
   #active: string | undefined;
   #request: AbortController | undefined;
   #searchTimer: ReturnType<typeof setTimeout> | undefined;
-
-  readonly #searchInput: HTMLInputElement;
-  readonly #path: HTMLOListElement;
-  readonly #folderList: HTMLUListElement;
-  readonly #grid: HTMLDivElement;
-  /** Tiles standing in for the files while a page loads, in the grid's columns. */
-  readonly #placeholders: HTMLDivElement;
-  readonly #status: HTMLParagraphElement;
-  readonly #retry: HTMLButtonElement;
-  readonly #more: HTMLButtonElement;
-  readonly #count: HTMLSpanElement;
-  readonly #cancel: HTMLButtonElement;
-  readonly #confirm: HTMLButtonElement;
+  #destroyed = false;
+  readonly #fileIcons = new Map<string, { sig: string; node: SVGSVGElement }>();
 
   constructor(root: HTMLElement, options: MediaPickerOptions) {
     this.#root = root;
@@ -155,65 +172,21 @@ class Picker implements MediaPicker {
     this.#messages = resolveMessages(options.messages);
     this.#api = this.#createApi();
     this.#apiKey = this.#apiKeyOf(options);
+    this.#themeKey = JSON.stringify(options.theme ?? null);
+    this.#iconsSig = JSON.stringify(options.icons ?? null);
     this.#folder = normaliseFolder(options.folder);
 
-    this.#searchInput = el("input", {
-      type: "search",
-      "data-cl-part": "picker-search",
-      autocomplete: "off",
-    });
-    this.#searchInput.addEventListener("input", () => {
-      clearTimeout(this.#searchTimer);
-      this.#searchTimer = setTimeout(() => {
-        this.#search = this.#searchInput.value.trim();
-        void this.#load();
-      }, SEARCH_DELAY_MS);
-    });
-    this.#path = el("ol");
-    this.#folderList = el("ul", { "data-cl-part": "picker-folders" });
-    this.#grid = el("div", {
-      role: "listbox",
-      "data-cl-part": "picker-grid",
-      id: `${this.#id}-grid`,
-    });
-    this.#grid.addEventListener("keydown", (event) => this.#onGridKey(event));
-    this.#placeholders = el("div", {
-      "data-cl-part": "picker-grid",
-      "data-cl-placeholder": "",
-      "aria-hidden": "true",
-      hidden: true,
-    });
-    this.#status = el("p", { "data-cl-part": "picker-status", role: "status" });
-    this.#retry = el("button", { ...widgetButton(), hidden: true });
-    this.#retry.addEventListener("click", () => void this.#load());
-    this.#more = el("button", {
-      ...widgetButton("outline"),
-      hidden: true,
-    });
-    this.#more.addEventListener("click", () => void this.#load(true));
-    this.#count = el("span", { "data-cl-part": "picker-count", "aria-live": "polite" });
-    this.#cancel = el("button", widgetButton("outline"));
-    this.#cancel.addEventListener("click", () => this.#options.onCancel?.());
-    this.#confirm = el("button", widgetButton());
-    this.#confirm.addEventListener("click", () => this.#select());
-
     root.setAttribute("data-cl-widget", "picker");
-    root.replaceChildren(
-      el("div", { "data-cl-part": "picker-toolbar" }, [this.#searchInput]),
-      el("nav", { "data-cl-part": "picker-path" }, [this.#path]),
-      this.#folderList,
-      this.#grid,
-      this.#placeholders,
-      el("div", { "data-cl-part": "picker-more" }, [this.#status, this.#retry, this.#more]),
-      el("div", { "data-cl-part": "picker-footer" }, [this.#count, this.#cancel, this.#confirm]),
-    );
+    root.replaceChildren();
     this.#applyTheme();
     if (options.initialPage) {
       this.#items = [...options.initialPage.items];
       this.#folders = [...options.initialPage.folders];
       this.#cursor = options.initialPage.nextCursor;
-      this.#renderAll();
-    } else void this.#load();
+      this.#render();
+    } else {
+      void this.#load();
+    }
   }
 
   #applyTheme() {
@@ -252,12 +225,14 @@ class Picker implements MediaPicker {
     const prevMessages = this.#messages;
     this.#options = options;
     this.#messages = resolveMessages(options.messages);
-    const messagesChanged = !sameMessages(prevMessages, this.#messages);
+    const messagesChanged = !sameRecord(prevMessages, this.#messages);
     const key = this.#apiKeyOf(options);
     let reload = false;
+    let selectionCleared = false;
     if (key !== this.#apiKey || Boolean(options.getToken) !== Boolean(previous.getToken)) {
       this.#apiKey = key;
       this.#api = this.#createApi();
+      selectionCleared = this.#selected.size > 0;
       this.#selected.clear();
       reload = true;
     }
@@ -265,42 +240,67 @@ class Picker implements MediaPicker {
       this.#folder = normaliseFolder(options.folder);
       reload = true;
     }
+    if (reload) clearTimeout(this.#searchTimer);
     let selectionTrimmed = false;
     if (!options.multiple && this.#selected.size > 1) {
       const first = this.selected[0]!;
       this.#selected = new Map([[first.id, first]]);
       selectionTrimmed = true;
     }
-    if (options.theme !== previous.theme) this.#applyTheme();
+    const nextThemeKey = JSON.stringify(options.theme ?? null);
+    if (nextThemeKey !== this.#themeKey) {
+      this.#themeKey = nextThemeKey;
+      this.#applyTheme();
+    }
+    const iconsChanged = !sameRecord(
+      options.icons as Record<string, unknown> | undefined,
+      previous.icons as Record<string, unknown> | undefined,
+    );
+    if (iconsChanged) {
+      this.#iconsSig = JSON.stringify(options.icons ?? null);
+      this.#fileIcons.clear();
+    }
     const multipleChanged = Boolean(options.multiple) !== Boolean(previous.multiple);
-    const chromeChanged =
+    const visualChanged =
       reload ||
       messagesChanged ||
       multipleChanged ||
-      options.icons !== previous.icons ||
+      iconsChanged ||
+      selectionCleared ||
+      selectionTrimmed ||
       Boolean(options.onCancel) !== Boolean(previous.onCancel);
-    if (chromeChanged) this.#renderChrome();
-    else if (selectionTrimmed) this.#renderFooter();
     if (reload) void this.#load();
-    else if (options.icons !== previous.icons) this.#renderGrid();
-    else if (selectionTrimmed) this.#syncSelection();
+    else if (visualChanged) this.#render();
+    if (selectionCleared || selectionTrimmed) {
+      this.#options.onSelectionChange?.([...this.#selected.values()]);
+    }
   }
 
   clearSelection() {
     this.#selected.clear();
-    this.#syncSelection();
     this.#selectionChanged();
   }
 
   destroy() {
+    this.#destroyed = true;
     clearTimeout(this.#searchTimer);
     this.#request?.abort();
+    this.#fileIcons.clear();
     applySiteTheme(this.#root, undefined);
     this.#root.replaceChildren();
     this.#root.removeAttribute("data-cl-widget");
   }
 
+  #gridElement(): HTMLElement | null {
+    return this.#root.querySelector<HTMLElement>(`#${CSS.escape(this.#id)}-grid`);
+  }
+
   async #load(more = false) {
+    const doc = this.#root.ownerDocument;
+    const moreButton = this.#root.querySelector<HTMLElement>('[data-cl-part="picker-more-button"]');
+    const wasMoreFocused = more && Boolean(moreButton && doc.activeElement === moreButton);
+    const prevCount = this.#items.length;
+
     this.#request?.abort();
     const request = new AbortController();
     this.#request = request;
@@ -312,7 +312,7 @@ class Picker implements MediaPicker {
       this.#cursor = undefined;
       this.#active = undefined;
     }
-    this.#renderAll();
+    this.#render();
     try {
       const page = await this.#api.list(
         {
@@ -323,24 +323,50 @@ class Picker implements MediaPicker {
         },
         request.signal,
       );
-      if (request.signal.aborted) return;
+      if (request.signal.aborted || this.#destroyed) return;
       const known = new Set(this.#items.map((item) => item.id));
       this.#items = [...this.#items, ...page.items.filter((item) => !known.has(item.id))];
       if (!more) this.#folders = this.#search ? [] : page.folders;
       this.#cursor = page.nextCursor;
+      this.#announcement = `${new Intl.NumberFormat().format(this.#items.length)} ${this.#messages.pickerFiles}`;
     } catch (error) {
-      if (request.signal.aborted) return;
+      if (request.signal.aborted || this.#destroyed) return;
       this.#errorCode = error instanceof PickerApiError ? error.code : "sdk/network-error";
+      this.#announcement = "";
     }
+    if (this.#destroyed) return;
     this.#loading = false;
-    this.#renderAll();
+    this.#render();
+
+    if (wasMoreFocused && !this.#cursor && !this.#errorCode) {
+      const nextFocusId = this.#items[prevCount]?.id ?? this.#active;
+      if (nextFocusId) {
+        this.#active = nextFocusId;
+        this.#render();
+        this.#focusActive();
+      } else {
+        this.#root.querySelector<HTMLElement>('[data-cl-part="picker-search"]')?.focus();
+      }
+    }
   }
 
-  #open(folder: string) {
+  #open(folder: string, restoreFocusFrom?: "folder" | "crumb") {
+    clearTimeout(this.#searchTimer);
     this.#folder = folder;
     this.#search = "";
-    this.#searchInput.value = "";
-    void this.#load();
+    this.#searchInputValue = "";
+    void this.#load().then(() => {
+      if (this.#destroyed || !restoreFocusFrom) return;
+      const doc = this.#root.ownerDocument;
+      if (doc.activeElement && this.#root.contains(doc.activeElement)) return;
+      if (restoreFocusFrom === "folder") {
+        const currentCrumb =
+          this.#root.querySelector<HTMLElement>(
+            '[data-cl-part="picker-crumb"][aria-current="location"]',
+          ) ?? this.#root.querySelector<HTMLElement>('[data-cl-part="picker-search"]');
+        currentCrumb?.focus();
+      }
+    });
   }
 
   #toggle(asset: PickedAsset) {
@@ -351,25 +377,11 @@ class Picker implements MediaPicker {
       this.#selected.set(asset.id, asset);
     else return;
     this.#active = asset.id;
-    this.#syncSelection();
     this.#selectionChanged();
   }
 
-  #syncSelection() {
-    if (!this.#active || !this.#items.some((item) => item.id === this.#active)) {
-      this.#active =
-        this.#items.find((item) => this.#selected.has(item.id))?.id ?? this.#items[0]?.id;
-    }
-    for (const option of this.#grid.children) {
-      const assetId = option.getAttribute("data-cl-asset-id");
-      if (!assetId) continue;
-      option.setAttribute("aria-selected", String(this.#selected.has(assetId)));
-      option.setAttribute("tabindex", assetId === this.#active ? "0" : "-1");
-    }
-  }
-
   #selectionChanged() {
-    this.#renderFooter();
+    this.#render();
     this.#options.onSelectionChange?.([...this.#selected.values()]);
   }
 
@@ -378,56 +390,32 @@ class Picker implements MediaPicker {
     this.#options.onSelect?.([...this.#selected.values()]);
   }
 
-  #renderAll() {
-    this.#renderChrome();
-    this.#renderGrid();
+  #fileIconNode(asset: PickedAsset): SVGSVGElement {
+    const info = getFileIcon({ name: asset.name, type: asset.mimeType });
+    const sig = `${info.family}:${info.extension}:${this.#iconsSig}`;
+    const cached = this.#fileIcons.get(asset.id);
+    if (cached && cached.sig === sig) return cached.node;
+    const node = createFileIconSvg(info, THUMB_SIZE, this.#options.icons);
+    this.#fileIcons.set(asset.id, { sig, node });
+    return node;
   }
 
-  /** Labels, the breadcrumb, the folders and the footer. */
-  #renderChrome() {
+  #render() {
+    if (this.#destroyed) return;
+    const doc = this.#root.ownerDocument;
+    const gridBefore = this.#gridElement();
+    const hadGridFocus = Boolean(gridBefore?.contains(doc.activeElement));
+
+    if (!this.#active || !this.#items.some((item) => item.id === this.#active)) {
+      this.#active =
+        this.#items.find((item) => this.#selected.has(item.id))?.id ?? this.#items[0]?.id;
+    }
+
     const m = this.#messages;
-    this.#searchInput.setAttribute("aria-label", m.pickerSearch);
-    this.#searchInput.placeholder = m.pickerSearch;
-    this.#path.parentElement?.setAttribute("aria-label", m.pickerPath);
-    this.#folderList.setAttribute("aria-label", m.pickerFolders);
-    this.#grid.setAttribute("aria-label", m.pickerFiles);
-    if (this.#options.multiple) this.#grid.setAttribute("aria-multiselectable", "true");
-    else this.#grid.removeAttribute("aria-multiselectable");
-    this.#grid.setAttribute("aria-busy", String(this.#loading));
-
     const crumbs = [{ name: m.pickerAllFiles, path: "/" }, ...pathOf(this.#folder)];
-    this.#path.replaceChildren(
-      ...crumbs.map((crumb, index) => {
-        const current = index === crumbs.length - 1 && !this.#search;
-        const button = el(
-          "button",
-          {
-            type: "button",
-            "data-cl-part": "picker-crumb",
-            "aria-current": current ? "location" : undefined,
-          },
-          [crumb.name],
-        );
-        button.addEventListener("click", () => this.#open(crumb.path));
-        return el("li", {}, [button]);
-      }),
-    );
-
-    this.#folderList.hidden = this.#folders.length === 0;
-    this.#folderList.replaceChildren(
-      ...this.#folders.map((folder) => {
-        const button = el("button", { type: "button", "data-cl-part": "picker-folder" }, [
-          createIcon("folder", this.#options.icons),
-          el("span", {}, [folder.name]),
-        ]);
-        button.addEventListener("click", () => this.#open(folder.path));
-        return el("li", {}, [button]);
-      }),
-    );
-
     const error = this.#errorCode;
     const empty = !this.#loading && !error && this.#items.length === 0;
-    this.#status.textContent = this.#loading
+    const statusText = this.#loading
       ? m.pickerLoading
       : error
         ? m[error] || m.pickerFailed
@@ -436,124 +424,221 @@ class Picker implements MediaPicker {
             ? m.pickerNoMatches
             : m.pickerEmpty
           : "";
-    this.#status.hidden = !this.#status.textContent;
-    this.#retry.hidden = !error;
-    this.#retry.textContent = m.retry;
-    this.#more.hidden = this.#loading || Boolean(error) || !this.#cursor;
-    // A first page fills the space of a few rows of tiles, a further one adds a row after the grid.
-    this.#placeholders.hidden = !this.#loading;
-    this.#placeholders.replaceChildren(
-      ...Array.from(
-        { length: this.#loading ? (this.#items.length ? PLACEHOLDERS_MORE : PLACEHOLDERS) : 0 },
-        () =>
-          el("div", { "data-cl-part": "picker-item" }, [
-            el("span", { "data-cl-part": "picker-thumb" }),
-            el("span", { "data-cl-part": "picker-name" }, ["\u00a0"]),
-          ]),
-      ),
-    );
-    this.#more.textContent = m.pickerLoadMore;
-    this.#renderFooter();
-  }
-
-  #renderFooter() {
-    const m = this.#messages;
+    const placeholderCount = this.#loading
+      ? this.#items.length
+        ? PLACEHOLDERS_MORE
+        : PLACEHOLDERS
+      : 0;
     const count = this.#selected.size;
-    this.#count.textContent = count
-      ? formatMessage(m.pickerSelectedCount, { count: String(count) })
-      : "";
-    this.#cancel.hidden = !this.#options.onCancel;
-    this.#cancel.textContent = m.pickerCancel;
-    this.#confirm.textContent = m.pickerSelect;
-    this.#confirm.disabled = count === 0;
-  }
+    const countText = count ? formatMessage(m.pickerSelectedCount, { count: String(count) }) : "";
 
-  #renderGrid() {
-    const focused = this.#grid.contains(this.#root.ownerDocument.activeElement);
-    if (!this.#active || !this.#items.some((item) => item.id === this.#active)) {
-      this.#active =
-        this.#items.find((item) => this.#selected.has(item.id))?.id ?? this.#items[0]?.id;
-    }
-    this.#grid.hidden = this.#items.length === 0;
-    this.#grid.replaceChildren(
-      ...this.#items.map((asset) => {
-        const selected = this.#selected.has(asset.id);
-        const thumb = asset.previewUrl
-          ? el("img", {
-              "data-cl-part": "picker-thumb",
-              src: asset.previewUrl,
-              alt: "",
-              loading: "lazy",
-              decoding: "async",
-            })
-          : el("span", {
-              "data-cl-part": "picker-thumb",
-              "data-cl-kind": "file",
-              "aria-hidden": "true",
-            });
-        if (!asset.previewUrl) {
-          thumb.innerHTML = renderFileIconSvg(
-            getFileIcon({ name: asset.name, type: asset.mimeType }),
-            THUMB_SIZE,
-            this.#options.icons,
-          );
-        }
-        const option = el(
-          "div",
-          {
-            role: "option",
-            id: `${this.#id}-${asset.id}`,
-            "data-cl-part": "picker-item",
-            "aria-selected": String(selected),
-            tabindex: asset.id === this.#active ? 0 : -1,
-            "data-cl-asset-id": asset.id,
-          },
-          [
-            thumb,
-            el("span", { "data-cl-part": "picker-check", "aria-hidden": "true" }, [
-              createIcon("check", this.#options.icons),
-            ]),
-            el("span", { "data-cl-part": "picker-name" }, [asset.name]),
-          ],
-        );
-        option.addEventListener("click", () => this.#toggle(asset));
-        option.addEventListener("dblclick", () => {
-          if (!this.#selected.has(asset.id)) this.#toggle(asset);
-          this.#select();
-        });
-        return option;
-      }),
+    render(
+      html`
+        <div data-cl-part="picker-toolbar">
+          <input
+            type="search"
+            data-cl-part="picker-search"
+            autocomplete="off"
+            aria-label=${m.pickerSearch}
+            placeholder=${m.pickerSearch}
+            .value=${live(this.#searchInputValue)}
+            @input=${(event: InputEvent) => {
+              const input = event.currentTarget as HTMLInputElement;
+              this.#searchInputValue = input.value;
+              clearTimeout(this.#searchTimer);
+              this.#searchTimer = setTimeout(() => {
+                this.#search = this.#searchInputValue.trim();
+                void this.#load();
+              }, SEARCH_DELAY_MS);
+            }}
+          />
+        </div>
+        <nav data-cl-part="picker-path" aria-label=${m.pickerPath}>
+          <ol>
+            ${crumbs.map((crumb, index) => {
+              const current = index === crumbs.length - 1 && !this.#search;
+              return html`
+                <li>
+                  <button
+                    type="button"
+                    data-cl-part="picker-crumb"
+                    aria-current=${current ? "location" : nothing}
+                    @click=${() => this.#open(crumb.path, "crumb")}
+                  >${crumb.name}</button>
+                </li>
+              `;
+            })}
+          </ol>
+        </nav>
+        <ul
+          data-cl-part="picker-folders"
+          aria-label=${m.pickerFolders}
+          ?hidden=${this.#folders.length === 0}
+        >
+          ${repeat(
+            this.#folders,
+            (folder) => folder.path,
+            (folder) => html`
+              <li>
+                <button
+                  type="button"
+                  data-cl-part="picker-folder"
+                  @click=${() => this.#open(folder.path, "folder")}
+                >${pickerIconTemplate("folder", this.#options.icons)}<span>${folder.name}</span></button>
+              </li>
+            `,
+          )}
+        </ul>
+        <div
+          role="listbox"
+          data-cl-part="picker-grid"
+          id="${this.#id}-grid"
+          aria-label=${m.pickerFiles}
+          aria-orientation="horizontal"
+          aria-multiselectable=${this.#options.multiple ? "true" : nothing}
+          aria-busy=${String(this.#loading)}
+          ?hidden=${this.#items.length === 0}
+          @keydown=${(event: KeyboardEvent) => this.#onGridKey(event)}
+        >
+          ${repeat(
+            this.#items,
+            (asset) => asset.id,
+            (asset) => {
+              const selected = this.#selected.has(asset.id);
+              const safePreview =
+                asset.previewUrl && isSafeMediaUrl(asset.previewUrl) ? asset.previewUrl : undefined;
+              return html`
+                <div
+                  role="option"
+                  id="${this.#id}-${asset.id}"
+                  data-cl-part="picker-item"
+                  aria-selected=${String(selected)}
+                  tabindex=${asset.id === this.#active ? 0 : -1}
+                  data-cl-asset-id=${asset.id}
+                  @click=${() => this.#toggle(asset)}
+                  @dblclick=${() => {
+                    if (!this.#selected.has(asset.id)) this.#toggle(asset);
+                    this.#select();
+                  }}
+                >${
+                  safePreview
+                    ? html`<img
+                      data-cl-part="picker-thumb"
+                      src=${safePreview}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                    />`
+                    : html`<span
+                      data-cl-part="picker-thumb"
+                      data-cl-kind="file"
+                      aria-hidden="true"
+                    >${this.#fileIconNode(asset)}</span>`
+                }<span
+                    data-cl-part="picker-check"
+                    aria-hidden="true"
+                  >${pickerIconTemplate("check", this.#options.icons)}</span><span
+                    data-cl-part="picker-name"
+                    title=${asset.name}
+                    dir="auto"
+                  >${asset.name}</span></div>
+              `;
+            },
+          )}
+        </div>
+        <div
+          data-cl-part="picker-grid"
+          data-cl-placeholder=""
+          aria-hidden="true"
+          ?hidden=${!this.#loading}
+        >
+          ${Array.from(
+            { length: placeholderCount },
+            () => html`
+            <div data-cl-part="picker-item">
+              <span data-cl-part="picker-thumb"></span>
+              <span data-cl-part="picker-name">&nbsp;</span>
+            </div>
+          `,
+          )}
+        </div>
+        <div data-cl-part="picker-more">
+          <p data-cl-part="picker-status" role="status" ?hidden=${!statusText}>${statusText}</p>
+          ${
+            !statusText && this.#announcement
+              ? html`<span data-cl-part="sr" aria-live="polite">${this.#announcement}</span>`
+              : nothing
+          }
+          <button
+            type="button"
+            data-cl-button="primary"
+            ?hidden=${!error}
+            @click=${() => void this.#load()}
+          >${m.retry}</button>
+          <button
+            type="button"
+            data-cl-button="outline"
+            data-cl-part="picker-more-button"
+            ?hidden=${this.#loading || Boolean(error) || !this.#cursor}
+            @click=${() => void this.#load(true)}
+          >${m.pickerLoadMore}</button>
+        </div>
+        <div data-cl-part="picker-footer">
+          <span data-cl-part="picker-count" aria-live="polite">${countText}</span>
+          <button
+            type="button"
+            data-cl-button="outline"
+            ?hidden=${!this.#options.onCancel}
+            @click=${() => this.#options.onCancel?.()}
+          >${m.pickerCancel}</button>
+          <button
+            type="button"
+            data-cl-button="primary"
+            ?disabled=${count === 0}
+            @click=${() => this.#select()}
+          >${m.pickerSelect}</button>
+        </div>
+      `,
+      this.#root,
     );
-    if (focused) this.#focusActive();
+
+    if (hadGridFocus) this.#focusActive();
   }
 
   #focusActive() {
     if (!this.#active) return;
-    this.#grid
-      .querySelector<HTMLElement>(`[data-cl-asset-id="${CSS.escape(this.#active)}"]`)
+    this.#gridElement()
+      ?.querySelector<HTMLElement>(`[data-cl-asset-id="${CSS.escape(this.#active)}"]`)
       ?.focus();
   }
 
   /** How many options sit in a row of the grid, from computed tracks or laid-out rows. */
   #columns() {
+    const grid = this.#gridElement();
+    if (!grid) return 1;
     if (typeof getComputedStyle === "function") {
-      const tracks = getComputedStyle(this.#grid).gridTemplateColumns.trim().split(/\s+/);
+      const tracks = getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/);
       if (tracks.length > 0 && tracks.every((track) => track.endsWith("px"))) return tracks.length;
     }
-    const options = [...this.#grid.children] as HTMLElement[];
+    const options = [...grid.children] as HTMLElement[];
     const top = options[0]?.offsetTop;
     const columns = options.findIndex((option) => option.offsetTop !== top);
     return columns > 0 ? columns : Math.max(1, options.length);
   }
 
   #onGridKey(event: KeyboardEvent) {
+    const grid = this.#gridElement();
+    if (!grid) return;
     const index = this.#items.findIndex((item) => item.id === this.#active);
     if (index < 0) return;
     const columns = this.#columns();
     const last = this.#items.length - 1;
+    const rtl =
+      typeof getComputedStyle === "function" && getComputedStyle(grid).direction === "rtl";
+    const stepH = rtl ? -1 : 1;
     const moves: Record<string, number> = {
-      ArrowRight: index + 1,
-      ArrowLeft: index - 1,
+      ArrowRight: index + stepH,
+      ArrowLeft: index - stepH,
       // A layout with one row (or none measured) moves up and down one at a time.
       ArrowDown: index + (columns >= this.#items.length ? 1 : columns),
       ArrowUp: index - (columns >= this.#items.length ? 1 : columns),
@@ -566,11 +651,11 @@ class Picker implements MediaPicker {
       const next = Math.min(last, Math.max(0, moves[event.key]!));
       this.#active = this.#items[next]!.id;
       if (previousActive && previousActive !== this.#active) {
-        this.#grid
+        grid
           .querySelector<HTMLElement>(`[data-cl-asset-id="${CSS.escape(previousActive)}"]`)
           ?.setAttribute("tabindex", "-1");
       }
-      const nextOption = this.#grid.querySelector<HTMLElement>(
+      const nextOption = grid.querySelector<HTMLElement>(
         `[data-cl-asset-id="${CSS.escape(this.#active)}"]`,
       );
       nextOption?.setAttribute("tabindex", "0");

@@ -54,6 +54,8 @@ export const COMMENTS_OPTION_NAMES = [
   "messages",
   "icons",
   "live",
+  "headingLevel",
+  "origin",
   "onSignInRequest",
   "onCommentPosted",
   "onSessionChange",

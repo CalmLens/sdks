@@ -76,3 +76,21 @@ export const writeSignedOut = (projectId: string, signedOut: boolean) => {
     // Storage refused: it lasts for this page only.
   }
 };
+
+/**
+ * Listens for cross-tab sign-out / session changes for `projectId` via the `storage` event.
+ */
+export const subscribeAuthorSession = (
+  projectId: string,
+  onChange: (session: SavedAuthorSession | undefined) => void,
+): (() => void) => {
+  if (typeof window === "undefined") return () => {};
+  const key = storageKey(projectId);
+  const signedOut = signedOutKey(projectId);
+  const handler = (event: StorageEvent) => {
+    if (event.key !== key && event.key !== signedOut && event.key !== null) return;
+    onChange(readAuthorSession(projectId));
+  };
+  window.addEventListener("storage", handler);
+  return () => window.removeEventListener("storage", handler);
+};

@@ -17,6 +17,8 @@ export interface ComposerMessages {
   attach: string;
   /** Accessible label for removing an attachment; `{name}` is the file's name. */
   attachmentRemove: string;
+  /** Accessible label for retrying a failed attachment; `{name}` is the file's name. */
+  attachmentRetry: string;
   /** Screen-reader status announced while attachments are uploading. */
   attachmentUploading: string;
   /** Validation error shown when submitting an empty draft without attachments. */
@@ -27,6 +29,8 @@ export interface ComposerMessages {
   fileNotAccepted: string;
   /** Error shown when a picked file exceeds `maxFileSize`. */
   fileTooLarge: string;
+  /** Error shown when a folder is dropped instead of individual files. */
+  fileDirectory: string;
   /** Fallback error when an attachment fails to upload. */
   uploadFailed: string;
   /** Fallback error when `onSubmit` or upload fails without a message. */
@@ -42,11 +46,13 @@ export const DEFAULT_COMPOSER_MESSAGES: ComposerMessages = {
   cancel: "Cancel",
   attach: "Add image or video",
   attachmentRemove: "Remove {name}",
+  attachmentRetry: "Retry {name}",
   attachmentUploading: "Uploading attachments…",
   empty: "Write something or attach a file.",
   tooManyAttachments: "Too many attachments.",
   fileNotAccepted: "That file type isn’t supported.",
   fileTooLarge: "That file is too large.",
+  fileDirectory: "Folders can’t be attached. Choose files inside the folder instead.",
   uploadFailed: "Attachment couldn’t be uploaded.",
   submitFailed: "Couldn’t send. Try again.",
 };

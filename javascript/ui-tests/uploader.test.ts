@@ -706,8 +706,9 @@ describe("a site whose theme says it checks uploads", () => {
     controller.addFiles([photo("a.png"), photo("b.png")]);
 
     // The check starts before any upload, which waits for it.
-    const dialog = await waitFor(() => within(document.body).getByRole("dialog"));
-    const frame = within(dialog).getByTitle("Human check") as HTMLIFrameElement;
+    const frame = await waitFor(
+      () => within(document.body).getByTitle("Human check") as HTMLIFrameElement,
+    );
     expect(new URL(frame.src).searchParams.get("action")).toBe("upload");
     expect(new URL(frame.src).searchParams.get("appearance")).toBe("interaction-only");
     expect(uploads).toEqual([]);
@@ -753,8 +754,9 @@ describe("a human check that can't finish", () => {
     const frame = await waitFor(
       () => within(document.body).getByTitle("Human check") as HTMLIFrameElement,
     );
-    // Invisible check hides the explanatory prompt until interaction is requested.
-    const dialog = frame.closest<HTMLElement>('[role="dialog"]')!;
+    // Invisible check hides the explanatory prompt and omits dialog role until interaction is requested.
+    const dialog = frame.closest<HTMLElement>('[data-cl-widget="human-check"]')!;
+    expect(dialog.getAttribute("role")).toBeNull();
     expect(within(dialog).getByText(DEFAULT_MESSAGES.humanCheckPrompt).hidden).toBe(true);
     dispatchEvent(
       new MessageEvent("message", {
@@ -763,6 +765,7 @@ describe("a human check that can't finish", () => {
         source: frame.contentWindow,
       }),
     );
+    expect(dialog.getAttribute("role")).toBe("dialog");
     expect(within(dialog).getByText(DEFAULT_MESSAGES.humanCheckPrompt).hidden).toBe(false);
     dispatchEvent(
       new MessageEvent("message", {

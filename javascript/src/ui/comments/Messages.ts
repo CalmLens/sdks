@@ -100,6 +100,16 @@ export interface CommentsMessages {
   attachmentRemove: string;
   /** Shown while attached files upload. */
   attachmentUploading: string;
+  /** Label for retrying a failed attachment upload; `{name}` is the file's name. */
+  attachmentRetry: string;
+  /** Error shown when a folder is dropped instead of files. */
+  fileDirectory: string;
+  /** Validation error shown when email address is missing or invalid. */
+  emailInvalid: string;
+  /** Validation error shown when sign-in code is missing. */
+  codeInvalid: string;
+  /** Validation error shown when submitting an empty comment or edit. */
+  commentEmpty: string;
   /** A picture attached to a comment, for screen readers. */
   attachmentImage: string;
   /** A video attached to a comment, for screen readers. */
@@ -192,6 +202,11 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   attach: "Add pictures or videos",
   attachmentRemove: "Remove {name}",
   attachmentUploading: "Uploading your files…",
+  attachmentRetry: "Retry {name}",
+  fileDirectory: "Folders can’t be attached. Choose files inside the folder instead.",
+  emailInvalid: "Enter a valid email address.",
+  codeInvalid: "Enter the six-digit code.",
+  commentEmpty: "Write a comment before posting.",
   attachmentImage: "Picture",
   attachmentVideo: "Video",
   deleteAccount: "Delete my account",

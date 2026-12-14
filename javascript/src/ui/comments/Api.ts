@@ -64,6 +64,11 @@ export interface CommentsApiOptions {
   namespace?: string;
   /** The API's base URL, `https://api.calmlens.com/v1` by default. */
   baseUrl?: string;
+  /**
+   * Optional `Origin` header sent on server-side requests (e.g. for SSR initial page fetches),
+   * avoiding manual `fetch` wrappers.
+   */
+  origin?: string;
   /** The `fetch` to call, such as a test's. Defaults to the global one. */
   fetch?: CommentsFetch;
   /**
@@ -83,7 +88,25 @@ interface RequestOptions {
   body?: unknown;
   headers?: Record<string, string>;
   session?: boolean;
+  signal?: AbortSignal;
 }
+
+const abortableSleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new CommentsApiError("sdk/cancelled", "The request was cancelled"));
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new CommentsApiError("sdk/cancelled", "The request was cancelled"));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 
 /** The API's origin: the base URL without its `/v1`, which the widget paths include. */
 const apiOrigin = (baseUrl: string) => baseUrl.replace(/\/+$/, "").replace(/\/v1$/, "");
@@ -99,6 +122,7 @@ export class CommentsApi {
   humanPass: HumanPass | undefined;
   readonly #fetch: CommentsFetch;
   readonly #timeoutMs: number;
+  readonly #originHeader: string | undefined;
 
   constructor(options: CommentsApiOptions) {
     this.projectId = options.projectId;
@@ -107,15 +131,22 @@ export class CommentsApi {
     this.paths = discussionWidgetPaths(options.projectId);
     this.#fetch = options.fetch ?? ((url, init) => globalThis.fetch(url, init));
     this.#timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.#originHeader = options.origin;
   }
 
   /** Sends a request; a read that fails for a reason that may pass is tried again. */
   async #request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
     const delays = method === "GET" ? READ_RETRY_DELAYS_MS : [];
     for (let attempt = 0; ; attempt++) {
+      if (options.signal?.aborted) {
+        throw new CommentsApiError("sdk/cancelled", "The request was cancelled");
+      }
       try {
         return await this.#send<T>(method, path, options);
       } catch (error) {
+        if (options.signal?.aborted) {
+          throw new CommentsApiError("sdk/cancelled", "The request was cancelled");
+        }
         const transient =
           error instanceof CommentsApiError &&
           (error.code === "sdk/network-error" ||
@@ -123,7 +154,7 @@ export class CommentsApi {
             RETRIED_STATUSES.has(error.status ?? 0));
         const delay = delays[attempt];
         if (!transient || delay === undefined) throw error;
-        await new Promise((resolve) => setTimeout(resolve, delay));
+        await abortableSleep(delay, options.signal);
       }
     }
   }
@@ -135,9 +166,17 @@ export class CommentsApi {
       .join("&");
     const url = `${this.origin}${path}${query ? `?${query}` : ""}`;
     const headers: Record<string, string> = { ...options.headers };
+    if (this.#originHeader && !headers.origin && !headers.Origin) {
+      headers.origin = this.#originHeader;
+    }
     if (options.body !== undefined) headers["content-type"] = "application/json";
     if (options.session && this.session) headers.authorization = `Bearer ${this.session}`;
     const controller = new AbortController();
+    if (options.signal?.aborted) {
+      throw new CommentsApiError("sdk/cancelled", "The request was cancelled");
+    }
+    const onCallerAbort = () => controller.abort();
+    options.signal?.addEventListener("abort", onCallerAbort, { once: true });
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timedOut = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
@@ -160,12 +199,16 @@ export class CommentsApi {
       text = await Promise.race([response.text(), timedOut]);
     } catch (error) {
       if (error instanceof CommentsApiError) throw error;
+      if (options.signal?.aborted) {
+        throw new CommentsApiError("sdk/cancelled", "The request was cancelled");
+      }
       throw new CommentsApiError(
         "sdk/network-error",
         error instanceof Error ? error.message : String(error),
       );
     } finally {
       clearTimeout(timer);
+      options.signal?.removeEventListener("abort", onCallerAbort);
     }
     let data: unknown;
     try {
@@ -191,22 +234,26 @@ export class CommentsApi {
     sort?: DiscussionSort;
     cursor?: string | null;
     parentId?: string;
+    signal?: AbortSignal;
   }): Promise<WidgetPostPage> {
     const query: [string, string][] = [["thread", options.thread]];
     if (this.namespace) query.push(["namespace", this.namespace]);
     if (options.sort) query.push(["sort", options.sort]);
     if (options.cursor) query.push(["cursor", options.cursor]);
     if (options.parentId) query.push(["parentId", options.parentId]);
-    return this.#request("GET", this.paths.posts, { query, session: true });
+    return this.#request("GET", this.paths.posts, { query, session: true, signal: options.signal });
   }
 
-  postComment(body: {
-    thread: { key: string; namespace?: string; url?: string; title?: string };
-    parentId?: string;
-    body: string;
-    /** The bundle `startAttachments` returned, once its pictures and videos have uploaded. */
-    bundleId?: string;
-  }): Promise<WidgetPost> {
+  postComment(
+    body: {
+      thread: { key: string; namespace?: string; url?: string; title?: string };
+      parentId?: string;
+      body: string;
+      /** The bundle `startAttachments` returned, once its pictures and videos have uploaded. */
+      bundleId?: string;
+    },
+    options: { signal?: AbortSignal } = {},
+  ): Promise<WidgetPost> {
     const pass =
       this.humanPass && this.humanPass.expiresAt > Date.now() ? this.humanPass : undefined;
     return this.#request("POST", this.paths.posts, {
@@ -214,6 +261,7 @@ export class CommentsApi {
         ? { ...body, thread: { ...body.thread, namespace: this.namespace } }
         : body,
       session: true,
+      signal: options.signal,
       headers: pass ? { [HUMAN_PASS_HEADER]: pass.pass } : {},
     });
   }
@@ -224,38 +272,65 @@ export class CommentsApi {
   }
 
   /** Exchanges a human check's token for a pass that covers the author's next posts. */
-  async createHumanPass(turnstileToken: string): Promise<HumanPass> {
+  async createHumanPass(
+    turnstileToken: string,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<HumanPass> {
     this.humanPass = await this.#request<HumanPass>("POST", this.paths.humanCheck, {
       session: true,
+      signal: options.signal,
       headers: turnstileToken ? { [DISCUSSION_WIDGET_TURNSTILE_HEADER]: turnstileToken } : {},
     });
     return this.humanPass;
   }
 
-  editComment(postId: string, body: string): Promise<WidgetPost> {
+  editComment(
+    postId: string,
+    body: string,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<WidgetPost> {
     return this.#request("PATCH", this.paths.post(postId), {
       body: { body },
       session: true,
+      signal: options.signal,
     });
   }
 
-  deleteComment(postId: string): Promise<void> {
-    return this.#request("DELETE", this.paths.post(postId), { session: true });
+  deleteComment(postId: string, options: { signal?: AbortSignal } = {}): Promise<void> {
+    return this.#request("DELETE", this.paths.post(postId), {
+      session: true,
+      signal: options.signal,
+    });
   }
 
-  setLike(postId: string, liked: boolean): Promise<{ likes: number; liked: boolean }> {
-    return this.#request(liked ? "PUT" : "DELETE", this.paths.like(postId), { session: true });
+  setLike(
+    postId: string,
+    liked: boolean,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<{ likes: number; liked: boolean }> {
+    return this.#request(liked ? "PUT" : "DELETE", this.paths.like(postId), {
+      session: true,
+      signal: options.signal,
+    });
   }
 
-  reportComment(postId: string, reason?: string): Promise<void> {
+  reportComment(
+    postId: string,
+    reason?: string,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<void> {
     return this.#request("POST", this.paths.report(postId), {
       body: reason ? { reason } : {},
       session: true,
+      signal: options.signal,
     });
   }
 
   /** Comment counts by thread key, asking for up to 50 threads a request. */
-  async countComments(threads: readonly string[]): Promise<Record<string, number>> {
+  async countComments(
+    threads: readonly string[],
+    options: { signal?: AbortSignal } = {},
+  ): Promise<Record<string, number>> {
     const keys = [...new Set(threads)];
     const counts: Record<string, number> = {};
     for (let start = 0; start < keys.length; start += COMMENT_COUNTS_MAX_THREADS) {
@@ -264,6 +339,7 @@ export class CommentsApi {
         "GET",
         this.paths.counts,
         {
+          signal: options.signal,
           query: [
             ...batch.map((key): [string, string] => ["thread", key]),
             ...(this.namespace ? [["namespace", this.namespace] as [string, string]] : []),
@@ -288,9 +364,13 @@ export class CommentsApi {
    * Signs in with an author token. `silent` says the reader didn't ask to, such as a sign-in when
    * the page loads: it is refused with `author/erased` for a reader whose profile was deleted.
    */
-  signInWithToken(token: string, options: { silent?: boolean } = {}): Promise<WidgetAuthorSession> {
+  signInWithToken(
+    token: string,
+    options: { silent?: boolean; signal?: AbortSignal } = {},
+  ): Promise<WidgetAuthorSession> {
     return this.#request("POST", this.paths.ssoSession, {
       body: { token, ...(options.silent ? { silent: true } : {}) },
+      signal: options.signal,
     });
   }
 
@@ -298,23 +378,35 @@ export class CommentsApi {
    * Updates the signed-in reader's name and picture from a newer sign-in token for the same user,
    * keeping the session.
    */
-  syncProfile(token: string): Promise<WidgetAuthor> {
-    return this.#request("POST", this.paths.ssoProfile, { body: { token }, session: true });
+  syncProfile(token: string, options: { signal?: AbortSignal } = {}): Promise<WidgetAuthor> {
+    return this.#request("POST", this.paths.ssoProfile, {
+      body: { token },
+      session: true,
+      signal: options.signal,
+    });
   }
 
-  sendEmailCode(email: string, turnstileToken?: string): Promise<void> {
+  sendEmailCode(
+    email: string,
+    turnstileToken?: string,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<void> {
     return this.#request("POST", this.paths.emailCode, {
       body: { email },
+      signal: options.signal,
       headers: turnstileToken ? { [DISCUSSION_WIDGET_TURNSTILE_HEADER]: turnstileToken } : {},
     });
   }
 
-  signInWithEmail(body: {
-    email: string;
-    code: string;
-    name?: string;
-  }): Promise<WidgetAuthorSession> {
-    return this.#request("POST", this.paths.emailSession, { body });
+  signInWithEmail(
+    body: {
+      email: string;
+      code: string;
+      name?: string;
+    },
+    options: { signal?: AbortSignal } = {},
+  ): Promise<WidgetAuthorSession> {
+    return this.#request("POST", this.paths.emailSession, { body, signal: options.signal });
   }
 
   /** Signs the reader out on the server, ending every session they hold. */
@@ -324,44 +416,56 @@ export class CommentsApi {
     });
   }
 
-  getMe(): Promise<WidgetAuthor> {
-    return this.#request("GET", this.paths.me, { session: true });
+  getMe(options: { signal?: AbortSignal } = {}): Promise<WidgetAuthor> {
+    return this.#request("GET", this.paths.me, { session: true, signal: options.signal });
   }
 
-  exportMe(): Promise<WidgetAuthorExport> {
-    return this.#request("GET", this.paths.meExport, { session: true });
+  exportMe(options: { signal?: AbortSignal } = {}): Promise<WidgetAuthorExport> {
+    return this.#request("GET", this.paths.meExport, { session: true, signal: options.signal });
   }
 
-  deleteMe(): Promise<void> {
-    return this.#request("DELETE", this.paths.me, { session: true });
+  deleteMe(options: { signal?: AbortSignal } = {}): Promise<void> {
+    return this.#request("DELETE", this.paths.me, { session: true, signal: options.signal });
   }
 
   /**
    * Starts a post's pictures and videos: a bundle they upload into, through the project's
    * attachment uploader, with one upload token per file. Post with the bundle's ID.
    */
-  startAttachments(): Promise<{
+  startAttachments(options: { signal?: AbortSignal } = {}): Promise<{
     bundleId: string;
     uploaderId: string;
     tokens: string[];
     expiresAt: number;
   }> {
-    return this.#request("POST", this.paths.postAttachments, { session: true });
+    return this.#request("POST", this.paths.postAttachments, {
+      session: true,
+      signal: options.signal,
+    });
   }
 
   /** An upload token for one picture through the project's avatar uploader. */
-  avatarUploadToken(): Promise<{ token: string; uploaderId: string; expiresAt: number }> {
-    return this.#request("POST", this.paths.avatarUploadToken, { session: true });
+  avatarUploadToken(
+    options: { signal?: AbortSignal } = {},
+  ): Promise<{ token: string; uploaderId: string; expiresAt: number }> {
+    return this.#request("POST", this.paths.avatarUploadToken, {
+      session: true,
+      signal: options.signal,
+    });
   }
 
   /** Makes a picture uploaded with `avatarUploadToken` the author's picture. */
-  setAvatar(assetId: string): Promise<WidgetAuthor> {
-    return this.#request("PUT", this.paths.avatar, { body: { assetId }, session: true });
+  setAvatar(assetId: string, options: { signal?: AbortSignal } = {}): Promise<WidgetAuthor> {
+    return this.#request("PUT", this.paths.avatar, {
+      body: { assetId },
+      session: true,
+      signal: options.signal,
+    });
   }
 
   /** Removes the author's picture. */
-  deleteAvatar(): Promise<WidgetAuthor> {
-    return this.#request("DELETE", this.paths.avatar, { session: true });
+  deleteAvatar(options: { signal?: AbortSignal } = {}): Promise<WidgetAuthor> {
+    return this.#request("DELETE", this.paths.avatar, { session: true, signal: options.signal });
   }
 }
 

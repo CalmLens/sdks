@@ -5,6 +5,7 @@
 // because moving a frame reloads it, which would start the check again. `UploadController` uses it
 // by default wherever there is a page; React Native apps pass their own `humanCheck`.
 
+import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom";
 import type { CalmLensAppClientOptions } from "../client/CalmLensTypes";
 import type { HumanCheckAction } from "../contract/HumanCheck";
 import { humanCheckAppearance } from "../contract/HumanCheck";
@@ -48,10 +49,9 @@ export const humanCheckPosition = (
 };
 
 /**
- * Floats a human check's `frame` above the page in a holder added to `<body>`: just below
- * `anchor` (or over it, with `over`), and at the bottom of the window without one. The frame
- * takes no space until `show()`, and then follows the anchor each frame, so scrolling, layout
- * changes and re-renders around it never move the frame itself.
+ * Floats a human check's `frame` above the page in a holder added to `<body>` using the browser
+ * Top Layer (`popover="manual"`) when available and `@floating-ui/dom` for collision-aware
+ * positioning relative to `anchor` (including `visualViewport` and scrolling ancestors).
  */
 export const floatHumanCheckFrame = (
   frame: HTMLIFrameElement,
@@ -61,13 +61,14 @@ export const floatHumanCheckFrame = (
     theme?: "light" | "dark";
     anchor?: () => Element | null | undefined;
     over?: boolean;
+    onCancel?: () => void;
   },
 ) => {
   const holder = document.createElement("div");
-  holder.setAttribute("role", "dialog");
-  holder.setAttribute("aria-label", options.title);
   holder.setAttribute("data-cl-widget", "human-check");
   if (options.theme) holder.setAttribute("data-cl-scheme", options.theme);
+  const supportsPopover =
+    typeof holder.showPopover === "function" && typeof holder.hidePopover === "function";
   const caption = options.prompt ? document.createElement("p") : undefined;
   if (caption) {
     caption.setAttribute("data-cl-part", "human-check-prompt");
@@ -85,6 +86,12 @@ export const floatHumanCheckFrame = (
     position: "fixed",
     top: "0",
     left: "0",
+    right: "auto",
+    bottom: "auto",
+    margin: "0",
+    padding: "0",
+    border: "0",
+    background: "transparent",
     zIndex: "2147483647",
     pointerEvents: "none",
   });
@@ -98,38 +105,108 @@ export const floatHumanCheckFrame = (
   holder.append(...(caption ? [caption, frame] : [frame]));
   document.body.append(holder);
   let shown = false;
-  let pendingFrame: number | undefined;
   let lastTransform = "";
-  let observer: ResizeObserver | undefined;
-  const place = () => {
-    const anchor = options.anchor?.();
-    const rect = anchor?.isConnected ? anchor.getBoundingClientRect() : undefined;
-    const view = {
-      width: document.documentElement.clientWidth || innerWidth,
-      height: innerHeight,
-    };
-    const { top, left } =
-      rect && options.over
-        ? { top: rect.top, left: Math.min(Math.max(0, rect.left), view.width - FRAME_WIDTH) }
-        : humanCheckPosition(rect, view);
+  let stopAutoUpdate: (() => void) | undefined;
+  let previousFocus: HTMLElement | null = null;
+  let placingAnchor: Element | null = null;
+
+  const applyTransform = (left: number, top: number) => {
     const transform = `translate(${Math.round(Math.max(0, left))}px, ${Math.round(top)}px)`;
     if (transform !== lastTransform) {
       lastTransform = transform;
       holder.style.transform = transform;
     }
   };
-  const schedule = () => {
-    if (pendingFrame !== undefined) return;
-    pendingFrame = requestAnimationFrame(() => {
-      pendingFrame = undefined;
-      if (shown) place();
-    });
+
+  const placeFallback = () => {
+    const vv = window.visualViewport;
+    const width = vv?.width ?? (document.documentElement.clientWidth || innerWidth);
+    const height = vv?.height ?? innerHeight;
+    const offsetTop = vv?.offsetTop ?? 0;
+    const offsetLeft = vv?.offsetLeft ?? 0;
+    const { top, left } = humanCheckPosition(undefined, { width, height });
+    applyTransform(offsetLeft + left, offsetTop + top);
   };
+
+  const placeAnchor = async (anchor: Element) => {
+    if (!shown || !anchor.isConnected) {
+      placeFallback();
+      return;
+    }
+    const rect = anchor.getBoundingClientRect();
+    if (options.over) {
+      const vv = window.visualViewport;
+      const width = vv?.width ?? (document.documentElement.clientWidth || innerWidth);
+      applyTransform(Math.min(Math.max(0, rect.left), Math.max(0, width - FRAME_WIDTH)), rect.top);
+      return;
+    }
+    try {
+      const { x, y } = await computePosition(anchor, holder, {
+        strategy: "fixed",
+        placement: "bottom-start",
+        middleware: [offset(GAP), flip(), shift({ padding: 8 })],
+      });
+      if (!shown) return;
+      // In DOM-less test runners where rects are 0x0, align cleanly via humanCheckPosition.
+      const holderRect = holder.getBoundingClientRect();
+      if (holderRect.width === 0 && holderRect.height === 0) {
+        const view = {
+          width: document.documentElement.clientWidth || innerWidth,
+          height: innerHeight,
+        };
+        const pos = humanCheckPosition(rect, view);
+        applyTransform(pos.left, pos.top);
+      } else {
+        applyTransform(x, y);
+      }
+    } catch {
+      placeFallback();
+    }
+  };
+
+  const syncPositioning = () => {
+    const anchor = options.anchor?.() ?? null;
+    const nextAnchor = anchor?.isConnected ? anchor : null;
+    if (nextAnchor !== placingAnchor) {
+      stopAutoUpdate?.();
+      stopAutoUpdate = undefined;
+      placingAnchor = nextAnchor;
+      if (nextAnchor) {
+        stopAutoUpdate = autoUpdate(nextAnchor, holder, () => void placeAnchor(nextAnchor));
+      } else {
+        const onViewport = () => placeFallback();
+        window.addEventListener("resize", onViewport, { passive: true });
+        window.visualViewport?.addEventListener("resize", onViewport, { passive: true });
+        window.visualViewport?.addEventListener("scroll", onViewport, { passive: true });
+        placeFallback();
+        stopAutoUpdate = () => {
+          window.removeEventListener("resize", onViewport);
+          window.visualViewport?.removeEventListener("resize", onViewport);
+          window.visualViewport?.removeEventListener("scroll", onViewport);
+        };
+      }
+    } else if (nextAnchor) {
+      void placeAnchor(nextAnchor);
+    } else {
+      placeFallback();
+    }
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (!shown || event.key !== "Escape") return;
+    event.preventDefault();
+    options.onCancel?.();
+  };
+
   return {
     /** Shows the frame where the visitor can answer it, scrolling it into view. */
     show: () => {
       if (shown) return;
       shown = true;
+      previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      holder.setAttribute("role", "dialog");
+      holder.setAttribute("aria-label", options.title);
+      holder.tabIndex = -1;
       if (caption) {
         caption.hidden = false;
         Object.assign(holder.style, {
@@ -148,30 +225,41 @@ export const floatHumanCheckFrame = (
         });
       }
       frame.style.height = `${FRAME_HEIGHT}px`;
-      place();
-      window.addEventListener("scroll", schedule, { capture: true, passive: true });
-      window.addEventListener("resize", schedule, { passive: true });
-      if (typeof ResizeObserver !== "undefined") {
-        observer = new ResizeObserver(schedule);
-        observer.observe(document.documentElement);
-        const anchor = options.anchor?.();
-        if (anchor?.isConnected) observer.observe(anchor);
+      if (supportsPopover) {
+        holder.setAttribute("popover", "manual");
+        try {
+          holder.showPopover();
+        } catch {
+          // Ignore if detached or unsupported in simulated DOM.
+        }
       }
-      // A visitor who can't see the check can't answer it.
+      document.addEventListener("keydown", onKeyDown);
+      syncPositioning();
       const anchor = options.anchor?.();
       (anchor?.isConnected ? anchor : holder).scrollIntoView?.({ block: "nearest" });
+      frame.focus?.({ preventScroll: true });
+      if (document.activeElement !== frame) holder.focus?.({ preventScroll: true });
     },
     remove: () => {
+      const wasShown = shown;
       shown = false;
-      if (pendingFrame !== undefined) {
-        cancelAnimationFrame(pendingFrame);
-        pendingFrame = undefined;
+      document.removeEventListener("keydown", onKeyDown);
+      stopAutoUpdate?.();
+      stopAutoUpdate = undefined;
+      placingAnchor = null;
+      if (supportsPopover) {
+        try {
+          holder.hidePopover();
+        } catch {
+          // Ignore if already closed.
+        }
+        holder.removeAttribute("popover");
       }
-      window.removeEventListener("scroll", schedule, { capture: true });
-      window.removeEventListener("resize", schedule);
-      observer?.disconnect();
-      observer = undefined;
       holder.remove();
+      if (wasShown && previousFocus?.isConnected) {
+        previousFocus.focus?.({ preventScroll: true });
+      }
+      previousFocus = null;
     },
   };
 };
@@ -206,23 +294,23 @@ export const browserHumanCheck =
       // Called during rendering for `always`, before the frame floats; shown below then.
       onInteractive: () => floating?.show(),
     });
+    const cleanup = () => {
+      check.remove();
+      floating?.remove();
+    };
     floating = floatHumanCheckFrame(check.frame, {
       title,
       prompt,
       theme,
       anchor: options.anchor,
+      onCancel: cleanup,
     });
     if (check.frame.dataset.clInteractive !== undefined) floating.show();
-    const onAbort = () => {
-      check.remove();
-      floating.remove();
-    };
-    options.signal?.addEventListener("abort", onAbort, { once: true });
+    options.signal?.addEventListener("abort", cleanup, { once: true });
     try {
       return await check.token();
     } finally {
-      options.signal?.removeEventListener("abort", onAbort);
-      check.remove();
-      floating.remove();
+      options.signal?.removeEventListener("abort", cleanup);
+      cleanup();
     }
   };

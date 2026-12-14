@@ -85,7 +85,7 @@ export class PickerApi {
     return Boolean(this.#options.getToken || this.#options.tokenUrl);
   }
 
-  async #freshToken(): Promise<string> {
+  async #freshToken(signal?: AbortSignal): Promise<string> {
     this.#pendingToken ??= (async () => {
       const { getToken, tokenUrl, projectId } = this.#options;
       if (getToken) return await getToken();
@@ -95,6 +95,7 @@ export class PickerApi {
         headers: tokenRequestHeaders(tokenUrl),
         body: JSON.stringify({ projectId }),
         credentials: "same-origin",
+        signal,
       });
       const body = (await response.json().catch(() => ({}))) as { token?: unknown };
       if (!response.ok || typeof body.token !== "string") {
@@ -155,12 +156,12 @@ export class PickerApi {
       };
     };
 
-    const token = this.#token ?? (await this.#freshToken());
+    const token = this.#token ?? (await this.#freshToken(signal));
     try {
       return await send(token);
     } catch (error) {
       if (error instanceof PickerApiError && REFRESHABLE.has(error.code) && this.#renewable) {
-        return await send(await this.#freshToken());
+        return await send(await this.#freshToken(signal));
       }
       throw error;
     }

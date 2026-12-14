@@ -25,7 +25,7 @@ export type UploadControllerOptions<F extends UploadFile = File> = CoreUploadCon
 export type UploaderProps<F extends UploadFile = File> = CoreUploaderProps<F>;
 export type UseCalmLensUploadResult<F extends UploadFile = File> = CoreUseCalmLensUploadResult<F>;
 
-const browserDefaultHumanCheck = <F extends UploadFile>(
+export const browserDefaultHumanCheck = <F extends UploadFile>(
   options: CoreUploadControllerOptions<F>,
   signal?: AbortSignal,
 ): CalmLensAppClientOptions["humanCheck"] | undefined => {
