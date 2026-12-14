@@ -33,7 +33,7 @@ test("the zip holds the plugin's runtime files in its own folder and no developm
       "calmlens-comments/uninstall.php",
       "calmlens-comments/readme.txt",
       "calmlens-comments/LICENSE",
-      "calmlens-comments/includes/AuthorToken.php",
+      "calmlens-comments/includes/ClientToken.php",
       "calmlens-comments/templates/comments.php",
       "calmlens-comments/assets/admin.js",
     ])
