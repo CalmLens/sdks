@@ -1,5 +1,11 @@
 # @calmlens/sdk-java
 
+## 0.53.1
+
+### Patch Changes
+
+- 7544f7d: Publish `@calmlens/react-native` with built `calmlens` type declarations and fix duplicate GPG cleanup during Java/Android release publishing.
+
 ## 0.53.0
 
 No changes in this release.
