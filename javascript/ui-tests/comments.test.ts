@@ -61,6 +61,7 @@ const messages = {
   editRefused: "msg:edit-refused",
   posted: "msg:posted",
   closed: "msg:closed",
+  empty: "msg:empty",
   poweredBy: "msg:powered-by",
   account: "msg:account",
   downloadData: "msg:download",
@@ -68,6 +69,7 @@ const messages = {
   deleteAccountConfirm: "msg:delete-account-confirm",
   deleteAccountConfirmSso: "msg:delete-account-confirm-sso",
   signOut: "msg:sign-out",
+  signInPrompt: "msg:sign-in-prompt",
   signedInAs: "msg:signed-in {name}",
   deletedPlaceholder: "msg:deleted-placeholder",
   avatar: "msg:avatar",
@@ -310,11 +312,88 @@ describe("<calmlens-comments>", () => {
     );
     const link = await within(shown).findByRole("link", { name: "msg:powered-by" });
     expect(link.getAttribute("href")).toBe("https://calmlens.com/comments");
+    expect(link.querySelector("svg")).toBeNull();
+    cleanup?.();
+
+    const logoShown = mountElement(
+      serve({ "GET /posts": () => page([], null, [{}, { branding: true }]) }),
+      {},
+      { messages: { ...messages, poweredBy: "msg:by CalmLens" } },
+    );
+    const logoLink = await within(logoShown).findByRole("link", { name: "msg:by CalmLens" });
+    expect(logoLink.getAttribute("href")).toBe("https://calmlens.com/comments");
+    expect(logoLink.querySelector("svg")?.tagName.toLowerCase()).toBe("svg");
+    expect(logoLink.textContent).toBe("msg:by");
+    expect(logoLink.textContent).not.toContain("CalmLens");
     cleanup?.();
 
     const hidden = mountElement(serve({ "GET /posts": () => page([comment("cmt_1")]) }));
     await waitFor(() => expect(articles(hidden)).toEqual(["cmt_1"]));
     expect(within(hidden).queryByRole("link", { name: "msg:powered-by" })).toBeNull();
+  });
+
+  it("shows only the relevant empty, sign-in, and closed prompts", async () => {
+    const signedOutOpen = mountElement(
+      serve({ "GET /posts": () => page([], null, [{ postCount: 0 }]) }),
+    );
+    await within(signedOutOpen).findByText("msg:sign-in-prompt");
+    const header = signedOutOpen.querySelector<HTMLElement>(".calmlens-comments__header")!;
+    expect(within(header).getByRole("button", { name: "msg:sign-in" }).textContent).toBe(
+      "msg:sign-in",
+    );
+    expect(within(signedOutOpen).queryByText("msg:empty")).toBeNull();
+    cleanup?.();
+
+    const signedOutWithComments = mountElement(
+      serve({ "GET /posts": () => page([comment("cmt_1")]) }),
+    );
+    await waitFor(() => expect(articles(signedOutWithComments)).toEqual(["cmt_1"]));
+    expect(
+      within(signedOutWithComments).getByRole("button", { name: "msg:sign-in" }).textContent,
+    ).toBe("msg:sign-in");
+    expect(within(signedOutWithComments).queryByText("msg:sign-in-prompt")).toBeNull();
+    cleanup?.();
+
+    const ssoHost = document.body.appendChild(document.createElement("div"));
+    const ssoWidget = createCommentsWidget(ssoHost, {
+      project: PROJECT,
+      thread: THREAD,
+      fetch: serve({
+        "GET /posts": () =>
+          page([comment("cmt_1")], null, [{}, { signIn: { sso: true, email: false } }]),
+      }).fetch,
+      WebSocket: FakeSocket as unknown as typeof WebSocket,
+      messages,
+    });
+    await within(ssoHost).findByText("msg:sign-in-prompt");
+    expect(within(ssoHost).queryByRole("button", { name: "msg:sign-in" })).toBeNull();
+    ssoWidget.destroy();
+    ssoHost.remove();
+
+    const signedInOpen = mountElement(
+      serve({
+        "POST /sessions/sso": () => session(),
+        "GET /posts": () => page([], null, [{ postCount: 0 }]),
+      }),
+      { token: token("user-1") },
+    );
+    await within(signedInOpen).findByRole("textbox", { name: "msg:composer" });
+    const signedInHeader = signedInOpen.querySelector<HTMLElement>(".calmlens-comments__header")!;
+    expect(
+      within(signedInHeader)
+        .getByRole("button", { name: "msg:account" })
+        .getAttribute("aria-expanded"),
+    ).toBe("false");
+    expect(within(signedInOpen).getByText("msg:empty").textContent).toBe("msg:empty");
+    expect(within(signedInOpen).queryByText("msg:sign-in-prompt")).toBeNull();
+    cleanup?.();
+
+    const signedOutClosed = mountElement(
+      serve({ "GET /posts": () => page([], null, [{ status: "closed", postCount: 0 }]) }),
+    );
+    await within(signedOutClosed).findByText("msg:closed");
+    expect(within(signedOutClosed).queryByText("msg:sign-in-prompt")).toBeNull();
+    expect(within(signedOutClosed).queryByText("msg:empty")).toBeNull();
   });
 
   it("exchanges the page's commenter token for a session it keeps per project", async () => {

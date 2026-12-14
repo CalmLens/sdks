@@ -30,7 +30,7 @@ export async function captureStates(page: Page, shots: Map<string, Buffer>) {
   };
   const read = async (id: keyof typeof extra, text: string) =>
     show(id, id, root(id).getByText(text, { exact: false }).first());
-  await read("CommentsEmpty", "No comments yet");
+  await show("CommentsEmpty", "CommentsEmpty", button(root("CommentsEmpty"), "Sign in"));
   await read("CommentsLoading", "Loading comments");
   await read("CommentsError", "couldn't be loaded");
   await read("CommentsClosed", "Comments are closed");

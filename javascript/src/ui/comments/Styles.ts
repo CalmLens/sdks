@@ -22,9 +22,22 @@ export const COMMENT_RULES = `
 .calmlens-comments [hidden] { display: none; }
 .calmlens-comments__content { display: grid; gap: 16px; padding: var(--calmlens-comments-padding, 0); }
 .calmlens-comments__body { display: contents; }
-.calmlens-comments__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
-.calmlens-comments__title { margin: 0; font-size: 1.25em; font-weight: 600; }
+.calmlens-comments__header {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  padding-block-end: 10px; border-block-end: 1px solid var(--calmlens-border);
+}
+.calmlens-comments__title {
+  margin: 0; font-size: 0.875em; font-weight: 600; color: var(--calmlens-muted);
+  font-variant-numeric: tabular-nums;
+}
 .calmlens-comments__title:focus { outline: none; }
+.calmlens-comments__header-controls {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-inline-start: auto;
+}
+.calmlens-comments__header-controls:not(:has(.calmlens-comments__sort, .calmlens-comments__account)) {
+  display: none;
+}
+.calmlens-comments__header-account { display: contents; }
 .calmlens-comments__sort { display: inline-flex; align-items: center; gap: 8px; font-size: 0.875em; }
 .calmlens-comments__select { padding-block: 4px; padding-inline: 8px; }
 @supports (appearance: base-select) and selector(::picker(select)) {
@@ -65,7 +78,18 @@ export const COMMENT_RULES = `
 .calmlens-comments__notice { display: grid; gap: 8px; justify-items: start; }
 .calmlens-comments__notice p { margin: 0; }
 .calmlens-comments__account { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.calmlens-comments__signed-in { font-weight: 500; }
+.calmlens-comments__header .calmlens-comments__account { gap: 8px; font-size: 0.875em; }
+.calmlens-comments__header .calmlens-comments__account-menu { margin-inline-start: 0; }
+.calmlens-comments__header .calmlens-comments__account-toggle { padding-inline: 6px 10px; font-size: 1em; }
+.calmlens-comments__header .calmlens-comments__account-toggle > .calmlens-comments__avatar {
+  inline-size: 22px; block-size: 22px; font-size: 0.7rem;
+}
+.calmlens-comments__header .calmlens-comments__account > .calmlens-button {
+  min-block-size: 32px; padding-block: 4px; padding-inline: 12px; font-size: 1em;
+}
+.calmlens-comments__signed-in {
+  font-weight: 500; max-inline-size: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .calmlens-comments__account-menu { position: relative; margin-inline-start: auto; }
 .calmlens-comments__account-toggle {
   display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 0.875em; font-weight: 500;
@@ -204,8 +228,12 @@ export const COMMENT_RULES = `
 .calmlens-comments__action[aria-pressed="true"] { color: var(--calmlens-link); }
 .calmlens-comments__action[data-tone="danger"] { color: var(--calmlens-danger); }
 .calmlens-comments__branding { margin: 0; font-size: 0.75em; text-align: end; }
-.calmlens-comments__branding a { color: var(--calmlens-comments-branding-color); text-decoration: none; }
-.calmlens-comments__branding a:hover { text-decoration: underline; }
+.calmlens-comments__branding a {
+  display: inline-flex; align-items: center; gap: 0.4em;
+  color: var(--calmlens-comments-branding-color); text-decoration: none;
+}
+.calmlens-comments__branding a:hover { color: var(--calmlens-comments-text); }
+.calmlens-comments__brand-logo { display: inline-block; block-size: 1.15em; inline-size: auto; flex: none; }
 .calmlens-comment__actions { margin-inline-start: -8px; }
 .calmlens-comment__actions > .calmlens-comments__action, .calmlens-comments__more-replies .calmlens-comments__action {
   display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; font-weight: 600;

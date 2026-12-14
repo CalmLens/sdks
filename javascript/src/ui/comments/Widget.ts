@@ -12,6 +12,7 @@ import {
   POST_REPORT_REASON_MAX_LENGTH,
 } from "../../contract/Discussions";
 import { type HumanCheckRequiredDetails, humanCheckAppearance } from "../../contract/HumanCheck";
+import { createBrandLogo } from "../BrandLogo";
 import { floatHumanCheckFrame } from "../BrowserHumanCheck";
 import { widgetButton, widgetButtonClass } from "../Button";
 import { renderComposerView } from "../composer/View";
@@ -272,7 +273,14 @@ class CommentsWidgetView implements CommentsWidget {
     this.#sortCaption,
     this.#sortSelect,
   ]);
-  readonly #header = el("div", { class: "calmlens-comments__header" }, [this.#heading]);
+  readonly #headerAccount = el("div", { class: "calmlens-comments__header-account" });
+  readonly #headerControls = el("div", { class: "calmlens-comments__header-controls" }, [
+    this.#headerAccount,
+  ]);
+  readonly #header = el("div", { class: "calmlens-comments__header" }, [
+    this.#heading,
+    this.#headerControls,
+  ]);
   readonly #body = el("div", { class: "calmlens-comments__body" });
   /** The height the loading thread keeps, from its last visit or the thread shown before it. */
   #reserved?: number;
@@ -346,8 +354,8 @@ class CommentsWidgetView implements CommentsWidget {
   }
 
   #toggleAccountPanel(returnFocus: boolean) {
-    const toggle = this.#body.querySelector<HTMLButtonElement>('[data-focus="account"]');
-    const panel = this.#body.querySelector<HTMLElement>(`#${CSS.escape(this.#ids.accountMenu)}`);
+    const toggle = this.#content.querySelector<HTMLButtonElement>('[data-focus="account"]');
+    const panel = this.#content.querySelector<HTMLElement>(`#${CSS.escape(this.#ids.accountMenu)}`);
     if (!toggle || !panel) return false;
     panel.hidden = !this.#accountOpen;
     toggle.setAttribute("aria-expanded", this.#accountOpen ? "true" : "false");
@@ -1540,7 +1548,7 @@ class CommentsWidgetView implements CommentsWidget {
       (this.#state === "loaded" || this.#state === "loading") && this.#comments.length > 0;
     // Leave the native picker connected while its request settles, including during focus changes.
     if (showSort) {
-      if (!this.#sortLabel.parentNode) this.#header.append(this.#sortLabel);
+      if (!this.#sortLabel.parentNode) this.#headerControls.prepend(this.#sortLabel);
       if (this.#sortSelect.value !== this.#sort) this.#sortSelect.value = this.#sort;
     } else {
       this.#sortLabel.remove();
@@ -1548,8 +1556,10 @@ class CommentsWidgetView implements CommentsWidget {
 
     const children: Child[] = [];
     if (this.#state === "disabled") {
+      this.#headerAccount.replaceChildren();
       children.push(el("p", { class: "calmlens-comments__notice" }, [m.disabled]));
     } else if (this.#state === "error") {
+      this.#headerAccount.replaceChildren();
       children.push(
         el("div", { class: "calmlens-comments__notice", role: "alert" }, [
           el("p", {}, [m.loadFailed]),
@@ -1560,9 +1570,12 @@ class CommentsWidgetView implements CommentsWidget {
         ]),
       );
     } else if (this.#state === "loading" && !this.#comments.length) {
+      this.#headerAccount.replaceChildren();
       children.push(this.#renderSkeleton());
     } else {
-      children.push(this.#renderAccount());
+      const account = this.#renderAccount();
+      this.#headerAccount.replaceChildren(...(account.header ? [account.header] : []));
+      if (account.body) children.push(...account.body);
       if (this.#thread?.status === "closed") {
         children.push(el("p", { class: "calmlens-comments__notice" }, [m.closed]));
       } else if (this.#session && this.#restriction) {
@@ -1582,7 +1595,7 @@ class CommentsWidgetView implements CommentsWidget {
       }
       if (this.#comments.length) {
         children.push(this.#renderList(this.#comments, 0, lang));
-      } else {
+      } else if (this.#thread?.status !== "closed" && this.#session && !this.#restriction) {
         children.push(el("p", { class: "calmlens-comments__empty" }, [m.empty]));
       }
       if (this.#nextCursor) {
@@ -1600,13 +1613,7 @@ class CommentsWidgetView implements CommentsWidget {
         );
       }
       if (this.#thread?.settings.branding) {
-        children.push(
-          el("p", { class: "calmlens-comments__branding" }, [
-            el("a", { href: COMMENTS_BRANDING_URL, target: "_blank", rel: "noopener" }, [
-              m.poweredBy,
-            ]),
-          ]),
-        );
+        children.push(this.#renderBranding(m.poweredBy));
       }
     }
     this.#body.replaceChildren(
@@ -1649,13 +1656,10 @@ class CommentsWidgetView implements CommentsWidget {
   }
 
   /**
-   * The thread as it loads, in the loaded widget's layout: the reader's account row, the comment
-   * box when they're signed in, and a comment. One status names it for assistive tech.
+   * The thread as it loads, in the loaded widget's layout: the comment box when the reader is
+   * signed in, and a comment. One status names it for assistive tech.
    */
   #renderSkeleton() {
-    const account = this.#session
-      ? [bone("avatar"), bone("text"), bone("toggle")]
-      : [bone("text"), el("span", { class: widgetButtonClass(), "data-skeleton": true }, [" "])];
     return el(
       "div",
       {
@@ -1665,7 +1669,6 @@ class CommentsWidgetView implements CommentsWidget {
       },
       [
         el("span", { class: "calmlens-comments__sr" }, [this.#messages.loading]),
-        el("div", { class: "calmlens-comments__account", "aria-hidden": "true" }, account),
         this.#session &&
           el("div", { class: "calmlens-comments__box", "aria-hidden": "true" }, [
             el("span", { class: "calmlens-comments__input", "data-skeleton": true }),
@@ -1703,7 +1706,7 @@ class CommentsWidgetView implements CommentsWidget {
     );
   }
 
-  #renderAccount() {
+  #renderAccount(): { header?: Child; body?: Child[] } {
     const m = this.#messages;
     const signIn = this.#thread?.settings.signIn ?? { sso: true, email: true };
     if (this.#session) {
@@ -1711,6 +1714,7 @@ class CommentsWidgetView implements CommentsWidget {
       const confirming = this.#confirmingAccountDelete;
       const busy = this.#busy.has("account");
       const open = this.#accountOpen;
+      const signedInLabel = formatCommentsMessage(m.signedInAs, { name: author.name });
       // A disclosure button and a panel that drops down over the thread, rather than a menu:
       // the panel holds the picture row and a confirmation as well as actions.
       const toggle = el(
@@ -1720,9 +1724,18 @@ class CommentsWidgetView implements CommentsWidget {
           class: "calmlens-comments__account-toggle",
           "aria-expanded": open ? "true" : "false",
           "aria-controls": this.#ids.accountMenu,
+          "aria-label": m.account,
+          title: signedInLabel,
           "data-focus": "account",
         },
-        [m.account],
+        [
+          this.#renderAvatar({ name: author.name, avatarUrl: author.avatar?.url ?? null }),
+          el("span", { class: "calmlens-comments__signed-in", "aria-hidden": "true" }, [
+            author.name,
+          ]),
+          el("span", { class: "calmlens-comments__sr" }, [signedInLabel]),
+          el("span", { class: "calmlens-comments__sr" }, [m.account]),
+        ],
       );
       toggle.addEventListener("click", () => {
         if (this.#accountOpen) this.#closeAccountMenu(true);
@@ -1786,13 +1799,9 @@ class CommentsWidgetView implements CommentsWidget {
           ],
         ),
       ]);
-      return el("div", { class: "calmlens-comments__account" }, [
-        this.#renderAvatar({ name: author.name, avatarUrl: author.avatar?.url ?? null }),
-        el("span", { class: "calmlens-comments__signed-in" }, [
-          formatCommentsMessage(m.signedInAs, { name: author.name }),
-        ]),
-        menu,
-      ]);
+      return {
+        header: el("div", { class: "calmlens-comments__account" }, [menu]),
+      };
     }
     const busy = this.#busy.has("sign-in");
     if (this.#signIn.step === "email") {
@@ -1820,7 +1829,7 @@ class CommentsWidgetView implements CommentsWidget {
         const email = (form.elements.namedItem("email") as HTMLInputElement).value.trim();
         if (email) void this.#sendCode(email);
       });
-      return form;
+      return { body: [form] };
     }
     if (this.#signIn.step === "code") {
       const { email } = this.#signIn;
@@ -1860,19 +1869,54 @@ class CommentsWidgetView implements CommentsWidget {
           (form.elements.namedItem(name) as HTMLInputElement).value.trim();
         if (field("code")) void this.#verifyCode(email, field("code"), field("name"));
       });
-      return form;
+      return { body: [form] };
     }
+    if (this.#thread?.status === "closed") return {};
     const canSignIn =
-      this.#thread?.status !== "closed" &&
-      (signIn.email || (signIn.sso && (this.#options.getToken || this.#options.onSignInRequest)));
-    return el("div", { class: "calmlens-comments__account" }, [
-      el("span", {}, [m.signInPrompt]),
-      canSignIn &&
-        button(m.signIn, () => void this.#requestSignIn(), {
-          ...widgetButton(),
-          "data-focus": "sign-in",
-        }),
-      this.#renderError("sign-in"),
+      signIn.email || (signIn.sso && (this.#options.getToken || this.#options.onSignInRequest));
+    const body: Child[] = [];
+    const signInError = this.#renderError("sign-in");
+    if (signInError) body.push(signInError);
+    if (!canSignIn || !this.#comments.length) {
+      body.push(el("p", { class: "calmlens-comments__empty" }, [m.signInPrompt]));
+    }
+    return {
+      header: canSignIn
+        ? el("div", { class: "calmlens-comments__account" }, [
+            button(m.signIn, () => void this.#requestSignIn(), {
+              ...widgetButton(),
+              "data-focus": "sign-in",
+            }),
+          ])
+        : undefined,
+      body,
+    };
+  }
+
+  #renderBranding(poweredBy: string) {
+    const index = poweredBy.indexOf("CalmLens");
+    if (index === -1) {
+      return el("p", { class: "calmlens-comments__branding" }, [
+        el("a", { href: COMMENTS_BRANDING_URL, target: "_blank", rel: "noopener" }, [poweredBy]),
+      ]);
+    }
+    const before = poweredBy.slice(0, index).trimEnd();
+    const after = poweredBy.slice(index + "CalmLens".length).trimStart();
+    return el("p", { class: "calmlens-comments__branding" }, [
+      el(
+        "a",
+        {
+          href: COMMENTS_BRANDING_URL,
+          target: "_blank",
+          rel: "noopener",
+          "aria-label": poweredBy,
+        },
+        [
+          before && el("span", { "aria-hidden": "true" }, [before]),
+          createBrandLogo("calmlens-comments__brand-logo"),
+          after && el("span", { "aria-hidden": "true" }, [after]),
+        ],
+      ),
     ]);
   }
 
