@@ -69,7 +69,6 @@ export type CalmLensHtmlProps = {
   "aria-label"?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
-  [attribute: string]: unknown;
 };
 
 /**
@@ -142,6 +141,14 @@ export declare const CalmLensVideo: Component<
   VideoOptions &
     CalmLensHtmlProps & {
       controls?: boolean;
+      width?: number | string;
+      height?: number | string;
+      autoplay?: boolean;
+      loop?: boolean;
+      muted?: boolean;
+      playsinline?: boolean;
+      preload?: "none" | "metadata" | "auto" | "";
+      crossorigin?: "anonymous" | "use-credentials" | "" | null;
       children?: Snippet;
     },
   {
