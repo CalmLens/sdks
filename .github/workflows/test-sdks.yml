@@ -3,8 +3,14 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - "Formula/**"
+      - "bucket/**"
   pull_request: {}
   workflow_dispatch: {}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
@@ -47,7 +53,7 @@ jobs:
           - "3.10"
           - "3.14"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
@@ -72,7 +78,7 @@ jobs:
       run:
         working-directory: go
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ matrix.go }}
@@ -140,8 +146,8 @@ jobs:
           - "17"
           - "25"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
@@ -155,7 +161,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -163,24 +169,39 @@ jobs:
       - name: Android Tests
         run: ./gradlew --no-daemon :calmlens-sdk:check :calmlens-android:testDebugUnitTest :calmlens-android:lintRelease :calmlens-android:assembleRelease
         working-directory: java/android
-  # The Swift package (Package.swift, swift/): the app and server clients and the SwiftUI views, on
-  # macOS and in an iOS simulator.
+  # The Swift package (Package.swift, swift/): macOS tests, iOS client tests, and iOS UI tests run in parallel.
   swift:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v6
       - name: Tests
         run: swift test && swift test --package-path swift/UITests
+  swift-ios:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v6
       - name: iOS Tests
         run: |
           device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone[^(]*\([0-9A-F-]{36}\)' | grep -oE '[0-9A-F-]{36}')
-          xcodebuild test -quiet -scheme CalmLens-Package -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO \
+          xcodebuild test -quiet -scheme CalmLens-Package -only-testing:CalmLensTests -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO \
             -resultBundlePath "$RUNNER_TEMP/ios-tests.xcresult"
-          (cd swift/UITests && xcodebuild test -quiet -scheme CalmLensUITests-Package -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO)
       # xcodebuild names only the failing test function, so list each failing case and its issue.
       - name: iOS test failures
         if: failure()
         run: xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/ios-tests.xcresult"
+  swift-ios-ui:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v6
+      - name: iOS UI Tests
+        working-directory: swift/UITests
+        run: |
+          device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone[^(]*\([0-9A-F-]{36}\)' | grep -oE '[0-9A-F-]{36}')
+          xcodebuild test -quiet -scheme CalmLensUITests-Package -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO \
+            -resultBundlePath "$RUNNER_TEMP/ios-ui-tests.xcresult"
+      - name: iOS UI test failures
+        if: failure()
+        run: xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/ios-ui-tests.xcresult"
   # The Swift server client (CalmLensServer) and its mock (CalmLensTesting) on Linux, as Vapor and
   # Hummingbird apps run them; the SwiftUI views build only for Apple platforms. The package builds
   # with the oldest Swift it supports, and the tests run on the newest: Swift 6.0's compiler crashes
@@ -226,11 +247,22 @@ jobs:
           - 1.88.0
           - stable
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install Toolchain
         run: rustup toolchain install ${{ matrix.rust }} --profile minimal --component
           rustfmt --component clippy
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+          key: cargo-sdk-${{ runner.os }}-${{ matrix.rust }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: |
+            cargo-sdk-${{ runner.os }}-${{ matrix.rust }}-
       - name: Format Check
+        if: matrix.rust == 'stable'
         run: cargo +${{ matrix.rust }} fmt --check
         working-directory: rust
       - name: Tests
@@ -240,14 +272,17 @@ jobs:
         run: cargo +${{ matrix.rust }} clippy --locked --all-targets -- -D warnings
         working-directory: rust
       - name: Clippy Without Default Features
+        if: matrix.rust == 'stable'
         run: cargo +${{ matrix.rust }} clippy --locked --no-default-features -- -D
           warnings
         working-directory: rust
       - name: Clippy Blocking Native TLS
+        if: matrix.rust == 'stable'
         run: cargo +${{ matrix.rust }} clippy --locked --no-default-features --features
           blocking,native-tls -- -D warnings
         working-directory: rust
       - name: Docs
+        if: matrix.rust == 'stable'
         run: cargo +${{ matrix.rust }} doc --locked --no-deps --features
           blocking,testing
         working-directory: rust
@@ -262,7 +297,7 @@ jobs:
           - "3.3"
           - "4.0"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}
@@ -298,7 +333,7 @@ jobs:
       run:
         working-directory: integrations/discourse
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}

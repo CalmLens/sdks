@@ -3,8 +3,14 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - "Formula/**"
+      - "bucket/**"
   pull_request: {}
   workflow_dispatch: {}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 # Test the SDK from this checkout so pull requests catch example breakage before a release.
@@ -12,7 +18,7 @@ jobs:
   python:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/setup-python@v5
         with:
           python-version: "3.10"
@@ -33,7 +39,7 @@ jobs:
       run:
         working-directory: examples/voice-clips-go
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/setup-go@v5
         with:
           go-version: 1.25.x
@@ -52,7 +58,7 @@ jobs:
       run:
         working-directory: examples/comment-thread-ruby
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.3"
@@ -69,8 +75,8 @@ jobs:
   java-example:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -85,7 +91,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -109,10 +115,20 @@ jobs:
       run:
         working-directory: examples/media-library-rust
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install Toolchain
         run: rustup toolchain install stable --profile minimal --component rustfmt
           --component clippy
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            examples/media-library-rust/target
+          key: cargo-example-${{ runner.os }}-${{ hashFiles('examples/media-library-rust/Cargo.lock') }}
+          restore-keys: |
+            cargo-example-${{ runner.os }}-
       - name: Format Check
         run: cargo +stable fmt --check
       - name: Tests
@@ -206,6 +222,11 @@ jobs:
 
   widget-playground:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+        shard: ["1/2", "2/2"]
     defaults:
       run:
         working-directory: examples/widget-playground
@@ -228,16 +249,27 @@ jobs:
       - name: Install Playground
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Check and Build
+        if: matrix.browser == 'chromium' && matrix.shard == '1/2'
         run: bun run check && bun run build
+      - uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('examples/widget-playground/bun.lock') }}
       - name: Install Browsers
-        run: bunx playwright install --with-deps chromium firefox webkit
-      # Every library tab against the mock API and CDN, in Chromium, Firefox and WebKit.
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
+            bunx playwright install-deps "${{ matrix.browser }}"
+          else
+            bunx playwright install --with-deps "${{ matrix.browser }}"
+          fi
+      # Every library tab against the mock API and CDN, sharded per browser.
       - name: E2E Tests
-        run: bun run test:e2e
+        run: bun run test:e2e -- --project="${{ matrix.browser }}" --shard="${{ matrix.shard }}"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: widget-playground-playwright
+          name: widget-playground-playwright-${{ matrix.browser }}-${{ strategy.job-index }}
           path: examples/widget-playground/test-results
 
   php-laravel:
