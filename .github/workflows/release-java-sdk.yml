@@ -178,7 +178,13 @@ jobs:
             *) echo "::error::$REPOSITORY answered $status"; exit 1 ;;
           esac
       - uses: actions/setup-java@v4
-        if: steps.android-published.outputs.published == 'false'
+        if: steps.android-published.outputs.published == 'false' && steps.published.outputs.published == 'false'
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - uses: actions/setup-java@v4
+        if: steps.android-published.outputs.published == 'false' && steps.published.outputs.published == 'true'
         with:
           distribution: temurin
           java-version: "17"
@@ -257,6 +263,9 @@ jobs:
           bun-version: "1.4.4"
       # Trusted publishing needs npm 11.5.1 or later.
       - run: npm install -g npm@11
+      - name: Install and Build JS SDK
+        working-directory: .
+        run: bun install --frozen-lockfile --ignore-scripts && bun run --cwd javascript build
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: Check the package's version matches the tag
         run: test "$GITHUB_REF_NAME" = "java-sdk/v$(node -p 'require("./package.json").version')"
