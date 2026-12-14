@@ -997,7 +997,7 @@ impl ProcessingFeatures {
     }
 }
 
-/// Changes to a [`ProcessingOptions`] in [`UpdateUploader`](crate::UpdateUploader);
+/// Changes to a [`ProcessingOptions`] in [`UpdateUploader`];
 /// [`Patch::Missing`] members are omitted and [`Patch::Null`] sends `null`.
 #[cfg_attr(
     feature = "strict-contract",
@@ -9450,7 +9450,7 @@ impl From<SiteThemePalette> for SiteThemePalettePatch {
     }
 }
 
-/// Theme values to change in a [`ProjectSettingsPatch`](crate::ProjectSettingsPatch);
+/// Theme values to change in a [`ProjectSettingsPatch`];
 /// [`Patch::Missing`] members are unchanged and [`Patch::Null`] returns a member to its default.
 #[cfg_attr(
     feature = "strict-contract",
@@ -9581,7 +9581,7 @@ pub struct DiscussionSettings {
     pub branding: bool,
 }
 
-/// Discussions settings to change in a [`ProjectSettingsPatch`](crate::ProjectSettingsPatch);
+/// Discussions settings to change in a [`ProjectSettingsPatch`];
 /// [`Patch::Missing`] members are unchanged and [`Patch::Null`] returns a member to its default.
 #[cfg_attr(
     feature = "strict-contract",
