@@ -66,8 +66,13 @@ export const COMMENT_RULES = `
   [data-cl-part="comments-select"] option:checked {
     font-weight: 600; background: color-mix(in srgb, var(--calmlens-accent) 10%, transparent);
   }
-  [data-cl-part="comments-select"] option::checkmark {
-    order: 1; margin-inline-start: auto; color: var(--calmlens-link);
+  [data-cl-part="comments-select"] option::checkmark { display: none; }
+  [data-cl-part="comments-select-check"] {
+    inline-size: 16px; block-size: 16px; flex: none; margin-inline-start: auto;
+    color: var(--calmlens-link); visibility: hidden;
+  }
+  [data-cl-part="comments-select"] option:checked [data-cl-part="comments-select-check"] {
+    visibility: visible;
   }
   [data-cl-part="comments-select"] option:is(:hover, :focus-visible) {
     background: color-mix(in srgb, var(--calmlens-accent) 18%, transparent);

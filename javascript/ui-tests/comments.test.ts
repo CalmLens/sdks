@@ -301,9 +301,36 @@ describe("<calmlens-comments>", () => {
   it("loads the thread again in the order the reader picks", async () => {
     const api = serve({ "GET /posts": () => page([comment("cmt_1")]) });
     const element = mountElement(api);
-    const select = await within(element).findByRole("combobox", { name: "msg:sort" });
+    const select = (await within(element).findByRole("combobox", {
+      name: "msg:sort",
+    })) as HTMLSelectElement;
+    expect(
+      [...select.querySelectorAll("option")].map((option) => ({
+        value: option.value,
+        hasCheckIcon: Boolean(
+          option.querySelector(
+            'svg[data-cl-part="comments-select-check"][aria-hidden="true"] path',
+          ),
+        ),
+        iconHasNoText:
+          option.querySelector('[data-cl-part="comments-select-check"]')?.textContent === "",
+      })),
+    ).toEqual([
+      { value: "newest", hasCheckIcon: true, iconHasNoText: true },
+      { value: "oldest", hasCheckIcon: true, iconHasNoText: true },
+      { value: "top", hasCheckIcon: true, iconHasNoText: true },
+    ]);
+
     fireEvent.change(select, { target: { value: "oldest" } });
     await waitFor(() => expect(api.find("GET /posts")[1]?.query.get("sort")).toBe("oldest"));
+
+    element.icons = { check: "M4 12l5 5L20 6" };
+    expect(select.value).toBe("oldest");
+    expect(
+      [...select.querySelectorAll('[data-cl-part="comments-select-check"] path')].map((path) =>
+        path.getAttribute("d"),
+      ),
+    ).toEqual(["M4 12l5 5L20 6", "M4 12l5 5L20 6", "M4 12l5 5L20 6"]);
   });
 
   it("links to CalmLens Comments under the thread only when the thread says to", async () => {

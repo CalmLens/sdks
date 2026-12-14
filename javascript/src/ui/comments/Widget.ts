@@ -253,6 +253,7 @@ class CommentsWidgetView implements CommentsWidget {
   #tokenTried?: string;
   /** The reader signed out or deleted their account here: only Sign in signs them in again. */
   #stayedOut = false;
+  #sessionReported = false;
   readonly #ids = {
     heading: nextId("heading"),
     live: nextId("live"),
@@ -374,17 +375,28 @@ class CommentsWidgetView implements CommentsWidget {
     if (!previous || previous.messages !== options.messages) {
       this.#messages = resolveCommentsMessages(options.messages);
       messagesChanged = !previous || !sameCommentsMessages(prevMessages, this.#messages);
-      if (messagesChanged) {
-        const m = this.#messages;
-        this.#sortCaption.textContent = m.sort;
-        this.#sortSelect.replaceChildren(
-          el("option", { value: "newest" }, [m.sortNewest]),
-          el("option", { value: "oldest" }, [m.sortOldest]),
-          el("option", { value: "top" }, [m.sortTop]),
-        );
-      }
+    }
+    if (messagesChanged || options.icons !== previous?.icons) {
+      const m = this.#messages;
+      this.#sortCaption.textContent = m.sort;
+      const sortOption = (value: DiscussionSort, label: string) => {
+        const icon = createIcon("check", options.icons);
+        icon.setAttribute("data-cl-part", "comments-select-check");
+        return el("option", { value }, [label, icon]);
+      };
+      this.#sortSelect.replaceChildren(
+        sortOption("newest", m.sortNewest),
+        sortOption("oldest", m.sortOldest),
+        sortOption("top", m.sortTop),
+      );
+      this.#sortSelect.value = this.#sort;
     }
     const key = threadKey(options);
+    const tokenChanged = options.token !== previous?.token;
+    const getTokenChanged = options.getToken !== previous?.getToken;
+    const ssoRemoved = Boolean(
+      (previous?.token || previous?.getToken) && !options.token && !options.getToken,
+    );
     if (key !== this.#key) {
       // The thread shown so far keeps its height for the next one, until that one has loaded.
       const shown = this.#currentHeightKey ? threadHeights.get(this.#currentHeightKey) : undefined;
@@ -406,33 +418,38 @@ class CommentsWidgetView implements CommentsWidget {
         this.#stayedOut = readSignedOut(options.project);
         this.#api.session = this.#session?.session;
         this.#tokenTried = undefined;
+        this.#sessionReported = false;
       }
-      void this.#reload();
+      if (ssoRemoved) this.#tokenTried = undefined;
+      void this.#reload(ssoRemoved);
       return;
     }
     if (previous.sort !== options.sort) {
       if (
         this.#thread &&
-        previous.token === options.token &&
-        previous.getToken === options.getToken &&
-        previous.live === options.live &&
+        !tokenChanged &&
+        !getTokenChanged &&
+        Boolean(options.live ?? true) === Boolean(previous?.live ?? true) &&
         (this.#state === "loaded" || (this.#state === "loading" && this.#comments.length))
       ) {
         const sort = options.sort ?? this.#thread.settings.sort;
         this.#sortSelect.value = sort;
         void this.#changeSort(sort);
       } else {
-        void this.#reload();
+        if (ssoRemoved) this.#tokenTried = undefined;
+        void this.#reload(ssoRemoved);
       }
       return;
     }
-    // A `getToken` set after the widget was made, such as the element's property set from script
-    // before the element was defined, tries the sign-in it missed.
+    // A `getToken` set or changed after the widget was made tries SSO again; removing `token`
+    // (or `getToken`) while signed in through SSO ends the session cleanly.
     // A sign-in for someone else reloads the thread: which comments are the reader's own changed.
-    if (options.token !== previous?.token || (options.getToken && !previous?.getToken))
-      void this.#trySingleSignOn().then((changed) => {
+    if (tokenChanged || getTokenChanged) {
+      if (ssoRemoved) this.#tokenTried = undefined;
+      void this.#trySingleSignOn(ssoRemoved).then((changed) => {
         if (changed) void this.#reload();
       });
+    }
     if (Boolean(options.live ?? true) !== Boolean(previous?.live ?? true)) this.#connect();
     const visualChanged =
       messagesChanged ||
@@ -472,7 +489,7 @@ class CommentsWidgetView implements CommentsWidget {
     return this.#load;
   }
 
-  async #reload() {
+  async #reload(ssoRemoved = false) {
     const abort = this.#startLoad();
     this.#state = "loading";
     this.#comments = [];
@@ -481,6 +498,7 @@ class CommentsWidgetView implements CommentsWidget {
     this.#replyCursors.clear();
     this.#disconnect();
     this.#render();
+    let sso: Promise<boolean> | undefined;
     try {
       const list = () =>
         this.#api.listComments({
@@ -503,6 +521,7 @@ class CommentsWidgetView implements CommentsWidget {
         }
       };
       const parallelPublic =
+        !ssoRemoved &&
         !this.#session &&
         !this.#options.token &&
         Boolean(this.#options.getToken) &&
@@ -511,11 +530,13 @@ class CommentsWidgetView implements CommentsWidget {
       if (parallelPublic) {
         const publicList = list();
         publicList.catch(() => {});
-        const [signedIn, publicPage] = await Promise.all([this.#trySingleSignOn(), publicList]);
+        sso = this.#trySingleSignOn(ssoRemoved);
+        const [signedIn, publicPage] = await Promise.all([sso, publicList]);
         if (abort.signal.aborted) return;
         page = signedIn && this.#session ? await listWithRetry() : publicPage;
       } else {
-        await this.#trySingleSignOn();
+        sso = this.#trySingleSignOn(ssoRemoved);
+        await sso;
         if (abort.signal.aborted) return;
         page = await listWithRetry();
       }
@@ -533,6 +554,8 @@ class CommentsWidgetView implements CommentsWidget {
       this.#connect();
     } catch (error) {
       if (abort.signal.aborted) return;
+      await sso?.catch(() => false);
+      if (abort.signal.aborted || this.#destroyed) return;
       if (error instanceof CommentsApiError && error.code === "discussions/disabled") {
         this.#state = "disabled";
       } else {
@@ -545,6 +568,10 @@ class CommentsWidgetView implements CommentsWidget {
         // Readers see only that comments couldn't load: the console tells the page's developers why.
         console.warn(`CalmLens comments couldn't load: ${failure.code}. ${failure.message}`);
         this.#options.onLoadError?.(failure);
+      }
+    } finally {
+      if (sso && !abort.signal.aborted && !this.#destroyed && !this.#sessionReported) {
+        this.#notifySessionChange(this.#session?.author ?? null);
       }
     }
     this.#reserved = undefined;
@@ -673,6 +700,7 @@ class CommentsWidgetView implements CommentsWidget {
     } else if (message.type === "post") {
       const existing = this.#find(message.post.id);
       if (existing) {
+        const featuredChanged = existing.featured !== message.post.featured;
         // Keep what this reader knows: their own like, and the replies already loaded.
         Object.assign(existing, {
           ...message.post,
@@ -680,6 +708,7 @@ class CommentsWidgetView implements CommentsWidget {
           own: existing.own,
           replies: existing.replies,
         });
+        if (featuredChanged && !existing.parentId) this.#sortComments();
       } else {
         // Live copies go to every reader, so they never say whose post it is: one by the
         // signed-in reader, such as their own post a moderator restored, is still theirs.
@@ -714,6 +743,21 @@ class CommentsWidgetView implements CommentsWidget {
     return (parent.replies ??= []);
   }
 
+  #sortComments() {
+    const sort = this.#sort;
+    this.#comments.sort(
+      (a, b) =>
+        Number(b.featured) - Number(a.featured) ||
+        Number(a.status === "limited") - Number(b.status === "limited") ||
+        (sort === "top"
+          ? b.likes - a.likes || b.createdAt - a.createdAt
+          : sort === "oldest"
+            ? a.createdAt - b.createdAt
+            : b.createdAt - a.createdAt) ||
+        a.id.localeCompare(b.id),
+    );
+  }
+
   /** Adds a comment where it belongs; false when its parent isn't shown. */
   #insert(comment: WidgetPost): boolean {
     const list = this.#parentList(comment);
@@ -726,8 +770,12 @@ class CommentsWidgetView implements CommentsWidget {
       // Oldest first: new comments go last, once every earlier page has loaded.
       if (this.#nextCursor) return false;
       list.push(comment);
-    } else {
+    } else if (comment.featured) {
       list.unshift(comment);
+    } else {
+      const firstUnfeatured = list.findIndex((item) => !item.featured);
+      if (firstUnfeatured === -1) list.push(comment);
+      else list.splice(firstUnfeatured, 0, comment);
     }
     this.#index([comment]);
     return true;
@@ -753,7 +801,7 @@ class CommentsWidgetView implements CommentsWidget {
   // ------ Signing in
 
   /** Follows your page's sign-in; resolves whether the signed-in reader changed. */
-  async #trySingleSignOn(): Promise<boolean> {
+  async #trySingleSignOn(ssoRemoved = false): Promise<boolean> {
     const { token, getToken } = this.#options;
     const before = this.#session?.author.authorId;
     try {
@@ -764,14 +812,16 @@ class CommentsWidgetView implements CommentsWidget {
       if (!this.#session && this.#stayedOut) return false;
       const asked = !token && getToken && (!this.#session || signedInThroughSite);
       const source = token ?? (asked ? await getToken() : undefined);
-      if (this.#destroyed) return false;
+      if (this.#destroyed || this.#options.token !== token || this.#options.getToken !== getToken)
+        return false;
       if (!source) {
-        // Your page signed its user out: so does the widget, on the server too, so the next
-        // person on this browser can't post as them.
-        if (asked && this.#session) {
-          const ended = this.#session.session;
+        // Your page signed its user out (or removed its token): so does the widget, on the server
+        // too, so the next person on this browser can't post as them.
+        if ((asked || ssoRemoved) && isSsoSession(this.#session)) {
+          const ended = this.#session!.session;
           this.#setSession(undefined);
           await this.#api.endSession(ended).catch(() => {});
+          if (!this.#destroyed) this.#render();
           return !this.#destroyed;
         }
         return false;
@@ -789,7 +839,8 @@ class CommentsWidgetView implements CommentsWidget {
         return false;
       }
       const authenticated = await this.#api.signInWithToken(source, { silent: true });
-      if (this.#destroyed) return false;
+      if (this.#destroyed || this.#options.token !== token || this.#options.getToken !== getToken)
+        return false;
       this.#setSession({
         ...authenticated,
         token: fromToken,
@@ -817,9 +868,15 @@ class CommentsWidgetView implements CommentsWidget {
     }
   }
 
+  #notifySessionChange(author: WidgetAuthor | null) {
+    this.#sessionReported = true;
+    this.#options.onSessionChange?.(author);
+  }
+
   #setSession(session: SavedAuthorSession | undefined) {
     this.#session = session;
     this.#restriction = null;
+    if (!session) this.#tokenTried = undefined;
     if (session && this.#stayedOut) {
       this.#stayedOut = false;
       writeSignedOut(this.#options.project, false);
@@ -832,7 +889,7 @@ class CommentsWidgetView implements CommentsWidget {
     writeAuthorSession(this.#options.project, session);
     this.#signIn = { step: "idle" };
     this.#errors.delete("sign-in");
-    this.#options.onSessionChange?.(session?.author ?? null);
+    this.#notifySessionChange(session?.author ?? null);
   }
 
   /** An expired or ended session signs the reader out. */
@@ -1363,7 +1420,7 @@ class CommentsWidgetView implements CommentsWidget {
     if (!this.#session) return;
     this.#session = { ...this.#session, author };
     writeAuthorSession(this.#options.project, this.#session);
-    this.#options.onSessionChange?.(author);
+    this.#notifySessionChange(author);
   }
 
   async #changeAvatar(change: () => Promise<WidgetAuthor>, announcement?: string) {
