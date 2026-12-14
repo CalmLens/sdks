@@ -1,6 +1,6 @@
 {
   "name": "@calmlens/contentful",
-  "version": "0.53.2",
+  "version": "0.54.0",
   "description": "CalmLens moderation for Contentful: unpublishes entries and assets the policy doesn't allow and applies reviewers' later decisions.",
   "license": "MIT",
   "homepage": "https://calmlens.com/docs/integrations/contentful",
