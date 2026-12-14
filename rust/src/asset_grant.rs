@@ -60,9 +60,9 @@ impl GrantScope {
             _ => {
                 if let Some(hash) = field.strip_prefix("t:") {
                     let valid = hash.len() == 16
-                        && hash
-                            .bytes()
-                            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
+                        && hash.bytes().all(|byte| {
+                            byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'
+                        });
                     return valid.then(|| GrantScope::Transform(hash.to_owned()));
                 }
                 let lens = field.strip_prefix('@')?;
@@ -228,9 +228,8 @@ pub(crate) fn signed_transform_selector(selector: &str) -> String {
 /// 16-char base64url hash of `(resource, signed_transform_selector(selector))` for `t:` grants.
 pub(crate) fn transform_hash(resource: &str, selector: &str) -> String {
     let protected = signed_transform_selector(selector);
-    let digest = Sha256::digest(
-        format!("{TRANSFORM_GRANT_CONTEXT}\n{resource}\n{protected}").as_bytes(),
-    );
+    let digest =
+        Sha256::digest(format!("{TRANSFORM_GRANT_CONTEXT}\n{resource}\n{protected}").as_bytes());
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(&digest[..TRANSFORM_GRANT_HASH_BYTES])
 }
 

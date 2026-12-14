@@ -2173,8 +2173,13 @@ async fn the_mock_cdn_checks_transform_bound_grants() {
     ] {
         let response = mock.fetch_cdn(&denied).await.unwrap();
         assert_eq!(response.status(), 403, "{denied}");
-        let body: serde_json::Value = serde_json::from_slice(&response.bytes().await.unwrap()).unwrap();
-        assert_eq!(body["code"], ErrorCode::SignedUrlNotGranted.as_str(), "{denied}");
+        let body: serde_json::Value =
+            serde_json::from_slice(&response.bytes().await.unwrap()).unwrap();
+        assert_eq!(
+            body["code"],
+            ErrorCode::SignedUrlNotGranted.as_str(),
+            "{denied}"
+        );
     }
 }
 
