@@ -48,7 +48,8 @@ from .client import (AppInfo, RequestAttempt, TransportRequest, DEFAULT_CONNECT_
                      _HEX_COLOUR, _TRANSFORM_INDEX_PART, _UNSET, _check_transform_options, _invalid, _invalid_upload_mime_type,
                      _transform_colour_key, _transform_drawing_issues,
                      _is_accepted_upload_mime_type, _json, _merge, _normalize_upload_mime_type,
-                     _sign_asset_grant, _sign_author_token, _sign_upload_token)
+                     _asset_grant_transform_hash, _sign_asset_grant, _sign_author_token, _sign_upload_token,
+                     _signed_transform_selector)
 from ._signed_test_inputs import (MEDIA_TEST_SIGNALS, TEST_INPUT_PRESETS, TEST_INPUT_QUALIFIER_ERRORS, TEXT_TEST_SIGNALS,
                                   ClassificationTestSignal, TestInputSignal,
                                   PaintedTestImage, SignedTestAction, SignedTestDetectedFace,
@@ -1548,22 +1549,28 @@ _GRANT_CLOCK_SKEW_MS = 60_000
 #: The longest an upload token may last, as the API allows.
 _UPLOAD_TOKEN_MAX_TTL_SECONDS = 3600
 #: A key-signed grant's payload: ``k1.<key ID>.<expiry, base 36>.<scope>.<asset>``, the scope
-#: nothing (everything but the original), ``o`` (the original too) or ``@<lens>`` (only that
-#: lens's images).
-_API_KEY_GRANT = re.compile(r"k1\.([0-9A-Za-z_-]+)\.([0-9a-z]+)\.(o?|@[a-z0-9-]{1,50})\.(.+)", re.S)
+#: nothing (everything but the original), ``o`` (the original too), ``@<lens>`` (only that
+#: lens's images) or ``t:<hash>`` (only that resource and normalized transform selector).
+_API_KEY_GRANT = re.compile(r"k1\.([0-9A-Za-z_-]+)\.([0-9a-z]+)\.(o?|@[a-z0-9-]{1,50}|t:[0-9A-Za-z_-]{16})\.(.+)", re.S)
 
 
-def _grant_covers(scope: str, resource: str, lens: str | None, transform_options: Any) -> bool:
+def _grant_covers(scope: str, resource: str, selector_string: str, lens: str | None, transform_options: Any) -> bool:
     """Whether a grant's scope (as its payload carries it) serves the resource and selector asked
-    for, as the CDN decides: ``o`` serves everything, nothing everything but the original, and a
-    lens's scope only that lens's ``rendered`` and ``preview`` images, with no overlays of the URL's
-    own; the info stays readable."""
+    for, as the CDN decides: ``o`` serves everything, nothing everything but the original, a
+    ``t:`` scope only that resource with matching normalized transform options, and a lens's scope
+    only that lens's ``rendered`` and ``preview`` images, with no overlays of the URL's own; the
+    info stays readable."""
     if scope == "o":
         return True
     if scope == "":
         return resource != "original"
     if resource == "info":
         return True
+    if scope.startswith("t:"):
+        return (resource != "original"
+                and bool(selector_string)
+                and _signed_transform_selector(selector_string) != ""
+                and _asset_grant_transform_hash(resource, selector_string) == scope[2:])
     return (resource in ("rendered", "preview") and lens == scope[1:]
             and (transform_options or {}).get("overlays") is None)
 
@@ -5583,10 +5590,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if grant is not None and self._grants and not self._permits("assets:share", asset.get("folderId")):
                 return self._failure_response(_Failure(
                     error_codes.SIGNED_URL_SIGNER_CANNOT_SHARE, "The API key that signed this URL can't share the asset", 403))
-            # Like the CDN (isGrantScopeCovering): the original only with an original grant, and under
+            # Like the CDN (isGrantScopeCovering): the original only with an original grant, a
+            # transform grant only that resource with matching normalized options, and under
             # a lens's grant only that lens's rendered and preview images, without overlays of the
             # URL's own.
-            if grant is not None and not _grant_covers(grant[1], resource, lens, transform_options):
+            selector_string = "/".join(selector_path)
+            if grant is not None and not _grant_covers(grant[1], resource, selector_string, lens, transform_options):
                 return self._failure_response(_Failure(
                     error_codes.SIGNED_URL_NOT_GRANTED, "This signed asset URL doesn't grant this resource", 403))
             # Like the CDN (isAssetContentNotKept), removed content answers everyone as an unknown

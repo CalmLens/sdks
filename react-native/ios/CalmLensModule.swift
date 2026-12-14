@@ -120,11 +120,40 @@ final class CalmLensCommentsProps: ExpoSwiftUI.ViewProps {
   var onCommentPosted = EventDispatcher()
 }
 
+private struct ReportedHeightKey: PreferenceKey {
+  static let defaultValue: CGFloat = 0
+  static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+    value = nextValue()
+  }
+}
+
+/// Reports the view's vertical height without overriding width, so `%` widths stay intact and
+/// SwiftUI mounts the wrapped view once.
+private struct VerticalAutoSizing<Content: View>: View {
+  let shadowNodeProxy: ExpoSwiftUI.ShadowNodeProxy
+  @ViewBuilder let content: () -> Content
+
+  var body: some View {
+    content()
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .fixedSize(horizontal: false, vertical: true)
+      .background {
+        GeometryReader { proxy in
+          Color.clear.preference(key: ReportedHeightKey.self, value: proxy.size.height)
+        }
+      }
+      .onPreferenceChange(ReportedHeightKey.self) { height in
+        guard height > 0 else { return }
+        shadowNodeProxy.setStyleSize?(nil, NSNumber(value: Double(height)))
+      }
+  }
+}
+
 struct CalmLensCommentsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   @ObservedObject var props: CalmLensCommentsProps
 
   var body: some View {
-    ExpoSwiftUI.AutoSizingStack(shadowNodeProxy: props.shadowNodeProxy, axis: .vertical) {
+    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy) {
       CalmLensComments(
         projectId: props.projectId, thread: props.thread, namespace: props.namespace,
         authorToken: props.authorToken, baseURL: props.baseUrl,
@@ -163,7 +192,7 @@ struct CalmLensUploaderView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
     let types = props.accept.compactMap { UTType(mimeType: $0) }
     let request = props.onUploadTokenRequest
     let pick = props.onPickRequest
-    ExpoSwiftUI.AutoSizingStack(shadowNodeProxy: props.shadowNodeProxy, axis: .vertical) {
+    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy) {
       CalmLensUploader(
         uploaderId: props.uploaderId, uploadToken: props.requestsUploadTokens ? nil : props.uploadToken,
         uploadTokens: props.requestsUploadTokens ? { try await TextRequests.shared.ask { request($0) } } : nil, multiple: props.multiple,

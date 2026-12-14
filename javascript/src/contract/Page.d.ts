@@ -1,2 +1,2 @@
-import { t as CursorPage } from "./Page-Bwn9Pb4k.js";
+import { t as CursorPage } from "./Page-CZEyV_4-.js";
 export type { CursorPage };

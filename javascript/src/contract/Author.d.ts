@@ -1,2 +1,2 @@
-import { a as AuthorSignal, c as WidgetAuthorExport, i as AuthorProfile, l as WidgetAuthorSession, n as AuthorAvatar, o as AuthorUpdateBody, r as AuthorExport, s as WidgetAuthor, t as Author } from "./Author-BklSaT6d.js";
+import { a as AuthorSignal, c as WidgetAuthorExport, i as AuthorProfile, l as WidgetAuthorSession, n as AuthorAvatar, o as AuthorUpdateBody, r as AuthorExport, s as WidgetAuthor, t as Author } from "./Author-D33uNJ24.js";
 export type { Author, AuthorAvatar, AuthorExport, AuthorProfile, AuthorSignal, AuthorUpdateBody, WidgetAuthor, WidgetAuthorExport, WidgetAuthorSession };

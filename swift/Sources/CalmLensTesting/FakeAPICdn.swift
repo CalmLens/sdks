@@ -40,7 +40,8 @@ extension FakeAPI {
     let project = decoded.count > 1 ? decoded[1] : nil
     var resource = decoded.count > 3 ? decoded[3] : nil
     if let name = resource { resource = FakeAPI.resourceSegments[name] ?? name }
-    guard case let (selected, options, lens)? = selector(resource, Array(rawSegments.dropFirst(4))) else { return invalidTransform() }
+    let selectorSegments = Array(rawSegments.dropFirst(4))
+    guard case let (selected, options, lens)? = selector(resource, selectorSegments) else { return invalidTransform() }
     guard root == "assets", project == projectId, rawSegments.count > 2 else { return assetNotFound() }
 
     let grant: MockGrant.Grant?
@@ -58,7 +59,7 @@ extension FakeAPI {
       return error(ErrorCodes.signedUrlSignerCannotShare, "The API key that signed this URL can't share the asset", status: 403)
     }
 
-    if let refused = refuseViewer(item, resource, grant, headers, lens, options) { return refused }
+    if let refused = refuseViewer(item, resource, grant, headers, lens, options, selectorSegments.joined(separator: "/")) { return refused }
 
     let params = cdnQueryParams(query)
     // A grant authorises a private asset without the API key.
@@ -74,12 +75,13 @@ extension FakeAPI {
   /// and a private asset for anyone without a grant or the project's API key: each answers as an
   /// unknown asset does, whatever its state, except for its info, which has its own rule. An error
   /// response, or nil.
-  func refuseViewer(_ item: J, _ resource: String, _ grant: MockGrant.Grant?, _ headers: [String: String], _ lens: String?, _ options: J?)
-    -> HTTPResponse?
+  func refuseViewer(_ item: J, _ resource: String, _ grant: MockGrant.Grant?, _ headers: [String: String], _ lens: String?, _ options: J?,
+    _ selectorString: String) -> HTTPResponse?
   {
-    // Like the CDN (isGrantScopeCovering): the original only with an original grant, and under a
-    // lens's grant only that lens's rendered and preview images, without overlays of the URL's own.
-    if let grant, !grantCovers(grant.scope, resource, lens, options) {
+    // Like the CDN (isGrantScopeCovering): the original only with an original grant, a transform
+    // grant only with matching normalized transform options on that resource, and under a lens's
+    // grant only that lens's rendered and preview images, without overlays of the URL's own.
+    if let grant, !grantCovers(grant.scope, resource, lens, options, selectorString) {
       return error(ErrorCodes.signedUrlNotGranted, "This signed asset URL doesn't grant this resource", status: 403)
     }
     if resource != "info" && item["content"]["status"].string == "removed" { return assetNotFound() }
@@ -100,13 +102,19 @@ extension FakeAPI {
   }
 
   /// Whether a grant's scope (as its payload carries it) serves the resource and selector asked for,
-  /// as the CDN decides: `o` serves everything, nothing everything but the original, and a lens's
-  /// scope only that lens's `rendered` and `preview` images, with no overlays of the URL's own; the
-  /// info stays readable.
-  func grantCovers(_ scope: String, _ resource: String, _ lens: String?, _ options: J?) -> Bool {
+  /// as the CDN decides: `o` serves everything, nothing everything but the original, `t:<hash>` only
+  /// that resource with matching normalized transform options, and a lens's scope only that lens's
+  /// `rendered` and `preview` images, with no overlays of the URL's own; the info stays readable.
+  func grantCovers(_ scope: String, _ resource: String, _ lens: String?, _ options: J?, _ selectorString: String) -> Bool {
     if scope == "o" { return true }
     if scope.isEmpty { return resource != "original" }
     if resource == "info" { return true }
+    if scope.hasPrefix("t:") {
+      return resource != "original"
+        && !selectorString.isEmpty
+        && !Signing.signedTransformSelector(selectorString).isEmpty
+        && Signing.transformGrantHash(resource: resource, selector: selectorString) == String(scope.dropFirst(2))
+    }
 
     let scopeLens = scope.hasPrefix("@") ? String(scope.dropFirst()) : scope
     return ["rendered", "preview"].contains(resource) && lens == scopeLens && (options?["overlays"].isNull ?? true)
@@ -452,7 +460,7 @@ enum MockGrant {
   /// The start of the asset segment of a URL that names the asset by its external ID.
   static let externalIdPrefix = "ext:"
   static let payload = try! NSRegularExpression(
-    pattern: #"\Ak1\.([0-9A-Za-z_-]+)\.([0-9a-z]+)\.(o?|@[a-z0-9-]{1,50})\.(.+)\z"#, options: [.dotMatchesLineSeparators])
+    pattern: #"\Ak1\.([0-9A-Za-z_-]+)\.([0-9a-z]+)\.(o?|@[a-z0-9-]{1,50}|t:[0-9A-Za-z_-]{16})\.(.+)\z"#, options: [.dotMatchesLineSeparators])
   static let assetId = try! NSRegularExpression(pattern: #"\Aasset_[0-9A-Za-z]{20}\z"#)
   static let encoded = try! NSRegularExpression(pattern: #"\A[A-Za-z0-9_-]+\z"#)
   static let keyIdContext = "calmlens-asset-grant-key-id:v1:"

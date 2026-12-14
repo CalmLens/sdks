@@ -55,6 +55,7 @@ import {
   apiKeyAssetGrantMac,
   apiKeySigningSecret,
   assetGrantKeyId,
+  assetGrantTransformHash,
   decodeApiKeyAssetGrantPayload,
   SIGNED_ASSET_URL_MAX_TTL_SECONDS,
   signTransform,
@@ -734,17 +735,25 @@ type GrantScope = NonNullable<ReturnType<typeof decodeApiKeyAssetGrantPayload>>[
 
 /**
  * Whether a grant serves the resource and selector asked for, as the CDN decides: `original`
- * serves everything, `all` everything but the original, and a lens's scope only that lens's
- * `rendered` and `preview` images, with no overlays of the URL's own; info stays readable.
+ * serves everything, `all` everything but the original, a transform grant only that resource with
+ * matching normalized transform options, and a lens's scope only that lens's `rendered` and
+ * `preview` images, with no overlays of the URL's own; info stays readable.
  */
-const grantCovers = (
+const grantCovers = async (
   scope: GrantScope,
   resource: string,
+  selectorString: string,
   selector: { lens?: string; options?: Record<string, unknown> },
 ) => {
   if (scope === "original") return true;
   if (scope === "all") return resource !== "original";
   if (resource === "info") return true;
+  if ("transform" in scope) {
+    return (
+      resource !== "original" &&
+      (await assetGrantTransformHash(resource, selectorString)) === scope.transform
+    );
+  }
   return (
     (resource === "rendered" || resource === "preview") &&
     selector.lens === scope.lens &&
@@ -7058,9 +7067,10 @@ export class MockCalmLensApi {
         url,
       );
     }
-    // Like the CDN (isGrantScopeCovering): the original only with an original grant, and under a
-    // lens's grant only that lens's rendered and preview images, without overlays of the URL's own.
-    if (grant && !grantCovers(grant.scope, resource, selector)) {
+    // Like the CDN (isGrantScopeCovering): the original only with an original grant, a transform
+    // grant only with matching normalized transform options on that resource, and under a lens's
+    // grant only that lens's rendered and preview images, without overlays of the URL's own.
+    if (grant && !(await grantCovers(grant.scope, resource, selectorPath.join("/"), selector))) {
       return this.jsonResponse(
         403,
         {

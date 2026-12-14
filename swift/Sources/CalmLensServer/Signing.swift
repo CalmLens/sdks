@@ -6,7 +6,7 @@ import Foundation
 #endif
 
 /// Signing with the API key: signed asset URLs, transforms, upload and author tokens.
-enum Signing {
+package enum Signing {
   static func hex(_ bytes: some Sequence<UInt8>) -> String { bytes.map { String(format: "%02x", $0) }.joined() }
 
   static func sha256Hex(_ text: String) -> String { hex(SHA256.hash(data: Data(text.utf8))) }
@@ -23,6 +23,21 @@ enum Signing {
   static let keyIdContext = "calmlens-asset-grant-key-id:v1:"
   static let macContext = "calmlens-asset-grant-key:v1"
   static let transformMacContext = "calmlens-transform:v1"
+  static let transformGrantContext = "calmlens-asset-grant-transform:v1"
+  static let transformGrantHashBytes = 12
+
+  /// Strips top-level `format=` and integer `dpr=1|2|3` entries from a selector.
+  package static func signedTransformSelector(_ selector: String) -> String {
+    selector.split(separator: ",", omittingEmptySubsequences: false)
+      .filter { !$0.hasPrefix("format=") && $0 != "dpr=1" && $0 != "dpr=2" && $0 != "dpr=3" }
+      .joined(separator: ",")
+  }
+
+  /// 16-character base64url SHA-256 prefix over `(resource, signedTransformSelector(selector))`, for `t:` grants.
+  package static func transformGrantHash(resource: String, selector: String) -> String {
+    let message = "\(transformGrantContext)\n\(resource)\n\(signedTransformSelector(selector))"
+    return base64url(Data(SHA256.hash(data: Data(message.utf8))).prefix(transformGrantHashBytes))
+  }
 
   static func keyId(_ secret: String) -> String {
     base64url(Data(SHA256.hash(data: Data((keyIdContext + secret).utf8))).prefix(9))
@@ -39,9 +54,7 @@ enum Signing {
 
   static func transformSignature(apiKey: String, projectId: String, assetSegment: String, resource: String, selector: String) -> String {
     let secret = sha256Hex(apiKey)
-    let protectedSelector = selector.split(separator: ",", omittingEmptySubsequences: false)
-      .filter { !$0.hasPrefix("format=") && $0 != "dpr=1" && $0 != "dpr=2" && $0 != "dpr=3" }
-      .joined(separator: ",")
+    let protectedSelector = signedTransformSelector(selector)
     let message = [transformMacContext, projectId, assetSegment, resource, protectedSelector].joined(separator: "\n")
     return keyId(secret) + base64url(hmac(secret, Data(message.utf8)).prefix(12))
   }
@@ -161,11 +174,21 @@ extension CalmLensServerClient.Cdn {
     if location.lens != nil && !["rendered", "preview"].contains(location.resource) {
       throw CalmLensError.argument("A URL signed for a lens serves only its rendered or preview image")
     }
-    _ = try CdnUrls.appendAssetLocation("", resource: location.resource, lens: location.lens, transform: location.transform)
+    let resourcePath = try CdnUrls.appendAssetLocation("", resource: location.resource, lens: location.lens, transform: location.transform)
+    let selector = resourcePath.split(separator: "/").dropFirst().joined(separator: "/")
     let projectId = location.projectId ?? client.projectId
     let projectSegment = try PathSegment.encode(projectId)
     let expiresAt = (now + Int64(expiresIn) * 1000 + 999) / 1000 * 1000
-    let scope = location.lens.map { "@\($0)" } ?? (location.resource == "original" ? "o" : "")
+    let scope: String
+    if let lens = location.lens {
+      scope = "@\(lens)"
+    } else if location.resource == "original" {
+      scope = "o"
+    } else if !selector.isEmpty && !Signing.signedTransformSelector(selector).isEmpty {
+      scope = "t:\(Signing.transformGrantHash(resource: location.resource, selector: selector))"
+    } else {
+      scope = ""
+    }
     let token = Signing.grant(
       apiKey: client.signingKey, projectId: projectId, assetId: location.assetId, externalId: location.externalId, scope: scope, expiresAt: expiresAt)
     var url = try CdnUrls.appendAssetLocation(

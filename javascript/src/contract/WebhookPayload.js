@@ -1,17 +1,136 @@
 import { n as metaStore } from "./esm-EXxDXn3p.js";
-import { t as docPropertyInfo } from "./DocMetaTypes-Cu9F_Rmr.js";
-import { n as idField, o as primaryIdField, t as EXAMPLE_IDS } from "./Ids-jdyfbVL0.js";
-import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
+import { i as docPropertyInfo, n as saneStringField, r as updatedAtField, t as createdAtField } from "./ZodUtils-CvOgVkQa.js";
+import { n as idField, o as primaryIdField, t as EXAMPLE_IDS } from "./Ids-C_WHrin2.js";
+import { t as lazySchema } from "./LazySchema-DaupBqqA.js";
 import { t as msg } from "./Messages-CAx0COI8.js";
-import { p as MODERATION_AUTHOR_ID_SCHEMA } from "./Discussions-dJhgSFU-.js";
 import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CRBcFHLU.js";
 import { t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
-import "./SharedConstants-CaKnY4P4.js";
-import { t as JURISDICTION_SCHEMA } from "./Jurisdiction-CNOTHhYA.js";
-import { _ as ACTOR_SCHEMA, c as HUMAN_REVIEW_SAMPLED_OUTCOME_SCHEMA, d as AUTHOR_SIGNAL_OUTCOMES, f as AUTHOR_STATUS_SCHEMA, g as ASSET_MODERATION_DECISION_SCHEMA, h as HASH_LIST_ACTION_SCHEMA, i as ASSET_TYPE_SCHEMA, l as HUMAN_REVIEW_UNCERTAIN_CATEGORIES_SCHEMA, m as LINK_SAFETY_VERDICT_SCHEMA, n as ASSET_FAILURE_REASON_SCHEMA, p as LINK_SAFETY_VERDICT_LABELS, r as ASSET_MODERATION_STATUS_SCHEMA, s as HUMAN_REVIEW_REASON_SCHEMA, t as ASSET_CLASSIFICATION_STATUS_SCHEMA, u as AUTHOR_SIGNAL_KIND_SCHEMA } from "./Asset-DCI4-dOf.js";
-import { n as saneStringField, r as updatedAtField, t as createdAtField } from "./ZodUtils-Dsv_RwV0.js";
-import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-QSr72NNr.js";
+import { t as JURISDICTION_SCHEMA } from "./Jurisdiction-DkJIou_e.js";
+import { i as ASSET_TYPE_SCHEMA, n as ASSET_FAILURE_REASON_SCHEMA, r as ASSET_MODERATION_STATUS_SCHEMA, s as ASSET_MODERATION_DECISION_SCHEMA, t as ASSET_CLASSIFICATION_STATUS_SCHEMA } from "./Asset-DWLzf1tS.js";
+import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-CuW9LHnS.js";
 import * as zod from "zod";
+// packages/shared/src/ModerationContext.ts
+const MODERATION_AUTHOR_ID_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.string().min(1).max(256).meta(metaStore([docPropertyInfo({
+	description: `Your identifier for who wrote the content, up to 256 characters. CalmLens only compares it with the author IDs in \`context\`, to tell which posts share a speaker, so any stable opaque value works. See [Threaded moderation](/docs/guides/threaded-moderation).`,
+	placeholder: "user-123"
+})])));
+// packages/shared/src/Actor.ts
+/**
+* Who did something: a `user` (a person in the portal, or an assistant's key acting for the person
+* who approved it), an `api-key` of its own, `automated` moderation, or CalmLens itself (`system`).
+*/
+const ACTOR_TYPES = [
+	"user",
+	"api-key",
+	"automated",
+	"system"
+];
+const ACTOR_TYPE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(ACTOR_TYPES));
+const ACTOR_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.object({
+	type: ACTOR_TYPE_SCHEMA,
+	id: zod.string().nullable().describe("The user's or API key's ID. `null` for `automated` and `system`, and when the ID was not recorded.")
+}).strict().meta(metaStore([docPropertyInfo({
+	description: "Who did it: a `user` (or an assistant acting for one), an `api-key`, `automated` moderation or CalmLens itself (`system`).",
+	namedType: "Actor"
+})])));
+// packages/shared/src/HashList.ts
+/**
+* What a match does: `flag` reports it on the asset and in an event without changing the
+* decision, `block` also blocks close matches.
+*/
+const HASH_LIST_ACTION_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(["flag", "block"]));
+// packages/shared/src/LinkSafety.ts
+/**
+* Link safety (preview, `ENABLE_LINK_SAFETY`): where the links in an asset lead. It is its own
+* signal with its own policy section. It never changes a moderation category's score, because
+* categories describe the supplied content, not the pages it links to.
+*/
+/**
+* What a link's destination is: `safe` when every reputation check passed, `adult` or `gambling`
+* from its domain's content categories, `phishing` or `malware` from a threat list or the domain's
+* security risks, and `unresolved` when a short link or redirect chain could not be followed or a
+* check failed. Every URL on a link's way counts, so the worst of them is the link's verdict.
+*/
+const LINK_SAFETY_VERDICTS = [
+	"safe",
+	"adult",
+	"gambling",
+	"phishing",
+	"malware",
+	"unresolved"
+];
+const LINK_SAFETY_VERDICT_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(LINK_SAFETY_VERDICTS));
+/** Readable verdict names, shared by the portal, event messages and docs. */
+const LINK_SAFETY_VERDICT_LABELS = {
+	safe: msg("Safe"),
+	adult: msg("Adult site"),
+	gambling: msg("Gambling site"),
+	phishing: msg("Phishing"),
+	malware: msg("Malware"),
+	unresolved: msg("Unresolved")
+};
+// packages/shared/src/Author.ts
+/**
+* Authors: a project's record of each `authorId` it sees — from uploads, or from readers who sign
+* in to participate in Discussions. CalmLens keeps when the author was first and last seen, their
+* strikes (their uploads whose current decision blocks or purges them) and a status that changes
+* how their new uploads are handled, never how they are decided: categories and policy actions
+* still come from the content alone.
+*
+* - `active`: nothing changes.
+* - `watched`: their new uploads are held for human review, like a sampled upload.
+* - `suspended`: until `statusUntil`; the project's app should refuse their new content.
+* - `banned`: until a member reinstates them; the project's app should refuse their new content.
+*
+* When a project uses hosted Discussions, an author who signs in also gets a `profile` (their
+* display name, picture, email address if given, reply-email setting, and published post count).
+* Authors that only your uploads name have `profile: null`.
+*/
+const AUTHOR_STATUSES = [
+	"active",
+	"watched",
+	"suspended",
+	"banned"
+];
+const AUTHOR_STATUS_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(AUTHOR_STATUSES));
+/**
+* Bot and spam signals: patterns in how an author posts, read from their uploads after each is
+* decided. A signal never changes an upload's decision; it only changes how the author is handled,
+* by giving them a strike (which the author rule counts) or watching them, so their next uploads are
+* held for review.
+*
+* - `velocity`: the author, or the visitor address their comments come from, posted more uploads in
+*   the window than a person plausibly could.
+* - `repetition`: the same or near-identical text or image again and again, from the author or, with
+*   `acrossAuthors`, from any authors in the project.
+*/
+const AUTHOR_SIGNAL_KINDS = ["velocity", "repetition"];
+const AUTHOR_SIGNAL_KIND_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(AUTHOR_SIGNAL_KINDS));
+/** What a recorded signal did: `none` when the author was already watched, suspended or banned. */
+const AUTHOR_SIGNAL_OUTCOMES = [
+	"strike",
+	"watch",
+	"none"
+];
+// packages/shared/src/HumanReview.ts
+/**
+* Automated outcomes that can be sampled. Purged content is deleted as soon as it is decided, for
+* safety and legal reasons, so there is never anything left to review.
+*/
+const HUMAN_REVIEW_SAMPLED_OUTCOME_SCHEMA = /* @__PURE__ */ lazySchema(() => ASSET_MODERATION_DECISION_SCHEMA.exclude(["purged"]));
+/**
+* Why an asset joined the queue: drawn by the random sample, routed because its decision was
+* uncertain, or reported by the project's app (`POST /assets/:assetId/review-requests`). An asset
+* drawn by the sample is `sampled` even when it is also uncertain, so the random sample stays
+* representative.
+*/
+const HUMAN_REVIEW_REASON_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([
+	"sampled",
+	"uncertain",
+	"reported",
+	"held"
+]));
+const HUMAN_REVIEW_UNCERTAIN_CATEGORIES_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.array(zod.enum(CLASSIFICATION_CATEGORIES)));
 // packages/shared/src/ApiKey.ts
 /**
 * The roles a key holds. Keys take their access by what they're for (`API_KEY_PRESETS`), never

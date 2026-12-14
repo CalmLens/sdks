@@ -295,6 +295,63 @@ func TestMockCDNChecksTheGrantsKeyAndSignature(t *testing.T) {
 		t.Fatal("tampered grant:", code)
 	}
 }
+
+func TestMockCDNChecksTransformBoundGrants(t *testing.T) {
+	c, err := NewServerClient(Options{APIKey: CreateMockAPIKey([]Grant{{Actions: []string{"assets:share"}}})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	a, err := c.Assets.Classify(ctx, calmlens.SubmitAssetOptions{
+		Name: "a.png", Visibility: calmlens.VisibilityPrivate,
+		ProcessingOptions: &calmlens.ProcessingOptions{RetainContent: calmlens.Ptr(true)},
+		Content:           &calmlens.Content{Type: "image/png", Bytes: []byte("hello")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status := func(u string) (int, calmlens.ErrorCode) {
+		res, err := c.FetchCDN(ctx, u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var failure struct{ Code calmlens.ErrorCode }
+		body, _ := io.ReadAll(res.Body)
+		_ = json.Unmarshal(body, &failure)
+		return res.StatusCode, failure.Code
+	}
+	signed, err := c.CDN.SignAssetURL(calmlens.SignAssetURLOptions{
+		AssetID:   a.ID,
+		Transform: "width=640,overlays.0.text=Sample",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := status(signed.URL); code != http.StatusOK {
+		t.Fatalf("signed transform URL: %d", code)
+	}
+	base, _, _ := strings.Cut(signed.URL, "/rendered/")
+	for _, allowed := range []string{
+		base + "/rendered/width=640,overlays.0.text=Sample,format=webp,dpr=2",
+		base + "/info",
+	} {
+		if code, failure := status(allowed); code != http.StatusOK {
+			t.Fatalf("expected 200 for %s, got %d (%s)", allowed, code, failure)
+		}
+	}
+	for _, denied := range []string{
+		base + "/rendered/width=640",
+		base + "/rendered",
+		base + "/rendered/@sm",
+		base + "/original",
+		base + "/preview/width=640,overlays.0.text=Sample",
+	} {
+		if code, failure := status(denied); code != http.StatusForbidden || failure != calmlens.CodeSignedURLNotGranted {
+			t.Fatalf("expected 403 signed-url/not-granted for %s, got %d (%s)", denied, code, failure)
+		}
+	}
+}
 func TestMockCapturesRequestsAndAcceptsClientOptions(t *testing.T) {
 	c, err := NewServerClient(Options{ProjectID: "my project", BaseURL: "http://localhost:8787/api/v1/", Timeout: time.Second})
 	if err != nil {

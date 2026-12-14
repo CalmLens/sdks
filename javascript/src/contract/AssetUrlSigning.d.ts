@@ -5,11 +5,13 @@ export declare const SIGNED_ASSET_URL_MAX_TTL_SECONDS = 86400;
 export declare const ASSET_GRANT_MAC_BYTES = 16;
 /**
  * What a grant serves: `all`, every resource but the exact uploaded file; `original`, that file
- * too; or a lens's identifier, only that lens's `rendered` and `preview` images, with the lens's
- * overlays always drawn, so the asset's clean image needs a grant of its own.
+ * too; a lens's identifier (`{ lens }`), only that lens's `rendered` and `preview` images; or a
+ * transform-locked grant (`{ transform }`), only that exact resource and signed transform selector.
  */
 type AssetGrantScope = "all" | "original" | {
   lens: string;
+} | {
+  transform: string;
 };
 /** What a key-signed grant grants: one asset of one project until it expires. */
 interface ApiKeyAssetGrantClaims {
@@ -63,6 +65,9 @@ interface TransformSignatureTarget {
   resource: string;
   selector: string;
 }
+export declare const signedTransformSelector: (selector: string) => string;
+/** Hash of `(resource, signedTransformSelector(selector))`, 16 base64url characters, for `t:` grants. */
+export declare const assetGrantTransformHash: (resource: string, selector: string) => Promise<string>;
 /** Signs a transform with `apiKey`: the key's grant ID, then the MAC, 28 characters in all. */
 export declare const signTransform: (target: TransformSignatureTarget, apiKey: string) => Promise<string>;
 export {};

@@ -3576,7 +3576,9 @@ pub(crate) fn sign_asset_url(
     options: SignAssetUrlOptions,
     now: u64,
 ) -> Result<SignedAssetUrl> {
-    use crate::asset_grant::{sign, GrantAsset, GrantClaims, GrantScope};
+    use crate::asset_grant::{
+        sign, signed_transform_selector, transform_hash, GrantAsset, GrantClaims, GrantScope,
+    };
 
     let expires_in = options.expires_in.unwrap_or(DEFAULT_SIGNED_URL_EXPIRES_IN);
     if expires_in < 1 {
@@ -3596,17 +3598,23 @@ pub(crate) fn sign_asset_url(
         viewer_claims: options.viewer_claims.as_ref(),
     };
     let resource = location.resource();
+    if location.lens.is_some()
+        && resource != CdnResource::Rendered.as_str()
+        && resource != CdnResource::Preview.as_str()
+    {
+        return Err(invalid_argument(
+            "A URL signed for a lens serves only its rendered or preview image",
+        ));
+    }
+    let resource_path = location.append("")?;
+    let path_without_query = resource_path.split('?').next().unwrap_or("");
+    let selector = path_without_query.splitn(3, '/').nth(2).unwrap_or("");
     let scope = match location.lens {
-        Some(_)
-            if resource != CdnResource::Rendered.as_str()
-                && resource != CdnResource::Preview.as_str() =>
-        {
-            return Err(invalid_argument(
-                "A URL signed for a lens serves only its rendered or preview image",
-            ));
-        }
         Some(lens) => GrantScope::Lens(lens.to_owned()),
         None if resource == CdnResource::Original.as_str() => GrantScope::Original,
+        None if !selector.is_empty() && !signed_transform_selector(selector).is_empty() => {
+            GrantScope::Transform(transform_hash(resource, selector))
+        }
         None => GrantScope::All,
     };
     let project_id = options.project_id.as_deref().unwrap_or(client_project_id);
@@ -3625,7 +3633,7 @@ pub(crate) fn sign_asset_url(
         },
         api_key,
     );
-    let url = location.append(&format!("{cdn_base_url}/assets/{project}/{token}"))?;
+    let url = format!("{cdn_base_url}/assets/{project}/{token}{resource_path}");
     Ok(SignedAssetUrl {
         url: if location.transform.is_some() {
             crate::asset_grant::sign_transformed_url(&url, &project, project_id, api_key)

@@ -227,7 +227,7 @@ export class CalmLensError extends Error {
       // biome-ignore lint/correctness/noConstructorReturn: an error is always its kind's class.
       if (KindClass !== CalmLensError) return new KindClass(code, options);
     }
-    this.name = (new.target as { name: string }).name;
+    this.name = ERROR_NAMES[kind];
     this.kind = kind;
     this.body = options.body?.slice(0, MAX_ERROR_BODY_LENGTH);
     this.code = id;
@@ -393,6 +393,28 @@ export class CalmLensInvalidResponseError extends CalmLensError {
 export class CalmLensWebhookVerificationError extends CalmLensError {
   static override readonly kind: CalmLensErrorKind = "webhook-verification";
 }
+
+/** Stable class names per error kind, surviving bundler minification. */
+const ERROR_NAMES: Record<CalmLensErrorKind, string> = {
+  error: "CalmLensError",
+  api: "CalmLensApiError",
+  "bad-request": "CalmLensBadRequestError",
+  authentication: "CalmLensAuthenticationError",
+  "permission-denied": "CalmLensPermissionDeniedError",
+  "not-found": "CalmLensNotFoundError",
+  conflict: "CalmLensConflictError",
+  "payload-too-large": "CalmLensPayloadTooLargeError",
+  "unprocessable-entity": "CalmLensUnprocessableEntityError",
+  "rate-limit": "CalmLensRateLimitError",
+  server: "CalmLensServerError",
+  connection: "CalmLensConnectionError",
+  timeout: "CalmLensTimeoutError",
+  cancelled: "CalmLensCancelledError",
+  "invalid-argument": "CalmLensInvalidArgumentError",
+  configuration: "CalmLensConfigurationError",
+  "invalid-response": "CalmLensInvalidResponseError",
+  "webhook-verification": "CalmLensWebhookVerificationError",
+};
 
 /** Each kind's class. */
 export const ERROR_CLASSES: Record<CalmLensErrorKind, typeof CalmLensError> = {

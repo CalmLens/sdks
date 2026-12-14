@@ -5217,9 +5217,10 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 	if grant != nil && len(m.grants) > 0 && !m.keyAllows(text(asset["folderId"]), m.options.APIKey, "assets:share") {
 		return errorBody(http.StatusForbidden, calmlens.CodeSignedURLSignerCannotShare, "The API key that signed this URL can't share the asset")
 	}
-	// Like the CDN (isGrantScopeCovering): the original only with an original grant, and under a
-	// lens's grant only that lens's rendered and preview images, without overlays of the URL's own.
-	if grant != nil && !grantCovers(grant.Scope, resource, lens, transform) {
+	// Like the CDN (isGrantScopeCovering): the original only with an original grant, a transform
+	// grant only with matching normalized transform options on that resource, and under a lens's
+	// grant only that lens's rendered and preview images, without overlays of the URL's own.
+	if grant != nil && !grantCovers(grant.Scope, resource, lens, strings.Join(selectorPath, "/"), transform) {
 		return errorBody(http.StatusForbidden, calmlens.CodeSignedURLNotGranted, "This signed asset URL doesn't grant this resource")
 	}
 	notAvailable := func() (int, []byte, string) {
@@ -6009,10 +6010,10 @@ func grantExpiry(token string) (int64, bool) {
 }
 
 // grantCovers reports whether a grant's scope serves the resource and selector asked for, as the
-// CDN decides: ScopeOriginal serves everything, ScopeAll everything but the original, and a lens's
-// scope only that lens's rendered and preview images, with no overlays of the URL's own; info stays
-// readable.
-func grantCovers(scope assetgrant.Scope, resource, lens string, options map[string]any) bool {
+// CDN decides: ScopeOriginal serves everything, ScopeAll everything but the original, a transform
+// grant only that resource with matching normalized transform options, and a lens's scope only that
+// lens's rendered and preview images, with no overlays of the URL's own; info stays readable.
+func grantCovers(scope assetgrant.Scope, resource, lens, selectorString string, options map[string]any) bool {
 	switch scope {
 	case assetgrant.ScopeOriginal:
 		return true
@@ -6021,6 +6022,11 @@ func grantCovers(scope assetgrant.Scope, resource, lens string, options map[stri
 	}
 	if resource == string(calmlens.ResourceInfo) {
 		return true
+	}
+	if hash, ok := scope.Transform(); ok {
+		return resource != string(calmlens.ResourceOriginal) &&
+			assetgrant.SignedTransformSelector(selectorString) != "" &&
+			assetgrant.TransformHash(resource, selectorString) == hash
 	}
 	scoped, _ := scope.Lens()
 	_, overlays := options["overlays"]

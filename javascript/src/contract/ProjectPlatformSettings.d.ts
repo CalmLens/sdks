@@ -1,4 +1,4 @@
-import { u as DiscussionSettings } from "./Discussions-BO4o3fXO.js";
+import { u as DiscussionSettings } from "./Discussions-DGBqwAhB.js";
 import * as zod from "zod";
 export declare const PROJECT_ORIGINS_MAX = 20;
 declare const PROJECT_PLATFORM_SETTINGS_SCHEMA: zod.ZodObject<{

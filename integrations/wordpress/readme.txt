@@ -24,7 +24,7 @@ Comments posted to WordPress's own comment form are refused while CalmLens shows
 == Installation ==
 
 1. In the CalmLens portal, create a project for your blog, with your blog's address among its origins, and copy its ID.
-2. Create an API key that can read project settings and import comments.
+2. Create an API key with the `discussions:write` and `settings:read` permissions so it can read project settings, sign commenters in, and import comments.
 3. Install and activate the plugin, then open **Settings → CalmLens Comments**.
 4. Enter the project ID and API key, save, and press **Test connection**.
 5. To bring your existing comments across, press **Import comments**, or run `wp calmlens-comments import`.

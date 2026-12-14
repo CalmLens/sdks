@@ -42,16 +42,35 @@ module CalmLens
     module AssetGrant
       KEY_ID_CONTEXT = 'calmlens-asset-grant-key-id:v1:'
       MAC_CONTEXT = 'calmlens-asset-grant-key:v1'
+      TRANSFORM_GRANT_CONTEXT = 'calmlens-asset-grant-transform:v1'
+      TRANSFORM_GRANT_HASH_BYTES = 12
 
       module_function
 
-      # A grant's scope as its payload carries it: `@{lens}` for only that lens's `rendered` and
-      # `preview` images, `o` for every resource including the original, else nothing for every
-      # resource but the original.
-      def scope(resource, lens)
-        return "@#{lens}" if lens
+      # Keeps every transform entry except `format=...` and integer `dpr=1|2|3` variants that
+      # viewers may choose without re-signing.
+      def signed_transform_selector(selector)
+        selector.split(',', -1).reject do |entry|
+          entry.start_with?('format=') || %w[dpr=1 dpr=2 dpr=3].include?(entry)
+        end.join(',')
+      end
 
-        resource == 'original' ? 'o' : ''
+      # Hash of `(resource, signed_transform_selector(selector))`, 16 base64url chars, for `t:` grants.
+      def transform_hash(resource, selector)
+        message = "#{TRANSFORM_GRANT_CONTEXT}\n#{resource}\n#{signed_transform_selector(selector)}"
+        base64url(Digest::SHA256.digest(message)[0, TRANSFORM_GRANT_HASH_BYTES])
+      end
+
+      # A grant's scope as its payload carries it: `@{lens}` for only that lens's `rendered` and
+      # `preview` images, `o` for every resource including the original, `t:<hash>` when bound to
+      # a resource and normalized transform selector, else nothing for every resource but the
+      # original.
+      def scope(resource, lens, selector = '')
+        return "@#{lens}" if lens
+        return 'o' if resource == 'original'
+        return "t:#{transform_hash(resource, selector)}" if !selector.empty? && !signed_transform_selector(selector).empty?
+
+        ''
       end
 
       # The grant for `asset` (`{'assetId' => …}` or `{'externalId' => …}`) until `expires_at`
@@ -79,10 +98,7 @@ module CalmLens
       def sign_transform(api_key, project_id, asset_segment, resource, selector)
         secret = Digest::SHA256.hexdigest(api_key)
         key_id = base64url(Digest::SHA256.digest(KEY_ID_CONTEXT + secret)[0, 9])
-        protected_entries = selector.split(',', -1).reject do |entry|
-          entry.start_with?('format=') || %w[dpr=1 dpr=2 dpr=3].include?(entry)
-        end
-        message = [TRANSFORM_MAC_CONTEXT, project_id, asset_segment, resource, protected_entries.join(',')].join("\n")
+        message = [TRANSFORM_MAC_CONTEXT, project_id, asset_segment, resource, signed_transform_selector(selector)].join("\n")
         key_id + base64url(OpenSSL::HMAC.digest('SHA256', secret, message)[0, 12])
       end
 
@@ -180,11 +196,12 @@ module CalmLens
         project_id = api.fetch('projectId', @session.project_id)
         resource = api.fetch('resource', 'rendered')
         expires_at = AssetGrant.expiry(now_ms + (api.fetch('expiresIn', DEFAULT_SIGNED_URL_EXPIRES_IN) * 1000))
+        resource_path = append_location('', api)
+        selector = resource_path.split('?', 2).first.split('/', -1).drop(2).join('/')
         # The grant signs the project ID itself; the URL carries it encoded.
-        scope = AssetGrant.scope(resource, api['lens']&.to_s)
+        scope = AssetGrant.scope(resource, api['lens']&.to_s, selector)
         token = AssetGrant.sign(@api_key, project_id, api.slice('assetId', 'externalId'), scope, expires_at)
-        url = "#{@session.cdn_base_url}/assets/#{Internal.segment(project_id)}/#{token}"
-        url = append_location(url, api)
+        url = "#{@session.cdn_base_url}/assets/#{Internal.segment(project_id)}/#{token}#{resource_path}"
         url = AssetGrant.sign_transformed_url(url, Internal.segment(project_id), project_id, @api_key) if api['transform']
         build(SignedAssetUrl, { 'url' => url, 'expiresAt' => expires_at })
       end

@@ -1,4 +1,4 @@
-import { t as CursorPage } from "./Page-Bwn9Pb4k.js";
+import { t as CursorPage } from "./Page-CZEyV_4-.js";
 import * as zod from "zod";
 declare const POLICY_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;

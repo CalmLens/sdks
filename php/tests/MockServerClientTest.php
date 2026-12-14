@@ -163,6 +163,33 @@ final class MockServerClientTest extends TestCase
         self::assertSame($asset['id'], $mock->client()->cdn->getAssetInfo($original)['id']);
     }
 
+    /** A URL signed with a transform locks those options while allowing format, dpr and /info. */
+    public function testSignedTransformUrlLocksTransformOptionsWhileAllowingFormatDprAndInfo(): void
+    {
+        $mock = new MockServerClient();
+        $asset = $mock->decide(self::image($mock, 'private')['id'], 'allowed');
+        $url = $mock->client()->cdn->signAssetUrl([
+            'assetId' => $asset['id'],
+            'transform' => 'width=640,overlays.0.text=Sample,format=avif',
+        ])['url'];
+        $base = strstr($url, '/rendered/', true);
+        self::assertIsString($base);
+        self::assertSame([200, 'png-bytes'], [$mock->fetchCdn($url)->getStatusCode(), (string) $mock->fetchCdn($url)->getBody()]);
+        $varied = $mock->fetchCdn(str_replace('format=avif', 'format=webp,dpr=2', $url));
+        self::assertSame([200, 'png-bytes'], [$varied->getStatusCode(), (string) $varied->getBody()]);
+        self::assertSame(200, $mock->fetchCdn($base . '/info')->getStatusCode());
+        foreach ([
+            $base . '/rendered/width=640',
+            $base . '/rendered',
+            $base . '/rendered/@sm',
+            $base . '/original',
+            $base . '/preview/width=640,overlays.0.text=Sample,format=avif',
+        ] as $blocked) {
+            $response = $mock->fetchCdn($blocked);
+            self::assertSame([403, ErrorCodes::SIGNED_URL_NOT_GRANTED], [$response->getStatusCode(), json_decode((string) $response->getBody(), true)['code']]);
+        }
+    }
+
     public static function outcomes(): iterable
     {
         yield ['allowed', 'completed', 'allowed', 'stored'];

@@ -98,6 +98,21 @@ export const SELF_CONTAINED_ENTRIES = [
   "cjs/app.js",
 ];
 
+/**
+ * Browser UI entry points that must not load schema validation packages (`zod` / `zodbase`)
+ * at runtime through any chunk.
+ */
+export const NO_ZOD_ENTRIES = [
+  "esm/ui.js",
+  "esm/elements.js",
+  "esm/react.js",
+  "esm/vue.js",
+  "cjs/ui.js",
+  "cjs/elements.js",
+  "cjs/react.js",
+  "cjs/vue.js",
+];
+
 const specifiersOf = (file) => {
   const source = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
   return new Set(
@@ -113,7 +128,7 @@ const resolveRelativeScript = (fromFile, specifier) => {
 };
 
 /** Problems for packages an entry point's modules import at runtime, other than Node built-ins. */
-const findRuntimeImports = (packageDirectory, entry) => {
+const findRuntimeImports = (packageDirectory, entry, forbiddenPackages) => {
   const problems = [];
   const pending = [join(packageDirectory, entry)];
   const visited = new Set();
@@ -126,10 +141,18 @@ const findRuntimeImports = (packageDirectory, entry) => {
         const target = resolveRelativeScript(file, specifier);
         if (target) pending.push(target);
       } else if (!specifier.startsWith("node:") && !BUILTINS.has(specifier)) {
-        problems.push(
-          `${entry} loads "${specifier}" at runtime (from ${relative(packageDirectory, file)}); ` +
-            "it must load no other package",
-        );
+        const name = packageNameOf(specifier);
+        if (!forbiddenPackages) {
+          problems.push(
+            `${entry} loads "${specifier}" at runtime (from ${relative(packageDirectory, file)}); ` +
+              "it must load no other package",
+          );
+        } else if (forbiddenPackages.has(name)) {
+          problems.push(
+            `${entry} loads "${specifier}" at runtime (from ${relative(packageDirectory, file)}); ` +
+              `it must not load "${name}"`,
+          );
+        }
       }
     }
   }
@@ -180,6 +203,12 @@ export const findPackageProblems = (packageDirectory, options = {}) => {
   for (const entry of options.selfContainedEntries ?? SELF_CONTAINED_ENTRIES) {
     if (existsSync(join(packageDirectory, entry))) {
       problems.push(...findRuntimeImports(packageDirectory, entry));
+    }
+  }
+  const forbiddenBrowserPackages = new Set(["zod", "zodbase"]);
+  for (const entry of options.noZodEntries ?? NO_ZOD_ENTRIES) {
+    if (existsSync(join(packageDirectory, entry))) {
+      problems.push(...findRuntimeImports(packageDirectory, entry, forbiddenBrowserPackages));
     }
   }
   return problems;

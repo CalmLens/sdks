@@ -21,10 +21,15 @@ const createPackage = (files: Record<string, string>, manifest: Record<string, u
   return directory;
 };
 
-const check = (directory: string, selfContainedEntries: string[] = []) =>
+const check = (
+  directory: string,
+  selfContainedEntries: string[] = [],
+  noZodEntries: string[] = [],
+) =>
   findPackageProblems(directory, {
     internalPackageNames: new Set(["shared", "shared-backend"]),
     selfContainedEntries,
+    noZodEntries,
   });
 
 afterEach(() => {
@@ -117,6 +122,20 @@ describe("verify-package", () => {
       "esm/a.js": 'const d = { description: "fetch the asset from", placeholder: "x" };',
     });
     expect(check(directory)).toEqual([]);
+  });
+
+  test("rejects zod runtime imports in browser UI entry points", () => {
+    const directory = createPackage(
+      {
+        "esm/ui.js": 'import { chunk } from "./chunk.js";\nexport { chunk };',
+        "esm/chunk.js": 'import * as z from "zod";\nexport const chunk = z.string();',
+        "esm/elements.js": "export const el = 1;",
+      },
+      { dependencies: { zod: "4.0.0" } },
+    );
+    expect(check(directory, [], ["esm/ui.js", "esm/elements.js"])).toEqual([
+      'esm/ui.js loads "zod" at runtime (from esm/chunk.js); it must not load "zod"',
+    ]);
   });
 
   test("treats every private workspace package as internal", () => {

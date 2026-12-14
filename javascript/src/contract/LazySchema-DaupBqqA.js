@@ -1,6 +1,5 @@
 import { globalRegistry } from "zod";
 // packages/shared/src/LazySchema.ts
-const registryMap = globalRegistry._map;
 /**
 * A schema built the first time anything reads it, rather than when its module loads. Building
 * Zod schemas costs a new isolate CPU before its first request, so a module whose schemas most
@@ -22,6 +21,7 @@ const lazySchema = /* @__NO_SIDE_EFFECTS__ */ (build) => {
 			const built = build();
 			schema = built;
 			const internals = built._zod;
+			const registryMap = globalRegistry._map;
 			const meta = registryMap.get(built);
 			if (meta !== void 0) registryMap.set(proxy, meta);
 			const process = internals.processJSONSchema;

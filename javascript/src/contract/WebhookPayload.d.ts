@@ -1,6 +1,16 @@
-import { i as Actor, r as TypedEvent, t as Event } from "./Event-D5jZwAl2.js";
 import { a as EventResourceKind, i as EventFacts } from "./EventCatalog-BmNBMypz.js";
+import { r as TypedEvent, t as Event } from "./Event-Bz40F6QN.js";
 import * as zod from "zod";
+declare const ACTOR_SCHEMA: zod.ZodObject<{
+  type: zod.ZodEnum<{
+    "api-key": "api-key";
+    automated: "automated";
+    system: "system";
+    user: "user";
+  }>;
+  id: zod.ZodNullable<zod.ZodString>;
+}, zod.core.$strict>;
+type Actor = zod.infer<typeof ACTOR_SCHEMA>;
 export declare const WEBHOOK_DELIVERY_HEADER = "x-calmlens-delivery";
 export declare const WEBHOOK_TIMESTAMP_HEADER = "x-calmlens-timestamp";
 export declare const WEBHOOK_SIGNATURE_HEADER = "x-calmlens-signature";

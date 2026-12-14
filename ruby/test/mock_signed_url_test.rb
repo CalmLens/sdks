@@ -52,4 +52,29 @@ class MockSignedUrlTest < Minitest::Test
       assert_equal [403, 'signed-url/invalid'], [response.status, JSON.parse(response.body)['code']]
     end
   end
+
+  def test_a_signed_transform_url_locks_transform_options_while_allowing_format_dpr_and_info
+    mock = CalmLens::MockServerClient.new(api_key: SHARE)
+    asset = mock.assets.classify(name: 'photo.png', content: { data: 'hello', type: 'image/png' },
+                                 processing_options: { retain_content: true })
+    url = mock.cdn.sign_asset_url(
+      asset_id: asset['id'],
+      transform: 'width=640,overlays.0.text=Sample,format=avif'
+    )['url']
+    base = url.split('/rendered/', 2).first
+    assert_equal [200, 'hello'], [mock.fetch_cdn(url).status, mock.fetch_cdn(url).body]
+    varied = mock.fetch_cdn(url.sub('format=avif', 'format=webp,dpr=2'))
+    assert_equal [200, 'hello'], [varied.status, varied.body]
+    assert_equal 200, mock.fetch_cdn("#{base}/info").status
+    [
+      "#{base}/rendered/width=640",
+      "#{base}/rendered",
+      "#{base}/rendered/@sm",
+      "#{base}/original",
+      "#{base}/preview/width=640,overlays.0.text=Sample,format=avif"
+    ].each do |blocked|
+      response = mock.fetch_cdn(blocked)
+      assert_equal [403, 'signed-url/not-granted'], [response.status, JSON.parse(response.body)['code']]
+    end
+  end
 end

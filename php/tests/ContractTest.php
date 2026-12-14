@@ -885,7 +885,52 @@ final class ContractTest extends TestCase
             [UploadTokens::PREFIX, UploadTokens::SIGNING_CONTEXT, UploadTokens::DEFAULT_EXPIRES_IN, UploadTokens::MAX_EXPIRES_IN]);
     }
 
-    // signed-asset-urls.json: cdn.signTransformUrl signs a transform locally, as the CDN verifies it.
+    // signed-asset-urls.json: cdn.signAssetUrl and cdn.signTransformUrl sign locally, as the CDN verifies them.
+
+    public static function signedAssetUrls(): iterable
+    {
+        $fixture = self::fixtures('signed-asset-urls');
+        foreach ($fixture['signing'] as $entry) {
+            yield "signing: {$entry['name']}" => ['signing', $entry];
+        }
+        foreach ($fixture['rejections'] as $entry) {
+            yield "rejection: {$entry['name']}" => ['rejection', $entry];
+        }
+    }
+
+    #[DataProvider('signedAssetUrls')]
+    public function testSharedSignedAssetUrlContract(string $kind, array $entry): void
+    {
+        $fixture = self::fixtures('signed-asset-urls');
+        $first = $fixture['signing'][0];
+        $apiKey = $entry['apiKey'] ?? $first['apiKey'];
+        $cdnBaseUrl = $entry['cdnBaseUrl'] ?? $first['cdnBaseUrl'];
+        $projectId = $entry['clientProjectId'] ?? $first['clientProjectId'];
+        $now = $entry['now'] ?? $first['now'];
+        if ($kind === 'rejection') {
+            try {
+                MockServerClient::signAssetUrl($apiKey, $cdnBaseUrl, $projectId, $entry['options'], $now);
+                self::fail('Expected ' . $entry['error']);
+            } catch (CalmLensException $error) {
+                self::assertSame($entry['error'], $error->errorCode);
+            }
+            return;
+        }
+        $expected = $entry['expected'];
+        $signed = MockServerClient::signAssetUrl($apiKey, $cdnBaseUrl, $projectId, $entry['options'], $now);
+        self::assertSame(['url' => $expected['url'], 'expiresAt' => $expected['expiresAt']], $signed->toArray());
+        $client = new ServerClient($apiKey, $projectId, cdnBaseUrl: $cdnBaseUrl);
+        $urlOptions = array_diff_key($entry['options'], ['expiresIn' => true]);
+        $assetUrl = explode('?', $client->cdn->getAssetUrl($urlOptions), 2)[0];
+        $afterAssets = explode('/assets/', $assetUrl, 2)[1];
+        $selector = implode('/', array_slice(explode('/', $afterAssets), 3));
+        $scope = \CalmLens\Internal\AssetGrantSigner::scope(
+            $entry['options']['resource'] ?? 'rendered',
+            $entry['options']['lens'] ?? null,
+            $selector,
+        );
+        self::assertSame(explode('.', $expected['payload'])[3], $scope);
+    }
 
     public static function transformSigning(): iterable
     {

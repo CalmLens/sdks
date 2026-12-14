@@ -6,6 +6,7 @@ import com.calmlens.RequestOptions;
 import com.calmlens.ErrorCodes;
 import com.calmlens.Transport;
 import com.calmlens.exception.*;
+import com.calmlens.internal.CdnUrls;
 import com.calmlens.internal.ClientAccess;
 import com.calmlens.internal.Json;
 import com.calmlens.internal.UploadForm;
@@ -3080,27 +3081,33 @@ final class MockApi {
 
   /**
    * A key-signed grant the mock CDN accepted. Its scope is the payload's: empty for every resource
-   * but the original, {@code o} for the original too, or {@code @} and a lens for only that lens's
-   * images.
+   * but the original, {@code o} for the original too, {@code t:} and a hash for a transform-bound
+   * grant, or {@code @} and a lens for only that lens's images.
    */
   record MockGrant(String assetId, String externalId, String scope, long expiresAt) {
     /**
      * Whether it serves {@code resource} with {@code selector}, as the CDN decides
      * (isGrantScopeCovering): {@code o} serves everything, an empty scope everything but the
-     * original, and a lens's scope only that lens's {@code rendered} and {@code preview} images,
-     * with no overlays of the URL's own; info stays readable.
+     * original, a transform grant only that resource with matching normalized transform options, and
+     * a lens's scope only that lens's {@code rendered} and {@code preview} images, with no overlays
+     * of the URL's own; info stays readable.
      */
-    boolean covers(String resource, ClientAccess.TransformSelector selector) {
+    boolean covers(String resource, String selectorString, ClientAccess.TransformSelector selector) {
       if (scope.equals("o")) return true;
       if (scope.isEmpty()) return !resource.equals("original");
       if (resource.equals("info")) return true;
+      if (scope.startsWith("t:")) {
+        return !resource.equals("original")
+            && !CdnUrls.signedTransformSelector(selectorString).isEmpty()
+            && CdnUrls.assetGrantTransformHash(resource, selectorString).equals(scope.substring(2));
+      }
       return (resource.equals("rendered") || resource.equals("preview"))
           && scope.substring(1).equals(selector.lens())
           && (selector.options() == null || !selector.options().has("overlays"));
     }
   }
 
-  private static final Pattern GRANT_PAYLOAD = Pattern.compile("k1\\.([0-9A-Za-z_-]+)\\.([0-9a-z]+)\\.(|o|@[a-z0-9-]{1,50})\\.(.+)", Pattern.DOTALL);
+  private static final Pattern GRANT_PAYLOAD = Pattern.compile("k1\\.([0-9A-Za-z_-]+)\\.([0-9a-z]+)\\.(|o|@[a-z0-9-]{1,50}|t:[0-9A-Za-z_-]{16})\\.(.+)", Pattern.DOTALL);
 
   /**
    * Reads a grant {@code cdn.signAssetUrl} signed with the mock client's key for this project, as
@@ -5775,9 +5782,10 @@ final class MockApi {
     // Like the CDN, a grant counts only while its key may share the asset's folder.
     if (grant != null && !canShare(str(asset, "folderId")))
       return error(new Failure(ErrorCodes.SIGNED_URL_SIGNER_CANNOT_SHARE, 403, "The API key that signed this URL can't share the asset"));
-    // Like the CDN: the original only with an original grant, and under a lens's grant only that
-    // lens's rendered and preview images, without overlays of the URL's own.
-    if (grant != null && !grant.covers(resource, selector))
+    // Like the CDN: the original only with an original grant, a transform grant only with matching
+    // normalized transform options on that resource, and under a lens's grant only that lens's
+    // rendered and preview images, without overlays of the URL's own.
+    if (grant != null && !grant.covers(resource, String.join("/", selectorPath), selector))
       return error(new Failure(ErrorCodes.SIGNED_URL_NOT_GRANTED, 403, "This signed asset URL doesn't grant this resource"));
     Failure notAvailable = new Failure("asset/not-available", 403, "Asset is not available");
     String status = str(asset.getAsJsonObject("classification").getAsJsonObject("moderation"), "decision");

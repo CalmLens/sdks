@@ -129,6 +129,7 @@ const main = async () => {
       classify: { type: "boolean" },
       update: { type: "boolean" },
       truncate: { type: "boolean" },
+      namespace: { type: "string" },
       folder: { type: "string" },
       concurrency: { type: "string" },
       help: { type: "boolean", short: "h" },
@@ -391,6 +392,9 @@ const main = async () => {
     const from = values.from as CommentImportSource;
     if (!COMMENT_IMPORT_SOURCES.includes(from))
       fail(`comments import needs --from ${COMMENT_IMPORT_SOURCES.join("|")}.`);
+    const namespace = values.namespace === undefined ? undefined : values.namespace.trim();
+    if (namespace !== undefined && (namespace.length < 1 || namespace.length > 64))
+      fail("--namespace must be 1 to 64 characters.");
     const files = positionals.slice(2);
     if (!files.length) fail("comments import needs the export file to read.");
     const texts: string[] = [];
@@ -403,7 +407,10 @@ const main = async () => {
     }
     let conversion: ReturnType<typeof convertComments>;
     try {
-      conversion = convertComments(from, texts, { truncate: Boolean(values.truncate) });
+      conversion = convertComments(from, texts, {
+        truncate: Boolean(values.truncate),
+        ...(namespace ? { namespace } : {}),
+      });
     } catch (error) {
       return fail(`Couldn't convert the export: ${describeError(error)}`);
     }
@@ -430,6 +437,7 @@ const main = async () => {
       const result = await sendCommentImport({
         project: projectId as string,
         from,
+        ...(namespace ? { namespace } : {}),
         lines: conversion.lines,
         classify: Boolean(values.classify),
         update: Boolean(values.update),

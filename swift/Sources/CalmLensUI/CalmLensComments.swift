@@ -62,6 +62,7 @@ public struct CalmLensComments: View {
       if usesWebCheck { CalmLensHumanCheckHost(webCheck) }
       CommentsContent(model: model, messages: messages, imageLoader: imageLoader, onCommentPosted: onCommentPosted)
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
     .siteStyle(model.thread?.theme)
     .task(id: authorToken) { await model.run(authorToken, live: live) }
   }
@@ -89,6 +90,7 @@ struct CommentsContent: View {
         Text(messages["loading"]).accessibilityIdentifier("comments.loading")
       }
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
     .padding()
     .background(style.background)
   }
@@ -372,6 +374,7 @@ final class CommentsModel: ObservableObject {
   /// The signed-in reader's suspension or ban: the composer gives way to a notice.
   @Published var restriction: AuthorRestriction?
   private(set) var authorToken: String?
+  private var loadGeneration: UInt64 = 0
 
   init(projectId: String, thread: String, namespace: String? = nil, baseURL: String?, humanCheck: any HumanCheck, transport: (any CalmLensTransport)?,
     liveTransport: (any CalmLensLiveTransport)? = nil)
@@ -384,7 +387,7 @@ final class CommentsModel: ObservableObject {
   /// Loads the thread, then, with `live`, keeps its live connection until the task is cancelled.
   func run(_ authorToken: String?, live: Bool) async {
     await load(authorToken)
-    if live { await listen() }
+    if live && !Task.isCancelled { await listen() }
   }
 
   /// Reconnecting waits this long at first, doubling to `liveMaxDelay`, as the widget does.
@@ -506,6 +509,8 @@ final class CommentsModel: ObservableObject {
   }
 
   func load(_ authorToken: String?) async {
+    loadGeneration &+= 1
+    let generation = loadGeneration
     if self.authorToken != authorToken {
       signedIn = false
       draft = ""
@@ -514,23 +519,40 @@ final class CommentsModel: ObservableObject {
       replyingTo = nil
       comments.removeAll()
       thread = nil
+      self.authorToken = authorToken
+      loadFailed = false
       await client?.setSession(nil)
+      guard generation == loadGeneration else { return }
+    } else {
+      self.authorToken = authorToken
+      loadFailed = false
     }
-    self.authorToken = authorToken
-    loadFailed = false
     guard let client else {
       loadFailed = true
       return
     }
     do {
-      if let authorToken, await !client.isSignedIn { try await client.signIn(authorToken: authorToken) }
-      signedIn = await client.isSignedIn
+      if let authorToken, await !client.isSignedIn {
+        try await client.signIn(authorToken: authorToken)
+        guard generation == loadGeneration else { return }
+      }
+      let isSignedIn = await client.isSignedIn
+      guard generation == loadGeneration else { return }
       let page = try await client.list(thread: threadKey, sort: order)
+      guard generation == loadGeneration, !Task.isCancelled else { return }
+      signedIn = isSignedIn
       thread = page.thread
       comments = page.posts
       nextCursor = page.nextCursor
       restriction = page.restriction
+    } catch is CancellationError {
+      return
+    } catch let failure as CalmLensError where failure.code == CalmLensError.cancelled {
+      return
+    } catch let failure as URLError where failure.code == .cancelled {
+      return
     } catch {
+      guard generation == loadGeneration, !Task.isCancelled else { return }
       loadFailed = true
     }
   }

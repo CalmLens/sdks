@@ -4076,7 +4076,7 @@ module CalmLens
           return error(ErrorCodes::SIGNED_URL_SIGNER_CANNOT_SHARE, "The API key that signed this URL can't share the asset", status: 403)
         end
 
-        refused = refuse_viewer(item, resource, grant, headers, lens, options)
+        refused = refuse_viewer(item, resource, grant, headers, lens, options, raw_segments.drop(4).join('/'))
         return refused if refused
 
         params = URI.decode_www_form(query.to_s).to_h
@@ -4093,10 +4093,11 @@ module CalmLens
       # and a private asset for anyone without a grant or the project's API key: each answers as an
       # unknown asset does, whatever its state, except for its info, which has its own rule. An error
       # response, or nil.
-      def refuse_viewer(item, resource, grant, headers, lens, options)
-        # Like the CDN (isGrantScopeCovering): the original only with an original grant, and under a
-        # lens's grant only that lens's rendered and preview images, without overlays of the URL's own.
-        if grant && !grant_covers?(grant[:scope], resource, lens, options)
+      def refuse_viewer(item, resource, grant, headers, lens, options, selector_string)
+        # Like the CDN (isGrantScopeCovering): the original only with an original grant, a
+        # transform grant only that resource with matching normalized options, and under a lens's
+        # grant only that lens's rendered and preview images, without overlays of the URL's own.
+        if grant && !grant_covers?(grant[:scope], resource, selector_string, lens, options)
           return error(ErrorCodes::SIGNED_URL_NOT_GRANTED, "This signed asset URL doesn't grant this resource", status: 403)
         end
         return asset_not_found if resource != 'info' && item['content']['status'] == 'removed'
@@ -4118,13 +4119,20 @@ module CalmLens
       end
 
       # Whether a grant's scope (as its payload carries it) serves the resource and selector asked for,
-      # as the CDN decides: `o` serves everything, nothing everything but the original, and a lens's
-      # scope only that lens's `rendered` and `preview` images, with no overlays of the URL's own; the
-      # info stays readable.
-      def grant_covers?(scope, resource, lens, options)
+      # as the CDN decides: `o` serves everything, nothing everything but the original, a `t:` scope
+      # only that resource with matching normalized transform options, and a lens's scope only that
+      # lens's `rendered` and `preview` images, with no overlays of the URL's own; the info stays
+      # readable.
+      def grant_covers?(scope, resource, selector_string, lens, options)
         return true if scope == 'o'
         return resource != 'original' if scope.empty?
         return true if resource == 'info'
+        if scope.start_with?('t:')
+          return resource != 'original' &&
+                 !selector_string.empty? &&
+                 !CDN::AssetGrant.signed_transform_selector(selector_string).empty? &&
+                 CDN::AssetGrant.transform_hash(resource, selector_string) == scope.delete_prefix('t:')
+        end
 
         %w[rendered preview].include?(resource) && lens == scope.delete_prefix('@') && (options || {})['overlays'].nil?
       end
@@ -4378,7 +4386,7 @@ module CalmLens
     # Reads the grants {CDN#sign_asset_url} signs (`sig_…`), checked as the CDN checks them.
     # @api private
     module MockGrant
-      PAYLOAD = /\Ak1\.([0-9A-Za-z_-]+)\.([0-9a-z]+)\.(o?|@[a-z0-9-]{1,50})\.(.+)\z/m
+      PAYLOAD = /\Ak1\.([0-9A-Za-z_-]+)\.([0-9a-z]+)\.(o?|@[a-z0-9-]{1,50}|t:[0-9A-Za-z_-]{16})\.(.+)\z/m
       ASSET_ID = /\Aasset_[0-9A-Za-z]{20}\z/
 
       module_function

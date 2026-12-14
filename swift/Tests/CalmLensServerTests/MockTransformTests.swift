@@ -44,4 +44,37 @@ struct MockTransformTests {
   func refusesMalformedSelectors(_ selector: String) {
     #expect(throws: TransformRules.InvalidSelector.self) { try TransformRules.parseSelector(selector) }
   }
+
+  @Test func transformBoundSignedUrlLocksOverlaysAgainstStripping() async throws {
+    let mock = try MockServerClient()
+    let asset = try await mock.assets.classify(
+      .content(.bytes(Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]), type: "image/png")),
+      AssetsCreateOptions(name: "photo.png", visibility: .value(.private), processingOptions: .value(.init(retainContent: true))))
+    let signed = try mock.cdn.signAssetUrl(
+      CdnAssetLocation(assetId: asset.id, resource: "rendered", transform: .selector("width=640,overlays.0.text=Sample,format=avif")))
+
+    let prefix = signed.url.components(separatedBy: "/rendered/").first!
+    let query = signed.url.components(separatedBy: "?").last!
+
+    let ok = try await mock.fetchCdn(signed.url)
+    #expect(ok.status == 200)
+
+    let variedFormatDpr = try await mock.fetchCdn("\(prefix)/rendered/width=640,overlays.0.text=Sample,format=webp,dpr=2?\(query)")
+    #expect(variedFormatDpr.status == 200)
+
+    let info = try await mock.fetchCdn("\(prefix)/info")
+    #expect(info.status == 200)
+
+    for blockedPath in [
+      "rendered/width=640",
+      "rendered",
+      "rendered/@sm",
+      "original",
+      "preview/width=640,overlays.0.text=Sample,format=avif",
+    ] {
+      let blocked = try await mock.fetchCdn("\(prefix)/\(blockedPath)")
+      #expect(blocked.status == 403, "\(blockedPath)")
+      #expect(JSONValue.parse(blocked.body)?["code"]?.string == ErrorCodes.signedUrlNotGranted, "\(blockedPath)")
+    }
+  }
 }

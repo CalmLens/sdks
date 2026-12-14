@@ -1,7 +1,8 @@
-import { n as metaStore } from "./esm-EXxDXn3p.js";
-import "./DocMetaTypes-Cu9F_Rmr.js";
-import { s as updatedAt } from "./Ids-jdyfbVL0.js";
+import { n as metaStore, t as createMetaType } from "./esm-EXxDXn3p.js";
+import { n as updatedAt } from "./index.browser-CuPFTM1E.js";
 import * as zod from "zod";
+// packages/shared/src/DocMetaTypes.ts
+const docPropertyInfo = createMetaType({ id: "docPropertyInfo" });
 // packages/shared/src/ZodUtils.ts
 const createdAtField = () => zod.number().int().meta({ examples: [17672256e5] });
 const updatedAtField = () => zod.number().int().optional().meta({
@@ -25,4 +26,4 @@ const saneStringField = (options) => {
 		return typeof value === "string" && value.length < sizeLimit;
 	}, "Too long");
 };
-export { saneStringField as n, updatedAtField as r, createdAtField as t };
+export { docPropertyInfo as i, saneStringField as n, updatedAtField as r, createdAtField as t };

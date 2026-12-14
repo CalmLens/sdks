@@ -121,6 +121,15 @@ describe("CalmLensError", () => {
     expect(notFound).toBeInstanceOf(CalmLensApiError);
     expect(notFound.kind).toBe("not-found");
     expect(notFound.name).toBe("CalmLensNotFoundError");
+    const descriptor = Object.getOwnPropertyDescriptor(CalmLensNotFoundError, "name");
+    try {
+      Object.defineProperty(CalmLensNotFoundError, "name", { value: "e", configurable: true });
+      expect(new CalmLensError("asset/not-found", { status: 404 }).name).toBe(
+        "CalmLensNotFoundError",
+      );
+    } finally {
+      if (descriptor) Object.defineProperty(CalmLensNotFoundError, "name", descriptor);
+    }
     expect(new CalmLensError("sdk/invalid-config").isKind("invalid-argument")).toBe(true);
     expect(new CalmLensError("upload/unsupported-type").kind).toBe("invalid-argument");
     expect(new CalmLensError("sdk/response-too-large", { status: 200 }).kind).toBe(

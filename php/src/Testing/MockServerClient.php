@@ -2945,7 +2945,7 @@ final class MockServerClient
             return null;
         }
         $parts = explode('.', substr($bytes, 0, -AssetGrantSigner::MAC_BYTES), 5);
-        if (count($parts) !== 5 || $parts[0] !== 'k1' || !preg_match('/^(|o|@[a-z0-9-]{1,50})$/D', $parts[3]) || !preg_match('/^[0-9a-z]{1,10}$/D', $parts[2])) {
+        if (count($parts) !== 5 || $parts[0] !== 'k1' || !preg_match('/^(|o|@[a-z0-9-]{1,50}|t:[0-9A-Za-z_-]{16})$/D', $parts[3]) || !preg_match('/^[0-9a-z]{1,10}$/D', $parts[2])) {
             return null;
         }
         $expiry = (int) base_convert($parts[2], 36, 10);
@@ -2955,14 +2955,15 @@ final class MockServerClient
     }
 
     /**
-     * Whether a grant's scope serves `$resource` with `$transform` (its lens and options), as the
-     * CDN decides (isGrantScopeCovering): `o` serves everything, an empty scope everything but the
-     * original, and a lens's scope only that lens's `rendered` and `preview` images, with no
-     * overlays of the URL's own; info stays readable.
+     * Whether a grant's scope serves `$resource` with `$selector` and `$transform` (its lens and
+     * options), as the CDN decides (isGrantScopeCovering): `o` serves everything, an empty scope
+     * everything but the original, a `t:` scope only that resource with matching normalized
+     * transform options, and a lens's scope only that lens's `rendered` and `preview` images, with
+     * no overlays of the URL's own; info stays readable.
      *
      * @param array{lens: ?string, options: ?array<string, mixed>} $transform
      */
-    private static function grantCovers(string $scope, string $resource, array $transform): bool
+    private static function grantCovers(string $scope, string $resource, string $selector, array $transform): bool
     {
         if ($scope === 'o') {
             return true;
@@ -2972,6 +2973,12 @@ final class MockServerClient
         }
         if ($resource === 'info') {
             return true;
+        }
+        if (str_starts_with($scope, 't:')) {
+            return $resource !== 'original'
+                && $selector !== ''
+                && AssetGrantSigner::signedTransformSelector($selector) !== ''
+                && AssetGrantSigner::transformHash($resource, $selector) === substr($scope, 2);
         }
         return in_array($resource, ['rendered', 'preview'], true)
             && $transform['lens'] === substr($scope, 1)
@@ -6069,9 +6076,10 @@ final class MockServerClient
         if ($grant !== null && !$this->canShare($asset['folderId'] ?? null)) {
             return $this->json(403, ['code' => ErrorCodes::SIGNED_URL_SIGNER_CANNOT_SHARE, 'message' => "The API key that signed this URL can't share the asset"]);
         }
-        // Like the CDN: the original only with an original grant, and under a lens's grant only that
+        // Like the CDN: the original only with an original grant, a transform grant only that
+        // resource with matching normalized options, and under a lens's grant only that
         // lens's rendered and preview images, without overlays of the URL's own.
-        if ($grant !== null && !self::grantCovers($grant['scope'], $resource, $transform)) {
+        if ($grant !== null && !self::grantCovers($grant['scope'], $resource, $selector, $transform)) {
             return $this->json(403, ['code' => ErrorCodes::SIGNED_URL_NOT_GRANTED, 'message' => "This signed asset URL doesn't grant this resource"]);
         }
         // Like the CDN (isAssetContentNotKept), removed content answers everyone as an unknown asset

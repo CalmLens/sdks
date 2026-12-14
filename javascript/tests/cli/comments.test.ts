@@ -57,17 +57,32 @@ describe("OpenWeb", () => {
     expect(lines[3]?.status).toBe("deleted");
   });
 
-  test("matches column names whatever their case or punctuation", () => {
-    const { lines } = convertOpenWeb(
-      "message_id,parent_id,post_id,user_id,display_name,text,created_at\nx1,,p1,u1,Ada,Hi,2024-01-02T03:04:05Z\n",
+  test("matches column names whatever their case or punctuation, including UserDisplayName", () => {
+    const { lines, warnings } = convertOpenWeb(
+      "message_id,parent_id,post_id,user_id,UserDisplayName,text,created_at,status\nx1,,p1,u1,Ada,Hi,2024-01-02T03:04:05Z,approved\n",
     );
+    expect(warnings).toEqual([]);
     expect(lines).toEqual([
       expect.objectContaining({
         id: "x1",
-        thread: expect.objectContaining({ key: "p1" }),
+        thread: { key: "p1", url: null, title: null },
+        author: { id: "u1", name: "Ada", email: null },
         createdAt: Date.UTC(2024, 0, 2, 3, 4, 5),
       }),
     ]);
+  });
+
+  test("sets the thread namespace when given", () => {
+    const { lines } = convertOpenWeb(
+      "MessageID,PostID,DisplayName,Content,WrittenAt,MessageStatus\nx1,p1,Ada,Hi,1700000000,approved\n",
+      { namespace: "blog" },
+    );
+    expect(lines[0]?.thread).toEqual({
+      namespace: "blog",
+      key: "p1",
+      url: null,
+      title: null,
+    });
   });
 
   test("reads content given as a list of text parts", () => {
@@ -435,15 +450,17 @@ describe("sendCommentImport", () => {
 });
 
 describe("conversion checks", () => {
-  const openWeb = (rows: string[], header = "MessageID,PostID,Content,WrittenAt,MessageStatus") =>
-    convertOpenWeb([header, ...rows].join("\n"));
+  const openWeb = (
+    rows: string[],
+    header = "MessageID,PostID,DisplayName,Content,WrittenAt,MessageStatus",
+  ) => convertOpenWeb([header, ...rows].join("\n"));
 
   test("reads OpenWeb's MessageStatus: rejected and spam are removed, deleted is deleted", () => {
     const { lines, warnings } = openWeb([
-      "m1,p1,Fine,1700000000,approved",
-      "m2,p1,Rejected,1700000001,rejected",
-      "m3,p1,Spam,1700000002,spam",
-      "m4,p1,Gone,1700000003,deleted",
+      "m1,p1,Ada,Fine,1700000000,approved",
+      "m2,p1,Bo,Rejected,1700000001,rejected",
+      "m3,p1,Cy,Spam,1700000002,spam",
+      "m4,p1,Di,Gone,1700000003,deleted",
     ]);
     expect(lines.map((line) => [line.id, line.status, line.body])).toEqual([
       ["m1", "published", "Fine"],
@@ -454,19 +471,24 @@ describe("conversion checks", () => {
     expect(warnings).toEqual([]);
   });
 
-  test("warns when an OpenWeb export has no status column, or a status it doesn't know", () => {
-    expect(openWeb(["m1,p1,Hi,1700000000"], "MessageID,PostID,Content,WrittenAt").warnings).toEqual(
-      [expect.stringContaining("no status column")],
-    );
-    const { lines, warnings } = openWeb(["m1,p1,Hi,1700000000,quarantined"]);
+  test("warns when an OpenWeb export has no author name column, no status column, or an unknown status", () => {
+    expect(
+      openWeb(["m1,p1,Ada,Hi,1700000000"], "MessageID,PostID,DisplayName,Content,WrittenAt")
+        .warnings,
+    ).toEqual([expect.stringContaining("no status column")]);
+    expect(
+      openWeb(["m1,p1,Hi,1700000000,approved"], "MessageID,PostID,Content,WrittenAt,MessageStatus")
+        .warnings,
+    ).toEqual([expect.stringContaining("no author name column")]);
+    const { lines, warnings } = openWeb(["m1,p1,Ada,Hi,1700000000,quarantined"]);
     expect(lines[0]?.status).toBe("published");
     expect(warnings).toEqual([expect.stringContaining('"quarantined"')]);
   });
 
   test("imports a comment with no text as a deleted placeholder that keeps its replies", () => {
     const conversion = openWeb(
-      ["m1,p1,<p></p>,1700000000,approved", "m2,p1,Reply,1700000001,approved"],
-      "MessageID,PostID,Content,WrittenAt,MessageStatus",
+      ["m1,p1,Ada,<p></p>,1700000000,approved", "m2,p1,Bo,Reply,1700000001,approved"],
+      "MessageID,PostID,DisplayName,Content,WrittenAt,MessageStatus",
     );
     expect(conversion.empty).toBe(1);
     expect(conversion.lines[0]).toMatchObject({ id: "m1", status: "deleted", body: "" });
@@ -475,7 +497,10 @@ describe("conversion checks", () => {
   test("lists comments over 5,000 characters, cutting them only when asked", () => {
     // An emoji is two UTF-16 code units, as the API counts length; a cut never splits one.
     const long = `${"a".repeat(4_999)}😀tail`;
-    const csv = ["MessageID,PostID,Content,WrittenAt", `m1,p1,${long},1700000000`].join("\n");
+    const csv = [
+      "MessageID,PostID,DisplayName,Content,WrittenAt,MessageStatus",
+      `m1,p1,Ada,${long},1700000000,approved`,
+    ].join("\n");
     const whole = convertOpenWeb(csv);
     expect(whole.tooLong).toEqual(["m1"]);
     expect(whole.lines[0]?.body).toBe(long);

@@ -25,9 +25,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * CalmLensException} on failure.
  *
  * <pre>{@code
+ * WebViewHumanCheck webCheck = new WebViewHumanCheck(); // render HumanCheckHost(webCheck) in Compose
  * CalmLensAppClient client = CalmLensAppClient.builder("upl_…")
  *     .uploadTokens(() -> myServer.fetchUploadToken())
- *     .humanCheck(CalmLensHumanCheck.forActivity(activity))
+ *     .humanCheck(webCheck)
  *     .build();
  * UploadedAsset asset = client.classify(AppUpload.ofBytes("photo.jpg", "image/jpeg", bytes));
  * }</pre>

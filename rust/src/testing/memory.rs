@@ -5884,12 +5884,14 @@ impl Backend {
             )
             .response();
         }
-        // Like the CDN (isGrantScopeCovering): the original only with an original grant, and
+        // Like the CDN (isGrantScopeCovering): the original only with an original grant, a
+        // transform grant only with matching normalized transform options on that resource, and
         // under a lens's grant only that lens's rendered and preview images, without overlays of
         // the URL's own.
+        let selector_string = selector_parts.join("/");
         if grant
             .as_ref()
-            .is_some_and(|grant| !grant_covers(&grant.scope, resource, &selector))
+            .is_some_and(|grant| !grant_covers(&grant.scope, resource, &selector_string, &selector))
         {
             return custom(
                 ErrorCode::SignedUrlNotGranted.as_str(),
@@ -6928,19 +6930,25 @@ fn hash_distance(a: &str, b: &str) -> Option<u32> {
 }
 
 /// Whether a grant's scope serves the resource and selector asked for, as the CDN decides: the
-/// original's scope serves everything, `All` everything but the original, and a lens's scope only
-/// that lens's `rendered` and `preview` images, with no overlays of the URL's own; info stays
-/// readable.
+/// original's scope serves everything, `All` everything but the original, a transform grant only
+/// that resource with matching normalized transform options, and a lens's scope only that lens's
+/// `rendered` and `preview` images, with no overlays of the URL's own; info stays readable.
 fn grant_covers(
     scope: &crate::asset_grant::GrantScope,
     resource: &str,
+    selector_string: &str,
     selector: &crate::contract_checks::TransformSelector,
 ) -> bool {
-    use crate::asset_grant::GrantScope;
+    use crate::asset_grant::{signed_transform_selector, transform_hash, GrantScope};
     match scope {
         GrantScope::Original => true,
         GrantScope::All => resource != "original",
-        GrantScope::Lens(_) if resource == "info" => true,
+        GrantScope::Lens(_) | GrantScope::Transform(_) if resource == "info" => true,
+        GrantScope::Transform(hash) => {
+            resource != "original"
+                && !signed_transform_selector(selector_string).is_empty()
+                && transform_hash(resource, selector_string) == *hash
+        }
         GrantScope::Lens(lens) => {
             matches!(resource, "rendered" | "preview")
                 && selector.lens.as_deref() == Some(lens.as_str())

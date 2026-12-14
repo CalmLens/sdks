@@ -4,6 +4,8 @@
   "macContext": "calmlens-asset-grant-key:v1",
   "defaultExpiresInSeconds": 900,
   "maxExpiresInSeconds": 86400,
+  "transformGrantContext": "calmlens-asset-grant-transform:v1",
+  "transformGrantHashBytes": 12,
   "signing": [
     {
       "name": "default lifetime, for the rendered file",
@@ -127,13 +129,13 @@
         "expiresIn": 3600
       },
       "expected": {
-        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHo2OC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjTsNDqMdAUeWJ6EjhB8sO8k/hls/index.m3u8",
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHo2OC50OktsNno2TExoa3BQMExTbzYuYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjRSYWYt0jAUOFIfHPjXfXeH/hls/index.m3u8",
         "expiresAt": 1700003600000,
-        "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHo2OC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjTsNDqMdAUeWJ6EjhB8sO8k",
+        "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHo2OC50OktsNno2TExoa3BQMExTbzYuYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjRSYWYt0jAUOFIfHPjXfXeH",
         "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
         "keyId": "m4sHFZbsO-6u",
-        "payload": "k1.m4sHFZbsO-6u.s44z68..asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "mac": "ec343a8c74051e589e848e107cb0ef24"
+        "payload": "k1.m4sHFZbsO-6u.s44z68.t:Kl6z6LLhkpP0LSo6.asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "mac": "5261662dd2301438521f1cf8d77d7787"
       }
     },
     {
@@ -167,7 +169,47 @@
         "transform": "width=640,format=avif"
       },
       "expected": {
-        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjQJJMNNxrV5TI62yY1WE48R/rendered/width=640,format=avif?s=m4sHFZbsO-6u0SlgKD_-agcAd7-P",
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC50OllzeGJfdlpta3JjenZ3VGouYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjStnkbOontieFZtGQ7KF-9g/rendered/width=640,format=avif?s=m4sHFZbsO-6uFC1ZpyhIw9-bubjA",
+        "expiresAt": 1700000900000,
+        "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC50OllzeGJfdlpta3JjenZ3VGouYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjStnkbOontieFZtGQ7KF-9g",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "keyId": "m4sHFZbsO-6u",
+        "payload": "k1.m4sHFZbsO-6u.s44x38.t:Ysxb_vZmkrczvwTj.asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "mac": "ad9e46cea27b6278566d190eca17ef60"
+      }
+    },
+    {
+      "name": "a transform with overlays on the rendered file",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "now": 1700000000000,
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "transform": "width=640,overlays.0.text=Sample"
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC50OjczbXFfMTRCYURzNEJVZFguYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjR3Lq8UuMWaQ0YgXDTMGZFy/rendered/width=640,overlays.0.text=Sample?s=m4sHFZbsO-6uSIUM6TQq4ZOT7Ukc",
+        "expiresAt": 1700000900000,
+        "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC50OjczbXFfMTRCYURzNEJVZFguYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjR3Lq8UuMWaQ0YgXDTMGZFy",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "keyId": "m4sHFZbsO-6u",
+        "payload": "k1.m4sHFZbsO-6u.s44x38.t:73mq_14BaDs4BUdX.asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "mac": "772eaf14b8c59a4346205c34cc199172"
+      }
+    },
+    {
+      "name": "a format and dpr only transform stays unscoped",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "now": 1700000000000,
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "transform": "format=webp,dpr=2"
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjQJJMNNxrV5TI62yY1WE48R/rendered/format=webp,dpr=2?s=m4sHFZbsO-6ufPzdx6fdWg4HknqK",
         "expiresAt": 1700000900000,
         "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjQJJMNNxrV5TI62yY1WE48R",
         "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",

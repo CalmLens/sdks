@@ -1965,7 +1965,8 @@ public final class CalmLensServerClient implements AutoCloseable {
    *
    * @param asset the asset ID, or {@code ext:} and the external ID as uploaded
    * @param scope what it grants: {@code @} and a lens for only that lens's rendered and preview
-   *     images, {@code o} for every resource with the original, or empty for all but the original
+   *     images, {@code t:} and a 16-character hash for a transform-bound grant, {@code o} for every
+   *     resource with the original, or empty for all but the original
    * @param expirySeconds when the grant expires, in seconds since the Unix epoch
    */
   static String signAssetGrant(String apiKey, String projectId, String asset, String scope, long expirySeconds) {
@@ -2003,9 +2004,7 @@ public final class CalmLensServerClient implements AutoCloseable {
       Base64.Encoder base64 = Base64.getUrlEncoder().withoutPadding();
       Mac mac = Mac.getInstance("HmacSHA256");
       mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-      String protectedSelector = java.util.Arrays.stream(selector.split(",", -1))
-          .filter(entry -> !entry.startsWith("format=") && !entry.equals("dpr=1") && !entry.equals("dpr=2") && !entry.equals("dpr=3"))
-          .collect(java.util.stream.Collectors.joining(","));
+      String protectedSelector = CdnUrls.signedTransformSelector(selector);
       byte[] signature = mac.doFinal(String.join("\n", "calmlens-transform:v1", projectId, assetSegment, resource, protectedSelector).getBytes(StandardCharsets.UTF_8));
       return base64.encodeToString(java.util.Arrays.copyOf(keyHash, 9)) + base64.encodeToString(java.util.Arrays.copyOf(signature, 12));
     } catch (java.security.GeneralSecurityException unavailable) {
@@ -4370,11 +4369,21 @@ public final class CalmLensServerClient implements AutoCloseable {
         throw argument("A URL signed for a lens serves only its rendered or preview image");
       }
       String location = appendAssetLocation("", o, transform);
+      int queryAt = location.indexOf('?');
+      String pathWithoutQuery = queryAt < 0 ? location : location.substring(0, queryAt);
+      String[] locationParts = pathWithoutQuery.split("/", 3);
+      String selector = locationParts.length == 3 ? locationParts[2] : "";
+      String scope;
+      if (lens != null) scope = "@" + lens;
+      else if (resource.equals("original")) scope = "o";
+      else if (!selector.isEmpty() && !CdnUrls.signedTransformSelector(selector).isEmpty()) {
+        scope = "t:" + CdnUrls.assetGrantTransformHash(resource, selector);
+      } else scope = "";
       String project = id(str(o, "projectId", projectId));
       String asset = o.has("assetId") && !o.get("assetId").isJsonNull() ? id(o.get("assetId").getAsString()) : "ext:" + o.get("externalId").getAsString();
       // The grant carries its expiry rounded up to the second; the result reports that second.
       long expirySeconds = Math.floorDiv(nowMillis + expiresIn * 1000 + 999, 1000);
-      String token = signAssetGrant(apiKey, project, asset, lens != null ? "@" + lens : resource.equals("original") ? "o" : "", expirySeconds);
+      String token = signAssetGrant(apiKey, project, asset, scope, expirySeconds);
       JsonObject signed = new JsonObject();
       String url = cdnBaseUrl + "/assets/" + project + "/" + token + location;
       signed.addProperty("url", transform == null ? url : signTransformedUrl(url, str(o, "projectId", projectId), apiKey));

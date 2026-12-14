@@ -2131,6 +2131,53 @@ async fn the_mock_cdn_serves_urls_signed_with_the_api_key() {
     assert_ne!(refused.status(), 200);
 }
 
+#[tokio::test]
+async fn the_mock_cdn_checks_transform_bound_grants() {
+    let share = MockApiKeyGrant {
+        actions: vec!["assets:share".into()],
+        ..MockApiKeyGrant::default()
+    };
+    let mock =
+        MockServerClient::in_memory(options().api_key(create_mock_api_key(&[share]))).unwrap();
+    let asset = mock
+        .assets()
+        .classify(kept("a.png", b"png").visibility(Visibility::Private))
+        .await
+        .unwrap();
+    let signed = mock
+        .cdn()
+        .sign_asset_url(
+            SignAssetUrlOptions::new()
+                .asset_id(&asset.id)
+                .transform("width=640,overlays.0.text=Sample"),
+        )
+        .unwrap();
+    assert_eq!(mock.fetch_cdn(&signed.url).await.unwrap().status(), 200);
+    let (base, _) = signed.url.split_once("/rendered/").unwrap();
+    for allowed in [
+        format!("{base}/rendered/width=640,overlays.0.text=Sample,format=webp,dpr=2"),
+        format!("{base}/info"),
+    ] {
+        assert_eq!(
+            mock.fetch_cdn(&allowed).await.unwrap().status(),
+            200,
+            "{allowed}"
+        );
+    }
+    for denied in [
+        format!("{base}/rendered/width=640"),
+        format!("{base}/rendered"),
+        format!("{base}/rendered/@sm"),
+        format!("{base}/original"),
+        format!("{base}/preview/width=640,overlays.0.text=Sample"),
+    ] {
+        let response = mock.fetch_cdn(&denied).await.unwrap();
+        assert_eq!(response.status(), 403, "{denied}");
+        let body: serde_json::Value = serde_json::from_slice(&response.bytes().await.unwrap()).unwrap();
+        assert_eq!(body["code"], ErrorCode::SignedUrlNotGranted.as_str(), "{denied}");
+    }
+}
+
 /// Text is named after its external ID unless it has a name.
 #[tokio::test]
 async fn text_is_named_after_its_external_id() {

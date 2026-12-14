@@ -1,2 +1,5 @@
-import { a as normalizeUploadMimeType, i as getRejectedUploadMimeTypeError, n as MAX_IMAGE_UPLOAD_BYTES, r as MIN_MULTIPART_UPLOAD_PART_BYTES, t as DOMAIN } from "./SharedConstants-nmG_MDER.js";
-export { DOMAIN, MAX_IMAGE_UPLOAD_BYTES, MIN_MULTIPART_UPLOAD_PART_BYTES, getRejectedUploadMimeTypeError, normalizeUploadMimeType };
+export declare const MAX_IMAGE_UPLOAD_BYTES: number;
+export declare const MIN_MULTIPART_UPLOAD_PART_BYTES: number;
+export declare const normalizeUploadMimeType: (mimeType: string) => string;
+export declare const getRejectedUploadMimeTypeError: (mimeType: string) => string;
+export declare const DOMAIN = "calmlens.com";

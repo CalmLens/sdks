@@ -16,6 +16,47 @@ final class AssetGrantSigner
     public const KEY_ID_CONTEXT = 'calmlens-asset-grant-key-id:v1:';
     public const MAC_CONTEXT = 'calmlens-asset-grant-key:v1';
     public const MAC_BYTES = 16;
+    public const TRANSFORM_GRANT_CONTEXT = 'calmlens-asset-grant-transform:v1';
+    public const TRANSFORM_GRANT_HASH_BYTES = 12;
+
+    /**
+     * Keeps every transform entry except `format=...` and integer `dpr=1|2|3` variants that
+     * viewers may choose without re-signing.
+     */
+    public static function signedTransformSelector(string $selector): string
+    {
+        $protected = array_filter(explode(',', $selector), static fn (string $entry): bool =>
+            !str_starts_with($entry, 'format=') && !in_array($entry, ['dpr=1', 'dpr=2', 'dpr=3'], true)
+        );
+        return implode(',', $protected);
+    }
+
+    /** Hash of `(resource, signedTransformSelector(selector))`, 16 base64url characters, for `t:` grants. */
+    public static function transformHash(string $resource, string $selector): string
+    {
+        $message = self::TRANSFORM_GRANT_CONTEXT . "\n{$resource}\n" . self::signedTransformSelector($selector);
+        return self::base64Url(substr(hash('sha256', $message, true), 0, self::TRANSFORM_GRANT_HASH_BYTES));
+    }
+
+    /**
+     * A grant's scope as its payload carries it: `@<lens>` for only that lens's `rendered` and
+     * `preview` images, `o` for every resource including the original, `t:<hash>` when bound to
+     * a resource and normalized transform selector, else empty for every resource but the
+     * original.
+     */
+    public static function scope(string $resource, ?string $lens, string $selector = ''): string
+    {
+        if ($lens !== null) {
+            return '@' . $lens;
+        }
+        if ($resource === 'original') {
+            return 'o';
+        }
+        if ($selector !== '' && self::signedTransformSelector($selector) !== '') {
+            return 't:' . self::transformHash($resource, $selector);
+        }
+        return '';
+    }
 
     /**
      * The grant token for `$asset` (an asset ID or `ext:` and an external ID) until `$expirySeconds`.
@@ -42,10 +83,7 @@ final class AssetGrantSigner
     public static function signTransform(#[\SensitiveParameter] string $apiKey, string $projectId, string $assetSegment, string $resource, string $selector): string
     {
         $secret = hash('sha256', $apiKey);
-        $protected = array_filter(explode(',', $selector), static fn (string $entry): bool =>
-            !str_starts_with($entry, 'format=') && !in_array($entry, ['dpr=1', 'dpr=2', 'dpr=3'], true)
-        );
-        $message = implode("\n", [self::TRANSFORM_MAC_CONTEXT, $projectId, $assetSegment, $resource, implode(',', $protected)]);
+        $message = implode("\n", [self::TRANSFORM_MAC_CONTEXT, $projectId, $assetSegment, $resource, self::signedTransformSelector($selector)]);
         return self::keyId($secret) . self::base64Url(substr(hash_hmac('sha256', $message, $secret, true), 0, 12));
     }
 

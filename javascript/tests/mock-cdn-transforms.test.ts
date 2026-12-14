@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { assetUrlOf } from "../src/client/CalmLensCdn";
 import { createMockApiKey, MockCalmLensServerClient } from "../src/testing";
 
 // A 1×1 PNG.
@@ -61,5 +62,45 @@ test("the mock CDN refuses unknown lenses and unsigned transforms as the CDN doe
   expect(await code(signed.replace("width=1000", "width=1001"))).toEqual([
     403,
     "transform/signature-invalid",
+  ]);
+});
+
+test("signAssetUrl binds transform options into the grant so overlays cannot be stripped", async () => {
+  const client = new MockCalmLensServerClient({
+    apiKey: createMockApiKey(),
+    projectId: "proj_8fK2mQx7Lp4NvB3tRz9Y",
+  });
+  const asset = await client.assets.classify({
+    name: "private.png",
+    content: { uint8Array: PNG, type: "image/png" },
+    visibility: "private",
+  });
+  const signed = await client.cdn.signAssetUrl({
+    assetId: asset.id,
+    resource: "rendered",
+    transform: "width=640,overlays.0.text=Sample,format=avif",
+  });
+  const code = async (url: string) => {
+    const response = await client.fetchCdn(url);
+    return [
+      response.status,
+      response.ok ? null : ((await response.json()) as { code: string }).code,
+    ];
+  };
+  const assetBase = assetUrlOf(signed.url);
+
+  expect(await code(signed.url)).toEqual([200, null]);
+  expect(await code(signed.url.replace("format=avif", "format=webp,dpr=2"))).toEqual([200, null]);
+  expect(await code(`${assetBase}/info`)).toEqual([200, null]);
+  expect(await code(signed.url.replace(",overlays.0.text=Sample", ""))).toEqual([
+    403,
+    "signed-url/not-granted",
+  ]);
+  expect(await code(`${assetBase}/rendered`)).toEqual([403, "signed-url/not-granted"]);
+  expect(await code(`${assetBase}/rendered/@sm`)).toEqual([403, "signed-url/not-granted"]);
+  expect(await code(`${assetBase}/original`)).toEqual([403, "signed-url/not-granted"]);
+  expect(await code(signed.url.replace("/rendered/", "/preview/"))).toEqual([
+    403,
+    "signed-url/not-granted",
   ]);
 });

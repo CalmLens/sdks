@@ -2010,6 +2010,8 @@ class AuthorTokens:
 
 _ASSET_GRANT_KEY_ID_CONTEXT = "calmlens-asset-grant-key-id:v1:"
 _ASSET_GRANT_MAC_CONTEXT = "calmlens-asset-grant-key:v1"
+_ASSET_GRANT_TRANSFORM_CONTEXT = "calmlens-asset-grant-transform:v1"
+_ASSET_GRANT_TRANSFORM_HASH_BYTES = 12
 _BASE36 = "0123456789abcdefghijklmnopqrstuvwxyz"
 
 
@@ -2031,11 +2033,34 @@ def _grant_expiry(expires_at: int) -> int:
     return -(-expires_at // 1000) * 1000
 
 
-def _asset_grant_scope(resource: str, lens: str | None) -> str:
+def _signed_transform_selector(selector: str) -> str:
+    """Keep every transform option except the top-level ``format`` and integer ``dpr`` variants
+    that viewers may choose without re-signing."""
+    return ",".join(
+        entry for entry in selector.split(",")
+        if not entry.startswith("format=") and entry not in ("dpr=1", "dpr=2", "dpr=3")
+    )
+
+
+def _asset_grant_transform_hash(resource: str, selector: str) -> str:
+    """Hash of ``(resource, _signed_transform_selector(selector))``, 16 base64url characters,
+    for ``t:`` grants."""
+    message = f"{_ASSET_GRANT_TRANSFORM_CONTEXT}\n{resource}\n{_signed_transform_selector(selector)}"
+    return _base64url(hashlib.sha256(message.encode("utf-8")).digest()[:_ASSET_GRANT_TRANSFORM_HASH_BYTES])
+
+
+def _asset_grant_scope(resource: str, lens: str | None, selector: str = "") -> str:
     """A grant's scope as its payload carries it: ``@<lens>`` for only that lens's ``rendered`` and
-    ``preview`` images, ``o`` for every resource including the original, else nothing for every
-    resource but the original."""
-    return "@" + lens if lens is not None else "o" if resource == "original" else ""
+    ``preview`` images, ``o`` for every resource including the original, ``t:<hash>`` when bound
+    to a resource and normalized transform selector, else nothing for every resource but the
+    original."""
+    if lens is not None:
+        return "@" + lens
+    if resource == "original":
+        return "o"
+    if selector and _signed_transform_selector(selector) != "":
+        return "t:" + _asset_grant_transform_hash(resource, selector)
+    return ""
 
 
 def _sign_asset_grant(api_key: str, project_id: str, asset: Mapping[str, str], scope: str,
@@ -2066,10 +2091,7 @@ def _sign_transform(api_key: str, project_id: str, asset_segment: str, resource:
     each as the URL's path writes it, base64url-encoded: 28 characters. It never expires."""
     secret = hashlib.sha256(api_key.encode("utf-8")).hexdigest()
     key_id = _base64url(hashlib.sha256((_ASSET_GRANT_KEY_ID_CONTEXT + secret).encode("utf-8")).digest()[:9])
-    protected = ",".join(
-        entry for entry in selector.split(",")
-        if not entry.startswith("format=") and entry not in ("dpr=1", "dpr=2", "dpr=3")
-    )
+    protected = _signed_transform_selector(selector)
     message = "\n".join([_TRANSFORM_MAC_CONTEXT, project_id, asset_segment, resource, protected])
     return key_id + _base64url(hmac.new(secret.encode("utf-8"), message.encode("utf-8"), hashlib.sha256).digest()[:12])
 
@@ -3672,18 +3694,17 @@ class CDN:
         if grant_lens is not None and resource not in ("rendered", "preview"):
             raise _invalid("A URL signed for a lens serves only its rendered or preview image")
         # The location is appended to the signed URL: check it before signing.
-        _append_asset_location("", merged)
+        resource_path = _append_asset_location("", merged)
+        resource_path_without_query = resource_path.split("?", 1)[0]
+        selector = "/".join(resource_path_without_query.split("/")[2:])
         project_id = merged.get("projectId", self._c.project_id)
         project = _id(project_id, "projectId")
         expires_at = _grant_expiry(self._c._wall_clock_ms() + int(expires) * 1000)
         asset = {"assetId": merged["assetId"]} if "assetId" in merged else {"externalId": merged["externalId"]}
         # The grant signs the project ID itself; the URL carries it encoded.
-        token = _sign_asset_grant(self._c.api_key, project_id, asset,
-                                  _asset_grant_scope(resource, None if grant_lens is None else str(grant_lens)), expires_at)
-        path = _cdn_resource_path(resource)
-        url = f"{self._c.cdn_base_url}/assets/{project}/{token}/{path}"
-        location = _append_asset_location("", merged)[len(f"/{path}"):]
-        url += location
+        scope = _asset_grant_scope(resource, None if grant_lens is None else str(grant_lens), selector)
+        token = _sign_asset_grant(self._c.api_key, project_id, asset, scope, expires_at)
+        url = f"{self._c.cdn_base_url}/assets/{project}/{token}{resource_path}"
         if _has_transform(merged.get("transform")):
             url = _sign_transformed_url(url, project_id, self._c.api_key)
         return _load(SignedAssetUrl, {"url": url, "expiresAt": expires_at})

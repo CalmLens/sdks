@@ -365,6 +365,32 @@ class MockTests(unittest.TestCase):
             c.cdn.get_asset_info(signed['url'])
         self.assertEqual((raised.exception.code, raised.exception.status), (error_codes.SIGNED_URL_EXPIRED, 403))
 
+    def test_a_signed_transform_url_locks_transform_options_while_allowing_format_dpr_and_info(self):
+        c = MockCalmLensServerClient(api_key=SHARE)
+        asset = c.assets.classify(name="a.png", content={"data": b"png", "type": "image/png"},
+                                  processing_options={"retainContent": True}, visibility="private")
+        signed = c.cdn.sign_asset_url(
+            asset_id=asset["id"],
+            transform="width=640,overlays.0.text=Sample,format=avif",
+        )
+        base = signed["url"].split("/rendered/", 1)[0]
+        with c.fetch_cdn(signed["url"]) as response:
+            self.assertEqual((response.status, response.read()), (200, b"png"))
+        with c.fetch_cdn(signed["url"].replace("format=avif", "format=webp,dpr=2")) as response:
+            self.assertEqual((response.status, response.read()), (200, b"png"))
+        with c.fetch_cdn(f"{base}/info") as response:
+            self.assertEqual(response.status, 200)
+        for blocked in (
+            f"{base}/rendered/width=640",
+            f"{base}/rendered",
+            f"{base}/rendered/@sm",
+            f"{base}/original",
+            f"{base}/preview/width=640,overlays.0.text=Sample,format=avif",
+        ):
+            with self.subTest(blocked=blocked), c.fetch_cdn(blocked) as response:
+                self.assertEqual((response.status, json.loads(response.read())["code"]),
+                                 (403, error_codes.SIGNED_URL_NOT_GRANTED))
+
     def test_a_signed_grant_outliving_a_day_is_refused_with_the_longest_lifetime(self):
         clock = [1000]
         c = MockCalmLensServerClient(mock_options={"now": lambda: clock[0]})

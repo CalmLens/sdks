@@ -8,13 +8,18 @@ import com.google.gson.JsonObject;
 import com.google.gson.reflect.TypeToken;
 
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Builds CDN asset URLs: the asset segment, resource path, lens and transform selector, and viewer
@@ -279,5 +284,37 @@ public final class CdnUrls {
     else if (transform != null) selector.add(transformSelector(transform));
     if (!selector.isEmpty()) url += "/" + String.join(",", selector);
     return url + viewerClaimsQuery(o.get("viewerClaims"));
+  }
+
+  private static final String TRANSFORM_GRANT_CONTEXT = "calmlens-asset-grant-transform:v1";
+  private static final int TRANSFORM_GRANT_HASH_BYTES = 12;
+
+  /**
+   * Omits {@code format=} and integer {@code dpr} (1, 2, 3) entries from {@code selector}.
+   *
+   * @param selector the raw transform selector
+   * @return the protected selector entries joined by commas
+   */
+  public static String signedTransformSelector(String selector) {
+    return Arrays.stream(selector.split(",", -1))
+        .filter(entry -> !entry.startsWith("format=") && !entry.equals("dpr=1") && !entry.equals("dpr=2") && !entry.equals("dpr=3"))
+        .collect(Collectors.joining(","));
+  }
+
+  /**
+   * 16-character base64url hash of {@code (resource, signedTransformSelector(selector))} for {@code t:} grants.
+   *
+   * @param resource the CDN resource
+   * @param selector the raw transform selector
+   * @return the 16-character hash
+   */
+  public static String assetGrantTransformHash(String resource, String selector) {
+    try {
+      byte[] digest = MessageDigest.getInstance("SHA-256").digest(
+          (TRANSFORM_GRANT_CONTEXT + "\n" + resource + "\n" + signedTransformSelector(selector)).getBytes(StandardCharsets.UTF_8));
+      return Base64.getUrlEncoder().withoutPadding().encodeToString(Arrays.copyOf(digest, TRANSFORM_GRANT_HASH_BYTES));
+    } catch (GeneralSecurityException unavailable) {
+      throw new IllegalStateException("SHA-256 is unavailable", unavailable);
+    }
   }
 }

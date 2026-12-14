@@ -1,17 +1,4 @@
-import { n as metaStore } from "./esm-EXxDXn3p.js";
-import { t as docPropertyInfo } from "./DocMetaTypes-Cu9F_Rmr.js";
-import "./HumanCheck-C3fOBX65.js";
-import "./Ids-jdyfbVL0.js";
-import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
-import "./Messages-CAx0COI8.js";
-import "./ModerationContextLimits-Dk5YDtLQ.js";
-import "./SiteTheme-C7ZDWYzd.js";
-import * as zod from "zod";
-// packages/shared/src/ModerationContext.ts
-const MODERATION_AUTHOR_ID_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.string().min(1).max(256).meta(metaStore([docPropertyInfo({
-	description: `Your identifier for who wrote the content, up to 256 characters. CalmLens only compares it with the author IDs in \`context\`, to tell which posts share a speaker, so any stable opaque value works. See [Threaded moderation](/docs/guides/threaded-moderation).`,
-	placeholder: "user-123"
-})])));
+import "./esm-EXxDXn3p.js";
 // packages/shared/src/Discussions.ts
 /**
 * CalmLens Discussions: hosted threads and posts for a project's pages (comments, forums, Q&A).
@@ -67,4 +54,4 @@ const POST_STATUSES = [
 	"removed",
 	"deleted"
 ];
-export { DISCUSSION_SORTS as a, POST_BODY_MAX_LENGTH as c, POST_STATUSES as d, THREAD_KEY_MAX_LENGTH as f, DISCUSSION_IMPORT_MAX_LINES as i, POST_MAX_DEPTH as l, AUTHOR_NAME_MAX_LENGTH as n, POST_ATTACHMENTS_MAX as o, MODERATION_AUTHOR_ID_SCHEMA as p, DEFAULT_DISCUSSION_SETTINGS as r, POST_ATTACHMENT_MAX_BYTES as s, AUTHOR_AVATAR_MAX_BYTES as t, POST_REPORT_REASON_MAX_LENGTH as u };
+export { DISCUSSION_SORTS as a, POST_BODY_MAX_LENGTH as c, POST_STATUSES as d, THREAD_KEY_MAX_LENGTH as f, DISCUSSION_IMPORT_MAX_LINES as i, POST_MAX_DEPTH as l, AUTHOR_NAME_MAX_LENGTH as n, POST_ATTACHMENTS_MAX as o, DEFAULT_DISCUSSION_SETTINGS as r, POST_ATTACHMENT_MAX_BYTES as s, AUTHOR_AVATAR_MAX_BYTES as t, POST_REPORT_REASON_MAX_LENGTH as u };

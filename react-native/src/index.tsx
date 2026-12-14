@@ -4,7 +4,7 @@
 // They are Expo native views, so an app needs a development build (not Expo Go).
 
 import { requireNativeModule, requireNativeView } from "expo";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import {
   type NativeSyntheticEvent,
   Platform,
@@ -373,7 +373,8 @@ export function CalmLensComments({
   style,
   ...props
 }: CalmLensCommentsProps): ReactNode {
-  const token = useAuthorToken(authorToken);
+  const { token, pending } = useAuthorToken(authorToken);
+  if (pending) return null;
   return (
     <NativeComments
       {...props}
@@ -396,24 +397,48 @@ function answerPick(
   );
 }
 
-/** The token as a string: a function's result once it resolves, null until then. */
-function useAuthorToken(token: CalmLensCommentsProps["authorToken"]): string | null {
-  const [resolved, setResolved] = useState<string | null>(typeof token === "string" ? token : null);
+type AuthorTokenState = {
+  token: string | null;
+  pending: boolean;
+};
+
+/**
+ * The token as a string: waits for an initial async callback to resolve before mounting as
+ * signed-out, and keeps the latest callback in a ref so inline functions do not re-trigger loads.
+ */
+function useAuthorToken(authorToken: CalmLensCommentsProps["authorToken"]): AuthorTokenState {
+  const isFunction = typeof authorToken === "function";
+  const getterRef = useRef(isFunction ? authorToken : undefined);
+  getterRef.current = isFunction ? authorToken : undefined;
+
+  const [state, setState] = useState<AuthorTokenState>({ token: null, pending: true });
+
   useEffect(() => {
-    if (typeof token !== "function") {
-      setResolved(token ?? null);
+    if (!isFunction) {
+      setState((prev) => (prev.pending ? prev : { token: null, pending: true }));
       return;
     }
     let current = true;
-    token().then(
-      (value) => current && setResolved(value),
-      () => current && setResolved(null),
-    );
+    setState((prev) => (prev.pending ? prev : { token: prev.token, pending: true }));
+    Promise.resolve()
+      .then(() => getterRef.current?.())
+      .then(
+        (value) => {
+          if (current) setState({ token: value ?? null, pending: false });
+        },
+        () => {
+          if (current) setState({ token: null, pending: false });
+        },
+      );
     return () => {
       current = false;
     };
-  }, [token]);
-  return resolved;
+  }, [isFunction]);
+
+  if (!isFunction) {
+    return { token: authorToken ?? null, pending: false };
+  }
+  return state;
 }
 
 /**

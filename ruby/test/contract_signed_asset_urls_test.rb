@@ -26,8 +26,12 @@ class ContractSignedAssetUrlsTest < Minitest::Test
       expected = item['expected']
       assert_equal({ 'url' => expected['url'], 'expiresAt' => expected['expiresAt'] }, sign(item).to_h)
       options = item['options']
+      sym_options = options.to_h { |key, value| [key.gsub(/([A-Z])/) { "_#{Regexp.last_match(1).downcase}" }.to_sym, value] }
+      sym_options.delete(:expires_in)
+      client = CalmLens::ServerClient.new(api_key: item['apiKey'], project_id: item['clientProjectId'], cdn_base_url: item['cdnBaseUrl'])
+      selector = client.cdn.get_asset_url(**sym_options).split('?', 2).first.split('/assets/', 2).last.split('/', -1).drop(3).join('/')
       asset = options.slice('assetId', 'externalId')
-      scope = CalmLens::CDN::AssetGrant.scope(options.fetch('resource', 'rendered'), options['lens'])
+      scope = CalmLens::CDN::AssetGrant.scope(options.fetch('resource', 'rendered'), options['lens'], selector)
       assert_equal expected['payload'].split('.')[3], scope
       assert_equal expected['token'], CalmLens::CDN::AssetGrant.sign(item['apiKey'], options.fetch('projectId', item['clientProjectId']),
                                                                      asset, scope, expected['expiresAt'])

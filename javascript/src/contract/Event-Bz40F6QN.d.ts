@@ -1,16 +1,5 @@
-import "./AssetModerationDecision-FHfrXwfG.js";
 import { i as EventFacts, s as EventType } from "./EventCatalog-BmNBMypz.js";
 import * as zod from "zod";
-declare const ACTOR_SCHEMA: zod.ZodObject<{
-  type: zod.ZodEnum<{
-    "api-key": "api-key";
-    automated: "automated";
-    system: "system";
-    user: "user";
-  }>;
-  id: zod.ZodNullable<zod.ZodString>;
-}, zod.core.$strict>;
-type Actor = zod.infer<typeof ACTOR_SCHEMA>;
 declare const EVENT_RESOURCE_SCHEMA: zod.ZodObject<{
   kind: zod.ZodEnum<{
     "api-key": "api-key";
@@ -210,4 +199,4 @@ type TypedEvent = { [TType in EventType]: Omit<PublicEvent, "type" | "facts"> & 
   type: TType;
   facts: EventFacts<TType>;
 }; }[EventType];
-export { Actor as i, EventResource as n, TypedEvent as r, Event as t };
+export { EventResource as n, TypedEvent as r, Event as t };

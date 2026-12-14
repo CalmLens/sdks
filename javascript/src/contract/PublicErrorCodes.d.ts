@@ -1,4 +1,9 @@
-import { t as RequestErrorCode } from "./RequestInfo-DyC4VL8x.js";
+interface RequestErrorCode {
+  getId(): string;
+  getDefaultMessage(): string | undefined;
+  is(error: any): error is any;
+  getStatus(): number | undefined;
+}
 export declare const PUBLIC_ERROR_CODES: {
   readonly VIEWER_CLAIMS_INVALID: RequestErrorCode;
   readonly VIEWER_AGE_CONFIRMATION_REQUIRED: RequestErrorCode;
@@ -175,3 +180,4 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly APPEAL_INVALID_ACTION: RequestErrorCode;
   readonly APPEAL_CONTENT_UNAVAILABLE: RequestErrorCode;
 };
+export {};

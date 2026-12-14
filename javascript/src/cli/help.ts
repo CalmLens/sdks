@@ -69,15 +69,16 @@ rest, spent outside CalmLens: a baseline for your network.`,
   },
   comments: {
     usage:
-      "calmlens comments import --from openweb|disqus|wordpress <file>... [--classify] [--update] [--truncate]",
+      "calmlens comments import --from openweb|disqus|wordpress <file>... [--namespace <name>] [--classify] [--update] [--truncate]",
     description: `Import comments into a CalmLens project from an OpenWeb export (CSV; give
 each export window's file), a Disqus export (XML) or a WordPress export (WXR),
-parents before replies, in batches of up to 1,000 (100 with --classify).
-Comments the project already has are skipped, or corrected with --update. A
-comment over 5,000 characters stops the import before anything is sent, unless
---truncate cuts it to fit; a comment with no text becomes a deleted placeholder.
-Progress is saved beside the first file, so running the same command again
-after an interruption carries on where it stopped.`,
+parents before replies, in batches of up to 1,000 (100 with --classify). Pass
+--namespace to import into a thread namespace instead of default. Comments the
+project already has are skipped, or corrected with --update. A comment over
+5,000 characters stops the import before anything is sent, unless --truncate cuts
+it to fit; a comment with no text becomes a deleted placeholder. Progress is
+saved beside the first file, so running the same command again after an
+interruption carries on where it stopped.`,
   },
   media: {
     usage:

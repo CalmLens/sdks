@@ -1,6 +1,8 @@
 import type { AssetInfo } from "../contract/AssetInfo.js";
 import {
+  assetGrantTransformHash,
   signAssetGrant,
+  signedTransformSelector,
   signTransform,
   TRANSFORM_SIGNATURE_PARAM,
 } from "../contract/AssetUrlSigning.js";
@@ -145,11 +147,13 @@ export const signTransformedUrl = async (
  * Signs an asset URL with `apiKey`, locally, as `cdn.signAssetUrl` does: a grant to one asset of
  * `projectId`, by ID or external ID, until it expires, for the original only when signed for
  * `original`. With a `lens`, the grant serves only that lens's `rendered` and `preview` images,
- * with its overlays drawn: not the clean image, another lens or the original. The CDN checks it
- * against the key, which must still be active and allowed to share the asset. The transform and
- * viewer claims are appended after the resource and aren't part of the grant; a transform is
- * signed apart, as `signTransformedUrl` signs it. `calmlens/testing` exports it as `signAssetUrl`, whose fixed `now` (milliseconds since
- * the epoch) gives the same URL every time, for comparing with known URLs in tests.
+ * with its overlays drawn: not the clean image, another lens or the original. With a `transform`
+ * (and no `lens`) that has options beyond `format` and `dpr`, the grant also binds that resource
+ * and those normalized transform options (`t:<hash>`). The CDN checks it against the key, which
+ * must still be active and allowed to share the asset. A transform is signed apart, as
+ * `signTransformedUrl` signs it. `calmlens/testing` exports it as `signAssetUrl`, whose fixed
+ * `now` (milliseconds since the epoch) gives the same URL every time, for comparing with known
+ * URLs in tests.
  */
 export const signAssetUrlWithApiKey = async (
   apiKey: string,
@@ -169,19 +173,25 @@ export const signAssetUrlWithApiKey = async (
   }
   const project = encodePathSegment(projectId, "Project ID");
   const resourcePath = appendAssetLocation("", location);
+  const [resourcePathWithoutQuery = ""] = resourcePath.split("?", 1);
+  const [, , ...selectorSegments] = resourcePathWithoutQuery.split("/");
+  const selector = selectorSegments.join("/");
   // The grant lasts to the second, rounded up, as the CDN reads it.
   const expiresAt = Math.ceil((now + expiresIn * 1000) / 1000) * 1000;
+  const scope =
+    location.lens !== undefined
+      ? { lens: String(location.lens) }
+      : resource === "original"
+        ? "original"
+        : selector && signedTransformSelector(selector) !== ""
+          ? { transform: await assetGrantTransformHash(resource, selector) }
+          : "all";
   const token = await signAssetGrant(
     {
       projectId: String(projectId),
       asset:
         assetId !== undefined ? { assetId: String(assetId) } : { externalId: String(externalId) },
-      scope:
-        location.lens !== undefined
-          ? { lens: String(location.lens) }
-          : resource === "original"
-            ? "original"
-            : "all",
+      scope,
       expiresAt,
     },
     apiKey,

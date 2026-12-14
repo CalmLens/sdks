@@ -337,8 +337,14 @@ func signAssetURL(apiKey, cdnBaseURL, clientProjectID string, options SignAssetU
 		return nil, invalid(CodeSDKInvalidArgument, "A URL signed for a lens serves only its rendered or preview image")
 	}
 	location := assetLocation{options.Resource, options.Lens, options.Transform, options.TransformOptions, options.ViewerClaims}
-	if _, err := location.append(""); err != nil {
+	resourcePath, err := location.append("")
+	if err != nil {
 		return nil, err
+	}
+	pathWithoutQuery, _, _ := strings.Cut(resourcePath, "?")
+	selector := ""
+	if parts := strings.SplitN(pathWithoutQuery, "/", 3); len(parts) == 3 {
+		selector = parts[2]
 	}
 	scope := assetgrant.ScopeAll
 	switch {
@@ -346,6 +352,8 @@ func signAssetURL(apiKey, cdnBaseURL, clientProjectID string, options SignAssetU
 		scope = assetgrant.LensScope(options.Lens)
 	case resource == ResourceOriginal:
 		scope = assetgrant.ScopeOriginal
+	case selector != "" && assetgrant.SignedTransformSelector(selector) != "":
+		scope = assetgrant.TransformScope(assetgrant.TransformHash(string(resource), selector))
 	}
 	projectID := options.ProjectID
 	if projectID == "" {

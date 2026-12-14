@@ -16,6 +16,8 @@ const KEY_ID_BYTES: usize = 9;
 // Domain-separate these hashes and signatures from every other made with the same secret.
 const KEY_ID_CONTEXT: &str = "calmlens-asset-grant-key-id:v1:";
 const MAC_CONTEXT: &str = "calmlens-asset-grant-key:v1";
+const TRANSFORM_GRANT_CONTEXT: &str = "calmlens-asset-grant-transform:v1";
+const TRANSFORM_GRANT_HASH_BYTES: usize = 12;
 
 /// The asset a grant names: by ID, or by the external ID it was uploaded with.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,26 +35,36 @@ pub(crate) enum GrantScope {
     Original,
     /// Only this lens's `rendered` and `preview` images.
     Lens(String),
+    /// Only one resource with matching normalized transform options (`t:<hash>`).
+    Transform(String),
 }
 
 impl GrantScope {
-    /// The scope as a grant's payload carries it: nothing, `o`, or `@` and the lens.
+    /// The scope as a grant's payload carries it: nothing, `o`, `@<lens>`, or `t:<hash>`.
     fn encode(&self) -> String {
         match self {
             GrantScope::All => String::new(),
             GrantScope::Original => "o".into(),
             GrantScope::Lens(lens) => format!("@{lens}"),
+            GrantScope::Transform(hash) => format!("t:{hash}"),
         }
     }
 
     /// A scope from its payload field, or `None` when it is not one: a lens as the lens API
-    /// allows its identifier.
+    /// allows its identifier, or a 16-character transform hash.
     #[cfg(feature = "testing")]
     fn decode(field: &str) -> Option<GrantScope> {
         match field {
             "" => Some(GrantScope::All),
             "o" => Some(GrantScope::Original),
             _ => {
+                if let Some(hash) = field.strip_prefix("t:") {
+                    let valid = hash.len() == 16
+                        && hash
+                            .bytes()
+                            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
+                    return valid.then(|| GrantScope::Transform(hash.to_owned()));
+                }
                 let lens = field.strip_prefix('@')?;
                 let valid = (1..=50).contains(&lens.len())
                     && lens.bytes().all(|byte| {
@@ -202,6 +214,26 @@ const TRANSFORM_MAC_CONTEXT: &str = "calmlens-transform:v1";
 /// Bytes of the HMAC-SHA256 a transform signature keeps: 96 bits.
 const TRANSFORM_MAC_BYTES: usize = 12;
 
+/// Omits `format=` and integer `dpr` (1, 2, 3) entries from `selector`.
+pub(crate) fn signed_transform_selector(selector: &str) -> String {
+    selector
+        .split(',')
+        .filter(|entry| {
+            !entry.starts_with("format=") && !matches!(*entry, "dpr=1" | "dpr=2" | "dpr=3")
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// 16-char base64url hash of `(resource, signed_transform_selector(selector))` for `t:` grants.
+pub(crate) fn transform_hash(resource: &str, selector: &str) -> String {
+    let protected = signed_transform_selector(selector);
+    let digest = Sha256::digest(
+        format!("{TRANSFORM_GRANT_CONTEXT}\n{resource}\n{protected}").as_bytes(),
+    );
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(&digest[..TRANSFORM_GRANT_HASH_BYTES])
+}
+
 /// Signs a transform with `api_key`: the key's ID, then the first 12 bytes of an HMAC-SHA256
 /// under its signing secret over the project, asset segment, resource and filtered selector, each as the
 /// URL's path writes it, base64url-encoded: 28 characters. It never expires.
@@ -215,13 +247,7 @@ pub(crate) fn sign_transform(
     let secret = signing_secret(api_key);
     let mut mac =
         Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC accepts any key length");
-    let protected = selector
-        .split(',')
-        .filter(|entry| {
-            !entry.starts_with("format=") && !matches!(*entry, "dpr=1" | "dpr=2" | "dpr=3")
-        })
-        .collect::<Vec<_>>()
-        .join(",");
+    let protected = signed_transform_selector(selector);
     mac.update(
         [
             TRANSFORM_MAC_CONTEXT,

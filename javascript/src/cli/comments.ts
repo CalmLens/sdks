@@ -41,6 +41,8 @@ export interface CommentConversion {
 export interface CommentConversionOptions {
   /** Cut comments over 5,000 characters to fit, rather than leaving them for the caller to refuse. */
   truncate?: boolean;
+  /** Thread namespace within the project for every imported line. */
+  namespace?: string;
 }
 
 /** One export file's comments as it lists them, before they are ordered. */
@@ -279,7 +281,7 @@ const OPENWEB_COLUMNS = {
   url: ["posturl", "articleurl", "url", "link"],
   title: ["posttitle", "articletitle", "title"],
   authorId: ["userid", "authorid", "ssoprimarykey", "primarykey"],
-  authorName: ["displayname", "username", "authorname", "nickname", "name"],
+  authorName: ["displayname", "userdisplayname", "username", "authorname", "nickname", "name"],
   email: ["email", "useremail", "authoremail"],
   body: ["content", "text", "message", "body", "commenttext", "messagetext"],
   createdAt: ["writtenat", "createdat", "created", "timestamp", "time", "date", "postedat"],
@@ -343,6 +345,10 @@ const readOpenWeb = (text: string): ExportLines => {
   const lines: DiscussionImportLine[] = [];
   let skipped = 0;
   const warnings: string[] = [];
+  if (columns.authorName === -1)
+    warnings.push(
+      `The OpenWeb export has no author name column (looked for ${OPENWEB_COLUMNS.authorName.join(", ")}), so guest authors without a name are imported as anonymous.`,
+    );
   if (columns.status === -1 && columns.deleted === -1)
     warnings.push(
       `The OpenWeb export has no status column (looked for ${OPENWEB_COLUMNS.status.join(", ")}), so every comment is imported as published.`,
@@ -626,10 +632,13 @@ export const convertComments = (
   options: CommentConversionOptions = {},
 ): CommentConversion => {
   const read = texts.map(READERS[source]);
+  const namespace = options.namespace?.trim() || undefined;
   // One comment can be in two overlapping windows: the later file's copy wins.
   const lines = new Map<string, DiscussionImportLine>();
   for (const file of read) {
-    for (const entry of file.lines) lines.set(entry.id, entry);
+    for (const entry of file.lines) {
+      lines.set(entry.id, namespace ? { ...entry, thread: { ...entry.thread, namespace } } : entry);
+    }
   }
   let empty = 0;
   const tooLong: string[] = [];
@@ -661,6 +670,7 @@ export const convertComments = (
 interface ImportState {
   project: string;
   from: CommentImportSource;
+  namespace?: string | null;
   lines: number;
   /** The first line id of the conversion, to tell a changed export from the same one. */
   first: string | null;
@@ -696,6 +706,7 @@ export const CLASSIFY_BATCH_SIZE = 100;
 export const sendCommentImport = async (options: {
   project: string;
   from: CommentImportSource;
+  namespace?: string;
   lines: DiscussionImportLine[];
   classify?: boolean;
   update?: boolean;
@@ -715,9 +726,11 @@ export const sendCommentImport = async (options: {
     DISCUSSION_IMPORT_MAX_LINES,
   );
   const first = options.lines[0]?.id ?? null;
+  const namespace = options.namespace?.trim() || null;
   let state: ImportState = {
     project: options.project,
     from: options.from,
+    ...(namespace ? { namespace } : {}),
     lines: options.lines.length,
     first,
     done: 0,
@@ -728,6 +741,7 @@ export const sendCommentImport = async (options: {
     if (
       saved.project === state.project &&
       saved.from === state.from &&
+      (saved.namespace ?? null) === namespace &&
       saved.lines === state.lines &&
       saved.first === state.first &&
       Number.isInteger(saved.done) &&
