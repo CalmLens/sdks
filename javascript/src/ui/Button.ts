@@ -46,7 +46,7 @@ export const BUTTON_STYLES = `
 }
 [data-cl-button="outline"] {
   background: var(--calmlens-outline-background, transparent);
-  border-color: var(--calmlens-outline-border, var(--calmlens-border));
+  border-color: var(--calmlens-outline-border, var(--calmlens-control-border));
   border-radius: var(--calmlens-outline-radius, var(--calmlens-control-radius));
 }
 [data-cl-button="bare"] { padding: 4px 8px; min-block-size: 32px; }
@@ -67,4 +67,10 @@ export const BUTTON_STYLES = `
 [data-cl-button][aria-busy="true"] { display: inline-grid; place-items: center; cursor: progress; }
 [data-cl-button][aria-busy="true"] > * { grid-area: 1 / 1; }
 [data-cl-button][aria-busy="true"] > span { visibility: hidden; }
+@media (forced-colors: active) {
+  [data-cl-button] { border-color: ButtonText; background: ButtonFace; color: ButtonText; }
+  [data-cl-button="primary"] { border-color: Highlight; background: Highlight; color: HighlightText; }
+  [data-cl-button]:hover:not(:disabled) { filter: none; border-color: Highlight; }
+  [data-cl-button]:disabled:not([aria-busy="true"]) { color: GrayText; border-color: GrayText; }
+}
 `;

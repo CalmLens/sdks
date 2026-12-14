@@ -18,6 +18,15 @@ export interface ProgressFetchOptions {
  * `options.totalBytes` when given, otherwise those earlier bodies plus the current one. Create
  * one for each file.
  */
+const measureBodyBytes = (body: BodyInit | null | undefined): number => {
+  if (!body) return 0;
+  if (typeof Blob !== "undefined" && body instanceof Blob) return body.size;
+  if (body instanceof ArrayBuffer) return body.byteLength;
+  if (ArrayBuffer.isView(body)) return body.byteLength;
+  if (typeof body === "string") return new TextEncoder().encode(body).byteLength;
+  return 0;
+};
+
 export const createProgressFetch = (
   onProgress: (sentBytes: number, totalBytes: number) => void,
   { totalBytes }: ProgressFetchOptions = {},
@@ -25,8 +34,11 @@ export const createProgressFetch = (
   if (typeof XMLHttpRequest === "undefined") return (input, init) => fetch(input, init);
   /** The bodies of the requests that succeeded, which a retry won't send again. */
   let accepted = 0;
-  return (input, init = {}) =>
-    new Promise<Response>((resolve, reject) => {
+  return (input, init = {}) => {
+    if (typeof ReadableStream !== "undefined" && init.body instanceof ReadableStream) {
+      return fetch(input, init);
+    }
+    return new Promise<Response>((resolve, reject) => {
       const signal = init.signal;
       const abortError = () =>
         signal?.reason ?? new DOMException("The upload was cancelled", "AbortError");
@@ -37,9 +49,10 @@ export const createProgressFetch = (
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       const xhr = new XMLHttpRequest();
       xhr.open(init.method ?? "GET", url);
+      if (init.credentials === "include") xhr.withCredentials = true;
       xhr.responseType = "arraybuffer";
       for (const [name, value] of new Headers(init.headers)) xhr.setRequestHeader(name, value);
-      let bodyBytes = 0;
+      let bodyBytes = measureBodyBytes(init.body);
       xhr.upload.onprogress = (event) => {
         if (!event.lengthComputable) return;
         bodyBytes = event.total;
@@ -51,7 +64,17 @@ export const createProgressFetch = (
       const done = () => signal?.removeEventListener("abort", onAbort);
       xhr.onload = () => {
         done();
-        if (xhr.status >= 200 && xhr.status < 300) accepted += bodyBytes;
+        if (xhr.status === 0) {
+          reject(new TypeError("Network request failed"));
+          return;
+        }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          accepted += bodyBytes;
+          if (bodyBytes > 0) {
+            const total = totalBytes ?? accepted;
+            onProgress(Math.min(accepted, total), total);
+          }
+        }
         const headers = new Headers();
         for (const line of xhr
           .getAllResponseHeaders()
@@ -82,4 +105,5 @@ export const createProgressFetch = (
       };
       xhr.send((init.body ?? null) as XMLHttpRequestBodyInit | null);
     });
+  };
 };

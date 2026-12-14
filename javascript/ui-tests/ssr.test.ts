@@ -178,7 +178,8 @@ describe("public widget content", () => {
       case "CalmLensComposer": {
         const textarea = root.querySelector("textarea");
         expect(textarea?.getAttribute("placeholder")).toBe(text);
-        expect(textarea?.style.getPropertyValue("--calmlens-composer-rows").trim()).toBe("3");
+        expect(textarea?.getAttribute("rows")).toBe("3");
+        expect(textarea?.getAttribute("style")).toBeNull();
         expect(root.querySelector('[data-cl-part="composer-attach"] svg')).not.toBeNull();
         expect(root.textContent).toContain("Post");
         break;
@@ -334,9 +335,8 @@ describe("public widget content", () => {
 
   it("CalmLensComposer server preview matches rows and omits attach control when disabled", () => {
     const withRows = parse(renderComposerPreview({ rows: 3 }));
-    expect(
-      withRows.querySelector("textarea")?.style.getPropertyValue("--calmlens-composer-rows").trim(),
-    ).toBe("3");
+    expect(withRows.querySelector("textarea")?.getAttribute("rows")).toBe("3");
+    expect(withRows.querySelector("textarea")?.getAttribute("style")).toBeNull();
     expect(withRows.querySelector('[data-cl-part="composer-attach"] svg')).not.toBeNull();
 
     const withoutAttach = parse(renderComposerPreview({ rows: 2, attachments: false }));

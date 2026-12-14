@@ -1,11 +1,8 @@
 // Load the upload client only when a reader adds a picture or attachment.
 import { CalmLensError } from "../../client/CalmLensError";
 import { AUTHOR_AVATAR_MAX_BYTES, POST_ATTACHMENT_MAX_BYTES } from "../../contract/Discussions";
-import {
-  createUploadController,
-  type UploadControllerOptions,
-  type UploadFile,
-} from "../UploadController";
+import { createUploadController } from "../BrowserUpload";
+import type { UploadControllerOptions, UploadFile } from "../UploadController";
 import type { CommentsApi } from "./Api";
 import type { CommentsWidgetOptions } from "./Widget";
 

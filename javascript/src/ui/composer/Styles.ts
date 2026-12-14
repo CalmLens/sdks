@@ -23,6 +23,13 @@ export const COMPOSER_RULES = `
   display: block; border: 0; background: transparent;
   field-sizing: content; min-block-size: calc(var(--calmlens-composer-rows, 2) * 1lh + 20px); max-block-size: 14lh;
 }
+[data-cl-part="composer-input"][rows="1"] { --calmlens-composer-rows: 1; }
+[data-cl-part="composer-input"][rows="3"] { --calmlens-composer-rows: 3; }
+[data-cl-part="composer-input"][rows="4"] { --calmlens-composer-rows: 4; }
+[data-cl-part="composer-input"][rows="5"] { --calmlens-composer-rows: 5; }
+[data-cl-part="composer-input"][rows="6"] { --calmlens-composer-rows: 6; }
+[data-cl-part="composer-input"][rows="7"] { --calmlens-composer-rows: 7; }
+[data-cl-part="composer-input"][rows="8"] { --calmlens-composer-rows: 8; }
 @supports (field-sizing: content) {
   [data-cl-part="composer-box"] > [data-cl-part="composer-input"] { resize: none; }
 }

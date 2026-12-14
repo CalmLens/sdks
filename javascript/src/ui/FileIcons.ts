@@ -169,18 +169,114 @@ export const renderFileIconSvg = (
   size: number,
   icons?: WidgetIcons,
 ): string => {
+  const safeSize = escapeHtml(size);
   const custom = icons?.[`file:${family}`] || icons?.file;
   if (custom)
-    return `<svg class="calmlens-file-icon" width="${escapeHtml(size)}" height="${escapeHtml(size)}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${escapeHtml(custom)}"/></svg>`;
-  const tint = FILE_ICON_COLORS[family];
+    return `<svg class="calmlens-file-icon" width="${safeSize}" height="${safeSize}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${escapeHtml(custom)}"/></svg>`;
+  const tint = FILE_ICON_COLORS[family] ?? FILE_ICON_COLORS.unknown;
   const { compact, symbol, outlineStroke, band, label } = getFileIconLayout(size);
-  const text = getFileIconLabel(extension);
+  const safeExtension = extension.replace(/[^a-z0-9]/gi, "").slice(0, 8);
+  const text = getFileIconLabel(safeExtension);
   const symbolSvg =
     family === "unknown"
       ? ""
       : `<svg x="${symbol.x}" y="${symbol.y}" width="${symbol.width}" height="${symbol.height}" viewBox="0 0 24 24" stroke-width="1.5"><path d="${FILE_ICON_SYMBOLS[family]}"/></svg>`;
   const bandSvg = compact
     ? ""
-    : `<g transform="scale(0.5)" stroke="none"><rect x="${band.x}" y="${band.y}" width="${band.width}" height="${band.height}" rx="${band.rx}" fill="${tint}"/><text x="${label.x}" y="${label.y}" text-anchor="middle" fill="#fff" font-family="ui-monospace, monospace" font-size="${text.fontSize}" font-weight="700"${text.textLength ? ` textLength="${text.textLength}" lengthAdjust="spacingAndGlyphs"` : ""}>${text.text}</text></g>`;
-  return `<svg class="calmlens-file-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${tint}" stroke-width="${outlineStroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${FILE_ICON_OUTLINE}"/>${symbolSvg}${bandSvg}</svg>`;
+    : `<g transform="scale(0.5)" stroke="none"><rect x="${band.x}" y="${band.y}" width="${band.width}" height="${band.height}" rx="${band.rx}" fill="${tint}"/><text x="${label.x}" y="${label.y}" text-anchor="middle" fill="#fff" font-family="ui-monospace, monospace" font-size="${text.fontSize}" font-weight="700"${text.textLength ? ` textLength="${text.textLength}" lengthAdjust="spacingAndGlyphs"` : ""}>${escapeHtml(text.text)}</text></g>`;
+  return `<svg class="calmlens-file-icon" width="${safeSize}" height="${safeSize}" viewBox="0 0 24 24" fill="none" stroke="${tint}" stroke-width="${escapeHtml(outlineStroke)}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${FILE_ICON_OUTLINE}"/>${symbolSvg}${bandSvg}</g>`;
+};
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+const svgEl = <K extends keyof SVGElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, string | number>,
+): SVGElementTagNameMap[K] => {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  return node;
+};
+
+/**
+ * Trusted-Types-safe DOM builder for a file-type icon (avoids `innerHTML` completely).
+ */
+export const createFileIconSvg = (
+  { family, extension }: { family: UploadFileIconFamily | "unknown"; extension: string },
+  size: number,
+  icons?: WidgetIcons,
+): SVGSVGElement => {
+  const custom = icons?.[`file:${family}`] || icons?.file;
+  if (custom) {
+    const svg = svgEl("svg", {
+      class: "calmlens-file-icon",
+      width: size,
+      height: size,
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": 2,
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-hidden": "true",
+    });
+    svg.append(svgEl("path", { d: custom }));
+    return svg;
+  }
+  const tint = FILE_ICON_COLORS[family] ?? FILE_ICON_COLORS.unknown;
+  const { compact, symbol, outlineStroke, band, label } = getFileIconLayout(size);
+  const safeExtension = extension.replace(/[^a-z0-9]/gi, "").slice(0, 8);
+  const text = getFileIconLabel(safeExtension);
+  const svg = svgEl("svg", {
+    class: "calmlens-file-icon",
+    width: size,
+    height: size,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: tint,
+    "stroke-width": outlineStroke,
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round",
+    "aria-hidden": "true",
+  });
+  svg.append(svgEl("path", { d: FILE_ICON_OUTLINE }));
+  if (family !== "unknown") {
+    const inner = svgEl("svg", {
+      x: symbol.x,
+      y: symbol.y,
+      width: symbol.width,
+      height: symbol.height,
+      viewBox: "0 0 24 24",
+      "stroke-width": 1.5,
+    });
+    inner.append(svgEl("path", { d: FILE_ICON_SYMBOLS[family] }));
+    svg.append(inner);
+  }
+  if (!compact) {
+    const group = svgEl("g", { transform: "scale(0.5)", stroke: "none" });
+    group.append(
+      svgEl("rect", {
+        x: band.x,
+        y: band.y,
+        width: band.width,
+        height: band.height,
+        rx: band.rx,
+        fill: tint,
+      }),
+    );
+    const textEl = svgEl("text", {
+      x: label.x,
+      y: label.y,
+      "text-anchor": "middle",
+      fill: "#fff",
+      "font-family": "ui-monospace, monospace",
+      "font-size": text.fontSize,
+      "font-weight": 700,
+      ...(text.textLength ? { textLength: text.textLength, lengthAdjust: "spacingAndGlyphs" } : {}),
+    });
+    textEl.textContent = text.text;
+    group.append(textEl);
+    svg.append(group);
+  }
+  return svg;
 };

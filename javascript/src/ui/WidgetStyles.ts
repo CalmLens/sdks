@@ -13,12 +13,13 @@ export const WIDGET_STYLES = `
   /* Buttons and fields: two thirds of the radius, 8px with the default 12px. */
   --calmlens-control-radius: calc(var(--calmlens-radius) * 2 / 3);
   --calmlens-border: var(--calmlens-site-border, color-mix(in srgb, currentColor 12%, transparent));
+  --calmlens-control-border: var(--calmlens-site-control-border, color-mix(in srgb, currentColor 48%, transparent));
   --calmlens-surface: var(--calmlens-site-surface, Canvas);
   --calmlens-muted: var(--calmlens-site-muted, color-mix(in srgb, currentColor 72%, transparent));
   --calmlens-success: ${CALMLENS_THEME.success};
   --calmlens-warning: ${CALMLENS_THEME.warning};
   --calmlens-danger: var(--calmlens-site-danger, ${CALMLENS_THEME.danger});
-  --calmlens-focus-ring: var(--calmlens-accent);
+  --calmlens-focus-ring: var(--calmlens-site-focus, var(--calmlens-accent));
   --calmlens-focus-width: 2px;
   --calmlens-focus-offset: 2px;
 }
@@ -34,10 +35,15 @@ export const WIDGET_STYLES = `
   position: absolute; inline-size: 1px; block-size: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
 }
-:where([data-cl-part="comments-select"], [data-cl-part="comments-field"] :where(input), [data-cl-part="comments-input"],
-[data-cl-part="composer-input"], [data-cl-part="composer-box"], [data-cl-part="picker-search"], [data-cl-part="viewer-page-field"]) {
+[data-cl-widget] [data-cl-part="comments-select"],
+[data-cl-widget] [data-cl-part="comments-field"] input,
+[data-cl-widget] [data-cl-part="comments-input"],
+[data-cl-widget] [data-cl-part="composer-input"],
+[data-cl-widget] [data-cl-part="composer-box"],
+[data-cl-widget] [data-cl-part="picker-search"],
+[data-cl-widget] [data-cl-part="viewer-page-field"] {
   font: inherit; color: inherit; background: var(--calmlens-surface);
-  border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-control-radius);
+  border: 1px solid var(--calmlens-control-border); border-radius: var(--calmlens-control-radius);
 }
 [data-cl-part="spinner"] { display: block; width: 1.25em; height: 1.25em; flex: none; stroke-width: 2.5; }
 @keyframes calmlens-spin { to { transform: rotate(1turn); } }
@@ -54,6 +60,9 @@ ${BUTTON_STYLES}
 [data-cl-part="composer-input"]:focus-visible,
 [data-cl-part="comments-field"] input:focus-visible {
   outline: var(--calmlens-focus-width) solid var(--calmlens-focus-ring); outline-offset: var(--calmlens-focus-offset);
+}
+@media (forced-colors: active) {
+  [data-cl-widget] :focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
 }
 /* Keep native controls and default text in the same scheme as the site. */
 :where([data-cl-widget]):where([data-cl-scheme="light"]) {

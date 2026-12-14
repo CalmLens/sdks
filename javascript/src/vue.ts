@@ -47,11 +47,12 @@ import {
   getMountedViewerOptions,
   isMountedViewerKind,
 } from "./ui/AssetViewerMount";
-import type {
-  CalmLensUpload,
-  UploadControllerOptions,
-  UploadItem,
-  UploadSnapshot,
+import {
+  type CalmLensUpload,
+  createUploadController,
+  type UploadControllerOptions,
+  type UploadItem,
+  type UploadSnapshot,
 } from "./ui/BrowserUpload";
 import { widgetButtons } from "./ui/Button";
 import { renderFileIconSvg } from "./ui/FileIcons";
@@ -70,7 +71,6 @@ import { renderViewerPreview } from "./ui/ServerPreview";
 import type { SiteTheme, SiteThemeFont } from "./ui/SiteTheme";
 import {
   type CalmLensProvidedOptions,
-  createUploadController,
   type UploadController,
   type UploadFile,
   withProvidedOptions,

@@ -40,8 +40,6 @@ export const UPLOADER_STYLES = `
 [data-cl-part="dropzone-text"] { display: grid; gap: 4px; }
 [data-cl-part="dropzone-actions"] { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 [data-cl-part="dropzone-actions"] [data-cl-button] { display: inline-flex; align-items: center; gap: 6px; }
-/* The camera button shows only where the main pointer is touch: phones and tablets. */
-@media not (pointer: coarse) { [data-cl-part="camera"] { display: none !important; } }
 [data-cl-part="dropzone-title"] { font-weight: 500; margin: 0; }
 [data-cl-part="dropzone-hint"] { font-size: 0.875em; margin: 0; color: var(--calmlens-muted); }
 [data-cl-part="uploads"] { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -51,12 +49,13 @@ export const UPLOADER_STYLES = `
 }
 /* A finished file's outcome is a dot in its status colour before the message. */
 [data-cl-part="upload"][data-cl-outcome] [data-cl-part="upload-message"]::before {
-  content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%;
+  content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 8px; border-radius: 50%;
   vertical-align: 0.05em;
 }
 [data-cl-part="upload"][data-cl-outcome="accepted"] [data-cl-part="upload-message"]::before { background: var(--calmlens-success); }
 [data-cl-part="upload"][data-cl-outcome="restricted"] [data-cl-part="upload-message"]::before { background: var(--calmlens-warning); }
 [data-cl-part="upload"][data-cl-outcome="rejected"] [data-cl-part="upload-message"]::before { background: var(--calmlens-danger); }
+[data-cl-part="upload-notice"] { margin: 0; font-size: 0.875em; color: var(--calmlens-danger); }
 [data-cl-part="upload-thumb"] {
   width: 40px; height: 40px; border-radius: 8px; object-fit: cover; display: grid; place-items: center;
   background: var(--calmlens-surface); border: 1px solid var(--calmlens-border);
@@ -88,7 +87,7 @@ export const UPLOADER_STYLES = `
   --calmlens-progress-animation: calmlens-indeterminate 1.1s ease-in-out infinite reverse;
 }
 @keyframes calmlens-indeterminate {
-  from, to { inline-size: 35%; margin-right: auto; }
+  from, to { inline-size: 35%; margin-inline-end: auto; }
   from { translate: -100%; }
   to { translate: 100cqi; }
 }
@@ -101,6 +100,17 @@ export const UPLOADER_STYLES = `
   [data-cl-part="upload-progress"]:indeterminate {
     --calmlens-progress-animation: calmlens-indeterminate-still 1s both;
   }
+}
+@media (forced-colors: active) {
+  [data-cl-part="dropzone"] { border-color: CanvasText; }
+  [data-cl-part="dropzone"][data-cl-dragging] { border-color: Highlight; }
+  [data-cl-part="upload"] { border-color: CanvasText; }
+  [data-cl-part="upload"][data-cl-outcome] [data-cl-part="upload-message"]::before {
+    background: CanvasText; border: 1px solid CanvasText; forced-color-adjust: none;
+  }
+  [data-cl-part="upload-progress"] { border: 1px solid CanvasText; background: Canvas; }
+  [data-cl-part="upload-progress"]::-webkit-progress-value { background: Highlight; }
+  [data-cl-part="upload-progress"]::-moz-progress-bar { background: Highlight; }
 }
 
 `;

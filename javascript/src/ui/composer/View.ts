@@ -87,7 +87,7 @@ export function renderComposerView(props: ComposerViewProps): HTMLFormElement {
     disabled,
     "data-cl-focus": inputFocusKey,
   });
-  if (rows !== 2) textarea.style.setProperty("--calmlens-composer-rows", String(rows));
+  if (rows > 8) textarea.style.setProperty("--calmlens-composer-rows", String(rows));
   textarea.value = value;
   textarea.addEventListener("input", () => onInput(textarea.value, textarea));
 

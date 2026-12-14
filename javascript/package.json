@@ -16,6 +16,7 @@
   "main": "cjs/index.js",
   "types": "cjs/index.d.ts",
   "module": "esm/index.js",
+  "svelte": "./esm/svelte/index.js",
   "sideEffects": [
     "./esm/elements.js",
     "./cjs/elements.js"
@@ -75,6 +76,8 @@
     "vue": "3.5.44"
   },
   "dependencies": {
+    "@floating-ui/dom": "^1.8.0",
+    "lit-html": "^3.3.3",
     "zod": "^4.6.7"
   },
   "exports": {
@@ -155,17 +158,6 @@
       },
       "default": "./esm/react.js"
     },
-    "./react-upload": {
-      "import": {
-        "types": "./esm/react-upload.d.ts",
-        "default": "./esm/react-upload.js"
-      },
-      "require": {
-        "types": "./cjs/react-upload.d.ts",
-        "default": "./cjs/react-upload.js"
-      },
-      "default": "./esm/react-upload.js"
-    },
     "./vue": {
       "import": {
         "types": "./esm/vue.d.ts",
@@ -224,7 +216,7 @@
   "peerDependencies": {
     "hls.js": "^1.6.0",
     "pdfjs-dist": ">=5",
-    "react": ">=19",
+    "react": ">=18",
     "svelte": ">=5",
     "vue": ">=3.3"
   },

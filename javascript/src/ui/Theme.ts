@@ -32,7 +32,7 @@ export const CALMLENS_THEME = {
   text: SCHEME_COLORS.light.text,
   background: "transparent",
   success: "#12a26f",
-  warning: "#e8a317",
+  warning: "#b45309",
   danger: SCHEME_COLORS.light.danger,
 } as const;
 

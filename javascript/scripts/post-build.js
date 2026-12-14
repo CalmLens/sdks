@@ -89,16 +89,10 @@ const FORBIDDEN_MODULES = {
     ...FORBIDDEN_SCHEMA_MODULES,
   ],
 };
-const PEER_ENTRIES = new Set(["react", "react-upload", "vue"]);
+const PEER_ENTRIES = new Set(["react", "vue"]);
 // The UI entries run in browsers too, so they carry no more than the app entry.
 for (const entry of ["ui", "react", "vue", "elements"])
   FORBIDDEN_MODULES[entry] = FORBIDDEN_MODULES.app;
-// Custom upload screens only need the queue.
-FORBIDDEN_MODULES["react-upload"] = [
-  ...FORBIDDEN_MODULES.app,
-  /MediaStream\.ts$/,
-  /WidgetStyles\.ts$/,
-];
 for (const entry of ["file-icons", "theme"]) FORBIDDEN_MODULES[entry] = FORBIDDEN_MODULES.app;
 
 /** The source modules bundled into an entry and every chunk it imports. */

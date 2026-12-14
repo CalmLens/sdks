@@ -187,9 +187,12 @@ export const browserHumanCheck =
       theme?: () => "light" | "dark" | undefined;
       /** The uploader's element, which the frame shows below. */
       anchor?: () => Element | null | undefined;
+      /** Cancels and removes the floating human check when aborted. */
+      signal?: AbortSignal;
     } = {},
   ): HumanCheckRunner =>
   async (required) => {
+    if (options.signal?.aborted) throw new Error("The human check was cancelled");
     const title = options.title ?? DEFAULT_MESSAGES.humanCheck;
     const prompt = options.prompt ?? DEFAULT_MESSAGES.humanCheckPrompt;
     const theme = options.theme?.() ?? pageColorScheme(options.anchor?.());
@@ -210,9 +213,15 @@ export const browserHumanCheck =
       anchor: options.anchor,
     });
     if (check.frame.dataset.clInteractive !== undefined) floating.show();
+    const onAbort = () => {
+      check.remove();
+      floating.remove();
+    };
+    options.signal?.addEventListener("abort", onAbort, { once: true });
     try {
       return await check.token();
     } finally {
+      options.signal?.removeEventListener("abort", onAbort);
       check.remove();
       floating.remove();
     }

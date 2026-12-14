@@ -11,9 +11,9 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { createUploadController } from "./BrowserUpload";
 import {
   type CalmLensProvidedOptions,
-  createUploadController,
   type UploadController,
   type UploadControllerOptions,
   type UploadFile,

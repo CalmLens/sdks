@@ -1,16 +1,16 @@
 import CalmLensAppClient from "../../client/CalmLensAppClient";
 import { CalmLensError } from "../../client/CalmLensError";
 import type { AssetModerationStatus } from "../../client/CalmLensTypes";
+import { createUploadController } from "../BrowserUpload";
 import type { WidgetIcons } from "../Icons";
 import { isUploadItemBusy } from "../Messages";
 import type { SiteTheme, SiteThemeFont } from "../SiteTheme";
 import { tokenRequestHeaders } from "../TokenRequest";
-import {
-  createUploadController,
-  type UploadClient,
-  type UploadController,
-  type UploadControllerOptions,
-  type UploadItem,
+import type {
+  UploadClient,
+  UploadController,
+  UploadControllerOptions,
+  UploadItem,
 } from "../UploadController";
 import { syncUploaderTheme, uploaderThemeKey } from "../UploaderTheme";
 import { type ComposerMessages, formatComposerMessage, resolveComposerMessages } from "./Messages";

@@ -48,8 +48,6 @@ export function renderComposerPreview(
   const label = escapeHtml(options.label ?? m.label);
   const placeholder = escapeHtml(options.placeholder ?? m.placeholder);
   const rows = options.rows ?? 3;
-  const rowStyle =
-    rows !== 2 ? ` style="--calmlens-composer-rows:${escapeHtml(String(rows))}"` : "";
   const submit = escapeHtml(options.submitLabel ?? m.submit);
   const value = escapeHtml(options.value ?? options.defaultValue ?? "");
   const attachments =
@@ -59,7 +57,7 @@ export function renderComposerPreview(
   const cancel = options.cancelLabel
     ? `<span data-cl-button="outline">${escapeHtml(options.cancelLabel)}</span>`
     : "";
-  return `<div data-cl-part="composer" aria-hidden="true"><div data-cl-part="composer-box"><textarea data-cl-part="composer-input" rows="${escapeHtml(String(rows))}"${rowStyle} placeholder="${placeholder}" aria-label="${label}" disabled tabindex="-1">${value}</textarea><div data-cl-part="composer-footer">${attachments}<div data-cl-part="composer-buttons">${cancel}<span data-cl-button="primary">${submit}</span></div></div></div></div>`;
+  return `<div data-cl-part="composer" aria-hidden="true"><div data-cl-part="composer-box"><textarea data-cl-part="composer-input" rows="${escapeHtml(String(rows))}" placeholder="${placeholder}" aria-label="${label}" disabled tabindex="-1">${value}</textarea><div data-cl-part="composer-footer">${attachments}<div data-cl-part="composer-buttons">${cancel}<span data-cl-button="primary">${submit}</span></div></div></div></div>`;
 }
 
 export function renderCommentsPreview(

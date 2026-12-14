@@ -28,6 +28,7 @@ import type {
   UploadItem,
   UploadSnapshot,
 } from "./ui/BrowserUpload";
+import { createUploadController } from "./ui/BrowserUpload";
 import { widgetButtons } from "./ui/Button";
 import { renderFileIconSvg } from "./ui/FileIcons";
 import { createIcon, type WidgetIcons } from "./ui/Icons";
@@ -42,7 +43,7 @@ import {
 } from "./ui/Messages";
 import { ASSET_FILE_ICON_SIZE } from "./ui/Props";
 import type { SiteTheme, SiteThemeFont } from "./ui/SiteTheme";
-import { createUploadController, type UploadController } from "./ui/UploadController";
+import type { UploadController } from "./ui/UploadController";
 import { syncUploaderTheme, uploaderThemeKey } from "./ui/UploaderTheme";
 import type { PdfAssetOptions, ViewerAsset } from "./ui/viewers";
 

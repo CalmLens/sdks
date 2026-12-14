@@ -7,6 +7,7 @@
 // without loads nothing and keeps the page's font.
 
 import type { SiteTheme, SiteThemeFont } from "../contract/SiteTheme";
+import { isSafeHttpsUrl } from "./SafeUrl";
 import {
   type ColorScheme,
   colorSchemeOf,
@@ -22,7 +23,7 @@ export type { SiteTheme, SiteThemeFont };
  */
 const loadFont = (font: NonNullable<SiteThemeFont>) => {
   const head = globalThis.document?.head;
-  if (!head) return;
+  if (!head || !isSafeHttpsUrl(font.stylesheet)) return;
   for (const link of head.querySelectorAll<HTMLLinkElement>("link[data-calmlens-font]"))
     if (link.getAttribute("href") === font.stylesheet) return;
   const link = document.createElement("link");
@@ -64,20 +65,120 @@ const DARK_QUERY = "(prefers-color-scheme: dark)";
 const visitorScheme = (): ColorScheme =>
   globalThis.matchMedia?.(DARK_QUERY).matches ? "dark" : "light";
 
-/** A computed `rgb()`, `rgba()` or hex colour as hex with its opacity; undefined for anything else. */
-const parseComputedColor = (value: string): { hex: string; alpha: number } | undefined => {
-  if (/^#[0-9a-f]{6}$/i.test(value.trim())) return { hex: value.trim(), alpha: 1 };
-  const match =
-    /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)$/.exec(
-      value.trim(),
-    );
-  if (!match) return undefined;
-  const hex = `#${match
-    .slice(1, 4)
-    .map((channel) => Math.round(Number(channel)).toString(16).padStart(2, "0"))
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+const linearToSrgb = (c: number) =>
+  c <= 0.0031308 ? 12.92 * c : 1.055 * Math.max(0, c) ** (1 / 2.4) - 0.055;
+
+const srgbToLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+
+const linearRgbToHex = (r: number, g: number, b: number) =>
+  `#${[r, g, b]
+    .map((c) =>
+      Math.round(clamp01(linearToSrgb(c)) * 255)
+        .toString(16)
+        .padStart(2, "0"),
+    )
     .join("")}`;
-  const alpha = match[4] === undefined ? 1 : Number(match[4]) / (match[5] === "%" ? 100 : 1);
-  return { hex, alpha };
+
+const parseAlpha = (raw: string | undefined): number => {
+  if (raw === undefined || raw === "none") return 1;
+  return raw.endsWith("%") ? Number.parseFloat(raw) / 100 : Number.parseFloat(raw);
+};
+
+const parseChannel = (raw: string, percentScale = 1): number => {
+  if (raw === "none") return 0;
+  return raw.endsWith("%") ? (Number.parseFloat(raw) / 100) * percentScale : Number.parseFloat(raw);
+};
+
+const parseAngleDeg = (raw: string): number => {
+  if (raw === "none") return 0;
+  const val = Number.parseFloat(raw);
+  if (raw.endsWith("rad")) return (val * 180) / Math.PI;
+  if (raw.endsWith("turn")) return val * 360;
+  if (raw.endsWith("grad")) return val * 0.9;
+  return val;
+};
+
+const oklabToHex = (L: number, a: number, b: number) => {
+  const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
+  const m_ = L - 0.1055613458 * a - 0.0638541728 * b;
+  const s_ = L - 0.0894841775 * a - 1.291485548 * b;
+  const l = l_ * l_ * l_;
+  const m = m_ * m_ * m_;
+  const s = s_ * s_ * s_;
+  return linearRgbToHex(
+    +4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  );
+};
+
+/** A computed `rgb()`, `rgba()`, CSS Color 4 (`oklch`, `oklab`, `color(srgb/display-p3)`), or hex colour as hex with opacity. */
+const parseComputedColor = (value: string): { hex: string; alpha: number } | undefined => {
+  const trimmed = value.trim();
+  if (/^#[0-9a-f]{6}$/i.test(trimmed)) return { hex: trimmed, alpha: 1 };
+  const rgbMatch =
+    /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i.exec(trimmed);
+  if (rgbMatch) {
+    const hex = `#${rgbMatch
+      .slice(1, 4)
+      .map((channel) => Math.round(Number(channel)).toString(16).padStart(2, "0"))
+      .join("")}`;
+    return { hex, alpha: parseAlpha(rgbMatch[4]) };
+  }
+  const oklchMatch =
+    /^oklch\(\s*([^\s/]+)\s+([^\s/]+)\s+([^\s/)]+)(?:\s*\/\s*([^\s)]+))?\s*\)$/i.exec(trimmed);
+  if (oklchMatch) {
+    const L = parseChannel(oklchMatch[1]!);
+    const C = parseChannel(oklchMatch[2]!, 0.4);
+    const H = (parseAngleDeg(oklchMatch[3]!) * Math.PI) / 180;
+    return {
+      hex: oklabToHex(L, C * Math.cos(H), C * Math.sin(H)),
+      alpha: parseAlpha(oklchMatch[4]),
+    };
+  }
+  const oklabMatch =
+    /^oklab\(\s*([^\s/]+)\s+([^\s/]+)\s+([^\s/)]+)(?:\s*\/\s*([^\s)]+))?\s*\)$/i.exec(trimmed);
+  if (oklabMatch) {
+    const L = parseChannel(oklabMatch[1]!);
+    const a = parseChannel(oklabMatch[2]!, 0.4);
+    const b = parseChannel(oklabMatch[3]!, 0.4);
+    return { hex: oklabToHex(L, a, b), alpha: parseAlpha(oklabMatch[4]) };
+  }
+  const colorMatch =
+    /^color\(\s*(srgb|display-p3)\s+([^\s/]+)\s+([^\s/]+)\s+([^\s/)]+)(?:\s*\/\s*([^\s)]+))?\s*\)$/i.exec(
+      trimmed,
+    );
+  if (colorMatch) {
+    const space = colorMatch[1]!.toLowerCase();
+    const r = parseChannel(colorMatch[2]!);
+    const g = parseChannel(colorMatch[3]!);
+    const b = parseChannel(colorMatch[4]!);
+    const alpha = parseAlpha(colorMatch[5]);
+    if (space === "srgb") {
+      const hex = `#${[r, g, b]
+        .map((c) =>
+          Math.round(clamp01(c) * 255)
+            .toString(16)
+            .padStart(2, "0"),
+        )
+        .join("")}`;
+      return { hex, alpha };
+    }
+    const lr = srgbToLinear(r);
+    const lg = srgbToLinear(g);
+    const lb = srgbToLinear(b);
+    return {
+      hex: linearRgbToHex(
+        1.2249401763 * lr - 0.2249401763 * lg,
+        -0.0420569547 * lr + 1.0420569547 * lg,
+        -0.0196375546 * lr - 0.0786360456 * lg + 1.0982736002 * lb,
+      ),
+      alpha,
+    };
+  }
+  return undefined;
 };
 
 /**

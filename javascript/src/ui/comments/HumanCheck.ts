@@ -7,6 +7,7 @@
 // the page answers `not-required` and `token()` gives an empty token, which the widget doesn't send.
 
 import type { HumanCheckAction, HumanCheckAppearance } from "../../contract/HumanCheck";
+import { isSafeHttpUrl } from "../SafeUrl";
 
 /** The CDN's base URL when the widget isn't given one. */
 export const DEFAULT_COMMENTS_CDN_BASE_URL = "https://cdn.calmlens.com/v1";
@@ -59,7 +60,13 @@ export const renderHumanCheck = (options: {
   onInteractive?: () => void;
 }) => {
   const base = (options.cdnBaseUrl ?? DEFAULT_COMMENTS_CDN_BASE_URL).replace(/\/+$/, "");
-  const url = new URL(`${base}/embed/human-check`, location.href);
+  const url = new URL(
+    `${base}/embed/human-check`,
+    typeof location !== "undefined" ? location.href : undefined,
+  );
+  if (!isSafeHttpUrl(url.href)) {
+    throw new HumanCheckError("The human check CDN URL must use http or https");
+  }
   url.searchParams.set("origin", location.origin);
   url.searchParams.set("theme", options.theme);
   if (options.action) url.searchParams.set("action", options.action);

@@ -5,11 +5,10 @@ import type {
   CalmLensAppClientOptions,
   UploadedAsset,
 } from "../client/CalmLensTypes";
-import { browserHumanCheck, canShowHumanCheck } from "./BrowserHumanCheck";
-import { type CalmLensMessages, resolveMessages } from "./Messages";
+import type { CalmLensMessages } from "./Messages";
 import { createProgressFetch } from "./ProgressFetch";
+import { isSafePreviewUri } from "./SafeUrl";
 import { tokenRequestHeaders } from "./TokenRequest";
-import { uploaderColorScheme } from "./UploaderTheme";
 
 /**
  * Where a file is in the upload: picked and waiting for `start()` (with `autoUpload: false`),
@@ -59,6 +58,13 @@ export interface UploadItem<F extends UploadFile = UploadFile> {
   readonly errorCode?: string;
   /** The size limit in bytes a file was over, with `file/too-large` or `upload/too-large`. */
   readonly limitBytes?: number;
+  /** Whether a finished `pending` upload can re-check its status on `retry()`. */
+  readonly canRetryCheck?: boolean;
+}
+
+export interface UploadNotice {
+  readonly code: "file/too-many" | "file/directory";
+  readonly limit?: number;
 }
 
 /** A finished upload that wasn't blocked, which your app saves with its record. */
@@ -73,6 +79,7 @@ export interface UploadSnapshot<F extends UploadFile = UploadFile> {
   readonly items: readonly UploadItem<F>[];
   /** Whether any file is still waiting, uploading or being checked. */
   readonly busy: boolean;
+  readonly notice?: UploadNotice;
 }
 
 /** The part of `CalmLensAppClient` the uploader uses, which `MockCalmLensAppClient` also has. */
@@ -231,7 +238,7 @@ const isBlob = (file: UploadFile): file is UploadFile & Blob =>
 /** An image preview for a picked file: its own URI, or an object URL for a browser file. */
 const createPreviewUrl = (file: UploadFile) => {
   if (!file.type.startsWith("image/")) return undefined;
-  if (file.uri) return file.uri;
+  if (file.uri) return isSafePreviewUri(file.uri) ? file.uri : undefined;
   return isBlob(file) && typeof URL.createObjectURL === "function"
     ? URL.createObjectURL(file)
     : undefined;
@@ -247,11 +254,19 @@ const isRejected = (status: AssetModerationStatus | undefined) =>
 
 const sleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener("abort", () => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+    const onAbort = () => {
       clearTimeout(timer);
       resolve();
-    });
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
   });
 
 /**
@@ -290,20 +305,34 @@ let nextKey = 0;
  * decision. It holds no UI: the React, Vue, Svelte and web components render its snapshot, and
  * you can render your own with `subscribe`, which also makes it a Svelte store.
  */
+export type DefaultHumanCheckFactory<F extends UploadFile = UploadFile> = (
+  options: UploadControllerOptions<F>,
+  signal?: AbortSignal,
+) => CalmLensAppClientOptions["humanCheck"] | undefined;
+
 export class UploadController<F extends UploadFile = UploadFile> {
   #options: UploadControllerOptions<F>;
+  readonly #defaultHumanCheck?: DefaultHumanCheckFactory<F>;
   #snapshot: UploadSnapshot<F> = { items: [], busy: false };
   readonly #listeners = new Set<(snapshot: UploadSnapshot<F>) => void>();
   readonly #aborts = new Map<string, AbortController>();
   /** How to check each upload again, with the client and token it was uploaded with. */
-  readonly #checks = new Map<string, (assetId: string) => Promise<CheckedAsset>>();
+  readonly #checks = new Map<
+    string,
+    (assetId: string, signal: AbortSignal) => Promise<CheckedAsset>
+  >();
   /** How the uploader's site checks uploads, once its theme is loaded. */
   #siteHumanCheck?: UploaderTheme["humanCheck"];
   /** The human check started when files were picked, while it runs. */
   #humanCheckRun?: Promise<void>;
+  #humanCheckAbort?: AbortController;
 
-  constructor(options: UploadControllerOptions<F>) {
+  constructor(
+    options: UploadControllerOptions<F>,
+    defaultHumanCheck?: DefaultHumanCheckFactory<F>,
+  ) {
     this.#options = options;
+    this.#defaultHumanCheck = defaultHumanCheck;
   }
 
   /** The current options. */
@@ -357,11 +386,16 @@ export class UploadController<F extends UploadFile = UploadFile> {
     };
   };
 
+  /** Reports a non-item uploader notice (e.g. a dropped folder when no files were added). */
+  setNotice(notice: UploadNotice | undefined): void {
+    this.#set(this.#snapshot.items, notice);
+  }
+
   /**
    * Adds files from a file input, a drop, a paste or a phone's picker, and starts uploading them,
    * or keeps them `selected` with `autoUpload: false`.
    */
-  addFiles(files: Iterable<F> | ArrayLike<F>): void {
+  addFiles(files: Iterable<F> | ArrayLike<F>, noticeOverride?: UploadNotice): void {
     const {
       multiple = false,
       maxFiles = DEFAULT_MAX_FILES,
@@ -370,12 +404,21 @@ export class UploadController<F extends UploadFile = UploadFile> {
       autoUpload = true,
     } = this.#options;
     let picked = Array.from(files as ArrayLike<F>);
-    if (picked.length === 0) return;
+    if (picked.length === 0) {
+      if (noticeOverride) this.#set(this.#snapshot.items, noticeOverride);
+      return;
+    }
+    let notice: UploadNotice | undefined = noticeOverride;
     if (!multiple) {
+      if (picked.length > 1) notice = { code: "file/too-many", limit: 1 };
       picked = picked.slice(0, 1);
       for (const item of this.#snapshot.items) this.remove(item.key);
     }
-    const room = (multiple ? maxFiles : 1) - this.#snapshot.items.length;
+    const limit = multiple ? maxFiles : 1;
+    const room = limit - this.#snapshot.items.length;
+    if (picked.length > Math.max(0, room)) {
+      notice = { code: "file/too-many", limit };
+    }
     const added = picked.slice(0, Math.max(0, room)).map((file): UploadItem<F> => {
       const key = `upload-${++nextKey}`;
       const previewUrl = createPreviewUrl(file);
@@ -396,7 +439,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
           }
         : { key, file, previewUrl, stage: autoUpload ? "queued" : "selected", progress: null };
     });
-    this.#set([...this.#snapshot.items, ...added]);
+    this.#set([...this.#snapshot.items, ...added], notice);
     for (const item of added) if (item.stage === "failed") this.#options.onFailed?.(item);
     if (added.some((item) => item.stage !== "failed")) this.#prepareHumanCheck();
     this.#pump();
@@ -411,34 +454,29 @@ export class UploadController<F extends UploadFile = UploadFile> {
   #prepareHumanCheck() {
     const mode = this.#siteHumanCheck;
     const { upload, uploaderId, createClient, baseUrl } = this.#options;
-    const humanCheck = this.#humanCheckRunner();
-    if (this.#humanCheckRun || !mode || mode === "off" || upload || !uploaderId || !humanCheck)
-      return;
+    if (this.#humanCheckRun || !mode || mode === "off" || upload || !uploaderId) return;
+    const abort = new AbortController();
+    const humanCheck = this.#humanCheckRunner(abort.signal);
+    if (!humanCheck) return;
+    this.#humanCheckAbort = abort;
     const options = { uploaderId, baseUrl, humanCheck };
     const client = createClient ? createClient(options) : new CalmLensAppClient(options);
-    this.#humanCheckRun = Promise.resolve(client.passHumanCheck?.({ mode, action: "upload" }))
+    const run = Promise.resolve(
+      client.passHumanCheck?.({ mode, action: "upload" }, { signal: abort.signal }),
+    )
       .catch(() => undefined)
       .finally(() => {
-        this.#humanCheckRun = undefined;
+        if (this.#humanCheckRun === run) {
+          this.#humanCheckRun = undefined;
+          this.#humanCheckAbort = undefined;
+        }
       });
+    this.#humanCheckRun = run;
   }
 
-  /** The human check `humanCheck` sets, or CalmLens's own where a browser can show it. */
-  #humanCheckRunner(): CalmLensAppClientOptions["humanCheck"] {
-    const { humanCheck, cdnBaseUrl, element, messages: overrides } = this.#options;
-    const messages = resolveMessages(overrides);
-    return (
-      humanCheck ??
-      (canShowHumanCheck()
-        ? browserHumanCheck({
-            cdnBaseUrl,
-            title: messages.humanCheck,
-            prompt: messages.humanCheckPrompt,
-            theme: element && uploaderColorScheme(element),
-            anchor: element,
-          })
-        : undefined)
-    );
+  /** The human check `humanCheck` sets, or the host's default check when available. */
+  #humanCheckRunner(signal?: AbortSignal): CalmLensAppClientOptions["humanCheck"] {
+    return this.#options.humanCheck ?? this.#defaultHumanCheck?.(this.#options, signal);
   }
 
   /** Uploads every `selected` file, for an uploader with `autoUpload: false`. */
@@ -503,22 +541,25 @@ export class UploadController<F extends UploadFile = UploadFile> {
 
   /** Cancels every upload and empties the list, without calling `onRemoved`. */
   clear(): void {
+    this.#humanCheckAbort?.abort();
+    this.#humanCheckAbort = undefined;
+    this.#humanCheckRun = undefined;
     for (const abort of this.#aborts.values()) abort.abort();
     this.#aborts.clear();
     this.#checks.clear();
     for (const item of this.#snapshot.items) revokePreviewUrl(item.previewUrl);
-    this.#set([]);
+    this.#set([], undefined);
   }
 
   #find(key: string) {
     return this.#snapshot.items.find((item) => item.key === key);
   }
 
-  #set(items: UploadItem<F>[]) {
+  #set(items: readonly UploadItem<F>[], notice: UploadNotice | undefined = this.#snapshot.notice) {
     const busy = items.some(
       (item) => item.stage === "queued" || item.stage === "uploading" || item.stage === "checking",
     );
-    this.#snapshot = { items, busy };
+    this.#snapshot = notice ? { items, busy, notice } : { items, busy };
     for (const listener of this.#listeners) listener(this.#snapshot);
   }
 
@@ -541,7 +582,6 @@ export class UploadController<F extends UploadFile = UploadFile> {
     const abort = new AbortController();
     this.#aborts.set(key, abort);
     this.#update(key, { stage: "uploading", progress: 0 });
-    const options = this.#options;
     let lastProgressEmit = 0;
     let lastProgressValue: number | null = 0;
     let pendingProgress: number | null | undefined;
@@ -592,7 +632,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
       let asset: CheckedAsset;
       if (assetId && check) {
         this.#update(key, { stage: "checking", progress: null });
-        asset = await check(assetId);
+        asset = await check(assetId, abort.signal);
       } else {
         const client = await this.#clientFor(file, abort.signal, onProgress);
         asset = await client.create();
@@ -601,11 +641,12 @@ export class UploadController<F extends UploadFile = UploadFile> {
         if (check) this.#checks.set(key, check);
         this.#update(key, { stage: "checking", progress: null, assetId: asset.id });
       }
-      const deadline = Date.now() + (options.decisionTimeoutMs ?? DEFAULT_DECISION_TIMEOUT_MS);
+      const deadline =
+        Date.now() + (this.#options.decisionTimeoutMs ?? DEFAULT_DECISION_TIMEOUT_MS);
       for (let delay = 1000; !asset.settled && check && Date.now() < deadline; delay *= 2) {
         await sleep(Math.min(delay, Math.max(0, deadline - Date.now())), abort.signal);
         if (abort.signal.aborted) return;
-        asset = await check(asset.id);
+        asset = await check(asset.id, abort.signal);
       }
       if (abort.signal.aborted) return;
       if (asset.failed) {
@@ -613,17 +654,22 @@ export class UploadController<F extends UploadFile = UploadFile> {
         this.#checks.delete(key);
         this.#update(key, { stage: "failed", progress: null });
         const item = this.#find(key);
-        if (item) options.onFailed?.(item);
+        if (item) this.#options.onFailed?.(item);
         return;
       }
       const upload: CalmLensUpload<F> = { assetId: asset.id, status: asset.status, file };
       const refusal = isRejected(asset.status) ? undefined : await this.#refusal(upload);
       if (abort.signal.aborted) return;
-      this.#update(key, { stage: "complete", status: asset.status, refusal });
+      this.#update(key, {
+        stage: "complete",
+        status: asset.status,
+        refusal,
+        canRetryCheck: asset.status === "pending" && Boolean(check),
+      });
       const item = this.#find(key);
       if (!item) return;
-      if (isRejected(asset.status) || refusal !== undefined) options.onRejected?.(item);
-      else options.onUploaded?.(upload);
+      if (isRejected(asset.status) || refusal !== undefined) this.#options.onRejected?.(item);
+      else this.#options.onUploaded?.(upload);
     } catch (error) {
       if (abort.signal.aborted) return;
       const errorCode = CalmLensError.isCalmLensError(error)
@@ -645,7 +691,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
         limitBytes: typeof limitBytes === "number" ? limitBytes : undefined,
       });
       const item = this.#find(key);
-      if (item) options.onFailed?.(item);
+      if (item) this.#options.onFailed?.(item);
     } finally {
       clearProgressTimer();
       if (this.#aborts.get(key) === abort) this.#aborts.delete(key);
@@ -671,7 +717,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
     onProgress: (sent: number, total: number) => void,
   ): Promise<{
     create: () => Promise<CheckedAsset>;
-    retrieve?: (assetId: string) => Promise<CheckedAsset>;
+    retrieve?: (assetId: string, retrySignal: AbortSignal) => Promise<CheckedAsset>;
   }> {
     const { upload, checkStatus, uploaderId, createClient, baseUrl } = this.#options;
     if (upload) {
@@ -681,7 +727,8 @@ export class UploadController<F extends UploadFile = UploadFile> {
           return checkedCustomUpload(assetId, status);
         },
         retrieve: checkStatus
-          ? async (assetId) => checkedCustomUpload(assetId, await checkStatus(assetId, { signal }))
+          ? async (assetId, retrySignal) =>
+              checkedCustomUpload(assetId, await checkStatus(assetId, { signal: retrySignal }))
           : undefined,
       };
     }
@@ -690,15 +737,17 @@ export class UploadController<F extends UploadFile = UploadFile> {
         message: "The uploader needs an uploaderId or an upload function",
       });
     }
-    const options = {
+    const clientOptions: CalmLensAppClientOptions = {
       uploaderId,
       token: await this.#tokenFor(file, signal),
       baseUrl,
-      humanCheck: this.#humanCheckRunner(),
+      humanCheck: this.#humanCheckRunner(signal),
       signal,
       uploadFetch: createProgressFetch(onProgress, { totalBytes: file.size }) as typeof fetch,
     };
-    const client = createClient ? createClient(options) : new CalmLensAppClient(options);
+    const client = createClient
+      ? createClient(clientOptions)
+      : new CalmLensAppClient(clientOptions);
     return {
       create: async () => {
         // A check started when the files were picked finishes first, so this upload isn't refused.
@@ -713,7 +762,8 @@ export class UploadController<F extends UploadFile = UploadFile> {
           }),
         );
       },
-      retrieve: async (assetId) => checkedUploaderUpload(await client.assets.retrieve({ assetId })),
+      retrieve: async (assetId, retrySignal) =>
+        checkedUploaderUpload(await client.assets.retrieve({ assetId }, { signal: retrySignal })),
     };
   }
 
@@ -741,7 +791,8 @@ export class UploadController<F extends UploadFile = UploadFile> {
 
 export const createUploadController = <F extends UploadFile = UploadFile>(
   options: UploadControllerOptions<F>,
-): UploadController<F> => new UploadController(options);
+  defaultHumanCheck?: DefaultHumanCheckFactory<F>,
+): UploadController<F> => new UploadController(options, defaultHumanCheck);
 
 /**
  * The upload options a provider (`CalmLensProvider`, `provideCalmLens`, `setCalmLensContext`)

@@ -39,7 +39,7 @@ export const COMMENT_RULES = `
 }
 [data-cl-part="comments-header-account"] { display: contents; }
 [data-cl-part="comments-sort"] { display: inline-flex; align-items: center; gap: 8px; font-size: 0.875em; }
-[data-cl-part="comments-select"] { padding-block: 4px; padding-inline: 8px; }
+[data-cl-part="comments-select"] { padding-block: 4px; padding-inline: 8px; font-size: max(1rem, 1em); }
 @supports (appearance: base-select) and selector(::picker(select)) {
   [data-cl-part="comments-select"], [data-cl-part="comments-select"]::picker(select) {
     appearance: base-select;
@@ -99,7 +99,7 @@ export const COMMENT_RULES = `
 [data-cl-part="comments-account-toggle"] {
   display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 0.875em; font-weight: 500;
   margin: 0; padding-block: 4px; padding-inline: 10px; min-block-size: 32px; cursor: pointer; color: inherit;
-  background: var(--calmlens-surface); border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-control-radius);
+  background: var(--calmlens-surface); border: 1px solid var(--calmlens-control-border); border-radius: var(--calmlens-control-radius);
 }
 [data-cl-part="comments-account-toggle"]::after {
   content: ""; inline-size: 0.45em; block-size: 0.45em; margin-block-start: -0.2em;
@@ -110,7 +110,7 @@ export const COMMENT_RULES = `
 /* The panel drops down over the thread instead of pushing it down, so it needs an opaque ground:
    the widget's surface over the site theme's background, or the system's for its colour scheme. */
 [data-cl-part="comments-account-actions"] {
-  position: absolute; inset-block-start: calc(100% + 6px); inset-inline-end: 0; z-index: 10;
+  position: fixed; inset-block-start: 0; inset-inline-start: 0; margin: 0; z-index: 2147483646;
   display: grid; gap: 4px; justify-items: stretch; min-inline-size: 240px; max-inline-size: min(320px, 90vw); padding: 8px;
   border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-radius);
   background: linear-gradient(var(--calmlens-surface), var(--calmlens-surface)), var(--calmlens-site-background, Canvas);
@@ -119,6 +119,7 @@ export const COMMENT_RULES = `
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
   box-shadow: 0 4px 12px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.32));
 }
+[data-cl-part="comments-account-actions"][popover]:not(:popover-open) { display: none; }
 /* The picture row: the picture beside Change picture and Remove, with any note under them. */
 [data-cl-part="comments-avatar-settings"] { display: flex; align-items: center; gap: 12px; padding: 4px; }
 [data-cl-part="comments-avatar-settings"] > [data-cl-part="comments-avatar"] { inline-size: 44px; block-size: 44px; font-size: 1.125rem; }
@@ -139,7 +140,7 @@ export const COMMENT_RULES = `
 [data-cl-part="comments-field"] { display: grid; gap: 4px; font-size: 0.875em; max-inline-size: 360px; }
 [data-cl-part="comments-field"] input { padding-block: 8px; padding-inline: 10px; font-size: 1rem; }
 [data-cl-part="comments-input"] {
-  inline-size: 100%; min-block-size: 3em; padding-block: 10px; padding-inline: 12px; resize: vertical; line-height: 1.5;
+  inline-size: 100%; min-block-size: 3em; padding-block: 10px; padding-inline: 12px; resize: vertical; line-height: 1.5; font-size: max(1rem, 1em);
 }
 [data-cl-part="comments-buttons"] { display: flex; flex-wrap: wrap; gap: 8px; }
 [data-cl-part="comments-note"] { margin: 0; font-size: 0.875em; color: var(--calmlens-muted); }
@@ -156,14 +157,14 @@ export const COMMENT_RULES = `
 [data-cl-part="comment-author"] { font-weight: 600; overflow-wrap: anywhere; }
 /* Keep text, media and actions on one reading edge beside the avatar. */
 [data-cl-part="comment"]:has(> [data-cl-part="comment-header"] > [data-cl-part="comments-avatar"]) {
-  --avatar-size: 36px; padding-inline-start: calc(var(--avatar-size) + 12px);
+  --calmlens-avatar-size: 36px; padding-inline-start: calc(var(--calmlens-avatar-size) + 12px);
 }
 [data-cl-part="comment-header"] { position: relative; }
 [data-cl-part="comment-header"] > [data-cl-part="comments-avatar"] {
   position: absolute; inset-inline-end: calc(100% + 12px); inset-block-start: 0;
-  inline-size: var(--avatar-size); block-size: var(--avatar-size);
+  inline-size: var(--calmlens-avatar-size); block-size: var(--calmlens-avatar-size);
 }
-[data-cl-part="comments-list"] [data-cl-part="comments-list"] [data-cl-part="comment"]:has(> [data-cl-part="comment-header"] > [data-cl-part="comments-avatar"]) { --avatar-size: 26px; }
+[data-cl-part="comments-list"] [data-cl-part="comments-list"] [data-cl-part="comment"]:has(> [data-cl-part="comment-header"] > [data-cl-part="comments-avatar"]) { --calmlens-avatar-size: 26px; }
 [data-cl-part="comments-list"] [data-cl-part="comments-list"] [data-cl-part="comments-avatar"] { font-size: 0.75rem; }
 [data-cl-part="comment-time"], [data-cl-part="comment-edited"] { font-size: 0.9em; }
 [data-cl-part="comment"][data-cl-status="removed"] [data-cl-part="comment-author"],
@@ -248,6 +249,14 @@ export const COMMENT_RULES = `
 [data-cl-part="comments-more-replies"] { padding-inline-start: min(2.5rem, 10%); padding-block-end: 12px; }
 [data-cl-part="comments-more-replies"] [data-cl-part="comments-action"] { color: var(--calmlens-link); }
 [data-cl-part="comments-more"] { display: grid; justify-items: center; gap: 8px; }
+@media (forced-colors: active) {
+  [data-cl-part="comments-select"],
+  [data-cl-part="comments-account-toggle"],
+  [data-cl-part="comments-account-actions"],
+  [data-cl-part="comments-input"],
+  [data-cl-part="comments-field"] input { border-color: CanvasText; }
+  [data-cl-part="comments-action"][aria-pressed="true"] { color: Highlight; }
+}
 `;
 
 export const COMMENTS_STYLES = /* @__PURE__ */ [WIDGET_STYLES, COMPOSER_RULES, COMMENT_RULES].join(

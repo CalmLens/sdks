@@ -24,6 +24,7 @@ export {
   isImageReady,
   pickAssetSource,
 } from "./Asset";
+export { createUploadController } from "./BrowserUpload";
 export type { IconName, WidgetIcons } from "./Icons";
 export { ICON_ATTRIBUTES, ICONS, iconPath } from "./Icons";
 export type { ImageOptions, ImageView } from "./Image";
@@ -62,11 +63,11 @@ export type {
   UploadControllerOptions,
   UploadFile,
   UploadItem,
+  UploadNotice,
   UploadSnapshot,
   UploadStage,
 } from "./UploadController";
 export {
-  createUploadController,
   isFileAccepted,
   UploadController,
   withProvidedOptions,

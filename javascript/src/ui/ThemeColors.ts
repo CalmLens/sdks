@@ -157,6 +157,8 @@ export interface ThemeColors {
   text: string;
   muted: string;
   border: string;
+  /** Interactive control borders (inputs, selects, buttons), meeting WCAG 3:1 non-text contrast. */
+  controlBorder: string;
   /** Buttons and highlights. */
   primary: string;
   /** Text on `primary`: black or white. */
@@ -209,6 +211,11 @@ export const resolveThemeColors = (theme: ThemeInput, scheme: ColorScheme): Them
     text,
     muted: ensureContrast(mixColors(text, background, 0.72), grounds, WCAG_TEXT_CONTRAST),
     border: ensureContrast(mixColors(text, background, 0.12), grounds, BORDER_CONTRAST),
+    controlBorder: ensureContrast(
+      mixColors(text, background, 0.48),
+      grounds,
+      WCAG_NON_TEXT_CONTRAST,
+    ),
     primary,
     primaryText: textOnColor(primary),
     link: ensureContrast(primary, grounds, WCAG_TEXT_CONTRAST),
@@ -234,6 +241,7 @@ export const themeProperties = (
     "--calmlens-site-text": colors.text,
     "--calmlens-site-muted": colors.muted,
     "--calmlens-site-border": colors.border,
+    "--calmlens-site-control-border": colors.controlBorder,
     "--calmlens-site-primary": colors.primary,
     "--calmlens-site-primary-text": colors.primaryText,
     "--calmlens-site-link": colors.link,
@@ -251,6 +259,7 @@ export const THEME_PROPERTY_NAMES = [
   "--calmlens-site-text",
   "--calmlens-site-muted",
   "--calmlens-site-border",
+  "--calmlens-site-control-border",
   "--calmlens-site-primary",
   "--calmlens-site-primary-text",
   "--calmlens-site-link",

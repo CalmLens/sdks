@@ -8,11 +8,17 @@
 export const tokenRequestHeaders = (tokenUrl: string): Record<string, string> => {
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (typeof document === "undefined" || typeof location === "undefined") return headers;
-  // A relative URL is always the page's own, even where the page has no origin of its own.
-  let sameOrigin = !/^([a-z][a-z\d+.-]*:|\/\/)/i.test(tokenUrl);
-  if (!sameOrigin) {
+  let sameOrigin = false;
+  if (location.origin === "null") {
+    const baseHref = document.querySelector<HTMLBaseElement>("base[href]")?.getAttribute("href");
+    if (!baseHref) {
+      sameOrigin =
+        tokenUrl.trim() === tokenUrl && !/^([a-z][a-z\d+.-]*:|\/\/|\/\\|\\\\)/i.test(tokenUrl);
+    }
+  } else {
     try {
-      sameOrigin = new URL(tokenUrl).origin === location.origin;
+      const base = document.baseURI || location.href;
+      sameOrigin = new URL(tokenUrl, base).origin === location.origin;
     } catch {
       return headers;
     }

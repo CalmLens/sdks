@@ -37,12 +37,17 @@ export interface CalmLensMessages {
   failed: string;
   "file/not-accepted": string;
   "file/too-large": string;
+  "file/too-many": string;
+  "file/too-many-one": string;
+  "file/directory": string;
   /**
    * In place of `file/too-large` and `upload/too-large` when the limit is known; `{size}` is
    * replaced with it, such as `20 MiB`.
    */
   tooLargeLimit: string;
   retry: string;
+  /** `{name}` is replaced with the file name. */
+  retryFile: string;
   /** `{name}` is replaced with the file name. */
   remove: string;
   /** `{name}` is replaced with the file name. */
@@ -121,6 +126,9 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   failed: "We couldn't upload this file. Please try again.",
   "file/not-accepted": "This type of file isn't accepted.",
   "file/too-large": "This file is too large.",
+  "file/too-many": "You can upload up to {limit} files at once.",
+  "file/too-many-one": "Only one file can be uploaded at a time.",
+  "file/directory": "Folders can't be uploaded. Please choose individual files.",
   "upload/too-large": "This file is too large.",
   tooLargeLimit: "This file is too large. Files can be up to {size}.",
   "uploader/origin-not-allowed": "Uploads aren't accepted from this page.",
@@ -132,6 +140,7 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   "human-check/required": "We couldn't check you're human. Please try again.",
   "sdk/cancelled": "Cancelled.",
   retry: "Retry",
+  retryFile: "Retry {name}",
   remove: "Remove {name}",
   cancel: "Cancel {name}",
   sensitiveTitle: "Sensitive content",
@@ -204,16 +213,21 @@ export const getUploadItemOutcome = (
  * A byte count for people, such as `1.2 MiB`: binary units, labelled as such, the unit of every
  * CalmLens size limit.
  */
-export const formatBytes = (bytes: number): string => {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KiB", "MiB", "GiB"];
+export const formatBytes = (bytes: number, locale?: string): string => {
+  const lang =
+    locale ??
+    (typeof document !== "undefined" ? document.documentElement?.lang || undefined : undefined);
+  const format = (n: number, maxFractionDigits: number) =>
+    new Intl.NumberFormat(lang, { maximumFractionDigits: maxFractionDigits }).format(n);
+  if (bytes < 1024) return `${format(bytes, 0)} B`;
+  const units = ["KiB", "MiB", "GiB", "TiB"];
   let value = bytes / 1024;
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) {
     value /= 1024;
     unit++;
   }
-  return `${value >= 10 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+  return `${value >= 10 ? format(Math.round(value), 0) : format(value, 1)} ${units[unit]}`;
 };
 
 /** Everything a file's row shows, worked out once for every framework's uploader. */
@@ -224,6 +238,10 @@ export interface UploadItemView {
   /** Sent bytes from 0 to 100, or `undefined` for an indeterminate bar while checking. */
   progressPercent?: number;
   canRetry: boolean;
+  /** The retry button's accessible name, including the file name. */
+  retryLabel: string;
+  /** The progress bar's accessible name, including the file name. */
+  progressLabel: string;
   /**
    * The remove button's accessible name: cancel while the file is busy, when the button cancels
    * the upload and keeps its row to retry.
@@ -247,15 +265,22 @@ export const describeUploadItem = (
   icons?: WidgetIcons,
 ): UploadItemView => {
   const busy = isUploadItemBusy(item);
+  const message = getUploadItemMessage(item, messages);
   return {
-    message: getUploadItemMessage(item, messages),
+    message,
     outcome: getUploadItemOutcome(item),
     busy,
     progressPercent:
       item.stage === "uploading" && item.progress !== null
         ? Math.round(item.progress * 100)
         : undefined,
-    canRetry: item.stage === "failed" && !item.errorCode?.startsWith("file/"),
+    canRetry:
+      (item.stage === "failed" &&
+        !item.errorCode?.startsWith("file/") &&
+        item.refusal === undefined) ||
+      (item.stage === "complete" && item.status === "pending" && Boolean(item.canRetryCheck)),
+    retryLabel: formatMessage(messages.retryFile || messages.retry, { name: item.file.name }),
+    progressLabel: `${item.file.name}: ${message}`,
     removeLabel: formatMessage(busy ? messages.cancel : messages.remove, { name: item.file.name }),
     fileIcon: item.previewUrl
       ? ""
@@ -279,14 +304,25 @@ export interface UploaderView {
   showDropzone: boolean;
   chooseLabel: string;
   hint?: string;
+  notice?: string;
 }
 
 export const describeUploader = (
   snapshot: UploadSnapshot,
   options: Pick<UploadControllerOptions, "multiple" | "maxFileSize">,
   messages: CalmLensMessages,
-): UploaderView => ({
-  showDropzone: Boolean(options.multiple) || snapshot.items.length === 0,
-  chooseLabel: options.multiple ? messages.chooseFiles : messages.chooseFile,
-  hint: getDropzoneHint(messages, options.maxFileSize),
-});
+): UploaderView => {
+  const notice = snapshot.notice
+    ? snapshot.notice.code === "file/too-many" && snapshot.notice.limit === 1
+      ? messages["file/too-many-one"]
+      : formatMessage(messages[snapshot.notice.code] ?? messages.failed, {
+          limit: String(snapshot.notice.limit ?? ""),
+        })
+    : undefined;
+  return {
+    showDropzone: Boolean(options.multiple) || snapshot.items.length === 0,
+    chooseLabel: options.multiple ? messages.chooseFiles : messages.chooseFile,
+    hint: getDropzoneHint(messages, options.maxFileSize),
+    notice,
+  };
+};
