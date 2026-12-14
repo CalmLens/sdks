@@ -1,4 +1,4 @@
-import { render } from "lit-html";
+import { nothing, render } from "lit-html";
 import CalmLensAppClient from "../../client/CalmLensAppClient";
 import { CalmLensError } from "../../client/CalmLensError";
 import type { AssetModerationStatus } from "../../client/CalmLensTypes";
@@ -179,6 +179,7 @@ let nextComposerId = 0;
 
 class ComposerWidgetView implements ComposerWidget {
   readonly #root: HTMLElement;
+  readonly #renderBefore: Comment;
   readonly #errorId = `calmlens-composer-error-${++nextComposerId}`;
   #options: ComposerOptions;
   #messages: ComposerMessages;
@@ -205,7 +206,9 @@ class ComposerWidgetView implements ComposerWidget {
     this.#messages = resolveComposerMessages(options.messages);
     this.#value = options.value ?? options.defaultValue ?? "";
     this.#root.setAttribute("data-cl-widget", "composer");
-    this.#root.replaceChildren();
+    // Render before a per-instance marker so destroy() + remount on the same element gets a fresh lit-html part.
+    this.#renderBefore = root.ownerDocument.createComment("");
+    this.#root.replaceChildren(this.#renderBefore);
     this.#syncTheme();
     this.#syncControllerOptions();
     this.#render();
@@ -277,6 +280,7 @@ class ComposerWidgetView implements ComposerWidget {
     this.#unsubscribe = undefined;
     this.#controller?.clear();
     this.#controller = undefined;
+    render(nothing, this.#root, { renderBefore: this.#renderBefore });
     this.#root.replaceChildren();
     this.#form = undefined;
   }
@@ -727,6 +731,7 @@ class ComposerWidgetView implements ComposerWidget {
           : undefined,
       }),
       this.#root,
+      { renderBefore: this.#renderBefore },
     );
 
     this.#form = this.#root.querySelector("form") ?? undefined;

@@ -141,6 +141,7 @@ const pickerIconTemplate = (name: "folder" | "check", icons?: WidgetIcons): Temp
 
 class Picker implements MediaPicker {
   readonly #root: HTMLElement;
+  readonly #renderBefore: Comment;
   #options: MediaPickerOptions;
   #api: PickerApi;
   #apiKey: string;
@@ -177,7 +178,9 @@ class Picker implements MediaPicker {
     this.#folder = normaliseFolder(options.folder);
 
     root.setAttribute("data-cl-widget", "picker");
-    root.replaceChildren();
+    // Render before a per-instance marker so destroy() + remount on the same element gets a fresh lit-html part.
+    this.#renderBefore = root.ownerDocument.createComment("");
+    root.replaceChildren(this.#renderBefore);
     this.#applyTheme();
     if (options.initialPage) {
       this.#items = [...options.initialPage.items];
@@ -287,6 +290,7 @@ class Picker implements MediaPicker {
     this.#request?.abort();
     this.#fileIcons.clear();
     applySiteTheme(this.#root, undefined);
+    render(nothing, this.#root, { renderBefore: this.#renderBefore });
     this.#root.replaceChildren();
     this.#root.removeAttribute("data-cl-widget");
   }
@@ -600,6 +604,7 @@ class Picker implements MediaPicker {
         </div>
       `,
       this.#root,
+      { renderBefore: this.#renderBefore },
     );
 
     if (hadGridFocus) this.#focusActive();

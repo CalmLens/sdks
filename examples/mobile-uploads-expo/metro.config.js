@@ -4,9 +4,9 @@ const { getDefaultConfig } = require("expo/metro-config");
 
 const config = getDefaultConfig(__dirname);
 
-// `@calmlens/sdk` and `@calmlens/react-native` are linked from `javascript` and `react-native`
+// `calmlens` and `@calmlens/react-native` are linked from `javascript` and `react-native`
 // in this repo (see the README). Metro only bundles files it watches, so watch their real folders.
-const linked = ["node_modules/calmlens", "node_modules/@calmlens/sdk", "node_modules/@calmlens/react-native"]
+const linked = ["node_modules/calmlens", "node_modules/@calmlens/react-native"]
   .map((entry) => {
     try {
       return fs.realpathSync(path.join(__dirname, entry));

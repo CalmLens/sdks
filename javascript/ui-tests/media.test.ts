@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock, onTestFinished } from "bun:test";
 import { fireEvent, waitFor, within } from "@testing-library/dom";
-import { enableHls, type PickedAsset, type PickerPage } from "../src/ui";
+import { createMediaPicker, enableHls, type PickedAsset, type PickerPage } from "../src/ui";
 import { MEDIA_BINDINGS, type Mounted } from "./media-bindings";
 
 const ASSET = "https://cdn.calmlens.com/v1/assets/proj_1/ast_1";
@@ -557,5 +557,48 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
       optionA,
     );
     expect(optionA.querySelector("img")).toBe(thumbA);
+  });
+});
+
+describe("createMediaPicker remount", () => {
+  it("renders folders and items again after destroy and remount on the same element", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    onTestFinished(() => host.remove());
+
+    const page: PickerPage = {
+      items: [asset("ast_remount")],
+      folders: [{ path: "/photos", name: "Photos" }],
+      nextCursor: null,
+    };
+    const selected: PickedAsset[][] = [];
+    const first = createMediaPicker(host, {
+      project: PROJECT,
+      token: "pick_1",
+      initialPage: page,
+      messages,
+      onSelect: () => {},
+    });
+    expect(within(host).getByRole("option", { name: "ast_remount.jpg" })).toBeInstanceOf(
+      HTMLElement,
+    );
+    first.destroy();
+    expect(host.childElementCount).toBe(0);
+
+    const second = createMediaPicker(host, {
+      project: PROJECT,
+      token: "pick_1",
+      initialPage: page,
+      messages,
+      onSelect: (items) => selected.push([...items]),
+    });
+    onTestFinished(() => second.destroy());
+
+    const view = within(host);
+    expect(view.getByRole("button", { name: "Photos" })).toBeInstanceOf(HTMLElement);
+    fireEvent.click(view.getByRole("option", { name: "ast_remount.jpg" }));
+    fireEvent.click(view.getByRole("button", { name: messages.pickerSelect }));
+    await waitFor(() => expect(selected).toHaveLength(1));
+    expect(selected[0]?.map((item) => item.id)).toEqual(["ast_remount"]);
   });
 });

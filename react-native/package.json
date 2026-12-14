@@ -56,13 +56,13 @@
     "prepack": "node scripts/vendor-swift.mjs && tsc"
   },
   "peerDependencies": {
-    "@calmlens/sdk": ">=0.52.0",
+    "calmlens": ">=0.52.0",
     "expo": ">=57",
     "react": ">=19",
     "react-native": ">=0.86"
   },
   "devDependencies": {
-    "@calmlens/sdk": "file:../javascript",
+    "calmlens": "file:../javascript",
     "@types/react": "~19.2.2",
     "expo": "~57.0.29",
     "react": "19.2.3",

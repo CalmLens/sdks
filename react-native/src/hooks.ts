@@ -1,4 +1,4 @@
-// Headless React & React Native upload hooks built on `@calmlens/sdk/app` with zero native module
+// Headless React & React Native upload hooks built on `calmlens/app` with zero native module
 // or browser DOM imports. Works in Expo Go, development builds, and web.
 
 import {
@@ -9,7 +9,7 @@ import {
   type UploadFile,
   type UploadSnapshot,
   withProvidedOptions,
-} from "@calmlens/sdk/app";
+} from "calmlens/app";
 import {
   createContext,
   createElement,
@@ -36,8 +36,8 @@ export type {
   UploadItem,
   UploadSnapshot,
   UploadStage,
-} from "@calmlens/sdk/app";
-export { createUploadController, isFileAccepted, withProvidedOptions } from "@calmlens/sdk/app";
+} from "calmlens/app";
+export { createUploadController, isFileAccepted, withProvidedOptions } from "calmlens/app";
 
 const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ||

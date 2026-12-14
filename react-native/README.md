@@ -112,7 +112,7 @@ For custom upload screens or Expo Go compatibility without native modules, impor
 import { useCalmLensUpload } from "@calmlens/react-native/hooks";
 ```
 
-When bundling for Expo Web, `@calmlens/react-native` resolves to `@calmlens/sdk/react` automatically via the `browser` export condition.
+When bundling for Expo Web, `@calmlens/react-native` resolves to `calmlens/react` automatically via the `browser` export condition.
 
 ### Moderated assets and viewers
 

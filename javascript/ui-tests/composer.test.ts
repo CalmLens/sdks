@@ -341,4 +341,34 @@ describe("CalmLensComposer bindings", () => {
       ).toBe("");
     });
   }
+
+  it("renders and submits again after destroy and remount on the same element", async () => {
+    const received: string[] = [];
+    const host = mountRoot();
+    const first = createComposer(host, {
+      label: "Your post",
+      submitLabel: "Post",
+      onSubmit: async () => {},
+    });
+    expect(within(host).getByRole("button", { name: "Post" })).toBeInstanceOf(HTMLElement);
+    first.destroy();
+    expect(host.childElementCount).toBe(0);
+
+    const second = createComposer(host, {
+      label: "Your post",
+      submitLabel: "Post",
+      onSubmit: async (submission) => {
+        received.push(submission.text);
+      },
+    });
+    cleanups.push(() => second.destroy());
+
+    const screen = within(host);
+    const textarea = screen.getByRole("textbox", { name: "Your post" }) as HTMLTextAreaElement;
+    textarea.value = "Remounted post";
+    fireEvent.input(textarea);
+    fireEvent.click(screen.getByRole("button", { name: "Post" }));
+
+    await waitFor(() => expect(received).toEqual(["Remounted post"]));
+  });
 });
