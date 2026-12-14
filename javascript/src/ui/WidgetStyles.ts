@@ -35,14 +35,25 @@ export const WIDGET_STYLES = `
   position: absolute; inline-size: 1px; block-size: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
 }
-[data-cl-widget] [data-cl-part="comments-select"],
-[data-cl-widget] [data-cl-part="comments-field"] input,
-[data-cl-widget] [data-cl-part="comments-input"],
-[data-cl-widget] [data-cl-part="composer-input"],
-[data-cl-widget] [data-cl-part="composer-box"],
-[data-cl-widget] [data-cl-part="picker-search"],
-[data-cl-widget] [data-cl-part="viewer-page-field"] {
-  font: inherit; color: inherit; background: var(--calmlens-surface);
+:where(
+  [data-cl-widget] [data-cl-part="comments-select"],
+  [data-cl-widget] [data-cl-part="comments-field"] input,
+  [data-cl-widget] [data-cl-part="comments-input"],
+  [data-cl-widget] [data-cl-part="composer-input"],
+  [data-cl-widget] [data-cl-part="composer-box"],
+  [data-cl-widget] [data-cl-part="picker-search"],
+  [data-cl-widget] [data-cl-part="viewer-page-field"]
+) {
+  font-size: inherit; line-height: inherit;
+}
+:where([data-cl-widget]) [data-cl-part="comments-select"],
+:where([data-cl-widget]) [data-cl-part="comments-field"] :where(input),
+:where([data-cl-widget]) [data-cl-part="comments-input"],
+:where([data-cl-widget]) [data-cl-part="composer-input"],
+:where([data-cl-widget]) [data-cl-part="composer-box"],
+:where([data-cl-widget]) [data-cl-part="picker-search"],
+:where([data-cl-widget]) [data-cl-part="viewer-page-field"] {
+  font-family: inherit; font-weight: inherit; font-style: inherit; color: inherit; background: var(--calmlens-surface);
   border: 1px solid var(--calmlens-control-border); border-radius: var(--calmlens-control-radius);
 }
 [data-cl-part="spinner"] { display: block; width: 1.25em; height: 1.25em; flex: none; stroke-width: 2.5; }

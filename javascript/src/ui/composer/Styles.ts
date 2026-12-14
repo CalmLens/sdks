@@ -45,12 +45,12 @@ export const COMPOSER_RULES = `
 [data-cl-part="composer-footer"] [data-cl-part="composer-attachments"] { margin-inline-end: auto; min-inline-size: 0; }
 [data-cl-part="composer-footer"] [data-cl-button] { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
 [data-cl-part="composer-attachments"] { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; max-inline-size: 100%; }
-[data-cl-part="composer-attach"] {
+[data-cl-button][data-cl-part="composer-attach"] {
   display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px;
   padding: 0; color: var(--calmlens-muted); border-radius: var(--calmlens-control-radius);
 }
 [data-cl-part="composer-attach"] svg { width: 20px; height: 20px; }
-[data-cl-part="composer-attach"]:hover:not(:disabled) { color: var(--calmlens-accent); }
+[data-cl-button][data-cl-part="composer-attach"]:hover:not(:disabled) { color: var(--calmlens-accent); }
 [data-cl-part="composer-box"] > [data-cl-part="composer-attachment-list"] {
   padding: 0 12px 8px;
 }

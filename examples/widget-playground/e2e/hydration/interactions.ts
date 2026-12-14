@@ -195,7 +195,11 @@ export async function captureStates(page: Page, shots: Map<string, Buffer>) {
   await button(pdf, "Next page").click();
   await show("DocumentPages", "DocumentNext", pdf.getByText("Page 2 of 2"));
   await button(pdf, "Zoom in").click();
-  await show("DocumentPages", "DocumentZoom", pdf.getByText("Second page"));
+  await show(
+    "DocumentPages",
+    "DocumentZoom",
+    pdf.locator('[data-cl-part="viewer-text-layer"]').getByText("Second page"),
+  );
   await read("AssetError", "Unavailable");
   const video = root("CalmLensVideo").locator("video");
   await frame(root("CalmLensVideo"));

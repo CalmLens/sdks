@@ -1933,7 +1933,28 @@ class CommentsWidgetView implements CommentsWidget {
       }
     };
 
-    this.#stopAccountFloat = autoUpdate(toggle, panel, () => void place());
+    let raf = 0;
+    let positioned = false;
+    const schedule = () => {
+      if (!positioned || typeof requestAnimationFrame !== "function") {
+        positioned = true;
+        void place();
+        return;
+      }
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        void place();
+      });
+    };
+    const stopAuto = autoUpdate(toggle, panel, schedule);
+    this.#stopAccountFloat = () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      stopAuto();
+    };
   }
 
   #render() {

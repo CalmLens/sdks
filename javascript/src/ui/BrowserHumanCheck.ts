@@ -172,7 +172,28 @@ export const floatHumanCheckFrame = (
       stopAutoUpdate = undefined;
       placingAnchor = nextAnchor;
       if (nextAnchor) {
-        stopAutoUpdate = autoUpdate(nextAnchor, holder, () => void placeAnchor(nextAnchor));
+        let raf = 0;
+        let positioned = false;
+        const schedule = () => {
+          if (!positioned || typeof requestAnimationFrame !== "function") {
+            positioned = true;
+            void placeAnchor(nextAnchor);
+            return;
+          }
+          if (raf) return;
+          raf = requestAnimationFrame(() => {
+            raf = 0;
+            void placeAnchor(nextAnchor);
+          });
+        };
+        const stopAuto = autoUpdate(nextAnchor, holder, schedule);
+        stopAutoUpdate = () => {
+          if (raf) {
+            cancelAnimationFrame(raf);
+            raf = 0;
+          }
+          stopAuto();
+        };
       } else {
         const onViewport = () => placeFallback();
         window.addEventListener("resize", onViewport, { passive: true });
