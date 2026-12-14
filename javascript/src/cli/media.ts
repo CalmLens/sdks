@@ -556,10 +556,28 @@ export const sendMediaImport = async (options: {
 const isImagePath = (item: MediaImportItem) =>
   /\.(jpe?g|png|webp|gif|avif|heic|heif|bmp|tiff?|svg)$/i.test(item.name);
 
+const normalizeFolderPath = (path: string) =>
+  path
+    .split("/")
+    .map((segment) => segment.trim())
+    .filter(Boolean)
+    .join("/");
+
+const ancestorPaths = (clean: string): string[] => {
+  if (!clean) return [];
+  const segments = clean.split("/");
+  const paths: string[] = [];
+  for (let i = 1; i <= segments.length; i++) {
+    paths.push(segments.slice(0, i).join("/"));
+  }
+  return paths;
+};
+
 /**
  * Uploads through a server client: by URL, which CalmLens fetches itself, or for originals over
  * the remote URL limit, downloaded here and sent in parts. Folder paths are created as needed under
- * `rootFolderId` and cached for the run.
+ * `rootFolderId` and cached for the run. Newly created folders that end up empty after failed
+ * uploads are cleaned up so interrupted or failed imports leave no orphan folders behind.
  */
 export const clientTarget = (
   client: CalmLensServerClient,
@@ -568,6 +586,10 @@ export const clientTarget = (
   const fetcher = options.fetch ?? fetch;
   const folders = new Map<string, Promise<string | null>>();
   folders.set("", Promise.resolve(options.rootFolderId ?? null));
+  const createdFolders = new Map<string, string>();
+  const succeededPaths = new Set<string>();
+  const activeCounts = new Map<string, number>();
+  const pendingCleanup = new Map<string, Promise<void>>();
 
   const findChild = async (parentId: string | null, name: string) => {
     for await (const folder of client.folders.list({
@@ -580,21 +602,21 @@ export const clientTarget = (
   };
 
   const folderId = (path: string): Promise<string | null> => {
-    const clean = path
-      .split("/")
-      .map((segment) => segment.trim())
-      .filter(Boolean)
-      .join("/");
+    const clean = normalizeFolderPath(path);
     const known = folders.get(clean);
     if (known) return known;
     const slash = clean.lastIndexOf("/");
     const name = clean.slice(slash + 1).slice(0, 100);
     const created = (async () => {
+      const cleanup = pendingCleanup.get(clean);
+      if (cleanup) await cleanup;
       const parentId = await folderId(slash === -1 ? "" : clean.slice(0, slash));
       const existing = await findChild(parentId, name);
       if (existing) return existing;
       try {
-        return (await client.folders.create({ name, parentId })).id;
+        const folder = await client.folders.create({ name, parentId });
+        createdFolders.set(clean, folder.id);
+        return folder.id;
       } catch (error) {
         // Another upload created it first.
         if (error instanceof CalmLensError && error.code === "folder/duplicate-name") {
@@ -609,50 +631,104 @@ export const clientTarget = (
     return created;
   };
 
+  const hasChild = (parentPath: string) => {
+    const prefix = `${parentPath}/`;
+    for (const candidate of createdFolders.keys()) {
+      if (candidate.startsWith(prefix)) return true;
+    }
+    for (const [candidate, count] of activeCounts) {
+      if (count > 0 && candidate.startsWith(prefix)) return true;
+    }
+    return false;
+  };
+
+  const cleanupUnusedFolders = async (paths: string[]) => {
+    for (const path of paths) {
+      const next = (activeCounts.get(path) ?? 1) - 1;
+      if (next <= 0) activeCounts.delete(path);
+      else activeCounts.set(path, next);
+    }
+    for (let i = paths.length - 1; i >= 0; i--) {
+      const path = paths[i]!;
+      if (
+        !createdFolders.has(path) ||
+        succeededPaths.has(path) ||
+        activeCounts.has(path) ||
+        hasChild(path)
+      ) {
+        continue;
+      }
+      const id = createdFolders.get(path)!;
+      createdFolders.delete(path);
+      folders.delete(path);
+      const del = client.folders.delete({ folderId: id }).then(
+        () => true,
+        () => false,
+      );
+      const settled = del.then(() => undefined);
+      pendingCleanup.set(path, settled);
+      const deleted = await del;
+      if (pendingCleanup.get(path) === settled) pendingCleanup.delete(path);
+      if (!deleted) break;
+    }
+  };
+
   return {
     upload: async (item) => {
-      const fields = {
-        name: item.name,
-        externalId: item.publicId,
-        folderId: item.folder ? await folderId(item.folder) : (options.rootFolderId ?? null),
-        ...(item.tags.length ? { tags: item.tags } : {}),
-        ...(Object.keys(item.context).length
-          ? {
-              metadata: Object.entries(item.context).map(([id, value]) => ({ id, value })),
-            }
-          : {}),
-      };
-      const limit = isImagePath(item) ? REMOTE_URL_LIMIT_BYTES.image : REMOTE_URL_LIMIT_BYTES.other;
-      const sendDownloaded = async () => {
-        const response = await fetcher(item.url);
-        if (!response.ok) throw new Error(`${item.url} answered ${response.status}`);
-        await client.assets.create({ ...fields, content: await response.blob() });
-      };
+      const folderPath = item.folder ? normalizeFolderPath(item.folder) : "";
+      const paths = ancestorPaths(folderPath);
+      for (const path of paths) {
+        activeCounts.set(path, (activeCounts.get(path) ?? 0) + 1);
+      }
       try {
-        if (item.bytes !== undefined && item.bytes > limit) {
-          await sendDownloaded();
-        } else {
-          try {
-            await client.assets.create({ ...fields, url: item.url });
-          } catch (error) {
-            // An original of unknown size over the remote URL limit: send it in parts instead.
-            if (
-              item.bytes === undefined &&
-              error instanceof CalmLensError &&
-              error.code === "upload/too-large"
-            ) {
-              await sendDownloaded();
-            } else {
-              throw error;
+        const fields = {
+          name: item.name,
+          externalId: item.publicId,
+          folderId: folderPath ? await folderId(folderPath) : (options.rootFolderId ?? null),
+          ...(item.tags.length ? { tags: item.tags } : {}),
+          ...(Object.keys(item.context).length
+            ? {
+                metadata: Object.entries(item.context).map(([id, value]) => ({ id, value })),
+              }
+            : {}),
+        };
+        const limit = isImagePath(item)
+          ? REMOTE_URL_LIMIT_BYTES.image
+          : REMOTE_URL_LIMIT_BYTES.other;
+        const sendDownloaded = async () => {
+          const response = await fetcher(item.url);
+          if (!response.ok) throw new Error(`${item.url} answered ${response.status}`);
+          await client.assets.create({ ...fields, content: await response.blob() });
+        };
+        try {
+          if (item.bytes !== undefined && item.bytes > limit) {
+            await sendDownloaded();
+          } else {
+            try {
+              await client.assets.create({ ...fields, url: item.url });
+            } catch (error) {
+              // An original of unknown size over the remote URL limit: send it in parts instead.
+              if (
+                item.bytes === undefined &&
+                error instanceof CalmLensError &&
+                error.code === "upload/too-large"
+              ) {
+                await sendDownloaded();
+              } else {
+                throw error;
+              }
             }
           }
+          for (const path of paths) succeededPaths.add(path);
+          return "imported";
+        } catch (error) {
+          if (error instanceof CalmLensError && error.code === "asset/duplicate-external-id") {
+            return "skipped";
+          }
+          throw error;
         }
-        return "imported";
-      } catch (error) {
-        if (error instanceof CalmLensError && error.code === "asset/duplicate-external-id") {
-          return "skipped";
-        }
-        throw error;
+      } finally {
+        await cleanupUnusedFolders(paths);
       }
     },
   };

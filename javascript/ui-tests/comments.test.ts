@@ -653,6 +653,47 @@ describe("<calmlens-comments>", () => {
     expect(sent?.headers["x-turnstile-token"]).toBeUndefined();
   });
 
+  it("shows humanCheckPrompt on the email sign-in form while Turnstile runs or asks to interact", async () => {
+    const api = serve({
+      "GET /posts": () => page([]),
+      "POST /sessions/email-code": () => ({}),
+    });
+    const element = mountElement(api, { "cdn-base-url": "https://cdn.test/v1" });
+    fireEvent.click(await within(element).findByRole("button", { name: "msg:sign-in" }));
+    const email = await within(element).findByRole("textbox", { name: "msg:email" });
+    fireEvent.input(email, { target: { value: "ada@example.com" } });
+    expect(within(element).queryByText("msg:human-check-prompt")).toBeNull();
+
+    const frame = within(element).getByTitle("msg:human-check") as HTMLIFrameElement;
+    // Interactive Turnstile prompt appears and is announced when Cloudflare requests interaction.
+    dispatchEvent(
+      new MessageEvent("message", {
+        data: { calmlensHumanCheck: 1, type: "interactive" },
+        origin: "https://cdn.test",
+        source: frame.contentWindow,
+      }),
+    );
+    await within(element).findByText("msg:human-check-prompt");
+    await waitFor(() =>
+      expect(within(element).getByRole("status").textContent).toBe("msg:human-check-prompt"),
+    );
+
+    // Submitting while waiting on Turnstile keeps the prompt visible instead of only a blank spinner.
+    fireEvent.click(within(element).getByRole("button", { name: "msg:send-code" }));
+    const form = email.closest("form")!;
+    expect(within(form).getByText("msg:human-check-prompt")).toBeTruthy();
+
+    dispatchEvent(
+      new MessageEvent("message", {
+        data: { calmlensHumanCheck: 1, type: "token", token: "human-ok" },
+        origin: "https://cdn.test",
+        source: frame.contentWindow,
+      }),
+    );
+    await within(element).findByRole("textbox", { name: "msg:code" });
+    expect(within(element.querySelector("form")!).queryByText("msg:human-check-prompt")).toBeNull();
+  });
+
   describe("signed in", () => {
     beforeEach(() => {
       localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
@@ -664,10 +705,11 @@ describe("<calmlens-comments>", () => {
       fireEvent.click(within(field.closest("form")!).getByRole("button", { name: "msg:post" }));
     };
 
-    it("shows a suspended reader a notice with its end in place of the comment box and Reply", async () => {
+    it("shows a suspended reader a notice with its end in place of the comment box, Reply, and Edit", async () => {
       const until = Date.now() + 60_000;
       const api = serve({
-        "GET /posts": () => page([comment("cmt_1")], null, [], { status: "suspended", until }),
+        "GET /posts": () =>
+          page([comment("cmt_1", { own: true })], null, [], { status: "suspended", until }),
       });
       const element = mountElement(api);
       const end = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -675,11 +717,13 @@ describe("<calmlens-comments>", () => {
       expect(api.sent[0]?.headers.authorization).toBe("Bearer clas_Grace");
       expect(within(element).queryByRole("textbox", { name: "msg:composer" })).toBeNull();
       expect(within(element).queryByRole("button", { name: "msg:reply" })).toBeNull();
+      expect(within(element).queryByRole("button", { name: "msg:edit" })).toBeNull();
+      expect(within(element).getByRole("button", { name: "msg:delete" })).toBeTruthy();
     });
 
-    it("swaps the comment box for the notice when a post is refused for a ban", async () => {
+    it("swaps the comment box for the notice and hides Edit when a post is refused for a ban", async () => {
       const api = serve({
-        "GET /posts": () => page([comment("cmt_1")]),
+        "GET /posts": () => page([comment("cmt_1", { own: true })]),
         "POST /posts": () =>
           new Response(
             JSON.stringify({
@@ -692,6 +736,7 @@ describe("<calmlens-comments>", () => {
       });
       const element = mountElement(api);
       await within(element).findByRole("button", { name: "msg:reply" });
+      expect(within(element).getByRole("button", { name: "msg:edit" })).toBeTruthy();
       await post(element, "Hello");
       await waitFor(() =>
         expect(within(element).queryByRole("textbox", { name: "msg:composer" })).toBeNull(),
@@ -700,6 +745,7 @@ describe("<calmlens-comments>", () => {
         expect(within(element).getByRole("status").textContent).toBe("msg:restricted"),
       );
       expect(within(element).queryByRole("button", { name: "msg:reply" })).toBeNull();
+      expect(within(element).queryByRole("button", { name: "msg:edit" })).toBeNull();
     });
 
     it("posts a comment, focuses it and announces it", async () => {

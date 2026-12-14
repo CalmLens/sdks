@@ -76,8 +76,10 @@ export interface CalmLensMessages {
   pickerAllFiles: string;
   /** The media picker's list of subfolders, for screen readers. */
   pickerFolders: string;
-  /** The media picker's grid of files, for screen readers. */
+  /** The media picker's grid of files, for screen readers; also used for plural item counts. */
   pickerFiles: string;
+  /** Singular label when one file is loaded in the media picker. */
+  pickerFile: string;
   pickerLoading: string;
   /** A folder with no files. */
   pickerEmpty: string;
@@ -157,6 +159,7 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   pickerPath: "Folder",
   pickerAllFiles: "All files",
   pickerFolders: "Folders",
+  pickerFile: "File",
   pickerFiles: "Files",
   pickerLoading: "Loading…",
   pickerEmpty: "There are no files here yet.",

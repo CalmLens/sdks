@@ -133,15 +133,35 @@ pub(crate) struct TokenClaims {
     pub(crate) parent_id: Option<String>,
 }
 
+fn project_allows_origin(origins: &[Value], origin: &str) -> bool {
+    origins.iter().filter_map(Value::as_str).any(|allowed| {
+        if allowed == origin {
+            return true;
+        }
+        if let Some(base) = allowed.strip_suffix(":*") {
+            return origin == base
+                || origin
+                    .strip_prefix(base)
+                    .and_then(|rest| rest.strip_prefix(':'))
+                    .is_some_and(|port| {
+                        (1..=5).contains(&port.len()) && port.bytes().all(|byte| byte.is_ascii_digit())
+                    });
+        }
+        false
+    })
+}
+
 impl Backend {
     /// Checks a browser upload through uploader `uploader_id` before it is created, as the API does:
-    /// the uploader must exist, and one whose access is `token` (or any upload sending a token)
-    /// needs `token`, signed with the mock's key for this uploader, unexpired and unused. Returns
-    /// what the token sets and its nonce.
+    /// the uploader must exist and be enabled, the origin must be accepted by the project's
+    /// `origins`/`nativeApps` settings, and one whose access is `token` (or any upload sending a
+    /// token) needs `token`, signed with the mock's key for this uploader, unexpired and unused.
+    /// Returns what the token sets and its nonce.
     pub(crate) fn check_uploader_upload(
         &self,
         uploader_id: &str,
         token: Option<&str>,
+        origin: Option<&str>,
     ) -> crate::Result<(TokenClaims, Option<String>)> {
         let error = |code: ErrorCode| {
             let status = code.http_status().map_or(400, |status| status.as_u16());
@@ -153,6 +173,24 @@ impl Backend {
             .iter()
             .find(|uploader| uploader["id"] == uploader_id)
             .ok_or_else(|| error(ErrorCode::UploaderNotFound))?;
+        if uploader["enabled"] != true {
+            return Err(error(ErrorCode::UploaderDisabled));
+        }
+        let settings = self.discussions.settings.as_ref();
+        if let Some(origins) = settings
+            .and_then(|site| site.get("origins"))
+            .and_then(Value::as_array)
+            .filter(|list| !list.is_empty())
+        {
+            let native_apps = settings.and_then(|site| site["nativeApps"].as_bool()) == Some(true);
+            let allowed = match origin {
+                None => native_apps,
+                Some(origin) => project_allows_origin(origins, &origin.to_lowercase()),
+            };
+            if !allowed {
+                return Err(error(ErrorCode::UploaderOriginNotAllowed));
+            }
+        }
         if token.is_none() && uploader["access"] != "token" {
             return Ok((TokenClaims::default(), None));
         }

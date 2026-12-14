@@ -337,23 +337,39 @@ struct CommentRow: View {
   }
 
   @ViewBuilder private var actions: some View {
-    HStack(spacing: 4) {
+    HStack(spacing: 12) {
       if thread.reactions {
         Button(likeText) { Task { await model.toggleLike(comment) } }
           .disabled(!model.signedIn || comment.own)
+          .padding(.vertical, 6)
+          .contentShape(Rectangle())
           .accessibilityLabel(messages["like"])
           .accessibilityValue(messages.format("likes", ["count": comment.likes]))
           .accessibilityAddTraits(comment.liked ? .isSelected : [])
           .accessibilityIdentifier("comment.\(id).like")
       }
       if model.signedIn && model.restriction == nil && thread.isOpen && comment.depth == 0 {
-        Button(messages["reply"]) { model.replyingTo = id }.accessibilityIdentifier("comment.\(id).reply")
+        Button(messages["reply"]) { model.replyingTo = id }
+          .padding(.vertical, 6)
+          .contentShape(Rectangle())
+          .accessibilityIdentifier("comment.\(id).reply")
       }
       if comment.own {
-        Button(messages["edit"]) { model.startEdit(comment) }.accessibilityIdentifier("comment.\(id).edit")
-        Button(messages["delete"]) { model.confirmingDelete = id }.accessibilityIdentifier("comment.\(id).delete")
+        if model.restriction == nil {
+          Button(messages["edit"]) { model.startEdit(comment) }
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+            .accessibilityIdentifier("comment.\(id).edit")
+        }
+        Button(messages["delete"]) { model.confirmingDelete = id }
+          .padding(.vertical, 6)
+          .contentShape(Rectangle())
+          .accessibilityIdentifier("comment.\(id).delete")
       } else if model.signedIn {
-        Button(messages["report"]) { Task { await model.report(id) } }.accessibilityIdentifier("comment.\(id).report")
+        Button(messages["report"]) { Task { await model.report(id) } }
+          .padding(.vertical, 6)
+          .contentShape(Rectangle())
+          .accessibilityIdentifier("comment.\(id).report")
       }
     }
     .buttonStyle(.borderless)

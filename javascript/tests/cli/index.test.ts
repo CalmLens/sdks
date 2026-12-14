@@ -130,6 +130,73 @@ for (const kind of ["node", "binary"] as const) {
         instances: [{ category: "hate", qualifiers: [] }],
       });
       expect(await detectTestTrigger(keyedBody, projectId.slice(-8))).toBeUndefined();
+
+      // --json writes valid { ok: false, error: { code, message } } JSON to stdout on CLI failures.
+      const jsonCliFail = await run(["trigger", "unknown", "--json", ...credentials]);
+      expect(jsonCliFail.exitCode).toBe(1);
+      expect(JSON.parse(jsonCliFail.stdout)).toEqual({
+        ok: false,
+        error: { code: "cli/error", message: expect.stringContaining("Unknown trigger") },
+      });
+
+      // --json writes API error codes when a request is rejected (including importStopped).
+      const rejectServer = Bun.serve({
+        port: 0,
+        fetch() {
+          return Response.json(
+            { code: "auth/unauthenticated", message: "Invalid API key" },
+            { status: 401 },
+          );
+        },
+      });
+      try {
+        const apiFail = await run([
+          "trigger",
+          "clean",
+          "--json",
+          "--api-key",
+          "bad-key",
+          "--project-id",
+          projectId,
+          "--api-url",
+          `${rejectServer.url}v1`,
+        ]);
+        expect(apiFail.exitCode).toBe(1);
+        expect(JSON.parse(apiFail.stdout)).toEqual({
+          ok: false,
+          error: {
+            code: "auth/unauthenticated",
+            message: expect.stringContaining("auth/unauthenticated"),
+          },
+        });
+
+        const urlsFile = join(directory, "urls.txt");
+        await Bun.write(urlsFile, "https://example.com/photo.jpg\n");
+        const importFail = await run([
+          "media",
+          "import",
+          "--from",
+          "cloudinary",
+          urlsFile,
+          "--json",
+          "--api-key",
+          "bad-key",
+          "--project-id",
+          projectId,
+          "--api-url",
+          `${rejectServer.url}v1`,
+        ]);
+        expect(importFail.exitCode).toBe(1);
+        expect(JSON.parse(importFail.stdout)).toEqual({
+          ok: false,
+          error: {
+            code: "auth/unauthenticated",
+            message: expect.stringContaining("Import stopped:"),
+          },
+        });
+      } finally {
+        rejectServer.stop(true);
+      }
     } finally {
       server.stop(true);
       await rm(directory, { recursive: true, force: true });

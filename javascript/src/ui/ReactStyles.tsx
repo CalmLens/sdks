@@ -30,7 +30,7 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
 const reactMajor = typeof React.version === "string" ? Number.parseInt(React.version, 10) : 0;
 const SUPPORTS_STYLE_PRECEDENCE = Number.isFinite(reactMajor) && reactMajor >= 19;
 
-const headStyleCounts = new Map<string, number>();
+const headStyleCounts = /* @__PURE__ */ new Map<string, number>();
 
 function LegacyWidgetStyles({
   sheets,

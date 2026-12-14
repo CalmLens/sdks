@@ -15,6 +15,7 @@ import com.calmlens.params.ViewerClaims;
 import com.calmlens.testing.MockCalmLensServerClient;
 import com.google.gson.JsonParser;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -59,6 +60,27 @@ class AssetUrlSigningTest {
     // Over a day is the CDN's to refuse: the URL is signed for the lifetime given.
     SignedAssetUrl signed = client().cdn().signAssetUrlAt(CdnSignAssetUrlParams.builder().setAssetId("asset_XyZ789").setExpiresIn(86_401L).build(), 1_000_000L);
     assertEquals(Instant.ofEpochSecond(1_000 + 86_401), signed.getExpiresAt());
+  }
+
+  @Test void acceptsIntAndDurationExpiresInOverloads() {
+    long now = 1796330109000L - 60_000;
+    SignedAssetUrl fromLong = client().cdn().signAssetUrlAt(CdnSignAssetUrlParams.builder().setAssetId("asset_XyZ789")
+        .setExpiresIn(60L).build(), now);
+    SignedAssetUrl fromInt = client().cdn().signAssetUrlAt(CdnSignAssetUrlParams.builder().setAssetId("asset_XyZ789")
+        .setExpiresIn(60).build(), now);
+    SignedAssetUrl fromDuration = client().cdn().signAssetUrlAt(CdnSignAssetUrlParams.builder().setAssetId("asset_XyZ789")
+        .setExpiresIn(Duration.ofMinutes(1)).build(), now);
+    assertEquals(fromLong.getUrl(), fromInt.getUrl());
+    assertEquals(fromLong.getUrl(), fromDuration.getUrl());
+    assertEquals(Instant.ofEpochSecond(1796330109L), fromDuration.getExpiresAt());
+
+    CdnSignAssetUrlParams unset = CdnSignAssetUrlParams.builder().setAssetId("asset_XyZ789")
+        .setExpiresIn(Duration.ofMinutes(1)).setExpiresIn((Duration) null).build();
+    assertTrue(unset.getExpiresIn().isEmpty());
+
+    CalmLensException subSecond = assertThrows(CalmLensException.class,
+        () -> CdnSignAssetUrlParams.builder().setAssetId("asset_XyZ789").setExpiresIn(Duration.ofMillis(1500)).build());
+    assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, subSecond.getCode());
   }
 
   @Test void theMockCdnServesUrlsTheClientSignsAndRefusesOthers() throws Exception {

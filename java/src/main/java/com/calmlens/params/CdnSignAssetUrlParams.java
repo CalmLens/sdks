@@ -4,6 +4,7 @@ import com.calmlens.internal.Patch;
 import com.calmlens.internal.Required;
 import com.calmlens.models.CdnResource;
 import com.calmlens.models.ImageTransformOptions;
+import java.time.Duration;
 import org.jspecify.annotations.Nullable;
 
 /** Options for {@code cdn().signAssetUrl}: the asset, by ID or external ID, and the grant. */
@@ -92,6 +93,30 @@ public final class CdnSignAssetUrlParams extends ApiParams {
      * @return this builder
      */
     public Builder setExpiresIn(@Nullable Long value) { this.expiresIn = value; return this; }
+
+    /**
+     * @param value the grant's lifetime in whole seconds, from 1 to 86400; 3600 when unset
+     * @return this builder
+     */
+    public Builder setExpiresIn(int value) { this.expiresIn = (long) value; return this; }
+
+    /**
+     * @param value the grant's lifetime as a duration, in whole seconds from 1 to 86400; null unsets it
+     * @return this builder
+     * @throws com.calmlens.exception.InvalidArgumentException when {@code value} has sub-second precision
+     */
+    public Builder setExpiresIn(@Nullable Duration value) {
+      if (value == null) {
+        this.expiresIn = null;
+        return this;
+      }
+      if (value.getNano() != 0) {
+        throw com.calmlens.exception.CalmLensException.of(com.calmlens.ErrorCodes.SDK_INVALID_ARGUMENT,
+            "expiresIn must be a whole number of seconds, at least 1");
+      }
+      this.expiresIn = value.getSeconds();
+      return this;
+    }
 
     /**
      * @param value the resource the URL is signed for and ends in (only a URL signed for {@code original} serves the exact upload); {@code rendered} when unset; null unsets it

@@ -208,4 +208,9 @@ namespace {
     {
         return htmlspecialchars($text, ENT_QUOTES);
     }
+
+    function wp_parse_url(string $url, int $component = -1): mixed
+    {
+        return parse_url($url, $component);
+    }
 }

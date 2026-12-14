@@ -1,5 +1,6 @@
 import ExpoModulesCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The CalmLens views for React Native: the SwiftUI comments, uploader, media picker and asset views,
 /// with their props and events. The module's functions answer what the views ask JavaScript for: an
@@ -45,7 +46,7 @@ actor JSRequests<Value: Sendable> {
   private var waiting: [String: CheckedContinuation<Value, any Error>] = [:]
 
   /// Sends the request through `dispatch` and waits for its answer.
-  func ask(timeoutSeconds: UInt64 = 60, _ dispatch: @escaping @MainActor ([String: Any]) -> Void) async throws -> Value {
+  func ask(timeoutSeconds: UInt64 = 60, _ dispatch: @escaping @MainActor @Sendable ([String: Any]) -> Void) async throws -> Value {
     let requestId = UUID().uuidString
     return try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { continuation in
@@ -108,16 +109,34 @@ private func utTypes(for accept: [String]) -> [UTType] {
   static var sources: [String: CalmLensMediaSource] = [:]
 }
 
+/// Sends an Expo `EventDispatcher` safely across `@Sendable` closures onto the main actor.
+private struct SendableEventDispatcher: @unchecked Sendable {
+  let dispatch: EventDispatcher
+
+  @MainActor
+  func callAsFunction(_ payload: [String: Any]) {
+    dispatch(payload)
+  }
+}
+
 /// The app's picker, run in JavaScript.
 struct JSFilePicker: CalmLensFilePicker {
-  let dispatch: @MainActor ([String: Any]) -> Void
+  let dispatch: @MainActor @Sendable ([String: Any]) -> Void
   let multiple: Bool
   let accept: [String]
 
   func pick(from source: CalmLensFileSource, multiple: Bool, accept: [UTType]) async -> [PickedFile] {
     let request = dispatch
-    let details: [String: Any] = ["source": source.rawValue, "multiple": self.multiple, "accept": self.accept.joined(separator: ",")]
-    return (try? await PickRequests.shared.ask(timeoutSeconds: 600) { payload in request(payload.merging(details) { $1 }) }) ?? []
+    let sourceName = source.rawValue
+    let isMultiple = self.multiple
+    let acceptValue = self.accept.joined(separator: ",")
+    return (try? await PickRequests.shared.ask(timeoutSeconds: 600) { payload in
+      var merged = payload
+      merged["source"] = sourceName
+      merged["multiple"] = isMultiple
+      merged["accept"] = acceptValue
+      request(merged)
+    }) ?? []
   }
 }
 
@@ -173,18 +192,27 @@ private struct ReportedHeightKey: PreferenceKey {
 private struct VerticalAutoSizing<Content: View>: View {
   let shadowNodeProxy: ExpoSwiftUI.ShadowNodeProxy
   @ViewBuilder let content: () -> Content
+  @State private var measuredHeight: CGFloat = 0
 
   var body: some View {
-    content()
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .fixedSize(horizontal: false, vertical: true)
-      .background {
-        GeometryReader { proxy in
-          Color.clear.preference(key: ReportedHeightKey.self, value: proxy.size.height)
-        }
+    Color.clear
+      .frame(maxWidth: .infinity, minHeight: measuredHeight > 0 ? measuredHeight : nil, maxHeight: .infinity, alignment: .topLeading)
+      .overlay(alignment: .topLeading) {
+        content()
+          .frame(maxWidth: .infinity, alignment: .topLeading)
+          .fixedSize(horizontal: false, vertical: true)
+          .background {
+            GeometryReader { proxy in
+              Color.clear.preference(key: ReportedHeightKey.self, value: proxy.size.height)
+            }
+          }
       }
+      .clipped()
       .onPreferenceChange(ReportedHeightKey.self) { height in
         guard height > 0 else { return }
+        if measuredHeight != height {
+          measuredHeight = height
+        }
         shadowNodeProxy.setStyleSize?(nil, NSNumber(value: Double(height)))
       }
   }
@@ -233,12 +261,12 @@ struct CalmLensUploaderView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
 
   var body: some View {
     let types = utTypes(for: props.accept)
-    let request = props.onUploadTokenRequest
-    let pick = props.onPickRequest
+    let request = SendableEventDispatcher(dispatch: props.onUploadTokenRequest)
+    let pick = SendableEventDispatcher(dispatch: props.onPickRequest)
     VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy) {
       CalmLensUploader(
         uploaderId: props.uploaderId, uploadToken: props.requestsUploadTokens ? nil : props.uploadToken,
-        uploadTokens: props.requestsUploadTokens ? { try await TextRequests.shared.ask { request($0) } } : nil, multiple: props.multiple,
+        uploadTokens: props.requestsUploadTokens ? { @Sendable in try await TextRequests.shared.ask { request($0) } } : nil, multiple: props.multiple,
         accept: types, baseURL: props.baseUrl, cdnBaseURL: props.cdnBaseUrl ?? WebViewHumanCheck.defaultCDNBaseURL,
         messages: CalmLensMessages.uploader.with(props.messages),
         filePicker: props.picksFiles ? JSFilePicker(dispatch: { pick($0) }, multiple: props.multiple, accept: props.accept) : nil,
@@ -323,7 +351,7 @@ struct CalmLensAssetView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
 
   @ViewBuilder private var asset: some View {
     if let playerId = props.playerId {
-      let dispatch = props.onMediaSource
+      let dispatch = SendableEventDispatcher(dispatch: props.onMediaSource)
       CalmLensAsset(src: props.src, alt: props.alt, options: options, messages: messages, onExpired: refresh, onOpen: open) { source in
         JSPlayerHost(playerId: playerId, source: source, dispatch: { payload in dispatch(payload) })
       }
@@ -343,7 +371,7 @@ struct CalmLensAssetView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
 
   private var refresh: (@Sendable () async throws -> String)? {
     guard props.refreshesUrl else { return nil }
-    let expired = props.onExpiredRequest
+    let expired = SendableEventDispatcher(dispatch: props.onExpiredRequest)
     return { try await TextRequests.shared.ask { payload in expired(payload) } }
   }
 
@@ -359,7 +387,7 @@ struct CalmLensAssetView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
 struct JSPlayerHost: View {
   let playerId: String
   let source: CalmLensMediaSource
-  let dispatch: ([String: Any]) -> Void
+  let dispatch: @MainActor ([String: Any]) -> Void
 
   var body: some View {
     Color.clear
@@ -423,19 +451,19 @@ struct CalmLensMediaPickerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   }
 
   private var picker: some View {
-    let request = props.onPickerTokenRequest
+    let request = SendableEventDispatcher(dispatch: props.onPickerTokenRequest)
     let select = props.onChoose
     let cancel = props.onCancel
     let change = props.onSelectionChange
-    let uploadRequest = props.onUploadTokenRequest
-    let pick = props.onPickRequest
+    let uploadRequest = SendableEventDispatcher(dispatch: props.onUploadTokenRequest)
+    let pick = SendableEventDispatcher(dispatch: props.onPickRequest)
     let accept = (props.accept ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     return CalmLensMediaPicker(
       projectId: props.projectId, pickerToken: props.pickerToken,
-      pickerTokens: props.requestsPickerTokens ? { try await TextRequests.shared.ask { request($0) } } : nil, multiple: props.multiple,
+      pickerTokens: props.requestsPickerTokens ? { @Sendable in try await TextRequests.shared.ask { request($0) } } : nil, multiple: props.multiple,
       maxSelected: props.maxSelected, accept: props.accept, folder: props.folder, uploaderId: props.uploaderId,
       uploadToken: props.requestsUploadTokens ? nil : props.uploadToken,
-      uploadTokens: props.requestsUploadTokens ? { try await TextRequests.shared.ask { uploadRequest($0) } } : nil,
+      uploadTokens: props.requestsUploadTokens ? { @Sendable in try await TextRequests.shared.ask { uploadRequest($0) } } : nil,
       sources: props.sources.compactMap(CalmLensFileSource.init(rawValue:)), baseURL: props.baseUrl,
       cdnBaseURL: props.cdnBaseUrl ?? WebViewHumanCheck.defaultCDNBaseURL, messages: CalmLensMessages.uploader.with(props.messages),
       filePicker: props.picksFiles ? JSFilePicker(dispatch: { pick($0) }, multiple: props.multiple, accept: accept) : nil,
@@ -542,8 +570,8 @@ struct CalmLensComposerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   @ObservedObject var props: CalmLensComposerProps
 
   var body: some View {
-    let uploadRequest = props.onUploadTokenRequest
-    let submit = props.onSubmit
+    let uploadRequest = SendableEventDispatcher(dispatch: props.onUploadTokenRequest)
+    let submit = SendableEventDispatcher(dispatch: props.onSubmit)
     let cancel = props.onCancel
     let acceptValue = props.accept.isEmpty ? nil : props.accept.joined(separator: ",")
     VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy) {
@@ -559,17 +587,19 @@ struct CalmLensComposerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         attachments: props.attachments,
         uploaderId: props.uploaderId,
         uploadToken: props.requestsUploadTokens ? nil : props.uploadToken,
-        uploadTokens: props.requestsUploadTokens ? { try await TextRequests.shared.ask { uploadRequest($0) } } : nil,
+        uploadTokens: props.requestsUploadTokens ? { @Sendable in try await TextRequests.shared.ask { uploadRequest($0) } } : nil,
         baseURL: props.baseUrl,
         cdnBaseURL: props.cdnBaseUrl,
         messages: CalmLensMessages.comments.with(props.messages),
         onCancel: props.cancellable ? { cancel() } : nil,
         onSubmit: { submission in
-          submit([
-            "text": submission.text,
-            "assetIds": submission.assetIds,
-            "files": submission.files.map { ["name": $0.name, "contentType": $0.contentType] },
-          ])
+          await MainActor.run {
+            submit([
+              "text": submission.text,
+              "assetIds": submission.assetIds,
+              "files": submission.files.map { ["name": $0.name, "contentType": $0.contentType] },
+            ])
+          }
         }
       )
       .id([props.uploaderId ?? "", String(props.requestsUploadTokens), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])

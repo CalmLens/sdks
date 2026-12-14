@@ -6,23 +6,75 @@ import { MOCK_ASSET_FILTER_FIELDS } from "./MockAssetFilters";
 /** A list's sort, as the API reads its `sort` query value: fields in order, each with a direction. */
 export type MockSort = Array<{ field: string; direction: "asc" | "desc" }>;
 
+export interface MockMetadataField {
+  id: string;
+  type: "string" | "number" | "boolean" | "date" | "url";
+}
+
+export const METADATA_SELECTOR_PREFIX = "metadata.";
+const METADATA_SORT_FIELD_PATTERN = /^metadata\.[a-zA-Z][a-zA-Z0-9._-]{0,127}$/;
+
+/** Extracts `<fieldId>` from a `metadata.<fieldId>` selector, or `undefined` for other selectors. */
+export const parseMetadataSelector = (selector: string): string | undefined =>
+  selector.startsWith(METADATA_SELECTOR_PREFIX) && selector.length > METADATA_SELECTOR_PREFIX.length
+    ? selector.slice(METADATA_SELECTOR_PREFIX.length)
+    : undefined;
+
+/**
+ * Extracts the canonical metadata sort/filter value for `field` from an asset's `metadata`,
+ * matching `readAssetMetadataSortValue` in `packages/shared-backend/src/AssetMetadataRsql.ts`.
+ */
+export const readMetadataValue = (
+  asset: { metadata?: ReadonlyArray<{ id: string; value: unknown }> | null },
+  field: MockMetadataField,
+): string | number | null => {
+  const entry = asset.metadata?.find((item) => item.id === field.id);
+  const raw = entry?.value;
+  if (raw === null || raw === undefined) return null;
+  if (field.type === "number") {
+    if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
+    if (typeof raw === "string" && /^-?[0-9]+(\.[0-9]+)?$/.test(raw)) {
+      const parsed = Number(raw);
+      return Number.isFinite(parsed) ? parsed : null;
+    }
+    return null;
+  }
+  if (field.type === "boolean") {
+    if (raw === true) return "true";
+    if (raw === false) return "false";
+    if (typeof raw === "string") {
+      const lowered = raw.toLowerCase();
+      return lowered === "true" || lowered === "false" ? lowered : null;
+    }
+    return null;
+  }
+  if (typeof raw === "string") return raw;
+  if (typeof raw === "number" || typeof raw === "boolean") return String(raw);
+  return JSON.stringify(raw);
+};
+
 /**
  * A `sort` query value as the API parses it (`sortQueryField` in shared/Page.ts): comma-separated
- * fields from `fields`, descending when prefixed with `-`, none repeated and at most `max`.
- * Undefined for a list that sends none; `undefined`'s default applies. `fail` is told why: an
- * unknown field (no reason), a field listed twice (`duplicate`, naming it) or too many fields.
+ * fields from `fields` (or `metadata.<fieldId>` when `allowMetadata` is set), descending when
+ * prefixed with `-`, none repeated and at most `max`. Undefined for a list that sends none;
+ * `undefined`'s default applies. `fail` is told why: an unknown field (no reason), a field listed
+ * twice (`duplicate`, naming it) or too many fields.
  */
 export const parseSort = (
   value: string | null,
   fields: readonly string[],
   max: number,
   fail: (reason?: "duplicate" | "too-many", field?: string) => Error,
+  options?: { allowMetadata?: boolean },
 ): MockSort | undefined => {
   if (value === null) return undefined;
   const sort: MockSort = [];
   for (const part of value.split(",").map((item) => item.trim())) {
     const field = part.startsWith("-") ? part.slice(1) : part;
-    if (!/^-?[A-Za-z][A-Za-z0-9.]*$/.test(part) || !fields.includes(field)) throw fail();
+    const isBuiltIn = /^-?[A-Za-z][A-Za-z0-9.]*$/.test(part) && fields.includes(field);
+    const isMetadata =
+      Boolean(options?.allowMetadata) && Boolean(part) && METADATA_SORT_FIELD_PATTERN.test(field);
+    if (!isBuiltIn && !isMetadata) throw fail();
     if (sort.some((rule) => rule.field === field)) throw fail("duplicate", field);
     sort.push({ field, direction: part.startsWith("-") ? "desc" : "asc" });
   }
@@ -57,6 +109,14 @@ export interface PageRequest {
   sort?: MockSort;
 }
 
+/** A custom sort field resolver (e.g. `metadata.<fieldId>`), matching `CursorSortField`. */
+export interface MockSortField<T> {
+  /** Sort NULL values last regardless of direction. */
+  nullable?: boolean;
+  isCursorValue: (value: unknown) => boolean;
+  readValue: (item: T) => unknown;
+}
+
 /**
  * One keyset page like the API's (packages/shared-backend/src/CursorPagination.ts): ordered by
  * `sort` (newest first by default) with an `id` tie-breaker added, starting after the cursor's
@@ -71,11 +131,13 @@ export const createPage = <T extends { id: string }>(
     fail,
     defaultPageSize = DEFAULT_PAGE_SIZE,
     defaultSort = [{ field: "createdAt", direction: "desc" }],
+    resolveSortField,
   }: {
     scope: string;
     fail: PageRequestFailure;
     defaultPageSize?: number;
     defaultSort?: MockSort;
+    resolveSortField?: (field: string) => MockSortField<T> | undefined;
   },
 ): CursorPage<T> => {
   const pageSize = query.pageSize ?? defaultPageSize;
@@ -86,8 +148,20 @@ export const createPage = <T extends { id: string }>(
   const ordering: MockSort = query.sort?.length ? [...query.sort] : [...defaultSort];
   if (!ordering.some(({ field }) => field === "id"))
     ordering.push({ field: "id", direction: ordering[0]!.direction });
+  const sortFields = ordering.map((order): MockSortField<T> => {
+    const resolved = resolveSortField?.(order.field);
+    if (resolved) return resolved;
+    return {
+      nullable: false,
+      isCursorValue: (value) =>
+        STRING_FIELDS.has(order.field)
+          ? typeof value === "string"
+          : typeof value === "number" && Number.isFinite(value),
+      readValue: (item) => item[order.field as keyof T],
+    };
+  });
   const signature = JSON.stringify([scope, ordering]);
-  let remaining = orderItems(items, ordering);
+  let remaining = orderItems(items, ordering, resolveSortField);
   if (query.cursor) {
     let values: unknown[];
     try {
@@ -97,11 +171,7 @@ export const createPage = <T extends { id: string }>(
         parsed?.scope !== signature ||
         !Array.isArray(values) ||
         values.length !== ordering.length ||
-        values.some((value, i) =>
-          STRING_FIELDS.has(ordering[i]!.field)
-            ? typeof value !== "string"
-            : typeof value !== "number" || !Number.isFinite(value),
-        )
+        values.some((value, i) => !sortFields[i]!.isCursorValue(value))
       )
         throw new Error();
     } catch {
@@ -109,7 +179,18 @@ export const createPage = <T extends { id: string }>(
     }
     remaining = remaining.filter((item) => {
       for (const [i, rule] of ordering.entries()) {
-        const result = compareValues(item[rule.field as keyof T], values[i]);
+        const field = sortFields[i]!;
+        const itemValue = field.readValue(item);
+        const target = values[i];
+        if (field.nullable) {
+          const itemNull = itemValue === null || itemValue === undefined;
+          if (target === null) {
+            if (itemNull) continue;
+            return false;
+          }
+          if (itemNull) return true;
+        }
+        const result = compareValues(itemValue, target);
         if (result) return rule.direction === "desc" ? result < 0 : result > 0;
       }
       return false;
@@ -126,7 +207,7 @@ export const createPage = <T extends { id: string }>(
         ? toBase64Utf8(
             JSON.stringify({
               scope: signature,
-              values: ordering.map(({ field }) => last[field as keyof T]),
+              values: sortFields.map((field) => field.readValue(last)),
             }),
           )
         : null,
@@ -146,14 +227,28 @@ const compareValues = (left: unknown, right: unknown): number => {
 };
 
 /** Sorts like the API's `sort`; without one, newest first. */
-export const orderItems = <T>(items: T[], ordering: MockSort | null | undefined): T[] => {
+export const orderItems = <T>(
+  items: T[],
+  ordering: MockSort | null | undefined,
+  resolveSortField?: (field: string) => MockSortField<T> | undefined,
+): T[] => {
   const rules: MockSort = ordering?.length ? ordering : [{ field: "createdAt", direction: "desc" }];
+  const resolved = rules.map((rule) => ({
+    ...rule,
+    meta: resolveSortField?.(rule.field),
+  }));
   return [...items].sort((a, b) => {
-    for (const rule of rules) {
-      const result = compareValues(
-        (a as Record<string, unknown>)[rule.field],
-        (b as Record<string, unknown>)[rule.field],
-      );
+    for (const rule of resolved) {
+      const left = rule.meta ? rule.meta.readValue(a) : (a as Record<string, unknown>)[rule.field];
+      const right = rule.meta ? rule.meta.readValue(b) : (b as Record<string, unknown>)[rule.field];
+      if (rule.meta?.nullable) {
+        const leftNull = left === null || left === undefined;
+        const rightNull = right === null || right === undefined;
+        if (leftNull && rightNull) continue;
+        if (leftNull) return 1;
+        if (rightNull) return -1;
+      }
+      const result = compareValues(left, right);
       if (result !== 0) return rule.direction === "desc" ? -result : result;
     }
     return 0;
@@ -166,8 +261,36 @@ export class MockInvalidFilter extends Error {}
 type FilterValue = string | number | null;
 type FilterNode =
   | { type: "and" | "or"; nodes: FilterNode[] }
-  | { type: "comparison"; field: string; operator: string; values: FilterValue[] };
+  | {
+      type: "comparison";
+      field: string;
+      operator: string;
+      values: FilterValue[];
+      metadataField?: MockMetadataField;
+    };
 type FilterToken = { kind: "word" | "quoted" | "operator" | "paren" | "logic"; text: string };
+
+const RSQL_OPERATOR_ALIASES: Record<string, string> = {
+  "=gt=": ">",
+  "=ge=": ">=",
+  "=lt=": "<",
+  "=le=": "<=",
+};
+const METADATA_OPERATORS = [
+  "==",
+  "!=",
+  ">",
+  ">=",
+  "<",
+  "<=",
+  "=gt=",
+  "=ge=",
+  "=lt=",
+  "=le=",
+  "=in=",
+  "=out=",
+];
+const BOOLEAN_METADATA_OPERATORS = ["==", "!=", "=in=", "=out="];
 
 /** The characters that end an unquoted word, as in @rsql/parser. */
 const RESERVED = "\"'();,=!~<> \n\t\r";
@@ -231,8 +354,35 @@ const readFilterValue = (field: string, text: string): FilterValue => {
   return number;
 };
 
+const readMetadataFilterValue = (
+  field: MockMetadataField,
+  text: string,
+  operator: string,
+): FilterValue => {
+  if (text === "null") {
+    if (operator === ">" || operator === ">=" || operator === "<" || operator === "<=") {
+      throw new MockInvalidFilter();
+    }
+    return null;
+  }
+  if (field.type === "number") {
+    const number = Number(text);
+    if (text.trim() === "" || !Number.isFinite(number)) throw new MockInvalidFilter();
+    return number;
+  }
+  if (field.type === "boolean") {
+    const lowered = text.toLowerCase();
+    if (lowered !== "true" && lowered !== "false") throw new MockInvalidFilter();
+    return lowered;
+  }
+  return text;
+};
+
 /** Parses a filter: `;` (and) binds tighter than `,` (or), and parentheses group. */
-const parseFilter = (filter: string): FilterNode => {
+const parseFilter = (
+  filter: string,
+  metadataById: ReadonlyMap<string, MockMetadataField>,
+): FilterNode => {
   const tokens = tokenize(filter);
   let position = 0;
   const peek = () => tokens[position];
@@ -253,15 +403,25 @@ const parseFilter = (filter: string): FilterNode => {
       if (next().text !== ")") throw new MockInvalidFilter();
       return node;
     }
-    if (token.kind !== "word" || !Object.hasOwn(MOCK_ASSET_FILTER_FIELDS, token.text))
-      throw new MockInvalidFilter();
+    if (token.kind !== "word") throw new MockInvalidFilter();
     const field = token.text;
-    const operator = next();
-    if (
-      operator.kind !== "operator" ||
-      !MOCK_ASSET_FILTER_FIELDS[field]!.operators.includes(operator.text)
-    )
+    const metadataFieldId = parseMetadataSelector(field);
+    const metadataField =
+      metadataFieldId !== undefined ? metadataById.get(metadataFieldId) : undefined;
+    if (metadataFieldId !== undefined && !metadataField) throw new MockInvalidFilter();
+    if (metadataFieldId === undefined && !Object.hasOwn(MOCK_ASSET_FILTER_FIELDS, field))
       throw new MockInvalidFilter();
+    const operator = next();
+    const allowedOperators = metadataField
+      ? metadataField.type === "boolean"
+        ? BOOLEAN_METADATA_OPERATORS
+        : METADATA_OPERATORS
+      : MOCK_ASSET_FILTER_FIELDS[field]!.operators;
+    if (operator.kind !== "operator" || !allowedOperators.includes(operator.text))
+      throw new MockInvalidFilter();
+    const normalizedOperator = metadataField
+      ? (RSQL_OPERATOR_ALIASES[operator.text] ?? operator.text)
+      : operator.text;
     let texts: string[];
     if (peek()?.kind === "paren" && peek()?.text === "(") {
       next();
@@ -274,13 +434,18 @@ const parseFilter = (filter: string): FilterNode => {
     } else {
       texts = [value()];
     }
-    if (texts.length > 1 && operator.text !== "=in=" && operator.text !== "=out=")
+    if (texts.length > 1 && normalizedOperator !== "=in=" && normalizedOperator !== "=out=")
       throw new MockInvalidFilter();
     return {
       type: "comparison",
       field,
-      operator: operator.text,
-      values: texts.map((text) => readFilterValue(field, text)),
+      operator: normalizedOperator,
+      metadataField,
+      values: texts.map((text) =>
+        metadataField
+          ? readMetadataFilterValue(metadataField, text, normalizedOperator)
+          : readFilterValue(field, text),
+      ),
     };
   };
   const conjunction = (): FilterNode => {
@@ -323,11 +488,62 @@ const wildcard = (pattern: string) =>
     "isu",
   );
 
+const matchesMetadataComparison = (
+  item: Record<string, unknown>,
+  field: MockMetadataField,
+  operator: string,
+  values: FilterValue[],
+): boolean => {
+  const actual = readMetadataValue(
+    item as { metadata?: ReadonlyArray<{ id: string; value: unknown }> | null },
+    field,
+  );
+  const [value] = values;
+  if (actual === null) {
+    if (operator === "==") return value === null;
+    if (operator === "=in=") return values.includes(null);
+    return false;
+  }
+  const isStringLike = field.type === "string" || field.type === "date" || field.type === "url";
+  if (
+    (operator === "==" || operator === "!=") &&
+    isStringLike &&
+    typeof value === "string" &&
+    value.includes("*")
+  ) {
+    const matched = wildcard(value).test(String(actual));
+    return operator === "==" ? matched : !matched;
+  }
+  switch (operator) {
+    case "==":
+      return actual === value;
+    case "!=":
+      return value === null ? true : actual !== value;
+    case "=in=":
+      return values.some((expected) => expected !== null && actual === expected);
+    case "=out=":
+      return !values.some((expected) => expected !== null && actual === expected);
+  }
+  if (value === null) return false;
+  const order = compareValues(actual, value);
+  switch (operator) {
+    case ">":
+      return order > 0;
+    case ">=":
+      return order >= 0;
+    case "<":
+      return order < 0;
+    default:
+      return order <= 0;
+  }
+};
+
 /** Compares like SQL: a missing value never matches, except `== null`. */
 const matchesComparison = (
   item: Record<string, unknown>,
-  { field, operator, values }: Extract<FilterNode, { type: "comparison" }>,
+  { field, operator, values, metadataField }: Extract<FilterNode, { type: "comparison" }>,
 ): boolean => {
+  if (metadataField) return matchesMetadataComparison(item, metadataField, operator, values);
   const actual = readField(item, field) ?? null;
   const [value] = values;
   // An asset without tags has none of them.
@@ -383,9 +599,14 @@ const matchesNode = (item: Record<string, unknown>, node: FilterNode): boolean =
  * listed fields, each with its own operators, `;` (and) binding tighter than `,` (or), and parentheses. Throws
  * `MockInvalidFilter` for any filter the API refuses with `filter/invalid`.
  */
-export const filterAssets = <T>(items: T[], filter: string | null | undefined): T[] => {
+export const filterAssets = <T>(
+  items: T[],
+  filter: string | null | undefined,
+  metadataFields: readonly MockMetadataField[] = [],
+): T[] => {
   if (!filter) return items;
-  const node = parseFilter(filter);
+  const metadataById = new Map(metadataFields.map((field) => [field.id, field]));
+  const node = parseFilter(filter, metadataById);
   return items.filter((item) => matchesNode(item as Record<string, unknown>, node));
 };
 

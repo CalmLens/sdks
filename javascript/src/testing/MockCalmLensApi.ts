@@ -118,7 +118,9 @@ import {
   DEFAULT_PAGE_SIZE,
   filterAssets,
   MockInvalidFilter,
+  parseMetadataSelector,
   parseSort,
+  readMetadataValue,
   searchAssets,
 } from "./MockUtils";
 import { type MockValidationVariant, mockValidationMessage } from "./MockValidation";
@@ -4131,7 +4133,12 @@ export class MockCalmLensApi {
   }
 
   /** The list's `sort`, from `fields`, as the API's `sortQueryField` reads it. */
-  private sort(query: URLSearchParams, fields: readonly string[], max: number) {
+  private sort(
+    query: URLSearchParams,
+    fields: readonly string[],
+    max: number,
+    options?: { allowMetadata?: boolean },
+  ) {
     return parseSort(
       query.get("sort"),
       fields,
@@ -4144,6 +4151,7 @@ export class MockCalmLensApi {
           field,
           reason,
         ) as unknown as Error,
+      options,
     );
   }
 
@@ -4159,14 +4167,18 @@ export class MockCalmLensApi {
    * A cursor list's query, checked like CURSOR_PAGE_QUERY_SCHEMA before anything else: `pageSize`
    * from 1 to 100, and a `sort` of at most two fields from `createdAt` and `id`.
    */
-  private pageQuery(query: URLSearchParams, sortFields: readonly string[] = ["createdAt", "id"]) {
+  private pageQuery(
+    query: URLSearchParams,
+    sortFields: readonly string[] = ["createdAt", "id"],
+    options?: { allowMetadata?: boolean },
+  ) {
     const pageSize = this.integer(query, "pageSize", DEFAULT_PAGE_SIZE);
     if (pageSize < 1) throw invalidField("validation/too-small", "pageSize", pageSize);
     if (pageSize > 100) throw invalidField("validation/too-big", "pageSize", pageSize);
     return {
       pageSize,
       cursor: query.get("cursor") ?? undefined,
-      sort: this.sort(query, sortFields, 2),
+      sort: this.sort(query, sortFields, 2, options),
     };
   }
 
@@ -4444,17 +4456,53 @@ export class MockCalmLensApi {
         !asset.replacedByAssetId &&
         (uploaderId === null || asset.uploaderId === uploaderId),
     );
-    const page = this.pageQuery(query);
+    const page = this.pageQuery(query, ["createdAt", "id"], { allowMetadata: true });
+    const metadataFields = this.metadataFieldList as MetadataFieldsResource["fields"];
+    const metadataById = new Map(metadataFields.map((field) => [field.id, field]));
+    const sortMetadataTypes: Array<[string, string]> = [];
+    for (const order of page.sort ?? []) {
+      const metadataFieldId = parseMetadataSelector(order.field);
+      if (metadataFieldId !== undefined) {
+        const definition = metadataById.get(metadataFieldId);
+        if (!definition) {
+          throw fail(API_ERROR_CODES.ORDERING_UNSUPPORTED_FIELD, {
+            message: `Unknown ordering field: ${order.field}`,
+          });
+        }
+        sortMetadataTypes.push([metadataFieldId, definition.type]);
+      }
+    }
     const filter = query.get("filter") ?? undefined;
     try {
-      assets = filterAssets(assets, filter);
+      assets = filterAssets(assets, filter, metadataFields);
     } catch (error) {
       if (error instanceof MockInvalidFilter) throw fail(API_ERROR_CODES.FILTER_INVALID);
       throw error;
     }
     return createPage(assets, page, {
-      scope: JSON.stringify([this.projectId, uploaderId, filter ?? null, trashed]),
+      scope: JSON.stringify([
+        this.projectId,
+        uploaderId,
+        filter ?? null,
+        trashed,
+        sortMetadataTypes,
+      ]),
       fail: this.pageFailure,
+      resolveSortField: (fieldName) => {
+        const metadataFieldId = parseMetadataSelector(fieldName);
+        if (metadataFieldId === undefined) return undefined;
+        const field = metadataById.get(metadataFieldId);
+        if (!field) return undefined;
+        return {
+          nullable: true,
+          isCursorValue: (value) =>
+            value === null ||
+            (field.type === "number"
+              ? typeof value === "number" && Number.isFinite(value)
+              : typeof value === "string"),
+          readValue: (asset) => readMetadataValue(asset, field),
+        };
+      },
     });
   }
 

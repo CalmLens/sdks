@@ -52,7 +52,28 @@ import { DEFAULT_PING_COUNT, formatPingAttempt, formatPingSummary, ping } from "
 
 const TRIGGER_KINDS = [...CLASSIFICATION_CATEGORIES, "clean"] as const;
 
-const fail = (message: string): never => {
+let jsonOutput = process.argv.slice(2).includes("--json");
+
+const printJson = (value: unknown) => process.stdout.write(`${JSON.stringify(value)}\n`);
+
+const errorCode = (error: unknown): string => {
+  if (error instanceof CalmLensError) return error.code;
+  if (error instanceof ConfigurationError) return "cli/configuration-error";
+  if (
+    error &&
+    typeof error === "object" &&
+    "code" in error &&
+    typeof (error as { code: unknown }).code === "string"
+  ) {
+    return (error as { code: string }).code;
+  }
+  return "cli/error";
+};
+
+const fail = (message: string, code = "cli/error"): never => {
+  if (jsonOutput) {
+    printJson({ ok: false, error: { code, message } });
+  }
   process.stderr.write(`${message}\n`);
   process.exit(1);
 };
@@ -66,8 +87,6 @@ const stderrLogger = {
   info: (message: string) => process.stderr.write(`${message}\n`),
 };
 
-const printJson = (value: unknown) => process.stdout.write(`${JSON.stringify(value)}\n`);
-
 /** Fails an interrupted import, saying how to resume only when it saved progress to resume. */
 const importStopped = async (error: unknown, statePath: string): Promise<never> => {
   const saved = await readFile(statePath).then(
@@ -78,6 +97,7 @@ const importStopped = async (error: unknown, statePath: string): Promise<never> 
   const retry = !(error instanceof CalmLensError) || error.isRetryable();
   return fail(
     `Import stopped: ${describeError(error)}${saved ? `\n${retry ? "Run the same command again" : "Fix that, then run the same command again"} to carry on from ${statePath}.` : ""}`,
+    errorCode(error),
   );
 };
 
@@ -162,6 +182,7 @@ const main = async () => {
   }
 
   const json = Boolean(values.json);
+  jsonOutput = json;
   // Human-readable messages go to stderr with --json, so stdout holds only JSON.
   const say = (text: string) => (json ? process.stderr : process.stdout).write(text);
   const profile = values.profile ?? (process.env.CALMLENS_PROFILE?.trim() || undefined);
@@ -188,7 +209,7 @@ const main = async () => {
         `Signed in to project ${credentials.projectId}. Saved to ${credentialsPath(profile)}.\n`,
       );
     } catch (error) {
-      fail(`Sign-in failed: ${describeError(error)}`);
+      fail(`Sign-in failed: ${describeError(error)}`, errorCode(error));
     }
     return;
   }
@@ -224,7 +245,7 @@ const main = async () => {
       if (json) printJson(result);
       else say(formatPingSummary(result));
     } catch (error) {
-      fail(`Ping failed: ${describeError(error)}`);
+      fail(`Ping failed: ${describeError(error)}`, errorCode(error));
     }
     return;
   }
@@ -309,6 +330,7 @@ const main = async () => {
         error instanceof CalmLensError
           ? `CalmLens rejected the request: ${describeError(error)}`
           : `Couldn't reach CalmLens: ${describeError(error)}`,
+        errorCode(error),
       );
     }
     return;
@@ -344,7 +366,7 @@ const main = async () => {
           `Created asset ${asset.id}: ${asset.classification.moderation.decision}.\n`,
         );
     } catch (error) {
-      fail(`Trigger failed: ${describeError(error)}`);
+      fail(`Trigger failed: ${describeError(error)}`, errorCode(error));
     }
     return;
   }
@@ -376,11 +398,13 @@ const main = async () => {
       if (error instanceof CalmLensError && error.code.endsWith("/revision-conflict"))
         fail(
           `${describeError(error)}\nSomething changed since it was read. Run \`calmlens ${command}\` again to see the latest differences.`,
+          errorCode(error),
         );
       fail(
         error instanceof ConfigurationError
           ? error.message
           : `${command === "apply" ? "Apply" : "Plan"} failed: ${describeError(error)}`,
+        errorCode(error),
       );
     }
     return;
@@ -412,7 +436,7 @@ const main = async () => {
         ...(namespace ? { namespace } : {}),
       });
     } catch (error) {
-      return fail(`Couldn't convert the export: ${describeError(error)}`);
+      return fail(`Couldn't convert the export: ${describeError(error)}`, errorCode(error));
     }
     say(
       `Read ${conversion.lines.length} comments${conversion.skipped ? ` (left out ${conversion.skipped}: pingbacks, spam and replies to it, or entries without an ID, page or time)` : ""}${conversion.orphans ? `; ${conversion.orphans} replies to comments missing from the export become top-level comments` : ""}.\n`,
@@ -499,7 +523,7 @@ const main = async () => {
           items.push(...list.items);
           leftOut += list.skipped;
         } catch (error) {
-          fail(`Couldn't read ${file}: ${describeError(error)}`);
+          fail(`Couldn't read ${file}: ${describeError(error)}`, errorCode(error));
         }
       }
       say(
@@ -544,4 +568,4 @@ const main = async () => {
   fail(`Unknown command "${command}".\n\n${globalHelp()}`);
 };
 
-main().catch((error) => fail(describeError(error)));
+main().catch((error) => fail(describeError(error), errorCode(error)));

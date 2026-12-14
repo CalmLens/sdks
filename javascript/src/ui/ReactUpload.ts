@@ -43,7 +43,9 @@ export interface CalmLensContextValue<F extends UploadFile = File>
   styleNonce?: string;
 }
 
-const CalmLensContext = createContext<CalmLensContextValue<any> | undefined>(undefined);
+const CalmLensContext = /* @__PURE__ */ createContext<CalmLensContextValue<any> | undefined>(
+  undefined,
+);
 
 export type CalmLensProviderProps<F extends UploadFile = File> = CalmLensContextValue<F> & {
   children?: ReactNode;

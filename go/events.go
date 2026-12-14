@@ -232,6 +232,14 @@ func (f EventFact) Strings() ([]string, bool) {
 // EventFacts is the list of facts of an event.
 type EventFacts []EventFact
 
+// MarshalJSON encodes nil EventFacts as an empty JSON array rather than null.
+func (f EventFacts) MarshalJSON() ([]byte, error) {
+	if f == nil {
+		return []byte("[]"), nil
+	}
+	return json.Marshal([]EventFact(f))
+}
+
 // Get returns the fact with key.
 func (facts EventFacts) Get(key EventFactKey) (EventFact, bool) {
 	for _, fact := range facts {

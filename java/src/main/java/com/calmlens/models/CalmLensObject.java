@@ -1,5 +1,6 @@
 package com.calmlens.models;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.lang.reflect.Field;
@@ -32,6 +33,7 @@ public abstract class CalmLensObject {
    *
    * @return the JSON object
    */
+  @JsonIgnore
   public JsonObject getRawJsonObject() { return raw().deepCopy(); }
 
   /**
@@ -40,6 +42,7 @@ public abstract class CalmLensObject {
    *
    * @return the undeclared fields by name, as JSON
    */
+  @JsonIgnore
   public Map<String, JsonElement> getAdditionalProperties() {
     Set<String> declared = DECLARED.computeIfAbsent(getClass(), CalmLensObject::declaredNames);
     Map<String, JsonElement> extra = new LinkedHashMap<>();
@@ -63,6 +66,7 @@ public abstract class CalmLensObject {
    *
    * @return the response
    */
+  @JsonIgnore
   public java.util.Optional<ApiResponse> getLastResponse() { return java.util.Optional.ofNullable(lastResponse); }
 
   /** @return the JSON this model was decoded from */

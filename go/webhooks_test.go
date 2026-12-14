@@ -1,6 +1,8 @@
 package calmlens
 
 import (
+	"bytes"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -81,5 +83,62 @@ func TestToWebhookEventPayloadNormalizesNilFactsForVerification(t *testing.T) {
 	}
 	if parsed.ID != built.ID || len(parsed.Facts) != 0 {
 		t.Fatalf("unexpected parsed event: %+v", parsed)
+	}
+}
+
+func TestEventMarshalJSONNilAndPopulatedFactsRoundTripThroughVerifyWebhookRequest(t *testing.T) {
+	now := time.Unix(1760000000, 0)
+	built := Event{
+		ID:        "evt_marshal_1",
+		ProjectID: "proj_123",
+		Type:      EventAssetAllowed,
+		CreatedAt: now.UnixMilli(),
+		Resource: &EventResource{
+			Kind:     EventResourceKindAsset,
+			ID:       "asset_123",
+			Sequence: 1,
+		},
+	}
+
+	for _, candidate := range []any{built, &built} {
+		encoded, err := json.Marshal(candidate)
+		if err != nil {
+			t.Fatalf("json.Marshal(%T) failed: %v", candidate, err)
+		}
+		if !bytes.Contains(encoded, []byte(`"facts":[]`)) || bytes.Contains(encoded, []byte(`"facts":null`)) {
+			t.Fatalf("expected \"facts\":[] in marshaled JSON, got: %s", string(encoded))
+		}
+		req := httptest.NewRequest("POST", "/webhooks", bytes.NewReader(encoded))
+		for k, values := range CreateWebhookHeaders(encoded, "dlv_1", now.Unix(), "secret") {
+			for _, v := range values {
+				req.Header.Add(k, v)
+			}
+		}
+		parsed, err := VerifyWebhookRequest(req, "secret", WithNow(now))
+		if err != nil {
+			t.Fatalf("VerifyWebhookRequest failed for %T (%s): %v", candidate, string(encoded), err)
+		}
+		if parsed.ID != built.ID || parsed.ProjectID != built.ProjectID || parsed.Type != built.Type || len(parsed.Facts) != 0 {
+			t.Fatalf("unexpected round-tripped event: %+v", parsed)
+		}
+	}
+
+	built.Facts = EventFacts{{Key: FactTest, Value: true}}
+	withFacts, err := json.Marshal(built)
+	if err != nil {
+		t.Fatalf("json.Marshal with facts failed: %v", err)
+	}
+	req := httptest.NewRequest("POST", "/webhooks", bytes.NewReader(withFacts))
+	for k, values := range CreateWebhookHeaders(withFacts, "dlv_2", now.Unix(), "secret") {
+		for _, v := range values {
+			req.Header.Add(k, v)
+		}
+	}
+	parsed, err := VerifyWebhookRequest(req, "secret", WithNow(now))
+	if err != nil {
+		t.Fatalf("VerifyWebhookRequest with facts failed: %v", err)
+	}
+	if !parsed.Facts.IsTest() || len(parsed.Facts) != 1 {
+		t.Fatalf("expected test fact after round-trip, got: %+v", parsed.Facts)
 	}
 }

@@ -9,6 +9,7 @@ const PROJECT = "proj_7Hq2Lm4Np8Rs";
 // Messages named after their keys, so the tests check which message shows without pinning copy.
 const messages = {
   pickerSearch: "msg:search",
+  pickerFile: "msg:file",
   pickerFiles: "msg:files",
   pickerFolders: "msg:folders",
   pickerAllFiles: "msg:all-files",
@@ -339,6 +340,23 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
     ).toBe("location");
     fireEvent.click(within(container).getByRole("button", { name: messages.pickerAllFiles }));
     await within(container).findByRole("option", { name: "ast_a.jpg" });
+  });
+
+  it("announces singular pickerFile for 1 file and plural pickerFiles for multiple files", async () => {
+    const api = fakeApi({
+      "/": TOP,
+      "/products": { items: [asset("ast_shoe", "/products")], folders: [], nextCursor: null },
+    });
+    mounted = binding.mount("picker", {
+      project: PROJECT,
+      token: "pick_1",
+      messages,
+      fetch: api.fetch,
+    });
+    const { container } = mounted;
+    await within(container).findByText("3 msg:files");
+    fireEvent.click(within(container).getByRole("button", { name: "products" }));
+    await within(container).findByText("1 msg:file");
   });
 
   it("returns the chosen asset's ID, URL and alt text", async () => {

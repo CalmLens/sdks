@@ -1,7 +1,9 @@
 #if canImport(SwiftUI)
 // SwiftUI views, for Apple platforms only: the package builds on Linux for its server products.
 import Foundation
+import SwiftUI
 import Testing
+import ViewInspector
 
 @testable import CalmLens
 @testable import CalmLensUI
@@ -168,6 +170,71 @@ import Testing
 
     #expect(model.loadFailed)
     #expect(model.thread == nil)
+  }
+
+  @Test func restrictedAuthorCannotEditOwnCommentButCanDelete() async throws {
+    struct OwnCommentTransport: CalmLensTransport {
+      let restricted: Bool
+      func send(_ request: HTTPRequest) async throws -> HTTPResponse {
+        if request.url.lastPathComponent == "sso" {
+          let sso = #"{"session":"sess_1","expiresAt":1800000000000,"author":{"authorId":"athr_1","name":"Ada","avatarUrl":null}}"#
+          return HTTPResponse(status: 200, headers: ["content-type": "application/json"], body: Data(sso.utf8))
+        }
+        let restrictionJSON = restricted ? #"{"status":"banned","until":null}"# : "null"
+        let page = """
+        {
+          "thread": {
+            "threadId": "thr_1",
+            "status": "open",
+            "postCount": 1,
+            "settings": {
+              "signIn": { "sso": true, "email": false },
+              "reactions": true,
+              "avatarUploaderId": null,
+              "attachmentUploaderId": null,
+              "sort": "newest",
+              "theme": { "colorScheme": "auto" },
+              "branding": false
+            }
+          },
+          "posts": [
+            {
+              "id": "post_own",
+              "parentId": null,
+              "depth": 0,
+              "author": { "authorId": "athr_1", "name": "Ada", "avatarUrl": null },
+              "body": "Mine",
+              "attachments": [],
+              "status": "published",
+              "featured": false,
+              "likes": 0,
+              "liked": false,
+              "own": true,
+              "replyCount": 0,
+              "createdAt": 1765000000000,
+              "editedAt": null
+            }
+          ],
+          "nextCursor": null,
+          "restriction": \(restrictionJSON)
+        }
+        """
+        return HTTPResponse(status: 200, headers: ["content-type": "application/json"], body: Data(page.utf8))
+      }
+    }
+
+    let unrestrictedModel = CommentsModel(projectId: "proj_1", thread: "article-1", baseURL: "https://api.example/v1",
+      humanCheck: NoHumanCheck(), transport: OwnCommentTransport(restricted: false))
+    await unrestrictedModel.load("clat_user")
+    let unrestrictedView = CommentsContent(model: unrestrictedModel, messages: .comments)
+    #expect((try? unrestrictedView.inspect().find(viewWithAccessibilityIdentifier: "comment.post_own.edit")) != nil)
+
+    let restrictedModel = CommentsModel(projectId: "proj_1", thread: "article-1", baseURL: "https://api.example/v1",
+      humanCheck: NoHumanCheck(), transport: OwnCommentTransport(restricted: true))
+    await restrictedModel.load("clat_user")
+    let restrictedView = CommentsContent(model: restrictedModel, messages: .comments)
+    #expect((try? restrictedView.inspect().find(viewWithAccessibilityIdentifier: "comment.post_own.edit")) == nil)
+    #expect((try? restrictedView.inspect().find(viewWithAccessibilityIdentifier: "comment.post_own.delete")) != nil)
   }
 }
 #endif

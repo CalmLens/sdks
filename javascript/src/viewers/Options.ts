@@ -17,7 +17,7 @@ export const VIEWER_OPTION_NAMES = [
   "initialPage",
 ] as const;
 
-const OPTION_NAMES: ReadonlySet<string> = new Set(VIEWER_OPTION_NAMES);
+const OPTION_NAMES: ReadonlySet<string> = /* @__PURE__ */ new Set(VIEWER_OPTION_NAMES);
 
 /** Splits a binding's props into the viewer's options and the element's own attributes. */
 export const splitViewerProps = <K extends AssetViewerName, P extends AssetViewerOptionsByKind[K]>(

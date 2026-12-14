@@ -544,14 +544,16 @@ impl MockServerClient {
     /// app clients send it to `POST /uploaders/:id/assets`), so a server that hands out
     /// [`upload tokens`](crate::UploadTokensClient::sign) and reads the uploads back can be
     /// tested without a browser. The uploader applies as in CalmLens: its folder, visibility,
-    /// processing options, file types and size limit. An uploader whose access is `token` needs
-    /// [`MockUploaderUpload::upload_token`]: a token for another uploader, or one that is malformed
-    /// or signed with another key, fails with `upload-token/invalid`, an expired one with
-    /// `upload-token/expired`, and one that already uploaded an asset with `upload-token/used`.
-    /// A token's external ID and author ID are the asset's, and a token's parent ID makes the upload
-    /// a sub-asset of that bundle. An upload that fails leaves its token unused. Like
-    /// CalmLens, the upload waits for its decision unless [`MockUploaderUpload::queue`] is set. The
-    /// asset is returned as the project's API returns it.
+    /// processing options, file types and size limit, and its project must accept
+    /// [`MockUploaderUpload::origin`] (a project with no origins accepts any, and `native_apps`
+    /// accepts uploads without an origin), failing with `uploader/origin-not-allowed` otherwise.
+    /// An uploader whose access is `token` needs [`MockUploaderUpload::upload_token`]: a token for
+    /// another uploader, or one that is malformed or signed with another key, fails with
+    /// `upload-token/invalid`, an expired one with `upload-token/expired`, and one that already
+    /// uploaded an asset with `upload-token/used`. A token's external ID and author ID are the
+    /// asset's, and a token's parent ID makes the upload a sub-asset of that bundle. An upload that
+    /// fails leaves its token unused. Like CalmLens, the upload waits for its decision unless
+    /// [`MockUploaderUpload::queue`] is set. The asset is returned as the project's API returns it.
     ///
     /// # Panics
     ///
@@ -565,7 +567,11 @@ impl MockServerClient {
             ));
         }
         let (claims, nonce) = self.backend(|backend| {
-            backend.check_uploader_upload(&upload.uploader_id, upload.upload_token.as_deref())
+            backend.check_uploader_upload(
+                &upload.uploader_id,
+                upload.upload_token.as_deref(),
+                upload.origin.as_deref(),
+            )
         })?;
         // Like the API, a browser adds sub-assets only to the bundle its server signed into its token.
         if upload.parent_id.is_some() && upload.parent_id != claims.parent_id {
@@ -1038,6 +1044,9 @@ pub struct MockUploaderUpload {
     /// The bundle the browser names as the upload's parent. It must be the one its token's
     /// `parent_id` sets, which the upload joins as a sub-asset either way.
     pub parent_id: Option<String>,
+    /// The page's origin, such as `https://app.example.com`, or `None` when no `Origin` header is
+    /// sent (such as from a native app).
+    pub origin: Option<String>,
     /// Returns as soon as the upload is stored, with its decision pending, as an upload sent
     /// with `?wait=false` does. Without it the upload waits for its decision, as in CalmLens.
     pub queue: bool,
@@ -1076,6 +1085,11 @@ impl MockUploaderUpload {
     /// The bundle the browser names as the upload's parent, which must be its token's.
     pub fn parent_id(mut self, parent_id: impl Into<String>) -> Self {
         self.parent_id = Some(parent_id.into());
+        self
+    }
+    /// The page's origin, such as `https://app.example.com`.
+    pub fn origin(mut self, origin: impl Into<String>) -> Self {
+        self.origin = Some(origin.into());
         self
     }
     /// Returns without waiting for the decision, as an upload sent with `?wait=false` does.

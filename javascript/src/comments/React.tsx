@@ -45,112 +45,113 @@ export type CalmLensCommentsProps = CommentsWidgetOptions &
     style?: CSSProperties;
   };
 
-const OPTION_NAMES: ReadonlySet<string> = new Set(COMMENTS_OPTION_NAMES);
+const OPTION_NAMES: ReadonlySet<string> = /* @__PURE__ */ new Set(COMMENTS_OPTION_NAMES);
 
 /**
  * A page's comment thread: comments with their replies, the comment box, sign-in (with your
  * server's author `token` or `getToken`, or by email), likes, reports, live updates and the
  * author's own account.
  */
-export const CalmLensComments = forwardRef<CalmLensCommentsHandle, CalmLensCommentsProps>(
-  function CalmLensComments(props, ref) {
-    const ctx = useCalmLensContext();
-    const options: Record<string, unknown> = {};
-    const rest: Record<string, unknown> = {};
-    for (const [name, value] of Object.entries(props)) {
-      (OPTION_NAMES.has(name) ? options : rest)[name] = value;
-    }
-    const { initialPage, unstyled, styleNonce, className, ...attributes } = rest as Omit<
-      CalmLensCommentsProps,
-      keyof CommentsWidgetOptions
-    >;
-    const rawOptions = options as unknown as CommentsWidgetOptions;
-    const effectiveOptions: CommentsWidgetOptions = {
-      ...rawOptions,
-      baseUrl: rawOptions.baseUrl ?? ctx?.baseUrl,
-      cdnBaseUrl: rawOptions.cdnBaseUrl ?? ctx?.cdnBaseUrl,
-      icons: mergeIcons(ctx?.icons, rawOptions.icons),
+export const CalmLensComments = /* @__PURE__ */ forwardRef<
+  CalmLensCommentsHandle,
+  CalmLensCommentsProps
+>(function CalmLensComments(props, ref) {
+  const ctx = useCalmLensContext();
+  const options: Record<string, unknown> = {};
+  const rest: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(props)) {
+    (OPTION_NAMES.has(name) ? options : rest)[name] = value;
+  }
+  const { initialPage, unstyled, styleNonce, className, ...attributes } = rest as Omit<
+    CalmLensCommentsProps,
+    keyof CommentsWidgetOptions
+  >;
+  const rawOptions = options as unknown as CommentsWidgetOptions;
+  const effectiveOptions: CommentsWidgetOptions = {
+    ...rawOptions,
+    baseUrl: rawOptions.baseUrl ?? ctx?.baseUrl,
+    cdnBaseUrl: rawOptions.cdnBaseUrl ?? ctx?.cdnBaseUrl,
+    icons: mergeIcons(ctx?.icons, rawOptions.icons),
+  };
+
+  const [preview, setPreview] = useState(
+    () =>
+      initialPage && {
+        page: initialPage,
+        project: props.project,
+        namespace: props.namespace,
+        thread: props.thread,
+        sort: props.sort,
+      },
+  );
+  const showing =
+    preview &&
+    preview.project === props.project &&
+    preview.namespace === props.namespace &&
+    preview.thread === props.thread &&
+    preview.sort === props.sort;
+  const root = useRef<HTMLDivElement>(null);
+  const widget = useRef<CommentsWidget>(undefined);
+  const skipFirstUpdate = useRef(true);
+  const latest = useRef(effectiveOptions);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      get element() {
+        return root.current;
+      },
+      reload() {
+        widget.current?.reload();
+      },
+    }),
+    [],
+  );
+
+  useIsomorphicLayoutEffect(() => {
+    latest.current = effectiveOptions;
+  });
+
+  useEffect(() => {
+    skipFirstUpdate.current = true;
+    const mounted = createCommentsWidget(root.current!, latest.current, () =>
+      setPreview(undefined),
+    );
+    widget.current = mounted;
+    return () => {
+      mounted.destroy();
+      widget.current = undefined;
     };
+  }, []);
 
-    const [preview, setPreview] = useState(
-      () =>
-        initialPage && {
-          page: initialPage,
-          project: props.project,
-          namespace: props.namespace,
-          thread: props.thread,
-          sort: props.sort,
-        },
-    );
-    const showing =
-      preview &&
-      preview.project === props.project &&
-      preview.namespace === props.namespace &&
-      preview.thread === props.thread &&
-      preview.sort === props.sort;
-    const root = useRef<HTMLDivElement>(null);
-    const widget = useRef<CommentsWidget>(undefined);
-    const skipFirstUpdate = useRef(true);
-    const latest = useRef(effectiveOptions);
+  // Every render: the thread loads again only when the project, thread or sort changed.
+  useEffect(() => {
+    if (skipFirstUpdate.current) {
+      skipFirstUpdate.current = false;
+      return;
+    }
+    widget.current?.update(latest.current);
+  });
 
-    useImperativeHandle(
-      ref,
-      () => ({
-        get element() {
-          return root.current;
-        },
-        reload() {
-          widget.current?.reload();
-        },
-      }),
-      [],
-    );
-
-    useIsomorphicLayoutEffect(() => {
-      latest.current = effectiveOptions;
-    });
-
-    useEffect(() => {
-      skipFirstUpdate.current = true;
-      const mounted = createCommentsWidget(root.current!, latest.current, () =>
-        setPreview(undefined),
-      );
-      widget.current = mounted;
-      return () => {
-        mounted.destroy();
-        widget.current = undefined;
-      };
-    }, []);
-
-    // Every render: the thread loads again only when the project, thread or sort changed.
-    useEffect(() => {
-      if (skipFirstUpdate.current) {
-        skipFirstUpdate.current = false;
-        return;
-      }
-      widget.current?.update(latest.current);
-    });
-
-    return (
-      <>
-        <WidgetStyles sheets={commentSheets} unstyled={unstyled} nonce={styleNonce} />
-        {showing && (
-          <CalmLensCommentsPreview
-            page={preview.page}
-            messages={props.messages}
-            unstyled
-            nonce={styleNonce ?? ctx?.styleNonce}
-          />
-        )}
-        {/* The widget owns the element's children; React renders none. */}
-        <div
-          {...attributes}
-          ref={root}
-          style={showing ? { ...attributes.style, display: "none" } : attributes.style}
-          className={className}
-          data-cl-widget="comments"
+  return (
+    <>
+      <WidgetStyles sheets={commentSheets} unstyled={unstyled} nonce={styleNonce} />
+      {showing && (
+        <CalmLensCommentsPreview
+          page={preview.page}
+          messages={props.messages}
+          unstyled
+          nonce={styleNonce ?? ctx?.styleNonce}
         />
-      </>
-    );
-  },
-);
+      )}
+      {/* The widget owns the element's children; React renders none. */}
+      <div
+        {...attributes}
+        ref={root}
+        style={showing ? { ...attributes.style, display: "none" } : attributes.style}
+        className={className}
+        data-cl-widget="comments"
+      />
+    </>
+  );
+});

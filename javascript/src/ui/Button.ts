@@ -23,14 +23,14 @@ export function widgetButtonAttrs(part?: string, variant: Variant = "primary") {
 
 /** The bindings share each action's appearance, even where they render native elements differently. */
 export const widgetButtons = {
-  choose: widgetButton("outline"),
-  camera: widgetButton("outline", { part: "camera" }),
-  chooseAnother: widgetButton("outline", { size: "small" }),
-  retry: widgetButton("icon"),
-  remove: widgetButton("icon"),
-  reveal: widgetButton("light"),
-  website: widgetButtonAttrs(),
-  document: widgetButtonAttrs("asset-open"),
+  choose: /* @__PURE__ */ widgetButton("outline"),
+  camera: /* @__PURE__ */ widgetButton("outline", { part: "camera" }),
+  chooseAnother: /* @__PURE__ */ widgetButton("outline", { size: "small" }),
+  retry: /* @__PURE__ */ widgetButton("icon"),
+  remove: /* @__PURE__ */ widgetButton("icon"),
+  reveal: /* @__PURE__ */ widgetButton("light"),
+  website: /* @__PURE__ */ widgetButtonAttrs(),
+  document: /* @__PURE__ */ widgetButtonAttrs("asset-open"),
 } as const;
 
 export const BUTTON_STYLES = `

@@ -176,11 +176,75 @@ final class Admin
     {
         self::authorize();
         try {
-            $settings = Settings::api()->getPlatformSettings(Settings::projectId());
-            wp_send_json_success(['name' => (string) ($settings['projectId'] ?? Settings::projectId())]);
+            $result = self::checkConnection(Settings::api(), Settings::projectId(), home_url());
+            if ($result['ok']) {
+                wp_send_json_success(['name' => $result['name']]);
+            } else {
+                wp_send_json_error(['code' => $result['code'], 'message' => $result['message']]);
+            }
         } catch (ApiException $error) {
             wp_send_json_error(['code' => $error->errorCode, 'message' => $error->getMessage()]);
         }
+    }
+
+    /**
+     * Checks the project connection and verifies the WordPress site's origin is allowed by the
+     * project's platform settings so comments and uploads work.
+     *
+     * @return array{ok: true, name: string}|array{ok: false, code: string, message: string}
+     */
+    public static function checkConnection(Api $api, string $projectId, string $homeUrl): array
+    {
+        $settings = $api->getPlatformSettings($projectId);
+        $name = (string) ($settings['projectId'] ?? $projectId);
+        $origin = self::siteOrigin($homeUrl);
+        $origins = is_array($settings['origins'] ?? null) ? array_values($settings['origins']) : [];
+        if ($origin !== null && !self::originAllowed($origins, $origin)) {
+            return [
+                'ok' => false,
+                'code' => 'project/origin-not-allowed',
+                'message' => sprintf(
+                    /* translators: 1: CalmLens project ID, 2: WordPress site origin */
+                    __('Connected to %1$s, but this site\'s origin (%2$s) is not allowed. Add %2$s in the CalmLens portal under Platforms -> Web origins so comments and uploads work.', 'calmlens-comments'),
+                    $name,
+                    $origin,
+                ),
+            ];
+        }
+        return ['ok' => true, 'name' => $name];
+    }
+
+    /** Extracts `scheme://host[:port]` in lowercase from a URL such as `home_url()`, or null when malformed. */
+    public static function siteOrigin(string $url): ?string
+    {
+        $parts = wp_parse_url($url);
+        if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+            return null;
+        }
+        $origin = strtolower((string) $parts['scheme']) . '://' . strtolower((string) $parts['host']);
+        return isset($parts['port']) ? $origin . ':' . (int) $parts['port'] : $origin;
+    }
+
+    /** @param list<mixed> $origins */
+    private static function originAllowed(array $origins, string $origin): bool
+    {
+        $lower = strtolower($origin);
+        foreach ($origins as $allowed) {
+            if (!is_string($allowed)) {
+                continue;
+            }
+            $allowed = strtolower(trim($allowed));
+            if ($allowed === $lower) {
+                return true;
+            }
+            if (str_ends_with($allowed, ':*')) {
+                $base = substr($allowed, 0, -2);
+                if ($lower === $base || (str_starts_with($lower, $base . ':') && preg_match('/^\d{1,5}$/D', substr($lower, strlen($base) + 1)) === 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Runs one batch of the import; the page calls it until the import is done. */

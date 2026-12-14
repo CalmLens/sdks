@@ -730,6 +730,120 @@ describe("a site whose theme says it checks uploads", () => {
     expect(uploads).toEqual([{ pass: "clhp_early" }, { pass: "clhp_early" }]);
     controller.clear();
   });
+
+  it("refetches theme and updated humanCheck mode when <calmlens-uploader> remounts while deduping concurrent in-flight requests", async () => {
+    const UPLOADER = "upl_remountHumanCheck";
+    const BASE_URL = "https://remount-check.api.test/v1";
+    let serverMode: "invisible" | "always" | "off" = "invisible";
+    let themeFetches = 0;
+    let holdFirstTheme: (() => void) | undefined;
+    const originalFetch = globalThis.fetch;
+    const originalXhr = globalThis.XMLHttpRequest;
+    onTestFinished(() => {
+      globalThis.fetch = originalFetch;
+      globalThis.XMLHttpRequest = originalXhr;
+    });
+    // Have createProgressFetch use globalThis.fetch instead of happy-dom's node http XHR client.
+    (globalThis as { XMLHttpRequest?: typeof XMLHttpRequest }).XMLHttpRequest = undefined;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      const headers = new Headers(init?.headers);
+      const path = new URL(url).pathname;
+      if (path === `/v1/uploaders/${UPLOADER}/theme`) {
+        themeFetches++;
+        if (themeFetches === 1) {
+          await new Promise<void>((resolve) => {
+            holdFirstTheme = resolve;
+          });
+        }
+        return Response.json(themeChecking(serverMode));
+      }
+      if (path === `/v1/uploaders/${UPLOADER}/human-check`) {
+        return Response.json({
+          pass: `clhp_${headers.get("x-turnstile-token") ?? ""}`,
+          expiresAt: Date.now() + 10_000,
+        });
+      }
+      if (path === `/v1/uploaders/${UPLOADER}/assets`) {
+        return Response.json({
+          id: "ast_remount",
+          upload: { status: "completed" },
+          classification: { status: "completed", moderation: { decision: "allowed" } },
+        });
+      }
+      return Response.json({ code: "request/route-not-found", message: path }, { status: 404 });
+    }) as typeof fetch;
+
+    const mountUploader = () => {
+      const el = document.createElement("calmlens-uploader");
+      el.setAttribute("uploader-id", UPLOADER);
+      el.setAttribute("base-url", BASE_URL);
+      document.body.append(el);
+      return el;
+    };
+
+    // Two uploaders mounting concurrently share the single in-flight theme request.
+    const first = mountUploader();
+    const concurrent = mountUploader();
+    await waitFor(() => expect(themeFetches).toBe(1));
+    holdFirstTheme!();
+    await waitFor(() => expect(first.dataset.clScheme).toBe("light"));
+    await waitFor(() => expect(concurrent.dataset.clScheme).toBe("light"));
+    expect(themeFetches).toBe(1);
+
+    // Mount 1 ("invisible"): picking a file starts an interaction-only human check.
+    first.controller.addFiles([photo("one.png")]);
+    const invisibleFrame = await waitFor(
+      () => within(document.body).getByTitle("Human check") as HTMLIFrameElement,
+    );
+    expect(new URL(invisibleFrame.src).searchParams.get("appearance")).toBe("interaction-only");
+    dispatchEvent(
+      new MessageEvent("message", {
+        data: { calmlensHumanCheck: 1, type: "token", token: "tok-1" },
+        origin: "https://cdn.calmlens.com",
+        source: invisibleFrame.contentWindow,
+      }),
+    );
+    await waitFor(() =>
+      expect(first.controller.getSnapshot().items.map((item) => item.status)).toEqual(["allowed"]),
+    );
+    first.remove();
+    concurrent.remove();
+
+    // Mount 2 ("always"): remounting fetches the fresh theme instead of reusing a resolved cache.
+    serverMode = "always";
+    const second = mountUploader();
+    await waitFor(() => expect(themeFetches).toBe(2));
+    await waitFor(() => expect(second.dataset.clScheme).toBe("light"));
+    second.controller.addFiles([photo("two.png")]);
+    const alwaysFrame = await waitFor(
+      () => within(document.body).getByTitle("Human check") as HTMLIFrameElement,
+    );
+    expect(new URL(alwaysFrame.src).searchParams.get("appearance")).toBe("always");
+    dispatchEvent(
+      new MessageEvent("message", {
+        data: { calmlensHumanCheck: 1, type: "token", token: "tok-2" },
+        origin: "https://cdn.calmlens.com",
+        source: alwaysFrame.contentWindow,
+      }),
+    );
+    await waitFor(() =>
+      expect(second.controller.getSnapshot().items.map((item) => item.status)).toEqual(["allowed"]),
+    );
+    second.remove();
+
+    // Mount 3 ("off"): remounting picks up "off" and uploads without opening a human check frame.
+    serverMode = "off";
+    const third = mountUploader();
+    await waitFor(() => expect(themeFetches).toBe(3));
+    await waitFor(() => expect(third.dataset.clScheme).toBe("light"));
+    third.controller.addFiles([photo("three.png")]);
+    await waitFor(() =>
+      expect(third.controller.getSnapshot().items.map((item) => item.status)).toEqual(["allowed"]),
+    );
+    expect(within(document.body).queryByTitle("Human check")).toBeNull();
+    third.remove();
+  });
 });
 
 describe("a human check that can't finish", () => {

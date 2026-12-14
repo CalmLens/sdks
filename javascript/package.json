@@ -18,6 +18,7 @@
   "module": "esm/index.js",
   "svelte": "./esm/svelte/index.js",
   "sideEffects": [
+    "*.css",
     "./esm/elements.js",
     "./cjs/elements.js"
   ],

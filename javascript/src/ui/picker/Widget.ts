@@ -332,7 +332,10 @@ class Picker implements MediaPicker {
       this.#items = [...this.#items, ...page.items.filter((item) => !known.has(item.id))];
       if (!more) this.#folders = this.#search ? [] : page.folders;
       this.#cursor = page.nextCursor;
-      this.#announcement = `${new Intl.NumberFormat().format(this.#items.length)} ${this.#messages.pickerFiles}`;
+      const count = this.#items.length;
+      this.#announcement = `${new Intl.NumberFormat().format(count)} ${
+        count === 1 ? this.#messages.pickerFile : this.#messages.pickerFiles
+      }`;
     } catch (error) {
       if (request.signal.aborted || this.#destroyed) return;
       this.#errorCode = error instanceof PickerApiError ? error.code : "sdk/network-error";

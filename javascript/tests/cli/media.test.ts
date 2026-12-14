@@ -518,4 +518,47 @@ describe("the CalmLens side", () => {
     // Sent as content, not as a URL CalmLens fetched.
     expect(asset?.externalUrl).toBeNull();
   });
+
+  test("cleans up newly created empty folders when remote-URL imports fail, keeping existing and populated ones", async () => {
+    const calmlens = client();
+    const existing = await calmlens.folders.create({ name: "existing" });
+    const target = clientTarget(calmlens);
+
+    // Fail all uploads under "orphan/nested" and "existing/failed-child" while succeeding in "shared/ok".
+    calmlens.failNextRequest("upload/unsupported-type", { operation: "assets.create" });
+    await expect(
+      target.upload(item("orphan/nested/bad", { folder: "orphan/nested" })),
+    ).rejects.toMatchObject({ code: "upload/unsupported-type" });
+
+    calmlens.failNextRequest("upload/unsupported-type", { operation: "assets.create" });
+    await expect(
+      target.upload(item("existing/failed-child/bad", { folder: "existing/failed-child" })),
+    ).rejects.toMatchObject({ code: "upload/unsupported-type" });
+
+    // Concurrently fail one folder and succeed in another under the same new parent "shared".
+    await withTempDir(async (dir) => {
+      const statePath = join(dir, "state.json");
+      const items = [
+        item("shared/failing/bad", { folder: "shared/failing" }),
+        item("shared/ok/good", { folder: "shared/ok" }),
+      ];
+      calmlens.failNextRequest("upload/unsupported-type", { operation: "assets.create" });
+      const result = await sendMediaImport({
+        source: listSource("cloudinary", items, 10),
+        target,
+        statePath,
+        concurrency: 2,
+      });
+      expect(result.imported).toBe(1);
+      expect(result.failed).toHaveLength(1);
+    });
+
+    const topFolders = (await calmlens.folders.list({})).items;
+    expect(topFolders.map((f) => f.name).sort()).toEqual(["existing", "shared"]);
+    const existingChildren = (await calmlens.folders.list({ parentId: existing.id })).items;
+    expect(existingChildren).toEqual([]);
+    const shared = topFolders.find((f) => f.name === "shared")!;
+    const sharedChildren = (await calmlens.folders.list({ parentId: shared.id })).items;
+    expect(sharedChildren.map((f) => f.name)).toEqual(["ok"]);
+  });
 });

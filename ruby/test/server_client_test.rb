@@ -410,6 +410,34 @@ class ServerClientTest < Minitest::Test
   end
 end
 
+class ClientEnvConfigTest < Minitest::Test
+  include ScriptedTransport
+
+  def test_explicit_nil_credentials_and_base_url_fall_back_to_environment
+    saved = %w[CALMLENS_API_KEY CALMLENS_PROJECT_ID CALMLENS_BASE_URL].to_h { |key| [key, ENV.fetch(key, nil)] }
+    ENV['CALMLENS_API_KEY'] = 'env_key'
+    ENV['CALMLENS_PROJECT_ID'] = 'proj_env'
+    ENV['CALMLENS_BASE_URL'] = 'https://api.env.example.test/v1/'
+    sent = []
+    transport = lambda do |request|
+      sent << request
+      CalmLens::Response.new(status: 200, body: OK)
+    end
+    client = CalmLens::ServerClient.new(api_key: nil, project_id: nil, base_url: nil, transport: transport)
+    assert_equal 'proj_env', client.project_id
+    assert_equal 'https://api.env.example.test/v1', client.base_url
+    client.assets.retrieve('asset-1')
+    assert_equal 'env_key', sent.first.headers['X-Api-Key']
+    assert_equal 'https://api.env.example.test/v1/assets/asset-1', sent.first.url
+
+    assert_raises(CalmLens::ConfigurationError) do
+      CalmLens::ServerClient.new(api_key: '', project_id: nil, transport: transport)
+    end
+  ensure
+    saved.each { |key, value| value.nil? ? ENV.delete(key) : ENV[key] = value }
+  end
+end
+
 class WebhookTest < Minitest::Test
   BODY = '{"id":"event-1","type":"asset.allowed","createdAt":1,"projectId":"p",' \
          '"data":{"assetId":"a","facts":[{"key":"test","value":true}]}}'
@@ -430,5 +458,53 @@ class WebhookTest < Minitest::Test
     body = "{\"note\":\"h\xC3\xA9\"}".b
     assert CalmLens.verify_webhook_signature(payload: body, signature: sign(body.dup.force_encoding('UTF-8')), timestamp: '1700000000',
                                              secret: 'whsec', now: 1_700_000_000)
+  end
+
+  def test_to_webhook_event_payload_normalizes_symbol_and_snake_case_keys_and_round_trips
+    now = 1_760_000_000
+    payload = CalmLens.to_webhook_event_payload(
+      id: 'evt_sym_1',
+      project_id: 'proj_sym',
+      actor: { type: 'api-key', id: 'key_1' },
+      type: 'asset.allowed',
+      severity: 'low',
+      title: 'Asset allowed',
+      resource: { kind: 'asset', id: 'ast_1', external_id: 'ext_1', sequence: 3 },
+      facts: [{ key: 'changes', value: { keep_key: 1 } }, { key: 'test', value: true }],
+      created_at: now * 1000
+    )
+    assert_equal({
+                   'id' => 'evt_sym_1',
+                   'projectId' => 'proj_sym',
+                   'actor' => { 'type' => 'api-key', 'id' => 'key_1' },
+                   'type' => 'asset.allowed',
+                   'severity' => 'low',
+                   'title' => 'Asset allowed',
+                   'description' => nil,
+                   'resource' => { 'kind' => 'asset', 'id' => 'ast_1', 'externalId' => 'ext_1', 'sequence' => 3 },
+                   'facts' => [{ 'key' => 'changes', 'value' => { keep_key: 1 } }, { 'key' => 'test', 'value' => true }],
+                   'createdAt' => now * 1000
+                 }, payload)
+    body = JSON.generate(payload)
+    headers = CalmLens.create_webhook_headers(payload: body, delivery_id: 'dlv_1', secret: 'whsec', timestamp: now)
+    parsed = CalmLens.parse_webhook_event(payload: body, headers: headers, secret: 'whsec', now: now)
+    assert_equal 'proj_sym', parsed.project_id
+    assert_equal 'ext_1', parsed.resource.external_id
+    assert parsed.test?
+  end
+
+  def test_to_webhook_event_payload_requires_id_type_and_project_id
+    base = { id: 'evt_1', type: 'asset.allowed', project_id: 'proj_1' }
+    [
+      base.except(:id),
+      base.merge(id: '  '),
+      base.except(:type),
+      base.merge(type: ''),
+      base.except(:project_id),
+      base.merge(project_id: nil)
+    ].each do |invalid|
+      error = assert_raises(CalmLens::InvalidArgumentError, invalid.inspect) { CalmLens.to_webhook_event_payload(invalid) }
+      assert_equal 'sdk/invalid-argument', error.code
+    end
   end
 end

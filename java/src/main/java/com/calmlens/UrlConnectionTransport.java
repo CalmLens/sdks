@@ -67,11 +67,13 @@ public final class UrlConnectionTransport implements Transport {
     AtomicReference<String> expired = new AtomicReference<>();
     ScheduledFuture<?> deadline = request.timeout() == null ? null
         : schedule(connection, expired, "No response within " + request.timeout(), request.timeout());
+    ScheduledFuture<?> responseDeadline = null;
     try {
       connection.setInstanceFollowRedirects(false);
       connection.setUseCaches(false);
       connection.setConnectTimeout((int) Math.min(Integer.MAX_VALUE, connectTimeout.toMillis()));
-      if (request.timeout() != null) connection.setReadTimeout((int) Math.max(1, Math.min(Integer.MAX_VALUE, request.timeout().toMillis())));
+      Duration readTimeout = request.timeout() != null ? request.timeout() : writeTimeout;
+      connection.setReadTimeout((int) Math.max(1, Math.min(Integer.MAX_VALUE, readTimeout.toMillis())));
       connection.setRequestMethod(request.method());
       request.headers().forEach(connection::setRequestProperty);
       Body body = request.body();
@@ -91,6 +93,9 @@ public final class UrlConnectionTransport implements Transport {
           }
         }
       }
+      if (request.timeout() == null) {
+        responseDeadline = schedule(connection, expired, "No response within " + writeTimeout, writeTimeout);
+      }
       int status = connection.getResponseCode();
       Map<String, List<String>> headers = connection.getHeaderFields();
       InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
@@ -102,6 +107,7 @@ public final class UrlConnectionTransport implements Transport {
       timedOut.initCause(failure);
       throw timedOut;
     } finally {
+      if (responseDeadline != null) responseDeadline.cancel(false);
       if (deadline != null) deadline.cancel(false);
     }
   }

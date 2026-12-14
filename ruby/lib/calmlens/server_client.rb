@@ -113,13 +113,16 @@ module CalmLens
     #   outside CalmLens (network, TLS, sending the body, this machine; nil without `server_timing`),
     #   and `path` nil for a CDN URL, which may be signed. Use it for metrics or tracing.
     # @raise [ConfigurationError] `sdk/invalid-config` for a missing or malformed setting.
-    def initialize(api_key: ENV.fetch('CALMLENS_API_KEY', nil), project_id: ENV.fetch('CALMLENS_PROJECT_ID', nil),
-                   base_url: ENV.fetch('CALMLENS_BASE_URL', DEFAULT_BASE_URL), cdn_base_url: DEFAULT_CDN_BASE_URL,
+    def initialize(api_key: nil, project_id: nil,
+                   base_url: nil, cdn_base_url: DEFAULT_CDN_BASE_URL,
                    timeout: DEFAULT_TIMEOUT, open_timeout: DEFAULT_OPEN_TIMEOUT, upload_timeout: nil,
                    max_retries: DEFAULT_MAX_RETRIES, retry_base_delay: DEFAULT_RETRY_BASE_DELAY,
                    max_retry_delay: DEFAULT_MAX_RETRY_DELAY, max_response_bytes: DEFAULT_MAX_RESPONSE_BYTES,
                    part_size_bytes: DEFAULT_PART_SIZE_BYTES, transport: nil, app_info: nil, logger: nil, log_level: nil,
                    on_request: nil)
+      api_key = ENV.fetch('CALMLENS_API_KEY', nil) if api_key.nil?
+      project_id = ENV.fetch('CALMLENS_PROJECT_ID', nil) if project_id.nil?
+      base_url = ENV.fetch('CALMLENS_BASE_URL', DEFAULT_BASE_URL) if base_url.nil?
       check_config(api_key, project_id, timeout, open_timeout, max_retries, retry_base_delay, transport)
       observability = ServerClient.observability(logger, log_level, on_request)
       unless max_retry_delay.is_a?(Numeric) && max_retry_delay.real? && max_retry_delay.to_f.finite? && max_retry_delay >= 0

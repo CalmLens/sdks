@@ -30,6 +30,7 @@ sourceSets {
 dependencies {
   api("com.google.code.gson:gson:2.11.0")
   compileOnly("org.jspecify:jspecify:1.0.0")
+  compileOnly("com.fasterxml.jackson.core:jackson-annotations:2.18.3")
   signature("com.toasttab.android:gummy-bears-api-26:0.16.0@signature")
 }
 

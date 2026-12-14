@@ -35,11 +35,39 @@ const input = {
   "test-inputs": "src/test-inputs.ts",
 };
 
+const codeChunk = (pattern) => (id) =>
+  !/\.d\.[cm]?ts$/.test(id) && !id.includes("\0") && pattern.test(id);
+
 const output = (dir, format) => ({
   dir,
   format,
   entryFileNames: "[name].js",
   chunkFileNames: "[name]-[hash].js",
+  // Keep widget families and lit-html in their own chunks so importing e.g. `CalmLensImage`
+  // from `calmlens/react` does not pull in Comments, SpreadsheetViewer, or lit-html's
+  // top-level runtime registration.
+  codeSplitting: {
+    includeDependenciesRecursively: false,
+    groups: [
+      { name: "lit-html", test: codeChunk(/\/node_modules\/lit-html\//), priority: 20 },
+      { name: "human-check", test: codeChunk(/\/src\/ui\/BrowserHumanCheck\.ts$/), priority: 15 },
+      { name: "preview", test: codeChunk(/\/src\/ui\/ServerPreview\.ts$/), priority: 15 },
+      {
+        name: "widget-styles",
+        test: codeChunk(/\/src\/ui\/(?:WidgetStyles|MediaStyles|Theme|Button)\.ts$/),
+        priority: 15,
+      },
+      { name: "styles", test: codeChunk(/\/src\/ui\/Styles\.ts$/), priority: 15 },
+      { name: "comments", test: codeChunk(/\/src\/ui\/comments\//), priority: 10 },
+      { name: "composer", test: codeChunk(/\/src\/ui\/composer\//), priority: 10 },
+      { name: "picker", test: codeChunk(/\/src\/ui\/picker\//), priority: 10 },
+      {
+        name: "viewers",
+        test: codeChunk(/\/src\/ui\/viewers\/(?!ViewerAsset\.ts$)/),
+        priority: 10,
+      },
+    ],
+  },
 });
 
 export default defineConfig([
@@ -47,6 +75,7 @@ export default defineConfig([
     input,
     external,
     treeshake,
+    preserveEntrySignatures: "allow-extension",
     resolve: { mainFields: ["module", "main"], conditionNames: ["node", "import", "default"] },
     platform: "neutral",
     tsconfig: "tsconfig.json",
@@ -58,6 +87,7 @@ export default defineConfig([
     input,
     external,
     treeshake,
+    preserveEntrySignatures: "allow-extension",
     resolve: { mainFields: ["module", "main"], conditionNames: ["node", "import", "default"] },
     platform: "neutral",
     tsconfig: "tsconfig.json",

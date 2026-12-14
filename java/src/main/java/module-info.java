@@ -7,6 +7,7 @@ module com.calmlens {
   requires transitive com.google.gson;
   requires transitive java.net.http;
   requires static transitive org.jspecify;
+  requires static com.fasterxml.jackson.annotation;
 
   exports com.calmlens;
   exports com.calmlens.app;

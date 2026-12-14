@@ -2396,6 +2396,124 @@ async fn browser_uploads_join_the_bundle_their_token_names() {
     );
 }
 
+/// An uploader upload checks the request's origin against the project's `origins` and
+/// `native_apps` settings, refusing disallowed origins with `403 uploader/origin-not-allowed`
+/// without consuming the upload token.
+#[tokio::test]
+async fn uploader_uploads_enforce_project_origins_and_native_apps() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let uploaders = mock
+        .uploaders()
+        .ensure(EnsureUploaders::new(vec![UploaderDefinition::new(
+            "avatar", "Avatar",
+        )]))
+        .await
+        .unwrap();
+    let avatar = uploaders.uploaders[0].id.clone();
+    let png = MockUploaderUpload::new(&avatar, "me.png", "image/png", b"png".to_vec());
+
+    // A project with no origins accepts uploads from any origin or none.
+    let open_token = mock
+        .upload_tokens()
+        .sign(SignUploadToken::new(&avatar))
+        .unwrap();
+    let first = mock
+        .receive_uploader_upload(
+            png.clone()
+                .upload_token(open_token.token)
+                .origin("https://anywhere.example"),
+        )
+        .await
+        .unwrap();
+    assert_eq!(first.uploader_id.as_deref(), Some(avatar.as_str()));
+
+    mock.projects()
+        .update_platform_settings(
+            UpdatePlatformSettings::new()
+                .origins(["https://app.example.com", "http://localhost:*"])
+                .native_apps(false),
+        )
+        .await
+        .unwrap();
+
+    // Disallowed origin fails with 403 uploader/origin-not-allowed and leaves the token unused.
+    let reusable_token = mock
+        .upload_tokens()
+        .sign(SignUploadToken::new(&avatar))
+        .unwrap();
+    let refused = mock
+        .receive_uploader_upload(
+            png.clone()
+                .upload_token(reusable_token.token.clone())
+                .origin("https://evil.example"),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        (refused.code(), refused.status().map(|status| status.as_u16())),
+        (&ErrorCode::UploaderOriginNotAllowed, Some(403))
+    );
+
+    // Omitted origin is refused while native_apps is false.
+    let omitted = mock
+        .receive_uploader_upload(png.clone().upload_token(reusable_token.token.clone()))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        (omitted.code(), omitted.status().map(|status| status.as_u16())),
+        (&ErrorCode::UploaderOriginNotAllowed, Some(403))
+    );
+
+    // Allowed exact origin (case-insensitive) succeeds with the same unconsumed token.
+    let allowed = mock
+        .receive_uploader_upload(
+            png.clone()
+                .upload_token(reusable_token.token)
+                .origin("https://APP.example.com"),
+        )
+        .await
+        .unwrap();
+    assert_eq!(allowed.uploader_id.as_deref(), Some(avatar.as_str()));
+
+    // Loopback :* matches any port and no port.
+    for local_origin in ["http://localhost:5173", "http://localhost"] {
+        let token = mock
+            .upload_tokens()
+            .sign(SignUploadToken::new(&avatar))
+            .unwrap();
+        let asset = mock
+            .receive_uploader_upload(png.clone().upload_token(token.token).origin(local_origin))
+            .await
+            .unwrap();
+        assert_eq!(asset.uploader_id.as_deref(), Some(avatar.as_str()));
+    }
+
+    // Enabling native_apps allows omitted origin while still refusing disallowed browser origins.
+    mock.projects()
+        .update_platform_settings(UpdatePlatformSettings::new().native_apps(true))
+        .await
+        .unwrap();
+    let app_token = mock
+        .upload_tokens()
+        .sign(SignUploadToken::new(&avatar))
+        .unwrap();
+    let still_refused = mock
+        .receive_uploader_upload(
+            png.clone()
+                .upload_token(app_token.token.clone())
+                .origin("https://evil.example"),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(still_refused.code(), &ErrorCode::UploaderOriginNotAllowed);
+
+    let from_native_app = mock
+        .receive_uploader_upload(png.upload_token(app_token.token))
+        .await
+        .unwrap();
+    assert_eq!(from_native_app.uploader_id.as_deref(), Some(avatar.as_str()));
+}
+
 /// An imported guest known only by their email address is the author of that address with an
 /// `athr_` ID, and an author needs an ID, an email address or both.
 #[tokio::test]

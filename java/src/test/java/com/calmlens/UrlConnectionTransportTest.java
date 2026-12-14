@@ -131,4 +131,21 @@ class UrlConnectionTransportTest {
     assertEquals("asset_1", id);
     assertEquals(2, connections.get());
   }
+
+  @Test void anUploadWithoutRequestTimeoutFailsWhenServerStallsBeforeResponseHeaders() throws Exception {
+    String url = serve((number, socket) -> {
+      try {
+        InputStream in = socket.getInputStream();
+        String head = readHead(in);
+        int length = Integer.parseInt(head.replaceAll("(?is).*\r\ncontent-length: *(\\d+).*", "$1"));
+        in.readNBytes(length);
+        Thread.sleep(Long.MAX_VALUE);
+      } catch (IOException | InterruptedException ignored) { /* the test is over */ }
+    });
+    Transport transport = new UrlConnectionTransport(Duration.ofSeconds(5), Duration.ofMillis(300));
+    long started = System.nanoTime();
+    SocketTimeoutException error = assertTimeoutPreemptively(Duration.ofSeconds(20),
+        () -> assertThrows(SocketTimeoutException.class, () -> transport.send(upload(url + "/upload", 1024, null))));
+    assertTrue(Duration.ofNanos(System.nanoTime() - started).compareTo(Duration.ofSeconds(10)) < 0, error.getMessage());
+  }
 }

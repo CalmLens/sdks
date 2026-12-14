@@ -302,6 +302,8 @@ class CommentsWidgetView implements CommentsWidget {
   #brokenAvatars = new Set<string>();
   #humanCheck?: HumanCheck;
   readonly #humanCheckSlot = el("div", { "data-cl-part": "comments-human-check-slot" });
+  #signInCheckInteractive = false;
+  #signInCheckingHuman = false;
   /** The human check running before a comment is posted, shared by posts waiting on it. */
   #passing?: Promise<void>;
   #postCheck?: HumanCheck;
@@ -591,6 +593,10 @@ class CommentsWidgetView implements CommentsWidget {
     this.#load?.abort();
     this.#disconnect();
     this.#humanCheck?.remove();
+    this.#humanCheck = undefined;
+    this.#humanCheckSlot.replaceChildren();
+    this.#signInCheckInteractive = false;
+    this.#signInCheckingHuman = false;
     this.#postCheck?.remove();
     this.#root.replaceChildren();
     this.#root.removeAttribute("data-cl-widget");
@@ -1157,12 +1163,19 @@ class CommentsWidgetView implements CommentsWidget {
     this.#invalidField = undefined;
     this.#errors.delete("sign-in");
     this.#busy.add("sign-in");
+    this.#signInCheckingHuman = Boolean(this.#humanCheck);
     this.#render();
     try {
       let turnstileToken: string | undefined;
       if (this.#humanCheck) {
-        turnstileToken = await this.#humanCheck.token();
+        try {
+          turnstileToken = await this.#humanCheck.token();
+        } finally {
+          this.#signInCheckingHuman = false;
+          this.#signInCheckInteractive = false;
+        }
         this.#humanCheck.reset();
+        if (!this.#isStale(requestKey)) this.#render();
       }
       if (this.#isStale(requestKey)) return;
       await this.#api.sendEmailCode(trimmed, turnstileToken);
@@ -1170,6 +1183,8 @@ class CommentsWidgetView implements CommentsWidget {
       this.#humanCheck?.remove();
       this.#humanCheck = undefined;
       this.#humanCheckSlot.replaceChildren();
+      this.#signInCheckInteractive = false;
+      this.#signInCheckingHuman = false;
       this.#signIn = { step: "code", email: trimmed };
       this.#codeInput = "";
       this.#displayNameInput = "";
@@ -2038,6 +2053,12 @@ class CommentsWidgetView implements CommentsWidget {
         cdnBaseUrl: this.#options.cdnBaseUrl,
         theme: this.#root.dataset.clScheme === "dark" ? "dark" : "light",
         title: this.#messages.humanCheck,
+        onInteractive: () => {
+          if (this.#signInCheckInteractive || this.#destroyed) return;
+          this.#signInCheckInteractive = true;
+          this.#render();
+          this.#announce(this.#messages.humanCheckPrompt);
+        },
       });
       if (!this.#humanCheckSlot.contains(this.#humanCheck.frame)) {
         this.#humanCheckSlot.replaceChildren(this.#humanCheck.frame);
@@ -2305,6 +2326,13 @@ class CommentsWidgetView implements CommentsWidget {
                 }}
               />
             </label>
+            ${
+              this.#signInCheckInteractive || this.#signInCheckingHuman
+                ? html`<div data-cl-part="comments-human-check-prompt">
+                    <p>${m.humanCheckPrompt}</p>
+                  </div>`
+                : nothing
+            }
             ${this.#humanCheckSlot}
             <div data-cl-part="comments-buttons">
               ${this.#submitButtonTemplate(m.sendCode, busy)}
@@ -2438,6 +2466,8 @@ class CommentsWidgetView implements CommentsWidget {
     this.#humanCheck?.remove();
     this.#humanCheck = undefined;
     this.#humanCheckSlot.replaceChildren();
+    this.#signInCheckInteractive = false;
+    this.#signInCheckingHuman = false;
     this.#errors.delete("sign-in");
     this.#focusAfterRender = "sign-in";
     this.#render();
@@ -2608,7 +2638,7 @@ class CommentsWidgetView implements CommentsWidget {
     const placeholder = comment.body === null;
     const signedIn = Boolean(this.#session);
     const open = this.#thread?.status !== "closed" && !(signedIn && this.#restriction);
-    const editing = this.#editing === comment.id && comment.own;
+    const editing = this.#editing === comment.id && comment.own && !this.#restriction;
     const time = new Date(comment.createdAt);
     const replies = comment.replies ?? [];
     const cursor = this.#replyCursors.get(comment.id);
@@ -2719,19 +2749,23 @@ class CommentsWidgetView implements CommentsWidget {
                   ${
                     comment.own
                       ? html`
-                        <button
-                          type="button"
-                          data-cl-button="bare"
-                          data-cl-part="comments-action"
-                          data-cl-focus=${`edit-button:${comment.id}`}
-                          @click=${() => {
-                            this.#editing = comment.id;
-                            this.#replyingTo = this.#reporting = undefined;
-                            this.#drafts.set(`edit:${comment.id}`, comment.body ?? "");
-                            this.#focusAfterRender = `edit:${comment.id}`;
-                            this.#render();
-                          }}
-                        >${m.edit}</button>
+                        ${
+                          !this.#restriction
+                            ? html`<button
+                              type="button"
+                              data-cl-button="bare"
+                              data-cl-part="comments-action"
+                              data-cl-focus=${`edit-button:${comment.id}`}
+                              @click=${() => {
+                                this.#editing = comment.id;
+                                this.#replyingTo = this.#reporting = undefined;
+                                this.#drafts.set(`edit:${comment.id}`, comment.body ?? "");
+                                this.#focusAfterRender = `edit:${comment.id}`;
+                                this.#render();
+                              }}
+                            >${m.edit}</button>`
+                            : nothing
+                        }
                         ${
                           this.#confirmingDelete === comment.id
                             ? html`

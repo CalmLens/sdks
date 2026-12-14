@@ -129,21 +129,23 @@ function Viewer<K extends AssetViewerName>({
 }
 
 /** Shows a text asset's text, escaped, in a scrolling region. */
-export const CalmLensTextViewer = forwardRef<CalmLensViewerHandle, CalmLensTextViewerProps>(
-  function CalmLensTextViewer(props, ref) {
-    return <Viewer kind="text" props={props} viewerRef={ref} />;
-  },
-);
+export const CalmLensTextViewer = /* @__PURE__ */ forwardRef<
+  CalmLensViewerHandle,
+  CalmLensTextViewerProps
+>(function CalmLensTextViewer(props, ref) {
+  return <Viewer kind="text" props={props} viewerRef={ref} />;
+});
 
 /** Shows a PDF, or a document rendered as one, a page at a time with pdf.js (loaded lazily). */
-export const CalmLensDocumentViewer = forwardRef<CalmLensViewerHandle, CalmLensDocumentViewerProps>(
-  function CalmLensDocumentViewer(props, ref) {
-    return <Viewer kind="document" props={props} viewerRef={ref} />;
-  },
-);
+export const CalmLensDocumentViewer = /* @__PURE__ */ forwardRef<
+  CalmLensViewerHandle,
+  CalmLensDocumentViewerProps
+>(function CalmLensDocumentViewer(props, ref) {
+  return <Viewer kind="document" props={props} viewerRef={ref} />;
+});
 
 /** Shows a spreadsheet's sheets as tabs and paged tables, from its extracted text. */
-export const CalmLensSpreadsheetViewer = forwardRef<
+export const CalmLensSpreadsheetViewer = /* @__PURE__ */ forwardRef<
   CalmLensViewerHandle,
   CalmLensSpreadsheetViewerProps
 >(function CalmLensSpreadsheetViewer(props, ref) {

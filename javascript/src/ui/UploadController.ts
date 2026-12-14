@@ -350,6 +350,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
    * `undefined` with a custom `upload`, without an `uploaderId` or with a client that can't read it.
    */
   async loadTheme(): Promise<UploaderTheme | undefined> {
+    this.#siteHumanCheck = undefined;
     const theme = await this.#readTheme();
     // Files picked from now on start the site's human check at once (see `addFiles`).
     this.#siteHumanCheck = theme?.humanCheck ?? "off";
@@ -363,10 +364,15 @@ export class UploadController<F extends UploadFile = UploadFile> {
     const key = `${baseUrl ?? ""} ${uploaderId}`;
     let request = themeRequests.get(key);
     if (!request) {
-      request = new CalmLensAppClient({ uploaderId, baseUrl }).getTheme();
-      // A failed request is tried again by the next component, not remembered.
-      request.catch(() => themeRequests.delete(key));
-      themeRequests.set(key, request);
+      const pending = new CalmLensAppClient({ uploaderId, baseUrl }).getTheme();
+      themeRequests.set(key, pending);
+      // Share only an in-flight request across components; a settled one is forgotten so
+      // remounting reads the uploader's current theme and humanCheck mode.
+      const forget = () => {
+        if (themeRequests.get(key) === pending) themeRequests.delete(key);
+      };
+      pending.then(forget, forget);
+      request = pending;
     }
     return request;
   }

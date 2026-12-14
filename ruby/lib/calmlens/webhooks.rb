@@ -86,18 +86,27 @@ module CalmLens
     # Converts an event from {Events#list} to the JSON body of its webhook delivery, which has the
     # same fields: `description` and `resource` are nil when absent, and `actor` is left out when
     # the event has none.
-    # @param event [Event, Hash] an {Events#list} item, or an event with string keys
+    # @param event [Event, Hash] an {Events#list} item, or an event with string or symbol keys
     # @return [Hash] `{ 'id', 'projectId', 'actor', 'type', 'severity', 'title', 'description', 'resource',
     #   'facts', 'createdAt' }`
+    # @raise [InvalidArgumentError] when `event` is not an Event/Hash or is missing `id`, `type`, or `projectId`.
     def to_payload(event)
       event = event.to_h if event.is_a?(Model)
       raise Internal.invalid('event must be an Event or a Hash') unless event.is_a?(Hash)
 
+      event = event.to_h { |key, value| [Internal.camelize(key), value] }
+      %w[id type projectId].each do |field|
+        raise Internal.invalid("event #{field} is required") unless event[field].is_a?(String) && !event[field].strip.empty?
+      end
+      facts = event['facts']
+      if facts.is_a?(Array)
+        facts = facts.map { |f| f.is_a?(Hash) ? f.to_h { |k, v| [Internal.camelize(k), Model.wire(v)] } : Model.wire(f) }
+      end
       payload = { 'id' => event['id'], 'projectId' => event['projectId'] }
-      payload['actor'] = event['actor'] if event.key?('actor')
+      payload['actor'] = Internal.normalize(event['actor']) if event.key?('actor')
       payload.merge('type' => event['type'], 'severity' => event['severity'], 'title' => event['title'],
-                    'description' => event['description'], 'resource' => event['resource'],
-                    'facts' => event['facts'], 'createdAt' => event['createdAt'])
+                    'description' => event['description'], 'resource' => Internal.normalize(event['resource']),
+                    'facts' => facts.nil? ? [] : facts, 'createdAt' => event['createdAt'])
     end
 
     # Checks a delivery's signature and freshness in constant time. Pass the `signature` and

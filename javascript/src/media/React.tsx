@@ -37,7 +37,7 @@ import { getVideoView, type VideoOptions } from "../ui/Video";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
-const IMAGE_OPTION_NAMES = new Set<string>([
+const IMAGE_OPTION_NAMES = /* @__PURE__ */ new Set<string>([
   "src",
   "alt",
   "widths",
@@ -65,7 +65,7 @@ export type CalmLensImageProps = ImageOptions &
  * lazy loading and a blurred placeholder while it loads. It needs no request before the image's
  * own, so it renders on the server.
  */
-export const CalmLensImage = forwardRef<HTMLImageElement, CalmLensImageProps>(
+export const CalmLensImage = /* @__PURE__ */ forwardRef<HTMLImageElement, CalmLensImageProps>(
   function CalmLensImage(props, ref) {
     const ctx = useCalmLensContext();
     const options: Record<string, unknown> = {};
@@ -131,7 +131,7 @@ export const CalmLensImage = forwardRef<HTMLImageElement, CalmLensImageProps>(
   },
 );
 
-const VIDEO_OPTION_NAMES = new Set<string>([
+const VIDEO_OPTION_NAMES = /* @__PURE__ */ new Set<string>([
   "src",
   "poster",
   "stream",
@@ -154,7 +154,7 @@ export type CalmLensVideoProps = VideoOptions &
  * elsewhere through hls.js, which loads only then), otherwise its rendered file, with its preview
  * still as the poster. Every other prop goes to the `<video>`; `controls` defaults to `true`.
  */
-export const CalmLensVideo = forwardRef<HTMLVideoElement, CalmLensVideoProps>(
+export const CalmLensVideo = /* @__PURE__ */ forwardRef<HTMLVideoElement, CalmLensVideoProps>(
   function CalmLensVideo(props, ref) {
     const ctx = useCalmLensContext();
     const options: Record<string, unknown> = {};
@@ -243,88 +243,89 @@ export type CalmLensMediaPickerProps = MediaPickerOptions &
     style?: CSSProperties;
   };
 
-const PICKER_OPTION_NAMES: ReadonlySet<string> = new Set(MEDIA_PICKER_OPTION_NAMES);
+const PICKER_OPTION_NAMES: ReadonlySet<string> = /* @__PURE__ */ new Set(MEDIA_PICKER_OPTION_NAMES);
 
 /**
  * Lists a site's folders and assets for your users to choose one or several, with search, and
  * calls `onSelect` with each chosen asset's ID and URL. It needs a picker token from your server:
  * `token`, `getToken` or `tokenUrl`.
  */
-export const CalmLensMediaPicker = forwardRef<CalmLensMediaPickerHandle, CalmLensMediaPickerProps>(
-  function CalmLensMediaPicker(props, ref) {
-    const ctx = useCalmLensContext();
-    const options: Record<string, unknown> = {};
-    const rest: Record<string, unknown> = {};
-    for (const [name, value] of Object.entries(props)) {
-      (PICKER_OPTION_NAMES.has(name) ? options : rest)[name] = value;
-    }
-    const { unstyled, styleNonce, className, ...attributes } = rest as Omit<
-      CalmLensMediaPickerProps,
-      keyof MediaPickerOptions
-    >;
-    const rawOptions = options as unknown as MediaPickerOptions;
-    const effectiveOptions: MediaPickerOptions = {
-      ...rawOptions,
-      baseUrl: rawOptions.baseUrl ?? ctx?.baseUrl,
-      theme: rawOptions.theme !== undefined ? rawOptions.theme : ctx?.theme,
-      icons: mergeIcons(ctx?.icons, rawOptions.icons),
+export const CalmLensMediaPicker = /* @__PURE__ */ forwardRef<
+  CalmLensMediaPickerHandle,
+  CalmLensMediaPickerProps
+>(function CalmLensMediaPicker(props, ref) {
+  const ctx = useCalmLensContext();
+  const options: Record<string, unknown> = {};
+  const rest: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(props)) {
+    (PICKER_OPTION_NAMES.has(name) ? options : rest)[name] = value;
+  }
+  const { unstyled, styleNonce, className, ...attributes } = rest as Omit<
+    CalmLensMediaPickerProps,
+    keyof MediaPickerOptions
+  >;
+  const rawOptions = options as unknown as MediaPickerOptions;
+  const effectiveOptions: MediaPickerOptions = {
+    ...rawOptions,
+    baseUrl: rawOptions.baseUrl ?? ctx?.baseUrl,
+    theme: rawOptions.theme !== undefined ? rawOptions.theme : ctx?.theme,
+    icons: mergeIcons(ctx?.icons, rawOptions.icons),
+  };
+
+  const root = useRef<HTMLDivElement>(null);
+  const picker = useRef<MediaPicker>(undefined);
+  const skipFirstUpdate = useRef(true);
+  const latest = useRef(effectiveOptions);
+  // Freeze the initial HTML. The mounted widget owns subsequent updates.
+  const [preview] = useState(() => renderPickerPreview(effectiveOptions));
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      get element() {
+        return root.current;
+      },
+      get selected() {
+        return picker.current?.selected ?? [];
+      },
+      clearSelection() {
+        picker.current?.clearSelection();
+      },
+    }),
+    [],
+  );
+
+  useIsomorphicLayoutEffect(() => {
+    latest.current = effectiveOptions;
+  });
+
+  useEffect(() => {
+    skipFirstUpdate.current = true;
+    const mounted = createMediaPicker(root.current!, latest.current);
+    picker.current = mounted;
+    return () => {
+      mounted.destroy();
+      picker.current = undefined;
     };
+  }, []);
+  useEffect(() => {
+    if (skipFirstUpdate.current) {
+      skipFirstUpdate.current = false;
+      return;
+    }
+    picker.current?.update(latest.current);
+  });
 
-    const root = useRef<HTMLDivElement>(null);
-    const picker = useRef<MediaPicker>(undefined);
-    const skipFirstUpdate = useRef(true);
-    const latest = useRef(effectiveOptions);
-    // Freeze the initial HTML. The mounted widget owns subsequent updates.
-    const [preview] = useState(() => renderPickerPreview(effectiveOptions));
-
-    useImperativeHandle(
-      ref,
-      () => ({
-        get element() {
-          return root.current;
-        },
-        get selected() {
-          return picker.current?.selected ?? [];
-        },
-        clearSelection() {
-          picker.current?.clearSelection();
-        },
-      }),
-      [],
-    );
-
-    useIsomorphicLayoutEffect(() => {
-      latest.current = effectiveOptions;
-    });
-
-    useEffect(() => {
-      skipFirstUpdate.current = true;
-      const mounted = createMediaPicker(root.current!, latest.current);
-      picker.current = mounted;
-      return () => {
-        mounted.destroy();
-        picker.current = undefined;
-      };
-    }, []);
-    useEffect(() => {
-      if (skipFirstUpdate.current) {
-        skipFirstUpdate.current = false;
-        return;
-      }
-      picker.current?.update(latest.current);
-    });
-
-    return (
-      <>
-        <WidgetStyles sheets={pickerSheets} unstyled={unstyled} nonce={styleNonce} />
-        <div
-          {...attributes}
-          ref={root}
-          dangerouslySetInnerHTML={{ __html: preview }}
-          className={className}
-          data-cl-widget="picker"
-        />
-      </>
-    );
-  },
-);
+  return (
+    <>
+      <WidgetStyles sheets={pickerSheets} unstyled={unstyled} nonce={styleNonce} />
+      <div
+        {...attributes}
+        ref={root}
+        dangerouslySetInnerHTML={{ __html: preview }}
+        className={className}
+        data-cl-widget="picker"
+      />
+    </>
+  );
+});

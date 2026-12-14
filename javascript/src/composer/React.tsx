@@ -43,100 +43,101 @@ export type CalmLensComposerProps = ComposerOptions &
     style?: CSSProperties;
   };
 
-const OPTION_NAMES: ReadonlySet<string> = new Set(COMPOSER_OPTION_NAMES);
+const OPTION_NAMES: ReadonlySet<string> = /* @__PURE__ */ new Set(COMPOSER_OPTION_NAMES);
 
 /**
  * A text and media composer widget. Supports custom submit handlers, direct asset uploads via
  * `uploaderId` and `token`, and bundle uploads via `startAttachments`.
  */
-export const CalmLensComposer = forwardRef<CalmLensComposerHandle, CalmLensComposerProps>(
-  function CalmLensComposer(props, ref) {
-    const ctx = useCalmLensContext<File>();
-    const options: Record<string, unknown> = {};
-    const rest: Record<string, unknown> = {};
-    for (const [name, value] of Object.entries(props)) {
-      (OPTION_NAMES.has(name) ? options : rest)[name] = value;
-    }
-    const { unstyled, styleNonce, className, ...attributes } = rest as Omit<
-      CalmLensComposerProps,
-      keyof ComposerOptions
-    >;
-    const rawOptions = options as unknown as ComposerOptions;
-    const effectiveOptions: ComposerOptions = {
-      ...rawOptions,
-      uploaderId: rawOptions.uploaderId ?? ctx?.uploaderId,
-      token: rawOptions.token ?? ctx?.token,
-      tokenUrl: rawOptions.tokenUrl ?? ctx?.tokenUrl,
-      baseUrl: rawOptions.baseUrl ?? ctx?.baseUrl,
-      cdnBaseUrl: rawOptions.cdnBaseUrl ?? ctx?.cdnBaseUrl,
-      createUploadClient: rawOptions.createUploadClient ?? ctx?.createClient,
-      upload: rawOptions.upload ?? ctx?.upload,
-      theme: rawOptions.theme !== undefined ? rawOptions.theme : ctx?.theme,
-      icons: mergeIcons(ctx?.icons, rawOptions.icons),
+export const CalmLensComposer = /* @__PURE__ */ forwardRef<
+  CalmLensComposerHandle,
+  CalmLensComposerProps
+>(function CalmLensComposer(props, ref) {
+  const ctx = useCalmLensContext<File>();
+  const options: Record<string, unknown> = {};
+  const rest: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(props)) {
+    (OPTION_NAMES.has(name) ? options : rest)[name] = value;
+  }
+  const { unstyled, styleNonce, className, ...attributes } = rest as Omit<
+    CalmLensComposerProps,
+    keyof ComposerOptions
+  >;
+  const rawOptions = options as unknown as ComposerOptions;
+  const effectiveOptions: ComposerOptions = {
+    ...rawOptions,
+    uploaderId: rawOptions.uploaderId ?? ctx?.uploaderId,
+    token: rawOptions.token ?? ctx?.token,
+    tokenUrl: rawOptions.tokenUrl ?? ctx?.tokenUrl,
+    baseUrl: rawOptions.baseUrl ?? ctx?.baseUrl,
+    cdnBaseUrl: rawOptions.cdnBaseUrl ?? ctx?.cdnBaseUrl,
+    createUploadClient: rawOptions.createUploadClient ?? ctx?.createClient,
+    upload: rawOptions.upload ?? ctx?.upload,
+    theme: rawOptions.theme !== undefined ? rawOptions.theme : ctx?.theme,
+    icons: mergeIcons(ctx?.icons, rawOptions.icons),
+  };
+
+  const root = useRef<HTMLDivElement>(null);
+  const composer = useRef<ComposerWidget>(undefined);
+  const skipFirstUpdate = useRef(true);
+  const latest = useRef(effectiveOptions);
+  // Freeze the initial HTML. The mounted widget owns subsequent updates.
+  const [preview] = useState(() => renderComposerPreview(effectiveOptions));
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      get element() {
+        return root.current;
+      },
+      get value() {
+        return composer.current?.value ?? "";
+      },
+      get files() {
+        return composer.current?.files ?? [];
+      },
+      clear() {
+        composer.current?.clear();
+      },
+      focus() {
+        composer.current?.focus();
+      },
+    }),
+    [],
+  );
+
+  useIsomorphicLayoutEffect(() => {
+    latest.current = effectiveOptions;
+  });
+
+  useEffect(() => {
+    skipFirstUpdate.current = true;
+    const mounted = createComposer(root.current!, latest.current);
+    composer.current = mounted;
+    return () => {
+      mounted.destroy();
+      composer.current = undefined;
     };
+  }, []);
 
-    const root = useRef<HTMLDivElement>(null);
-    const composer = useRef<ComposerWidget>(undefined);
-    const skipFirstUpdate = useRef(true);
-    const latest = useRef(effectiveOptions);
-    // Freeze the initial HTML. The mounted widget owns subsequent updates.
-    const [preview] = useState(() => renderComposerPreview(effectiveOptions));
+  useEffect(() => {
+    if (skipFirstUpdate.current) {
+      skipFirstUpdate.current = false;
+      return;
+    }
+    composer.current?.update(latest.current);
+  });
 
-    useImperativeHandle(
-      ref,
-      () => ({
-        get element() {
-          return root.current;
-        },
-        get value() {
-          return composer.current?.value ?? "";
-        },
-        get files() {
-          return composer.current?.files ?? [];
-        },
-        clear() {
-          composer.current?.clear();
-        },
-        focus() {
-          composer.current?.focus();
-        },
-      }),
-      [],
-    );
-
-    useIsomorphicLayoutEffect(() => {
-      latest.current = effectiveOptions;
-    });
-
-    useEffect(() => {
-      skipFirstUpdate.current = true;
-      const mounted = createComposer(root.current!, latest.current);
-      composer.current = mounted;
-      return () => {
-        mounted.destroy();
-        composer.current = undefined;
-      };
-    }, []);
-
-    useEffect(() => {
-      if (skipFirstUpdate.current) {
-        skipFirstUpdate.current = false;
-        return;
-      }
-      composer.current?.update(latest.current);
-    });
-
-    return (
-      <>
-        <WidgetStyles sheets={composerSheets} unstyled={unstyled} nonce={styleNonce} />
-        <div
-          {...attributes}
-          ref={root}
-          dangerouslySetInnerHTML={{ __html: preview }}
-          className={className}
-          data-cl-widget="composer"
-        />
-      </>
-    );
-  },
-);
+  return (
+    <>
+      <WidgetStyles sheets={composerSheets} unstyled={unstyled} nonce={styleNonce} />
+      <div
+        {...attributes}
+        ref={root}
+        dangerouslySetInnerHTML={{ __html: preview }}
+        className={className}
+        data-cl-widget="composer"
+      />
+    </>
+  );
+});

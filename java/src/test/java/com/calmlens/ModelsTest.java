@@ -9,6 +9,8 @@ import com.calmlens.models.*;
 import com.calmlens.params.AssetUpdateParams;
 import com.calmlens.params.CdnRequestParams;
 import com.calmlens.params.EventListParams;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.nio.charset.StandardCharsets;
@@ -383,5 +385,28 @@ class ModelsTest {
     assertEquals(Boolean.TRUE, onlySso.getSso().orElseThrow());
     assertTrue(onlySso.getEmail().isEmpty());
     assertEquals("{\"sso\":true}", Json.GSON.toJson(onlySso));
+  }
+
+  @Test void jacksonSerializesDecodedModelsWithoutGsonInternals() throws Exception {
+    CalmLensServerClient client = CalmLensServerClient.builder().apiKey("key").projectId("project-1")
+        .transport(request -> new Transport.Response(200, Map.of("Content-Type", List.of("application/json"), "X-Request-Id", List.of("req_jackson")),
+            ("{\"authorId\":\"author-1\",\"status\":\"active\",\"strikes\":2,\"firstSeenAt\":1700000000000,"
+                + "\"lastSeenAt\":1700000001000,\"revision\":3,\"futureField\":\"keep-out-of-raw\"}")
+                .getBytes(StandardCharsets.UTF_8)))
+        .build();
+    Author author = client.authors().retrieve("author-1");
+    assertTrue(author.getLastResponse().isPresent());
+    assertTrue(author.getAdditionalProperties().containsKey("futureField"));
+
+    ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+    String json = mapper.writeValueAsString(author);
+    JsonNode tree = mapper.readTree(json);
+    assertEquals("author-1", tree.get("authorId").asText());
+    assertEquals("ACTIVE", tree.get("status").asText());
+    assertEquals(2, tree.get("strikes").asInt());
+    assertEquals(3, tree.get("revision").asInt());
+    assertFalse(tree.has("rawJsonObject"));
+    assertFalse(tree.has("additionalProperties"));
+    assertFalse(tree.has("lastResponse"));
   }
 }

@@ -108,6 +108,142 @@ describe("MockCalmLensServerClient listing", () => {
     expect(client.callsTo("assets.list")).toHaveLength(2);
   });
 
+  it("sorts and filters by registered metadata.<fieldId> with NULLS LAST and RSQL operators", async () => {
+    const client = createClient();
+    await client.metadataFields.ensure({
+      fields: [
+        { id: "priority", title: "Priority", type: "number", icon: "hash", color: "#2563eb" },
+        { id: "cms-status", title: "Status", type: "string", icon: "tag", color: "#2563eb" },
+        { id: "featured", title: "Featured", type: "boolean", icon: "star", color: "#2563eb" },
+        {
+          id: "publishedAt",
+          title: "Published",
+          type: "date",
+          icon: "calendar",
+          color: "#2563eb",
+        },
+      ],
+    });
+    await client.assets.create({
+      ...text("p2"),
+      metadata: [
+        { id: "priority", value: 2 },
+        { id: "cms-status", value: "Draft" },
+        { id: "featured", value: false },
+        { id: "publishedAt", value: "2026-01-02T00:00:00Z" },
+      ],
+    });
+    await client.assets.create({
+      ...text("p10"),
+      metadata: [
+        { id: "priority", value: 10 },
+        { id: "cms-status", value: "Published" },
+        { id: "featured", value: true },
+        { id: "publishedAt", value: "2026-01-10T00:00:00Z" },
+      ],
+    });
+    await client.assets.create({
+      ...text("p5"),
+      metadata: [
+        { id: "priority", value: "5" },
+        { id: "cms-status", value: "Archived" },
+        { id: "featured", value: true },
+        { id: "publishedAt", value: "2026-01-05T00:00:00Z" },
+      ],
+    });
+    await client.assets.create({
+      ...text("missing"),
+      metadata: [{ id: "cms-status", value: "draft-notes" }],
+    });
+
+    // Descending numeric sort puts 10 > 5 > 2 (not string order) and keeps missing/null last.
+    const descPageNames: string[] = [];
+    for await (const asset of client.assets.list({ sort: "-metadata.priority", pageSize: 2 })) {
+      descPageNames.push(asset.name);
+    }
+    expect(descPageNames).toEqual(["p10", "p5", "p2", "missing"]);
+
+    // Ascending sort also keeps missing/null last (NULLS LAST).
+    const asc = await client.assets.list({ sort: "metadata.priority" });
+    expect(asc.items.map((asset) => asset.name)).toEqual(["p2", "p5", "p10", "missing"]);
+
+    // Date and boolean sorting also keep missing values last.
+    const byDateDesc = await client.assets.list({ sort: "-metadata.publishedAt" });
+    expect(byDateDesc.items.map((asset) => asset.name)).toEqual(["p10", "p5", "p2", "missing"]);
+    const byBoolDesc = await client.assets.list({ sort: "-metadata.featured,-id" });
+    expect(byBoolDesc.items.slice(0, 2).every((a) => a.name === "p10" || a.name === "p5")).toBe(
+      true,
+    );
+    expect(byBoolDesc.items.map((asset) => asset.name).slice(2)).toEqual(["p2", "missing"]);
+
+    // RSQL operators: =ge=, =gt=, =lt=, =le=, ==, !=, =in=, =out=, wildcards, and null.
+    const ge5 = await client.assets.list({
+      filter: "metadata.priority=ge=5",
+      sort: "-metadata.priority",
+    });
+    expect(ge5.items.map((asset) => asset.name)).toEqual(["p10", "p5"]);
+
+    const range = await client.assets.list({
+      filter: "metadata.priority=gt=2;metadata.priority=lt=10",
+    });
+    expect(range.items.map((asset) => asset.name)).toEqual(["p5"]);
+
+    const le5 = await client.assets.list({
+      filter: "metadata.priority=le=5",
+      sort: "metadata.priority",
+    });
+    expect(le5.items.map((asset) => asset.name)).toEqual(["p2", "p5"]);
+
+    const wild = await client.assets.list({
+      filter: "metadata.cms-status==draft*",
+      sort: "createdAt",
+    });
+    expect(wild.items.map((asset) => asset.name)).toEqual(["p2", "missing"]);
+
+    const featured = await client.assets.list({
+      filter: "metadata.featured==true;metadata.cms-status=in=(Published,Archived)",
+      sort: "-metadata.priority",
+    });
+    expect(featured.items.map((asset) => asset.name)).toEqual(["p10", "p5"]);
+
+    const notPublished = await client.assets.list({
+      filter: "metadata.cms-status=out=(Published,Archived)",
+      sort: "createdAt",
+    });
+    expect(notPublished.items.map((asset) => asset.name)).toEqual(["p2", "missing"]);
+
+    const missingPriority = await client.assets.list({ filter: "metadata.priority==null" });
+    expect(missingPriority.items.map((asset) => asset.name)).toEqual(["missing"]);
+
+    const presentPriority = await client.assets.list({
+      filter: "metadata.priority!=null",
+      sort: "metadata.priority",
+    });
+    expect(presentPriority.items.map((asset) => asset.name)).toEqual(["p2", "p5", "p10"]);
+
+    // Rejects unregistered or invalid metadata fields in sort and filter.
+    expect(await caught(client.assets.list({ sort: "metadata.unknown" }))).toMatchObject({
+      code: "ordering/unsupported-field",
+    });
+    expect(await caught(client.assets.list({ sort: "metadata.1bad" }))).toMatchObject({
+      code: "validation/invalid-request",
+      details: {
+        issues: [expect.objectContaining({ path: "sort", code: "validation/invalid-value" })],
+      },
+    });
+    expect(await caught(client.assets.list({ filter: "metadata.unknown==x" }))).toMatchObject({
+      code: "filter/invalid",
+    });
+    expect(
+      await caught(client.assets.list({ filter: "metadata.priority=ge=notanumber" })),
+    ).toMatchObject({ code: "filter/invalid" });
+    expect(
+      await caught(client.assets.list({ filter: "metadata.featured=gt=false" })),
+    ).toMatchObject({
+      code: "filter/invalid",
+    });
+  });
+
   it("searches names, IDs and external IDs, best match first", async () => {
     const client = createClient();
     await client.assets.create(text("red car at night"));
