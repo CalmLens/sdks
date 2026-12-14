@@ -9,20 +9,24 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.calmlens.android.CalmLensAsset
+import com.calmlens.android.CalmLensComposer
 import com.calmlens.android.CalmLensDocumentViewer
 import com.calmlens.android.CalmLensSpreadsheetViewer
 import com.calmlens.android.CalmLensTextViewer
 import com.calmlens.android.CalmLensComments
 import com.calmlens.android.CalmLensFilePicker
 import com.calmlens.android.CalmLensFileSource
+import com.calmlens.android.CalmLensImage
 import com.calmlens.android.CalmLensMediaPicker
 import com.calmlens.android.CalmLensMediaSource
 import com.calmlens.android.CalmLensMessages
 import com.calmlens.android.CalmLensStyle
 import com.calmlens.android.CalmLensUploader
+import com.calmlens.android.CalmLensVideo
 import com.calmlens.android.LocalCalmLensStyle
 import com.calmlens.android.MediaPlayback
 import com.calmlens.android.PickedFile
@@ -55,6 +59,7 @@ data class CalmLensCommentsProps(
   val authorToken: String? = null,
   val baseUrl: String? = null,
   val cdnBaseUrl: String? = null,
+  val live: Boolean = true,
   val messages: Map<String, String> = emptyMap(),
   /** The theme, as JSON. */
   val theme: String? = null,
@@ -75,10 +80,55 @@ data class CalmLensUploaderProps(
   val theme: String? = null,
 ) : ComposeProps
 
+data class CalmLensImageProps(
+  val src: String = "",
+  val alt: String = "",
+  val widths: List<Int>? = null,
+  val lens: String? = null,
+  val transform: String? = null,
+  val region: String? = null,
+  val ageConfirmed: Boolean = false,
+  val contentMode: String = "fit",
+  val theme: String? = null,
+) : ComposeProps
+
+data class CalmLensVideoProps(
+  val src: String = "",
+  val stream: Boolean = true,
+  val captions: Boolean = true,
+  val alt: String? = null,
+  val region: String? = null,
+  val ageConfirmed: Boolean = false,
+  val messages: Map<String, String> = emptyMap(),
+  val theme: String? = null,
+) : ComposeProps
+
+data class CalmLensComposerProps(
+  val defaultValue: String = "",
+  val placeholder: String? = null,
+  val maxLength: Int? = null,
+  val allowEmpty: Boolean = false,
+  val clearOnSubmit: Boolean = true,
+  val accept: List<String> = listOf("image/*", "video/*"),
+  val multiple: Boolean = true,
+  val maxFiles: Int = 4,
+  val attachments: Boolean = true,
+  val uploaderId: String? = null,
+  val uploadToken: String? = null,
+  val requestsUploadTokens: Boolean = false,
+  val picksFiles: Boolean = false,
+  val cancellable: Boolean = false,
+  val baseUrl: String? = null,
+  val cdnBaseUrl: String? = null,
+  val messages: Map<String, String> = emptyMap(),
+  val theme: String? = null,
+) : ComposeProps
+
 data class CalmLensViewerProps(
   val kind: String = "",
   val text: String = "",
   val pageSize: Int = 50,
+  val initialPage: Int = 1,
   val src: String = "",
   val theme: String? = null,
   val messages: Map<String, String> = emptyMap(),
@@ -129,6 +179,50 @@ data class CalmLensMediaPickerProps(
   val theme: String? = null,
 ) : ComposeProps
 
+data class CalmLensImageProps(
+  val src: String = "",
+  val alt: String = "",
+  val widths: List<Int>? = null,
+  val lens: String? = null,
+  val transform: String? = null,
+  val region: String? = null,
+  val ageConfirmed: Boolean = false,
+  val contentMode: String = "fit",
+  val theme: String? = null,
+) : ComposeProps
+
+data class CalmLensVideoProps(
+  val src: String = "",
+  val stream: Boolean = true,
+  val captions: Boolean = true,
+  val alt: String? = null,
+  val region: String? = null,
+  val ageConfirmed: Boolean = false,
+  val messages: Map<String, String> = emptyMap(),
+  val theme: String? = null,
+) : ComposeProps
+
+data class CalmLensComposerProps(
+  val defaultValue: String = "",
+  val placeholder: String? = null,
+  val maxLength: Int? = null,
+  val allowEmpty: Boolean = false,
+  val clearOnSubmit: Boolean = true,
+  val accept: List<String> = listOf("image/*", "video/*"),
+  val multiple: Boolean = true,
+  val maxFiles: Int = 4,
+  val attachments: Boolean = true,
+  val uploaderId: String? = null,
+  val uploadToken: String? = null,
+  val requestsUploadTokens: Boolean = false,
+  val picksFiles: Boolean = false,
+  val cancellable: Boolean = false,
+  val baseUrl: String? = null,
+  val cdnBaseUrl: String? = null,
+  val messages: Map<String, String> = emptyMap(),
+  val theme: String? = null,
+) : ComposeProps
+
 /**
  * The CalmLens views for React Native: the Compose comments, uploader, media picker and asset views,
  * with their props and events. The module's functions answer what the views ask JavaScript for: an
@@ -165,7 +259,7 @@ class CalmLensModule : Module() {
       val onCommentPosted by Event<Map<String, Any?>>()
       Content { props ->
         AutoSizingComposable(view.shadowNodeProxy, EnumSet.of(Direction.VERTICAL)) {
-          key(props.projectId, props.thread, props.namespace, props.baseUrl, props.cdnBaseUrl) {
+          key(props.projectId, props.thread, props.namespace, props.baseUrl, props.cdnBaseUrl, props.live) {
             Styled(props.theme) {
             CalmLensComments(
               projectId = props.projectId,
@@ -174,6 +268,7 @@ class CalmLensModule : Module() {
               authorToken = props.authorToken,
               baseUrl = props.baseUrl,
               cdnBaseUrl = props.cdnBaseUrl ?: WebViewHumanCheck.DEFAULT_CDN_BASE_URL,
+              live = props.live,
               messages = CalmLensMessages.comments.with(props.messages),
               onCommentPosted = { comment ->
                 onCommentPosted(mapOf("id" to comment.id(), "status" to comment.status(), "parentId" to comment.parentId()))
@@ -188,6 +283,7 @@ class CalmLensModule : Module() {
     View<CalmLensUploaderProps>("CalmLensUploaderView") {
       val onUploaded by Event<Map<String, Any?>>()
       val onRejected by Event<Map<String, Any?>>()
+      val onFailed by Event<Map<String, Any?>>()
       val onUploadTokenRequest by Event<Map<String, Any?>>()
       val onPickRequest by Event<Map<String, Any?>>()
       Content { props ->
@@ -206,7 +302,7 @@ class CalmLensModule : Module() {
           null
         }
         AutoSizingComposable(view.shadowNodeProxy, EnumSet.of(Direction.VERTICAL)) {
-          key(props.uploaderId, props.uploadToken, props.requestsUploadTokens, props.baseUrl, props.cdnBaseUrl) {
+          key(props.uploaderId, props.requestsUploadTokens, props.baseUrl, props.cdnBaseUrl) {
             Styled(props.theme) {
             CalmLensUploader(
               uploaderId = props.uploaderId,
@@ -220,6 +316,7 @@ class CalmLensModule : Module() {
               filePicker = picker,
               onUploaded = { onUploaded(payload(it)) },
               onRejected = { onRejected(payload(it)) },
+              onFailed = { onFailed(mapOf("errorCode" to it.errorCode, "assetId" to it.assetId, "name" to it.file.name, "contentType" to it.file.contentType)) },
             )
             }
           }
@@ -233,7 +330,7 @@ class CalmLensModule : Module() {
           when (props.kind) {
             "text" -> CalmLensTextViewer(props.text)
             "spreadsheet" -> CalmLensSpreadsheetViewer(props.text, pageSize = props.pageSize)
-            "document" -> CalmLensDocumentViewer(props.src, messages = CalmLensMessages.uploader.with(props.messages))
+            "document" -> CalmLensDocumentViewer(props.src, initialPage = props.initialPage, messages = CalmLensMessages.uploader.with(props.messages))
           }
         }
       }
@@ -292,8 +389,8 @@ class CalmLensModule : Module() {
         }
         val sources = props.sources.mapNotNull { id -> CalmLensFileSource.entries.firstOrNull { it.name.lowercase() == id } }
         key(
-          props.projectId, props.pickerToken, props.requestsPickerTokens, props.multiple, props.maxSelected, props.accept, props.folder,
-          props.uploaderId, props.uploadToken, props.requestsUploadTokens, props.sources, props.picksFiles, props.baseUrl, props.cdnBaseUrl,
+          props.projectId, props.requestsPickerTokens, props.multiple, props.maxSelected, props.accept, props.folder,
+          props.uploaderId, props.requestsUploadTokens, props.sources, props.picksFiles, props.baseUrl, props.cdnBaseUrl,
         ) {
           Styled(props.theme) {
             CalmLensMediaPicker(
@@ -316,6 +413,104 @@ class CalmLensModule : Module() {
               onCancel = if (props.cancellable) { { onCancel(emptyMap()) } } else null,
               onSelectionChange = { assets -> onSelectionChange(mapOf("assets" to assets.map(::asset))) },
             )
+          }
+        }
+      }
+    }
+
+    View<CalmLensImageProps>("CalmLensImageView") {
+      val onLoad by Event<Map<String, Any?>>()
+      val onError by Event<Map<String, Any?>>()
+      Content { props ->
+        val claims = if (props.region != null || props.ageConfirmed) AssetView.ViewerClaims(props.region, props.ageConfirmed) else null
+        key(props.src, props.lens, props.transform, claims) {
+          Styled(props.theme) {
+            CalmLensImage(
+              src = props.src,
+              alt = props.alt,
+              widths = props.widths,
+              lens = props.lens,
+              transform = transform(props.transform),
+              viewerClaims = claims,
+              contentScale = if (props.contentMode == "fill") ContentScale.Crop else ContentScale.Fit,
+              onLoad = { onLoad(emptyMap()) },
+              onError = { onError(emptyMap()) },
+            )
+          }
+        }
+      }
+    }
+
+    View<CalmLensVideoProps>("CalmLensVideoView") {
+      Content { props ->
+        val claims = if (props.region != null || props.ageConfirmed) AssetView.ViewerClaims(props.region, props.ageConfirmed) else null
+        key(props.src, props.stream, props.captions, claims) {
+          Styled(props.theme) {
+            CalmLensVideo(
+              src = props.src,
+              stream = props.stream,
+              captions = props.captions,
+              alt = props.alt,
+              viewerClaims = claims,
+              messages = CalmLensMessages.uploader.with(props.messages),
+            )
+          }
+        }
+      }
+    }
+
+    View<CalmLensComposerProps>("CalmLensComposerView") {
+      val onSubmit by Event<Map<String, Any?>>()
+      val onCancel by Event<Map<String, Any?>>()
+      val onUploadTokenRequest by Event<Map<String, Any?>>()
+      val onPickRequest by Event<Map<String, Any?>>()
+      Content { props ->
+        val uploadTokens = if (props.requestsUploadTokens) {
+          CalmLensAppClient.UploadTokenProvider { TextRequests.request { onUploadTokenRequest(it) } }
+        } else {
+          null
+        }
+        val picker = if (props.picksFiles) {
+          CalmLensFilePicker { source, multiple, acceptList ->
+            PickRequests.request {
+              onPickRequest(it + mapOf("source" to source.name.lowercase(), "multiple" to multiple, "accept" to acceptList.joinToString(",")))
+            }
+          }
+        } else {
+          null
+        }
+        AutoSizingComposable(view.shadowNodeProxy, EnumSet.of(Direction.VERTICAL)) {
+          key(props.uploaderId, props.requestsUploadTokens, props.baseUrl, props.cdnBaseUrl) {
+            Styled(props.theme) {
+              CalmLensComposer(
+                defaultValue = props.defaultValue,
+                placeholder = props.placeholder,
+                maxLength = props.maxLength,
+                allowEmpty = props.allowEmpty,
+                clearOnSubmit = props.clearOnSubmit,
+                accept = props.accept.ifEmpty { listOf("image/*", "video/*") },
+                multiple = props.multiple,
+                maxFiles = props.maxFiles,
+                attachments = props.attachments,
+                uploaderId = props.uploaderId,
+                uploadToken = if (props.requestsUploadTokens) null else props.uploadToken,
+                uploadTokens = uploadTokens,
+                baseUrl = props.baseUrl,
+                cdnBaseUrl = props.cdnBaseUrl ?: WebViewHumanCheck.DEFAULT_CDN_BASE_URL,
+                filePicker = picker,
+                messages = CalmLensMessages.comments.with(props.messages),
+                onCancel = if (props.cancellable) { { onCancel(emptyMap()) } } else null,
+                onSubmit = { submission ->
+                  onSubmit(
+                    mapOf(
+                      "text" to submission.text,
+                      "assetIds" to submission.assetIds,
+                      "files" to submission.files.map { mapOf("name" to it.name, "contentType" to it.contentType) },
+                    ),
+                  )
+                },
+              )
+            }
           }
         }
       }
@@ -367,7 +562,7 @@ internal fun style(json: String?): CalmLensStyle {
     success = color("success"),
     warning = color("warning"),
     danger = color("danger"),
-    radius = ((theme["radius"] as? Number)?.toFloat() ?: 12f).dp,
+    radius = (theme["radius"] as? Number)?.toFloat()?.dp,
   )
 }
 
@@ -408,6 +603,7 @@ private fun JsPlayerHost(playerId: String, source: CalmLensMediaSource, dispatch
           "streaming" to source.streaming,
           "poster" to source.poster,
           "peaks" to source.peaks,
+          "captions" to source.captions?.let { mapOf("src" to it.src(), "language" to it.language()) },
           "alt" to source.alt,
           "resumeFrom" to source.resumeFrom?.let { mapOf("position" to it.positionSeconds, "playing" to it.playing) },
         ),
@@ -433,7 +629,9 @@ internal object PickRequests {
     waiting[requestId] = files
     main.post { dispatch(mapOf("requestId" to requestId)) }
     return try {
-      files.await()
+      withTimeout(600_000L) { files.await() }
+    } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
+      emptyList()
     } finally {
       waiting.remove(requestId)
     }

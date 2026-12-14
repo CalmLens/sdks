@@ -2,14 +2,26 @@
 // `CalmLensSpreadsheetViewer`. Each mounts the shared viewer from `calmlens/ui` into its element
 // once it is in the page.
 
-import { defineComponent, h, onBeforeUnmount, onMounted, type PropType, ref, watch } from "vue";
+import {
+  defineComponent,
+  getCurrentInstance,
+  h,
+  onBeforeUnmount,
+  onMounted,
+  type PropType,
+  ref,
+  type SetupContext,
+  watch,
+} from "vue";
 import type { ViewerClaims } from "../client/CalmLensTypes";
-import type { WidgetIcons } from "../ui/Icons";
+import { mergeIcons, type WidgetIcons } from "../ui/Icons";
 import { renderViewerPreview } from "../ui/ServerPreview";
+import { hasVueListener, useCalmLensProvided } from "../ui/VueContext";
 import {
   ASSET_VIEWERS,
   type AssetViewer,
   type AssetViewerName,
+  type AssetViewerOptionsByKind,
   type PdfAssetOptions,
   type ViewerAsset,
   type ViewerMessages,
@@ -17,54 +29,109 @@ import {
 
 const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
 
-const viewer = <K extends AssetViewerName>(name: string, kind: K) =>
-  defineComponent({
-    name,
-    props: {
-      /** The asset URL, public or signed. */
-      src: { type: String, required: true as const },
-      /** The asset's display info (`getAssetInfo`), or the asset from the API. */
-      asset: { type: Object as PropType<ViewerAsset>, required: true as const },
-      /** Returns a fresh asset URL once a signed one expires. */
-      onExpired: optional(Function as PropType<() => string | Promise<string>>),
-      onUnavailable: optional(Function as PropType<() => void>),
-      viewerClaims: optional(Object as PropType<ViewerClaims>),
-      label: optional(String),
-      icons: optional(Object as PropType<WidgetIcons>),
-      messages: optional(Object as PropType<Partial<ViewerMessages>>),
-      /** Text and spreadsheets: text your app already has. */
-      text: optional(String),
-      /** Text and spreadsheets: reads the text yourself. */
-      getText: optional(Function as PropType<() => Promise<string>>),
-      /** Spreadsheets: rows shown at a time. */
-      pageSize: optional(Number),
-      /** Documents: where pdf.js loads its worker, fonts and decoders from. */
-      pdf: optional(Object as PropType<PdfAssetOptions>),
-      /** Documents: the page shown first. */
-      initialPage: optional(Number),
-    },
-    setup(props) {
-      const root = ref<HTMLElement>();
-      let mounted: AssetViewer<never> | undefined;
-      const options = () => ({ ...props }) as never;
-      onMounted(() => {
-        mounted = ASSET_VIEWERS[kind](root.value!, options()) as AssetViewer<never>;
-      });
-      // The viewer loads again only when what it shows changed.
-      watch(options, (next) => mounted?.update(next));
-      onBeforeUnmount(() => {
-        mounted?.destroy();
-        mounted = undefined;
-      });
-      const innerHTML = renderViewerPreview(kind, props);
-      return () =>
-        h("div", { ref: root, "data-cl-widget": "viewer", "data-cl-kind": kind, innerHTML });
-    },
-  });
+const COMMON_VIEWER_PROPS = {
+  /** The asset URL, public or signed. */
+  src: { type: String, required: true as const },
+  /** The asset's display info (`getAssetInfo`), or the asset from the API. */
+  asset: { type: Object as PropType<ViewerAsset>, required: true as const },
+  /** Returns a fresh asset URL once a signed one expires. */
+  onExpired: optional(Function as PropType<() => string | Promise<string>>),
+  viewerClaims: optional(Object as PropType<ViewerClaims>),
+  label: optional(String),
+  icons: optional(Object as PropType<WidgetIcons>),
+  messages: optional(Object as PropType<Partial<ViewerMessages>>),
+};
+
+const TEXT_VIEWER_PROPS = {
+  ...COMMON_VIEWER_PROPS,
+  /** Text already available in memory. */
+  text: optional(String),
+  /** Custom text loader. */
+  getText: optional(Function as PropType<() => Promise<string>>),
+};
+
+const DOCUMENT_VIEWER_PROPS = {
+  ...COMMON_VIEWER_PROPS,
+  /** Where pdf.js loads its worker, fonts and decoders from. */
+  pdf: optional(Object as PropType<PdfAssetOptions>),
+  /** The page shown first. */
+  initialPage: optional(Number),
+};
+
+const SPREADSHEET_VIEWER_PROPS = {
+  ...COMMON_VIEWER_PROPS,
+  /** Extracted spreadsheet text already available in memory. */
+  text: optional(String),
+  /** Custom extracted text loader. */
+  getText: optional(Function as PropType<() => Promise<string>>),
+  /** Rows shown at a time. */
+  pageSize: optional(Number),
+};
+
+const setupViewer =
+  <K extends AssetViewerName>(kind: K) =>
+  (props: Record<string, any>, { emit, expose }: SetupContext<{ unavailable: () => true }>) => {
+    const provided = useCalmLensProvided();
+    const instance = getCurrentInstance();
+    const root = ref<HTMLElement>();
+    let mounted: AssetViewer<AssetViewerOptionsByKind[K]> | undefined;
+    const options = (): AssetViewerOptionsByKind[K] => {
+      const defaults = provided?.value;
+      return {
+        ...props,
+        viewerClaims:
+          defaults?.viewerClaims || props.viewerClaims
+            ? { ...defaults?.viewerClaims, ...props.viewerClaims }
+            : undefined,
+        messages:
+          defaults?.messages || props.messages
+            ? { ...defaults?.messages, ...props.messages }
+            : undefined,
+        icons: mergeIcons(defaults?.icons, props.icons),
+        onUnavailable: hasVueListener(instance?.vnode.props, "onUnavailable")
+          ? () => emit("unavailable")
+          : undefined,
+      } as unknown as AssetViewerOptionsByKind[K];
+    };
+    onMounted(() => {
+      mounted = ASSET_VIEWERS[kind](root.value!, options());
+    });
+    // The viewer loads again only when what it shows changed.
+    watch(
+      () => [props, provided?.value] as const,
+      () => mounted?.update(options()),
+      { deep: true },
+    );
+    onBeforeUnmount(() => {
+      mounted?.destroy();
+      mounted = undefined;
+    });
+    expose({ element: root });
+    const innerHTML = renderViewerPreview(kind, options());
+    return () =>
+      h("div", { ref: root, "data-cl-widget": "viewer", "data-cl-kind": kind, innerHTML });
+  };
 
 /** Shows a text asset's text, escaped, in a scrolling region. */
-export const CalmLensTextViewer = viewer("CalmLensTextViewer", "text");
+export const CalmLensTextViewer = defineComponent({
+  name: "CalmLensTextViewer",
+  props: TEXT_VIEWER_PROPS,
+  emits: { unavailable: () => true },
+  setup: setupViewer("text"),
+});
+
 /** Shows a PDF, or a document rendered as one, a page at a time with pdf.js (loaded lazily). */
-export const CalmLensDocumentViewer = viewer("CalmLensDocumentViewer", "document");
+export const CalmLensDocumentViewer = defineComponent({
+  name: "CalmLensDocumentViewer",
+  props: DOCUMENT_VIEWER_PROPS,
+  emits: { unavailable: () => true },
+  setup: setupViewer("document"),
+});
+
 /** Shows a spreadsheet's sheets as tabs and paged tables, from its extracted text. */
-export const CalmLensSpreadsheetViewer = viewer("CalmLensSpreadsheetViewer", "spreadsheet");
+export const CalmLensSpreadsheetViewer = defineComponent({
+  name: "CalmLensSpreadsheetViewer",
+  props: SPREADSHEET_VIEWER_PROPS,
+  emits: { unavailable: () => true },
+  setup: setupViewer("spreadsheet"),
+});

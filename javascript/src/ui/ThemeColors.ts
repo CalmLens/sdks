@@ -5,7 +5,7 @@
 // 4.5:1 on both, focus rings reach 3:1, borders keep subtle contrast on both, and text on the
 // primary colour is black or white, whichever has more contrast. A colour that falls short is
 // moved towards black or white until it reaches the ratio. No dependencies and no DOM, so the
-// portal's theme preview draws with exactly these values (`@calmlens/sdk/theme`).
+// portal's theme preview draws with exactly these values (`calmlens/theme`).
 
 /** One scheme's colours; `null` keeps the scheme's default. */
 export interface ThemePaletteInput {

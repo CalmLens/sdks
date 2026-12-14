@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -20,6 +21,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -32,6 +34,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,8 +57,8 @@ import androidx.compose.ui.unit.dp
 import com.calmlens.ErrorCodes
 import com.calmlens.Transport
 import com.calmlens.app.CalmLensAppClient
-import com.calmlens.app.HumanCheck
 import com.calmlens.app.CalmLensPickerClient
+import com.calmlens.app.HumanCheck
 import com.calmlens.app.PickedAsset
 import com.calmlens.app.PickerFolder
 import com.calmlens.exception.CalmLensException
@@ -67,39 +71,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Lets the reader choose one or several of a project's assets: its folders, a search across every
- * folder, and a grid of files to choose from. It returns each chosen asset's ID and CDN URL, to show
- * with [CalmLensAsset] or keep. It lists with a picker token your server creates for the project
- * (`projects.createPickerToken`), never an API key.
- *
- * With an uploader of the project, the reader can also add new files: a photo from the camera, the
- * photo picker, or the system's document picker, which holds the device's files and its cloud
- * drives. Each uploads through the uploader, and the picker chooses it once moderation allows it for
- * everyone. If your app declares the `CAMERA` permission, it must hold it for the camera to open.
- *
- * Test tags follow the SDK's UI contract: `picker.search`, `picker.crumb.<n>`, `picker.folder.<n>`,
- * `picker.asset.<id>` with `.name`, `picker.status`, `picker.retry`, `picker.load-more`,
- * `picker.count`, `picker.select`, `picker.cancel` and `picker.add.<source>`, with the uploader's
- * `uploader.file.<n>` rows for uploads it doesn't list yet.
- *
- * @param projectId the project whose assets are listed
- * @param pickerToken a picker token from your server (`projects.createPickerToken`)
- * @param pickerTokens fetches a fresh picker token from your server, when there's no [pickerToken]
- *   and once it expires
- * @param multiple whether the reader can choose several assets
- * @param maxSelected the most assets that can be chosen with [multiple]
- * @param accept the file types to list, as in an HTML `accept` attribute: `image/ *`, `video/mp4`
- * @param folder the folder shown first, `/` (the top) by default
- * @param uploaderId an uploader of the project, to let the reader add new files through it
- * @param uploadToken a token your server signed for the reader (`uploadTokens.sign`), when the
- *   uploader needs one
- * @param uploadTokens fetches a new upload token from your server for each upload, instead of
- *   [uploadToken]
- * @param sources where the reader can add files from, with an uploader; the camera shows only on
- *   devices that have one
- * @param filePicker picks the files in place of the system's pickers
- * @param onSelect called with the chosen assets when the reader presses the select button
- * @param onCancel called when the reader presses the cancel button, which shows only with it
- * @param onSelectionChange called whenever the chosen assets change
+ * folder, and a grid of files to choose from.
  */
 @Composable
 public fun CalmLensMediaPicker(
@@ -116,16 +88,20 @@ public fun CalmLensMediaPicker(
   uploadToken: String? = null,
   uploadTokens: CalmLensAppClient.UploadTokenProvider? = null,
   sources: List<CalmLensFileSource> = CalmLensFileSource.entries,
-  baseUrl: String? = null,
-  cdnBaseUrl: String = WebViewHumanCheck.DEFAULT_CDN_BASE_URL,
+  baseUrl: String? = LocalCalmLensBaseUrl.current,
+  cdnBaseUrl: String = LocalCalmLensCdnBaseUrl.current,
   messages: CalmLensMessages = CalmLensMessages.uploader,
   humanCheck: HumanCheck? = null,
-  transport: Transport? = null,
-  imageLoader: CalmLensImageLoader = HttpImageLoader,
+  transport: Transport? = LocalCalmLensTransport.current,
+  imageLoader: CalmLensImageLoader = LocalCalmLensImageLoader.current,
   filePicker: CalmLensFilePicker? = null,
   onCancel: (() -> Unit)? = null,
   onSelectionChange: ((List<PickedAsset>) -> Unit)? = null,
 ) {
+  val currentOnSelect by rememberUpdatedState(onSelect)
+  val currentOnCancel by rememberUpdatedState(onCancel)
+  val currentOnSelectionChange by rememberUpdatedState(onSelectionChange)
+
   val client = remember(projectId, pickerToken, pickerTokens, baseUrl, transport) {
     runCatching {
       CalmLensPickerClient.builder(projectId).token(pickerToken).tokens(pickerTokens).baseUrl(baseUrl).transport(transport).build()
@@ -146,10 +122,26 @@ public fun CalmLensMediaPicker(
   val offered = if (uploads == null) emptyList() else if (filePicker == null) types.available(context, sources) else sources
   val picker = filePicker ?: rememberSystemFilePicker()
   val scope = rememberCoroutineScope()
+  var savedFolder by rememberSaveable(projectId, folder) { mutableStateOf(folder) }
+  var savedSearch by rememberSaveable(projectId, folder) { mutableStateOf("") }
   val state = remember(client, accept, multiple, maxSelected, uploads) {
-    PickerState(client, accept, folder, multiple, maxSelected, scope, uploads)
+    PickerState(
+      client = client,
+      accept = accept,
+      folder = savedFolder,
+      initialSearch = savedSearch,
+      multiple = multiple,
+      maxSelected = maxSelected,
+      scope = scope,
+      uploads = uploads,
+    )
+  }
+  LaunchedEffect(state.folder, state.search) {
+    savedFolder = state.folder
+    savedSearch = state.search
   }
   LaunchedEffect(state) { state.load() }
+  LaunchedEffect(state, currentOnSelectionChange) { state.onSelectionChange = { currentOnSelectionChange?.invoke(it) } }
   val style = LocalCalmLensStyle.current
 
   Column(modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -174,7 +166,14 @@ public fun CalmLensMediaPicker(
                 }
               },
               modifier = Modifier.testTag("picker.add.${source.id}").semantics { contentDescription = label },
-            ) { Text(sourceSymbol(source), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium) }
+            ) {
+              Icon(
+                sourceVector(source),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp).clearAndSetSemantics {},
+                tint = style.accentColor(),
+              )
+            }
           }
         }
       }
@@ -185,10 +184,14 @@ public fun CalmLensMediaPicker(
         Modifier.horizontalScroll(rememberScrollState()).semantics { contentDescription = messages["pickerFolders"] },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        state.folders.forEachIndexed { index, folder ->
-          OutlinedButton(onClick = { state.open(folder.path()) }, Modifier.testTag("picker.folder.$index")) {
-            Text("📁 ", Modifier.clearAndSetSemantics {})
-            Text(folder.name())
+        state.folders.forEachIndexed { index, folderItem ->
+          OutlinedButton(onClick = { state.open(folderItem.path()) }, Modifier.testTag("picker.folder.$index")) {
+            Icon(
+              CalmLensVectors.Folder,
+              contentDescription = null,
+              modifier = Modifier.size(16.dp).padding(end = 4.dp).clearAndSetSemantics {},
+            )
+            Text(folderItem.name())
           }
         }
       }
@@ -237,17 +240,16 @@ public fun CalmLensMediaPicker(
       }
       Spacer(Modifier.weight(1f))
       if (onCancel != null) {
-        OutlinedButton(onClick = onCancel, Modifier.testTag("picker.cancel")) { Text(messages["pickerCancel"]) }
+        OutlinedButton(onClick = { currentOnCancel?.invoke() }, Modifier.testTag("picker.cancel")) { Text(messages["pickerCancel"]) }
       }
       Button(
-        onClick = { if (state.selected.isNotEmpty()) onSelect(state.selected.toList()) },
+        onClick = { if (state.selected.isNotEmpty()) currentOnSelect(state.selected.toList()) },
         enabled = state.selected.isNotEmpty(),
         modifier = Modifier.testTag("picker.select"),
         colors = style.buttonColors(),
       ) { Text(messages["pickerSelect"]) }
     }
   }
-  LaunchedEffect(state, onSelectionChange) { state.onSelectionChange = onSelectionChange }
 }
 
 @Composable
@@ -278,7 +280,7 @@ private fun Crumbs(state: PickerState, messages: CalmLensMessages) {
 private fun Tile(asset: PickedAsset, state: PickerState, imageLoader: CalmLensImageLoader) {
   val style = LocalCalmLensStyle.current
   val chosen = state.isSelected(asset)
-  val shape = RoundedCornerShape(style.radius)
+  val shape = RoundedCornerShape(style.cornerRadius())
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Box(
       Modifier.fillMaxWidth().aspectRatio(1f).clip(shape).background(style.surfaceColor())
@@ -297,11 +299,13 @@ private fun Tile(asset: PickedAsset, state: PickerState, imageLoader: CalmLensIm
       if (preview != null) {
         RemoteImage(preview, null, imageLoader, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
       } else {
-        Text(kindSymbol(asset.kind()), style = MaterialTheme.typography.headlineMedium, color = style.mutedColor())
+        Icon(kindVector(asset.kind()), contentDescription = null, modifier = Modifier.size(28.dp), tint = style.mutedColor())
       }
       if (chosen) {
-        Box(Modifier.align(Alignment.TopEnd).padding(6.dp).background(style.accentColor(), RoundedCornerShape(50)).padding(horizontal = 6.dp)) {
-          Text("✓", color = style.accentTextColor())
+        Box(
+          Modifier.align(Alignment.TopEnd).padding(6.dp).background(style.accentColor(), RoundedCornerShape(50)).padding(4.dp),
+        ) {
+          Icon(CalmLensVectors.Check, contentDescription = null, modifier = Modifier.size(14.dp), tint = style.accentTextColor())
         }
       }
     }
@@ -316,24 +320,24 @@ private fun Tile(asset: PickedAsset, state: PickerState, imageLoader: CalmLensIm
   }
 }
 
-private fun sourceSymbol(source: CalmLensFileSource) = when (source) {
-  CalmLensFileSource.CAMERA -> "📷"
-  CalmLensFileSource.PHOTOS -> "🖼"
-  CalmLensFileSource.FILES -> "📁"
+internal fun sourceVector(source: CalmLensFileSource) = when (source) {
+  CalmLensFileSource.CAMERA -> CalmLensVectors.Camera
+  CalmLensFileSource.PHOTOS -> CalmLensVectors.Photos
+  CalmLensFileSource.FILES -> CalmLensVectors.Folder
 }
 
-private fun sourceLabel(source: CalmLensFileSource) = when (source) {
+internal fun sourceLabel(source: CalmLensFileSource) = when (source) {
   CalmLensFileSource.CAMERA -> "useCamera"
   CalmLensFileSource.PHOTOS -> "pickerPhotoLibrary"
   CalmLensFileSource.FILES -> "pickerBrowseFiles"
 }
 
-private fun kindSymbol(kind: String) = when (kind) {
-  "image" -> "🖼"
-  "video" -> "🎞"
-  "audio" -> "🎵"
-  "document" -> "📄"
-  else -> "📎"
+private fun kindVector(kind: String) = when (kind) {
+  "image" -> CalmLensVectors.Photos
+  "video" -> CalmLensVectors.Video
+  "audio" -> CalmLensVectors.Audio
+  "document" -> CalmLensVectors.Document
+  else -> CalmLensVectors.Attach
 }
 
 /** The picker's state: the folder or search shown, its assets and folders, and the choice. */
@@ -341,6 +345,7 @@ internal class PickerState(
   private val client: CalmLensPickerClient?,
   private val accept: String?,
   folder: String,
+  initialSearch: String = "",
   private val multiple: Boolean,
   private val maxSelected: Int?,
   private val scope: CoroutineScope,
@@ -349,7 +354,7 @@ internal class PickerState(
 ) {
   var folder by mutableStateOf(normalise(folder))
     private set
-  var search by mutableStateOf("")
+  var search by mutableStateOf(initialSearch)
     private set
   val items = mutableStateListOf<PickedAsset>()
   val folders = mutableStateListOf<PickerFolder>()
@@ -430,11 +435,6 @@ internal class PickerState(
     uploads?.add(file, scope, { uploaded(it) }, {})
   }
 
-  /**
-   * Offers an upload once the picker lists it, chosen as if the reader tapped it; an upload it
-   * doesn't list, because moderation hasn't allowed it for everyone or it's outside the picker's
-   * folder or types, keeps its row, which says so.
-   */
   fun uploaded(result: UploadResult) {
     val uploads = uploads ?: return
     val client = client ?: return
@@ -445,9 +445,9 @@ internal class PickerState(
       val query = CalmLensPickerClient.PickerQuery("/", null, listOf(result.assetId), accept, null, CalmLensPickerClient.PAGE_SIZE)
       val asset = try {
         withContext(Dispatchers.IO) { client.list(query) }.items().firstOrNull { it.id() == result.assetId }
-      } catch (failure: CalmLensException) {
+      } catch (_: CalmLensException) {
         null
-      } catch (failure: java.io.IOException) {
+      } catch (_: java.io.IOException) {
         null
       }
       if (asset == null) {

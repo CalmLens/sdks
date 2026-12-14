@@ -3,8 +3,20 @@
 // `CalmLensSpreadsheetViewer`. Each mounts the shared viewer from `calmlens/ui` into its element
 // once it is in the page.
 
-import { type CSSProperties, type HTMLAttributes, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ForwardedRef,
+  forwardRef,
+  type HTMLAttributes,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { mergeIcons } from "../ui/Icons";
 import { viewerSheets, WidgetStyles } from "../ui/ReactStyles";
+import { useCalmLensContext } from "../ui/ReactUpload";
 import { renderViewerPreview } from "../ui/ServerPreview";
 import {
   ASSET_VIEWERS,
@@ -17,9 +29,17 @@ import {
 } from "../ui/viewers";
 import { splitViewerProps } from "./Options";
 
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+export interface CalmLensViewerHandle {
+  readonly element: HTMLDivElement | null;
+}
+
 type ElementProps = Omit<HTMLAttributes<HTMLDivElement>, "children"> & {
   /** Leaves out the stylesheet the viewers render, so you can style the `[data-cl-widget="viewer"]` attributes. */
   unstyled?: boolean;
+  /** CSP nonce for hoisted widget `<style>` tags when not using `CalmLensProvider.styleNonce`. */
+  styleNonce?: string;
   className?: string;
   style?: CSSProperties;
 };
@@ -32,19 +52,48 @@ export type CalmLensSpreadsheetViewerProps = SpreadsheetViewerOptions & ElementP
 function Viewer<K extends AssetViewerName>({
   kind,
   props,
+  viewerRef,
 }: {
   kind: K;
   props: AssetViewerOptionsByKind[K] & ElementProps;
+  viewerRef: ForwardedRef<CalmLensViewerHandle>;
 }) {
-  const { options, rest } = splitViewerProps<K, typeof props>(props);
-  const { unstyled, className, ...attributes } = rest as ElementProps;
+  const ctx = useCalmLensContext();
+  const { options: rawOptions, rest } = splitViewerProps<K, typeof props>(props);
+  const { unstyled, styleNonce, className, ...attributes } = rest as ElementProps;
+  const options = {
+    ...rawOptions,
+    viewerClaims:
+      ctx?.viewerClaims || rawOptions.viewerClaims
+        ? { ...ctx?.viewerClaims, ...rawOptions.viewerClaims }
+        : undefined,
+    messages:
+      ctx?.messages || rawOptions.messages
+        ? { ...ctx?.messages, ...rawOptions.messages }
+        : undefined,
+    icons: mergeIcons(ctx?.icons, rawOptions.icons),
+  } as AssetViewerOptionsByKind[K];
+
   const root = useRef<HTMLDivElement>(null);
   const viewer = useRef<AssetViewer<AssetViewerOptionsByKind[K]>>(undefined);
   const skipFirstUpdate = useRef(true);
   const latest = useRef(options);
   // Freeze the initial HTML. The mounted widget owns subsequent updates.
   const [preview] = useState(() => renderViewerPreview(kind, options));
-  latest.current = options;
+
+  useImperativeHandle(
+    viewerRef,
+    () => ({
+      get element() {
+        return root.current;
+      },
+    }),
+    [],
+  );
+
+  useIsomorphicLayoutEffect(() => {
+    latest.current = options;
+  });
 
   useEffect(() => {
     skipFirstUpdate.current = true;
@@ -61,12 +110,12 @@ function Viewer<K extends AssetViewerName>({
       skipFirstUpdate.current = false;
       return;
     }
-    viewer.current?.update(options);
+    viewer.current?.update(latest.current);
   });
 
   return (
     <>
-      <WidgetStyles sheets={viewerSheets} unstyled={unstyled} />
+      <WidgetStyles sheets={viewerSheets} unstyled={unstyled} nonce={styleNonce} />
       <div
         {...attributes}
         ref={root}
@@ -80,16 +129,23 @@ function Viewer<K extends AssetViewerName>({
 }
 
 /** Shows a text asset's text, escaped, in a scrolling region. */
-export function CalmLensTextViewer(props: CalmLensTextViewerProps) {
-  return <Viewer kind="text" props={props} />;
-}
+export const CalmLensTextViewer = forwardRef<CalmLensViewerHandle, CalmLensTextViewerProps>(
+  function CalmLensTextViewer(props, ref) {
+    return <Viewer kind="text" props={props} viewerRef={ref} />;
+  },
+);
 
 /** Shows a PDF, or a document rendered as one, a page at a time with pdf.js (loaded lazily). */
-export function CalmLensDocumentViewer(props: CalmLensDocumentViewerProps) {
-  return <Viewer kind="document" props={props} />;
-}
+export const CalmLensDocumentViewer = forwardRef<CalmLensViewerHandle, CalmLensDocumentViewerProps>(
+  function CalmLensDocumentViewer(props, ref) {
+    return <Viewer kind="document" props={props} viewerRef={ref} />;
+  },
+);
 
 /** Shows a spreadsheet's sheets as tabs and paged tables, from its extracted text. */
-export function CalmLensSpreadsheetViewer(props: CalmLensSpreadsheetViewerProps) {
-  return <Viewer kind="spreadsheet" props={props} />;
-}
+export const CalmLensSpreadsheetViewer = forwardRef<
+  CalmLensViewerHandle,
+  CalmLensSpreadsheetViewerProps
+>(function CalmLensSpreadsheetViewer(props, ref) {
+  return <Viewer kind="spreadsheet" props={props} viewerRef={ref} />;
+});

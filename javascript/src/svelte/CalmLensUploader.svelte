@@ -1,12 +1,14 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import {
     createUploadController,
     describeUploader,
     describeUploadItem,
     isUploadItemBusy,
+    mergeIcons,
     resolveMessages,
     syncUploaderTheme,
+    type UploadController,
     type UploaderProps,
     uploaderThemeKey,
     widgetButtons,
@@ -14,6 +16,32 @@
   } from "../ui.js";
   import { getCalmLensContext } from "./context.js";
   import Icon from "./Icon.svelte";
+
+  const UPLOADER_OPTION_NAMES = new Set<string>([
+    "uploaderId",
+    "upload",
+    "checkStatus",
+    "token",
+    "tokenUrl",
+    "accept",
+    "maxFileSize",
+    "autoUpload",
+    "multiple",
+    "maxFiles",
+    "concurrency",
+    "decisionTimeoutMs",
+    "baseUrl",
+    "humanCheck",
+    "cdnBaseUrl",
+    "element",
+    "messages",
+    "createClient",
+    "checkUpload",
+    "onUploaded",
+    "onRejected",
+    "onFailed",
+    "onRemoved",
+  ]);
 
   let {
     disabled = false,
@@ -24,56 +52,103 @@
     messages: overrides,
     icons,
     controller: external,
-    ...options
-  }: UploaderProps = $props();
+    class: className,
+    style: styleAttr,
+    ...rest
+  }: UploaderProps & {
+    class?: string;
+    style?: string;
+    [attribute: string]: unknown;
+  } = $props();
 
   let root: HTMLElement | undefined = $state();
   // What a setCalmLensContext above gives, under the uploader's own options. The site's human
   // check shows below the uploader, in the colour scheme the theme applied.
   const provided = getCalmLensContext();
   const element = () => root;
-  // The latest options, without restarting uploads when the parent re-renders.
-  const own = createUploadController(
-    withProvidedOptions(provided, { element, messages: overrides, ...options }),
+
+  const partitioned = $derived.by(() => {
+    const options: Record<string, unknown> = {};
+    const dom: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(rest)) {
+      (UPLOADER_OPTION_NAMES.has(key) ? options : dom)[key] = entry;
+    }
+    const mergedMessages =
+      provided?.messages || overrides ? { ...provided?.messages, ...overrides } : undefined;
+    const controllerOptions = withProvidedOptions(provided, {
+      element,
+      messages: mergedMessages,
+      ...options,
+    });
+    return { controllerOptions, mergedMessages, dom };
+  });
+
+  // Allocate a controller only when the caller did not supply an external one.
+  let own: UploadController<File> | undefined = $state(
+    untrack(() => (external ? undefined : createUploadController(partitioned.controllerOptions))),
   );
   $effect.pre(() => {
-    if (!external)
-      own.setOptions(withProvidedOptions(provided, { element, messages: overrides, ...options }));
+    if (external) return;
+    const next = partitioned.controllerOptions;
+    untrack(() => {
+      if (!own) own = createUploadController(next);
+      else own.setOptions(next);
+    });
   });
-  onMount(() => () => own.clear());
+  onMount(() => () => own?.clear());
 
-  const queue = $derived(external ?? own);
-  const messages = $derived(resolveMessages(overrides));
+  const queue = $derived(external ?? own!);
+  const messages = $derived(resolveMessages(partitioned.mergedMessages));
+  const effectiveTheme = $derived(theme !== undefined ? theme : provided?.theme);
+  const effectiveIcons = $derived(mergeIcons(provided?.icons, icons));
   const view = $derived(describeUploader($queue, queue.options, messages));
   let dragging = $state(false);
   let input: HTMLInputElement | undefined = $state();
   let cameraInput: HTMLInputElement | undefined = $state();
   // The theme applies again only when its values, or the uploader whose own it reads, change.
   const themeKey = $derived(
-    `${uploaderThemeKey({ theme, font })} ${options.uploaderId} ${options.baseUrl}`,
+    `${uploaderThemeKey({ theme: effectiveTheme, font })} ${queue.options.uploaderId} ${queue.options.baseUrl}`,
   );
 
   $effect(() => {
     void themeKey;
-    const element = root;
+    const currentElement = root;
     const current = queue;
-    if (!element) return;
-    return syncUploaderTheme(element, { theme, font }, () => current.loadTheme());
+    const themeOptions = { theme: effectiveTheme, font };
+    if (!currentElement) return;
+    return untrack(() => syncUploaderTheme(currentElement, themeOptions, () => current.loadTheme()));
   });
 
-  const openPicker = () => {
+  export function openPicker() {
     if (!disabled) input?.click();
-  };
-  const openCamera = () => {
+  }
+  export function openCamera() {
     if (!disabled) cameraInput?.click();
-  };
+  }
+  export function start() {
+    return queue.start();
+  }
+  export function clear() {
+    queue.clear();
+  }
+  export function focus() {
+    const button = root?.querySelector<HTMLElement>(
+      '[data-cl-part="dropzone-actions"] button, button',
+    );
+    if (button) button.focus();
+    else root?.focus();
+  }
+  export function getController() {
+    return queue;
+  }
+
   const onDragOver = (event: DragEvent) => {
     event.preventDefault();
     if (!disabled) dragging = true;
   };
 </script>
 
-<div bind:this={root} data-cl-widget="uploader">
+<div {...partitioned.dom} bind:this={root} class={className} style={styleAttr} data-cl-widget="uploader">
   {#if view.showDropzone}
     <!-- Keyboard users open the picker with the button; the zone adds drop and click targets. -->
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -98,7 +173,7 @@
         if (!disabled && files?.length) queue.addFiles(files);
       }}
     >
-      <span data-cl-part="dropzone-icon"><Icon {icons} name="upload" /></span>
+      <span data-cl-part="dropzone-icon"><Icon icons={effectiveIcons} name="upload" /></span>
       <div data-cl-part="dropzone-text">
         <p data-cl-part="dropzone-title">
           {dragging ? messages.dropzoneTitleDragging : messages.dropzoneTitle}
@@ -127,7 +202,7 @@
               openCamera();
             }}
           >
-            <Icon {icons} name="camera" />{messages.useCamera}
+            <Icon icons={effectiveIcons} name="camera" />{messages.useCamera}
           </button>
         {/if}
       </div>
@@ -164,7 +239,7 @@
   {#if $queue.items.length > 0}
     <ul data-cl-part="uploads">
       {#each $queue.items as item (item.key)}
-        {@const itemView = describeUploadItem(item, messages, icons)}
+        {@const itemView = describeUploadItem(item, messages, effectiveIcons)}
         <li data-cl-part="upload" data-cl-stage={item.stage} data-cl-outcome={itemView.outcome}>
           {#if item.previewUrl}
             <img data-cl-part="upload-thumb" src={item.previewUrl} alt="" />
@@ -212,7 +287,7 @@
                 title={messages.retry}
                 onclick={() => queue.retry(item.key)}
               >
-                <Icon {icons} name="retry" />
+                <Icon icons={effectiveIcons} name="retry" />
               </button>
             {/if}
             <button
@@ -223,7 +298,7 @@
               onclick={() =>
                 isUploadItemBusy(item) ? queue.cancel(item.key) : queue.remove(item.key)}
             >
-              <Icon {icons} name="remove" />
+              <Icon icons={effectiveIcons} name="remove" />
             </button>
           </div>
         </li>

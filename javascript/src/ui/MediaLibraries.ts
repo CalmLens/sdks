@@ -15,6 +15,8 @@ export interface PdfLoaders {
    * out when every document viewer sets `workerSrc`.
    */
   worker?: () => Promise<unknown>;
+  /** Default worker script URL registered alongside `pdfjs` (overridden by `pdf.workerSrc`). */
+  workerSrc?: string;
 }
 
 let hls: HlsLoader | undefined;

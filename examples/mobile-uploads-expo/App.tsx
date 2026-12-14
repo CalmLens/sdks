@@ -1,4 +1,4 @@
-import { type UploadItem, useCalmLensUpload } from "calmlens/react-upload";
+import { type UploadItem, useCalmLensUpload } from "@calmlens/react-native/hooks";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import {

@@ -87,6 +87,16 @@ struct LibraryFile: Transferable {
   }
 }
 
+func cleanupTemporaryUploadURL(_ url: URL) {
+  let parent = url.deletingLastPathComponent()
+  let tempRoot = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+  if parent.resolvingSymlinksInPath().deletingLastPathComponent() == tempRoot,
+    parent.lastPathComponent.hasPrefix("calmlens-")
+  {
+    try? FileManager.default.removeItem(at: parent)
+  }
+}
+
 #if os(iOS)
   /// The camera, through the system's capture screen: a photo, or a video when the types allow one.
   struct CameraCapture: UIViewControllerRepresentable {

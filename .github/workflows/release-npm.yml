@@ -100,13 +100,8 @@ jobs:
             fi
             grep -q "\"$VERSION\"" "$RUNNER_TEMP/npm-view.json"
           }
-          TARBALL="$RUNNER_TEMP/$(npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" | tail -n 1)"
-          MIRROR="$RUNNER_TEMP/calmlens"
-          mkdir -p "$MIRROR"
-          tar -xzf "$TARBALL" -C "$MIRROR" --strip-components=1
-          (cd "$MIRROR" && npm pkg set name=calmlens && test "$(node -p 'require("./package.json").version')" = "$VERSION")
           if published calmlens; then
             echo "calmlens@$VERSION is already on npm"
           else
-            npm publish "$MIRROR" --provenance --access public --ignore-scripts
+            npm publish --provenance --access public --ignore-scripts
           fi

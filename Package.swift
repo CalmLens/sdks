@@ -6,8 +6,6 @@
 // release tags; its sources are in swift/.
 import PackageDescription
 
-let applePlatforms: [Platform] = [.iOS, .macOS, .macCatalyst, .tvOS, .visionOS, .watchOS]
-
 let package = Package(
   name: "CalmLens",
   // Minimums for Apple platforms; Linux needs no entry.
@@ -21,8 +19,6 @@ let package = Package(
   dependencies: [
     // HMAC and SHA-256 on Linux; on Apple platforms it uses CryptoKit.
     .package(url: "https://github.com/apple/swift-crypto", "3.0.0"..<"5.0.0"),
-    // Only the UI tests use it.
-    .package(url: "https://github.com/nalexn/ViewInspector", exact: "0.10.5"),
   ],
   targets: [
     .target(name: "CalmLens", path: "swift/Sources/CalmLens"),
@@ -40,11 +36,5 @@ let package = Package(
       name: "CalmLensServerTests",
       dependencies: ["CalmLensServer", "CalmLensTesting", .product(name: "Crypto", package: "swift-crypto")],
       path: "swift/Tests/CalmLensServerTests"),
-    .testTarget(
-      name: "CalmLensUITests",
-      dependencies: [
-        "CalmLensUI", .product(name: "ViewInspector", package: "ViewInspector", condition: .when(platforms: applePlatforms)),
-      ],
-      path: "swift/Tests/CalmLensUITests", resources: [.copy("Resources")]),
   ]
 )

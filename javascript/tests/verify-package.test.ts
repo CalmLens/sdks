@@ -12,7 +12,7 @@ const createPackage = (files: Record<string, string>, manifest: Record<string, u
   temporaryDirectories.push(directory);
   writeFileSync(
     join(directory, "package.json"),
-    JSON.stringify({ name: "@calmlens/sdk", files: ["esm/", "cjs/"], ...manifest }),
+    JSON.stringify({ name: "calmlens", files: ["esm/", "cjs/"], ...manifest }),
   );
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(directory, path)), { recursive: true });
@@ -46,7 +46,7 @@ describe("verify-package", () => {
           'import { helper } from "./helper";',
           'import { createHash } from "node:crypto";',
           'import path from "path";',
-          'export * from "@calmlens/sdk/testing";',
+          'export * from "calmlens/testing";',
         ].join("\n"),
         "esm/helper.js": "export const helper = 1;",
         "esm/index.d.ts": 'export type { Api } from "api-def";',
@@ -186,18 +186,18 @@ describe("verify-package", () => {
     for (const [name, isPrivate] of [
       ["shared", true],
       ["shared-backend", true],
-      ["@calmlens/sdk", false],
+      ["calmlens", false],
       ["uzeful", false],
     ] as const) {
       const directory = join(root, "packages", name.replaceAll("/", "-"));
       mkdirSync(directory, { recursive: true });
       writeFileSync(join(directory, "package.json"), JSON.stringify({ name, private: isPrivate }));
     }
-    const sdk = join(root, "packages", "@calmlens-sdk");
+    const sdk = join(root, "packages", "calmlens");
     const internal = getInternalPackageNames(sdk);
     expect(internal.has("shared")).toBe(true);
     expect(internal.has("shared-backend")).toBe(true);
-    expect(internal.has("@calmlens/sdk")).toBe(false);
+    expect(internal.has("calmlens")).toBe(false);
     expect(internal.has("uzeful")).toBe(false);
   });
 });

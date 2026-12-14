@@ -49,6 +49,16 @@ export function iconPath(name: IconName, icons?: WidgetIcons): string {
   return icons?.[name] || ICONS[name];
 }
 
+/** Merges icon override maps without invoking property getters. */
+export function mergeIcons(base?: WidgetIcons, override?: WidgetIcons): WidgetIcons | undefined {
+  if (!base) return override;
+  if (!override) return base;
+  const result: WidgetIcons = {};
+  Object.defineProperties(result, Object.getOwnPropertyDescriptors(base));
+  Object.defineProperties(result, Object.getOwnPropertyDescriptors(override));
+  return result;
+}
+
 /** DOM widgets use the same paths and attributes as server-rendered components. */
 export function createIcon(name: IconName, icons?: WidgetIcons) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");

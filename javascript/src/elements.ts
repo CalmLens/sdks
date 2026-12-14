@@ -3,7 +3,7 @@
 // `<calmlens-comments>`. Importing this module defines them all. They render into the page (no
 // shadow DOM), so the stylesheet and your own CSS apply.
 
-import type { AssetAvailability, ViewerClaims } from "./client/CalmLensTypes";
+import type { AssetAvailability, CdnTransform, ViewerClaims } from "./client/CalmLensTypes";
 import {
   type AssetDisplay,
   type AssetOptions,
@@ -30,6 +30,18 @@ import type {
 } from "./ui/BrowserUpload";
 import { createUploadController } from "./ui/BrowserUpload";
 import { widgetButtons } from "./ui/Button";
+import {
+  BaseElement,
+  type CustomElementAttributes,
+  claimsAttribute,
+  dispatchElementEvent,
+  numberAttribute,
+  setBooleanAttr,
+  setNumberAttr,
+  setStringAttr,
+  syncMultipleFormValue,
+  upgradeProperties,
+} from "./ui/ElementUtils";
 import { renderFileIconSvg } from "./ui/FileIcons";
 import { createIcon, type WidgetIcons } from "./ui/Icons";
 import { MediaStreamPlayer } from "./ui/MediaStream";
@@ -104,30 +116,6 @@ const fileThumbnail = (svg: string) => {
   return thumbnail;
 };
 
-const numberAttribute = (element: Element, name: string) => {
-  const value = element.getAttribute(name);
-  return value === null || value === "" ? undefined : Number(value);
-};
-
-/**
- * Moves properties set on an element before it was defined onto its setters. Until then they're
- * plain own properties, which would hide the class's accessors.
- */
-const upgradeProperties = (element: HTMLElement, names: string[]) => {
-  const record = element as unknown as Record<string, unknown>;
-  for (const name of names) {
-    if (!Object.hasOwn(element, name)) continue;
-    const value = record[name];
-    delete record[name];
-    record[name] = value;
-  }
-};
-
-// SSR and workers have no custom elements; the classes are only defined where they can run.
-const BaseElement = (
-  typeof HTMLElement === "undefined" ? class {} : HTMLElement
-) as typeof HTMLElement;
-
 interface UploadRow {
   element: HTMLLIElement;
   progress: HTMLProgressElement;
@@ -137,15 +125,44 @@ interface UploadRow {
   remove: HTMLButtonElement;
 }
 
+const UPLOADER_PROPERTIES = [
+  "uploaderId",
+  "tokenUrl",
+  "accept",
+  "maxFileSize",
+  "autoUpload",
+  "multiple",
+  "maxFiles",
+  "disabled",
+  "capture",
+  "camera",
+  "baseUrl",
+  "cdnBaseUrl",
+  "name",
+  "token",
+  "upload",
+  "checkStatus",
+  "checkUpload",
+  "createClient",
+  "icons",
+  "messages",
+  "theme",
+  "font",
+  "controller",
+] as const;
+
 /**
  * `<calmlens-uploader uploader-id="…" token-url="/api/upload-token">` uploads through an
  * uploader and dispatches `calmlens-uploaded` with `{ assetId, status, file }` for each
- * finished upload. Attributes: `uploader-id`, `token-url`, `accept`, `max-file-size`
- * (bytes), `no-auto-upload`, `multiple`, `max-files`, `disabled`, `capture`, `camera` and
- * `base-url`. Set the `token`, `upload`, `checkStatus`, `checkUpload`, `messages`, `theme` (your site's theme) and
- * `controller` properties from script for anything an attribute can't hold.
+ * finished upload. Form-associated custom element (`name`, `disabled`, `form.reset()`).
+ * Attributes: `uploader-id`, `token-url`, `accept`, `max-file-size` (bytes), `no-auto-upload`,
+ * `multiple`, `max-files`, `disabled`, `capture`, `camera`, `base-url`, `cdn-base-url`, and `name`.
+ * Set the `token`, `upload`, `checkStatus`, `checkUpload`, `messages`, `theme` (your site's theme)
+ * and `controller` properties from script for anything an attribute can't hold.
  */
 export class CalmLensUploaderElement extends BaseElement {
+  static formAssociated = true;
+
   static observedAttributes = [
     "uploader-id",
     "token-url",
@@ -159,8 +176,12 @@ export class CalmLensUploaderElement extends BaseElement {
     "camera",
     "base-url",
     "cdn-base-url",
+    "name",
   ];
 
+  #internals = typeof this.attachInternals === "function" ? this.attachInternals() : undefined;
+  #formDisabled = false;
+  #upgrading = false;
   #token?: UploadControllerOptions["token"];
   #upload?: UploadControllerOptions["upload"];
   #checkStatus?: UploadControllerOptions["checkStatus"];
@@ -180,6 +201,101 @@ export class CalmLensUploaderElement extends BaseElement {
   #input?: HTMLInputElement;
   #cameraInput?: HTMLInputElement;
   #rows = new Map<string, UploadRow>();
+
+  get form(): HTMLFormElement | null {
+    return this.#internals?.form ?? null;
+  }
+
+  get name(): string {
+    return this.getAttribute("name") ?? "";
+  }
+  set name(value: string) {
+    setStringAttr(this, "name", value || undefined);
+  }
+
+  get uploaderId(): string | undefined {
+    return this.getAttribute("uploader-id") ?? undefined;
+  }
+  set uploaderId(value: string | undefined) {
+    setStringAttr(this, "uploader-id", value);
+  }
+
+  get tokenUrl(): string | undefined {
+    return this.getAttribute("token-url") ?? undefined;
+  }
+  set tokenUrl(value: string | undefined) {
+    setStringAttr(this, "token-url", value);
+  }
+
+  get accept(): string | undefined {
+    return this.getAttribute("accept") ?? undefined;
+  }
+  set accept(value: string | undefined) {
+    setStringAttr(this, "accept", value);
+  }
+
+  get maxFileSize(): number | undefined {
+    return numberAttribute(this, "max-file-size");
+  }
+  set maxFileSize(value: number | undefined) {
+    setNumberAttr(this, "max-file-size", value);
+  }
+
+  get autoUpload(): boolean {
+    return !this.hasAttribute("no-auto-upload");
+  }
+  set autoUpload(value: boolean) {
+    setBooleanAttr(this, "no-auto-upload", !value);
+  }
+
+  get multiple(): boolean {
+    return this.hasAttribute("multiple");
+  }
+  set multiple(value: boolean) {
+    setBooleanAttr(this, "multiple", value);
+  }
+
+  get maxFiles(): number | undefined {
+    return numberAttribute(this, "max-files");
+  }
+  set maxFiles(value: number | undefined) {
+    setNumberAttr(this, "max-files", value);
+  }
+
+  get disabled(): boolean {
+    return this.hasAttribute("disabled") || this.#formDisabled;
+  }
+  set disabled(value: boolean) {
+    setBooleanAttr(this, "disabled", value);
+  }
+
+  get capture(): "user" | "environment" | undefined {
+    return (this.getAttribute("capture") as "user" | "environment" | null) ?? undefined;
+  }
+  set capture(value: "user" | "environment" | undefined) {
+    setStringAttr(this, "capture", value);
+  }
+
+  get camera(): boolean {
+    return this.hasAttribute("camera");
+  }
+  set camera(value: boolean) {
+    setBooleanAttr(this, "camera", value);
+  }
+
+  get baseUrl(): string | undefined {
+    return this.getAttribute("base-url") ?? undefined;
+  }
+  set baseUrl(value: string | undefined) {
+    setStringAttr(this, "base-url", value);
+  }
+
+  get cdnBaseUrl(): string | undefined {
+    return this.getAttribute("cdn-base-url") ?? undefined;
+  }
+  set cdnBaseUrl(value: string | undefined) {
+    setStringAttr(this, "cdn-base-url", value);
+  }
 
   /** The upload token, or a function returning one per file, instead of `token-url`. */
   get token(): UploadControllerOptions["token"] {
@@ -231,14 +347,14 @@ export class CalmLensUploaderElement extends BaseElement {
   }
   set messages(value: Partial<CalmLensMessages> | undefined) {
     this.#messages = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
   get icons(): WidgetIcons | undefined {
     return this.#icons;
   }
   set icons(value: WidgetIcons | undefined) {
     this.#icons = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   /**
@@ -251,7 +367,7 @@ export class CalmLensUploaderElement extends BaseElement {
   }
   set theme(value: SiteTheme | null | undefined) {
     this.#theme = value;
-    this.#syncTheme();
+    if (!this.#upgrading) this.#syncTheme();
   }
 
   /** The theme's font (`null` for your page's), in place of the site's. */
@@ -260,7 +376,7 @@ export class CalmLensUploaderElement extends BaseElement {
   }
   set font(value: SiteThemeFont | undefined) {
     this.#font = value;
-    this.#syncTheme();
+    if (!this.#upgrading) this.#syncTheme();
   }
 
   /** Applies the theme again when it, or the uploader whose own it reads, changed. */
@@ -292,10 +408,28 @@ export class CalmLensUploaderElement extends BaseElement {
     if (!this.#external) this.#controller?.clear();
     this.#controller = value;
     this.#external = true;
-    if (this.isConnected) {
+    if (this.isConnected && !this.#upgrading) {
       this.#subscribe();
       this.#render();
     }
+  }
+
+  #syncFormValue() {
+    const ids = this.controller
+      .getSnapshot()
+      .items.filter((item) => item.stage === "complete" && item.assetId)
+      .map((item) => item.assetId!);
+    syncMultipleFormValue(this.#internals, this.name || "calmlens", ids);
+  }
+
+  formDisabledCallback(disabled: boolean): void {
+    this.#formDisabled = disabled;
+    if (!this.#upgrading) this.#render();
+  }
+
+  formResetCallback(): void {
+    this.controller.clear();
+    this.#syncFormValue();
   }
 
   #updateOptions() {
@@ -305,7 +439,8 @@ export class CalmLensUploaderElement extends BaseElement {
   #subscribe() {
     this.#unsubscribe = this.controller.subscribe((snapshot) => {
       this.#renderItems();
-      this.dispatchEvent(new CustomEvent("calmlens-change", { detail: snapshot }));
+      this.#syncFormValue();
+      dispatchElementEvent(this, "calmlens-change", snapshot);
     });
   }
 
@@ -313,7 +448,7 @@ export class CalmLensUploaderElement extends BaseElement {
     const emit = <K extends keyof CalmLensElementEvents>(
       type: K,
       detail: CalmLensElementEvents[K],
-    ) => this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true }));
+    ) => dispatchElementEvent(this, type, detail);
     return {
       uploaderId: this.getAttribute("uploader-id") ?? undefined,
       upload: this.upload,
@@ -340,21 +475,16 @@ export class CalmLensUploaderElement extends BaseElement {
   }
 
   connectedCallback() {
-    upgradeProperties(this, [
-      "token",
-      "upload",
-      "checkStatus",
-      "checkUpload",
-      "createClient",
-      "icons",
-      "messages",
-      "theme",
-      "font",
-      "controller",
-    ]);
+    this.#upgrading = true;
+    try {
+      upgradeProperties(this, UPLOADER_PROPERTIES);
+    } finally {
+      this.#upgrading = false;
+    }
     this.setAttribute("data-cl-widget", "uploader");
     this.#subscribe();
     this.#render();
+    this.#syncFormValue();
   }
 
   disconnectedCallback() {
@@ -365,8 +495,12 @@ export class CalmLensUploaderElement extends BaseElement {
   }
 
   attributeChangedCallback() {
+    if (this.#upgrading) return;
     this.#updateOptions();
-    if (this.isConnected) this.#render();
+    if (this.isConnected) {
+      this.#render();
+      this.#syncFormValue();
+    }
   }
 
   #render() {
@@ -375,7 +509,7 @@ export class CalmLensUploaderElement extends BaseElement {
     this.#syncTheme();
     const { accept, multiple } = this.controller.options;
     const messages = resolveMessages(this.#messages);
-    const disabled = this.hasAttribute("disabled");
+    const disabled = this.disabled;
     const view = describeUploader(this.controller.getSnapshot(), this.controller.options, messages);
     const input = el("input", {
       type: "file",
@@ -423,7 +557,7 @@ export class CalmLensUploaderElement extends BaseElement {
       : undefined;
     cameraButton?.addEventListener("click", (event) => {
       event.stopPropagation();
-      if (!this.hasAttribute("disabled")) this.#cameraInput?.click();
+      if (!this.disabled) this.#cameraInput?.click();
     });
     const title = el("p", { "data-cl-part": "dropzone-title" }, [messages.dropzoneTitle]);
     const zone = el("div", { "data-cl-part": "dropzone", "data-cl-disabled": disabled }, [
@@ -441,7 +575,7 @@ export class CalmLensUploaderElement extends BaseElement {
     };
     const onDragOver = (event: DragEvent) => {
       event.preventDefault();
-      if (!this.hasAttribute("disabled") && !this.#dragging) setDragging(true);
+      if (!this.disabled && !this.#dragging) setDragging(true);
     };
     zone.addEventListener("click", () => this.#openPicker());
     zone.addEventListener("dragover", onDragOver);
@@ -452,13 +586,13 @@ export class CalmLensUploaderElement extends BaseElement {
     zone.addEventListener("drop", (event) => {
       event.preventDefault();
       setDragging(false);
-      if (!this.hasAttribute("disabled") && event.dataTransfer) {
+      if (!this.disabled && event.dataTransfer) {
         this.controller.addFiles(event.dataTransfer.files);
       }
     });
     zone.addEventListener("paste", (event) => {
       const files = event.clipboardData?.files;
-      if (!this.hasAttribute("disabled") && files?.length) this.controller.addFiles(files);
+      if (!this.disabled && files?.length) this.controller.addFiles(files);
     });
     this.#rows.clear();
     const nodes: HTMLElement[] = [zone, input];
@@ -469,7 +603,7 @@ export class CalmLensUploaderElement extends BaseElement {
   }
 
   #openPicker() {
-    if (!this.hasAttribute("disabled")) this.#input?.click();
+    if (!this.disabled) this.#input?.click();
   }
 
   #createRow(item: UploadItem<File>, view: ReturnType<typeof describeUploadItem>): UploadRow {
@@ -509,7 +643,7 @@ export class CalmLensUploaderElement extends BaseElement {
     const messages = resolveMessages(this.#messages);
     const snapshot = this.controller.getSnapshot();
     const view = describeUploader(snapshot, this.controller.options, messages);
-    const disabled = this.hasAttribute("disabled");
+    const disabled = this.disabled;
     const active = this.ownerDocument.activeElement;
     const focusIndex = [...this.#rows.values()].findIndex((row) => row.element.contains(active));
     const pickerFocused = zone.contains(active);
@@ -602,6 +736,7 @@ export class CalmLensAssetElement extends BaseElement {
     "page-size",
   ];
 
+  #upgrading = false;
   #icons?: WidgetIcons;
   #messages?: Partial<CalmLensMessages>;
   #info?: ViewerAsset;
@@ -614,6 +749,7 @@ export class CalmLensAssetElement extends BaseElement {
   #availability?: string;
   #session = new AssetSession(() => this.#render());
   #streams = new MediaStreamPlayer((media) => {
+    if (!this.#onExpired) return false;
     this.#session.mediaFailed({
       position: media.currentTime || 0,
       playing: !media.paused && !media.ended,
@@ -622,19 +758,170 @@ export class CalmLensAssetElement extends BaseElement {
   });
   #viewers = new AssetViewerMount();
 
+  get src(): string {
+    return this.getAttribute("src") ?? "";
+  }
+  set src(value: string) {
+    setStringAttr(this, "src", value);
+  }
+
+  get display(): AssetDisplay | undefined {
+    return (this.getAttribute("display") as AssetDisplay | null) ?? undefined;
+  }
+  set display(value: AssetDisplay | undefined) {
+    setStringAttr(this, "display", value);
+  }
+
+  get viewerClaims(): ViewerClaims | undefined {
+    return claimsAttribute(this);
+  }
+  set viewerClaims(value: ViewerClaims | undefined) {
+    setStringAttr(this, "viewer-claims", value ? JSON.stringify(value) : undefined);
+  }
+
+  get alt(): string | undefined {
+    return this.getAttribute("alt") ?? undefined;
+  }
+  set alt(value: string | undefined) {
+    setStringAttr(this, "alt", value);
+  }
+
+  get fit(): "contain" | "cover" | undefined {
+    return (this.getAttribute("fit") as "contain" | "cover" | null) ?? undefined;
+  }
+  set fit(value: "contain" | "cover" | undefined) {
+    setStringAttr(this, "fit", value);
+  }
+
+  get aspectRatio(): number | undefined {
+    return numberAttribute(this, "aspect-ratio");
+  }
+  set aspectRatio(value: number | undefined) {
+    setNumberAttr(this, "aspect-ratio", value);
+  }
+
+  get lazy(): boolean {
+    return !this.hasAttribute("eager");
+  }
+  set lazy(value: boolean) {
+    setBooleanAttr(this, "eager", !value);
+  }
+
+  get fetchPriority(): "high" | "low" | "auto" | undefined {
+    return (this.getAttribute("fetch-priority") as "high" | "low" | "auto" | null) ?? undefined;
+  }
+  set fetchPriority(value: "high" | "low" | "auto" | undefined) {
+    setStringAttr(this, "fetch-priority", value);
+  }
+
+  get lens(): string | undefined {
+    return this.getAttribute("lens") ?? undefined;
+  }
+  set lens(value: string | undefined) {
+    setStringAttr(this, "lens", value);
+  }
+
+  get transform(): CdnTransform | undefined {
+    const raw = this.getAttribute("transform");
+    if (!raw) return undefined;
+    if (raw.startsWith("{")) {
+      try {
+        return JSON.parse(raw) as CdnTransform;
+      } catch {
+        return raw;
+      }
+    }
+    return raw;
+  }
+  set transform(value: CdnTransform | undefined) {
+    setStringAttr(
+      this,
+      "transform",
+      value === undefined ? undefined : typeof value === "string" ? value : JSON.stringify(value),
+    );
+  }
+
+  get widths(): number[] | undefined {
+    const raw = this.getAttribute("widths");
+    if (!raw) return undefined;
+    return raw
+      .split(",")
+      .map((width) => Number(width.trim()))
+      .filter(Boolean);
+  }
+  set widths(value: readonly number[] | undefined) {
+    setStringAttr(this, "widths", value?.length ? value.join(",") : undefined);
+  }
+
+  get sizes(): string | undefined {
+    return this.getAttribute("sizes") ?? undefined;
+  }
+  set sizes(value: string | undefined) {
+    setStringAttr(this, "sizes", value);
+  }
+
+  get controls(): boolean {
+    return !this.hasAttribute("no-controls");
+  }
+  set controls(value: boolean) {
+    setBooleanAttr(this, "no-controls", !value);
+  }
+
+  get autoPlay(): boolean {
+    return this.hasAttribute("autoplay");
+  }
+  set autoPlay(value: boolean) {
+    setBooleanAttr(this, "autoplay", value);
+  }
+
+  get muted(): boolean {
+    return this.hasAttribute("muted");
+  }
+  set muted(value: boolean) {
+    setBooleanAttr(this, "muted", value);
+  }
+
+  get loop(): boolean {
+    return this.hasAttribute("loop");
+  }
+  set loop(value: boolean) {
+    setBooleanAttr(this, "loop", value);
+  }
+
+  get stream(): boolean {
+    return !this.hasAttribute("no-stream");
+  }
+  set stream(value: boolean) {
+    setBooleanAttr(this, "no-stream", !value);
+  }
+
+  get initialPage(): number | undefined {
+    return numberAttribute(this, "initial-page");
+  }
+  set initialPage(value: number | undefined) {
+    setNumberAttr(this, "initial-page", value);
+  }
+
+  get pageSize(): number | undefined {
+    return numberAttribute(this, "page-size");
+  }
+  set pageSize(value: number | undefined) {
+    setNumberAttr(this, "page-size", value);
+  }
+
   get messages(): Partial<CalmLensMessages> | undefined {
     return this.#messages;
   }
   set messages(value: Partial<CalmLensMessages> | undefined) {
     this.#messages = value;
-    this.#rerender();
+    if (!this.#upgrading) this.#rerender();
   }
   get icons(): WidgetIcons | undefined {
     return this.#icons;
   }
   set icons(value: WidgetIcons | undefined) {
     this.#icons = value;
-    this.#rerender();
+    if (!this.#upgrading) this.#rerender();
   }
 
   /** The asset's display info, prefetched with `getAssetInfo`, so nothing waits for `/info`. */
@@ -643,7 +930,7 @@ export class CalmLensAssetElement extends BaseElement {
   }
   set info(value: ViewerAsset | undefined) {
     this.#info = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   /** Returns a fresh asset URL from your server once a signed one expires. */
@@ -652,7 +939,7 @@ export class CalmLensAssetElement extends BaseElement {
   }
   set onExpired(value: (() => string | Promise<string>) | undefined) {
     this.#onExpired = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   /** Where a document's pdf.js loads its worker, fonts and decoders from. */
@@ -661,7 +948,7 @@ export class CalmLensAssetElement extends BaseElement {
   }
   set pdf(value: PdfAssetOptions | undefined) {
     this.#pdf = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   /** Reads a spreadsheet's sheets yourself, such as from its text child asset. */
@@ -670,7 +957,7 @@ export class CalmLensAssetElement extends BaseElement {
   }
   set getText(value: (() => Promise<string>) | undefined) {
     this.#getText = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   /** Returns your own unavailable notice. */
@@ -679,7 +966,7 @@ export class CalmLensAssetElement extends BaseElement {
   }
   set renderUnavailable(value: (() => Node) | undefined) {
     this.#renderUnavailable = value;
-    this.#rerender();
+    if (!this.#upgrading) this.#rerender();
   }
 
   /** Returns your own age notice; call `confirm` from its reveal button. */
@@ -692,27 +979,51 @@ export class CalmLensAssetElement extends BaseElement {
     | ((props: { placeholderUrl?: string; confirm: () => void }) => Node)
     | undefined,) {
     this.#renderAgeGate = value;
-    this.#rerender();
+    if (!this.#upgrading) this.#rerender();
   }
 
   connectedCallback() {
-    upgradeProperties(this, [
-      "icons",
-      "messages",
-      "info",
-      "onExpired",
-      "pdf",
-      "getText",
-      "renderUnavailable",
-      "renderAgeGate",
-    ]);
+    this.#upgrading = true;
+    try {
+      upgradeProperties(this, [
+        "src",
+        "display",
+        "viewerClaims",
+        "alt",
+        "fit",
+        "aspectRatio",
+        "lazy",
+        "fetchPriority",
+        "lens",
+        "transform",
+        "widths",
+        "sizes",
+        "controls",
+        "autoPlay",
+        "muted",
+        "loop",
+        "stream",
+        "initialPage",
+        "pageSize",
+        "icons",
+        "messages",
+        "info",
+        "onExpired",
+        "pdf",
+        "getText",
+        "renderUnavailable",
+        "renderAgeGate",
+      ]);
+    } finally {
+      this.#upgrading = false;
+    }
     this.setAttribute("data-cl-widget", "asset");
     this.setAttribute("role", "figure");
     this.#render();
   }
 
   attributeChangedCallback() {
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   disconnectedCallback() {
@@ -728,7 +1039,7 @@ export class CalmLensAssetElement extends BaseElement {
   }
 
   #emit(name: string, detail?: unknown) {
-    this.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+    dispatchElementEvent(this, name, detail);
   }
 
   #options() {
@@ -799,8 +1110,49 @@ export class CalmLensAssetElement extends BaseElement {
       this.#emit("calmlens-availability-change", availability);
     }
     const viewerOptions = getMountedViewerOptions(options, this.#session);
-    const loadKey = `${getAssetViewKey(view)} ${alt} ${options.image.sizes} ${options.video.controls}`;
+    const messages = resolveMessages(this.#messages);
+    const loadKey = getAssetViewKey(view);
     if (loadKey === this.#loadKey) {
+      const setAttr = (node: Element, name: string, value: string | undefined) => {
+        if (value === undefined) node.removeAttribute(name);
+        else node.setAttribute(name, value);
+      };
+      const img = this.querySelector<HTMLImageElement>('img[data-cl-part="asset-content"]');
+      if (img && (view.kind === "image" || view.kind === "website")) {
+        img.setAttribute("alt", alt);
+        setAttr(
+          img,
+          "sizes",
+          view.srcSet
+            ? (options.image.sizes ?? (this.hasAttribute("eager") ? "100vw" : "auto, 100vw"))
+            : undefined,
+        );
+      }
+      const media = this.querySelector<HTMLMediaElement>(
+        'video[data-cl-part="asset-content"], audio[data-cl-part="asset-content"]',
+      );
+      if (media && (view.kind === "video" || view.kind === "audio")) {
+        media.controls = options.video.controls ?? true;
+        media.autoplay = Boolean(options.video.autoPlay);
+        media.muted = Boolean(options.video.muted);
+        media.loop = Boolean(options.video.loop);
+        setAttr(media, "aria-label", alt || undefined);
+      }
+      if (view.kind === "website") {
+        const scroll = this.querySelector<HTMLElement>('[data-cl-part="asset-scroll"]');
+        if (scroll) {
+          setAttr(
+            scroll,
+            "aria-label",
+            alt ||
+              (view.link
+                ? new URL(view.link).host
+                : state.info?.name ||
+                  messages.openWebsite.replace(/\{host\}/g, "").trim() ||
+                  undefined),
+          );
+        }
+      }
       // The same content: a viewer takes the latest options (such as a fresh asset URL).
       if (isMountedViewerKind(view.kind)) {
         this.#viewers.update(
@@ -815,8 +1167,6 @@ export class CalmLensAssetElement extends BaseElement {
     this.dataset.clState = "loading";
     delete this.dataset.clInstant;
     this.#viewers.destroy();
-
-    const messages = resolveMessages(this.#messages);
     const loaded = (instant = false) => {
       this.#session.loaded();
       if (this.dataset.clState === "loaded") return;
@@ -940,7 +1290,13 @@ export class CalmLensAssetElement extends BaseElement {
           {
             "data-cl-part": "asset-scroll",
             role: "region",
-            "aria-label": alt || undefined,
+            "aria-label":
+              alt ||
+              (view.link
+                ? new URL(view.link).host
+                : state.info?.name ||
+                  messages.openWebsite.replace(/\{host\}/g, "").trim() ||
+                  undefined),
             tabindex: 0,
           },
           [content],
@@ -982,22 +1338,35 @@ export class CalmLensAssetElement extends BaseElement {
       );
     } else if (view.kind === "audio") {
       const audio = playable(
-        el("audio", {
-          "data-cl-part": "asset-content",
-          src: view.stream ? undefined : view.src,
-          controls: options.video.controls,
-          autoplay: options.video.autoPlay,
-          muted: options.video.muted,
-          loop: options.video.loop,
-          preload: "metadata",
-          "aria-label": alt || undefined,
-        }),
+        el(
+          "audio",
+          {
+            "data-cl-part": "asset-content",
+            src: view.stream ? undefined : view.src,
+            controls: options.video.controls,
+            autoplay: options.video.autoPlay,
+            muted: options.video.muted,
+            loop: options.video.loop,
+            preload: "metadata",
+            crossorigin: view.captions ? "anonymous" : undefined,
+            "aria-label": alt || undefined,
+          },
+          [
+            view.captions &&
+              el("track", {
+                kind: "captions",
+                src: view.captions.src,
+                srclang: view.captions.language,
+                label: messages.captions,
+                default: true,
+              }),
+          ],
+        ),
       );
       const progress = view.peaks && waveformProgress(view.peaks);
       if (progress) {
         audio.addEventListener("timeupdate", () => {
           const played = getPlayedPercent(audio);
-          progress.setAttribute("aria-valuenow", String(played));
           progress.style.setProperty("--calmlens-played", `${played}%`);
         });
       }
@@ -1014,6 +1383,13 @@ export class CalmLensAssetElement extends BaseElement {
               progress,
             ])
           : undefined;
+      waveform?.addEventListener("click", (event) => {
+        if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+        const rect = waveform.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+        audio.currentTime = ratio * audio.duration;
+      });
       present(waveform, audio);
     } else if (isMountedViewerKind(view.kind)) {
       const root = el("div", { "data-cl-part": "asset-viewer" });
@@ -1058,11 +1434,7 @@ const waveformProgress = (peaks: readonly number[]) => {
     "div",
     {
       "data-cl-part": "asset-progress",
-      role: "progressbar",
       "aria-hidden": "true",
-      "aria-valuemin": 0,
-      "aria-valuemax": 100,
-      "aria-valuenow": 0,
     },
     [bars(false), bars(true)],
   );
@@ -1101,6 +1473,61 @@ declare global {
     "calmlens-play": CustomEvent<undefined>;
     "calmlens-ended": CustomEvent<undefined>;
     "calmlens-timeupdate": CustomEvent<number>;
+  }
+  namespace JSX {
+    interface IntrinsicElements {
+      "calmlens-uploader": CustomElementAttributes<{
+        name?: string;
+        "uploader-id"?: string;
+        uploaderId?: string;
+        "token-url"?: string;
+        tokenUrl?: string;
+        accept?: string;
+        "max-file-size"?: number | string;
+        maxFileSize?: number;
+        "no-auto-upload"?: boolean | string;
+        autoUpload?: boolean;
+        multiple?: boolean | string;
+        "max-files"?: number | string;
+        maxFiles?: number;
+        disabled?: boolean | string;
+        capture?: "user" | "environment";
+        camera?: boolean | string;
+        "base-url"?: string;
+        baseUrl?: string;
+        "cdn-base-url"?: string;
+        cdnBaseUrl?: string;
+      }>;
+      "calmlens-asset": CustomElementAttributes<{
+        src?: string;
+        display?: AssetDisplay;
+        "viewer-claims"?: string;
+        viewerClaims?: ViewerClaims;
+        alt?: string;
+        fit?: "contain" | "cover";
+        "aspect-ratio"?: number | string;
+        aspectRatio?: number;
+        eager?: boolean | string;
+        "fetch-priority"?: "high" | "low" | "auto";
+        fetchPriority?: "high" | "low" | "auto";
+        lens?: string;
+        transform?: string | CdnTransform;
+        widths?: string | number[];
+        sizes?: string;
+        "no-controls"?: boolean | string;
+        controls?: boolean;
+        autoplay?: boolean | string;
+        autoPlay?: boolean;
+        muted?: boolean | string;
+        loop?: boolean | string;
+        "no-stream"?: boolean | string;
+        stream?: boolean;
+        "initial-page"?: number | string;
+        initialPage?: number;
+        "page-size"?: number | string;
+        pageSize?: number;
+      }>;
+    }
   }
 }
 

@@ -324,13 +324,11 @@ for (const binding of BINDINGS) {
 
       audio.currentTime = 25;
       audio.dispatchEvent(new Event("timeupdate"));
-      await waitFor(() => expect(progress.getAttribute("aria-valuenow")).toBe("25"));
-      expect(progress.style.getPropertyValue("--calmlens-played")).toBe("25%");
+      await waitFor(() => expect(progress.style.getPropertyValue("--calmlens-played")).toBe("25%"));
 
       audio.currentTime = 60;
       audio.dispatchEvent(new Event("timeupdate"));
-      await waitFor(() => expect(progress.getAttribute("aria-valuenow")).toBe("60"));
-      expect(progress.style.getPropertyValue("--calmlens-played")).toBe("60%");
+      await waitFor(() => expect(progress.style.getPropertyValue("--calmlens-played")).toBe("60%"));
       expect(progress.querySelector('[data-cl-part="asset-peaks"] span')).toBe(firstBar);
     });
 

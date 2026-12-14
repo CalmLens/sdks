@@ -40,16 +40,70 @@ export const spreadsheetColumnIndex = (name: string): number =>
 
 const unquote = (name: string) => name.replace(/\\(.)/g, "$1");
 
+const columnLetters = (index: number): string => {
+  let n = index + 1;
+  let letters = "";
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    letters = String.fromCharCode(65 + rem) + letters;
+    n = Math.floor((n - 1) / 26);
+  }
+  return letters;
+};
+
+const parseDelimitedTable = (text: string, delimiter: "," | "\t"): string[][] => {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+    if (ch === '"' && field.length === 0) {
+      inQuotes = true;
+    } else if (ch === delimiter) {
+      row.push(field);
+      field = "";
+    } else if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(field);
+      field = "";
+      if (row.some((cell) => cell.length > 0)) rows.push(row);
+      row = [];
+    } else {
+      field += ch;
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    if (row.some((cell) => cell.length > 0)) rows.push(row);
+  }
+  return rows;
+};
+
 /**
  * Reads a spreadsheet's sheets from the text CalmLens extracts from it: a `# Sheet "name"` line
  * per sheet (marked `(hidden)` when it is), then a `Row 3: A=… | B=…` line per row that has cells,
  * then its comments and chart titles. A cell value that itself contains ` | B=` reads as two
- * cells. Text before the first sheet heading, as in a file that isn't a spreadsheet's text, reads
- * as one unnamed sheet's notes.
+ * cells. When no extracted sheet headings or row lines exist and the text is tabular CSV or TSV,
+ * parses quoted RFC 4180 records including multiline fields.
  */
 export const parseSpreadsheetText = (text: string): SpreadsheetSheet[] => {
   const sheets: SpreadsheetSheet[] = [];
   let sheet: SpreadsheetSheet | undefined;
+  let hasStructured = false;
   const current = () => {
     if (!sheet) {
       sheet = { name: "", hidden: false, rows: [], columns: [], notes: [] };
@@ -61,6 +115,7 @@ export const parseSpreadsheetText = (text: string): SpreadsheetSheet[] => {
     if (!line.trim()) continue;
     const heading = SHEET_LINE.exec(line);
     if (heading) {
+      hasStructured = true;
       sheet = {
         name: unquote(heading[1]!),
         hidden: Boolean(heading[2]),
@@ -84,6 +139,7 @@ export const parseSpreadsheetText = (text: string): SpreadsheetSheet[] => {
       };
     });
     if (row && cells?.every((cell) => cell !== undefined)) {
+      hasStructured = true;
       current().rows.push({
         number: Number(row[1]),
         hidden: Boolean(row[2]),
@@ -91,6 +147,36 @@ export const parseSpreadsheetText = (text: string): SpreadsheetSheet[] => {
       });
     } else {
       current().notes.push(line);
+    }
+  }
+  if (!hasStructured && text.trim()) {
+    const delimiter: "," | "\t" = text.includes("\t") ? "\t" : ",";
+    const parsed = parseDelimitedTable(text, delimiter);
+    const maxCols = parsed.reduce((max, row) => Math.max(max, row.length), 0);
+    if (maxCols >= 2) {
+      const columns = Array.from({ length: maxCols }, (_, column) => ({
+        column,
+        columnName: columnLetters(column),
+        hidden: false,
+      }));
+      return [
+        {
+          name: "",
+          hidden: false,
+          columns,
+          rows: parsed.map((row, idx) => ({
+            number: idx + 1,
+            hidden: false,
+            cells: row.map((value, column) => ({
+              column,
+              columnName: columns[column]!.columnName,
+              hidden: false,
+              text: value,
+            })),
+          })),
+          notes: [],
+        },
+      ];
     }
   }
   for (const { rows, columns } of sheets) {

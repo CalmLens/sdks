@@ -1,7 +1,7 @@
 import { widgetButton, widgetButtonAttrs } from "../Button";
 import { el } from "../Dom";
 import { createIcon, type IconName } from "../Icons";
-import { loadPdfJs, openPdfDocument, type PdfDocument } from "./PdfLoader";
+import { loadPdfJs, openPdfDocument, type PdfDocument, type PdfJs } from "./PdfLoader";
 import type { DocumentViewerOptions } from "./ViewerAsset";
 import { type AssetViewer, ViewerBase, viewerId } from "./ViewerBase";
 import { formatViewerMessage } from "./ViewerMessages";
@@ -15,13 +15,17 @@ const MAX_CANVAS_PIXELS = 16_777_216;
 
 type RenderTask = { cancel(): void; promise: Promise<unknown> };
 
+type TextLayerTask = { render(): Promise<void>; cancel?: () => void };
+
 /**
  * Shows a PDF (a PDF asset, or a document or presentation CalmLens rendered as one) a page at a
  * time with pdf.js, which loads only when a document is shown: page buttons and a page number
  * field, zoom and fit to width, a link that opens the PDF itself, and keys for each. Each page's
- * text is in the page for screen readers. A document pdf.js can't open falls back to the link.
+ * text is selectable on top of the canvas and exposed for screen readers. A document pdf.js can't
+ * open falls back to the link.
  */
 class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
+  #pdfjs?: PdfJs;
   #document?: PdfDocument;
   #url?: string;
   #page = 1;
@@ -29,11 +33,18 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
   #zoom?: number;
   #scale = 1;
   #renderTask?: RenderTask;
+  #textLayer?: TextLayerTask;
   #renders = 0;
   #textPage?: number;
   #recovering = false;
   #resize?: ResizeObserver;
   #resizeTimer?: ReturnType<typeof setTimeout>;
+  #pendingScroll?: {
+    contentX: number;
+    contentY: number;
+    viewportX: number;
+    viewportY: number;
+  };
   #controls?: {
     previous: HTMLButtonElement;
     next: HTMLButtonElement;
@@ -47,6 +58,7 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
     pages: HTMLElement;
     sheet: HTMLElement;
     canvas: HTMLCanvasElement;
+    textLayer: HTMLElement;
     text: HTMLElement;
     status: HTMLElement;
   };
@@ -64,8 +76,9 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
     let url = this.#url ?? (await this.urls.get("rendered"));
     for (;;) {
       try {
-        const document = await openPdfDocument(url, this.options.pdf);
+        const document = await openPdfDocument(url, this.options.pdf, signal);
         this.urls.loaded("rendered");
+        if (this.#controls) this.#controls.open.href = url;
         return document;
       } catch (error) {
         if (signal.aborted) throw error;
@@ -73,6 +86,7 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
         if (!fresh) throw error;
         url = await fresh;
         this.#url = url;
+        if (this.#controls) this.#controls.open.href = url;
       }
     }
   }
@@ -84,7 +98,7 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
     // The URL comes first, so the fallback can link to it whatever fails next; pdf.js downloads
     // before the document opens, so a failure to load it isn't taken for an expired URL.
     this.#url = await this.urls.get("rendered");
-    await loadPdfJs(this.options.pdf);
+    this.#pdfjs = await loadPdfJs(this.options.pdf);
     const document = await this.#open(signal);
     if (signal.aborted) {
       void document.loadingTask.destroy();
@@ -141,8 +155,13 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
       [messages.openDocument],
     );
     const canvas = el("canvas", { "aria-hidden": "true" });
+    const textLayer = el("div", { "data-cl-part": "viewer-text-layer", "aria-hidden": "true" });
     const text = el("div", { "data-cl-part": "sr" });
-    const sheet = el("div", { "data-cl-part": "viewer-page", role: "group" }, [canvas, text]);
+    const sheet = el("div", { "data-cl-part": "viewer-page", role: "group" }, [
+      canvas,
+      textLayer,
+      text,
+    ]);
     const pages = el(
       "div",
       {
@@ -191,6 +210,52 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
     zoomIn.addEventListener("click", () => this.#setZoom(this.#scale * ZOOM_STEP));
     fit.addEventListener("click", () => this.#setZoom(undefined));
     pages.addEventListener("keydown", (event) => this.#onKey(event));
+    pages.addEventListener(
+      "wheel",
+      (event) => {
+        if (!event.ctrlKey && !event.metaKey) return;
+        event.preventDefault();
+        const prevScale = this.#scale || 1;
+        const factor = event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP;
+        const rect = pages.getBoundingClientRect();
+        const viewportX = event.clientX - rect.left;
+        const viewportY = event.clientY - rect.top;
+        this.#pendingScroll = {
+          contentX: (pages.scrollLeft + viewportX) / prevScale,
+          contentY: (pages.scrollTop + viewportY) / prevScale,
+          viewportX,
+          viewportY,
+        };
+        this.#setZoom(prevScale * factor);
+      },
+      { passive: false },
+    );
+
+    const toolbarItems = (): HTMLElement[] => [previous, next, zoomOut, zoomIn, fit, open];
+    for (const item of toolbarItems()) {
+      item.tabIndex = item === previous ? 0 : -1;
+    }
+    toolbar.addEventListener("keydown", (event) => {
+      if (event.target === page) return;
+      const items = toolbarItems().filter((el) => !(el as HTMLButtonElement).disabled);
+      const current = items.indexOf(event.target as HTMLElement);
+      if (current === -1) return;
+      const nextIndex =
+        event.key === "ArrowRight"
+          ? (current + 1) % items.length
+          : event.key === "ArrowLeft"
+            ? (current - 1 + items.length) % items.length
+            : event.key === "Home"
+              ? 0
+              : event.key === "End"
+                ? items.length - 1
+                : -1;
+      if (nextIndex === -1) return;
+      event.preventDefault();
+      for (const el of toolbarItems()) el.tabIndex = el === items[nextIndex] ? 0 : -1;
+      items[nextIndex]!.focus();
+    });
+
     this.#controls = {
       previous,
       next,
@@ -204,6 +269,7 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
       pages,
       sheet,
       canvas,
+      textLayer,
       text,
       status,
     };
@@ -286,10 +352,11 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
     controls.next.disabled = pageNumber >= document.numPages;
     controls.fit.setAttribute("aria-pressed", String(this.#zoom === undefined));
     controls.sheet.setAttribute("aria-label", pageLabel);
+    let pdfPage: Awaited<ReturnType<PdfDocument["getPage"]>> | undefined;
     try {
-      const page = await document.getPage(pageNumber);
+      pdfPage = await document.getPage(pageNumber);
       if (render !== this.#renders) return;
-      const natural = page.getViewport({ scale: 1 });
+      const natural = pdfPage.getViewport({ scale: 1 });
       const available = controls.pages.clientWidth;
       const scale = this.#zoom ?? (available > 0 ? available / natural.width : 1);
       this.#scale = scale;
@@ -298,7 +365,7 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
       });
       controls.zoomOut.disabled = scale <= MIN_ZOOM;
       controls.zoomIn.disabled = scale >= MAX_ZOOM;
-      const viewport = page.getViewport({ scale });
+      const viewport = pdfPage.getViewport({ scale });
       const rawRatio = (typeof devicePixelRatio === "number" && devicePixelRatio) || 1;
       const ratio =
         viewport.width > 0 && viewport.height > 0
@@ -317,21 +384,59 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
       canvas.height = Math.floor(viewport.height * ratio);
       canvas.style.width = `${Math.floor(viewport.width)}px`;
       canvas.style.height = `${Math.floor(viewport.height)}px`;
-      const task = page.render({
+      if (this.#pendingScroll) {
+        const pending = this.#pendingScroll;
+        this.#pendingScroll = undefined;
+        controls.pages.scrollLeft = Math.max(0, pending.contentX * scale - pending.viewportX);
+        controls.pages.scrollTop = Math.max(0, pending.contentY * scale - pending.viewportY);
+      }
+      const canvasContext = canvas.getContext("2d") ?? undefined;
+      const task = pdfPage.render({
         canvas,
+        ...(canvasContext ? { canvasContext } : {}),
         viewport,
         transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
       });
       this.#renderTask = task;
-      // A render cancelled for the next one rejects; only the current render's outcome counts.
       task.promise.catch(() => {});
+      this.#textLayer?.cancel?.();
+      this.#textLayer = undefined;
+      controls.textLayer.replaceChildren();
+      controls.textLayer.style.setProperty("--scale-factor", String(scale));
+      let pageTextContent: Awaited<ReturnType<typeof pdfPage.getTextContent>> | undefined;
       if (this.#textPage !== pageNumber) {
-        const content = await page.getTextContent();
+        pageTextContent = await pdfPage.getTextContent();
         if (render !== this.#renders) return;
-        controls.text.textContent = content.items
+        controls.text.textContent = pageTextContent.items
           .map((item) => ("str" in item ? `${item.str}${item.hasEOL ? "\n" : ""}` : ""))
           .join("");
         this.#textPage = pageNumber;
+      }
+      const TextLayerCtor = (
+        this.#pdfjs as
+          | {
+              TextLayer?: new (params: {
+                textContentSource: unknown;
+                container: HTMLElement;
+                viewport: unknown;
+              }) => TextLayerTask;
+            }
+          | undefined
+      )?.TextLayer;
+      if (TextLayerCtor) {
+        try {
+          const textSource = pageTextContent ?? (await pdfPage.getTextContent());
+          if (render !== this.#renders) return;
+          const layer = new TextLayerCtor({
+            textContentSource: textSource,
+            container: controls.textLayer,
+            viewport,
+          });
+          this.#textLayer = layer;
+          layer.render().catch(() => {});
+        } catch {
+          // Non-fatal: canvas + sr text remain functional without optional TextLayer.
+        }
       }
       await task.promise;
       if (render !== this.#renders) return;
@@ -348,7 +453,12 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
       this.#recovering = true;
       try {
         const url = await fresh;
-        const reopened = await openPdfDocument(url, this.options.pdf);
+        if (signal?.aborted || render !== this.#renders) return;
+        const reopened = await openPdfDocument(url, this.options.pdf, signal);
+        if (signal?.aborted || render !== this.#renders) {
+          void reopened.loadingTask.destroy();
+          return;
+        }
         this.urls.loaded("rendered");
         this.#url = url;
         controls.open.href = url;
@@ -356,19 +466,27 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
         this.#document = reopened;
         await this.#render(signal);
       } catch {
-        this.fail();
+        if (!signal?.aborted && render === this.#renders) this.fail();
       }
+    } finally {
+      pdfPage?.cleanup?.();
     }
   }
 
   #close(document = this.#document) {
     this.#renderTask?.cancel();
     this.#renderTask = undefined;
+    this.#textLayer?.cancel?.();
+    this.#textLayer = undefined;
     clearTimeout(this.#resizeTimer);
     this.#resizeTimer = undefined;
     this.#textPage = undefined;
     this.#resize?.disconnect();
     this.#resize = undefined;
+    if (this.#controls) {
+      this.#controls.canvas.width = 0;
+      this.#controls.canvas.height = 0;
+    }
     this.#controls = undefined;
     if (document) void document.loadingTask.destroy();
     if (document === this.#document) this.#document = undefined;

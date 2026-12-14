@@ -9,7 +9,7 @@ Official native UI components for [CalmLens](https://calmlens.com) in React Nati
 - **Expo**: `>= 57`
 - **React**: `>= 19`
 - **React Native**: `>= 0.86`
-- **iOS**: `16.4` or later (Swift 5.9)
+- **iOS**: `16.4` or later (Swift 6.0)
 - **Android**: Android 8 (API `26`) or later
 
 ## Installation
@@ -18,7 +18,7 @@ Official native UI components for [CalmLens](https://calmlens.com) in React Nati
 npx expo install @calmlens/react-native
 ```
 
-Add the Expo config plugin to `app.json` so your Android build includes the CalmLens Maven repository (`https://maven.calmlens.com`) and sets `android.minSdkVersion` to at least `26`, then rebuild your development build:
+Add the Expo config plugin to `app.json` so your Android build includes the CalmLens Maven repository (`https://maven.calmlens.com`) and sets `android.minSdkVersion` to at least `26`, and your iOS `Info.plist` gets camera, photo library, and microphone usage descriptions when unset, then rebuild your development build:
 
 ```json
 {
@@ -35,12 +35,16 @@ Native apps send no browser `Origin` header, so enable **Native apps** in your p
 | Component                     | Purpose                                                                                             |
 | ----------------------------- | --------------------------------------------------------------------------------------------------- |
 | `CalmLensComments`            | Comment threads with replies, likes, edits, reports, attachments, and human checks                  |
+| `CalmLensComposer`            | Standalone text and attachment composer with optional direct CalmLens uploads                       |
 | `CalmLensUploader`            | File uploads with progress, moderation decisions, human checks, and custom `pick` support           |
 | `CalmLensMediaPicker`         | Project library browser and search, with optional camera/photos/files uploads                       |
 | `CalmLensAsset`               | Responsive image, inline PDF/text/spreadsheet, and video/audio rendering with `renderPlayer`        |
+| `CalmLensImage`               | Responsive CDN image with blurred placeholder and memory bitmap caching                             |
+| `CalmLensVideo`               | Video player with adaptive HLS stream fallback and synchronized WebVTT captions                     |
 | `CalmLensTextViewer`          | Standalone text viewer for extracted document text                                                  |
 | `CalmLensSpreadsheetViewer`   | Standalone paginated spreadsheet viewer                                                             |
-| `CalmLensDocumentViewer`      | Standalone PDF viewer                                                                               |
+| `CalmLensDocumentViewer`      | Standalone PDF viewer (`initialPage` supported)                                                     |
+| `CalmLensProvider` / `useCalmLensUpload` | Headless upload queue and shared defaults (also exported from `@calmlens/react-native/hooks`) |
 
 ### Comments
 
@@ -98,7 +102,17 @@ import { CalmLensMediaPicker } from "@calmlens/react-native";
 />;
 ```
 
-On iOS, configure `NSCameraUsageDescription` (and `NSMicrophoneUsageDescription` when accepting videos) in `ios.infoPlist` inside `app.json` when using camera capture.
+On iOS, the `@calmlens/react-native` Expo plugin populates `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription`, and `NSMicrophoneUsageDescription` if unset (override them in plugin options or `ios.infoPlist` in `app.json`).
+
+## Headless upload hook (Expo Go & custom UIs)
+
+For custom upload screens or Expo Go compatibility without native modules, import `CalmLensProvider` and `useCalmLensUpload` from `@calmlens/react-native/hooks`:
+
+```tsx
+import { useCalmLensUpload } from "@calmlens/react-native/hooks";
+```
+
+When bundling for Expo Web, `@calmlens/react-native` resolves to `@calmlens/sdk/react` automatically via the `browser` export condition.
 
 ### Moderated assets and viewers
 

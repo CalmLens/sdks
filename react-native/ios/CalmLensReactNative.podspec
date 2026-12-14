@@ -13,7 +13,7 @@ Pod::Spec.new do |s|
   s.author         = 'CalmLens'
   s.homepage       = package['homepage']
   s.platforms      = { :ios => '16.4' }
-  s.swift_version  = '5.9'
+  s.swift_version  = '6.0'
   s.source         = { git: 'https://github.com/CalmLens/sdks.git' }
   s.static_framework = true
 

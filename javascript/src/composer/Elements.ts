@@ -9,22 +9,44 @@ import {
   type ComposerWidget,
   createComposer,
 } from "../ui/composer/Widget";
+import {
+  BaseElement,
+  type CustomElementAttributes,
+  dispatchElementEvent,
+  numberAttribute,
+  setBooleanAttr,
+  setNumberAttr,
+  setStringAttr,
+  upgradeProperties,
+} from "../ui/ElementUtils";
 import type { WidgetIcons } from "../ui/Icons";
 import type { SiteTheme, SiteThemeFont } from "../ui/SiteTheme";
 import type { UploadControllerOptions } from "../ui/UploadController";
 
-const BaseElement = (
-  typeof HTMLElement === "undefined" ? class {} : HTMLElement
-) as typeof HTMLElement;
-
-const numberAttribute = (element: Element, name: string) => {
-  const value = element.getAttribute(name);
-  return value === null || value === "" ? undefined : Number(value);
-};
-
 const PROPERTIES = [
   "value",
+  "defaultValue",
+  "label",
+  "placeholder",
+  "rows",
+  "maxLength",
+  "accept",
+  "multiple",
+  "maxFiles",
+  "maxFileSize",
+  "allowEmpty",
+  "clearOnSubmit",
+  "disabled",
+  "submitLabel",
+  "cancelLabel",
+  "attachments",
+  "uploaderId",
   "token",
+  "tokenUrl",
+  "baseUrl",
+  "cdnBaseUrl",
+  "cancelable",
+  "name",
   "humanCheck",
   "createUploadClient",
   "upload",
@@ -47,10 +69,13 @@ export interface CalmLensComposerEvents {
 /**
  * `<calmlens-composer>` mounts the CalmLens composer widget. Supports `onSubmit`, direct uploads
  * via `uploader-id` and `token`/`token-url`, and bundle uploads via `startAttachments`.
+ * Form-associated custom element (`name`, `disabled`, `form.reset()`).
  * Dispatches `calmlens-submitted`, `calmlens-text-change`, `calmlens-attachments-change`,
  * `calmlens-cancel`, and `calmlens-composer-error`.
  */
 export class CalmLensComposerElement extends BaseElement {
+  static formAssociated = true;
+
   static observedAttributes = [
     "value",
     "default-value",
@@ -74,8 +99,12 @@ export class CalmLensComposerElement extends BaseElement {
     "base-url",
     "cdn-base-url",
     "cancelable",
+    "name",
   ];
 
+  #internals = typeof this.attachInternals === "function" ? this.attachInternals() : undefined;
+  #formDisabled = false;
+  #upgrading = false;
   #widget?: ComposerWidget;
   #tokenProp?: UploadControllerOptions<File>["token"];
   #humanCheck?: UploadControllerOptions<File>["humanCheck"];
@@ -88,12 +117,163 @@ export class CalmLensComposerElement extends BaseElement {
   #icons?: WidgetIcons;
   #onSubmit?: (submission: ComposerSubmission) => void | Promise<void>;
 
+  get form(): HTMLFormElement | null {
+    return this.#internals?.form ?? null;
+  }
+
+  get name(): string {
+    return this.getAttribute("name") ?? "";
+  }
+  set name(value: string) {
+    setStringAttr(this, "name", value || undefined);
+  }
+
   get value(): string {
     return this.#widget?.value ?? this.getAttribute("value") ?? "";
   }
   set value(value: string) {
     if (this.getAttribute("value") !== value) this.setAttribute("value", value);
-    this.#render();
+    else if (!this.#upgrading) this.#render();
+  }
+
+  get defaultValue(): string | undefined {
+    return this.getAttribute("default-value") ?? undefined;
+  }
+  set defaultValue(value: string | undefined) {
+    setStringAttr(this, "default-value", value);
+  }
+
+  get label(): string | undefined {
+    return this.getAttribute("label") ?? undefined;
+  }
+  set label(value: string | undefined) {
+    setStringAttr(this, "label", value);
+  }
+
+  get placeholder(): string | undefined {
+    return this.getAttribute("placeholder") ?? undefined;
+  }
+  set placeholder(value: string | undefined) {
+    setStringAttr(this, "placeholder", value);
+  }
+
+  get rows(): number | undefined {
+    return numberAttribute(this, "rows");
+  }
+  set rows(value: number | undefined) {
+    setNumberAttr(this, "rows", value);
+  }
+
+  get maxLength(): number | undefined {
+    return numberAttribute(this, "max-length");
+  }
+  set maxLength(value: number | undefined) {
+    setNumberAttr(this, "max-length", value);
+  }
+
+  get accept(): string | undefined {
+    return this.getAttribute("accept") ?? undefined;
+  }
+  set accept(value: string | undefined) {
+    setStringAttr(this, "accept", value);
+  }
+
+  get multiple(): boolean {
+    return this.hasAttribute("multiple");
+  }
+  set multiple(value: boolean) {
+    setBooleanAttr(this, "multiple", value);
+  }
+
+  get maxFiles(): number | undefined {
+    return numberAttribute(this, "max-files");
+  }
+  set maxFiles(value: number | undefined) {
+    setNumberAttr(this, "max-files", value);
+  }
+
+  get maxFileSize(): number | undefined {
+    return numberAttribute(this, "max-file-size");
+  }
+  set maxFileSize(value: number | undefined) {
+    setNumberAttr(this, "max-file-size", value);
+  }
+
+  get allowEmpty(): boolean {
+    return this.hasAttribute("allow-empty");
+  }
+  set allowEmpty(value: boolean) {
+    setBooleanAttr(this, "allow-empty", value);
+  }
+
+  get clearOnSubmit(): boolean {
+    return !this.hasAttribute("no-clear-on-submit");
+  }
+  set clearOnSubmit(value: boolean) {
+    setBooleanAttr(this, "no-clear-on-submit", !value);
+  }
+
+  get disabled(): boolean {
+    return this.hasAttribute("disabled") || this.#formDisabled;
+  }
+  set disabled(value: boolean) {
+    setBooleanAttr(this, "disabled", value);
+  }
+
+  get submitLabel(): string | undefined {
+    return this.getAttribute("submit-label") ?? undefined;
+  }
+  set submitLabel(value: string | undefined) {
+    setStringAttr(this, "submit-label", value);
+  }
+
+  get cancelLabel(): string | undefined {
+    return this.getAttribute("cancel-label") ?? undefined;
+  }
+  set cancelLabel(value: string | undefined) {
+    setStringAttr(this, "cancel-label", value);
+  }
+
+  get attachments(): boolean {
+    return !this.hasAttribute("no-attachments");
+  }
+  set attachments(value: boolean) {
+    setBooleanAttr(this, "no-attachments", !value);
+  }
+
+  get uploaderId(): string | undefined {
+    return this.getAttribute("uploader-id") ?? undefined;
+  }
+  set uploaderId(value: string | undefined) {
+    setStringAttr(this, "uploader-id", value);
+  }
+
+  get tokenUrl(): string | undefined {
+    return this.getAttribute("token-url") ?? undefined;
+  }
+  set tokenUrl(value: string | undefined) {
+    setStringAttr(this, "token-url", value);
+  }
+
+  get baseUrl(): string | undefined {
+    return this.getAttribute("base-url") ?? undefined;
+  }
+  set baseUrl(value: string | undefined) {
+    setStringAttr(this, "base-url", value);
+  }
+
+  get cdnBaseUrl(): string | undefined {
+    return this.getAttribute("cdn-base-url") ?? undefined;
+  }
+  set cdnBaseUrl(value: string | undefined) {
+    setStringAttr(this, "cdn-base-url", value);
+  }
+
+  get cancelable(): boolean {
+    return this.hasAttribute("cancelable");
+  }
+  set cancelable(value: boolean) {
+    setBooleanAttr(this, "cancelable", value);
   }
 
   get files(): readonly File[] {
@@ -105,7 +285,7 @@ export class CalmLensComposerElement extends BaseElement {
   }
   set token(value: UploadControllerOptions<File>["token"]) {
     this.#tokenProp = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   get humanCheck(): UploadControllerOptions<File>["humanCheck"] {
@@ -113,7 +293,7 @@ export class CalmLensComposerElement extends BaseElement {
   }
   set humanCheck(value: UploadControllerOptions<File>["humanCheck"]) {
     this.#humanCheck = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   get createUploadClient(): UploadControllerOptions<File>["createClient"] {
@@ -121,7 +301,7 @@ export class CalmLensComposerElement extends BaseElement {
   }
   set createUploadClient(value: UploadControllerOptions<File>["createClient"]) {
     this.#createUploadClient = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   get upload(): UploadControllerOptions<File>["upload"] {
@@ -129,7 +309,7 @@ export class CalmLensComposerElement extends BaseElement {
   }
   set upload(value: UploadControllerOptions<File>["upload"]) {
     this.#upload = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   get startAttachments(): (() => Promise<ComposerBundleStart>) | undefined {
@@ -137,7 +317,7 @@ export class CalmLensComposerElement extends BaseElement {
   }
   set startAttachments(value: (() => Promise<ComposerBundleStart>) | undefined) {
     this.#startAttachments = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   get theme(): SiteTheme | null | undefined {
@@ -145,7 +325,7 @@ export class CalmLensComposerElement extends BaseElement {
   }
   set theme(value: SiteTheme | null | undefined) {
     this.#theme = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   get font(): SiteThemeFont | undefined {
@@ -153,7 +333,7 @@ export class CalmLensComposerElement extends BaseElement {
   }
   set font(value: SiteThemeFont | undefined) {
     this.#font = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   get messages(): Partial<ComposerMessages> | undefined {
@@ -161,7 +341,7 @@ export class CalmLensComposerElement extends BaseElement {
   }
   set messages(value: Partial<ComposerMessages> | undefined) {
     this.#messages = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   get icons(): WidgetIcons | undefined {
@@ -169,7 +349,7 @@ export class CalmLensComposerElement extends BaseElement {
   }
   set icons(value: WidgetIcons | undefined) {
     this.#icons = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   get onSubmit(): ((submission: ComposerSubmission) => void | Promise<void>) | undefined {
@@ -177,30 +357,54 @@ export class CalmLensComposerElement extends BaseElement {
   }
   set onSubmit(value: ((submission: ComposerSubmission) => void | Promise<void>) | undefined) {
     this.#onSubmit = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   clear(): void {
     this.#widget?.clear();
+    this.#syncFormValue("");
   }
 
   focus(): void {
     this.#widget?.focus();
   }
 
+  formDisabledCallback(disabled: boolean): void {
+    this.#formDisabled = disabled;
+    if (!this.#upgrading) this.#render();
+  }
+
+  formResetCallback(): void {
+    this.clear();
+    const initial = this.getAttribute("default-value") ?? "";
+    if (initial) {
+      this.setAttribute("value", initial);
+      this.#render();
+    } else if (this.hasAttribute("value")) {
+      this.removeAttribute("value");
+    }
+    this.#syncFormValue(this.value);
+  }
+
+  formStateRestoreCallback(state: string | File | FormData | null): void {
+    if (typeof state === "string") {
+      this.value = state;
+      this.#syncFormValue(state);
+    }
+  }
+
   connectedCallback() {
-    const record = this as unknown as Record<string, unknown>;
-    for (const name of PROPERTIES) {
-      if (!Object.hasOwn(this, name)) continue;
-      const value = record[name];
-      delete record[name];
-      record[name] = value;
+    this.#upgrading = true;
+    try {
+      upgradeProperties(this, PROPERTIES);
+    } finally {
+      this.#upgrading = false;
     }
     this.#render();
   }
 
   attributeChangedCallback() {
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   disconnectedCallback() {
@@ -208,8 +412,12 @@ export class CalmLensComposerElement extends BaseElement {
     this.#widget = undefined;
   }
 
+  #syncFormValue(value: string) {
+    this.#internals?.setFormValue?.(value ? value : null);
+  }
+
   #emit<K extends keyof CalmLensComposerEvents>(type: K, detail: CalmLensComposerEvents[K]) {
-    this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true }));
+    dispatchElementEvent(this, type, detail);
   }
 
   #render() {
@@ -228,7 +436,7 @@ export class CalmLensComposerElement extends BaseElement {
       maxFileSize: numberAttribute(this, "max-file-size"),
       allowEmpty: this.hasAttribute("allow-empty"),
       clearOnSubmit: !this.hasAttribute("no-clear-on-submit"),
-      disabled: this.hasAttribute("disabled"),
+      disabled: this.disabled,
       submitLabel: attribute("submit-label"),
       cancelLabel: attribute("cancel-label"),
       attachments: !this.hasAttribute("no-attachments"),
@@ -245,10 +453,16 @@ export class CalmLensComposerElement extends BaseElement {
       font: this.#font,
       messages: this.#messages,
       icons: this.#icons,
-      onChange: (text) => this.#emit("calmlens-text-change", text),
+      onChange: (text) => {
+        this.#syncFormValue(text);
+        this.#emit("calmlens-text-change", text);
+      },
       onAttachmentsChange: (files) => this.#emit("calmlens-attachments-change", files),
       onSubmit: this.#onSubmit,
-      onSubmitted: (result) => this.#emit("calmlens-submitted", result),
+      onSubmitted: (result) => {
+        this.#syncFormValue(this.value);
+        this.#emit("calmlens-submitted", result);
+      },
       onCancel:
         this.hasAttribute("cancelable") || this.hasAttribute("cancel-label")
           ? () => this.#emit("calmlens-cancel", undefined)
@@ -257,6 +471,7 @@ export class CalmLensComposerElement extends BaseElement {
     };
     if (this.#widget) this.#widget.update(options);
     else this.#widget = createComposer(this, options);
+    this.#syncFormValue(this.value);
   }
 }
 
@@ -278,6 +493,49 @@ declare global {
     "calmlens-submitted": CustomEvent<ComposerSubmittedResult>;
     "calmlens-text-change": CustomEvent<string>;
     "calmlens-attachments-change": CustomEvent<readonly File[]>;
+    "calmlens-cancel": CustomEvent<undefined>;
     "calmlens-composer-error": CustomEvent<unknown>;
+  }
+  namespace JSX {
+    interface IntrinsicElements {
+      "calmlens-composer": CustomElementAttributes<{
+        name?: string;
+        value?: string;
+        "default-value"?: string;
+        defaultValue?: string;
+        label?: string;
+        placeholder?: string;
+        rows?: number | string;
+        "max-length"?: number | string;
+        maxLength?: number;
+        accept?: string;
+        multiple?: boolean | string;
+        "max-files"?: number | string;
+        maxFiles?: number;
+        "max-file-size"?: number | string;
+        maxFileSize?: number;
+        "allow-empty"?: boolean | string;
+        allowEmpty?: boolean;
+        "no-clear-on-submit"?: boolean | string;
+        clearOnSubmit?: boolean;
+        disabled?: boolean | string;
+        "submit-label"?: string;
+        submitLabel?: string;
+        "cancel-label"?: string;
+        cancelLabel?: string;
+        "no-attachments"?: boolean | string;
+        attachments?: boolean;
+        "uploader-id"?: string;
+        uploaderId?: string;
+        token?: string;
+        "token-url"?: string;
+        tokenUrl?: string;
+        "base-url"?: string;
+        baseUrl?: string;
+        "cdn-base-url"?: string;
+        cdnBaseUrl?: string;
+        cancelable?: boolean | string;
+      }>;
+    }
   }
 }

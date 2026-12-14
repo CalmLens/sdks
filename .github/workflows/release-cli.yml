@@ -1,7 +1,7 @@
 name: Release CLI
 
 # The `calmlens` CLI ships inside the JavaScript SDK package (javascript/src/cli), so npm users get
-# it with `@calmlens/sdk` or its `calmlens` mirror. This workflow publishes the same version as
+# it with `calmlens`. This workflow publishes the same version as
 # standalone executables: a `cli-v<version>` GitHub release in this repository, with SHA256SUMS,
 # and Formula/calmlens.rb on main, which makes this repository a Homebrew tap. The app serves
 # install scripts for these releases (packages/app/public/install.sh and install.ps1 in the

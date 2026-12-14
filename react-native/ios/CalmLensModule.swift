@@ -34,19 +34,30 @@ public final class CalmLensModule: Module {
     View(CalmLensViewerView.self)
     View(CalmLensAssetView.self)
     View(CalmLensMediaPickerView.self)
+    View(CalmLensImageView.self)
+    View(CalmLensVideoView.self)
+    View(CalmLensComposerView.self)
   }
 }
 
-/// What the views asked JavaScript for, by request, until JavaScript answers.
+/// What the views asked JavaScript for, by request, until JavaScript answers, cancels, or times out.
 actor JSRequests<Value: Sendable> {
   private var waiting: [String: CheckedContinuation<Value, any Error>] = [:]
 
   /// Sends the request through `dispatch` and waits for its answer.
-  func ask(_ dispatch: @escaping @MainActor ([String: Any]) -> Void) async throws -> Value {
+  func ask(timeoutSeconds: UInt64 = 60, _ dispatch: @escaping @MainActor ([String: Any]) -> Void) async throws -> Value {
     let requestId = UUID().uuidString
-    return try await withCheckedThrowingContinuation { continuation in
-      waiting[requestId] = continuation
-      Task { @MainActor in dispatch(["requestId": requestId]) }
+    return try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { continuation in
+        waiting[requestId] = continuation
+        Task { @MainActor in dispatch(["requestId": requestId]) }
+        Task {
+          try? await Task.sleep(nanoseconds: timeoutSeconds * 1_000_000_000)
+          self.timeout(requestId)
+        }
+      }
+    } onCancel: {
+      Task { await self.cancel(requestId) }
     }
   }
 
@@ -58,10 +69,39 @@ actor JSRequests<Value: Sendable> {
       continuation.resume(throwing: CalmLensError(code: CalmLensError.invalidConfig, message: message ?? "JavaScript returned nothing"))
     }
   }
+
+  private func timeout(_ requestId: String) {
+    guard let continuation = waiting.removeValue(forKey: requestId) else { return }
+    continuation.resume(throwing: CalmLensError(code: CalmLensError.timeout, message: "JavaScript did not respond in time"))
+  }
+
+  private func cancel(_ requestId: String) {
+    guard let continuation = waiting.removeValue(forKey: requestId) else { return }
+    continuation.resume(throwing: CancellationError())
+  }
 }
 
 enum TextRequests { static let shared = JSRequests<String>() }
 enum PickRequests { static let shared = JSRequests<[PickedFile]>() }
+
+/// Maps MIME accept strings including wildcards (`*/*`, `image/*`, `video/*`, `audio/*`, `text/*`) to UTTypes.
+private func utTypes(for accept: [String]) -> [UTType] {
+  var result: [UTType] = []
+  for raw in accept {
+    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    guard !trimmed.isEmpty else { continue }
+    let type: UTType? = switch trimmed {
+    case "*/*", "*": .item
+    case "image/*": .image
+    case "video/*": .movie
+    case "audio/*": .audio
+    case "text/*": .text
+    default: UTType(mimeType: trimmed)
+    }
+    if let type, !result.contains(type) { result.append(type) }
+  }
+  return result.isEmpty ? [.item] : result
+}
 
 /// The sources the asset views handed JavaScript's players, by player.
 @MainActor enum MediaPlayers {
@@ -77,7 +117,7 @@ struct JSFilePicker: CalmLensFilePicker {
   func pick(from source: CalmLensFileSource, multiple: Bool, accept: [UTType]) async -> [PickedFile] {
     let request = dispatch
     let details: [String: Any] = ["source": source.rawValue, "multiple": self.multiple, "accept": self.accept.joined(separator: ",")]
-    return (try? await PickRequests.shared.ask { payload in request(payload.merging(details) { $1 }) }) ?? []
+    return (try? await PickRequests.shared.ask(timeoutSeconds: 600) { payload in request(payload.merging(details) { $1 }) }) ?? []
   }
 }
 
@@ -87,7 +127,7 @@ func style(_ json: String?) -> CalmLensStyle {
   func color(_ key: String) -> Color? { theme[key]?.string.flatMap(parseColor) }
   return CalmLensStyle(accent: color("accent"), accentText: color("accentText"), text: color("text"), muted: color("muted"), border: color("border"),
     surface: color("surface"), background: color("background"), success: color("success"), warning: color("warning"), danger: color("danger"),
-    radius: theme["radius"]?.double.map { CGFloat($0) } ?? 12)
+    radius: theme["radius"]?.double.map { CGFloat($0) })
 }
 
 private func parseColor(_ value: String) -> Color? {
@@ -114,6 +154,7 @@ final class CalmLensCommentsProps: ExpoSwiftUI.ViewProps {
   @Field var authorToken: String?
   @Field var baseUrl: String?
   @Field var cdnBaseUrl: String?
+  @Field var live: Bool = true
   @Field var messages: [String: String] = [:]
   /// The theme, as JSON.
   @Field var theme: String?
@@ -158,9 +199,10 @@ struct CalmLensCommentsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         projectId: props.projectId, thread: props.thread, namespace: props.namespace,
         authorToken: props.authorToken, baseURL: props.baseUrl,
         cdnBaseURL: props.cdnBaseUrl ?? WebViewHumanCheck.defaultCDNBaseURL, messages: CalmLensMessages.comments.with(props.messages),
+        live: props.live,
         onCommentPosted: { comment in props.onCommentPosted(["id": comment.id, "status": comment.status, "parentId": comment.parentId as Any]) }
       )
-      .id([props.projectId, props.thread, props.namespace ?? "default", props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
+      .id([props.projectId, props.thread, props.namespace ?? "default", props.baseUrl ?? "", props.cdnBaseUrl ?? "", String(props.live)])
       .calmLensStyle(style(props.theme))
     }
   }
@@ -181,6 +223,7 @@ final class CalmLensUploaderProps: ExpoSwiftUI.ViewProps {
   @Field var theme: String?
   var onUploaded = EventDispatcher()
   var onRejected = EventDispatcher()
+  var onFailed = EventDispatcher()
   var onUploadTokenRequest = EventDispatcher()
   var onPickRequest = EventDispatcher()
 }
@@ -189,19 +232,20 @@ struct CalmLensUploaderView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   @ObservedObject var props: CalmLensUploaderProps
 
   var body: some View {
-    let types = props.accept.compactMap { UTType(mimeType: $0) }
+    let types = utTypes(for: props.accept)
     let request = props.onUploadTokenRequest
     let pick = props.onPickRequest
     VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy) {
       CalmLensUploader(
         uploaderId: props.uploaderId, uploadToken: props.requestsUploadTokens ? nil : props.uploadToken,
         uploadTokens: props.requestsUploadTokens ? { try await TextRequests.shared.ask { request($0) } } : nil, multiple: props.multiple,
-        accept: types.isEmpty ? [.item] : types, baseURL: props.baseUrl, cdnBaseURL: props.cdnBaseUrl ?? WebViewHumanCheck.defaultCDNBaseURL,
+        accept: types, baseURL: props.baseUrl, cdnBaseURL: props.cdnBaseUrl ?? WebViewHumanCheck.defaultCDNBaseURL,
         messages: CalmLensMessages.uploader.with(props.messages),
         filePicker: props.picksFiles ? JSFilePicker(dispatch: { pick($0) }, multiple: props.multiple, accept: props.accept) : nil,
-        onUploaded: { props.onUploaded(Self.payload($0)) }, onRejected: { props.onRejected(Self.payload($0)) }
+        onUploaded: { props.onUploaded(Self.payload($0)) }, onRejected: { props.onRejected(Self.payload($0)) },
+        onFailed: { props.onFailed(["errorCode": $0.errorCode as Any, "assetId": $0.assetId as Any, "name": $0.file.name, "contentType": $0.file.contentType]) }
       )
-      .id([props.uploaderId, props.uploadToken ?? "", String(props.requestsUploadTokens), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
+      .id([props.uploaderId, String(props.requestsUploadTokens), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
       .calmLensStyle(style(props.theme))
     }
   }
@@ -215,6 +259,7 @@ final class CalmLensViewerProps: ExpoSwiftUI.ViewProps {
   @Field var kind: String = ""
   @Field var text: String = ""
   @Field var pageSize: Int = 50
+  @Field var initialPage: Int = 1
   @Field var src: String = ""
   @Field var theme: String?
   @Field var messages: [String: String] = [:]
@@ -233,7 +278,8 @@ struct CalmLensViewerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
           .id(props.text).id(props.pageSize)
       case "document":
         if let url = URL(string: props.src), ["http", "https"].contains(url.scheme ?? "") {
-          CalmLensDocumentViewer(url: url, messages: CalmLensMessages.uploader.with(props.messages)).id(url)
+          CalmLensDocumentViewer(url: url, initialPage: props.initialPage, messages: CalmLensMessages.uploader.with(props.messages))
+            .id(url).id(props.initialPage)
         }
       default:
         EmptyView()
@@ -322,6 +368,9 @@ struct JSPlayerHost: View {
         var payload: [String: Any] = ["kind": source.kind, "src": source.url.absoluteString, "streaming": source.streaming, "alt": source.alt]
         if let poster = source.poster { payload["poster"] = poster.absoluteString }
         if let peaks = source.peaks { payload["peaks"] = peaks }
+        if let captions = source.captions {
+          payload["captions"] = ["src": captions.src, "language": captions.language as Any]
+        }
         if let resume = source.resumeFrom { payload["resumeFrom"] = ["position": resume.position, "playing": resume.playing] }
         dispatch(["source": payload])
       }
@@ -367,8 +416,8 @@ struct CalmLensMediaPickerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
 
   var body: some View {
     picker
-      .id([props.projectId, props.pickerToken ?? "", String(props.requestsPickerTokens), String(props.multiple), String(props.maxSelected ?? 0),
-        props.accept ?? "", props.folder, props.uploaderId ?? "", props.uploadToken ?? "", String(props.requestsUploadTokens),
+      .id([props.projectId, String(props.requestsPickerTokens), String(props.multiple), String(props.maxSelected ?? 0),
+        props.accept ?? "", props.folder, props.uploaderId ?? "", String(props.requestsUploadTokens),
         props.sources.joined(separator: ","), String(props.picksFiles), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
       .calmLensStyle(style(props.theme))
   }
@@ -398,5 +447,133 @@ struct CalmLensMediaPickerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
     ["id": asset.id, "name": asset.name, "mimeType": asset.mimeType, "kind": asset.kind, "size": asset.size, "width": asset.width as Any,
       "height": asset.height as Any, "folder": asset.folder, "createdAt": asset.createdAt, "url": asset.url,
       "previewUrl": asset.previewURL as Any, "altText": asset.altText as Any]
+  }
+}
+
+final class CalmLensImageProps: ExpoSwiftUI.ViewProps {
+  @Field var src: String = ""
+  @Field var alt: String = ""
+  @Field var widths: [Int]?
+  @Field var lens: String?
+  @Field var transform: String?
+  @Field var region: String?
+  @Field var ageConfirmed: Bool = false
+  @Field var contentMode: String = "fit"
+  @Field var theme: String?
+  var onLoad = EventDispatcher()
+  var onError = EventDispatcher()
+}
+
+struct CalmLensImageView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
+  @ObservedObject var props: CalmLensImageProps
+
+  var body: some View {
+    let transform = props.transform.flatMap { JSONValue.parse(Data($0.utf8)) }.flatMap(CdnTransform.init(json:))
+    let claims = props.region != nil || props.ageConfirmed ? ViewerClaims(region: props.region, ageConfirmed: props.ageConfirmed) : nil
+    CalmLensImage(
+      src: props.src,
+      alt: props.alt,
+      widths: props.widths,
+      lens: props.lens,
+      transform: transform,
+      viewerClaims: claims,
+      contentMode: props.contentMode == "fill" ? .fill : .fit,
+      onLoad: { props.onLoad() },
+      onError: { props.onError() }
+    )
+    .id([props.src, props.lens ?? "", props.transform ?? "", props.region ?? "", String(props.ageConfirmed)])
+    .calmLensStyle(style(props.theme))
+  }
+}
+
+final class CalmLensVideoProps: ExpoSwiftUI.ViewProps {
+  @Field var src: String = ""
+  @Field var stream: Bool = true
+  @Field var captions: Bool = true
+  @Field var alt: String?
+  @Field var region: String?
+  @Field var ageConfirmed: Bool = false
+  @Field var messages: [String: String] = [:]
+  @Field var theme: String?
+}
+
+struct CalmLensVideoView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
+  @ObservedObject var props: CalmLensVideoProps
+
+  var body: some View {
+    let claims = props.region != nil || props.ageConfirmed ? ViewerClaims(region: props.region, ageConfirmed: props.ageConfirmed) : nil
+    CalmLensVideo(
+      src: props.src,
+      stream: props.stream,
+      captions: props.captions,
+      alt: props.alt,
+      viewerClaims: claims,
+      messages: CalmLensMessages.uploader.with(props.messages)
+    )
+    .id([props.src, String(props.stream), String(props.captions), props.region ?? "", String(props.ageConfirmed)])
+    .calmLensStyle(style(props.theme))
+  }
+}
+
+final class CalmLensComposerProps: ExpoSwiftUI.ViewProps {
+  @Field var defaultValue: String = ""
+  @Field var placeholder: String?
+  @Field var maxLength: Int?
+  @Field var allowEmpty: Bool = false
+  @Field var clearOnSubmit: Bool = true
+  @Field var accept: [String] = ["image/*", "video/*"]
+  @Field var multiple: Bool = true
+  @Field var maxFiles: Int = 4
+  @Field var attachments: Bool = true
+  @Field var uploaderId: String?
+  @Field var uploadToken: String?
+  @Field var requestsUploadTokens: Bool = false
+  @Field var cancellable: Bool = false
+  @Field var baseUrl: String?
+  @Field var cdnBaseUrl: String?
+  @Field var messages: [String: String] = [:]
+  @Field var theme: String?
+  var onSubmit = EventDispatcher()
+  var onCancel = EventDispatcher()
+  var onUploadTokenRequest = EventDispatcher()
+}
+
+struct CalmLensComposerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
+  @ObservedObject var props: CalmLensComposerProps
+
+  var body: some View {
+    let uploadRequest = props.onUploadTokenRequest
+    let submit = props.onSubmit
+    let cancel = props.onCancel
+    let acceptValue = props.accept.isEmpty ? nil : props.accept.joined(separator: ",")
+    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy) {
+      CalmLensComposer(
+        defaultValue: props.defaultValue,
+        placeholder: props.placeholder,
+        maxLength: props.maxLength,
+        allowEmpty: props.allowEmpty,
+        clearOnSubmit: props.clearOnSubmit,
+        accept: acceptValue,
+        multiple: props.multiple,
+        maxFiles: props.maxFiles,
+        attachments: props.attachments,
+        uploaderId: props.uploaderId,
+        uploadToken: props.requestsUploadTokens ? nil : props.uploadToken,
+        uploadTokens: props.requestsUploadTokens ? { try await TextRequests.shared.ask { uploadRequest($0) } } : nil,
+        baseURL: props.baseUrl,
+        cdnBaseURL: props.cdnBaseUrl,
+        messages: CalmLensMessages.comments.with(props.messages),
+        onCancel: props.cancellable ? { cancel() } : nil,
+        onSubmit: { submission in
+          submit([
+            "text": submission.text,
+            "assetIds": submission.assetIds,
+            "files": submission.files.map { ["name": $0.name, "contentType": $0.contentType] },
+          ])
+        }
+      )
+      .id([props.uploaderId ?? "", String(props.requestsUploadTokens), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
+      .calmLensStyle(style(props.theme))
+    }
   }
 }

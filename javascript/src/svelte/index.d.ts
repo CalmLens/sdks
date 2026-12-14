@@ -1,8 +1,11 @@
 import type { Component, Snippet } from "svelte";
+import type { ViewerClaims } from "../index.js";
 import type {
   AssetProps,
+  CalmLensMessages,
   CalmLensProvidedOptions,
   CommentsInitialPage,
+  CommentsMessages,
   CommentsWidgetOptions,
   ComposerOptions,
   CalmLensUpload as CoreCalmLensUpload,
@@ -13,11 +16,14 @@ import type {
   DocumentViewerOptions,
   ImageOptions,
   MediaPickerOptions,
+  PickedAsset,
+  SiteTheme,
   SpreadsheetViewerOptions,
   TextViewerOptions,
   UploadController,
   UploadFile,
   VideoOptions,
+  WidgetIcons,
 } from "../ui.js";
 
 // The browser's files are `File`s, so the upload types default to `File` here.
@@ -26,27 +32,60 @@ export type CalmLensUpload<F extends UploadFile = File> = CoreCalmLensUpload<F>;
 export type UploadSnapshot<F extends UploadFile = File> = CoreUploadSnapshot<F>;
 export type UploadControllerOptions<F extends UploadFile = File> = CoreUploadControllerOptions<F>;
 export type UploaderProps<F extends UploadFile = File> = CoreUploaderProps<F>;
+
+export interface CalmLensContextOptions<F extends UploadFile = File>
+  extends CalmLensProvidedOptions<F> {
+  viewerClaims?: ViewerClaims;
+  theme?: SiteTheme | null;
+  messages?: Partial<CalmLensMessages>;
+  icons?: WidgetIcons;
+}
+
 /**
- * Gives every `CalmLensUploader` in this component's descendants these upload options, such as
- * `uploaderId` and `tokenUrl`. Call it while the component initialises. An option an uploader
- * sets itself wins, and a nested call adds to the outer one's options.
+ * Gives every CalmLens component in this component's descendants shared defaults (`uploaderId`,
+ * `tokenUrl`, `baseUrl`, `cdnBaseUrl`, `viewerClaims`, `theme`, `messages`, `icons`). Call it
+ * while the component initialises. An option a component sets itself wins, and a nested call merges
+ * with the outer one's options.
  */
 export declare const setCalmLensContext: <F extends UploadFile = File>(
-  options: CalmLensProvidedOptions<F>,
+  options: CalmLensContextOptions<F>,
 ) => void;
 /** The options the nearest `setCalmLensContext` gave, if any. */
-export declare const getCalmLensContext: () => CalmLensProvidedOptions<File> | undefined;
+export declare const getCalmLensContext: () => CalmLensContextOptions<File> | undefined;
 
 /** Creates an upload queue for the components, such as one a form starts on submit. */
 export declare const createUploadController: <F extends UploadFile = File>(
   options: UploadControllerOptions<F>,
 ) => UploadController<F>;
 
+export type CalmLensHtmlProps = {
+  class?: string;
+  style?: string;
+  id?: string;
+  role?: string;
+  title?: string;
+  hidden?: boolean;
+  tabindex?: number;
+  "aria-label"?: string;
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
+};
+
 /**
  * A drop zone and file list that uploads through an uploader, shows each file's progress
  * and moderation decision, and reports finished uploads to `onUploaded`.
  */
-export declare const CalmLensUploader: Component<UploaderProps>;
+export declare const CalmLensUploader: Component<
+  UploaderProps & CalmLensHtmlProps,
+  {
+    openPicker(): void;
+    openCamera(): void;
+    start(): Promise<void>;
+    clear(): void;
+    focus(): void;
+    getController(): UploadController<File>;
+  }
+>;
 
 /**
  * Shows any asset from its asset URL (public or signed), natively in the page: images, websites,
@@ -56,10 +95,24 @@ export declare const CalmLensUploader: Component<UploaderProps>;
  * unavailable notice. `renderUnavailable` and `renderAgeGate` snippets replace the notices.
  */
 export declare const CalmLensAsset: Component<
-  AssetProps & {
-    renderUnavailable?: Snippet;
-    renderAgeGate?: Snippet<[{ placeholderUrl?: string; confirm?: () => void }]>;
+  AssetProps &
+    CalmLensHtmlProps & {
+      renderUnavailable?: Snippet;
+      renderAgeGate?: Snippet<[{ placeholderUrl?: string; confirm?: () => void }]>;
+    },
+  {
+    refresh(): Promise<string>;
+    play(): Promise<void> | undefined;
+    pause(): void;
   }
+>;
+
+/** The public, read-only part of a thread. No browser runtime or API access required. */
+export declare const CalmLensCommentsPreview: Component<
+  {
+    page: CommentsInitialPage;
+    messages?: Partial<CommentsMessages>;
+  } & CalmLensHtmlProps
 >;
 
 /**
@@ -68,27 +121,31 @@ export declare const CalmLensAsset: Component<
  * commenter's own account.
  */
 export declare const CalmLensComments: Component<
-  CommentsWidgetOptions & { initialPage?: CommentsInitialPage }
+  CommentsWidgetOptions & CalmLensHtmlProps & { initialPage?: CommentsInitialPage },
+  {
+    reload(): void;
+  }
 >;
 
 /**
  * A responsive image for an asset URL: `srcset` at several widths through the CDN's transforms,
  * lazy loading and a blurred placeholder while it loads. Other attributes go to the `<img>`.
  */
-export declare const CalmLensImage: Component<
-  ImageOptions & { class?: string; [attribute: string]: unknown }
->;
+export declare const CalmLensImage: Component<ImageOptions & CalmLensHtmlProps>;
 
 /**
  * Plays a video asset: its adaptive (HLS) stream where there is one, otherwise its rendered file,
  * with its preview still as the poster. Other attributes go to the `<video>`.
  */
 export declare const CalmLensVideo: Component<
-  VideoOptions & {
-    controls?: boolean;
-    class?: string;
-    children?: Snippet;
-    [attribute: string]: unknown;
+  VideoOptions &
+    CalmLensHtmlProps & {
+      controls?: boolean;
+      children?: Snippet;
+    },
+  {
+    play(): Promise<void> | undefined;
+    pause(): void;
   }
 >;
 
@@ -97,19 +154,36 @@ export declare const CalmLensVideo: Component<
  * calls `onSelect` with each chosen asset's ID and URL. It needs a picker token from your server:
  * `token`, `getToken` or `tokenUrl`.
  */
-export declare const CalmLensMediaPicker: Component<MediaPickerOptions>;
+export declare const CalmLensMediaPicker: Component<
+  MediaPickerOptions & CalmLensHtmlProps,
+  {
+    getSelected(): readonly PickedAsset[];
+    clearSelection(): void;
+  }
+>;
 
 /**
- * A text and media composer widget. Supports custom submit handlers, direct asset uploads via
- * `uploaderId` and `token`, and bundle uploads via `startAttachments`.
+ * A text and media composer widget. Supports `bind:value`, custom submit handlers, direct asset
+ * uploads via `uploaderId` and `token`, and bundle uploads via `startAttachments`.
  */
-export declare const CalmLensComposer: Component<ComposerOptions>;
+export declare const CalmLensComposer: Component<
+  ComposerOptions & CalmLensHtmlProps,
+  {
+    clear(): void;
+    focus(): void;
+    getValue(): string;
+    getFiles(): readonly File[];
+  },
+  "value"
+>;
 
 /** Shows a text asset's text, escaped, in a scrolling region (preview). */
-export declare const CalmLensTextViewer: Component<TextViewerOptions>;
+export declare const CalmLensTextViewer: Component<TextViewerOptions & CalmLensHtmlProps>;
 /** Shows a PDF, or a document rendered as one, a page at a time with pdf.js (preview). */
-export declare const CalmLensDocumentViewer: Component<DocumentViewerOptions>;
+export declare const CalmLensDocumentViewer: Component<DocumentViewerOptions & CalmLensHtmlProps>;
 /** Shows a spreadsheet's sheets as tabs and paged tables, from its extracted text (preview). */
-export declare const CalmLensSpreadsheetViewer: Component<SpreadsheetViewerOptions>;
+export declare const CalmLensSpreadsheetViewer: Component<
+  SpreadsheetViewerOptions & CalmLensHtmlProps
+>;
 
 export * from "../ui.js";

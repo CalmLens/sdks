@@ -18,22 +18,39 @@ export const mount = (target: HTMLElement) => {
       <calmlens-uploader token-url="/api/upload-token" accept="${ACCEPT}" max-file-size="${MAX_FILE_SIZE}"></calmlens-uploader>
     </section>
     <section class="panel">
+      <h2>Composer</h2>
+      <calmlens-composer token-url="/api/upload-token" accept="${ACCEPT}" max-file-size="${MAX_FILE_SIZE}"></calmlens-composer>
+      <p class="composer-status caption" hidden></p>
+    </section>
+    <section class="panel">
       <h2>Gallery</h2>
       <p class="empty">Uploads that aren't blocked appear here.</p>
       <ul class="gallery"></ul>
     </section>`;
   const uploader = target.querySelector("calmlens-uploader");
+  const composer = target.querySelector("calmlens-composer");
+  const composerStatus = target.querySelector<HTMLElement>(".composer-status");
   const gallery = target.querySelector(".gallery");
   const empty = target.querySelector<HTMLElement>(".empty");
-  if (!uploader || !gallery || !empty) throw new Error("The playground markup is missing");
+  if (!uploader || !composer || !composerStatus || !gallery || !empty)
+    throw new Error("The playground markup is missing");
   uploader.setAttribute("uploader-id", config.uploaderId);
-  if (config.baseUrl) uploader.setAttribute("base-url", config.baseUrl);
+  composer.setAttribute("uploader-id", config.uploaderId);
+  if (config.baseUrl) {
+    uploader.setAttribute("base-url", config.baseUrl);
+    composer.setAttribute("base-url", config.baseUrl);
+  }
   uploader.addEventListener("calmlens-uploaded", (event) =>
     playground.addUpload(event.detail, "Web components"),
   );
+  composer.addEventListener("calmlens-submitted", (event) => {
+    composerStatus.textContent = `Submitted: ${event.detail.text}`;
+    composerStatus.hidden = false;
+  });
 
   const unsubscribe = playground.subscribe(({ items, ageConfirmed, multiple }) => {
     uploader.toggleAttribute("multiple", multiple);
+    composer.toggleAttribute("multiple", multiple);
     empty.hidden = items.length > 0;
     gallery.replaceChildren(
       ...items.map((item) => {

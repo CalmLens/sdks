@@ -638,7 +638,7 @@ const surface: {
   errorKinds: { id: string; parent: string | null; names: { javascript: string } }[];
 } = testdata("surface.json");
 
-// Server entry exports, and `testing.*` for `@calmlens/sdk/testing`.
+// Server entry exports, and `testing.*` for `calmlens/testing`.
 const modules = { ...server, testing };
 
 const resolve = (root: unknown, path: string): unknown =>

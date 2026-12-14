@@ -38,7 +38,7 @@ const streamSource = (view: AssetView) =>
     ? {
         src: view.src,
         stream: view.stream,
-        captions: view.kind === "video" ? view.captions?.src : undefined,
+        captions: view.captions?.src,
       }
     : undefined;
 
@@ -78,19 +78,45 @@ const play = (
 ): Playback => {
   let hls: Hls | undefined;
   let stopped = false;
+  let resumeHandler: (() => void) | undefined;
   const playback: Playback = {
     streaming: true,
-    // Plays the rendered file instead, from then on for this stream.
+    // Plays the rendered file instead, from then on for this stream, keeping playback position.
     fallBack: () => {
+      const resumeTime = media.currentTime || 0;
+      const resumePlaying = !media.paused && !media.ended;
       playback.streaming = false;
       failedStreams.set(media, stream);
       hls?.destroy();
       hls = undefined;
       restoreCaptions(media);
-      if (!stopped) media.src = src;
+      if (stopped) return;
+      if (resumeHandler) {
+        media.removeEventListener("loadedmetadata", resumeHandler);
+        resumeHandler = undefined;
+      }
+      if (resumeTime > 0 || resumePlaying) {
+        const restore = () => {
+          resumeHandler = undefined;
+          if (stopped) return;
+          if (resumeTime > 0 && Number.isFinite(media.duration) && media.duration > 0) {
+            media.currentTime = Math.min(resumeTime, media.duration);
+          } else if (resumeTime > 0) {
+            media.currentTime = resumeTime;
+          }
+          if (resumePlaying) void media.play()?.catch(() => {});
+        };
+        resumeHandler = restore;
+        media.addEventListener("loadedmetadata", restore, { once: true });
+      }
+      media.src = src;
     },
     stop: () => {
       stopped = true;
+      if (resumeHandler) {
+        media.removeEventListener("loadedmetadata", resumeHandler);
+        resumeHandler = undefined;
+      }
       hls?.destroy();
       hls = undefined;
       restoreCaptions(media);
@@ -108,16 +134,28 @@ const play = (
     loadHls().then((HlsPlayer) => {
       if (stopped || !playback.streaming) return;
       if (!HlsPlayer?.isSupported()) return playback.fallBack();
-      const player = new HlsPlayer();
+      const player = new HlsPlayer({ capLevelToPlayerSize: true });
       hls = player;
       let refreshing = false;
+      let retriedNetwork = false;
+      let retriedMedia = false;
       player.on(HlsPlayer.Events.ERROR, (_event, data) => {
         if (refreshing || hls !== player) return;
         // An expired signed URL: a fresh asset URL replaces this player once it arrives.
         if (data.response?.code === 403 && onExpired()) {
           refreshing = true;
           player.stopLoad();
-        } else if (data.fatal) playback.fallBack();
+        } else if (data.fatal) {
+          if (data.type === HlsPlayer.ErrorTypes?.NETWORK_ERROR && !retriedNetwork) {
+            retriedNetwork = true;
+            player.startLoad();
+          } else if (data.type === HlsPlayer.ErrorTypes?.MEDIA_ERROR && !retriedMedia) {
+            retriedMedia = true;
+            player.recoverMediaError();
+          } else {
+            playback.fallBack();
+          }
+        }
       });
       player.loadSource(stream);
       player.attachMedia(media);

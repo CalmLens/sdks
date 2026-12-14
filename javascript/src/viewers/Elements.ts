@@ -2,6 +2,17 @@
 // `<calmlens-document-viewer>` and `<calmlens-spreadsheet-viewer>`. Like `<calmlens-asset>`, they
 // render into the page (no shadow DOM), so `calmlens/styles.css` and your own CSS apply.
 
+import type { ViewerClaims } from "../client/CalmLensTypes";
+import {
+  BaseElement,
+  type CustomElementAttributes,
+  claimsAttribute,
+  dispatchElementEvent,
+  numberAttribute,
+  setNumberAttr,
+  setStringAttr,
+  upgradeProperties,
+} from "../ui/ElementUtils";
 import type { WidgetIcons } from "../ui/Icons";
 import {
   ASSET_VIEWERS,
@@ -13,12 +24,20 @@ import {
   type ViewerMessages,
 } from "../ui/viewers";
 
-// SSR and workers have no custom elements; the classes are only defined where they can run.
-const BaseElement = (
-  typeof HTMLElement === "undefined" ? class {} : HTMLElement
-) as typeof HTMLElement;
-
-const PROPERTIES = ["asset", "onExpired", "getText", "text", "icons", "messages", "pdf"] as const;
+const PROPERTIES = [
+  "src",
+  "label",
+  "viewerClaims",
+  "pageSize",
+  "initialPage",
+  "asset",
+  "onExpired",
+  "getText",
+  "text",
+  "icons",
+  "messages",
+  "pdf",
+] as const;
 
 /**
  * An asset viewer element. Set the `src` attribute to the asset URL (public or signed) and the
@@ -26,12 +45,14 @@ const PROPERTIES = ["asset", "onExpired", "getText", "text", "icons", "messages"
  * signed URL; other attributes: `label`, `viewer-claims` (JSON), `page-size` (spreadsheets) and
  * `initial-page` (documents). The `text` and `getText` properties supply text and spreadsheet
  * viewers' text, `messages` replaces their text and `pdf` sets where pdf.js loads its files from.
+ * Dispatches `calmlens-unavailable` when the viewer cannot show the asset.
  */
 abstract class ViewerElement<K extends AssetViewerName> extends BaseElement {
   static observedAttributes = ["src", "label", "viewer-claims", "page-size", "initial-page"];
 
   protected abstract readonly kind: K;
   #viewer?: AssetViewer<AssetViewerOptionsByKind[K]>;
+  #upgrading = false;
   #asset?: ViewerAsset;
   #onExpired?: () => string | Promise<string>;
   #getText?: () => Promise<string>;
@@ -40,13 +61,48 @@ abstract class ViewerElement<K extends AssetViewerName> extends BaseElement {
   #messages?: Partial<ViewerMessages>;
   #pdf?: PdfAssetOptions;
 
+  get src(): string {
+    return this.getAttribute("src") ?? "";
+  }
+  set src(value: string) {
+    setStringAttr(this, "src", value);
+  }
+
+  get label(): string | undefined {
+    return this.getAttribute("label") ?? undefined;
+  }
+  set label(value: string | undefined) {
+    setStringAttr(this, "label", value);
+  }
+
+  get viewerClaims(): ViewerClaims | undefined {
+    return claimsAttribute(this);
+  }
+  set viewerClaims(value: ViewerClaims | undefined) {
+    setStringAttr(this, "viewer-claims", value ? JSON.stringify(value) : undefined);
+  }
+
+  get pageSize(): number | undefined {
+    return numberAttribute(this, "page-size");
+  }
+  set pageSize(value: number | undefined) {
+    setNumberAttr(this, "page-size", value);
+  }
+
+  get initialPage(): number | undefined {
+    return numberAttribute(this, "initial-page");
+  }
+  set initialPage(value: number | undefined) {
+    setNumberAttr(this, "initial-page", value);
+  }
+
   /** The asset to show, from the API. */
   get asset(): ViewerAsset | undefined {
     return this.#asset;
   }
   set asset(value: ViewerAsset | undefined) {
     this.#asset = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   /** Returns a fresh asset URL from your server once a signed one expires. */
@@ -55,7 +111,7 @@ abstract class ViewerElement<K extends AssetViewerName> extends BaseElement {
   }
   set onExpired(value: (() => string | Promise<string>) | undefined) {
     this.#onExpired = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   /** Reads a text or spreadsheet viewer's text yourself. */
@@ -64,7 +120,7 @@ abstract class ViewerElement<K extends AssetViewerName> extends BaseElement {
   }
   set getText(value: (() => Promise<string>) | undefined) {
     this.#getText = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   /** Text your app already has, for a text or spreadsheet viewer. */
@@ -73,7 +129,7 @@ abstract class ViewerElement<K extends AssetViewerName> extends BaseElement {
   }
   set text(value: string | undefined) {
     this.#text = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   get messages(): Partial<ViewerMessages> | undefined {
@@ -81,14 +137,14 @@ abstract class ViewerElement<K extends AssetViewerName> extends BaseElement {
   }
   set messages(value: Partial<ViewerMessages> | undefined) {
     this.#messages = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
   get icons(): WidgetIcons | undefined {
     return this.#icons;
   }
   set icons(value: WidgetIcons | undefined) {
     this.#icons = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   /** Where a document viewer's pdf.js loads its worker, fonts and decoders from. */
@@ -97,23 +153,21 @@ abstract class ViewerElement<K extends AssetViewerName> extends BaseElement {
   }
   set pdf(value: PdfAssetOptions | undefined) {
     this.#pdf = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   connectedCallback() {
-    // Properties set before the element was defined are plain own properties hiding the setters.
-    const record = this as unknown as Record<string, unknown>;
-    for (const name of PROPERTIES) {
-      if (!Object.hasOwn(this, name)) continue;
-      const value = record[name];
-      delete record[name];
-      record[name] = value;
+    this.#upgrading = true;
+    try {
+      upgradeProperties(this, PROPERTIES);
+    } finally {
+      this.#upgrading = false;
     }
     this.#render();
   }
 
   attributeChangedCallback() {
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   disconnectedCallback() {
@@ -124,22 +178,20 @@ abstract class ViewerElement<K extends AssetViewerName> extends BaseElement {
   #render() {
     const src = this.getAttribute("src");
     if (!this.isConnected || !this.#asset || !src) return;
-    const pageSize = this.getAttribute("page-size");
-    const initialPage = this.getAttribute("initial-page");
-    const claims = this.getAttribute("viewer-claims");
     const options = {
       src,
       asset: this.#asset,
       onExpired: this.#onExpired,
+      onUnavailable: () => dispatchElementEvent(this, "calmlens-unavailable"),
       getText: this.#getText,
       text: this.#text,
       icons: this.#icons,
       messages: this.#messages,
       pdf: this.#pdf,
       label: this.getAttribute("label") ?? undefined,
-      viewerClaims: claims ? JSON.parse(claims) : undefined,
-      pageSize: pageSize ? Number(pageSize) : undefined,
-      initialPage: initialPage ? Number(initialPage) : undefined,
+      viewerClaims: claimsAttribute(this),
+      pageSize: numberAttribute(this, "page-size"),
+      initialPage: numberAttribute(this, "initial-page"),
     } as AssetViewerOptionsByKind[K];
     if (this.#viewer) this.#viewer.update(options);
     else
@@ -178,10 +230,31 @@ export const defineCalmLensViewerElements = (): void => {
 
 defineCalmLensViewerElements();
 
+type CommonViewerAttrs = {
+  src: string;
+  label?: string;
+  "viewer-claims"?: string;
+  viewerClaims?: ViewerClaims;
+};
+
 declare global {
   interface HTMLElementTagNameMap {
     "calmlens-text-viewer": CalmLensTextViewerElement;
     "calmlens-document-viewer": CalmLensDocumentViewerElement;
     "calmlens-spreadsheet-viewer": CalmLensSpreadsheetViewerElement;
+  }
+  interface HTMLElementEventMap {
+    "calmlens-unavailable": CustomEvent<undefined>;
+  }
+  namespace JSX {
+    interface IntrinsicElements {
+      "calmlens-text-viewer": CustomElementAttributes<CommonViewerAttrs & { text?: string }>;
+      "calmlens-document-viewer": CustomElementAttributes<
+        CommonViewerAttrs & { "initial-page"?: number | string; initialPage?: number }
+      >;
+      "calmlens-spreadsheet-viewer": CustomElementAttributes<
+        CommonViewerAttrs & { "page-size"?: number | string; pageSize?: number; text?: string }
+      >;
+    }
   }
 }

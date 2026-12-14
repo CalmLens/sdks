@@ -30,7 +30,11 @@ export const isSafeMediaUrl = (url: string | null | undefined): url is string =>
     return /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp);/i.test(trimmed);
   }
   try {
-    const base = typeof location !== "undefined" ? location.href : "https://calmlens.invalid";
+    const base =
+      typeof location !== "undefined" &&
+      (location.protocol === "https:" || location.protocol === "http:")
+        ? location.href
+        : "https://calmlens.invalid";
     const { protocol } = new URL(trimmed, base);
     return protocol === "https:" || protocol === "http:" || protocol === "blob:";
   } catch {

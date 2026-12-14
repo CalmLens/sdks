@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,13 +14,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Selectable, scrolling plain text. */
@@ -51,7 +59,12 @@ internal fun readSheets(text: String): List<ExtractedSheet> {
 
 /** The sheets, rows and notes from a spreadsheet's extracted text. */
 @Composable
-public fun CalmLensSpreadsheetViewer(text: String, modifier: Modifier = Modifier, pageSize: Int = 50): Unit {
+public fun CalmLensSpreadsheetViewer(
+  text: String,
+  modifier: Modifier = Modifier,
+  pageSize: Int = 50,
+  messages: CalmLensMessages = CalmLensMessages.uploader,
+): Unit {
   val sheets = remember(text) { readSheets(text) }
   var index by remember(text) { mutableIntStateOf(0) }
   val sheet = sheets.getOrNull(index) ?: return
@@ -59,6 +72,8 @@ public fun CalmLensSpreadsheetViewer(text: String, modifier: Modifier = Modifier
     .sortedWith(compareBy({ it.substringBefore(" ").length }, { it })) }
   val size = pageSize.coerceAtLeast(1)
   var start by remember(text, index, size) { mutableIntStateOf(0) }
+  val previousLabel = if (messages.has("viewerPreviousRows")) messages["viewerPreviousRows"] else "Previous rows"
+  val nextLabel = if (messages.has("viewerNextRows")) messages["viewerNextRows"] else "Next rows"
   Column(modifier.heightIn(max = 440.dp)) {
     if (sheets.size > 1) Row(Modifier.horizontalScroll(rememberScrollState())) {
       sheets.forEachIndexed { i, item ->
@@ -79,23 +94,47 @@ public fun CalmLensSpreadsheetViewer(text: String, modifier: Modifier = Modifier
       }
     }
     if (sheet.rows.size > size) Row {
-      TextButton(onClick = { start -= size }, enabled = start > 0) { Text("Previous rows") }
-      TextButton(onClick = { start += size }, enabled = start + size < sheet.rows.size) { Text("Next rows") }
+      TextButton(onClick = { start -= size }, enabled = start > 0) { Text(previousLabel) }
+      TextButton(onClick = { start += size }, enabled = start + size < sheet.rows.size) { Text(nextLabel) }
     }
   }
 }
 
-/** Downloads once per URL, then rasterises only the selected page at a bounded resolution. */
+private class OpenPdfHolder(val fd: ParcelFileDescriptor, val renderer: PdfRenderer) {
+  val mutex = Mutex()
+
+  fun close() {
+    runCatching { renderer.close() }
+    runCatching { fd.close() }
+  }
+}
+
+/** Downloads once per URL, keeps [PdfRenderer] open across page flips, and supports pinch-zoom and pan. */
 @Composable
-public fun CalmLensDocumentViewer(url: String, modifier: Modifier = Modifier, initialPage: Int = 1,
-  messages: CalmLensMessages = CalmLensMessages.uploader): Unit {
+public fun CalmLensDocumentViewer(
+  url: String,
+  modifier: Modifier = Modifier,
+  initialPage: Int = 1,
+  messages: CalmLensMessages = CalmLensMessages.uploader,
+): Unit {
   val cache = LocalContext.current.cacheDir
   var file by remember(url) { mutableStateOf<File?>(null) }
+  var holder by remember(url) { mutableStateOf<OpenPdfHolder?>(null) }
   var failed by remember(url) { mutableStateOf(false) }
   var page by remember(url, initialPage) { mutableIntStateOf(initialPage.coerceAtLeast(1)) }
   var count by remember(url) { mutableIntStateOf(0) }
   var image by remember(url, page) { mutableStateOf<Bitmap?>(null) }
-  DisposableEffect(url) { onDispose { file?.delete() } }
+  var scale by remember(url, page) { mutableFloatStateOf(1f) }
+  var offset by remember(url, page) { mutableStateOf(Offset.Zero) }
+
+  DisposableEffect(url) {
+    onDispose {
+      holder?.close()
+      holder = null
+      file?.delete()
+    }
+  }
+
   LaunchedEffect(url) {
     var temporary: File? = null
     try {
@@ -116,42 +155,104 @@ public fun CalmLensDocumentViewer(url: String, modifier: Modifier = Modifier, in
       failed = true
     }
   }
-  LaunchedEffect(file, page) {
+
+  LaunchedEffect(file) {
     val source = file ?: return@LaunchedEffect
     try {
-      val result = withContext(Dispatchers.IO) {
-        ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
-          PdfRenderer(fd).use { pdf ->
-            pdf.openPage(page.coerceIn(1, pdf.pageCount) - 1).use { current ->
-              val scale = 1800f / maxOf(current.width, current.height)
-              val bitmap = Bitmap.createBitmap((current.width * scale).toInt().coerceAtLeast(1),
-                (current.height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-              bitmap.eraseColor(android.graphics.Color.WHITE)
-              current.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-              bitmap to pdf.pageCount
-            }
-          }
+      val opened = withContext(Dispatchers.IO) {
+        val fd = ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY)
+        try {
+          OpenPdfHolder(fd, PdfRenderer(fd))
+        } catch (e: Exception) {
+          runCatching { fd.close() }
+          throw e
         }
       }
-      count = result.second
-      page = page.coerceAtMost(count)
-      image = result.first
+      holder?.close()
+      holder = opened
+      count = opened.renderer.pageCount
+      page = page.coerceIn(1, count.coerceAtLeast(1))
     } catch (e: Exception) {
       if (e is kotlinx.coroutines.CancellationException) throw e
       failed = true
     }
   }
+
+  LaunchedEffect(holder, page) {
+    val opened = holder ?: return@LaunchedEffect
+    try {
+      val bitmap = opened.mutex.withLock {
+        withContext(Dispatchers.IO) {
+          opened.renderer.openPage(page.coerceIn(1, opened.renderer.pageCount) - 1).use { current ->
+            val renderScale = 1800f / maxOf(current.width, current.height)
+            val bitmap = Bitmap.createBitmap(
+              (current.width * renderScale).toInt().coerceAtLeast(1),
+              (current.height * renderScale).toInt().coerceAtLeast(1),
+              Bitmap.Config.ARGB_8888,
+            )
+            bitmap.eraseColor(android.graphics.Color.WHITE)
+            current.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            bitmap
+          }
+        }
+      }
+      image = bitmap
+    } catch (e: Exception) {
+      if (e is kotlinx.coroutines.CancellationException) throw e
+      failed = true
+    }
+  }
+
+  val previousLabel = if (messages.has("viewerPreviousPage")) messages["viewerPreviousPage"] else "Previous page"
+  val nextLabel = if (messages.has("viewerNextPage")) messages["viewerNextPage"] else "Next page"
+  val pageLabel = if (messages.has("viewerPageNumber")) messages.format("viewerPageNumber", "page" to page) else "Page $page"
+
   Column(modifier) {
     val bitmap = image
     when {
       failed -> Text(messages["unavailable"])
       bitmap == null -> CircularProgressIndicator()
-      else -> Image(bitmap.asImageBitmap(), "Page $page", Modifier.fillMaxWidth().heightIn(max = 460.dp))
+      else -> Box(
+        Modifier
+          .fillMaxWidth()
+          .heightIn(max = 460.dp)
+          .clipToBounds()
+          .pointerInput(url, page) {
+            detectTransformGestures { _, pan, zoom, _ ->
+              val nextScale = (scale * zoom).coerceIn(1f, 4f)
+              scale = nextScale
+              offset = if (nextScale > 1f) offset + pan else Offset.Zero
+            }
+          }
+          .pointerInput(url, page) {
+            detectTapGestures(onDoubleTap = {
+              if (scale > 1f) {
+                scale = 1f
+                offset = Offset.Zero
+              } else {
+                scale = 2f
+              }
+            })
+          },
+      ) {
+        Image(
+          bitmap.asImageBitmap(),
+          pageLabel,
+          Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+              scaleX = scale
+              scaleY = scale
+              translationX = offset.x
+              translationY = offset.y
+            },
+        )
+      }
     }
     if (count > 1) Row {
-      TextButton(onClick = { page-- }, enabled = page > 1) { Text("Previous page") }
+      TextButton(onClick = { page-- }, enabled = page > 1) { Text(previousLabel) }
       Text("$page / $count")
-      TextButton(onClick = { page++ }, enabled = page < count) { Text("Next page") }
+      TextButton(onClick = { page++ }, enabled = page < count) { Text(nextLabel) }
     }
   }
 }

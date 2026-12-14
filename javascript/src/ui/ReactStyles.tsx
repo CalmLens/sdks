@@ -1,39 +1,91 @@
-import { COMMENT_RULES } from "./comments/Styles";
-import { COMPOSER_RULES } from "./composer/Styles";
-import { MEDIA_STYLES, PICKER_STYLES } from "./MediaStyles";
-import { ASSET_STYLES, UPLOADER_STYLES } from "./Styles";
-import { VIEWER_RULES } from "./viewers/ViewerStyles";
-import { WIDGET_STYLES } from "./WidgetStyles";
+"use client";
 
-// Keep dependencies explicit so a bundler can drop the sheets for unused components.
-const base = { id: "base", css: WIDGET_STYLES };
-const viewer = { id: "viewer", css: VIEWER_RULES };
-const composer = { id: "composer", css: COMPOSER_RULES };
-export const viewerSheets = [base, viewer];
-export const assetSheets = [base, { id: "asset", css: ASSET_STYLES }, viewer];
-export const uploaderSheets = [base, { id: "uploader", css: UPLOADER_STYLES }];
-export const composerSheets = [base, composer];
-export const commentSheets = [base, composer, { id: "comments", css: COMMENT_RULES }];
-export const pickerSheets = [base, { id: "picker", css: PICKER_STYLES }];
-export const mediaSheets = [base, { id: "media", css: MEDIA_STYLES }];
+import * as React from "react";
+import { useEffect, useLayoutEffect } from "react";
+import {
+  assetSheets,
+  commentSheets,
+  composerSheets,
+  mediaSheets,
+  pickerSheets,
+  renderStyleTags,
+  type StyleSheetEntry,
+  uploaderSheets,
+  viewerSheets,
+} from "./ReactStyleSheets";
+import { useCalmLensContext } from "./ReactUpload";
 
-/** React hoists each sheet once per page, including during server rendering. */
+export {
+  assetSheets,
+  commentSheets,
+  composerSheets,
+  mediaSheets,
+  pickerSheets,
+  type StyleSheetEntry,
+  uploaderSheets,
+  viewerSheets,
+};
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+const reactMajor = typeof React.version === "string" ? Number.parseInt(React.version, 10) : 0;
+const SUPPORTS_STYLE_PRECEDENCE = Number.isFinite(reactMajor) && reactMajor >= 19;
+
+const headStyleCounts = new Map<string, number>();
+
+function LegacyWidgetStyles({
+  sheets,
+  nonce,
+}: {
+  sheets: readonly StyleSheetEntry[];
+  nonce?: string;
+}) {
+  useIsomorphicLayoutEffect(() => {
+    const head = globalThis.document?.head;
+    if (!head) return;
+    const mountedIds: string[] = [];
+    for (const { id, css } of sheets) {
+      const count = headStyleCounts.get(id) ?? 0;
+      headStyleCounts.set(id, count + 1);
+      mountedIds.push(id);
+      if (!head.querySelector(`style[data-calmlens-style="${id}"]`)) {
+        const style = head.ownerDocument.createElement("style");
+        style.dataset.calmlensStyle = id;
+        if (nonce) style.nonce = nonce;
+        style.textContent = css;
+        head.append(style);
+      }
+    }
+    return () => {
+      for (const id of mountedIds) {
+        const next = (headStyleCounts.get(id) ?? 1) - 1;
+        if (next <= 0) {
+          headStyleCounts.delete(id);
+          head.querySelector(`style[data-calmlens-style="${id}"]`)?.remove();
+        } else {
+          headStyleCounts.set(id, next);
+        }
+      }
+    };
+  }, [sheets, nonce]);
+  return null;
+}
+
+/**
+ * React 19 hoists each sheet once per page, including during server rendering; React 18 and
+ * Preact inject deduplicated `<style>` nodes into `document.head` via layout effect.
+ */
 export function WidgetStyles({
   unstyled,
   sheets,
+  nonce,
 }: {
   unstyled?: boolean;
-  sheets: readonly { id: string; css: string }[];
+  sheets: readonly StyleSheetEntry[];
+  nonce?: string;
 }) {
-  return unstyled
-    ? null
-    : sheets.map(({ id, css }) => (
-        <style
-          key={id}
-          href={`calmlens-styles-${id}`}
-          precedence={id === "base" ? "calmlens-base" : "calmlens"}
-        >
-          {css}
-        </style>
-      ));
+  const ctx = useCalmLensContext();
+  const effectiveNonce = nonce ?? ctx?.styleNonce;
+  if (unstyled) return null;
+  if (SUPPORTS_STYLE_PRECEDENCE) return renderStyleTags(sheets, false, effectiveNonce);
+  return <LegacyWidgetStyles sheets={sheets} nonce={effectiveNonce} />;
 }

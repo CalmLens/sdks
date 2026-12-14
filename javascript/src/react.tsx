@@ -7,11 +7,13 @@
 import {
   type CSSProperties,
   type DragEvent,
+  forwardRef,
   type HTMLAttributes,
   type ReactNode,
   type RefObject,
   type SyntheticEvent,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -40,7 +42,7 @@ import type {
 } from "./ui/BrowserUpload";
 import { widgetButtons } from "./ui/Button";
 import { renderFileIconSvg } from "./ui/FileIcons";
-import { ICON_ATTRIBUTES, type IconName, iconPath, type WidgetIcons } from "./ui/Icons";
+import { ICON_ATTRIBUTES, type IconName, iconPath, mergeIcons, type WidgetIcons } from "./ui/Icons";
 import { MediaStreamPlayer } from "./ui/MediaStream";
 import {
   describeUploader,
@@ -52,12 +54,13 @@ import {
 import { ASSET_FILE_ICON_SIZE, type AssetProps } from "./ui/Props";
 import { assetSheets, uploaderSheets, WidgetStyles } from "./ui/ReactStyles";
 import {
+  useCalmLensContext,
   useOwnController,
   useCalmLensUpload as useSharedCalmLensUpload,
   useUploadSnapshot,
 } from "./ui/ReactUpload";
 import { renderViewerPreview } from "./ui/ServerPreview";
-import type { UploadFile } from "./ui/UploadController";
+import type { UploadController, UploadFile } from "./ui/UploadController";
 import { syncUploaderTheme, uploaderThemeKey } from "./ui/UploaderTheme";
 
 function reactButton(action: keyof typeof widgetButtons) {
@@ -77,7 +80,12 @@ export type {
   UseCalmLensUploadResult,
 } from "./ui/BrowserUpload";
 export { createUploadController } from "./ui/BrowserUpload";
-export { CalmLensProvider, type CalmLensProviderProps } from "./ui/ReactUpload";
+export {
+  type CalmLensContextValue,
+  CalmLensProvider,
+  type CalmLensProviderProps,
+  useCalmLensContext,
+} from "./ui/ReactUpload";
 export * from "./viewers/React";
 
 /**
@@ -111,41 +119,99 @@ const Icon = ({ name, icons }: { name: IconName; icons?: WidgetIcons }) => {
 };
 
 /** Leaves out the stylesheet the components render, so you can style the `[data-cl-widget]` / `[data-cl-part]` attributes. */
-type StyleOptions = { unstyled?: boolean };
+type StyleOptions = {
+  unstyled?: boolean;
+  /** CSP nonce for hoisted widget `<style>` tags when not using `CalmLensProvider.styleNonce`. */
+  styleNonce?: string;
+};
 
-export type CalmLensUploaderProps = UploaderProps &
-  StyleOptions & {
+export interface CalmLensUploaderHandle<F extends UploadFile = UploadFile> {
+  readonly element: HTMLDivElement | null;
+  readonly controller: UploadController<F>;
+  openPicker(): void;
+  openCamera(): void;
+  start(): void;
+  clear(): void;
+  focus(): void;
+}
+
+export type CalmLensUploaderProps<F extends UploadFile = File> = UploaderProps<F> &
+  StyleOptions &
+  Omit<HTMLAttributes<HTMLDivElement>, "children" | keyof UploaderProps<F>> & {
     className?: string;
     style?: CSSProperties;
   };
+
+const UPLOADER_CONTROLLER_OPTION_NAMES = new Set<string>([
+  "uploaderId",
+  "upload",
+  "checkStatus",
+  "token",
+  "tokenUrl",
+  "accept",
+  "maxFileSize",
+  "autoUpload",
+  "multiple",
+  "maxFiles",
+  "concurrency",
+  "decisionTimeoutMs",
+  "baseUrl",
+  "humanCheck",
+  "cdnBaseUrl",
+  "element",
+  "messages",
+  "createClient",
+  "checkUpload",
+  "onUploaded",
+  "onRejected",
+  "onFailed",
+  "onRemoved",
+]);
 
 /**
  * A drop zone and file list that uploads through an uploader, shows each file's progress
  * and moderation decision, and reports finished uploads to `onUploaded`.
  */
-export function CalmLensUploader({
-  disabled,
-  capture,
-  camera,
-  theme,
-  font,
-  messages: overrides,
-  icons,
-  unstyled,
-  controller: external,
-  className,
-  style,
-  ...options
-}: CalmLensUploaderProps) {
+export const CalmLensUploader = forwardRef<
+  CalmLensUploaderHandle<File>,
+  CalmLensUploaderProps<File>
+>(function CalmLensUploader(
+  {
+    disabled,
+    capture,
+    camera,
+    theme: themeProp,
+    font,
+    messages: overrides,
+    icons: iconsProp,
+    unstyled,
+    styleNonce,
+    controller: external,
+    className,
+    style,
+    ...rest
+  },
+  ref,
+) {
+  const ctx = useCalmLensContext<File>();
+  const options: Record<string, unknown> = {};
+  const domProps: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(rest)) {
+    (UPLOADER_CONTROLLER_OPTION_NAMES.has(name) ? options : domProps)[name] = value;
+  }
+  const theme = themeProp !== undefined ? themeProp : ctx?.theme;
+  const icons = mergeIcons(ctx?.icons, iconsProp);
+  const mergedOverrides =
+    ctx?.messages || overrides ? { ...ctx?.messages, ...overrides } : undefined;
   const root = useRef<HTMLDivElement>(null);
-  const own = useOwnController(
+  const own = useOwnController<File>(
     // The site's human check shows below the uploader, in the colour scheme the theme applied.
     { element: () => root.current, messages: overrides, ...options },
     !external,
   );
   const upload = useUploadSnapshot(external ?? own);
   const { accept, multiple } = upload.controller.options;
-  const messages = useMemo(() => resolveMessages(overrides), [overrides]);
+  const messages = useMemo(() => resolveMessages(mergedOverrides), [mergedOverrides]);
   const view = describeUploader(upload, upload.controller.options, messages);
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -165,14 +231,47 @@ export function CalmLensUploader({
   const openCamera = () => {
     if (!disabled) cameraInput.current?.click();
   };
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      get element() {
+        return root.current;
+      },
+      controller,
+      openPicker,
+      openCamera,
+      start() {
+        void controller.start();
+      },
+      clear() {
+        controller.clear();
+      },
+      focus() {
+        const button = root.current?.querySelector<HTMLElement>(
+          '[data-cl-part="dropzone-actions"] button, button',
+        );
+        if (button) button.focus();
+        else root.current?.focus();
+      },
+    }),
+    [controller, disabled],
+  );
+
   const onDragOver = (event: DragEvent) => {
     event.preventDefault();
     if (!disabled) setDragging(true);
   };
 
   return (
-    <div ref={root} className={className} data-cl-widget="uploader" style={style}>
-      <WidgetStyles sheets={uploaderSheets} unstyled={unstyled} />
+    <div
+      {...(domProps as HTMLAttributes<HTMLDivElement>)}
+      ref={root}
+      className={className}
+      data-cl-widget="uploader"
+      style={style}
+    >
+      <WidgetStyles sheets={uploaderSheets} unstyled={unstyled} nonce={styleNonce} />
       {view.showDropzone && (
         // Keyboard users open the picker with the button; the zone adds drop and click targets.
         // biome-ignore lint/a11y/noStaticElementInteractions: the button inside is the accessible control
@@ -337,6 +436,13 @@ export function CalmLensUploader({
       )}
     </div>
   );
+});
+
+export interface CalmLensAssetHandle {
+  readonly element: HTMLElement | null;
+  refresh(): Promise<string>;
+  play(): Promise<void> | undefined;
+  pause(): void;
 }
 
 export type CalmLensAssetProps = AssetProps &
@@ -360,10 +466,12 @@ const Waveform = ({
   url,
   peaks,
   progressRef,
+  onSeek,
 }: {
   url: string | undefined;
   peaks: readonly number[] | undefined;
   progressRef: RefObject<HTMLDivElement | null>;
+  onSeek?: (ratio: number) => void;
 }) => {
   const bars = useMemo(
     () =>
@@ -376,18 +484,23 @@ const Waveform = ({
   );
   if (!url && !peaks) return null;
   return (
-    <div data-cl-part="asset-waveform">
+    // biome-ignore lint/a11y/noStaticElementInteractions: pointer seek convenience on decorative waveform; native audio controls provide keyboard seek
+    <div
+      data-cl-part="asset-waveform"
+      onClick={(event) => {
+        if (!onSeek) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        onSeek(Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)));
+      }}
+    >
       {url && <img data-cl-part="asset-wave" src={url} alt="" aria-hidden="true" />}
       {peaks && (
         // Decorative: the audio element's own controls report its progress.
         <div
           ref={progressRef}
           data-cl-part="asset-progress"
-          role="progressbar"
           aria-hidden="true"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={0}
           style={{ "--calmlens-played": "0%" } as CSSProperties}
         >
           <div data-cl-part="asset-peaks">{bars}</div>
@@ -408,363 +521,429 @@ const Waveform = ({
  * server too, is the real element. Age-restricted content stays behind its blurred placeholder
  * and a reveal button; content the CDN refuses shows the unavailable notice.
  */
-export function CalmLensAsset(props: CalmLensAssetProps) {
-  const {
-    src,
-    display,
-    viewerClaims,
-    info,
-    image,
-    video,
-    document: documentOptions,
-    spreadsheet,
-    onExpired,
-    alt: altProp,
-    fit,
-    aspectRatio,
-    lazy = true,
-    fetchPriority,
-    messages: overrides,
-    icons,
-    onLoad,
-    onError,
-    onAvailabilityChange,
-    onAgeConfirmRequest,
-    onPlay,
-    onEnded,
-    onTimeUpdate,
-    renderUnavailable,
-    renderAgeGate,
-    unstyled,
-    className,
-    style,
-    ...attributes
-  } = props;
-  const options = {
-    src,
-    display,
-    viewerClaims,
-    info,
-    image,
-    video,
-    document: documentOptions,
-    spreadsheet,
-    onExpired,
-    alt: altProp,
-    icons,
-  };
-  const messages = useMemo(() => resolveMessages(overrides), [overrides]);
-  const [, setVersion] = useState(0);
-  const [session] = useState(() => new AssetSession(() => setVersion((count) => count + 1)));
-  const [streams] = useState(
-    () =>
-      new MediaStreamPlayer((media) => {
-        session.mediaFailed({
-          position: media.currentTime || 0,
-          playing: !media.paused && !media.ended,
-        });
-        return true;
-      }),
-  );
-  const [viewers] = useState(() => new AssetViewerMount());
-  const [mounted, setMounted] = useState(false);
-  const state = session.update(options);
-  // The caller's alt, or the asset's own once its info arrives.
-  const alt = assetAlt(altProp, state.info);
-  const view = getAssetView(options, state);
-  const loadKey = getAssetViewKey(view);
-  const [load, setLoad] = useState<{ key: string; state: LoadState; instant: boolean }>({
-    key: loadKey,
-    state: "loading",
-    instant: false,
-  });
-  const current =
-    load.key === loadKey ? load : { key: loadKey, state: "loading" as const, instant: false };
-  const waveformProgressRef = useRef<HTMLDivElement>(null);
-  const imageRef = useRef<HTMLImageElement>(null);
-  const loadStartedAt = useRef(0);
-  const media = useRef<HTMLVideoElement & HTMLAudioElement>(null);
-  const viewerRoot = useRef<HTMLDivElement>(null);
-  const callbacks = useRef({ onLoad, onError, onAvailabilityChange });
-  callbacks.current = { onLoad, onError, onAvailabilityChange };
-
-  useIsomorphicLayoutEffect(() => {
-    session.adoptFailedImage(imageRef.current);
-    if (session.adoptLoadedMedia(media.current)) {
-      setLoad({ key: loadKey, state: "loaded", instant: false });
-    }
-  }, []);
-  useEffect(() => setMounted(true), []);
-  // The info is read once mounted, never during server rendering.
-  useEffect(() => session.load());
-  // An image already in the browser's memory cache (or loaded before hydration) shows immediately
-  // before first paint, without fading in.
-  useIsomorphicLayoutEffect(() => {
-    loadStartedAt.current = performance.now();
-    if (waveformProgressRef.current) {
-      waveformProgressRef.current.setAttribute("aria-valuenow", "0");
-      waveformProgressRef.current.style.setProperty("--calmlens-played", "0%");
-    }
-    if (isImageReady(imageRef.current)) {
-      setLoad({ key: loadKey, state: "loaded", instant: true });
-    }
-  }, [loadKey]);
-  useEffect(() => {
-    if (current.state === "loaded") callbacks.current.onLoad?.();
-    if (current.state === "error") callbacks.current.onError?.();
-  }, [current.key, current.state]);
-  // What was shown of an available asset failed to load: a load error.
-  useEffect(() => {
-    if (state.failed) callbacks.current.onError?.();
-  }, [state.failed]);
-  const availability =
-    view.kind === "unavailable"
-      ? "unavailable"
-      : view.kind === "age-restricted"
-        ? "age-restricted"
-        : view.kind === "pending"
-          ? undefined
-          : "available";
-  useEffect(() => {
-    if (availability) callbacks.current.onAvailabilityChange?.(availability);
-  }, [availability]);
-
-  const viewerKind = isMountedViewerKind(view.kind) && mounted ? view.kind : undefined;
-  // Every render: the viewer loads again only when what it shows changed.
-  useEffect(() => {
-    viewers.update(
-      viewerRoot.current,
-      viewerKind,
-      getMountedViewerOptions(options, session),
-      (viewerState) => {
-        if (viewerState !== "loading")
-          setLoad({ key: loadKey, state: viewerState, instant: false });
-      },
-    );
-  });
-  useEffect(() => () => viewers.destroy(), [viewers]);
-  // A video or audio stream plays through its element, so it starts after the render.
-  useEffect(() => streams.update(media.current, view));
-  useEffect(() => () => streams.stop(), [streams]);
-
-  const ratio = getAssetAspectRatio(view, state.info, aspectRatio);
-  const placeholderUrl =
-    "placeholderUrl" in view &&
-    (view.kind === "age-restricted" ||
-      view.kind === "pending" ||
-      (current.state !== "error" && !(current.state === "loaded" && current.instant)))
-      ? view.placeholderUrl
-      : undefined;
-  const onMediaError = (element: HTMLMediaElement) => {
-    if (streams.recover(element)) return;
-    session.mediaFailed({
-      position: element.currentTime || 0,
-      playing: !element.paused && !element.ended,
+export const CalmLensAsset = forwardRef<CalmLensAssetHandle, CalmLensAssetProps>(
+  function CalmLensAsset(props, ref) {
+    const ctx = useCalmLensContext();
+    const {
+      src,
+      display,
+      viewerClaims: viewerClaimsProp,
+      info,
+      image,
+      video,
+      document: documentOptions,
+      spreadsheet,
+      onExpired,
+      alt: altProp,
+      fit,
+      aspectRatio,
+      lazy = true,
+      fetchPriority,
+      messages: overridesProp,
+      icons: iconsProp,
+      onLoad,
+      onError,
+      onAvailabilityChange,
+      onAgeConfirmRequest,
+      onPlay,
+      onEnded,
+      onTimeUpdate,
+      renderUnavailable,
+      renderAgeGate,
+      unstyled,
+      styleNonce,
+      className,
+      style,
+      ...attributes
+    } = props;
+    const viewerClaims =
+      ctx?.viewerClaims || viewerClaimsProp
+        ? { ...ctx?.viewerClaims, ...viewerClaimsProp }
+        : undefined;
+    const overrides =
+      ctx?.messages || overridesProp ? { ...ctx?.messages, ...overridesProp } : undefined;
+    const icons = mergeIcons(ctx?.icons, iconsProp);
+    const options = {
+      src,
+      display,
+      viewerClaims,
+      info,
+      image,
+      video,
+      document: documentOptions,
+      spreadsheet,
+      onExpired,
+      alt: altProp,
+      icons,
+    };
+    const rootRef = useRef<HTMLElement>(null);
+    const messages = useMemo(() => resolveMessages(overrides), [overrides]);
+    const [, setVersion] = useState(0);
+    const [session] = useState(() => new AssetSession(() => setVersion((count) => count + 1)));
+    const callbacks = useRef({ onLoad, onError, onAvailabilityChange, onExpired });
+    useIsomorphicLayoutEffect(() => {
+      callbacks.current = { onLoad, onError, onAvailabilityChange, onExpired };
     });
-  };
-  const playerEvents = {
-    onLoadedMetadata: (event: SyntheticEvent<HTMLMediaElement>) => {
-      session.mediaLoaded(event.currentTarget);
-      setLoad({ key: loadKey, state: "loaded", instant: false });
-    },
-    onError: (event: SyntheticEvent<HTMLMediaElement>) => onMediaError(event.currentTarget),
-    onPlay,
-    onEnded,
-    onTimeUpdate: (event: SyntheticEvent<HTMLMediaElement>) => {
-      if (view.kind === "audio" && waveformProgressRef.current) {
-        const percent = getPlayedPercent(event.currentTarget);
-        waveformProgressRef.current.setAttribute("aria-valuenow", String(percent));
-        waveformProgressRef.current.style.setProperty("--calmlens-played", `${percent}%`);
-      }
-      onTimeUpdate?.(event.currentTarget.currentTime);
-    },
-  };
-  const confirm = onAgeConfirmRequest;
-  const imageElement = (shown: Extract<typeof view, { kind: "image" | "website" }>) => (
-    <img
-      key={loadKey}
-      ref={imageRef}
-      data-cl-part="asset-content"
-      src={shown.src}
-      srcSet={shown.srcSet}
-      sizes={shown.srcSet ? (image?.sizes ?? (lazy ? "auto, 100vw" : "100vw")) : undefined}
-      alt={alt}
-      width={shown.width}
-      height={shown.height}
-      loading={lazy ? "lazy" : undefined}
-      decoding="async"
-      fetchPriority={fetchPriority}
-      onLoad={() => {
-        session.loaded();
-        setLoad((prev) =>
-          prev.key === loadKey && prev.state === "loaded"
-            ? prev
-            : {
-                key: loadKey,
-                state: "loaded",
-                instant: performance.now() - loadStartedAt.current < INSTANT_LOAD_MS,
-              },
-        );
-      }}
-      onError={() => session.failed()}
-    />
-  );
+    const [streams] = useState(
+      () =>
+        new MediaStreamPlayer((mediaEl) => {
+          if (!callbacks.current.onExpired) return false;
+          session.mediaFailed({
+            position: mediaEl.currentTime || 0,
+            playing: !mediaEl.paused && !mediaEl.ended,
+          });
+          return true;
+        }),
+    );
+    const [viewers] = useState(() => new AssetViewerMount());
+    const [mounted, setMounted] = useState(false);
+    const state = session.update(options);
+    // The caller's alt, or the asset's own once its info arrives.
+    const alt = assetAlt(altProp, state.info);
+    const view = getAssetView(options, state);
+    const loadKey = getAssetViewKey(view);
+    const [load, setLoad] = useState<{ key: string; state: LoadState; instant: boolean }>({
+      key: loadKey,
+      state: "loading",
+      instant: false,
+    });
+    const current =
+      load.key === loadKey ? load : { key: loadKey, state: "loading" as const, instant: false };
+    const waveformProgressRef = useRef<HTMLDivElement>(null);
+    const imageRef = useRef<HTMLImageElement>(null);
+    const loadStartedAt = useRef(0);
+    const media = useRef<HTMLVideoElement & HTMLAudioElement>(null);
+    const viewerRoot = useRef<HTMLDivElement>(null);
 
-  return (
-    <figure
-      {...attributes}
-      className={className}
-      data-cl-widget="asset"
-      data-cl-kind={view.kind}
-      data-cl-state={current.state}
-      data-cl-instant={current.instant ? "" : undefined}
-      data-cl-sized={ratio ? "" : undefined}
-      aria-busy={view.kind === "pending" ? true : undefined}
-      style={
-        {
-          aspectRatio: ratio,
-          "--calmlens-average-color": state.info?.content?.preview?.averageColor ?? undefined,
-          "--calmlens-fit": fit,
-          ...style,
-        } as CSSProperties
+    useImperativeHandle(
+      ref,
+      () => ({
+        get element() {
+          return rootRef.current;
+        },
+        refresh() {
+          return session.refresh();
+        },
+        play() {
+          return media.current?.play();
+        },
+        pause() {
+          media.current?.pause();
+        },
+      }),
+      [session],
+    );
+
+    useIsomorphicLayoutEffect(() => {
+      session.adoptFailedImage(imageRef.current);
+      if (session.adoptLoadedMedia(media.current)) {
+        setLoad({ key: loadKey, state: "loaded", instant: false });
       }
-    >
-      <WidgetStyles sheets={assetSheets} unstyled={unstyled} />
-      {placeholderUrl && (
-        <img data-cl-part="asset-placeholder" src={placeholderUrl} alt="" aria-hidden="true" />
-      )}
-      {view.kind === "image" && imageElement(view)}
-      {view.kind === "website" && (
-        <>
-          {view.link && (
-            <div data-cl-part="asset-bar">
-              <a
-                {...widgetButtons.website}
-                href={view.link}
-                target="_blank"
-                rel="noopener noreferrer nofollow"
-              >
-                {formatMessage(messages.openWebsite, {
-                  host: new URL(view.link).host,
-                })}
-              </a>
-            </div>
-          )}
-          <section
-            data-cl-part="asset-scroll"
-            aria-label={alt || undefined}
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: the screenshot scrolls, so keyboards must reach it
-            tabIndex={0}
-          >
-            {imageElement(view)}
-          </section>
-        </>
-      )}
-      {view.kind === "video" && (
-        <video
-          ref={media}
-          data-cl-part="asset-content"
-          src={view.stream ? undefined : view.src}
-          poster={view.poster}
-          controls={video?.controls ?? true}
-          autoPlay={video?.autoPlay}
-          muted={video?.muted}
-          loop={video?.loop}
-          playsInline
-          preload="metadata"
-          // The captions come from the CDN, another origin, which a track loads only through CORS.
-          crossOrigin={view.captions ? "anonymous" : undefined}
-          aria-label={alt || undefined}
-          {...playerEvents}
-        >
-          {view.captions && (
-            <track
-              kind="captions"
-              src={view.captions.src}
-              srcLang={view.captions.language}
-              label={messages.captions}
-              default
-            />
-          )}
-        </video>
-      )}
-      {view.kind === "audio" && (
-        <>
-          <Waveform url={view.waveformUrl} peaks={view.peaks} progressRef={waveformProgressRef} />
-          <audio
+    }, []);
+    useEffect(() => setMounted(true), []);
+    // The info is read once mounted, never during server rendering.
+    useEffect(() => session.load());
+    // An image already in the browser's memory cache (or loaded before hydration) shows immediately
+    // before first paint, without fading in.
+    useIsomorphicLayoutEffect(() => {
+      loadStartedAt.current = performance.now();
+      if (waveformProgressRef.current) {
+        waveformProgressRef.current.style.setProperty("--calmlens-played", "0%");
+      }
+      if (isImageReady(imageRef.current)) {
+        setLoad({ key: loadKey, state: "loaded", instant: true });
+      }
+    }, [loadKey]);
+    useEffect(() => {
+      if (current.state === "loaded") callbacks.current.onLoad?.();
+      if (current.state === "error") callbacks.current.onError?.();
+    }, [current.key, current.state]);
+    // What was shown of an available asset failed to load: a load error.
+    useEffect(() => {
+      if (state.failed) callbacks.current.onError?.();
+    }, [state.failed]);
+    const availability =
+      view.kind === "unavailable"
+        ? "unavailable"
+        : view.kind === "age-restricted"
+          ? "age-restricted"
+          : view.kind === "pending"
+            ? undefined
+            : "available";
+    useEffect(() => {
+      if (availability) callbacks.current.onAvailabilityChange?.(availability);
+    }, [availability]);
+
+    const viewerKind = isMountedViewerKind(view.kind) && mounted ? view.kind : undefined;
+    // Every render: the viewer loads again only when what it shows changed.
+    useEffect(() => {
+      viewers.update(
+        viewerRoot.current,
+        viewerKind,
+        getMountedViewerOptions(options, session),
+        (viewerState) => {
+          if (viewerState !== "loading")
+            setLoad({ key: loadKey, state: viewerState, instant: false });
+        },
+      );
+    });
+    useEffect(() => () => viewers.destroy(), [viewers]);
+    // A video or audio stream plays through its element, so it starts after the render.
+    useEffect(() => streams.update(media.current, view));
+    useEffect(() => () => streams.stop(), [streams]);
+
+    const ratio = getAssetAspectRatio(view, state.info, aspectRatio);
+    const placeholderUrl =
+      "placeholderUrl" in view &&
+      (view.kind === "age-restricted" ||
+        view.kind === "pending" ||
+        (current.state !== "error" && !(current.state === "loaded" && current.instant)))
+        ? view.placeholderUrl
+        : undefined;
+    const onMediaError = (element: HTMLMediaElement) => {
+      if (streams.recover(element)) return;
+      session.mediaFailed({
+        position: element.currentTime || 0,
+        playing: !element.paused && !element.ended,
+      });
+    };
+    const playerEvents = {
+      onLoadedMetadata: (event: SyntheticEvent<HTMLMediaElement>) => {
+        session.mediaLoaded(event.currentTarget);
+        setLoad({ key: loadKey, state: "loaded", instant: false });
+      },
+      onError: (event: SyntheticEvent<HTMLMediaElement>) => onMediaError(event.currentTarget),
+      onPlay,
+      onEnded,
+      onTimeUpdate: (event: SyntheticEvent<HTMLMediaElement>) => {
+        if (view.kind === "audio" && waveformProgressRef.current) {
+          const percent = getPlayedPercent(event.currentTarget);
+          waveformProgressRef.current.style.setProperty("--calmlens-played", `${percent}%`);
+        }
+        onTimeUpdate?.(event.currentTarget.currentTime);
+      },
+    };
+    const confirm = onAgeConfirmRequest;
+    const imageElement = (shown: Extract<typeof view, { kind: "image" | "website" }>) => (
+      <img
+        key={loadKey}
+        ref={imageRef}
+        data-cl-part="asset-content"
+        src={shown.src}
+        srcSet={shown.srcSet}
+        sizes={shown.srcSet ? (image?.sizes ?? (lazy ? "auto, 100vw" : "100vw")) : undefined}
+        alt={alt}
+        width={shown.width}
+        height={shown.height}
+        loading={lazy ? "lazy" : undefined}
+        decoding="async"
+        fetchPriority={fetchPriority}
+        onLoad={() => {
+          session.loaded();
+          setLoad((prev) =>
+            prev.key === loadKey && prev.state === "loaded"
+              ? prev
+              : {
+                  key: loadKey,
+                  state: "loaded",
+                  instant: performance.now() - loadStartedAt.current < INSTANT_LOAD_MS,
+                },
+          );
+        }}
+        onError={() => session.failed()}
+      />
+    );
+
+    return (
+      <figure
+        {...attributes}
+        ref={rootRef}
+        className={className}
+        data-cl-widget="asset"
+        data-cl-kind={view.kind}
+        data-cl-state={current.state}
+        data-cl-instant={current.instant ? "" : undefined}
+        data-cl-sized={ratio ? "" : undefined}
+        aria-busy={view.kind === "pending" ? true : undefined}
+        style={
+          {
+            aspectRatio: ratio,
+            "--calmlens-average-color": state.info?.content?.preview?.averageColor ?? undefined,
+            "--calmlens-fit": fit,
+            ...style,
+          } as CSSProperties
+        }
+      >
+        <WidgetStyles sheets={assetSheets} unstyled={unstyled} nonce={styleNonce} />
+        {placeholderUrl && (
+          <img data-cl-part="asset-placeholder" src={placeholderUrl} alt="" aria-hidden="true" />
+        )}
+        {view.kind === "image" && imageElement(view)}
+        {view.kind === "website" && (
+          <>
+            {view.link && (
+              <div data-cl-part="asset-bar">
+                <a
+                  {...widgetButtons.website}
+                  href={view.link}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                >
+                  {formatMessage(messages.openWebsite, {
+                    host: new URL(view.link).host,
+                  })}
+                </a>
+              </div>
+            )}
+            <section
+              data-cl-part="asset-scroll"
+              aria-label={
+                alt ||
+                (view.link
+                  ? new URL(view.link).host
+                  : state.info?.name ||
+                    messages.openWebsite.replace(/\{host\}/g, "").trim() ||
+                    undefined)
+              }
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: the screenshot scrolls, so keyboards must reach it
+              tabIndex={0}
+            >
+              {imageElement(view)}
+            </section>
+          </>
+        )}
+        {view.kind === "video" && (
+          <video
             ref={media}
             data-cl-part="asset-content"
             src={view.stream ? undefined : view.src}
+            poster={view.poster}
             controls={video?.controls ?? true}
             autoPlay={video?.autoPlay}
             muted={video?.muted}
             loop={video?.loop}
+            playsInline
             preload="metadata"
+            // The captions come from the CDN, another origin, which a track loads only through CORS.
+            crossOrigin={view.captions ? "anonymous" : undefined}
             aria-label={alt || undefined}
             {...playerEvents}
-          />
-        </>
-      )}
-      {view.kind === "document" && !viewerKind && (
-        <>
-          {view.still && (
-            <img data-cl-part="asset-content" src={view.still} alt={alt} decoding="async" />
-          )}
-          <a {...widgetButtons.document} href={view.src} target="_blank" rel="noopener noreferrer">
-            {messages.openDocument}
-          </a>
-        </>
-      )}
-      {!mounted && (view.kind === "text" || view.kind === "spreadsheet") && (
-        <div
-          data-cl-part="asset-viewer"
-          dangerouslySetInnerHTML={{
-            __html: renderViewerPreview(view.kind, getMountedViewerOptions(options, session)),
-          }}
-        />
-      )}
-      {/* The viewer owns this element's children; React renders none. */}
-      {viewerKind && <div ref={viewerRoot} data-cl-part="asset-viewer" />}
-      {view.kind === "file" && (
-        <span
-          data-cl-part="asset-file"
-          role="img"
-          aria-label={alt || undefined}
-          aria-hidden={alt ? undefined : "true"}
-          dangerouslySetInnerHTML={{
-            __html: renderFileIconSvg(
-              { family: view.icon, extension: "" },
-              ASSET_FILE_ICON_SIZE,
-              icons,
-            ),
-          }}
-        />
-      )}
-      {view.kind === "age-restricted" &&
-        (renderAgeGate ? (
-          renderAgeGate({ placeholderUrl: view.placeholderUrl, confirm })
-        ) : (
-          <figcaption data-cl-part="asset-notice">
-            <strong>{messages.sensitiveTitle}</strong>
-            <p>{messages.sensitiveBody}</p>
-            {confirm && (
-              <button {...reactButton("reveal")} onClick={confirm}>
-                {messages.reveal}
-              </button>
+          >
+            {view.captions && (
+              <track
+                kind="captions"
+                src={view.captions.src}
+                srcLang={view.captions.language}
+                label={messages.captions}
+                default
+              />
             )}
-          </figcaption>
-        ))}
-      {view.kind === "unavailable" &&
-        (renderUnavailable ? (
-          renderUnavailable()
-        ) : (
-          <figcaption data-cl-part="asset-notice">
-            <p>
-              <Icon icons={icons} name="unavailable" />
-              <span data-cl-part="asset-label">{messages.unavailable}</span>
-            </p>
-          </figcaption>
-        ))}
-    </figure>
-  );
-}
+          </video>
+        )}
+        {view.kind === "audio" && (
+          <>
+            <Waveform
+              url={view.waveformUrl}
+              peaks={view.peaks}
+              progressRef={waveformProgressRef}
+              onSeek={(ratio) => {
+                const el = media.current;
+                if (el && Number.isFinite(el.duration) && el.duration > 0) {
+                  el.currentTime = ratio * el.duration;
+                }
+              }}
+            />
+            <audio
+              ref={media}
+              data-cl-part="asset-content"
+              src={view.stream ? undefined : view.src}
+              controls={video?.controls ?? true}
+              autoPlay={video?.autoPlay}
+              muted={video?.muted}
+              loop={video?.loop}
+              preload="metadata"
+              crossOrigin={view.captions ? "anonymous" : undefined}
+              aria-label={alt || undefined}
+              {...playerEvents}
+            >
+              {view.captions && (
+                <track
+                  kind="captions"
+                  src={view.captions.src}
+                  srcLang={view.captions.language}
+                  label={messages.captions}
+                  default
+                />
+              )}
+            </audio>
+          </>
+        )}
+        {view.kind === "document" && !viewerKind && (
+          <>
+            {view.still && (
+              <img data-cl-part="asset-content" src={view.still} alt={alt} decoding="async" />
+            )}
+            <a
+              {...widgetButtons.document}
+              href={view.src}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {messages.openDocument}
+            </a>
+          </>
+        )}
+        {!mounted && (view.kind === "text" || view.kind === "spreadsheet") && (
+          <div
+            data-cl-part="asset-viewer"
+            dangerouslySetInnerHTML={{
+              __html: renderViewerPreview(view.kind, getMountedViewerOptions(options, session)),
+            }}
+          />
+        )}
+        {/* The viewer owns this element's children; React renders none. */}
+        {viewerKind && <div ref={viewerRoot} data-cl-part="asset-viewer" />}
+        {view.kind === "file" && (
+          <span
+            data-cl-part="asset-file"
+            role="img"
+            aria-label={alt || undefined}
+            aria-hidden={alt ? undefined : "true"}
+            dangerouslySetInnerHTML={{
+              __html: renderFileIconSvg(
+                { family: view.icon, extension: "" },
+                ASSET_FILE_ICON_SIZE,
+                icons,
+              ),
+            }}
+          />
+        )}
+        {view.kind === "age-restricted" &&
+          (renderAgeGate ? (
+            renderAgeGate({ placeholderUrl: view.placeholderUrl, confirm })
+          ) : (
+            <figcaption data-cl-part="asset-notice">
+              <strong>{messages.sensitiveTitle}</strong>
+              <p>{messages.sensitiveBody}</p>
+              {confirm && (
+                <button {...reactButton("reveal")} onClick={confirm}>
+                  {messages.reveal}
+                </button>
+              )}
+            </figcaption>
+          ))}
+        {view.kind === "unavailable" &&
+          (renderUnavailable ? (
+            renderUnavailable()
+          ) : (
+            <figcaption data-cl-part="asset-notice">
+              <p>
+                <Icon icons={icons} name="unavailable" />
+                <span data-cl-part="asset-label">{messages.unavailable}</span>
+              </p>
+            </figcaption>
+          ))}
+      </figure>
+    );
+  },
+);

@@ -7,6 +7,27 @@ export type PdfDocument = PDFDocumentProxy;
 
 let loading: Promise<PdfJs> | undefined;
 
+const configureWorker = (
+  pdfjs: PdfJs,
+  loaders: NonNullable<ReturnType<typeof getPdfLoaders>>,
+  options: PdfAssetOptions,
+) => {
+  const workerSrc = options.workerSrc ?? loaders.workerSrc;
+  if (workerSrc && pdfjs.GlobalWorkerOptions.workerSrc !== workerSrc) {
+    pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
+  } else if (
+    !pdfjs.GlobalWorkerOptions.workerSrc &&
+    loaders.worker &&
+    !(globalThis as { pdfjsWorker?: unknown }).pdfjsWorker
+  ) {
+    return Promise.resolve(loaders.worker()).then((worker) => {
+      (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = worker;
+      return pdfjs;
+    });
+  }
+  return pdfjs;
+};
+
 /**
  * Loads the pdf.js the app registered with `enablePdf`, the first time a document viewer needs
  * it: never at import, so pages without documents never download it. With `workerSrc`, pdf.js
@@ -21,7 +42,8 @@ export const loadPdfJs = (options: PdfAssetOptions = {}): Promise<PdfJs> => {
   }
   loading ??= (async () => {
     const pdfjs = (await loaders.pdfjs()) as PdfJs;
-    if (options.workerSrc) pdfjs.GlobalWorkerOptions.workerSrc = options.workerSrc;
+    const workerSrc = options.workerSrc ?? loaders.workerSrc;
+    if (workerSrc) pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
     else if (loaders.worker) {
       // pdf.js reads documents on the main thread through the worker module it finds here.
       (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = await loaders.worker();
@@ -32,15 +54,18 @@ export const loadPdfJs = (options: PdfAssetOptions = {}): Promise<PdfJs> => {
     loading = undefined;
     throw error;
   });
-  return loading;
+  return loading.then((pdfjs) => configureWorker(pdfjs, loaders, options));
 };
 
-/** Opens a document from its URL with pdf.js. */
+/** Opens a document from its URL with pdf.js, cancelling its download when `signal` aborts. */
 export const openPdfDocument = async (
   url: string,
   options: PdfAssetOptions = {},
+  signal?: AbortSignal,
 ): Promise<PdfDocument> => {
+  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
   const pdfjs = await loadPdfJs(options);
+  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
   const task = pdfjs.getDocument({
     url,
     standardFontDataUrl: options.standardFontDataUrl,
@@ -50,5 +75,13 @@ export const openPdfDocument = async (
     // Only errors: warnings about missing fonts or decoders aren't the app's to fix.
     verbosity: pdfjs.VerbosityLevel.ERRORS,
   });
-  return await task.promise;
+  const onAbort = () => {
+    void task.destroy();
+  };
+  signal?.addEventListener("abort", onAbort, { once: true });
+  try {
+    return await task.promise;
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
+  }
 };

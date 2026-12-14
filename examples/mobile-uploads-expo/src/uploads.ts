@@ -1,4 +1,4 @@
-import type { UploadFile, UploadItem } from "calmlens/react-upload";
+import type { UploadFile, UploadItem } from "@calmlens/react-native/hooks";
 
 /** A photo picked from the library, as the upload queue uploads it. */
 export interface PickedPhoto extends UploadFile {

@@ -19,16 +19,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +55,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -112,10 +117,6 @@ public class UploadResult(public val assetId: String, public val decision: Strin
 
 /**
  * A file the uploader couldn't upload or have checked.
- *
- * @property errorCode the [CalmLensException] code, such as `upload/too-large`, or null when the
- *   file was uploaded but couldn't be processed
- * @property assetId the asset, when the file was uploaded
  */
 public class UploadFailure(public val file: PickedFile, public val errorCode: String?, public val assetId: String?)
 
@@ -124,16 +125,6 @@ public class UploadFailure(public val file: PickedFile, public val errorCode: St
  * decision when the uploader reveals decisions, else that it was submitted. Runs the uploader's
  * human check when it asks for one. Test tags follow the SDK's UI contract: `uploader.choose`,
  * `uploader.file.<n>`, `uploader.file.<n>.status`, `.retry` and `.remove`.
- *
- * @param uploaderId the uploader
- * @param uploadToken a token your server signed for the reader (`uploadTokens.sign`), when the
- *   uploader needs one
- * @param uploadTokens fetches a new token from your server for each upload, instead of [uploadToken]
- * @param multiple whether the reader can pick several files
- * @param accept the MIME types to offer, such as `image/ *`
- * @param onUploaded called with each upload that wasn't rejected
- * @param onRejected called with each upload that was blocked or purged
- * @param onFailed called with each file that couldn't be uploaded or processed; its row offers Retry
  */
 @Composable
 public fun CalmLensUploader(
@@ -143,18 +134,18 @@ public fun CalmLensUploader(
   uploadTokens: CalmLensAppClient.UploadTokenProvider? = null,
   multiple: Boolean = false,
   accept: List<String> = listOf("*/*"),
-  baseUrl: String? = null,
-  cdnBaseUrl: String = WebViewHumanCheck.DEFAULT_CDN_BASE_URL,
+  baseUrl: String? = LocalCalmLensBaseUrl.current,
+  cdnBaseUrl: String = LocalCalmLensCdnBaseUrl.current,
   messages: CalmLensMessages = CalmLensMessages.uploader,
   humanCheck: HumanCheck? = null,
-  transport: Transport? = null,
+  transport: Transport? = LocalCalmLensTransport.current,
   filePicker: CalmLensFilePicker? = null,
   onUploaded: (UploadResult) -> Unit = {},
   onRejected: (UploadResult) -> Unit = {},
   onFailed: (UploadFailure) -> Unit = {},
 ) {
   val webCheck = remember(cdnBaseUrl) { WebViewHumanCheck(cdnBaseUrl) }
-  val client = remember(uploaderId, uploadToken, uploadTokens, baseUrl, transport, humanCheck) {
+  val client = remember(uploaderId, uploadToken, uploadTokens, baseUrl, cdnBaseUrl, transport, humanCheck) {
     val builder = CalmLensAppClient.builder(uploaderId).baseUrl(baseUrl).cdnBaseUrl(cdnBaseUrl).transport(transport)
       .humanCheck(humanCheck ?: webCheck)
     if (uploadTokens != null) builder.uploadTokens(uploadTokens) else builder.uploadToken(uploadToken)
@@ -163,33 +154,55 @@ public fun CalmLensUploader(
   val picker = filePicker ?: rememberSystemFilePicker()
   val state = remember(client) { UploaderState(client) }
   val scope = rememberCoroutineScope()
+  val currentOnUploaded by rememberUpdatedState(onUploaded)
+  val currentOnRejected by rememberUpdatedState(onRejected)
+  val currentOnFailed by rememberUpdatedState(onFailed)
 
   var theme by remember(client) { mutableStateOf<com.calmlens.app.UploaderTheme?>(null) }
-  androidx.compose.runtime.LaunchedEffect(client) {
+  LaunchedEffect(client) {
     theme = withContext(Dispatchers.IO) { runCatching { client.getTheme() }.getOrNull() }
   }
   ProjectStyle(theme) {
     val style = LocalCalmLensStyle.current
+    val radius = style.cornerRadius()
     Column(modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
       if (humanCheck == null) HumanCheckHost(webCheck)
       Box(
         Modifier.fillMaxWidth()
-          .background(style.surfaceColor(), RoundedCornerShape(style.radius))
-          .border(1.dp, style.borderColor(), RoundedCornerShape(style.radius))
+          .background(style.surfaceColor(), RoundedCornerShape(radius))
+          .border(1.dp, style.borderColor(), RoundedCornerShape(radius))
           .padding(16.dp),
         contentAlignment = Alignment.Center,
       ) {
         Button(
           onClick = {
             scope.launch {
-              for (file in picker.pick(CalmLensFileSource.FILES, multiple, accept)) state.add(file, scope, onUploaded, onRejected, onFailed)
+              for (file in picker.pick(CalmLensFileSource.FILES, multiple, accept)) {
+                state.add(
+                  file,
+                  scope,
+                  { currentOnUploaded(it) },
+                  { currentOnRejected(it) },
+                  { currentOnFailed(it) },
+                )
+              }
             }
           },
           modifier = Modifier.testTag("uploader.choose"),
           colors = style.buttonColors(),
         ) { Text(if (multiple) messages["chooseFiles"] else messages["chooseFile"]) }
       }
-      for (item in state.items) UploadRow(item, state, messages, scope, onUploaded, onRejected, onFailed)
+      for (item in state.items) {
+        UploadRow(
+          item,
+          state,
+          messages,
+          scope,
+          { currentOnUploaded(it) },
+          { currentOnRejected(it) },
+          { currentOnFailed(it) },
+        )
+      }
     }
   }
 }
@@ -206,6 +219,7 @@ internal fun UploadRow(
 ) {
   val tag = "uploader.file.${item.key}"
   val style = LocalCalmLensStyle.current
+  val radius = style.cornerRadius()
   val dot = when {
     item.stage == Stage.FAILED -> style.dangerColor()
     item.stage != Stage.COMPLETE || !item.revealed || item.decision == null -> null
@@ -215,8 +229,8 @@ internal fun UploadRow(
   }
   Column(
     Modifier.fillMaxWidth()
-      .background(style.background ?: Color.Transparent, RoundedCornerShape(style.radius))
-      .border(1.dp, style.borderColor(), RoundedCornerShape(style.radius))
+      .background(style.background ?: Color.Transparent, RoundedCornerShape(radius))
+      .border(1.dp, style.borderColor(), RoundedCornerShape(radius))
       .padding(10.dp)
       .testTag(tag),
   ) {
@@ -236,7 +250,7 @@ internal fun UploadRow(
       TextButton(
         onClick = { state.remove(item) },
         modifier = Modifier.testTag(if (busy) "$tag.cancel" else "$tag.remove").semantics { contentDescription = label },
-      ) { Text("✕") }
+      ) { Icon(CalmLensVectors.Close, contentDescription = null, modifier = Modifier.size(18.dp), tint = style.textColor()) }
     }
     if (item.stage == Stage.UPLOADING) {
       LinearProgressIndicator(Modifier.fillMaxWidth(), color = style.accentColor(), trackColor = style.borderColor())
@@ -324,14 +338,12 @@ internal class UploaderState(private val client: CalmLensAppClient) {
       }
       item.stage = Stage.CHECKING
       val deadline = System.currentTimeMillis() + DECISION_TIMEOUT_MS
-      var delay = FIRST_CHECK_DELAY_MS
+      var waitMs = FIRST_CHECK_DELAY_MS
       while (!settled(asset) && System.currentTimeMillis() < deadline) {
+        delay(waitMs)
         val id = asset.id()
-        asset = withContext(Dispatchers.IO) {
-          Thread.sleep(delay)
-          client.retrieve(id)
-        }
-        delay *= 2
+        asset = withContext(Dispatchers.IO) { client.retrieve(id) }
+        waitMs *= 2
       }
       if (asset.classificationStatus() == "failed") {
         item.stage = Stage.FAILED
@@ -404,6 +416,8 @@ internal class AcceptedTypes(accept: List<String>) {
 internal fun rememberSystemFilePicker(): CalmLensFilePicker {
   val context = LocalContext.current
   var waiting by remember { mutableStateOf<CompletableDeferred<List<Uri>>?>(null) }
+  var captureUriString by rememberSaveable { mutableStateOf<String?>(null) }
+
   val single = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
     waiting?.complete(listOfNotNull(uri))
   }
@@ -416,12 +430,15 @@ internal fun rememberSystemFilePicker(): CalmLensFilePicker {
   val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
     waiting?.complete(uris)
   }
-  var capture by remember { mutableStateOf<Uri?>(null) }
   val photo = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-    waiting?.complete(if (taken) listOfNotNull(capture) else emptyList())
+    val captured = captureUriString?.let(Uri::parse)
+    captureUriString = null
+    waiting?.complete(if (taken) listOfNotNull(captured) else emptyList())
   }
   val video = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { taken ->
-    waiting?.complete(if (taken) listOfNotNull(capture) else emptyList())
+    val captured = captureUriString?.let(Uri::parse)
+    captureUriString = null
+    waiting?.complete(if (taken) listOfNotNull(captured) else emptyList())
   }
   return remember(context) {
     CalmLensFilePicker { source, multiple, accept ->
@@ -439,7 +456,7 @@ internal fun rememberSystemFilePicker(): CalmLensFilePicker {
           val isPhoto = types.images
           val name = "${if (isPhoto) "Photo" else "Video"} ${System.currentTimeMillis() / 1000}.${if (isPhoto) "jpg" else "mp4"}"
           val uri = cameraFile(context, name)
-          capture = uri
+          captureUriString = uri.toString()
           names = { name }
           if (isPhoto) photo.launch(uri) else video.launch(uri)
         }

@@ -29,7 +29,11 @@ function copyDeclarationsToCjs() {
   const cjsDir = path.join(__dirname, "..", "cjs");
   for (const file of fs.readdirSync(esmDir)) {
     if (file.endsWith(".d.ts")) {
-      fs.copyFileSync(path.join(esmDir, file), path.join(cjsDir, file));
+      const esmFile = path.join(esmDir, file);
+      const source = fs.readFileSync(esmFile, "utf8");
+      const cleaned = source.replace(/^import\s+["']trusted-types(?:\/[^"']*)?["'];\r?\n/gm, "");
+      if (cleaned !== source) fs.writeFileSync(esmFile, cleaned);
+      fs.copyFileSync(esmFile, path.join(cjsDir, file));
     }
   }
 }
@@ -136,7 +140,7 @@ function checkProductionEntries(targetDir) {
     const entryExports = require(path.join(buildDir, `${entry}.js`));
     for (const name of TESTING_EXPORTS) {
       if (name in entryExports) {
-        throw new Error(`Testing export ${name} must only be available from @calmlens/sdk/testing`);
+        throw new Error(`Testing export ${name} must only be available from calmlens/testing`);
       }
     }
   }

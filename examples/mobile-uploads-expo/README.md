@@ -23,7 +23,7 @@ never holds an API key: a tiny token server signs a single-use upload token for 
   `POST /upload-token`. A real app checks who is signed in before signing, and can pass an
   `externalId` (such as a post ID) that the uploaded asset gets.
 - [`App.tsx`](App.tsx) runs the uploads with `useCalmLensUpload` from
-  `calmlens/react-upload`
+  `@calmlens/react-native/hooks`
   and draws its own screens from the queue's items. The queue fetches a new token for each
   upload, sends the photo, and checks it with the same token until CalmLens decides. Photos are
   checked after they're stored, so the first answer is usually `pending`; the app shows

@@ -24,10 +24,24 @@ public struct CalmLensMediaPicker: View {
   @StateObject private var model: PickerModel
   @StateObject private var webCheck: WebViewHumanCheck
   @State private var adding: CalmLensFileSource?
+  private let projectId: String
+  private let pickerToken: String?
+  private let pickerTokens: (@Sendable () async throws -> String)?
+  private let uploaderId: String?
+  private let uploadToken: String?
+  private let uploadTokens: (@Sendable () async throws -> String)?
+  private let baseURL: String?
+  private let cdnBaseURL: String?
+  private let humanCheck: (any HumanCheck)?
+  private let transport: (any CalmLensTransport)?
   private let messages: CalmLensMessages
-  private let imageLoader: any CalmLensImageLoader
+  private let imageLoader: (any CalmLensImageLoader)?
   private let usesWebCheck: Bool
   private let filePicker: (any CalmLensFilePicker)?
+  @Environment(\.calmLensImageLoader) private var envImageLoader
+  @Environment(\.calmLensBaseURL) private var envBaseURL
+  @Environment(\.calmLensCDNBaseURL) private var envCDNBaseURL
+  @Environment(\.calmLensTransport) private var envTransport
 
   /// - Parameters:
   ///   - projectId: the project whose assets are listed
@@ -50,18 +64,19 @@ public struct CalmLensMediaPicker: View {
     multiple: Bool = false, maxSelected: Int? = nil, accept: String? = nil, folder: String = "/", uploaderId: String? = nil,
     uploadToken: String? = nil, uploadTokens: (@Sendable () async throws -> String)? = nil,
     sources: [CalmLensFileSource] = CalmLensFileSource.allCases, baseURL: String? = nil,
-    cdnBaseURL: String = WebViewHumanCheck.defaultCDNBaseURL, messages: CalmLensMessages = .uploader,
+    cdnBaseURL: String? = nil, messages: CalmLensMessages = .uploader,
     humanCheck: (any HumanCheck)? = nil, transport: (any CalmLensTransport)? = nil,
-    imageLoader: any CalmLensImageLoader = URLSessionImageLoader(), filePicker: (any CalmLensFilePicker)? = nil,
+    imageLoader: (any CalmLensImageLoader)? = nil, filePicker: (any CalmLensFilePicker)? = nil,
     onSelect: @escaping ([PickedAsset]) -> Void, onCancel: (() -> Void)? = nil, onSelectionChange: (([PickedAsset]) -> Void)? = nil)
   {
-    let webCheck = WebViewHumanCheck(cdnBaseURL: cdnBaseURL)
+    let effectiveCDN = cdnBaseURL ?? WebViewHumanCheck.defaultCDNBaseURL
+    let webCheck = WebViewHumanCheck(cdnBaseURL: effectiveCDN)
     _webCheck = StateObject(wrappedValue: webCheck)
     let client = try? CalmLensPickerClient(projectId: projectId, token: pickerToken, getToken: pickerTokens, baseURL: baseURL,
       transport: transport)
     let uploader = uploaderId.flatMap {
       try? CalmLensAppClient(uploaderId: $0, uploadToken: uploadToken, uploadTokens: uploadTokens, baseURL: baseURL,
-        cdnBaseURL: cdnBaseURL, humanCheck: humanCheck ?? webCheck, transport: transport)
+        cdnBaseURL: effectiveCDN, humanCheck: humanCheck ?? webCheck, transport: transport)
     }
     // The system's pickers offer only what the device has; an app's own picker offers every source.
     let offered = filePicker == nil ? AcceptedTypes(accept).available(sources) : sources
@@ -69,6 +84,16 @@ public struct CalmLensMediaPicker: View {
       folder: folder, uploads: uploaderId != nil, uploader: uploader, sources: uploaderId == nil ? [] : offered, onSelect: onSelect,
       onCancel: onCancel,
       onSelectionChange: onSelectionChange))
+    self.projectId = projectId
+    self.pickerToken = pickerToken
+    self.pickerTokens = pickerTokens
+    self.uploaderId = uploaderId
+    self.uploadToken = uploadToken
+    self.uploadTokens = uploadTokens
+    self.baseURL = baseURL
+    self.cdnBaseURL = cdnBaseURL
+    self.humanCheck = humanCheck
+    self.transport = transport
     self.messages = messages
     self.imageLoader = imageLoader
     usesWebCheck = uploaderId != nil && humanCheck == nil
@@ -76,9 +101,12 @@ public struct CalmLensMediaPicker: View {
   }
 
   public var body: some View {
+    let resolvedBase = baseURL ?? envBaseURL
+    let resolvedCDN = cdnBaseURL ?? envCDNBaseURL
+    let resolvedTransport = transport ?? envTransport
     VStack(spacing: 0) {
       if usesWebCheck { CalmLensHumanCheckHost(webCheck) }
-      PickerContent(model: model, messages: messages, imageLoader: imageLoader) { source in
+      PickerContent(model: model, messages: messages, imageLoader: imageLoader ?? envImageLoader) { source in
         if let filePicker {
           Task { model.upload(await filePicker.pick(from: source, multiple: model.multiple, accept: model.types.contentTypes)) }
         } else {
@@ -87,7 +115,21 @@ public struct CalmLensMediaPicker: View {
       }
     }
     .fileSources($adding, multiple: model.multiple, maxCount: model.maxSelected, types: model.types) { model.upload($0) }
-    .task { await model.loadIfNeeded() }
+    .task(id: "\(projectId)|\(pickerToken ?? "")|\(uploaderId ?? "")|\(resolvedBase ?? "")|\(resolvedCDN)") {
+      model.configureClient(
+        projectId: projectId,
+        pickerToken: pickerToken,
+        pickerTokens: pickerTokens,
+        uploaderId: uploaderId,
+        uploadToken: uploadToken,
+        uploadTokens: uploadTokens,
+        baseURL: resolvedBase,
+        cdnBaseURL: resolvedCDN,
+        humanCheck: humanCheck ?? webCheck,
+        transport: resolvedTransport
+      )
+      await model.loadIfNeeded()
+    }
   }
 }
 
@@ -96,7 +138,8 @@ public struct CalmLensMediaPicker: View {
 final class PickerModel: ObservableObject {
   static let searchDelay: UInt64 = 250_000_000
 
-  private let client: CalmLensPickerClient?
+  private var client: CalmLensPickerClient?
+  private var configuredKey: String?
   let multiple: Bool
   let maxSelected: Int?
   private let accept: String?
@@ -141,6 +184,25 @@ final class PickerModel: ObservableObject {
       self.uploads = UploaderModel(client: uploader, onUploaded: { [weak self] result in
         Task { await self?.uploaded(result) }
       }, onRejected: { _ in })
+    }
+  }
+
+  func configureClient(projectId: String, pickerToken: String?, pickerTokens: (@Sendable () async throws -> String)?,
+    uploaderId: String?, uploadToken: String?, uploadTokens: (@Sendable () async throws -> String)?,
+    baseURL: String?, cdnBaseURL: String, humanCheck: any HumanCheck, transport: (any CalmLensTransport)?)
+  {
+    let key = "\(projectId)|\(pickerToken ?? "")|\(uploaderId ?? "")|\(baseURL ?? "")|\(cdnBaseURL)"
+    guard key != configuredKey else { return }
+    configuredKey = key
+    if let rebuilt = try? CalmLensPickerClient(projectId: projectId, token: pickerToken, getToken: pickerTokens, baseURL: baseURL,
+      transport: transport)
+    {
+      client = rebuilt
+    }
+    if let uploaderId {
+      uploads?.configure(uploaderId: uploaderId, uploadToken: uploadToken, uploadTokens: uploadTokens,
+        baseURL: baseURL, cdnBaseURL: cdnBaseURL, humanCheck: humanCheck, transport: transport,
+        onUploaded: { [weak self] result in Task { await self?.uploaded(result) } }, onRejected: { _ in }, onFailed: { _ in })
     }
   }
 

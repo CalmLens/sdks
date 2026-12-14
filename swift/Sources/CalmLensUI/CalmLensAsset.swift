@@ -5,28 +5,6 @@
 #endif
 import SwiftUI
 
-/// Loads an image from a URL. The asset view loads with `URLSession` by default.
-public protocol CalmLensImageLoader: Sendable {
-  /// The image, or nil when it couldn't be loaded.
-  func load(_ url: URL) async -> Image?
-}
-
-/// Loads images with `URLSession`.
-public struct URLSessionImageLoader: CalmLensImageLoader {
-  public init() {}
-
-  public func load(_ url: URL) async -> Image? {
-    guard let (data, response) = try? await URLSession.shared.data(from: url), (response as? HTTPURLResponse)?.statusCode ?? 0 < 300 else {
-      return nil
-    }
-    #if os(macOS)
-      return NSImage(data: data).map(Image.init(nsImage:))
-    #else
-      return UIImage(data: data).map(Image.init(uiImage:))
-    #endif
-  }
-}
-
 /// Where a player was when it failed, so it resumes there beneath a fresh URL or the file.
 public struct MediaPlayback: Sendable, Equatable {
   /// Seconds from the start.
@@ -52,6 +30,8 @@ public struct CalmLensMediaSource: Identifiable {
   public let poster: URL?
   /// Audio's waveform peaks from 0 to 1.
   public let peaks: [Double]?
+  /// WebVTT captions when available.
+  public let captions: AssetView.Captions?
   /// Describes the media.
   public let alt: String
   /// Where to resume once `url` has loaded, after a failure.
@@ -81,7 +61,9 @@ public struct CalmLensAsset: View {
   private let alt: String?
   private let options: AssetView.Options
   private let messages: CalmLensMessages
-  private let imageLoader: any CalmLensImageLoader
+  private let imageLoader: (any CalmLensImageLoader)?
+  private let transport: (any CalmLensTransport)?
+  private let onExpired: (@Sendable () async throws -> String)?
   private let onOpen: ((URL) -> Void)?
   private var player: ((CalmLensMediaSource) -> AnyView)?
 
@@ -93,7 +75,7 @@ public struct CalmLensAsset: View {
   ///     without it an expired URL shows the unavailable notice
   ///   - onOpen: opens video, audio, documents and other files; `openURL` by default
   public init(src: String, alt: String? = nil, options: AssetView.Options = AssetView.Options(), messages: CalmLensMessages = .uploader,
-    transport: (any CalmLensTransport)? = nil, imageLoader: any CalmLensImageLoader = URLSessionImageLoader(),
+    transport: (any CalmLensTransport)? = nil, imageLoader: (any CalmLensImageLoader)? = nil,
     onExpired: (@Sendable () async throws -> String)? = nil, onOpen: ((URL) -> Void)? = nil)
   {
     _model = StateObject(wrappedValue: AssetModel(src: src, claims: options.viewerClaims, transport: transport, onExpired: onExpired))
@@ -102,6 +84,8 @@ public struct CalmLensAsset: View {
     self.options = options
     self.messages = messages
     self.imageLoader = imageLoader
+    self.transport = transport
+    self.onExpired = onExpired
     self.onOpen = onOpen
     player = nil
   }
@@ -118,7 +102,7 @@ public struct CalmLensAsset: View {
   /// can fall back from the stream to the file and refresh an expired URL.
   public init<Player: View>(src: String, alt: String? = nil, options: AssetView.Options = AssetView.Options(),
     messages: CalmLensMessages = .uploader, transport: (any CalmLensTransport)? = nil,
-    imageLoader: any CalmLensImageLoader = URLSessionImageLoader(), onExpired: (@Sendable () async throws -> String)? = nil,
+    imageLoader: (any CalmLensImageLoader)? = nil, onExpired: (@Sendable () async throws -> String)? = nil,
     onOpen: ((URL) -> Void)? = nil, @ViewBuilder player: @escaping (CalmLensMediaSource) -> Player)
   {
     self.init(src: src, alt: alt, options: options, messages: messages, transport: transport, imageLoader: imageLoader, onExpired: onExpired,
@@ -126,12 +110,31 @@ public struct CalmLensAsset: View {
     self.player = { AnyView(player($0)) }
   }
 
+  @Environment(\.calmLensImageLoader) private var envImageLoader
+  @Environment(\.calmLensViewerClaims) private var envClaims
+  @Environment(\.calmLensTransport) private var envTransport
+
+  private var resolvedOptions: AssetView.Options {
+    var copy = options
+    if copy.viewerClaims == nil { copy.viewerClaims = envClaims }
+    return copy
+  }
+
   public var body: some View {
-    AssetContent(model: model, alt: alt, options: options, messages: messages, imageLoader: imageLoader, onOpen: onOpen, player: player)
-      .task(id: src) {
-        model.use(src)
-        await model.load()
-      }
+    let effectiveOptions = resolvedOptions
+    AssetContent(
+      model: model,
+      alt: alt,
+      options: effectiveOptions,
+      messages: messages,
+      imageLoader: imageLoader ?? envImageLoader,
+      onOpen: onOpen,
+      player: player
+    )
+    .task(id: "\(src)|\(effectiveOptions.viewerClaims?.region ?? "")|\(effectiveOptions.viewerClaims?.ageConfirmed ?? false)") {
+      model.configure(src: src, claims: effectiveOptions.viewerClaims, transport: transport ?? envTransport, onExpired: onExpired)
+      await model.load()
+    }
   }
 }
 
@@ -229,7 +232,8 @@ struct AssetContent: View {
     let stream = view.stream.flatMap { $0 == model.failedStream ? nil : $0 }
     guard let address = stream ?? view.src, let url = URL(string: address) else { return nil }
     return CalmLensMediaSource(kind: view.kind, url: url, streaming: stream != nil,
-      poster: (view.poster ?? view.waveformURL).flatMap(URL.init(string:)), peaks: view.peaks, alt: description, resumeFrom: model.resume,
+      poster: (view.poster ?? view.waveformURL).flatMap(URL.init(string:)), peaks: view.peaks, captions: view.captions,
+      alt: description, resumeFrom: model.resume,
       failed: { playback in Task { await model.mediaFailed(playback, stream: stream) } }, loaded: { model.loaded() })
   }
 
@@ -294,8 +298,8 @@ struct RemoteImage: View {
 final class AssetModel: ObservableObject {
   private var given: String
   @Published private(set) var src: String
-  private let transport: (any CalmLensTransport)?
-  private let onExpired: (@Sendable () async throws -> String)?
+  private var transport: (any CalmLensTransport)?
+  private var onExpired: (@Sendable () async throws -> String)?
   @Published var claims: ViewerClaims?
   @Published var info: JSONValue?
   /// The availability the CDN gave when a resource failed, over the info's.
@@ -317,6 +321,16 @@ final class AssetModel: ObservableObject {
     self.claims = claims
     self.transport = transport
     self.onExpired = onExpired
+  }
+
+  func configure(src: String, claims: ViewerClaims?, transport: (any CalmLensTransport)?, onExpired: (@Sendable () async throws -> String)?) {
+    self.transport = transport
+    self.onExpired = onExpired
+    use(src)
+    if claims != self.claims {
+      self.claims = claims
+      availability = nil
+    }
   }
 
   /// The info with the CDN's later answer about availability.

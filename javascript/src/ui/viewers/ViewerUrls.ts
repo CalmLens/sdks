@@ -92,16 +92,60 @@ export class ViewerUrls {
   }
 }
 
+export const DEFAULT_MAX_TEXT_BYTES = 2 * 1024 * 1024;
+
+const readResponseWithLimit = async (
+  response: Response,
+  maxBytes: number,
+  signal: AbortSignal,
+): Promise<{ text: string; truncated: boolean }> => {
+  if (!response.body) {
+    const raw = await response.text();
+    const encoded = new TextEncoder().encode(raw);
+    if (encoded.byteLength <= maxBytes) return { text: raw, truncated: false };
+    return {
+      text: new TextDecoder("utf-8").decode(encoded.subarray(0, maxBytes)),
+      truncated: true,
+    };
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let bytes = 0;
+  let truncated = false;
+  let text = "";
+  try {
+    for (;;) {
+      if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+      const { done, value } = await reader.read();
+      if (done || !value) break;
+      if (bytes + value.byteLength > maxBytes) {
+        const slice = value.subarray(0, Math.max(0, maxBytes - bytes));
+        if (slice.byteLength > 0) text += decoder.decode(slice, { stream: true });
+        truncated = true;
+        await reader.cancel().catch(() => {});
+        break;
+      }
+      bytes += value.byteLength;
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    return { text, truncated };
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    throw error;
+  }
+};
+
 /**
- * Fetches a resource as text, asking for a fresh asset URL once when the response fails, as an
- * expired signed one does. A refusal with `asset/not-available` ends at once: the asset can't be
- * shown to this viewer.
+ * Fetches a resource as text up to `maxBytes` (2 MiB by default), asking for a fresh asset URL
+ * once when the response fails, as an expired signed one does.
  */
-export const fetchViewerText = async (
+export const fetchViewerTextWithLimit = async (
   urls: ViewerUrls,
   resource: ViewerResource,
   signal: AbortSignal,
-): Promise<string> => {
+  maxBytes = DEFAULT_MAX_TEXT_BYTES,
+): Promise<{ text: string; truncated: boolean }> => {
   let url = await urls.get(resource);
   for (;;) {
     let response: Response | undefined;
@@ -112,7 +156,7 @@ export const fetchViewerText = async (
     }
     if (response?.ok) {
       urls.loaded(resource);
-      return await response.text();
+      return await readResponseWithLimit(response, maxBytes, signal);
     }
     if (response && (await responseCode(response)) === "asset/not-available") {
       urls.unavailable();
@@ -123,3 +167,14 @@ export const fetchViewerText = async (
     url = await fresh;
   }
 };
+
+/**
+ * Fetches a resource as text, asking for a fresh asset URL once when the response fails, as an
+ * expired signed one does. A refusal with `asset/not-available` ends at once: the asset can't be
+ * shown to this viewer.
+ */
+export const fetchViewerText = async (
+  urls: ViewerUrls,
+  resource: ViewerResource,
+  signal: AbortSignal,
+): Promise<string> => (await fetchViewerTextWithLimit(urls, resource, signal)).text;

@@ -111,10 +111,15 @@ public struct CalmLensSpreadsheetViewer: View {
 
 private struct PDFPages {
   let document: PDFDocument
+  let initialPage: Int
   @MainActor func make() -> PDFView {
     let view = PDFView()
     view.autoScales = true
     view.document = document
+    if initialPage > 1, document.pageCount > 0 {
+      let index = max(0, min(initialPage - 1, document.pageCount - 1))
+      if let page = document.page(at: index) { view.go(to: page) }
+    }
     return view
   }
 }
@@ -133,17 +138,19 @@ extension PDFPages: UIViewRepresentable {
 /// Displays a rendered PDF in the platform's PDF viewer.
 public struct CalmLensDocumentViewer: View {
   let url: URL
+  let initialPage: Int
   let messages: CalmLensMessages
   @State private var document: PDFDocument?
   @State private var failed = false
-  public init(url: URL, messages: CalmLensMessages = .uploader) {
+  public init(url: URL, initialPage: Int = 1, messages: CalmLensMessages = .uploader) {
     self.url = url
+    self.initialPage = max(1, initialPage)
     self.messages = messages
   }
 
   public var body: some View {
     Group {
-      if let document { PDFPages(document: document).id(url) }
+      if let document { PDFPages(document: document, initialPage: initialPage).id(url) }
       else if failed { Link(messages["openDocument"], destination: url) }
       else { ProgressView() }
     }.frame(minHeight: 320, maxHeight: 560).task(id: url) {

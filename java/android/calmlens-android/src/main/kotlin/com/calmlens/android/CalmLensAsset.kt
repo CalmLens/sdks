@@ -2,8 +2,12 @@ package com.calmlens.android
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,22 +26,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.Constraints
-import kotlin.math.roundToInt
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -45,24 +48,29 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.calmlens.ErrorCodes
 import com.calmlens.Transport
 import com.calmlens.app.AssetView
 import com.calmlens.exception.CalmLensException
 import com.google.gson.JsonObject
-import java.net.HttpURLConnection
-import java.net.URL
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
-/** Loads an image from a URL; the asset view uses the platform's HTTP by default. */
+/** Loads an image from a URL; the asset view uses the cached OkHttp loader by default. */
 public fun interface CalmLensImageLoader {
-  /** The image, or null when it couldn't be loaded. Called off the main thread. */
-  public fun load(url: String): ImageBitmap?
+  /** The image, or null when it couldn't be loaded. */
+  public suspend fun load(url: String): ImageBitmap?
 }
 
 /** Where a player was when it failed, so it resumes there beneath a fresh URL or the file. */
@@ -77,6 +85,7 @@ public data class MediaPlayback(val positionSeconds: Double = 0.0, val playing: 
  * @property streaming whether [url] is the HLS stream
  * @property poster the preview still, if any: a video's poster or an audio waveform
  * @property peaks audio's waveform peaks from 0 to 1
+ * @property captions WebVTT captions when available
  * @property alt describes the media
  * @property resumeFrom where to resume once [url] has loaded, after a failure
  * @property failed call when the player fails, with where it was: a stream gives way to the file; a
@@ -90,6 +99,7 @@ public class CalmLensMediaSource internal constructor(
   public val streaming: Boolean,
   public val poster: String?,
   public val peaks: List<Double>?,
+  public val captions: AssetView.Captions?,
   public val alt: String,
   public val resumeFrom: MediaPlayback?,
   public val failed: (MediaPlayback?) -> Unit,
@@ -104,15 +114,6 @@ public class CalmLensMediaSource internal constructor(
  * that expires is replaced by a fresh one from [onExpired]. Age-restricted content stays behind its
  * notice until the viewer reveals it; content the CDN refuses shows the unavailable notice. Test
  * tags: `asset.image`, `asset.unavailable`, `asset.age-gate`, `asset.reveal` and `asset.open`.
- *
- * @param src the asset URL (`getAssetUrl`, or signed by your server)
- * @param alt describes the content; the asset's own alt text by default, `""` for decorative
- * @param options the display, viewer claims, lens, transform, widths and streaming
- * @param onExpired returns a fresh asset URL, signed by your server, once a signed one expires;
- *   without it an expired URL shows the unavailable notice
- * @param onOpen opens video, audio, documents and other files; an `ACTION_VIEW` intent by default
- * @param player plays video and audio in the app's player, such as ExoPlayer: call the source's
- *   `failed` when it fails and `loaded` once it has loaded
  */
 @Composable
 public fun CalmLensAsset(
@@ -121,20 +122,26 @@ public fun CalmLensAsset(
   alt: String? = null,
   options: AssetView.Options = AssetView.Options.DEFAULT,
   messages: CalmLensMessages = CalmLensMessages.uploader,
-  transport: Transport? = null,
-  imageLoader: CalmLensImageLoader = HttpImageLoader,
+  transport: Transport? = LocalCalmLensTransport.current,
+  imageLoader: CalmLensImageLoader = LocalCalmLensImageLoader.current,
   onExpired: (suspend () -> String)? = null,
   onOpen: ((String) -> Unit)? = null,
   player: (@Composable (CalmLensMediaSource) -> Unit)? = null,
 ) {
+  val envClaims = LocalCalmLensViewerClaims.current
+  val effectiveOptions = remember(options, envClaims) {
+    if (options.viewerClaims() == null && envClaims != null) options.withViewerClaims(envClaims) else options
+  }
   val scope = rememberCoroutineScope()
   val expired by rememberUpdatedState(onExpired)
-  val state = remember(src, options.viewerClaims()) {
-    AssetState(src, options.viewerClaims(), transport, scope) { expired?.invoke() }.also { it.refreshes = expired != null }
+  val openHandler by rememberUpdatedState(onOpen)
+  val state = remember(src, effectiveOptions.viewerClaims(), transport) {
+    AssetState(src, effectiveOptions.viewerClaims(), transport, scope) { expired?.invoke() }
+      .also { it.refreshes = expired != null }
   }
   state.refreshes = onExpired != null
   LaunchedEffect(state) { state.load() }
-  AssetContent(state, modifier, alt, options, messages, imageLoader, onOpen, player)
+  AssetContent(state, modifier, alt, effectiveOptions, messages, imageLoader, openHandler, player)
 }
 
 @Composable
@@ -177,12 +184,12 @@ internal fun AssetContent(
       text?.let { CalmLensTextViewer(it, modifier) } ?: androidx.compose.material3.CircularProgressIndicator()
       return
     }
-    view.kind() == "spreadsheet" && extracted != null -> return CalmLensSpreadsheetViewer(extracted, modifier)
+    view.kind() == "spreadsheet" && extracted != null -> return CalmLensSpreadsheetViewer(extracted, modifier, messages = messages)
     view.kind() == "document" && onOpen == null && view.src() != null ->
       return CalmLensDocumentViewer(view.src(), modifier, messages = messages)
   }
   val ratio = view.width()?.let { width -> view.height()?.takeIf { it > 0 }?.let { width.toFloat() / it } }
-  val shape = RoundedCornerShape(style.radius)
+  val shape = RoundedCornerShape(style.cornerRadius())
   Box(
     modifier.fillMaxWidth()
       .then(if (ratio != null) Modifier.ratioWithin(ratio) else Modifier.heightIn(min = 160.dp))
@@ -246,6 +253,7 @@ private fun mediaSource(view: AssetView, description: String, state: AssetState)
     streaming = stream != null,
     poster = view.poster() ?: view.waveformUrl(),
     peaks = view.peaks(),
+    captions = view.captions(),
     alt = description,
     resumeFrom = state.resume,
     failed = { playback -> state.mediaFailed(playback, stream) },
@@ -407,7 +415,7 @@ private fun Notice(content: @Composable () -> Unit) {
 
 @Composable
 private fun Placeholder(url: String?, loader: CalmLensImageLoader) {
-  if (url != null) RemoteImage(url, "", loader, Modifier.fillMaxSize())
+  if (url != null) RemoteImage(url, "", loader, Modifier.fillMaxSize().blur(20.dp), contentScale = ContentScale.Crop)
 }
 
 /** The image at the smallest width that covers the view, or its only URL. */
@@ -436,26 +444,81 @@ internal fun RemoteImage(
   failed: () -> Unit = {},
   contentScale: ContentScale = ContentScale.Fit,
 ) {
+  val currentLoaded by rememberUpdatedState(loaded)
+  val currentFailed by rememberUpdatedState(failed)
   val bitmap by produceState<ImageBitmap?>(null, url, loader) {
-    value = withContext(Dispatchers.IO) { loader.load(url) }
-    if (value == null) failed() else loaded()
+    value = loader.load(url)
+    if (value == null) currentFailed() else currentLoaded()
   }
   bitmap?.let { Image(it, description, modifier, contentScale = contentScale) }
 }
 
-/** Loads images over HTTP with the platform's [HttpURLConnection]. */
+/** Loads, downsamples, EXIF-orients, and caches remote images with OkHttp + [LruCache]. */
 public object HttpImageLoader : CalmLensImageLoader {
-  override fun load(url: String): ImageBitmap? = try {
-    val connection = URL(url).openConnection() as HttpURLConnection
-    try {
-      connection.connectTimeout = 15_000
-      connection.readTimeout = 30_000
-      if (connection.responseCode in 200..299) connection.inputStream.use { BitmapFactory.decodeStream(it)?.asImageBitmap() } else null
-    } finally {
-      connection.disconnect()
+  private const val MAX_DIMENSION = 2048
+  private const val CACHE_BYTES = 32 * 1024 * 1024
+
+  private val client: OkHttpClient by lazy {
+    OkHttpClient.Builder()
+      .connectTimeout(15, TimeUnit.SECONDS)
+      .readTimeout(30, TimeUnit.SECONDS)
+      .build()
+  }
+
+  private val cache = object : LruCache<String, Bitmap>(CACHE_BYTES) {
+    override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
+  }
+
+  override suspend fun load(url: String): ImageBitmap? {
+    cache.get(url)?.let { return it.asImageBitmap() }
+    return withContext(Dispatchers.IO) {
+      cache.get(url)?.let { return@withContext it.asImageBitmap() }
+      try {
+        val request = Request.Builder().url(url).build()
+        client.newCall(request).execute().use { response ->
+          if (!response.isSuccessful) return@withContext null
+          val bytes = response.body?.bytes() ?: return@withContext null
+          val decoded = decodeSampledOriented(bytes, MAX_DIMENSION) ?: return@withContext null
+          cache.put(url, decoded)
+          decoded.asImageBitmap()
+        }
+      } catch (_: IOException) {
+        null
+      }
     }
-  } catch (_: java.io.IOException) {
-    null
+  }
+
+  private fun decodeSampledOriented(bytes: ByteArray, maxDimension: Int): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    var sampleSize = 1
+    while (bounds.outWidth / sampleSize > maxDimension || bounds.outHeight / sampleSize > maxDimension) {
+      sampleSize *= 2
+    }
+    val bitmap = BitmapFactory.decodeByteArray(
+      bytes,
+      0,
+      bytes.size,
+      BitmapFactory.Options().apply { inSampleSize = sampleSize },
+    ) ?: return null
+    val orientation = runCatching {
+      ExifInterface(ByteArrayInputStream(bytes)).getAttributeInt(
+        ExifInterface.TAG_ORIENTATION,
+        ExifInterface.ORIENTATION_NORMAL,
+      )
+    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+    val matrix = Matrix()
+    when (orientation) {
+      ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+      ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+      ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+      ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.preScale(-1f, 1f)
+      ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.preScale(1f, -1f)
+      else -> return bitmap
+    }
+    val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+    if (rotated !== bitmap) bitmap.recycle()
+    return rotated
   }
 }
 

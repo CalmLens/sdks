@@ -3,6 +3,7 @@
 // app's picker, player and theme.
 // They are Expo native views, so an app needs a development build (not Expo Go).
 
+export * from "./hooks";
 import { requireNativeModule, requireNativeView } from "expo";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import {
@@ -71,6 +72,8 @@ export interface CalmLensCommentsProps {
   baseUrl?: string;
   /** The CDN, which serves the human check; `https://cdn.calmlens.com/v1` by default. */
   cdnBaseUrl?: string;
+  /** Whether to show others' comments, edits and removals as they happen; true by default. */
+  live?: boolean;
   messages?: CalmLensMessageOverrides;
   theme?: CalmLensTheme;
   onCommentPosted?: (comment: PostedComment) => void;
@@ -107,6 +110,14 @@ export interface UploadedFile {
   contentType: string;
 }
 
+/** A file the uploader couldn't upload or have checked. */
+export interface UploadFailure {
+  errorCode: string | null;
+  assetId: string | null;
+  name: string;
+  contentType: string;
+}
+
 export interface CalmLensUploaderProps {
   uploaderId: string;
   /** A token your server signed for the reader (`uploadTokens.sign`), when the uploader needs one. */
@@ -130,6 +141,8 @@ export interface CalmLensUploaderProps {
   onUploaded?: (file: UploadedFile) => void;
   /** Called with each upload that was blocked or purged. */
   onRejected?: (file: UploadedFile) => void;
+  /** Called with each file that failed to upload or check. */
+  onFailed?: (failure: UploadFailure) => void;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -222,6 +235,8 @@ export interface MediaPlayerSource {
   poster?: string;
   /** Audio's waveform peaks from 0 to 1. */
   peaks?: readonly number[];
+  /** WebVTT captions when available. */
+  captions?: { src: string; language?: string | null };
   /** Describes the media. */
   alt: string;
   /** Where to resume once `src` has loaded, after a failure. */
@@ -282,7 +297,10 @@ const CalmLens = requireNativeModule<{
 
 /** Answers a view's request for text, such as an upload token, with what `get` resolves to. */
 const answerText = (requestId: string, get: (() => Promise<string>) | undefined) => {
-  if (!get) return;
+  if (!get) {
+    void CalmLens.resolveText(requestId, null, "No callback provided");
+    return;
+  }
   get().then(
     (text) => CalmLens.resolveText(requestId, text, null),
     (error: unknown) =>
@@ -316,6 +334,9 @@ const NativeUploader = nativeView("CalmLensUploaderView");
 const NativeViewer = nativeView("CalmLensViewerView");
 const NativeAsset = nativeView("CalmLensAssetView");
 const NativeMediaPicker = nativeView("CalmLensMediaPickerView");
+const NativeImage = nativeView("CalmLensImageView");
+const NativeVideo = nativeView("CalmLensVideoView");
+const NativeComposer = nativeView("CalmLensComposerView");
 
 /**
  * Lets the reader choose one or several of a project's assets: its folders, a search across every
@@ -411,13 +432,13 @@ function useAuthorToken(authorToken: CalmLensCommentsProps["authorToken"]): Auth
   const getterRef = useRef(isFunction ? authorToken : undefined);
   getterRef.current = isFunction ? authorToken : undefined;
 
-  const [state, setState] = useState<AuthorTokenState>({ token: null, pending: true });
+  const [state, setState] = useState<AuthorTokenState>(() => ({
+    token: isFunction ? null : (authorToken ?? null),
+    pending: isFunction,
+  }));
 
   useEffect(() => {
-    if (!isFunction) {
-      setState((prev) => (prev.pending ? prev : { token: null, pending: true }));
-      return;
-    }
+    if (!isFunction) return;
     let current = true;
     setState((prev) => (prev.pending ? prev : { token: prev.token, pending: true }));
     Promise.resolve()
@@ -451,6 +472,7 @@ export function CalmLensUploader({
   pick,
   onUploaded,
   onRejected,
+  onFailed,
   theme,
   style,
   ...props
@@ -469,6 +491,7 @@ export function CalmLensUploader({
       }
       onUploaded={(event: Event<UploadedFile>) => onUploaded?.(event.nativeEvent)}
       onRejected={(event: Event<UploadedFile>) => onRejected?.(event.nativeEvent)}
+      onFailed={(event: Event<UploadFailure>) => onFailed?.(event.nativeEvent)}
       style={style}
     />
   );
@@ -547,6 +570,7 @@ export type CalmLensSpreadsheetViewerProps = CalmLensTextViewerProps & { pageSiz
 export type CalmLensDocumentViewerProps = ViewerProps & {
   /** URL of the rendered PDF. */
   src: string;
+  initialPage?: number;
   messages?: CalmLensMessageOverrides;
 };
 
@@ -573,6 +597,7 @@ export function CalmLensSpreadsheetViewer({
 
 export function CalmLensDocumentViewer({
   src,
+  initialPage,
   messages,
   theme,
   style,
@@ -581,8 +606,129 @@ export function CalmLensDocumentViewer({
     <NativeViewer
       kind="document"
       src={src}
+      initialPage={initialPage}
       messages={messages}
       theme={themeProp(theme)}
+      style={style}
+    />
+  );
+}
+
+export interface CalmLensImageProps {
+  src: string;
+  alt?: string;
+  widths?: number[];
+  lens?: string;
+  transform?: string | Record<string, unknown>;
+  viewerClaims?: { region?: string; ageConfirmed?: boolean };
+  contentMode?: "fit" | "fill";
+  theme?: CalmLensTheme;
+  onLoad?: () => void;
+  onError?: () => void;
+  style?: StyleProp<ViewStyle>;
+}
+
+/** Responsive image component backed by native SwiftUI / Compose caching & placeholder blur. */
+export function CalmLensImage({
+  viewerClaims,
+  transform,
+  onLoad,
+  onError,
+  theme,
+  style,
+  ...props
+}: CalmLensImageProps): ReactNode {
+  return (
+    <NativeImage
+      {...props}
+      theme={themeProp(theme)}
+      region={viewerClaims?.region}
+      ageConfirmed={viewerClaims?.ageConfirmed ?? false}
+      transform={transform === undefined ? undefined : JSON.stringify(transform)}
+      onLoad={() => onLoad?.()}
+      onError={() => onError?.()}
+      style={style}
+    />
+  );
+}
+
+export interface CalmLensVideoProps {
+  src: string;
+  stream?: boolean;
+  captions?: boolean;
+  alt?: string;
+  viewerClaims?: { region?: string; ageConfirmed?: boolean };
+  messages?: CalmLensMessageOverrides;
+  theme?: CalmLensTheme;
+  style?: StyleProp<ViewStyle>;
+}
+
+/** Video player component with adaptive HLS fallback and WebVTT captions overlay. */
+export function CalmLensVideo({
+  viewerClaims,
+  theme,
+  style,
+  ...props
+}: CalmLensVideoProps): ReactNode {
+  return (
+    <NativeVideo
+      {...props}
+      theme={themeProp(theme)}
+      region={viewerClaims?.region}
+      ageConfirmed={viewerClaims?.ageConfirmed ?? false}
+      style={style}
+    />
+  );
+}
+
+export interface ComposerSubmission {
+  text: string;
+  assetIds: string[];
+  files: { name: string; contentType: string }[];
+}
+
+export interface CalmLensComposerProps {
+  defaultValue?: string;
+  placeholder?: string;
+  maxLength?: number;
+  allowEmpty?: boolean;
+  clearOnSubmit?: boolean;
+  accept?: string[];
+  multiple?: boolean;
+  maxFiles?: number;
+  attachments?: boolean;
+  uploaderId?: string;
+  uploadToken?: string;
+  uploadTokens?: () => Promise<string>;
+  baseUrl?: string;
+  cdnBaseUrl?: string;
+  messages?: CalmLensMessageOverrides;
+  theme?: CalmLensTheme;
+  onSubmit: (submission: ComposerSubmission) => void;
+  onCancel?: () => void;
+  style?: StyleProp<ViewStyle>;
+}
+
+/** Native multiline text and media composer with optional direct CalmLens attachment uploads. */
+export function CalmLensComposer({
+  uploadTokens,
+  onSubmit,
+  onCancel,
+  theme,
+  style,
+  ...props
+}: CalmLensComposerProps): ReactNode {
+  return (
+    <NativeComposer
+      {...props}
+      theme={themeProp(theme)}
+      requestsUploadTokens={uploadTokens !== undefined}
+      onUploadTokenRequest={(event: Event<{ requestId: string }>) =>
+        answerText(event.nativeEvent.requestId, uploadTokens)
+      }
+      cancellable={onCancel !== undefined}
+      onSubmit={(event: Event<ComposerSubmission>) => onSubmit(event.nativeEvent)}
+      onCancel={() => onCancel?.()}
       style={style}
     />
   );

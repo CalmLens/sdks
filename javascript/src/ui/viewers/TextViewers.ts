@@ -9,22 +9,25 @@ import type {
 } from "./ViewerAsset";
 import { type AssetViewer, ViewerBase, viewerId } from "./ViewerBase";
 import { formatViewerMessage } from "./ViewerMessages";
-import { fetchViewerText, type ViewerUrls } from "./ViewerUrls";
+import { DEFAULT_MAX_TEXT_BYTES, fetchViewerTextWithLimit, type ViewerUrls } from "./ViewerUrls";
 
 /**
  * The text to show: `text`, then `getText`, then the inline `content.extractedText`, then a text
- * asset's `original` file.
+ * asset's `original` file (capped at 2 MiB via streaming read).
  */
 const readText = async (
   { asset, text, getText }: ViewerOptions & ViewerTextOptions,
   urls: ViewerUrls,
   signal: AbortSignal,
-): Promise<string> => {
-  if (text !== undefined) return text;
-  if (getText) return await getText();
+): Promise<{ text: string; truncated: boolean }> => {
+  if (text !== undefined) {
+    return { text, truncated: false };
+  }
+  if (getText) return { text: await getText(), truncated: false };
   const extracted = asset.content?.extractedText;
-  if (extracted?.type === "string") return extracted.content;
-  if (asset.type === "plaintext-document") return await fetchViewerText(urls, "original", signal);
+  if (extracted?.type === "string") return { text: extracted.content, truncated: false };
+  if (asset.type === "plaintext-document")
+    return await fetchViewerTextWithLimit(urls, "original", signal, DEFAULT_MAX_TEXT_BYTES);
   throw new Error("The asset has no text to show");
 };
 
@@ -53,7 +56,7 @@ class TextViewer extends ViewerBase<TextViewerOptions> {
 
   protected async load(signal: AbortSignal) {
     this.frame.replaceChildren(this.loadingNotice());
-    const text = await readText(this.options, this.urls, signal);
+    const { text, truncated } = await readText(this.options, this.urls, signal);
     if (signal.aborted) return;
     const content = el("pre", { "data-cl-part": "viewer-text", dir: "auto" });
     // Text nodes keep markup inert: nothing in the text is ever parsed as HTML.
@@ -67,7 +70,10 @@ class TextViewer extends ViewerBase<TextViewerOptions> {
           "aria-label": this.options.label || this.messages.textLabel,
           tabindex: 0,
         },
-        [content],
+        [
+          truncated && el("p", { "data-cl-part": "viewer-notice" }, [this.messages.textTruncated]),
+          content,
+        ],
       ),
     );
     this.state = "loaded";
@@ -110,41 +116,44 @@ class SpreadsheetViewer extends ViewerBase<SpreadsheetViewerOptions> {
 
   protected async load(signal: AbortSignal) {
     this.frame.replaceChildren(this.loadingNotice());
-    const text = await readText(this.options, this.urls, signal);
+    const { text } = await readText(this.options, this.urls, signal);
     if (signal.aborted) return;
     this.#sheets = parseSpreadsheetText(text);
     this.#selected = 0;
     this.#pages = this.#sheets.map(() => 0);
     if (!this.#sheets.length)
       this.#sheets = [{ name: "", hidden: false, rows: [], columns: [], notes: [] }];
+    const hasTabs = this.#sheets.length > 1;
     const tablist = el("div", {
       "data-cl-part": "viewer-tabs",
       role: "tablist",
       "aria-label": this.messages.sheets,
     });
     const panelId = viewerId("sheet");
-    this.#tabs = this.#sheets.map((sheet, index) => {
-      const tab = el(
-        "button",
-        {
-          type: "button",
-          role: "tab",
-          id: viewerId("sheet-tab"),
-          "aria-controls": panelId,
-          "data-cl-part": "viewer-tab",
-          "data-cl-hidden": sheet.hidden,
-        },
-        [
-          sheet.hidden
-            ? formatViewerMessage(this.messages.hiddenSheet, { name: sheet.name })
-            : sheet.name || String(index + 1),
-        ],
-      );
-      tab.addEventListener("click", () => this.#select(index));
-      tab.addEventListener("keydown", (event) => this.#onTabKey(event, index));
-      return tab;
-    });
-    tablist.append(...this.#tabs);
+    this.#tabs = hasTabs
+      ? this.#sheets.map((sheet, index) => {
+          const tab = el(
+            "button",
+            {
+              type: "button",
+              role: "tab",
+              id: viewerId("sheet-tab"),
+              "aria-controls": panelId,
+              "data-cl-part": "viewer-tab",
+              "data-cl-hidden": sheet.hidden,
+            },
+            [
+              sheet.hidden
+                ? formatViewerMessage(this.messages.hiddenSheet, { name: sheet.name })
+                : sheet.name || String(index + 1),
+            ],
+          );
+          tab.addEventListener("click", () => this.#select(index));
+          tab.addEventListener("keydown", (event) => this.#onTabKey(event, index));
+          return tab;
+        })
+      : [];
+    if (hasTabs) tablist.append(...this.#tabs);
     this.#panel = el("div", {
       "data-cl-part": "viewer-panel",
       role: "tabpanel",
@@ -155,7 +164,7 @@ class SpreadsheetViewer extends ViewerBase<SpreadsheetViewerOptions> {
     this.frame.replaceChildren(
       el("div", { "data-cl-part": "viewer-sheets", role: "group", "aria-label": label }, [
         // One sheet needs no tabs to choose it.
-        this.#sheets.length > 1 && tablist,
+        hasTabs && tablist,
         this.#panel,
       ]),
     );
@@ -192,12 +201,16 @@ class SpreadsheetViewer extends ViewerBase<SpreadsheetViewerOptions> {
       tab.tabIndex = tabIndex === index ? 0 : -1;
     });
     const tab = this.#tabs[index];
-    if (tab) this.#panel?.setAttribute("aria-labelledby", tab.id);
-    else
+    if (tab) {
+      this.#panel?.removeAttribute("aria-label");
+      this.#panel?.setAttribute("aria-labelledby", tab.id);
+    } else {
+      this.#panel?.removeAttribute("aria-labelledby");
       this.#panel?.setAttribute(
         "aria-label",
         this.#sheets[index]?.name || this.messages.spreadsheetLabel,
       );
+    }
     this.#renderSheet();
   }
 
@@ -246,10 +259,19 @@ class SpreadsheetViewer extends ViewerBase<SpreadsheetViewerOptions> {
       const go = (offset: number) => {
         this.#pages[this.#selected] = pageIndex + offset;
         this.#renderSheet();
-        // Keep the focus on the pager after it was re-rendered.
-        panel
-          .querySelector<HTMLButtonElement>(`[data-cl-pager="${offset < 0 ? "previous" : "next"}"]`)
-          ?.focus();
+        // Keep focus on the clicked pager unless reaching a boundary disabled it; then fall back to
+        // its enabled sibling (or the panel) so focus is never sent to a disabled button.
+        const primary = panel.querySelector<HTMLButtonElement>(
+          `[data-cl-pager="${offset < 0 ? "previous" : "next"}"]`,
+        );
+        if (primary && !primary.disabled) {
+          primary.focus();
+          return;
+        }
+        const sibling = panel.querySelector<HTMLButtonElement>(
+          `[data-cl-pager="${offset < 0 ? "next" : "previous"}"]`,
+        );
+        (sibling && !sibling.disabled ? sibling : panel).focus();
       };
       const previous = el(
         "button",

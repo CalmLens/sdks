@@ -118,18 +118,18 @@ jobs:
       - name: Import Check
         run: >
           node -e "const { CalmLensServerClient } =
-          require('@calmlens/sdk/server'); new CalmLensServerClient({ apiKey:
+          require('calmlens/server'); new CalmLensServerClient({ apiKey:
           'k', projectId: 'p' })"
 
-          node -e "const { CalmLensAppClient } = require('@calmlens/sdk/app');
+          node -e "const { CalmLensAppClient } = require('calmlens/app');
           new CalmLensAppClient({ uploaderId: 'u' })"
 
           node --input-type=module -e "const { CalmLensServerClient } = await
-          import('@calmlens/sdk/server'); new CalmLensServerClient({ apiKey:
+          import('calmlens/server'); new CalmLensServerClient({ apiKey:
           'k', projectId: 'p' })"
 
           node --input-type=module -e "const { CalmLensAppClient } = await
-          import('@calmlens/sdk/app'); new CalmLensAppClient({ uploaderId:
+          import('calmlens/app'); new CalmLensAppClient({ uploaderId:
           'u' })"
         working-directory: javascript
   java:
@@ -170,12 +170,13 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Tests
-        run: swift test
+        run: swift test && swift test --package-path swift/UITests
       - name: iOS Tests
         run: |
           device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone[^(]*\([0-9A-F-]{36}\)' | grep -oE '[0-9A-F-]{36}')
           xcodebuild test -quiet -scheme CalmLens-Package -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO \
             -resultBundlePath "$RUNNER_TEMP/ios-tests.xcresult"
+          (cd swift/UITests && xcodebuild test -quiet -scheme CalmLensUITests -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO)
       # xcodebuild names only the failing test function, so list each failing case and its issue.
       - name: iOS test failures
         if: failure()
@@ -209,6 +210,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
+      - name: Install and Build JS SDK
+        run: bun install --frozen-lockfile --ignore-scripts && bun run --cwd javascript build
       - name: Install
         run: bun install --frozen-lockfile --ignore-scripts
         working-directory: react-native

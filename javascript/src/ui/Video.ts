@@ -29,6 +29,8 @@ export interface VideoOptions {
    * without captions plays the same either way.
    */
   captions?: boolean;
+  /** BCP 47 language tag for the captions `<track>` (`srclang`), such as `"en"`. */
+  captionsLanguage?: string;
   /** Replaces the component's text, such as the captions track's label (`captions`). */
   messages?: Partial<CalmLensMessages>;
   /** The viewer's region and age confirmation, added to every request. */
@@ -62,6 +64,7 @@ export const getVideoView = (options: VideoOptions): VideoView => {
         ? undefined
         : {
             src: appendAssetLocation(base, { resource: "captions", viewerClaims: claims }),
+            language: options.captionsLanguage,
             label: resolveMessages(options.messages).captions,
           },
   };

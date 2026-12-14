@@ -39,7 +39,7 @@ test("Changesets versions all seven SDKs and generates native changelogs and a r
     }
     writeFileSync(
       join(root, ".changeset/roundtrip.md"),
-      '---\n"@calmlens/sdk": patch\n"@calmlens/sdk-python": patch\n"@calmlens/sdk-ruby": patch\n"@calmlens/sdk-rust": patch\n"@calmlens/sdk-java": patch\n"@calmlens/sdk-go": patch\n"@calmlens/sdk-php": patch\n"@calmlens/sdk-swift": patch\n---\n\nExercise native release adapters.\n\nA second paragraph.\n',
+      '---\n"calmlens": patch\n"@calmlens/sdk-python": patch\n"@calmlens/sdk-ruby": patch\n"@calmlens/sdk-rust": patch\n"@calmlens/sdk-java": patch\n"@calmlens/sdk-go": patch\n"@calmlens/sdk-php": patch\n"@calmlens/sdk-swift": patch\n---\n\nExercise native release adapters.\n\nA second paragraph.\n',
     );
     execFileSync("git", ["init", "-b", "main"], { cwd: root, stdio: "ignore" });
     execFileSync("bun", ["run", "release:version"], { cwd: root, stdio: "inherit" });

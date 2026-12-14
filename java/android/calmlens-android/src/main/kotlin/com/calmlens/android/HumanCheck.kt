@@ -2,18 +2,26 @@ package com.calmlens.android
 
 import android.annotation.SuppressLint
 import android.net.Uri
+import android.view.ViewGroup
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -28,6 +36,8 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Runs CalmLens's human check (Cloudflare Turnstile on the CDN's own page) in a WebView, for projects
@@ -44,6 +54,7 @@ public class WebViewHumanCheck(
 ) : HumanCheck {
   internal class Pending(val url: String, val result: CompletableFuture<String>) {
     var interactive by mutableStateOf(false)
+    var webView: WebView? = null
   }
 
   internal var pending by mutableStateOf<Pending?>(null)
@@ -95,6 +106,10 @@ public class WebViewHumanCheck(
     }
   }
 
+  internal fun failLoad(pending: Pending) {
+    pending.result.completeExceptionally(CalmLensException.of(TURNSTILE_FAILED, "The human check failed to load"))
+  }
+
   internal fun cancel() {
     pending?.result?.completeExceptionally(CalmLensException.of(ErrorCodes.SDK_CANCELLED, "The human check was closed"))
   }
@@ -114,45 +129,92 @@ public class WebViewHumanCheck(
 }
 
 /** Shows [check]'s page while a view waits for it: hidden, or in a dialog once it needs a click. */
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
 public fun HumanCheckHost(check: WebViewHumanCheck) {
   val pending = check.pending ?: return
-  if (pending.interactive) {
-    Dialog(onDismissRequest = { check.cancel() }) {
-      Box(Modifier.fillMaxWidth().height(160.dp).testTag("human-check")) { HumanCheckPage(check, pending) }
-    }
-  } else {
-    Box(Modifier.size(1.dp)) { HumanCheckPage(check, pending) }
-  }
-}
+  val context = LocalContext.current
+  var webView by remember(pending) { mutableStateOf<WebView?>(null) }
 
-/** Keeps the check's page on the CDN: other pages never load in its main frame. */
-internal class HumanCheckClient(private val check: WebViewHumanCheck) : WebViewClient() {
-  override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-    request.isForMainFrame && !check.isCdnPage(request.url)
-}
-
-@SuppressLint("SetJavaScriptEnabled")
-@Composable
-private fun HumanCheckPage(check: WebViewHumanCheck, pending: WebViewHumanCheck.Pending) {
-  AndroidView(
-    factory = { context ->
+  LaunchedEffect(pending) {
+    val created = withContext(Dispatchers.Main) {
       WebView(context).apply {
         settings.javaScriptEnabled = true
-        webViewClient = HumanCheckClient(check)
+        webViewClient = HumanCheckClient(check, pending)
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
           pending.result.completeExceptionally(
             CalmLensException.of(WebViewHumanCheck.TURNSTILE_FAILED, "This device's WebView can't run the human check"),
           )
-          return@apply
+        } else {
+          // Only the CDN's page in the main frame can post to the app, not frames or pages from elsewhere.
+          WebViewCompat.addWebMessageListener(this, "CalmLensHumanCheck", setOf(check.cdnOrigin)) { _, message, _, isMainFrame, _ ->
+            val text = message.data
+            if (isMainFrame && text != null) check.receive(pending, text)
+          }
+          loadUrl(pending.url)
         }
-        // Only the CDN's page in the main frame can post to the app, not frames or pages from elsewhere.
-        WebViewCompat.addWebMessageListener(this, "CalmLensHumanCheck", setOf(check.cdnOrigin)) { _, message, _, isMainFrame, _ ->
-          val text = message.data
-          if (isMainFrame && text != null) check.receive(pending, text)
-        }
-        loadUrl(pending.url)
       }
+    }
+    pending.webView = created
+    webView = created
+  }
+
+  DisposableEffect(pending) {
+    onDispose {
+      val current = pending.webView
+      pending.webView = null
+      current?.let {
+        (it.parent as? ViewGroup)?.removeView(it)
+        it.stopLoading()
+        it.destroy()
+      }
+    }
+  }
+
+  val activeWebView = webView ?: return
+  if (pending.interactive) {
+    Dialog(onDismissRequest = { check.cancel() }) {
+      Box(Modifier.fillMaxWidth().height(160.dp).testTag("human-check")) { HumanCheckPage(activeWebView) }
+    }
+  } else {
+    Box(Modifier.size(1.dp)) { HumanCheckPage(activeWebView) }
+  }
+}
+
+/** Keeps the check's page on the CDN: other pages never load in its main frame. */
+internal class HumanCheckClient(
+  private val check: WebViewHumanCheck,
+  private val pending: WebViewHumanCheck.Pending? = null,
+) : WebViewClient() {
+  override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+    request.isForMainFrame && !check.isCdnPage(request.url)
+
+  override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+    if (request.isForMainFrame) pending?.let { check.failLoad(it) }
+  }
+
+  override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
+    if (request.isForMainFrame && errorResponse.statusCode >= 400) pending?.let { check.failLoad(it) }
+  }
+}
+
+@Composable
+private fun HumanCheckPage(webView: WebView) {
+  AndroidView(
+    factory = { context ->
+      FrameLayout(context).apply { attachWebView(this, webView) }
     },
+    update = { container -> attachWebView(container, webView) },
+    onRelease = { container -> container.removeAllViews() },
+  )
+}
+
+private fun attachWebView(container: FrameLayout, webView: WebView) {
+  if (webView.parent === container) return
+  (webView.parent as? ViewGroup)?.removeView(webView)
+  container.removeAllViews()
+  container.addView(
+    webView,
+    FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
   )
 }

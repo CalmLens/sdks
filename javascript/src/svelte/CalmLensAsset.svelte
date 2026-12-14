@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, type Snippet } from "svelte";
+  import { onMount, type Snippet, untrack } from "svelte";
   import { renderFileIconSvg } from "../file-icons.js";
   import {
     ASSET_FILE_ICON_SIZE,
@@ -19,10 +19,12 @@
     isImageReady,
     isMountedViewerKind,
     MediaStreamPlayer,
+    mergeIcons,
     renderViewerPreview,
     resolveMessages,
     widgetButtons,
   } from "../ui.js";
+  import { getCalmLensContext } from "./context.js";
   import Icon from "./Icon.svelte";
 
   let {
@@ -51,16 +53,33 @@
     onTimeUpdate,
     renderUnavailable,
     renderAgeGate,
+    class: className,
+    style: styleAttr,
+    ...rest
   }: AssetProps & {
     renderUnavailable?: Snippet;
     renderAgeGate?: Snippet<[{ placeholderUrl?: string; confirm?: () => void }]>;
+    class?: string;
+    style?: string;
+    [attribute: string]: unknown;
   } = $props();
 
-  const messages = $derived(resolveMessages(overrides));
+  const provided = getCalmLensContext();
+  const effectiveClaims = $derived(
+    provided?.viewerClaims || viewerClaims
+      ? { ...provided?.viewerClaims, ...viewerClaims }
+      : undefined,
+  );
+  const effectiveMessages = $derived(
+    provided?.messages || overrides ? { ...provided?.messages, ...overrides } : undefined,
+  );
+  const effectiveIcons = $derived(mergeIcons(provided?.icons, icons));
+
+  const messages = $derived(resolveMessages(effectiveMessages));
   const options = $derived({
     src,
     display,
-    viewerClaims,
+    viewerClaims: effectiveClaims,
     info,
     image: imageOptions,
     video: videoOptions,
@@ -68,7 +87,7 @@
     spreadsheet,
     onExpired,
     alt: altProp,
-    icons,
+    icons: effectiveIcons,
   });
   let version = $state(0);
   const session = new AssetSession(() => {
@@ -81,6 +100,16 @@
   // The caller's alt, or the asset's own once its info arrives.
   const alt = $derived(assetAlt(altProp, sessionState.info));
   const view: AssetView = $derived(getAssetView(options, sessionState));
+  const websiteLabel = $derived(
+    view.kind === "website"
+      ? alt ||
+          (view.link
+            ? new URL(view.link).host
+            : sessionState.info?.name ||
+              messages.openWebsite.replace(/\{host\}/g, "").trim() ||
+              undefined)
+      : undefined,
+  );
   const loadKey = $derived(getAssetViewKey(view));
   const ratio = $derived(getAssetAspectRatio(view, sessionState.info, aspectRatio));
   let load: "loading" | "loaded" | "error" = $state("loading");
@@ -96,6 +125,7 @@
     playing: !element.paused && !element.ended,
   });
   const streams = new MediaStreamPlayer((element) => {
+    if (!onExpired) return false;
     session.mediaFailed(failedAt(element));
     return true;
   });
@@ -103,19 +133,23 @@
   // The info is read once mounted, never during server rendering.
   $effect(() => {
     void sessionState;
-    if (mounted) session.load();
+    if (mounted) untrack(() => session.load());
   });
   // A video or audio stream plays through its element, so it starts after the render.
-  $effect(() => streams.update(media, view));
+  $effect(() => {
+    const currentView = view;
+    const element = media;
+    untrack(() => streams.update(element, currentView));
+  });
   $effect(() => {
     void sessionState;
-    viewers.update(
-      viewerRoot,
-      isMountedViewerKind(view.kind) ? view.kind : undefined,
-      getMountedViewerOptions(options, session),
-      (viewerState) => {
+    const rootEl = viewerRoot;
+    const viewerKind = isMountedViewerKind(view.kind) ? view.kind : undefined;
+    const viewerOptions = getMountedViewerOptions(options, session);
+    untrack(() =>
+      viewers.update(rootEl, viewerKind, viewerOptions, (viewerState) => {
         if (viewerState !== "loading") load = viewerState;
-      },
+      }),
     );
   });
   onMount(() => {
@@ -131,24 +165,26 @@
     void loadKey;
     load = "loading";
     instant = false;
+    played = 0;
   });
   $effect(() => {
     void loadKey;
-    if (!image) return;
+    const currentImage = image;
+    if (!currentImage) return;
     loadStartedAt = performance.now();
     // An image that loaded before hydration or from the browser cache shows without fading.
-    if (isImageReady(image)) {
+    if (isImageReady(currentImage)) {
       instant = true;
       load = "loaded";
     }
   });
   $effect(() => {
-    if (load === "loaded") onLoad?.();
-    if (load === "error") onError?.();
+    if (load === "loaded") untrack(() => onLoad?.());
+    if (load === "error") untrack(() => onError?.());
   });
   // What was shown of an available asset failed to load: a load error.
   $effect(() => {
-    if (sessionState.failed) onError?.();
+    if (sessionState.failed) untrack(() => onError?.());
   });
   const availability = $derived(
     view.kind === "unavailable"
@@ -160,8 +196,18 @@
           : "available",
   );
   $effect(() => {
-    if (availability) onAvailabilityChange?.(availability);
+    if (availability) untrack(() => onAvailabilityChange?.(availability));
   });
+
+  export function refresh() {
+    return session.refresh();
+  }
+  export function play() {
+    return media?.play();
+  }
+  export function pause() {
+    media?.pause();
+  }
 
   const onMediaError = (event: Event) => {
     const element = event.currentTarget as HTMLMediaElement;
@@ -216,6 +262,9 @@
 {/snippet}
 
 <figure
+  {...rest}
+  class={className}
+  style={styleAttr}
   data-cl-widget="asset"
   data-cl-kind={view.kind}
   data-cl-state={load}
@@ -241,9 +290,7 @@
     {/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: the screenshot scrolls, so keyboards must reach it -->
-    <section data-cl-part="asset-scroll" aria-label={alt || undefined} tabindex="0">
-      {@render still(view)}
-    </section>
+    <section data-cl-part="asset-scroll" aria-label={websiteLabel} tabindex="0">{@render still(view)}</section>
   {:else if view.kind === "video"}
     <!-- svelte-ignore a11y_media_has_caption -->
     <video
@@ -277,7 +324,19 @@
     </video>
   {:else if view.kind === "audio"}
     {#if view.waveformUrl || view.peaks}
-      <div data-cl-part="asset-waveform">
+      <!-- svelte-ignore a11y_click_events_have_key_events -->
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <!-- biome-ignore lint/a11y/noStaticElementInteractions: pointer seek convenience on decorative waveform; native audio controls provide keyboard seek -->
+      <div
+        data-cl-part="asset-waveform"
+        onclick={(event) => {
+          if (!media || !Number.isFinite(media.duration) || media.duration <= 0) return;
+          const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+          if (rect.width <= 0) return;
+          const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+          media.currentTime = ratio * media.duration;
+        }}
+      >
         {#if view.waveformUrl}
           <img data-cl-part="asset-wave" src={view.waveformUrl} alt="" aria-hidden="true" />
         {/if}
@@ -285,11 +344,7 @@
           <!-- Decorative: the audio element's own controls report its progress. -->
           <div
             data-cl-part="asset-progress"
-            role="progressbar"
             aria-hidden="true"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={played}
             style:--calmlens-played={`${played}%`}
           >
             <div data-cl-part="asset-peaks">
@@ -302,7 +357,7 @@
         {/if}
       </div>
     {/if}
-    <!-- biome-ignore lint/a11y/useMediaCaption: audio has no captions track to add here -->
+    <!-- biome-ignore lint/a11y/useMediaCaption: captions track added when the asset has one -->
     <audio
       bind:this={media}
       data-cl-part="asset-content"
@@ -312,13 +367,24 @@
       muted={videoOptions?.muted}
       loop={videoOptions?.loop}
       preload="metadata"
+      crossorigin={view.captions ? "anonymous" : undefined}
       aria-label={alt || undefined}
       onloadedmetadata={onLoadedMetadata}
       onerror={onMediaError}
       onplay={() => onPlay?.()}
       onended={() => onEnded?.()}
       ontimeupdate={onMediaTime}
-    ></audio>
+    >
+      {#if view.captions}
+        <track
+          kind="captions"
+          src={view.captions.src}
+          srclang={view.captions.language}
+          label={messages.captions}
+          default
+        />
+      {/if}
+    </audio>
   {:else if viewerShown}
     <!-- The viewer owns this element's children; Svelte renders none. -->
     <div bind:this={viewerRoot} data-cl-part="asset-viewer"></div>

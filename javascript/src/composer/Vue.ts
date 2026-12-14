@@ -1,6 +1,15 @@
 // `CalmLensComposer`: the text and media composer widget for Vue.
 
-import { defineComponent, h, onBeforeUnmount, onMounted, type PropType, ref, watch } from "vue";
+import {
+  defineComponent,
+  getCurrentInstance,
+  h,
+  onBeforeUnmount,
+  onMounted,
+  type PropType,
+  ref,
+  watch,
+} from "vue";
 import type { ComposerMessages } from "../ui/composer/Messages";
 import {
   type ComposerBundleStart,
@@ -10,21 +19,23 @@ import {
   type ComposerWidget,
   createComposer,
 } from "../ui/composer/Widget";
-import type { WidgetIcons } from "../ui/Icons";
+import { mergeIcons, type WidgetIcons } from "../ui/Icons";
 import { renderComposerPreview } from "../ui/ServerPreview";
 import type { SiteTheme, SiteThemeFont } from "../ui/SiteTheme";
 import type { UploadControllerOptions } from "../ui/UploadController";
+import { hasVueListener, useCalmLensProvided } from "../ui/VueContext";
 
 const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
 
 /**
- * A text and media composer widget. Supports custom submit handlers (`onSubmit`), direct asset
- * uploads via `uploaderId` and `token`, and bundle uploads via `startAttachments`. Emits
- * `submitted`, `change`, `attachments-change` and `error`.
+ * A text and media composer widget. Supports `v-model`, custom submit handlers (`onSubmit`),
+ * direct asset uploads via `uploaderId` and `token`, and bundle uploads via `startAttachments`.
+ * Emits `update:modelValue`, `submitted`, `change`, `attachments-change`, `cancel` and `error`.
  */
 export const CalmLensComposer = defineComponent({
   name: "CalmLensComposer",
   props: {
+    modelValue: optional(String),
     value: optional(String),
     defaultValue: optional(String),
     label: optional(String),
@@ -59,36 +70,71 @@ export const CalmLensComposer = defineComponent({
     onSubmit: optional(
       Function as PropType<(submission: ComposerSubmission) => void | Promise<void>>,
     ),
-    onCancel: optional(Function as PropType<() => void>),
   },
   emits: {
+    "update:modelValue": (_value: string) => true,
     submitted: (_result: ComposerSubmittedResult) => true,
     change: (_text: string) => true,
     "attachments-change": (_files: readonly File[]) => true,
+    cancel: () => true,
     error: (_error: unknown) => true,
   },
-  setup(props, { emit }) {
+  setup(props, { emit, expose }) {
+    const provided = useCalmLensProvided();
+    const instance = getCurrentInstance();
     const root = ref<HTMLElement>();
     let composer: ComposerWidget | undefined;
-    const options = (): ComposerOptions => ({
-      ...props,
-      onChange: (text) => emit("change", text),
-      onAttachmentsChange: (files) => emit("attachments-change", files),
-      onSubmitted: (result) => emit("submitted", result),
-      onError: (error) => emit("error", error),
-    });
+    const options = (): ComposerOptions => {
+      const defaults = provided?.value;
+      const effectiveValue = props.modelValue !== undefined ? props.modelValue : props.value;
+      return {
+        ...props,
+        value: effectiveValue,
+        uploaderId: props.uploaderId ?? defaults?.uploaderId,
+        token: props.token ?? defaults?.token,
+        tokenUrl: props.tokenUrl ?? defaults?.tokenUrl,
+        baseUrl: props.baseUrl ?? defaults?.baseUrl,
+        cdnBaseUrl: props.cdnBaseUrl ?? defaults?.cdnBaseUrl,
+        createUploadClient: props.createUploadClient ?? defaults?.createClient,
+        upload: props.upload ?? defaults?.upload,
+        theme: props.theme !== undefined ? props.theme : defaults?.theme,
+        icons: mergeIcons(defaults?.icons, props.icons),
+        onChange: (text) => {
+          emit("update:modelValue", text);
+          emit("change", text);
+        },
+        onAttachmentsChange: (files) => emit("attachments-change", files),
+        onSubmitted: (result) => emit("submitted", result),
+        onCancel: hasVueListener(instance?.vnode.props, "onCancel")
+          ? () => emit("cancel")
+          : undefined,
+        onError: (error) => emit("error", error),
+      };
+    };
     onMounted(() => {
       composer = createComposer(root.value!, options());
     });
     watch(
-      () => ({ ...props }),
+      () => [props, provided?.value] as const,
       () => composer?.update(options()),
+      { deep: true },
     );
     onBeforeUnmount(() => {
       composer?.destroy();
       composer = undefined;
     });
-    const innerHTML = renderComposerPreview(props);
+    expose({
+      element: root,
+      get value() {
+        return composer?.value ?? "";
+      },
+      get files() {
+        return composer?.files ?? [];
+      },
+      clear: () => composer?.clear(),
+      focus: () => composer?.focus(),
+    });
+    const innerHTML = renderComposerPreview(options());
     return () => h("div", { ref: root, "data-cl-widget": "composer", innerHTML });
   },
 });

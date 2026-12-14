@@ -1,5 +1,5 @@
-import { CalmLensAsset, CalmLensUploader } from "calmlens/react";
-import { useSyncExternalStore } from "react";
+import { CalmLensAsset, CalmLensComposer, CalmLensUploader } from "calmlens/react";
+import { useState, useSyncExternalStore } from "react";
 import {
   ACCEPT,
   fetchAssetUrl,
@@ -14,6 +14,7 @@ export function App() {
     playground.subscribe,
     playground.get,
   );
+  const [lastPost, setLastPost] = useState<string | null>(null);
   return (
     <>
       <section className="panel">
@@ -27,6 +28,19 @@ export function App() {
           multiple={multiple}
           onUploaded={(upload) => playground.addUpload(upload, "React")}
         />
+      </section>
+      <section className="panel">
+        <h2>Composer</h2>
+        <CalmLensComposer
+          uploaderId={config.uploaderId}
+          tokenUrl="/api/upload-token"
+          baseUrl={config.baseUrl}
+          accept={ACCEPT}
+          maxFileSize={MAX_FILE_SIZE}
+          multiple={multiple}
+          onSubmitted={(result) => setLastPost(result.text)}
+        />
+        {lastPost && <p className="caption">Submitted: {lastPost}</p>}
       </section>
       <section className="panel">
         <h2>Gallery</h2>

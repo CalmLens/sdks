@@ -18,12 +18,25 @@ import UniformTypeIdentifiers
 public struct CalmLensComments: View {
   @StateObject private var model: CommentsModel
   @StateObject private var webCheck: WebViewHumanCheck
+  private let projectId: String
+  private let thread: String
+  private let namespace: String?
   private let authorToken: String?
+  private let baseURL: String?
+  private let cdnBaseURL: String?
   private let messages: CalmLensMessages
+  private let humanCheck: (any HumanCheck)?
+  private let transport: (any CalmLensTransport)?
+  private let liveTransport: (any CalmLensLiveTransport)?
   private let usesWebCheck: Bool
   private let live: Bool
-  private let imageLoader: any CalmLensImageLoader
+  private let imageLoader: (any CalmLensImageLoader)?
   private let onCommentPosted: (Comment) -> Void
+  @Environment(\.calmLensImageLoader) private var envImageLoader
+  @Environment(\.calmLensBaseURL) private var envBaseURL
+  @Environment(\.calmLensCDNBaseURL) private var envCDNBaseURL
+  @Environment(\.calmLensTransport) private var envTransport
+  @Environment(\.calmLensLiveTransport) private var envLiveTransport
 
   /// - Parameters:
   ///   - projectId: the project
@@ -40,17 +53,26 @@ public struct CalmLensComments: View {
   ///     `limited`, `pending`, or `removed` when moderation refused it. A refused comment isn't
   ///     shown: its text stays in the comment box with a notice.
   public init(projectId: String, thread: String, namespace: String? = nil, authorToken: String? = nil, baseURL: String? = nil,
-    cdnBaseURL: String = WebViewHumanCheck.defaultCDNBaseURL, messages: CalmLensMessages = .comments, humanCheck: (any HumanCheck)? = nil,
+    cdnBaseURL: String? = nil, messages: CalmLensMessages = .comments, humanCheck: (any HumanCheck)? = nil,
     transport: (any CalmLensTransport)? = nil, live: Bool = true, liveTransport: (any CalmLensLiveTransport)? = nil,
-    imageLoader: any CalmLensImageLoader = URLSessionImageLoader(),
+    imageLoader: (any CalmLensImageLoader)? = nil,
     onCommentPosted: @escaping (Comment) -> Void = { _ in })
   {
-    let webCheck = WebViewHumanCheck(cdnBaseURL: cdnBaseURL, projectId: projectId)
+    let effectiveCDN = cdnBaseURL ?? WebViewHumanCheck.defaultCDNBaseURL
+    let webCheck = WebViewHumanCheck(cdnBaseURL: effectiveCDN, projectId: projectId)
     _webCheck = StateObject(wrappedValue: webCheck)
     _model = StateObject(wrappedValue: CommentsModel(projectId: projectId, thread: thread, namespace: namespace, baseURL: baseURL, humanCheck: humanCheck ?? webCheck,
       transport: transport, liveTransport: liveTransport))
+    self.projectId = projectId
+    self.thread = thread
+    self.namespace = namespace
     self.authorToken = authorToken
+    self.baseURL = baseURL
+    self.cdnBaseURL = cdnBaseURL
     self.messages = messages
+    self.humanCheck = humanCheck
+    self.transport = transport
+    self.liveTransport = liveTransport
     usesWebCheck = humanCheck == nil
     self.live = live
     self.imageLoader = imageLoader
@@ -58,13 +80,21 @@ public struct CalmLensComments: View {
   }
 
   public var body: some View {
+    let resolvedBase = baseURL ?? envBaseURL
+    let resolvedCDN = cdnBaseURL ?? envCDNBaseURL
+    let resolvedTransport = transport ?? envTransport
+    let resolvedLiveTransport = liveTransport ?? envLiveTransport
     VStack(alignment: .leading, spacing: 12) {
       if usesWebCheck { CalmLensHumanCheckHost(webCheck) }
-      CommentsContent(model: model, messages: messages, imageLoader: imageLoader, onCommentPosted: onCommentPosted)
+      CommentsContent(model: model, messages: messages, imageLoader: imageLoader ?? envImageLoader, onCommentPosted: onCommentPosted)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .siteStyle(model.thread?.theme)
-    .task(id: authorToken) { await model.run(authorToken, live: live) }
+    .task(id: "\(projectId)|\(thread)|\(namespace ?? "")|\(authorToken ?? "")|\(resolvedBase ?? "")|\(resolvedCDN)|\(live)") {
+      model.configure(projectId: projectId, thread: thread, namespace: namespace, baseURL: resolvedBase, humanCheck: humanCheck ?? webCheck,
+        transport: resolvedTransport, liveTransport: resolvedLiveTransport)
+      await model.run(authorToken, live: live)
+    }
   }
 }
 
@@ -182,6 +212,7 @@ struct CommentRow: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       HStack(spacing: 8) {
+        authorAvatar
         Text(comment.authorName).font(.subheadline.weight(.semibold)).foregroundStyle(style.text).accessibilityIdentifier("comment.\(id).author")
         if comment.body != nil {
           Text(Self.time(Date(timeIntervalSince1970: comment.createdAt / 1000))).font(.caption).foregroundStyle(style.muted)
@@ -225,10 +256,38 @@ struct CommentRow: View {
       ForEach(comment.replies) { reply in
         CommentRow(comment: reply, model: model, thread: thread, messages: messages, imageLoader: imageLoader, onCommentPosted: onCommentPosted)
       }
+      if comment.replies.count < comment.replyCount {
+        let remaining = comment.replyCount - comment.replies.count
+        Button(remaining == 1 ? messages["moreRepliesOne"] : messages.format("moreReplies", ["count": remaining])) {
+          Task { await model.loadReplies(for: id) }
+        }
+        .font(.footnote)
+        .buttonStyle(.borderless)
+        .tint(style.accent)
+        .disabled(model.busy)
+        .accessibilityIdentifier("comment.\(id).more-replies")
+      }
     }
     .padding(.leading, CGFloat(comment.depth * 16))
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("comment.\(id)")
+  }
+
+  @ViewBuilder private var authorAvatar: some View {
+    let initial = String(comment.authorName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1)).uppercased()
+    ZStack {
+      Circle().fill(style.surface)
+      Text(initial.isEmpty ? "?" : initial)
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(style.muted)
+      if let avatarURL = comment.authorAvatarURL {
+        RemoteImage(url: avatarURL, loader: imageLoader, fills: true)
+      }
+    }
+    .frame(width: 24, height: 24)
+    .clipShape(Circle())
+    .overlay(Circle().strokeBorder(style.border))
+    .accessibilityHidden(true)
   }
 
   /// A comment's time, or a suspension's end, in the reader's language: as the comments widget
@@ -325,27 +384,58 @@ private struct CommentBox<Content: View>: View {
   let parent: String?
   @ViewBuilder let content: () -> Content
   @Environment(\.calmLensStyle) private var style
-  @State private var picking = false
+  @State private var pickingSource: CalmLensFileSource?
+
+  private var availableSources: [CalmLensFileSource] {
+    AcceptedTypes("image/*,video/*").available(CalmLensFileSource.allCases)
+  }
 
   var body: some View {
     let files = Binding(get: { model.files[parent, default: []] }, set: { model.files[parent] = $0 })
     VStack(alignment: .leading, spacing: 6) {
       if model.thread?.attachmentUploaderId != nil {
         ForEach(files.wrappedValue.indices, id: \.self) { index in
-          let name = files.wrappedValue[index].lastPathComponent
-          Button { files.wrappedValue.remove(at: index) } label: {
+          let url = files.wrappedValue[index]
+          let name = url.lastPathComponent
+          Button {
+            files.wrappedValue.remove(at: index)
+            cleanupTemporaryUploadURL(url)
+          } label: {
             Label(name, systemImage: "xmark.circle").lineLimit(1)
           }.accessibilityLabel(messages.format("attachmentRemove", ["name": name]))
         }
-        Button { picking = true } label: { Label(messages["attach"], systemImage: "paperclip") }
-          .disabled(files.wrappedValue.count >= 4)
-          .fileImporter(isPresented: $picking, allowedContentTypes: [.image, .movie], allowsMultipleSelection: true) { result in
-            guard case .success(let urls) = result else { return }
-            guard urls.count + files.wrappedValue.count <= 4 else { model.error = "post-attachments/too-many"; return }
-            files.wrappedValue += urls
+        Menu {
+          ForEach(availableSources, id: \.self) { source in
+            Button {
+              pickingSource = source
+            } label: {
+              Label(CalmLensMessages.uploader[PickerContent.label(source)], systemImage: PickerContent.symbol(source))
+            }
           }
+        } label: {
+          Label(messages["attach"], systemImage: "paperclip")
+        }
+        .disabled(files.wrappedValue.count >= 4)
+        .accessibilityIdentifier("comments.attach")
       }
       content()
+    }
+    .fileSources(
+      $pickingSource,
+      multiple: true,
+      maxCount: max(1, 4 - files.wrappedValue.count),
+      types: AcceptedTypes("image/*,video/*")
+    ) { picked in
+      let urls = picked.compactMap { file -> URL? in
+        if case .url(let url) = file.source { return url }
+        return nil
+      }
+      guard urls.count + files.wrappedValue.count <= 4 else {
+        urls.forEach(cleanupTemporaryUploadURL)
+        model.error = "post-attachments/too-many"
+        return
+      }
+      files.wrappedValue += urls
     }
     .disabled(model.busy)
     .padding(10)
@@ -357,8 +447,9 @@ private struct CommentBox<Content: View>: View {
 /// The thread as the view shows it.
 @MainActor
 final class CommentsModel: ObservableObject {
-  let client: CalmLensCommentsClient?
-  let threadKey: String
+  private(set) var client: CalmLensCommentsClient?
+  private(set) var threadKey: String
+  private var configuredKey: String?
   @Published var thread: CommentThread?
   @Published var comments: [Comment] = []
   @Published var nextCursor: String?
@@ -378,6 +469,7 @@ final class CommentsModel: ObservableObject {
   /// The signed-in reader's suspension or ban: the composer gives way to a notice.
   @Published var restriction: AuthorRestriction?
   private(set) var authorToken: String?
+  private var replyCursors: [String: String] = [:]
   private var loadGeneration: UInt64 = 0
 
   init(projectId: String, thread: String, namespace: String? = nil, baseURL: String?, humanCheck: any HumanCheck, transport: (any CalmLensTransport)?,
@@ -386,6 +478,28 @@ final class CommentsModel: ObservableObject {
     client = try? CalmLensCommentsClient(projectId: projectId, namespace: namespace, baseURL: baseURL, humanCheck: humanCheck, transport: transport,
       liveTransport: liveTransport)
     threadKey = thread
+  }
+
+  func configure(projectId: String, thread: String, namespace: String?, baseURL: String?, humanCheck: any HumanCheck,
+    transport: (any CalmLensTransport)?, liveTransport: (any CalmLensLiveTransport)?)
+  {
+    let key = "\(projectId)|\(thread)|\(namespace ?? "")|\(baseURL ?? "")"
+    if configuredKey == nil {
+      configuredKey = key
+      return
+    }
+    guard key != configuredKey else { return }
+    configuredKey = key
+    threadKey = thread
+    if let rebuilt = try? CalmLensCommentsClient(projectId: projectId, namespace: namespace, baseURL: baseURL, humanCheck: humanCheck,
+      transport: transport, liveTransport: liveTransport)
+    {
+      client = rebuilt
+    }
+    self.thread = nil
+    comments = []
+    nextCursor = nil
+    replyCursors = [:]
   }
 
   /// Loads the thread, then, with `live`, keeps its live connection until the task is cancelled.
@@ -583,6 +697,20 @@ final class CommentsModel: ObservableObject {
     nextCursor = page.nextCursor
   }
 
+  func loadReplies(for parentId: String) async {
+    guard !busy else { return }
+    busy = true
+    defer { busy = false }
+    let cursor = replyCursors[parentId]
+    guard let page = await attempt({ try await $0.list(thread: threadKey, sort: order, cursor: cursor, parentId: parentId) }) else { return }
+    if let next = page.nextCursor { replyCursors[parentId] = next }
+    else { replyCursors.removeValue(forKey: parentId) }
+    replace(parentId) { parent in
+      let known = Set(parent.replies.map(\.id))
+      parent.replies += page.posts.filter { !known.contains($0.id) }
+    }
+  }
+
   private func submit(_ body: String, parent: String?) async -> Comment? {
     guard !busy else { return nil }
     busy = true
@@ -599,7 +727,10 @@ final class CommentsModel: ObservableObject {
       return try await client.post(thread: threadKey, parentId: parent, body: body, attachments: uploads)
     }
     guard reader == authorToken else { return nil }
-    if let posted, posted.status != "removed" { files[parent] = nil }
+    if let posted, posted.status != "removed" {
+      urls.forEach(cleanupTemporaryUploadURL)
+      files[parent] = nil
+    }
     return posted
   }
 

@@ -148,7 +148,9 @@ jobs:
         run: bun run check && bun run sdk && bun run test
         working-directory: examples/feedback-form-static
       - name: Install Mobile Uploads
-        run: bun install --frozen-lockfile --ignore-scripts
+        run: |
+          (cd ../../react-native && bun install --frozen-lockfile --ignore-scripts && bun run build)
+          bun install --frozen-lockfile --ignore-scripts
         working-directory: examples/mobile-uploads-expo
       - name: Mobile Uploads
         run: |

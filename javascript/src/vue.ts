@@ -4,23 +4,22 @@
 // `error`, `availability-change`, `play`, `ended` and `timeupdate`.
 
 import {
-  type App,
   computed,
   defineComponent,
+  getCurrentInstance,
   h,
-  type InjectionKey,
-  inject,
   type MaybeRefOrGetter,
   onMounted,
   onScopeDispose,
   type PropType,
-  provide,
   type Ref,
   ref,
   type ShallowRef,
+  type SlotsType,
   shallowRef,
   toValue,
   type VNodeArrayChildren,
+  type VNodeChild,
   watch,
   watchEffect,
 } from "vue";
@@ -56,7 +55,7 @@ import {
 } from "./ui/BrowserUpload";
 import { widgetButtons } from "./ui/Button";
 import { renderFileIconSvg } from "./ui/FileIcons";
-import { ICON_ATTRIBUTES, type IconName, iconPath, type WidgetIcons } from "./ui/Icons";
+import { ICON_ATTRIBUTES, type IconName, iconPath, mergeIcons, type WidgetIcons } from "./ui/Icons";
 import { MediaStreamPlayer } from "./ui/MediaStream";
 import {
   type CalmLensMessages,
@@ -69,13 +68,9 @@ import {
 import { ASSET_FILE_ICON_SIZE } from "./ui/Props";
 import { renderViewerPreview } from "./ui/ServerPreview";
 import type { SiteTheme, SiteThemeFont } from "./ui/SiteTheme";
-import {
-  type CalmLensProvidedOptions,
-  type UploadController,
-  type UploadFile,
-  withProvidedOptions,
-} from "./ui/UploadController";
+import { type UploadController, type UploadFile, withProvidedOptions } from "./ui/UploadController";
 import { syncUploaderTheme, uploaderThemeKey } from "./ui/UploaderTheme";
+import { hasVueListener, useCalmLensProvided } from "./ui/VueContext";
 import type { ViewerAsset } from "./ui/viewers";
 
 export * from "./comments/Vue";
@@ -90,6 +85,8 @@ export type {
   UploadSnapshot,
 } from "./ui/BrowserUpload";
 export { createUploadController } from "./ui/BrowserUpload";
+export type { CalmLensVueProvidedOptions } from "./ui/VueContext";
+export { provideCalmLens } from "./ui/VueContext";
 export * from "./viewers/Vue";
 
 const icon = (name: IconName, icons?: WidgetIcons) =>
@@ -125,28 +122,6 @@ const subscribeSnapshot = <F extends UploadFile>(
   return snapshot;
 };
 
-const CALMLENS_PROVIDED_KEY: InjectionKey<CalmLensProvidedOptions<any>> = Symbol("calmlens");
-
-/**
- * Gives every `CalmLensUploader` and `useCalmLensUpload` in this component's descendants these
- * upload options, such as `uploaderId` and `tokenUrl`, so they needn't be passed to each one.
- * Call it in `setup`, or pass the app to provide them app-wide. An option a component sets itself
- * wins, and a nested call adds to the outer one's options.
- */
-export const provideCalmLens = <F extends UploadFile = File>(
-  options: CalmLensProvidedOptions<F>,
-  app?: App,
-): void => {
-  if (app) {
-    app.provide(CALMLENS_PROVIDED_KEY, options);
-    return;
-  }
-  provide(
-    CALMLENS_PROVIDED_KEY,
-    withProvidedOptions(inject(CALMLENS_PROVIDED_KEY, undefined), options),
-  );
-};
-
 /**
  * Uploads files through an uploader and keeps `snapshot` up to date as each one uploads and
  * is checked. Use it to build your own upload UI; `CalmLensUploader` is built on it. Uploads
@@ -155,8 +130,8 @@ export const provideCalmLens = <F extends UploadFile = File>(
 export const useCalmLensUpload = <F extends UploadFile = File>(
   own: MaybeRefOrGetter<UploadControllerOptions<F>>,
 ): UseCalmLensUploadResult<F> => {
-  const provided = inject(CALMLENS_PROVIDED_KEY, undefined);
-  const options = () => withProvidedOptions(provided, toValue(own));
+  const provided = useCalmLensProvided();
+  const options = () => withProvidedOptions(provided?.value, toValue(own));
   const controller = createUploadController(options());
   watchEffect(() => controller.setOptions(options()));
   const snapshot = subscribeSnapshot(controller);
@@ -214,36 +189,62 @@ export const CalmLensUploader = defineComponent({
     failed: (_item: UploadItem) => true,
     removed: (_item: UploadItem) => true,
   },
-  setup(props, { emit }) {
+  setup(props, { emit, expose }) {
+    const provided = useCalmLensProvided();
     const root = ref<HTMLElement>();
-    const own = useCalmLensUpload<File>(() => ({
-      uploaderId: props.uploaderId,
-      upload: props.upload,
-      checkStatus: props.checkStatus,
-      checkUpload: props.checkUpload,
-      createClient: props.createClient,
-      token: props.token,
-      tokenUrl: props.tokenUrl,
-      accept: props.accept,
-      maxFileSize: props.maxFileSize,
-      autoUpload: props.autoUpload,
-      multiple: props.multiple,
-      maxFiles: props.maxFiles,
-      concurrency: props.concurrency,
-      decisionTimeoutMs: props.decisionTimeoutMs,
-      baseUrl: props.baseUrl,
-      cdnBaseUrl: props.cdnBaseUrl,
-      // The site's human check shows below the uploader, in the colour scheme the theme applied.
-      element: () => root.value,
-      messages: props.messages,
-      onUploaded: (value) => emit("uploaded", value),
-      onRejected: (item) => emit("rejected", item),
-      onFailed: (item) => emit("failed", item),
-      onRemoved: (item) => emit("removed", item),
-    }));
-    const controller = computed(() => props.controller ?? own.controller);
+    const ownOptions = (): UploadControllerOptions<File> => {
+      const defaults = provided?.value;
+      const mergedMessages =
+        defaults?.messages || props.messages
+          ? { ...defaults?.messages, ...props.messages }
+          : undefined;
+      return withProvidedOptions(defaults, {
+        uploaderId: props.uploaderId,
+        upload: props.upload,
+        checkStatus: props.checkStatus,
+        checkUpload: props.checkUpload,
+        createClient: props.createClient,
+        token: props.token,
+        tokenUrl: props.tokenUrl,
+        accept: props.accept,
+        maxFileSize: props.maxFileSize,
+        autoUpload: props.autoUpload,
+        multiple: props.multiple,
+        maxFiles: props.maxFiles,
+        concurrency: props.concurrency,
+        decisionTimeoutMs: props.decisionTimeoutMs,
+        baseUrl: props.baseUrl,
+        cdnBaseUrl: props.cdnBaseUrl,
+        // The site's human check shows below the uploader, in the colour scheme the theme applied.
+        element: () => root.value,
+        messages: mergedMessages,
+        onUploaded: (value) => emit("uploaded", value),
+        onRejected: (item) => emit("rejected", item),
+        onFailed: (item) => emit("failed", item),
+        onRemoved: (item) => emit("removed", item),
+      });
+    };
+    // Allocate a controller only when the caller did not supply an external one.
+    let ownController: UploadController<File> | undefined;
+    const ensureOwn = () => (ownController ??= createUploadController(ownOptions()));
+    watchEffect(() => {
+      if (!props.controller) ensureOwn().setOptions(ownOptions());
+    });
+    onScopeDispose(() => ownController?.clear());
+    const controller = computed(() => props.controller ?? ensureOwn());
     const snapshot = subscribeSnapshot(controller);
-    const messages = computed(() => resolveMessages(props.messages));
+    const messages = computed(() => {
+      const defaults = provided?.value;
+      const merged =
+        defaults?.messages || props.messages
+          ? { ...defaults?.messages, ...props.messages }
+          : undefined;
+      return resolveMessages(merged);
+    });
+    const effectiveTheme = computed(() =>
+      props.theme !== undefined ? props.theme : provided?.value?.theme,
+    );
+    const effectiveIcons = computed(() => mergeIcons(provided?.value?.icons, props.icons));
     const dragging = ref(false);
     const input = ref<HTMLInputElement>();
     const cameraInput = ref<HTMLInputElement>();
@@ -252,15 +253,19 @@ export const CalmLensUploader = defineComponent({
       [
         root,
         controller,
-        () => uploaderThemeKey(props),
+        () => uploaderThemeKey({ theme: effectiveTheme.value, font: props.font }),
         () => controller.value.options.uploaderId,
         () => controller.value.options.baseUrl,
       ],
       ([element, current], _previous, onCleanup) => {
         if (!element) return;
-        onCleanup(syncUploaderTheme(element, props, () => current.loadTheme()));
+        onCleanup(
+          syncUploaderTheme(element, { theme: effectiveTheme.value, font: props.font }, () =>
+            current.loadTheme(),
+          ),
+        );
       },
-      { immediate: true, flush: "post" },
+      { immediate: true, flush: "post", deep: true },
     );
     const openPicker = () => {
       if (!props.disabled) input.value?.click();
@@ -268,6 +273,21 @@ export const CalmLensUploader = defineComponent({
     const openCamera = () => {
       if (!props.disabled) cameraInput.value?.click();
     };
+    expose({
+      element: root,
+      controller,
+      openPicker,
+      openCamera,
+      start: () => controller.value.start(),
+      clear: () => controller.value.clear(),
+      focus: () => {
+        const button = root.value?.querySelector<HTMLElement>(
+          '[data-cl-part="dropzone-actions"] button, button',
+        );
+        if (button) button.focus();
+        else root.value?.focus();
+      },
+    });
     const addFrom = (event: Event) => {
       const target = event.target as HTMLInputElement;
       if (target.files) controller.value.addFiles(target.files);
@@ -310,7 +330,9 @@ export const CalmLensUploader = defineComponent({
               },
             },
             [
-              h("span", { "data-cl-part": "dropzone-icon" }, [icon("upload", props.icons)]),
+              h("span", { "data-cl-part": "dropzone-icon" }, [
+                icon("upload", effectiveIcons.value),
+              ]),
               h("div", { "data-cl-part": "dropzone-text" }, [
                 h(
                   "p",
@@ -343,7 +365,7 @@ export const CalmLensUploader = defineComponent({
                         openCamera();
                       },
                     },
-                    [icon("camera", props.icons), text.useCamera],
+                    [icon("camera", effectiveIcons.value), text.useCamera],
                   ),
               ]),
             ],
@@ -378,7 +400,7 @@ export const CalmLensUploader = defineComponent({
             "ul",
             { "data-cl-part": "uploads" },
             items.map((item) => {
-              const itemView = describeUploadItem(item, text, props.icons);
+              const itemView = describeUploadItem(item, text, effectiveIcons.value);
               return h(
                 "li",
                 {
@@ -433,7 +455,7 @@ export const CalmLensUploader = defineComponent({
                           title: text.retry,
                           onClick: () => queue.retry(item.key),
                         },
-                        [icon("retry", props.icons)],
+                        [icon("retry", effectiveIcons.value)],
                       ),
                     h(
                       "button",
@@ -444,7 +466,7 @@ export const CalmLensUploader = defineComponent({
                         onClick: () =>
                           isUploadItemBusy(item) ? queue.cancel(item.key) : queue.remove(item.key),
                       },
-                      [icon("remove", props.icons)],
+                      [icon("remove", effectiveIcons.value)],
                     ),
                   ]),
                 ],
@@ -463,32 +485,41 @@ const waveform = (
   url: string | undefined,
   peaks: readonly number[] | undefined,
   progressRef: Ref<HTMLElement | undefined>,
+  onSeek?: (ratio: number) => void,
 ) => {
   if (!url && !peaks) return undefined;
   const bars = () =>
     getPeakHeights(peaks ?? []).map((height) => h("span", { style: { height: `${height}%` } }));
-  return h("div", { "data-cl-part": "asset-waveform" }, [
-    url && h("img", { "data-cl-part": "asset-wave", src: url, alt: "", "aria-hidden": "true" }),
-    // Decorative: the audio element's own controls report its progress.
-    peaks &&
-      h(
-        "div",
-        {
-          ref: progressRef,
-          "data-cl-part": "asset-progress",
-          role: "progressbar",
-          "aria-hidden": "true",
-          "aria-valuemin": 0,
-          "aria-valuemax": 100,
-          "aria-valuenow": 0,
-          style: { "--calmlens-played": "0%" },
-        },
-        [
-          h("div", { "data-cl-part": "asset-peaks" }, bars()),
-          h("div", { "data-cl-part": "asset-peaks", "data-cl-played": "" }, bars()),
-        ],
-      ),
-  ]);
+  return h(
+    "div",
+    {
+      "data-cl-part": "asset-waveform",
+      onClick: (event: MouseEvent) => {
+        if (!onSeek) return;
+        const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+        if (rect.width <= 0) return;
+        onSeek(Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)));
+      },
+    },
+    [
+      url && h("img", { "data-cl-part": "asset-wave", src: url, alt: "", "aria-hidden": "true" }),
+      // Decorative: the audio element's own controls report its progress.
+      peaks &&
+        h(
+          "div",
+          {
+            ref: progressRef,
+            "data-cl-part": "asset-progress",
+            "aria-hidden": "true",
+            style: { "--calmlens-played": "0%" },
+          },
+          [
+            h("div", { "data-cl-part": "asset-peaks" }, bars()),
+            h("div", { "data-cl-part": "asset-peaks", "data-cl-played": "" }, bars()),
+          ],
+        ),
+    ],
+  );
 };
 
 /**
@@ -524,36 +555,62 @@ export const CalmLensAsset = defineComponent({
     onExpired: optional(Function as PropType<() => string | Promise<string>>),
     messages: messagesProp,
     icons: Object as PropType<WidgetIcons>,
-    /** Bound by `@age-confirm-request`; a prop so the reveal button shows only when bound. */
-    onAgeConfirmRequest: optional(Function as PropType<() => void>),
   },
+  slots: Object as SlotsType<{
+    unavailable?: () => VNodeChild;
+    "age-gate"?: (props: { placeholderUrl?: string; confirm?: () => void }) => VNodeChild;
+  }>,
   emits: {
     load: () => true,
     error: () => true,
     "availability-change": (_availability: AssetAvailability) => true,
+    "age-confirm-request": () => true,
     play: () => true,
     ended: () => true,
     timeupdate: (_currentTime: number) => true,
   },
-  setup(props, { emit, slots }) {
-    const messages = computed(() => resolveMessages(props.messages));
+  setup(props, { emit, slots, expose }) {
+    const provided = useCalmLensProvided();
+    const instance = getCurrentInstance();
+    const rootRef = ref<HTMLElement>();
+    const mergedIcons = computed(() => mergeIcons(provided?.value?.icons, props.icons));
+    const messages = computed(() => {
+      const defaults = provided?.value;
+      const merged =
+        defaults?.messages || props.messages
+          ? { ...defaults?.messages, ...props.messages }
+          : undefined;
+      return resolveMessages(merged);
+    });
     const version = ref(0);
     const session = new AssetSession(() => {
       version.value++;
     });
-    const options = computed(() => ({
-      src: props.src,
-      display: props.display,
-      viewerClaims: props.viewerClaims,
-      info: props.info,
-      image: props.image,
-      video: props.video,
-      document: props.document,
-      icons: props.icons,
-      spreadsheet: props.spreadsheet,
-      onExpired: props.onExpired,
-      alt: props.alt,
-    }));
+    const options = computed(() => {
+      const defaults = provided?.value;
+      return {
+        src: props.src,
+        display: props.display,
+        viewerClaims:
+          defaults?.viewerClaims || props.viewerClaims
+            ? { ...defaults?.viewerClaims, ...props.viewerClaims }
+            : undefined,
+        info: props.info,
+        image: props.image,
+        video: props.video,
+        document: props.document,
+        icons: mergedIcons.value,
+        spreadsheet: props.spreadsheet,
+        onExpired: props.onExpired,
+        alt: props.alt,
+      };
+    });
+    expose({
+      element: rootRef,
+      refresh: () => session.refresh(),
+      play: () => media.value?.play(),
+      pause: () => media.value?.pause(),
+    });
     const state = computed(() => {
       void version.value;
       return session.update(options.value);
@@ -575,6 +632,7 @@ export const CalmLensAsset = defineComponent({
       playing: !element.paused && !element.ended,
     });
     const streams = new MediaStreamPlayer((element) => {
+      if (!props.onExpired) return false;
       session.mediaFailed(failedAt(element));
       return true;
     });
@@ -608,7 +666,6 @@ export const CalmLensAsset = defineComponent({
     watch(loadKey, () => {
       load.value = "loading";
       instant.value = false;
-      waveformProgress.value?.setAttribute("aria-valuenow", "0");
       waveformProgress.value?.style.setProperty("--calmlens-played", "0%");
     });
     watch(
@@ -678,7 +735,6 @@ export const CalmLensAsset = defineComponent({
         const element = event.target as HTMLMediaElement;
         if (view.value.kind === "audio" && waveformProgress.value) {
           const percent = getPlayedPercent(element);
-          waveformProgress.value.setAttribute("aria-valuenow", String(percent));
           waveformProgress.value.style.setProperty("--calmlens-played", `${percent}%`);
         }
         emit("timeupdate", element.currentTime);
@@ -724,10 +780,13 @@ export const CalmLensAsset = defineComponent({
           onError: () => session.failed(),
         });
       const viewerShown = isMountedViewerKind(current.kind) && mounted.value;
-      const confirm = props.onAgeConfirmRequest;
+      const confirm = hasVueListener(instance?.vnode.props, "onAgeConfirmRequest")
+        ? () => emit("age-confirm-request")
+        : undefined;
       return h(
         "figure",
         {
+          ref: rootRef,
           "data-cl-widget": "asset",
           "data-cl-kind": current.kind,
           "data-cl-state": load.value,
@@ -770,7 +829,13 @@ export const CalmLensAsset = defineComponent({
               {
                 "data-cl-part": "asset-scroll",
                 role: "region",
-                "aria-label": alt.value || undefined,
+                "aria-label":
+                  alt.value ||
+                  (current.link
+                    ? new URL(current.link).host
+                    : state.value.info?.name ||
+                      text.openWebsite.replace(/\{host\}/g, "").trim() ||
+                      undefined),
                 tabindex: 0,
               },
               [imageElement(current)],
@@ -808,20 +873,40 @@ export const CalmLensAsset = defineComponent({
                 : undefined,
             ),
           current.kind === "audio" &&
-            waveform(current.waveformUrl, current.peaks, waveformProgress),
-          current.kind === "audio" &&
-            h("audio", {
-              ref: media,
-              "data-cl-part": "asset-content",
-              ...(current.stream ? {} : { src: current.src }),
-              controls: video.controls ?? true,
-              autoplay: video.autoPlay,
-              muted: video.muted,
-              loop: video.loop,
-              preload: "metadata",
-              "aria-label": alt.value || undefined,
-              ...playerEvents,
+            waveform(current.waveformUrl, current.peaks, waveformProgress, (ratio) => {
+              const el = media.value;
+              if (el && Number.isFinite(el.duration) && el.duration > 0) {
+                el.currentTime = ratio * el.duration;
+              }
             }),
+          current.kind === "audio" &&
+            h(
+              "audio",
+              {
+                ref: media,
+                "data-cl-part": "asset-content",
+                ...(current.stream ? {} : { src: current.src }),
+                controls: video.controls ?? true,
+                autoplay: video.autoPlay,
+                muted: video.muted,
+                loop: video.loop,
+                preload: "metadata",
+                crossorigin: current.captions ? "anonymous" : undefined,
+                "aria-label": alt.value || undefined,
+                ...playerEvents,
+              },
+              current.captions
+                ? [
+                    h("track", {
+                      kind: "captions",
+                      src: current.captions.src,
+                      srclang: current.captions.language,
+                      label: messages.value.captions,
+                      default: true,
+                    }),
+                  ]
+                : undefined,
+            ),
           current.kind === "document" &&
             !viewerShown &&
             current.still &&
@@ -863,7 +948,7 @@ export const CalmLensAsset = defineComponent({
               innerHTML: renderFileIconSvg(
                 { family: current.icon, extension: "" },
                 ASSET_FILE_ICON_SIZE,
-                props.icons,
+                mergedIcons.value,
               ),
             }),
           current.kind === "age-restricted" &&
@@ -877,7 +962,7 @@ export const CalmLensAsset = defineComponent({
             (slots.unavailable?.() ??
               notice([
                 h("p", [
-                  icon("unavailable", props.icons),
+                  icon("unavailable", mergedIcons.value),
                   h("span", { "data-cl-part": "asset-label" }, text.unavailable),
                 ]),
               ])),

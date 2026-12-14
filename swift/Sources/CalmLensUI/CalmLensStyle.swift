@@ -30,11 +30,11 @@ public struct CalmLensStyle: Sendable, Equatable {
   public var success: Color?
   public var warning: Color?
   public var danger: Color?
-  /// The pick area's, file rows' and media's corner radius, in points.
-  public var radius: CGFloat
+  /// The pick area's, file rows' and media's corner radius, in points (`nil` inherits the project theme or defaults to `12`).
+  public var radius: CGFloat?
 
   public init(accent: Color? = nil, accentText: Color? = nil, text: Color? = nil, muted: Color? = nil, border: Color? = nil, surface: Color? = nil,
-    background: Color? = nil, success: Color? = nil, warning: Color? = nil, danger: Color? = nil, radius: CGFloat = 12)
+    background: Color? = nil, success: Color? = nil, warning: Color? = nil, danger: Color? = nil, radius: CGFloat? = nil)
   {
     self.accent = accent
     self.accentText = accentText
@@ -64,11 +64,35 @@ struct ResolvedStyle {
   var success: Color { style.success ?? .green }
   var warning: Color { style.warning ?? .orange }
   var danger: Color { style.danger ?? .red }
-  var radius: CGFloat { style.radius }
+  var radius: CGFloat { style.radius ?? 12 }
 }
 
 private struct CalmLensStyleKey: EnvironmentKey {
   static let defaultValue = ResolvedStyle(style: CalmLensStyle())
+}
+
+private struct CalmLensImageLoaderKey: EnvironmentKey {
+  static let defaultValue: any CalmLensImageLoader = URLSessionImageLoader.shared
+}
+
+private struct CalmLensViewerClaimsKey: EnvironmentKey {
+  static let defaultValue: ViewerClaims? = nil
+}
+
+private struct CalmLensBaseURLKey: EnvironmentKey {
+  static let defaultValue: String? = nil
+}
+
+private struct CalmLensCDNBaseURLKey: EnvironmentKey {
+  static let defaultValue: String = WebViewHumanCheck.defaultCDNBaseURL
+}
+
+private struct CalmLensTransportKey: EnvironmentKey {
+  static let defaultValue: (any CalmLensTransport)? = nil
+}
+
+private struct CalmLensLiveTransportKey: EnvironmentKey {
+  static let defaultValue: (any CalmLensLiveTransport)? = nil
 }
 
 extension EnvironmentValues {
@@ -76,11 +100,47 @@ extension EnvironmentValues {
     get { self[CalmLensStyleKey.self] }
     set { self[CalmLensStyleKey.self] = newValue }
   }
+  public var calmLensImageLoader: any CalmLensImageLoader {
+    get { self[CalmLensImageLoaderKey.self] }
+    set { self[CalmLensImageLoaderKey.self] = newValue }
+  }
+  public var calmLensViewerClaims: ViewerClaims? {
+    get { self[CalmLensViewerClaimsKey.self] }
+    set { self[CalmLensViewerClaimsKey.self] = newValue }
+  }
+  public var calmLensBaseURL: String? {
+    get { self[CalmLensBaseURLKey.self] }
+    set { self[CalmLensBaseURLKey.self] = newValue }
+  }
+  public var calmLensCDNBaseURL: String {
+    get { self[CalmLensCDNBaseURLKey.self] }
+    set { self[CalmLensCDNBaseURLKey.self] = newValue }
+  }
+  public var calmLensTransport: (any CalmLensTransport)? {
+    get { self[CalmLensTransportKey.self] }
+    set { self[CalmLensTransportKey.self] = newValue }
+  }
+  public var calmLensLiveTransport: (any CalmLensLiveTransport)? {
+    get { self[CalmLensLiveTransportKey.self] }
+    set { self[CalmLensLiveTransportKey.self] = newValue }
+  }
 }
 
 extension View {
   /// Styles the CalmLens views inside this view.
   public func calmLensStyle(_ style: CalmLensStyle) -> some View { environment(\.calmLensStyle, ResolvedStyle(style: style)) }
+  /// Sets the shared image loader for CalmLens views inside this view.
+  public func calmLensImageLoader(_ loader: any CalmLensImageLoader) -> some View { environment(\.calmLensImageLoader, loader) }
+  /// Sets default viewer claims for CalmLens asset/media views inside this view.
+  public func calmLensViewerClaims(_ claims: ViewerClaims?) -> some View { environment(\.calmLensViewerClaims, claims) }
+  /// Sets the CalmLens API base URL for descendant views.
+  public func calmLensBaseURL(_ baseURL: String?) -> some View { environment(\.calmLensBaseURL, baseURL) }
+  /// Sets the CalmLens CDN base URL for descendant views.
+  public func calmLensCDNBaseURL(_ cdnBaseURL: String) -> some View { environment(\.calmLensCDNBaseURL, cdnBaseURL) }
+  /// Sets the HTTP transport for descendant views.
+  public func calmLensTransport(_ transport: (any CalmLensTransport)?) -> some View { environment(\.calmLensTransport, transport) }
+  /// Sets the live WebSocket transport for descendant comment views.
+  public func calmLensLiveTransport(_ transport: (any CalmLensLiveTransport)?) -> some View { environment(\.calmLensLiveTransport, transport) }
 }
 
 private struct SiteStyle: ViewModifier {
@@ -111,7 +171,7 @@ private struct SiteStyle: ViewModifier {
       result.accentText = result.accentText ?? (luminance > 0.179 ? .black : .white)
     }
     result.surface = result.surface ?? colour(palette.surface)
-    if result.radius == 12, let radius = project.radius { result.radius = CGFloat(radius) }
+    result.radius = result.radius ?? project.radius.map { CGFloat($0) }
     return result
   }
 }

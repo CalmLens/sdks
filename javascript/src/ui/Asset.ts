@@ -152,7 +152,14 @@ export type AssetView =
       placeholderUrl?: string;
     }
   /** Audio, whose `stream`, when there is one, plays in place of the rendered file `src`. */
-  | { kind: "audio"; src: string; stream?: string; waveformUrl?: string; peaks?: readonly number[] }
+  | {
+      kind: "audio";
+      src: string;
+      stream?: string;
+      waveformUrl?: string;
+      peaks?: readonly number[];
+      captions?: { src: string; language?: string; label?: string };
+    }
   /**
    * A PDF, or a document rendered as one, shown by the document viewer once it loads; until then,
    * its first page's still (`still`) and a link that opens it (`src`).
@@ -356,6 +363,9 @@ export const getAssetView = (
           stream: streams ? url("hls") : undefined,
           waveformUrl: preview ? url("preview") : undefined,
           peaks: rendered.peaks?.length ? rendered.peaks : undefined,
+          captions: content.captions
+            ? { src: url("captions"), language: content.captions.language ?? undefined }
+            : undefined,
         };
       }
       return {

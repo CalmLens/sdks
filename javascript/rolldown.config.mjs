@@ -6,7 +6,7 @@ import { dts } from "rolldown-plugin-dts";
 // bundled into the SDK, as are the syntax-lowering helpers from `@oxc-project/runtime`.
 // Every other package stays an import and must be listed in `dependencies`;
 // scripts/verify-package.mjs enforces both rules after the build.
-const BUNDLED_PACKAGES = /^(?:shared|zod-meta|@oxc-project\/runtime)(?:\/|$)/;
+const BUNDLED_PACKAGES = /^(?:shared|zod-meta|@oxc-project\/runtime|lit-html)(?:\/|$)/;
 
 const external = (id) =>
   !id.startsWith(".") && !id.startsWith("\0") && !isAbsolute(id) && !BUNDLED_PACKAGES.test(id);
@@ -17,7 +17,8 @@ const SIDE_EFFECT_FREE = new Set(["zod", "zodbase", "json-schema-to-ts"]);
 // Contract modules provide values and types. Their generated bare imports of schema helpers
 // need no initialisation when a widget only consumes constants such as the comment limits.
 const treeshake = {
-  moduleSideEffects: (id) => !SIDE_EFFECT_FREE.has(id) && !id.includes("/src/contract/"),
+  moduleSideEffects: (id) =>
+    !SIDE_EFFECT_FREE.has(id) && !id.startsWith("trusted-types") && !id.includes("/src/contract/"),
 };
 
 const input = {
@@ -46,7 +47,7 @@ export default defineConfig([
     input,
     external,
     treeshake,
-    resolve: { mainFields: ["module", "main"] },
+    resolve: { mainFields: ["module", "main"], conditionNames: ["node", "import", "default"] },
     platform: "neutral",
     tsconfig: "tsconfig.json",
     transform: { target: "es2022" },
@@ -57,7 +58,7 @@ export default defineConfig([
     input,
     external,
     treeshake,
-    resolve: { mainFields: ["module", "main"] },
+    resolve: { mainFields: ["module", "main"], conditionNames: ["node", "import", "default"] },
     platform: "neutral",
     tsconfig: "tsconfig.json",
     transform: { target: "es2022" },

@@ -2,8 +2,9 @@
   // Plays a video asset: its adaptive (HLS) stream where there is one, otherwise its rendered
   // file, with its preview still as the poster and its captions as a `<track>`. Other attributes
   // go to the `<video>`.
-  import { onMount, type Snippet } from "svelte";
+  import { onMount, type Snippet, untrack } from "svelte";
   import { getVideoView, MediaStreamPlayer, type VideoOptions } from "../ui.js";
+  import { getCalmLensContext } from "./context.js";
 
   let {
     src,
@@ -11,25 +12,63 @@
     stream,
     lens,
     captions,
+    captionsLanguage,
     messages,
     viewerClaims,
     controls = true,
     class: className,
+    style: styleAttr,
+    crossorigin: userCrossOrigin,
+    onerror: userOnError,
     children,
     ...attributes
   }: VideoOptions & {
     controls?: boolean;
     class?: string;
+    style?: string;
+    crossorigin?: string | null;
+    onerror?: (event: Event) => void;
     children?: Snippet;
     [attribute: string]: unknown;
   } = $props();
 
-  const view = $derived(getVideoView({ src, poster, stream, lens, captions, messages, viewerClaims }));
+  const provided = getCalmLensContext();
+  const effectiveClaims = $derived(
+    provided?.viewerClaims || viewerClaims
+      ? { ...provided?.viewerClaims, ...viewerClaims }
+      : undefined,
+  );
+  const effectiveMessages = $derived(
+    provided?.messages || messages ? { ...provided?.messages, ...messages } : undefined,
+  );
+
+  const view = $derived(
+    getVideoView({
+      src,
+      poster,
+      stream,
+      lens,
+      captions,
+      captionsLanguage,
+      messages: effectiveMessages,
+      viewerClaims: effectiveClaims,
+    }),
+  );
   let video: HTMLVideoElement | undefined = $state();
   const streams = new MediaStreamPlayer(() => false);
 
+  export function play() {
+    return video?.play();
+  }
+
+  export function pause() {
+    video?.pause();
+  }
+
   $effect(() => {
-    streams.update(video, view);
+    const currentView = view;
+    const element = video;
+    untrack(() => streams.update(element, currentView));
   });
   onMount(() => () => streams.stop());
 </script>
@@ -43,13 +82,22 @@
   {controls}
   src={view.stream ? undefined : view.src}
   poster={view.poster}
-  crossorigin={view.captions ? "anonymous" : undefined}
+  crossorigin={view.captions ? "anonymous" : (userCrossOrigin ?? undefined)}
   class={className}
+  style={styleAttr}
   data-cl-widget="video"
-  onerror={(event) => streams.recover(event.currentTarget as HTMLVideoElement)}
+  onerror={(event) => {
+    if (!streams.recover(event.currentTarget as HTMLVideoElement)) userOnError?.(event);
+  }}
 >
   {@render children?.()}
   {#if view.captions}
-    <track kind="captions" src={view.captions.src} label={view.captions.label} default />
+    <track
+      kind="captions"
+      src={view.captions.src}
+      srclang={view.captions.language}
+      label={view.captions.label}
+      default
+    />
   {/if}
 </video>

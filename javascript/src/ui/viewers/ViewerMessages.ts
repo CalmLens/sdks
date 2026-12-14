@@ -6,6 +6,7 @@ export interface ViewerMessages {
   loading: string;
   textLabel: string;
   textFailed: string;
+  textTruncated: string;
   documentLabel: string;
   documentControls: string;
   documentFailed: string;
@@ -41,6 +42,7 @@ export const DEFAULT_VIEWER_MESSAGES: ViewerMessages = {
   loading: "Loading…",
   textLabel: "Text",
   textFailed: "This text can't be shown.",
+  textTruncated: "Showing the first part of a large file.",
   documentLabel: "Document",
   documentControls: "Document controls",
   documentFailed: "This document can't be shown here.",

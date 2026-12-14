@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { CalmLensAsset, CalmLensUploader } from "calmlens/vue";
-import { onScopeDispose, shallowRef } from "vue";
+import { CalmLensAsset, CalmLensComposer, CalmLensUploader } from "calmlens/vue";
+import { onScopeDispose, ref, shallowRef } from "vue";
 import { ACCEPT, fetchAssetUrl, GALLERY_SIZES, GALLERY_WIDTHS, MAX_FILE_SIZE, playground } from "../playground";
 
 const state = shallowRef(playground.get());
+const draft = ref("");
+const lastPost = ref<string | null>(null);
 onScopeDispose(playground.subscribe((next) => (state.value = next)));
 </script>
 
@@ -19,6 +21,20 @@ onScopeDispose(playground.subscribe((next) => (state.value = next)));
       :multiple="state.multiple"
       @uploaded="(upload) => playground.addUpload(upload, 'Vue')"
     />
+  </section>
+  <section class="panel">
+    <h2>Composer</h2>
+    <CalmLensComposer
+      v-model="draft"
+      :uploader-id="state.config.uploaderId"
+      token-url="/api/upload-token"
+      :base-url="state.config.baseUrl"
+      :accept="ACCEPT"
+      :max-file-size="MAX_FILE_SIZE"
+      :multiple="state.multiple"
+      @submitted="(result) => (lastPost = result.text)"
+    />
+    <p v-if="lastPost" class="caption">Submitted: {{ lastPost }}</p>
   </section>
   <section class="panel">
     <h2>Gallery</h2>

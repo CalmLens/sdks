@@ -1,7 +1,13 @@
 // `<calmlens-comments>`: CalmLens Comments as a custom element. Like the other elements, it
 // renders into the page (no shadow DOM), so `calmlens/styles.css` and your own CSS apply.
 
-import type { CommentsApiError, CommentsFetch, WidgetAuthor, WidgetPost } from "../ui/comments/Api";
+import type {
+  CommentsApiError,
+  CommentsFetch,
+  DiscussionSort,
+  WidgetAuthor,
+  WidgetPost,
+} from "../ui/comments/Api";
 import type { CommentsMessages } from "../ui/comments/Messages";
 import {
   type AuthorTokenSource,
@@ -9,14 +15,30 @@ import {
   type CommentsWidgetOptions,
   createCommentsWidget,
 } from "../ui/comments/Widget";
+import {
+  BaseElement,
+  type CustomElementAttributes,
+  dispatchElementEvent,
+  numberAttribute,
+  setBooleanAttr,
+  setNumberAttr,
+  setStringAttr,
+  upgradeProperties,
+} from "../ui/ElementUtils";
 import type { WidgetIcons } from "../ui/Icons";
 
-// SSR and workers have no custom elements; the class is only defined where it can run.
-const BaseElement = (
-  typeof HTMLElement === "undefined" ? class {} : HTMLElement
-) as typeof HTMLElement;
-
 const PROPERTIES = [
+  "project",
+  "thread",
+  "namespace",
+  "url",
+  "pageTitle",
+  "token",
+  "sort",
+  "headingLevel",
+  "baseUrl",
+  "cdnBaseUrl",
+  "live",
   "getToken",
   "icons",
   "messages",
@@ -42,7 +64,7 @@ export interface CalmLensCommentsEvents {
 /**
  * `<calmlens-comments project="proj_…" thread="article-1842">` shows a page's comment thread.
  * Attributes: `project`, `thread`, `namespace`, `url` and `page-title` (the page's, for reply emails), `token` (a
- * commenter token your server signed), `sort`, `base-url`, `cdn-base-url` and `no-live`.
+ * commenter token your server signed), `sort`, `heading-level`, `base-url`, `cdn-base-url` and `no-live`.
  * Set the `getToken` and `messages` properties from script. It dispatches
  * `calmlens-comment-posted`, `calmlens-session-change`, `calmlens-count-change`,
  * `calmlens-load-error` and `calmlens-sign-in-request`.
@@ -56,12 +78,14 @@ export class CalmLensCommentsElement extends BaseElement {
     "page-title",
     "token",
     "sort",
+    "heading-level",
     "base-url",
     "cdn-base-url",
     "no-live",
   ];
 
   #widget?: CommentsWidget;
+  #upgrading = false;
   #getToken?: AuthorTokenSource;
   #icons?: WidgetIcons;
   #messages?: Partial<CommentsMessages>;
@@ -69,13 +93,91 @@ export class CalmLensCommentsElement extends BaseElement {
   #WebSocket?: typeof WebSocket;
   #createUploadClient?: CommentsWidgetOptions["createUploadClient"];
 
+  get project(): string {
+    return this.getAttribute("project") ?? "";
+  }
+  set project(value: string) {
+    setStringAttr(this, "project", value);
+  }
+
+  get thread(): string {
+    return this.getAttribute("thread") ?? "";
+  }
+  set thread(value: string) {
+    setStringAttr(this, "thread", value);
+  }
+
+  get namespace(): string | undefined {
+    return this.getAttribute("namespace") ?? undefined;
+  }
+  set namespace(value: string | undefined) {
+    setStringAttr(this, "namespace", value);
+  }
+
+  get url(): string | undefined {
+    return this.getAttribute("url") || undefined;
+  }
+  set url(value: string | undefined) {
+    setStringAttr(this, "url", value);
+  }
+
+  get pageTitle(): string | undefined {
+    return this.getAttribute("page-title") || undefined;
+  }
+  set pageTitle(value: string | undefined) {
+    setStringAttr(this, "page-title", value);
+  }
+
+  get token(): string | undefined {
+    return this.getAttribute("token") || undefined;
+  }
+  set token(value: string | undefined) {
+    setStringAttr(this, "token", value);
+  }
+
+  get sort(): DiscussionSort | undefined {
+    return (this.getAttribute("sort") || undefined) as DiscussionSort | undefined;
+  }
+  set sort(value: DiscussionSort | undefined) {
+    setStringAttr(this, "sort", value);
+  }
+
+  get headingLevel(): 1 | 2 | 3 | 4 | 5 | 6 | undefined {
+    const level = numberAttribute(this, "heading-level");
+    return level && level >= 1 && level <= 6 ? (level as 1 | 2 | 3 | 4 | 5 | 6) : undefined;
+  }
+  set headingLevel(value: 1 | 2 | 3 | 4 | 5 | 6 | undefined) {
+    setNumberAttr(this, "heading-level", value);
+  }
+
+  get baseUrl(): string | undefined {
+    return this.getAttribute("base-url") || undefined;
+  }
+  set baseUrl(value: string | undefined) {
+    setStringAttr(this, "base-url", value);
+  }
+
+  get cdnBaseUrl(): string | undefined {
+    return this.getAttribute("cdn-base-url") || undefined;
+  }
+  set cdnBaseUrl(value: string | undefined) {
+    setStringAttr(this, "cdn-base-url", value);
+  }
+
+  get live(): boolean {
+    return !this.hasAttribute("no-live");
+  }
+  set live(value: boolean) {
+    setBooleanAttr(this, "no-live", !value);
+  }
+
   /** Returns an author token for your page's signed-in user, or nothing when signed out. */
   get getToken(): AuthorTokenSource | undefined {
     return this.#getToken;
   }
   set getToken(value: AuthorTokenSource | undefined) {
     this.#getToken = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   /** Replaces some or all of the text the widget shows. */
@@ -84,14 +186,14 @@ export class CalmLensCommentsElement extends BaseElement {
   }
   set messages(value: Partial<CommentsMessages> | undefined) {
     this.#messages = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
   get icons(): WidgetIcons | undefined {
     return this.#icons;
   }
   set icons(value: WidgetIcons | undefined) {
     this.#icons = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   /** The `fetch` the widget calls, such as a test's. */
@@ -100,7 +202,7 @@ export class CalmLensCommentsElement extends BaseElement {
   }
   set fetch(value: CommentsFetch | undefined) {
     this.#fetch = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   /** The `WebSocket` the live updates use, such as a test's. */
@@ -109,7 +211,7 @@ export class CalmLensCommentsElement extends BaseElement {
   }
   set WebSocket(value: typeof WebSocket | undefined) {
     this.#WebSocket = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   /**
@@ -121,23 +223,26 @@ export class CalmLensCommentsElement extends BaseElement {
   }
   set createUploadClient(value: CommentsWidgetOptions["createUploadClient"]) {
     this.#createUploadClient = value;
-    this.#render();
+    if (!this.#upgrading) this.#render();
+  }
+
+  /** Reloads the comment thread from the API. */
+  reload(): void {
+    this.#widget?.reload();
   }
 
   connectedCallback() {
-    // Properties set before the element was defined are plain own properties hiding the setters.
-    const record = this as unknown as Record<string, unknown>;
-    for (const name of PROPERTIES) {
-      if (!Object.hasOwn(this, name)) continue;
-      const value = record[name];
-      delete record[name];
-      record[name] = value;
+    this.#upgrading = true;
+    try {
+      upgradeProperties(this, PROPERTIES);
+    } finally {
+      this.#upgrading = false;
     }
     this.#render();
   }
 
   attributeChangedCallback() {
-    this.#render();
+    if (!this.#upgrading) this.#render();
   }
 
   disconnectedCallback() {
@@ -146,7 +251,7 @@ export class CalmLensCommentsElement extends BaseElement {
   }
 
   #emit<K extends keyof CalmLensCommentsEvents>(type: K, detail: CalmLensCommentsEvents[K]) {
-    this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true }));
+    dispatchElementEvent(this, type, detail);
   }
 
   #render() {
@@ -163,6 +268,7 @@ export class CalmLensCommentsElement extends BaseElement {
       token: attribute("token"),
       getToken: this.#getToken,
       sort: attribute("sort") as CommentsWidgetOptions["sort"],
+      headingLevel: this.headingLevel,
       baseUrl: attribute("base-url"),
       cdnBaseUrl: attribute("cdn-base-url"),
       icons: this.#icons,
@@ -202,5 +308,27 @@ declare global {
     "calmlens-count-change": CustomEvent<number>;
     "calmlens-load-error": CustomEvent<CommentsApiError>;
     "calmlens-sign-in-request": CustomEvent<undefined>;
+  }
+  namespace JSX {
+    interface IntrinsicElements {
+      "calmlens-comments": CustomElementAttributes<{
+        project: string;
+        thread: string;
+        namespace?: string;
+        url?: string;
+        "page-title"?: string;
+        pageTitle?: string;
+        token?: string;
+        sort?: DiscussionSort;
+        "heading-level"?: 1 | 2 | 3 | 4 | 5 | 6 | number;
+        headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
+        "base-url"?: string;
+        baseUrl?: string;
+        "cdn-base-url"?: string;
+        cdnBaseUrl?: string;
+        "no-live"?: boolean | string;
+        live?: boolean;
+      }>;
+    }
   }
 }

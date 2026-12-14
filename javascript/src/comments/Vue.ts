@@ -17,9 +17,27 @@ import {
   createCommentsWidget,
 } from "../ui/comments/Widget";
 import type { WidgetIcons } from "../ui/Icons";
+import { mergeIcons } from "../ui/Icons";
 import { type CommentsInitialPage, renderCommentsPreview } from "../ui/ServerPreview";
+import { useCalmLensProvided } from "../ui/VueContext";
 
 const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
+
+/** The public, read-only part of a thread. No browser or API access required. */
+export const CalmLensCommentsPreview = defineComponent({
+  name: "CalmLensCommentsPreview",
+  props: {
+    page: { type: Object as PropType<CommentsInitialPage>, required: true as const },
+    messages: optional(Object as PropType<Partial<CommentsMessages>>),
+  },
+  setup(props) {
+    return () =>
+      h("div", {
+        "data-cl-widget": "comments",
+        innerHTML: renderCommentsPreview(props.page, props.messages),
+      });
+  },
+});
 
 /**
  * A page's comment thread: comments with their replies, the comment box, sign-in (with your
@@ -29,6 +47,7 @@ const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
  */
 export const CalmLensComments = defineComponent({
   name: "CalmLensComments",
+  inheritAttrs: false,
   props: {
     /** The project's ID, `proj_…`. */
     project: { type: String, required: true as const },
@@ -41,7 +60,9 @@ export const CalmLensComments = defineComponent({
     token: optional(String),
     getToken: optional(Function as PropType<AuthorTokenSource>),
     sort: optional(String as PropType<DiscussionSort>),
+    headingLevel: optional(Number as PropType<1 | 2 | 3 | 4 | 5 | 6>),
     baseUrl: optional(String),
+    origin: optional(String),
     cdnBaseUrl: optional(String),
     icons: optional(Object as PropType<WidgetIcons>),
     messages: optional(Object as PropType<Partial<CommentsMessages>>),
@@ -59,7 +80,8 @@ export const CalmLensComments = defineComponent({
     "load-error": (_error: CommentsApiError) => true,
     "sign-in-request": () => true,
   },
-  setup(props, { emit }) {
+  setup(props, { emit, attrs, expose }) {
+    const provided = useCalmLensProvided();
     const root = ref<HTMLElement>();
     const initial = {
       project: props.project,
@@ -70,14 +92,20 @@ export const CalmLensComments = defineComponent({
     };
     const loaded = ref(false);
     let widget: CommentsWidget | undefined;
-    const options = (): CommentsWidgetOptions => ({
-      ...props,
-      onCommentPosted: (comment) => emit("comment-posted", comment),
-      onSessionChange: (author) => emit("session-change", author),
-      onCountChange: (count) => emit("count-change", count),
-      onLoadError: (error) => emit("load-error", error),
-      onSignInRequest: () => emit("sign-in-request"),
-    });
+    const options = (): CommentsWidgetOptions => {
+      const defaults = provided?.value;
+      return {
+        ...props,
+        baseUrl: props.baseUrl ?? defaults?.baseUrl,
+        cdnBaseUrl: props.cdnBaseUrl ?? defaults?.cdnBaseUrl,
+        icons: mergeIcons(defaults?.icons, props.icons),
+        onCommentPosted: (comment) => emit("comment-posted", comment),
+        onSessionChange: (author) => emit("session-change", author),
+        onCountChange: (count) => emit("count-change", count),
+        onLoadError: (error) => emit("load-error", error),
+        onSignInRequest: () => emit("sign-in-request"),
+      };
+    };
     onMounted(() => {
       widget = createCommentsWidget(root.value!, options(), () => {
         loaded.value = true;
@@ -85,35 +113,37 @@ export const CalmLensComments = defineComponent({
     });
     // The thread loads again only when the project, thread or sort changed.
     watch(
-      () => ({ ...props }),
+      () => [props, provided?.value] as const,
       () => widget?.update(options()),
+      { deep: true },
     );
     onBeforeUnmount(() => {
       widget?.destroy();
       widget = undefined;
     });
+    expose({
+      element: root,
+      reload: () => widget?.reload(),
+    });
     return () => {
-      if (!initial.page) return h("div", { ref: root, "data-cl-widget": "comments" });
       const page =
+        initial.page &&
         !loaded.value &&
         props.project === initial.project &&
         props.namespace === initial.namespace &&
         props.thread === initial.thread &&
-        props.sort === initial.sort &&
-        initial.page;
-      return h("div", [
-        page
-          ? h("div", {
-              "data-cl-widget": "comments",
-              innerHTML: renderCommentsPreview(page, props.messages),
-            })
-          : null,
+        props.sort === initial.sort
+          ? initial.page
+          : undefined;
+      return [
+        page ? h(CalmLensCommentsPreview, { page, messages: props.messages }) : null,
         h("div", {
+          ...attrs,
           ref: root,
           "data-cl-widget": "comments",
-          style: page ? { display: "none" } : undefined,
+          style: page ? [attrs.style, { display: "none" }] : attrs.style,
         }),
-      ]);
+      ];
     };
   },
 });

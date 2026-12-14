@@ -1,4 +1,5 @@
-// The web uploader and custom React screens share this headless upload queue.
+"use client";
+// The web uploader and custom React screens share this headless upload queue and provider defaults.
 
 import {
   createContext,
@@ -6,12 +7,17 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
+import type { ViewerClaims } from "../client/CalmLensTypes";
 import { createUploadController } from "./BrowserUpload";
+import { mergeIcons, type WidgetIcons } from "./Icons";
+import type { CalmLensMessages } from "./Messages";
+import type { SiteTheme } from "./SiteTheme";
 import {
   type CalmLensProvidedOptions,
   type UploadController,
@@ -21,23 +27,59 @@ import {
   withProvidedOptions,
 } from "./UploadController";
 
-const CalmLensContext = createContext<CalmLensProvidedOptions<any> | undefined>(undefined);
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
-export type CalmLensProviderProps<F extends UploadFile = File> = CalmLensProvidedOptions<F> & {
+export interface CalmLensContextValue<F extends UploadFile = File>
+  extends CalmLensProvidedOptions<F> {
+  /** Viewer claims shared across asset, image, video, and viewer components. */
+  viewerClaims?: ViewerClaims;
+  /** Default site theme for uploaders, composer, and media picker. Pass `null` to disable. */
+  theme?: SiteTheme | null;
+  /** Default UI messages for uploaders, assets, and viewers. */
+  messages?: Partial<CalmLensMessages>;
+  /** Custom icon paths merged across widgets. */
+  icons?: WidgetIcons;
+  /** CSP nonce applied to hoisted `<style>` tags injected by widgets. */
+  styleNonce?: string;
+}
+
+const CalmLensContext = createContext<CalmLensContextValue<any> | undefined>(undefined);
+
+export type CalmLensProviderProps<F extends UploadFile = File> = CalmLensContextValue<F> & {
   children?: ReactNode;
 };
 
+/** Reads all defaults provided by the nearest `CalmLensProvider`. */
+export const useCalmLensContext = <F extends UploadFile = File>():
+  | CalmLensContextValue<F>
+  | undefined => useContext(CalmLensContext) as CalmLensContextValue<F> | undefined;
+
 /**
- * Gives every `CalmLensUploader` and `useCalmLensUpload` beneath it these upload options, such as
- * `uploaderId` and `tokenUrl`, so they needn't be passed to each one. An option a component
- * sets itself wins. A provider inside another adds to the outer one's options.
+ * Gives every CalmLens widget and `useCalmLensUpload` beneath it these defaults (`uploaderId`,
+ * `tokenUrl`, `baseUrl`, `cdnBaseUrl`, `viewerClaims`, `theme`, `messages`, `icons`, `styleNonce`),
+ * so they needn't be passed to each one. An option a component sets itself wins. A provider inside
+ * another adds to the outer one's options.
  */
 export function CalmLensProvider<F extends UploadFile = File>({
   children,
   ...options
 }: CalmLensProviderProps<F>) {
   const outer = useContext(CalmLensContext);
-  const { uploaderId, token, tokenUrl, baseUrl, createClient, upload, checkStatus } = options;
+  const {
+    uploaderId,
+    token,
+    tokenUrl,
+    baseUrl,
+    cdnBaseUrl,
+    createClient,
+    upload,
+    checkStatus,
+    viewerClaims,
+    theme,
+    messages,
+    icons,
+    styleNonce,
+  } = options;
   const value = useMemo(
     () =>
       withProvidedOptions(outer, {
@@ -45,11 +87,35 @@ export function CalmLensProvider<F extends UploadFile = File>({
         token,
         tokenUrl,
         baseUrl,
+        cdnBaseUrl,
         createClient,
         upload,
         checkStatus,
-      }) as CalmLensProvidedOptions<F>,
-    [outer, uploaderId, token, tokenUrl, baseUrl, createClient, upload, checkStatus],
+        viewerClaims:
+          outer?.viewerClaims || viewerClaims
+            ? { ...outer?.viewerClaims, ...viewerClaims }
+            : undefined,
+        theme: theme !== undefined ? theme : outer?.theme,
+        messages: outer?.messages || messages ? { ...outer?.messages, ...messages } : undefined,
+        icons: mergeIcons(outer?.icons, icons),
+        styleNonce,
+      }) as CalmLensContextValue<F>,
+    [
+      outer,
+      uploaderId,
+      token,
+      tokenUrl,
+      baseUrl,
+      cdnBaseUrl,
+      createClient,
+      upload,
+      checkStatus,
+      viewerClaims,
+      theme,
+      messages,
+      icons,
+      styleNonce,
+    ],
   );
   return createElement(CalmLensContext.Provider, { value }, children);
 }
@@ -89,15 +155,40 @@ export const useUploadSnapshot = <F extends UploadFile>(
   );
 };
 
+const pickUploadProvided = <F extends UploadFile>(
+  ctx: CalmLensContextValue<F> | undefined,
+): CalmLensProvidedOptions<F> & { messages?: Partial<CalmLensMessages> } =>
+  ctx
+    ? {
+        uploaderId: ctx.uploaderId,
+        token: ctx.token,
+        tokenUrl: ctx.tokenUrl,
+        baseUrl: ctx.baseUrl,
+        cdnBaseUrl: ctx.cdnBaseUrl,
+        createClient: ctx.createClient,
+        upload: ctx.upload,
+        checkStatus: ctx.checkStatus,
+        ...(ctx.messages ? { messages: ctx.messages } : {}),
+      }
+    : {};
+
 /** A controller this component owns: it takes the latest options and cancels on unmount. */
 export const useOwnController = <F extends UploadFile>(
   own: UploadControllerOptions<F>,
   active = true,
 ) => {
-  const options = withProvidedOptions(useContext(CalmLensContext), own);
+  const provided = pickUploadProvided(useCalmLensContext<F>());
+  const options = withProvidedOptions(
+    provided,
+    own.messages || provided.messages
+      ? { ...own, messages: { ...provided.messages, ...own.messages } }
+      : own,
+  );
   const [controller] = useState(() => createUploadController(options));
-  // The latest callbacks, without restarting uploads when a parent re-renders.
-  if (active) controller.setOptions(options);
+  // Sync latest callbacks outside render so StrictMode double renders remain pure.
+  useIsomorphicLayoutEffect(() => {
+    if (active) controller.setOptions(options);
+  });
   // Cancels uploads on unmount. The cancel waits a tick so StrictMode's simulated unmount, which
   // mounts again straight away, keeps them.
   const pendingClear = useRef<ReturnType<typeof setTimeout>>(undefined);

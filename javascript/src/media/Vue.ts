@@ -3,6 +3,7 @@
 
 import {
   defineComponent,
+  getCurrentInstance,
   h,
   onBeforeUnmount,
   onMounted,
@@ -12,7 +13,7 @@ import {
   watch,
 } from "vue";
 import type { CdnTransform, ViewerClaims } from "../client/CalmLensTypes";
-import type { WidgetIcons } from "../ui/Icons";
+import { mergeIcons, type WidgetIcons } from "../ui/Icons";
 import {
   getImageView,
   IMAGE_PLACEHOLDER_PROPERTY,
@@ -26,6 +27,7 @@ import { createMediaPicker, type MediaPicker, type MediaPickerOptions } from "..
 import { renderPickerPreview } from "../ui/ServerPreview";
 import type { SiteTheme } from "../ui/SiteTheme";
 import { getVideoView } from "../ui/Video";
+import { hasVueListener, useCalmLensProvided } from "../ui/VueContext";
 
 const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
 
@@ -50,15 +52,25 @@ export const CalmLensImage = defineComponent({
     viewerClaims: optional(Object as PropType<ViewerClaims>),
   },
   emits: ["load", "error"],
-  setup(props, { emit }) {
+  setup(props, { emit, expose }) {
+    const provided = useCalmLensProvided();
     const image = ref<HTMLImageElement>();
     const markLoaded = () => {
       const current = image.value;
-      if (current?.complete && current.naturalWidth > 0) current.dataset.clLoaded = "";
+      if (!current) return;
+      if (current.complete && current.naturalWidth > 0) current.dataset.clLoaded = "";
+      else delete current.dataset.clLoaded;
     };
     onMounted(markLoaded);
+    watch(() => props.src, markLoaded, { flush: "post" });
+    expose({ element: image });
     return () => {
-      const view = getImageView(props as ImageOptions);
+      const defaults = provided?.value;
+      const viewerClaims =
+        defaults?.viewerClaims || props.viewerClaims
+          ? { ...defaults?.viewerClaims, ...props.viewerClaims }
+          : undefined;
+      const view = getImageView({ ...(props as ImageOptions), viewerClaims });
       return h("img", {
         ref: image,
         "data-cl-widget": "image",
@@ -96,19 +108,39 @@ export const CalmLensVideo = defineComponent({
     stream: { type: Boolean, default: true },
     lens: optional(String),
     captions: { type: Boolean, default: true },
+    captionsLanguage: optional(String),
     messages: optional(Object as PropType<Partial<CalmLensMessages>>),
     viewerClaims: optional(Object as PropType<ViewerClaims>),
     controls: { type: Boolean, default: true },
   },
   emits: ["error"],
-  setup(props, { emit, slots }) {
+  setup(props, { emit, slots, expose }) {
+    const provided = useCalmLensProvided();
     const video = ref<HTMLVideoElement>();
     const streams = new MediaStreamPlayer(() => false);
-    const view = () => getVideoView(props);
+    const view = () => {
+      const defaults = provided?.value;
+      return getVideoView({
+        ...props,
+        viewerClaims:
+          defaults?.viewerClaims || props.viewerClaims
+            ? { ...defaults?.viewerClaims, ...props.viewerClaims }
+            : undefined,
+        messages:
+          defaults?.messages || props.messages
+            ? { ...defaults?.messages, ...props.messages }
+            : undefined,
+      });
+    };
     const sync = () => streams.update(video.value, view());
     onMounted(sync);
     onUpdated(sync);
     onBeforeUnmount(() => streams.stop());
+    expose({
+      element: video,
+      play: () => video.value?.play(),
+      pause: () => video.value?.pause(),
+    });
     return () => {
       const current = view();
       return h(
@@ -133,6 +165,7 @@ export const CalmLensVideo = defineComponent({
             h("track", {
               kind: "captions",
               src: current.captions.src,
+              srclang: current.captions.language,
               label: current.captions.label,
               default: true,
             }),
@@ -165,32 +198,51 @@ export const CalmLensMediaPicker = defineComponent({
     messages: optional(Object as PropType<Partial<CalmLensMessages>>),
     theme: optional(Object as PropType<SiteTheme | null>),
     fetch: optional(Function as PropType<PickerFetch>),
-    onCancel: optional(Function as PropType<() => void>),
   },
   emits: {
     select: (_assets: PickedAsset[]) => true,
     "selection-change": (_assets: PickedAsset[]) => true,
+    cancel: () => true,
   },
-  setup(props, { emit }) {
+  setup(props, { emit, expose }) {
+    const provided = useCalmLensProvided();
+    const instance = getCurrentInstance();
     const root = ref<HTMLElement>();
     let picker: MediaPicker | undefined;
-    const options = (): MediaPickerOptions => ({
-      ...props,
-      onSelect: (assets) => emit("select", assets),
-      onSelectionChange: (assets) => emit("selection-change", assets),
-    });
+    const options = (): MediaPickerOptions => {
+      const defaults = provided?.value;
+      return {
+        ...props,
+        baseUrl: props.baseUrl ?? defaults?.baseUrl,
+        theme: props.theme !== undefined ? props.theme : defaults?.theme,
+        icons: mergeIcons(defaults?.icons, props.icons),
+        onSelect: (assets) => emit("select", assets),
+        onSelectionChange: (assets) => emit("selection-change", assets),
+        onCancel: hasVueListener(instance?.vnode.props, "onCancel")
+          ? () => emit("cancel")
+          : undefined,
+      };
+    };
     onMounted(() => {
       picker = createMediaPicker(root.value!, options());
     });
     watch(
-      () => ({ ...props }),
+      () => [props, provided?.value] as const,
       () => picker?.update(options()),
+      { deep: true },
     );
     onBeforeUnmount(() => {
       picker?.destroy();
       picker = undefined;
     });
-    const innerHTML = renderPickerPreview(props);
+    expose({
+      element: root,
+      get selected() {
+        return picker?.selected ?? [];
+      },
+      clearSelection: () => picker?.clearSelection(),
+    });
+    const innerHTML = renderPickerPreview(options());
     return () => h("div", { ref: root, "data-cl-widget": "picker", innerHTML });
   },
 });

@@ -2,39 +2,85 @@
   // A page's comment thread: mounts the shared comments widget into its element.
   import { onMount, untrack } from "svelte";
   import {
+    COMMENTS_OPTION_NAMES,
     type CommentsInitialPage,
     type CommentsWidget,
     type CommentsWidgetOptions,
     createCommentsWidget,
-    renderCommentsPreview,
+    mergeIcons,
   } from "../ui.js";
+  import CalmLensCommentsPreview from "./CalmLensCommentsPreview.svelte";
+  import { getCalmLensContext } from "./context.js";
 
-  let { initialPage, ...options }: CommentsWidgetOptions & { initialPage?: CommentsInitialPage } = $props();
+  const OPTION_NAMES: ReadonlySet<string> = new Set(COMMENTS_OPTION_NAMES);
+
+  let {
+    initialPage,
+    class: className,
+    style: styleAttr,
+    ...rest
+  }: CommentsWidgetOptions & {
+    initialPage?: CommentsInitialPage;
+    class?: string;
+    style?: string;
+    [attribute: string]: unknown;
+  } = $props();
+
+  const provided = getCalmLensContext();
+
+  const partitioned = $derived.by(() => {
+    const options: Record<string, unknown> = {};
+    const dom: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(rest)) {
+      (OPTION_NAMES.has(key) ? options : dom)[key] = entry;
+    }
+    const raw = options as unknown as CommentsWidgetOptions;
+    const widgetOptions: CommentsWidgetOptions = {
+      ...raw,
+      baseUrl: raw.baseUrl ?? provided?.baseUrl,
+      cdnBaseUrl: raw.cdnBaseUrl ?? provided?.cdnBaseUrl,
+      icons: mergeIcons(provided?.icons, raw.icons),
+    };
+    return { widgetOptions, dom };
+  });
+
   const initial = untrack(() => ({
     page: initialPage,
-    project: options.project,
-    namespace: options.namespace,
-    thread: options.thread,
-    sort: options.sort,
+    project: partitioned.widgetOptions.project,
+    namespace: partitioned.widgetOptions.namespace,
+    thread: partitioned.widgetOptions.thread,
+    sort: partitioned.widgetOptions.sort,
   }));
   let loaded = $state(false);
   const preview = $derived(
     !loaded &&
-    initial.project === options.project &&
-    initial.namespace === options.namespace &&
-    initial.thread === options.thread &&
-    initial.sort === options.sort &&
-    initial.page,
+      initial.project === partitioned.widgetOptions.project &&
+      initial.namespace === partitioned.widgetOptions.namespace &&
+      initial.thread === partitioned.widgetOptions.thread &&
+      initial.sort === partitioned.widgetOptions.sort &&
+      initial.page,
   );
   let root: HTMLElement | undefined = $state();
   let widget: CommentsWidget | undefined;
 
+  const hiddenStyle = $derived(
+    [styleAttr, preview ? "display: none" : undefined].filter(Boolean).join("; ") || undefined,
+  );
+
+  export function reload() {
+    widget?.reload();
+  }
+
   // Every change of props: the thread loads again only when the project, thread or sort changed.
   $effect(() => {
-    const next = { ...options };
+    const next = partitioned.widgetOptions;
     if (!root) return;
-    if (widget) widget.update(next);
-    else widget = createCommentsWidget(root, next, () => { loaded = true; });
+    untrack(() => {
+      if (widget) widget.update(next);
+      else widget = createCommentsWidget(root!, next, () => {
+        loaded = true;
+      });
+    });
   });
   onMount(() => () => {
     widget?.destroy();
@@ -43,6 +89,17 @@
 </script>
 
 {#if preview}
-  <div data-cl-widget="comments">{@html renderCommentsPreview(preview, options.messages)}</div>
+  <CalmLensCommentsPreview
+    page={preview}
+    messages={partitioned.widgetOptions.messages}
+    class={className}
+    style={styleAttr}
+  />
 {/if}
-<div bind:this={root} data-cl-widget="comments" style:display={preview ? "none" : undefined}></div>
+<div
+  {...partitioned.dom}
+  bind:this={root}
+  class={className}
+  style={hiddenStyle}
+  data-cl-widget="comments"
+></div>

@@ -23,15 +23,17 @@ const { version } = require("typescript-minimum/package.json");
 // Every entry a server or browser consumer imports. The UI entries need their UI library's types,
 // which the SDK's dev dependencies provide.
 const consumer = `
-import { CalmLensServerClient, CalmLensNotFoundError, type ListPage, type CalmLensResponse } from "@calmlens/sdk/server";
-import { CalmLensAppClient } from "@calmlens/sdk/app";
-import { MockCalmLensServerClient, createMockApiKey } from "@calmlens/sdk/testing";
-import { CalmLensAsset } from "@calmlens/sdk/react";
-import { CalmLensUploader } from "@calmlens/sdk/vue";
-import "@calmlens/sdk/elements";
-import type { Asset } from "@calmlens/sdk";
+import { CalmLensServerClient, CalmLensNotFoundError, type ListPage, type CalmLensResponse } from "calmlens/server";
+import { CalmLensAppClient } from "calmlens/app";
+import { MockCalmLensServerClient, createMockApiKey } from "calmlens/testing";
+import { CalmLensAsset } from "calmlens/react";
+import { CalmLensUploader } from "calmlens/vue";
+import "calmlens/elements";
+import type { Asset } from "calmlens";
+import type { CalmLensProvidedOptions } from "calmlens/app";
 
 export async function check(client: CalmLensServerClient): Promise<string[]> {
+  const svelte = await import("calmlens/svelte");
   const page = await client.assets.list({ pageSize: 10 }, { timeoutMs: 1000 });
   const ids = page.items.map((asset: Asset) => asset.id);
   for await (const asset of client.assets.list()) ids.push(asset.id);
@@ -42,8 +44,10 @@ export async function check(client: CalmLensServerClient): Promise<string[]> {
   } catch (error) {
     if (error instanceof CalmLensNotFoundError) ids.push(error.kind);
   }
+  void [svelte.CalmLensAsset, svelte.CalmLensComposer];
   return ids;
 }
+export type Provided = CalmLensProvidedOptions<File>;
 export const unused: unknown[] = [
   CalmLensAppClient,
   MockCalmLensServerClient,
@@ -66,7 +70,7 @@ function isOwnFile(file, directory) {
     !isAbsolute(ownDeclarations) &&
     !ownDeclarations.split(sep).includes("node_modules");
   const isConsumer = !relative(directory, path).split(sep).includes("node_modules");
-  const isLinkedPackage = relative(join(directory, "node_modules", "@calmlens", "sdk"), path)
+  const isLinkedPackage = relative(join(directory, "node_modules", "calmlens"), path)
     .split(sep)
     .every((segment) => segment !== ".." && segment !== "node_modules");
   return isInPackage || isConsumer || isLinkedPackage;
@@ -75,9 +79,9 @@ function isOwnFile(file, directory) {
 // The real path, since tsc reports files relative to it (macOS links /var to /private/var).
 const directory = realpathSync(mkdtempSync(join(tmpdir(), "calmlens-minimum-typescript-")));
 try {
-  // The consumer resolves @calmlens/sdk to this package, and its dependencies from beside it.
-  mkdirSync(join(directory, "node_modules", "@calmlens"), { recursive: true });
-  symlinkSync(packageDirectory, join(directory, "node_modules", "@calmlens", "sdk"), "dir");
+  // The consumer resolves `calmlens` to this package, and its dependencies from beside it.
+  mkdirSync(join(directory, "node_modules"), { recursive: true });
+  symlinkSync(packageDirectory, join(directory, "node_modules", "calmlens"), "dir");
   writeFileSync(join(directory, "consumer.ts"), consumer);
   for (const [moduleResolution, module] of [
     ["bundler", "esnext"],

@@ -31,6 +31,12 @@ public struct PickedFile: Sendable {
     source = .url(url)
   }
 
+  /// Deletes any SDK-owned `calmlens-*` temp copy created when picking from Photos/Camera.
+  func cleanup() {
+    guard case .url(let url) = source else { return }
+    cleanupTemporaryUploadURL(url)
+  }
+
   /// Runs `body` with the file as an upload, inside its security scope when it came from the picker.
   func withUpload<T: Sendable>(_ body: @Sendable (AppUpload) async throws -> T) async throws -> T {
     switch source {
@@ -86,11 +92,24 @@ public struct CalmLensUploader: View {
   @StateObject private var model: UploaderModel
   @StateObject private var webCheck: WebViewHumanCheck
   @State private var importing = false
+  private let uploaderId: String
+  private let uploadToken: String?
+  private let uploadTokens: (@Sendable () async throws -> String)?
   private let multiple: Bool
   private let accept: [UTType]
+  private let baseURL: String?
+  private let cdnBaseURL: String?
   private let messages: CalmLensMessages
+  private let humanCheck: (any HumanCheck)?
+  private let transport: (any CalmLensTransport)?
   private let usesWebCheck: Bool
   private let filePicker: (any CalmLensFilePicker)?
+  private let onUploaded: (UploadResult) -> Void
+  private let onRejected: (UploadResult) -> Void
+  private let onFailed: (UploadFailure) -> Void
+  @Environment(\.calmLensBaseURL) private var envBaseURL
+  @Environment(\.calmLensCDNBaseURL) private var envCDNBaseURL
+  @Environment(\.calmLensTransport) private var envTransport
 
   /// - Parameters:
   ///   - uploaderId: the uploader
@@ -102,24 +121,38 @@ public struct CalmLensUploader: View {
   ///   - onRejected: called with each upload that was blocked or purged
   ///   - onFailed: called with each file that couldn't be uploaded or processed; its row offers Retry
   public init(uploaderId: String, uploadToken: String? = nil, uploadTokens: (@Sendable () async throws -> String)? = nil,
-    multiple: Bool = false, accept: [UTType] = [.item], baseURL: String? = nil, cdnBaseURL: String = WebViewHumanCheck.defaultCDNBaseURL,
+    multiple: Bool = false, accept: [UTType] = [.item], baseURL: String? = nil, cdnBaseURL: String? = nil,
     messages: CalmLensMessages = .uploader, humanCheck: (any HumanCheck)? = nil, transport: (any CalmLensTransport)? = nil,
     filePicker: (any CalmLensFilePicker)? = nil, onUploaded: @escaping (UploadResult) -> Void = { _ in },
     onRejected: @escaping (UploadResult) -> Void = { _ in }, onFailed: @escaping (UploadFailure) -> Void = { _ in })
   {
-    let webCheck = WebViewHumanCheck(cdnBaseURL: cdnBaseURL)
+    let effectiveCDN = cdnBaseURL ?? WebViewHumanCheck.defaultCDNBaseURL
+    let webCheck = WebViewHumanCheck(cdnBaseURL: effectiveCDN)
     _webCheck = StateObject(wrappedValue: webCheck)
     let client = try? CalmLensAppClient(uploaderId: uploaderId, uploadToken: uploadToken, uploadTokens: uploadTokens, baseURL: baseURL,
-      cdnBaseURL: cdnBaseURL, humanCheck: humanCheck ?? webCheck, transport: transport)
+      cdnBaseURL: effectiveCDN, humanCheck: humanCheck ?? webCheck, transport: transport)
     _model = StateObject(wrappedValue: UploaderModel(client: client, onUploaded: onUploaded, onRejected: onRejected, onFailed: onFailed))
+    self.uploaderId = uploaderId
+    self.uploadToken = uploadToken
+    self.uploadTokens = uploadTokens
     self.multiple = multiple
     self.accept = accept
+    self.baseURL = baseURL
+    self.cdnBaseURL = cdnBaseURL
     self.messages = messages
+    self.humanCheck = humanCheck
+    self.transport = transport
     usesWebCheck = humanCheck == nil
     self.filePicker = filePicker
+    self.onUploaded = onUploaded
+    self.onRejected = onRejected
+    self.onFailed = onFailed
   }
 
   public var body: some View {
+    let resolvedBase = baseURL ?? envBaseURL
+    let resolvedCDN = cdnBaseURL ?? envCDNBaseURL
+    let resolvedTransport = transport ?? envTransport
     VStack(alignment: .leading, spacing: 12) {
       if usesWebCheck { CalmLensHumanCheckHost(webCheck) }
       UploaderContent(model: model, messages: messages, multiple: multiple) {
@@ -131,7 +164,21 @@ public struct CalmLensUploader: View {
       }
     }
     .siteStyle(model.siteTheme)
-    .task { await model.loadTheme() }
+    .task(id: "\(uploaderId)|\(uploadToken ?? "")|\(resolvedBase ?? "")|\(resolvedCDN)") {
+      model.configure(
+        uploaderId: uploaderId,
+        uploadToken: uploadToken,
+        uploadTokens: uploadTokens,
+        baseURL: resolvedBase,
+        cdnBaseURL: resolvedCDN,
+        humanCheck: humanCheck ?? webCheck,
+        transport: resolvedTransport,
+        onUploaded: onUploaded,
+        onRejected: onRejected,
+        onFailed: onFailed
+      )
+      await model.loadTheme()
+    }
     .fileImporter(isPresented: $importing, allowedContentTypes: accept, allowsMultipleSelection: multiple) { result in
       if case .success(let urls) = result { model.add(urls.map { PickedFile(url: $0) }) }
     }
@@ -251,10 +298,11 @@ final class UploaderModel: ObservableObject {
 
   @Published var siteTheme: CalmLensTheme?
   func loadTheme() async { siteTheme = try? await client?.getTheme() }
-  private let client: CalmLensAppClient?
-  private let onUploaded: (UploadResult) -> Void
-  private let onRejected: (UploadResult) -> Void
-  private let onFailed: (UploadFailure) -> Void
+  private var client: CalmLensAppClient?
+  private var configuredKey: String?
+  private var onUploaded: (UploadResult) -> Void
+  private var onRejected: (UploadResult) -> Void
+  private var onFailed: (UploadFailure) -> Void
   @Published var items: [UploadItem] = []
   private var tasks: [Int: Task<Void, Never>] = [:]
   private var nextKey = 0
@@ -266,6 +314,25 @@ final class UploaderModel: ObservableObject {
     self.onUploaded = onUploaded
     self.onRejected = onRejected
     self.onFailed = onFailed
+  }
+
+  func configure(uploaderId: String, uploadToken: String?, uploadTokens: (@Sendable () async throws -> String)?,
+    baseURL: String?, cdnBaseURL: String, humanCheck: any HumanCheck, transport: (any CalmLensTransport)?,
+    onUploaded: @escaping (UploadResult) -> Void, onRejected: @escaping (UploadResult) -> Void,
+    onFailed: @escaping (UploadFailure) -> Void)
+  {
+    self.onUploaded = onUploaded
+    self.onRejected = onRejected
+    self.onFailed = onFailed
+    let key = "\(uploaderId)|\(uploadToken ?? "")|\(baseURL ?? "")|\(cdnBaseURL)"
+    if key != configuredKey {
+      configuredKey = key
+      if let rebuilt = try? CalmLensAppClient(uploaderId: uploaderId, uploadToken: uploadToken, uploadTokens: uploadTokens,
+        baseURL: baseURL, cdnBaseURL: cdnBaseURL, humanCheck: humanCheck, transport: transport)
+      {
+        client = rebuilt
+      }
+    }
   }
 
   func add(_ files: [PickedFile]) {
@@ -287,7 +354,10 @@ final class UploaderModel: ObservableObject {
 
   func remove(_ key: Int) {
     tasks.removeValue(forKey: key)?.cancel()
-    items.removeAll { $0.id == key }
+    if let index = items.firstIndex(where: { $0.id == key }) {
+      items[index].file.cleanup()
+      items.remove(at: index)
+    }
   }
 
   /// The media picker lists the asset now: its row gives way to the asset's tile.
@@ -327,6 +397,7 @@ final class UploaderModel: ObservableObject {
         $0.assetId = settled.id
         $0.stage = .complete
       }
+      file.cleanup()
       let result = UploadResult(assetId: asset.id, decision: asset.decision, file: file)
       if asset.decision == "blocked" || asset.decision == "purged" { onRejected(result) } else { onUploaded(result) }
     } catch is CancellationError {

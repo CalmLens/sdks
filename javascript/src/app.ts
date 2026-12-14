@@ -21,3 +21,5 @@ export {
   UploadController,
   withProvidedOptions,
 } from "./ui/UploadController";
+export type { AssetViewerKind, ViewerAsset } from "./ui/viewers/ViewerAsset";
+export { getAssetViewerKind } from "./ui/viewers/ViewerAsset";

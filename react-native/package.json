@@ -14,7 +14,29 @@
     "provenance": true
   },
   "main": "build/index.js",
+  "react-native": "build/index.js",
+  "browser": "build/index.web.js",
   "types": "build/index.d.ts",
+  "exports": {
+    ".": {
+      "react-native": {
+        "types": "./build/index.d.ts",
+        "default": "./build/index.js"
+      },
+      "browser": {
+        "types": "./build/index.web.d.ts",
+        "default": "./build/index.web.js"
+      },
+      "types": "./build/index.d.ts",
+      "default": "./build/index.js"
+    },
+    "./hooks": {
+      "types": "./build/hooks.d.ts",
+      "default": "./build/hooks.js"
+    },
+    "./app.plugin.js": "./app.plugin.js",
+    "./package.json": "./package.json"
+  },
   "files": [
     "README.md",
     "app.plugin.js",
@@ -34,11 +56,13 @@
     "prepack": "node scripts/vendor-swift.mjs && tsc"
   },
   "peerDependencies": {
+    "@calmlens/sdk": ">=0.52.0",
     "expo": ">=57",
     "react": ">=19",
     "react-native": ">=0.86"
   },
   "devDependencies": {
+    "@calmlens/sdk": "file:../javascript",
     "@types/react": "~19.2.2",
     "expo": "~57.0.29",
     "react": "19.2.3",
