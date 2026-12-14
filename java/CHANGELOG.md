@@ -1,5 +1,11 @@
 # @calmlens/sdk-java
 
+## 0.53.2
+
+### Patch Changes
+
+- d103b65: Publish `@calmlens/react-native` with built `calmlens` type declarations using the parallelized release CI pipeline.
+
 ## 0.53.1
 
 ### Patch Changes
