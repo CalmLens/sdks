@@ -35,21 +35,21 @@ const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
  * A responsive image for an asset URL: `srcset` at several widths through the CDN's transforms,
  * lazy loading and a blurred placeholder while it loads. Other attributes go to the `<img>`.
  */
-export const CalmLensImage = defineComponent({
+export const CalmLensImage = /* @__PURE__ */ defineComponent({
   name: "CalmLensImage",
   props: {
     src: { type: String, required: true as const },
     alt: { type: String, required: true as const },
-    widths: optional(Array as PropType<number[]>),
-    sizes: optional(String),
-    lens: optional(String),
-    transform: optional([String, Object] as PropType<CdnTransform>),
-    width: optional(Number),
-    height: optional(Number),
+    widths: /* @__PURE__ */ optional(Array as PropType<number[]>),
+    sizes: /* @__PURE__ */ optional(String),
+    lens: /* @__PURE__ */ optional(String),
+    transform: /* @__PURE__ */ optional([String, Object] as PropType<CdnTransform>),
+    width: /* @__PURE__ */ optional(Number),
+    height: /* @__PURE__ */ optional(Number),
     eager: { type: Boolean, default: false },
-    fetchPriority: optional(String as PropType<ImageOptions["fetchPriority"]>),
-    placeholder: optional(String),
-    viewerClaims: optional(Object as PropType<ViewerClaims>),
+    fetchPriority: /* @__PURE__ */ optional(String as PropType<ImageOptions["fetchPriority"]>),
+    placeholder: /* @__PURE__ */ optional(String),
+    viewerClaims: /* @__PURE__ */ optional(Object as PropType<ViewerClaims>),
   },
   emits: ["load", "error"],
   setup(props, { emit, expose }) {
@@ -100,17 +100,17 @@ export const CalmLensImage = defineComponent({
  * Plays a video asset: its adaptive (HLS) stream where there is one, otherwise its rendered file,
  * with its preview still as the poster. Other attributes go to the `<video>`.
  */
-export const CalmLensVideo = defineComponent({
+export const CalmLensVideo = /* @__PURE__ */ defineComponent({
   name: "CalmLensVideo",
   props: {
     src: { type: String, required: true as const },
-    poster: optional([String, Boolean] as PropType<string | false>),
+    poster: /* @__PURE__ */ optional([String, Boolean] as PropType<string | false>),
     stream: { type: Boolean, default: true },
-    lens: optional(String),
+    lens: /* @__PURE__ */ optional(String),
     captions: { type: Boolean, default: true },
-    captionsLanguage: optional(String),
-    messages: optional(Object as PropType<Partial<CalmLensMessages>>),
-    viewerClaims: optional(Object as PropType<ViewerClaims>),
+    captionsLanguage: /* @__PURE__ */ optional(String),
+    messages: /* @__PURE__ */ optional(Object as PropType<Partial<CalmLensMessages>>),
+    viewerClaims: /* @__PURE__ */ optional(Object as PropType<ViewerClaims>),
     controls: { type: Boolean, default: true },
   },
   emits: ["error"],
@@ -181,23 +181,23 @@ export const CalmLensVideo = defineComponent({
  * client token from your server: `token`, `getToken` or `tokenUrl`. Listening to `cancel` shows
  * the cancel button.
  */
-export const CalmLensMediaPicker = defineComponent({
+export const CalmLensMediaPicker = /* @__PURE__ */ defineComponent({
   name: "CalmLensMediaPicker",
   props: {
     projectId: { type: String, required: true as const },
-    initialPage: optional(Object as PropType<PickerPage>),
-    token: optional(String),
-    getToken: optional(Function as PropType<PickerTokenSource>),
-    tokenUrl: optional(String),
+    initialPage: /* @__PURE__ */ optional(Object as PropType<PickerPage>),
+    token: /* @__PURE__ */ optional(String),
+    getToken: /* @__PURE__ */ optional(Function as PropType<PickerTokenSource>),
+    tokenUrl: /* @__PURE__ */ optional(String),
     multiple: { type: Boolean, default: false },
-    maxSelected: optional(Number),
-    accept: optional(String),
-    folderId: optional(String),
-    baseUrl: optional(String),
-    icons: optional(Object as PropType<WidgetIcons>),
-    messages: optional(Object as PropType<Partial<CalmLensMessages>>),
-    theme: optional(Object as PropType<SiteTheme | null>),
-    fetch: optional(Function as PropType<PickerFetch>),
+    maxSelected: /* @__PURE__ */ optional(Number),
+    accept: /* @__PURE__ */ optional(String),
+    folderId: /* @__PURE__ */ optional(String),
+    baseUrl: /* @__PURE__ */ optional(String),
+    icons: /* @__PURE__ */ optional(Object as PropType<WidgetIcons>),
+    messages: /* @__PURE__ */ optional(Object as PropType<Partial<CalmLensMessages>>),
+    theme: /* @__PURE__ */ optional(Object as PropType<SiteTheme | null>),
+    fetch: /* @__PURE__ */ optional(Function as PropType<PickerFetch>),
   },
   emits: {
     select: (_assets: PickedAsset[]) => true,

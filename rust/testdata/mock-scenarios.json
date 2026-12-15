@@ -1919,6 +1919,40 @@
       ]
     },
     {
+      "name": "malformed asset IDs are refused as validation/invalid-request",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": "not-a-valid-id"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "assets.decide",
+          "args": {
+            "assetId": "not-a-valid-id",
+            "decision": "blocked",
+            "note": "Spam"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "kind": "bad-request"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "assets.decide can only block or purge an asset whose processing failed",
       "mock": {
         "moderate": {
@@ -6016,6 +6050,187 @@
             "result": {
               "profile.name": "Sam",
               "profile.publishedPosts": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "threads.update and posts.update enforce optional revision and emit post.featured and post.unfeatured",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "discussions.import",
+          "args": {
+            "posts": [
+              {
+                "id": "rev-p-1",
+                "thread": {
+                  "key": "rev-thread",
+                  "title": "Initial title"
+                },
+                "author": {
+                  "id": "rev-u-1",
+                  "name": "Dana"
+                },
+                "body": "First post",
+                "createdAt": 1765000000000
+              }
+            ]
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "imported": 1,
+              "updated": 0,
+              "skipped": 0,
+              "failed": []
+            }
+          }
+        },
+        {
+          "operation": "threads.list",
+          "args": {
+            "key": "rev-thread"
+          },
+          "save": "threads",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.revision": 1
+            }
+          }
+        },
+        {
+          "operation": "posts.list",
+          "args": {
+            "threadId": {
+              "$ref": "threads.items.0.id"
+            }
+          },
+          "save": "posts",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.revision": 1,
+              "items.0.featured": false
+            }
+          }
+        },
+        {
+          "operation": "posts.update",
+          "args": {
+            "postId": {
+              "$ref": "posts.items.0.id"
+            },
+            "featured": true,
+            "revision": 1
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "featured": true,
+              "revision": 2
+            }
+          }
+        },
+        {
+          "operation": "posts.update",
+          "args": {
+            "postId": {
+              "$ref": "posts.items.0.id"
+            },
+            "featured": false,
+            "revision": 1
+          },
+          "expect": {
+            "error": {
+              "code": "post/changed",
+              "status": 409,
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "posts.update",
+          "args": {
+            "postId": {
+              "$ref": "posts.items.0.id"
+            },
+            "featured": false,
+            "revision": 2
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "featured": false,
+              "revision": 3
+            }
+          }
+        },
+        {
+          "operation": "threads.update",
+          "args": {
+            "threadId": {
+              "$ref": "threads.items.0.id"
+            },
+            "title": "Updated title",
+            "revision": 1
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "title": "Updated title",
+              "revision": 2
+            }
+          }
+        },
+        {
+          "operation": "threads.update",
+          "args": {
+            "threadId": {
+              "$ref": "threads.items.0.id"
+            },
+            "title": "Stale update",
+            "revision": 1
+          },
+          "expect": {
+            "error": {
+              "code": "thread/changed",
+              "status": 409,
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {
+            "types": [
+              "post.featured"
+            ]
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.type": "post.featured"
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {
+            "types": [
+              "post.unfeatured"
+            ]
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.type": "post.unfeatured"
             }
           }
         }

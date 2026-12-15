@@ -19,6 +19,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { AssetAvailability } from "./client/CalmLensTypes";
 import {
   AssetSession,
   assetAlt,
@@ -690,8 +691,12 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
           : view.kind === "pending"
             ? undefined
             : "available";
+    const emittedAvailability = useRef<AssetAvailability | undefined>(undefined);
     useEffect(() => {
-      if (availability) callbacks.current.onAvailabilityChange?.(availability);
+      if (availability && availability !== emittedAvailability.current) {
+        emittedAvailability.current = availability;
+        callbacks.current.onAvailabilityChange?.(availability);
+      }
     }, [availability]);
 
     const viewerKind = isMountedViewerKind(view.kind) && mounted ? view.kind : undefined;

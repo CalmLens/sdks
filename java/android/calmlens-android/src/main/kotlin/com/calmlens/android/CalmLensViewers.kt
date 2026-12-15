@@ -62,8 +62,8 @@ internal fun readSheets(text: String): List<ExtractedSheet> {
 public fun CalmLensSpreadsheetViewer(
   text: String,
   modifier: Modifier = Modifier,
-  pageSize: Int = 50,
-  messages: CalmLensMessages = CalmLensMessages.uploader,
+  pageSize: Int = 100,
+  messages: CalmLensMessages = CalmLensMessages.viewer,
 ): Unit {
   val sheets = remember(text) { readSheets(text) }
   var index by remember(text) { mutableIntStateOf(0) }
@@ -72,8 +72,8 @@ public fun CalmLensSpreadsheetViewer(
     .sortedWith(compareBy({ it.substringBefore(" ").length }, { it })) }
   val size = pageSize.coerceAtLeast(1)
   var start by remember(text, index, size) { mutableIntStateOf(0) }
-  val previousLabel = if (messages.has("viewerPreviousRows")) messages["viewerPreviousRows"] else "Previous rows"
-  val nextLabel = if (messages.has("viewerNextRows")) messages["viewerNextRows"] else "Next rows"
+  val previousLabel = messages["previousRows"]
+  val nextLabel = messages["nextRows"]
   Column(modifier.heightIn(max = 440.dp)) {
     if (sheets.size > 1) Row(Modifier.horizontalScroll(rememberScrollState())) {
       sheets.forEachIndexed { i, item ->
@@ -115,7 +115,7 @@ public fun CalmLensDocumentViewer(
   url: String,
   modifier: Modifier = Modifier,
   initialPage: Int = 1,
-  messages: CalmLensMessages = CalmLensMessages.uploader,
+  messages: CalmLensMessages = CalmLensMessages.viewer,
 ): Unit {
   val cache = LocalContext.current.cacheDir
   var file by remember(url) { mutableStateOf<File?>(null) }
@@ -203,14 +203,14 @@ public fun CalmLensDocumentViewer(
     }
   }
 
-  val previousLabel = if (messages.has("viewerPreviousPage")) messages["viewerPreviousPage"] else "Previous page"
-  val nextLabel = if (messages.has("viewerNextPage")) messages["viewerNextPage"] else "Next page"
-  val pageLabel = if (messages.has("viewerPageNumber")) messages.format("viewerPageNumber", "page" to page) else "Page $page"
+  val previousLabel = messages["previousPage"]
+  val nextLabel = messages["nextPage"]
+  val pageLabel = messages.format("pageStatus", "page" to page, "count" to maxOf(1, count))
 
   Column(modifier) {
     val bitmap = image
     when {
-      failed -> Text(messages["unavailable"])
+      failed -> Text(messages["documentFailed"])
       bitmap == null -> CircularProgressIndicator()
       else -> Box(
         Modifier

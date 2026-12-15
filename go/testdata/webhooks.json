@@ -2948,6 +2948,55 @@
       "isTest": true
     },
     {
+      "name": "every event type: post.unfeatured",
+      "body": "{\"id\":\"evt_postunfeaturedxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"post.unfeatured\",\"severity\":\"low\",\"title\":\"Post unfeatured on article-1842\",\"description\":\"It no longer shows first in its thread.\",\"resource\":null,\"facts\":[{\"key\":\"thread-id\",\"value\":\"thr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"thread-namespace\",\"value\":\"default\"},{\"key\":\"post-id\",\"value\":\"post_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"athr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=4c9c12e558fcaa8e264f083a6cd288d76714a132a45237e3d838a59ded0a6c45",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_postunfeaturedxxxxxx",
+        "projectId": "project-1",
+        "actor": {
+          "type": "automated",
+          "id": null
+        },
+        "type": "post.unfeatured",
+        "severity": "low",
+        "title": "Post unfeatured on article-1842",
+        "description": "It no longer shows first in its thread.",
+        "resource": null,
+        "facts": [
+          {
+            "key": "thread-id",
+            "value": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+          },
+          {
+            "key": "thread-key",
+            "value": "article-1842"
+          },
+          {
+            "key": "thread-namespace",
+            "value": "default"
+          },
+          {
+            "key": "post-id",
+            "value": "post_9Vt2Xm7Rk4Lq3Wb8Np6C"
+          },
+          {
+            "key": "author-id",
+            "value": "athr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
       "name": "every event type: thread.closed",
       "body": "{\"id\":\"evt_threadclosedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"thread.closed\",\"severity\":\"low\",\"title\":\"Thread article-1842 closed\",\"description\":\"Readers still see its posts but can't post.\",\"resource\":null,\"facts\":[{\"key\":\"thread-id\",\"value\":\"thr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"thread-namespace\",\"value\":\"default\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",

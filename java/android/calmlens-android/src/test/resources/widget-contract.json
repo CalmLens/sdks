@@ -1,0 +1,707 @@
+{
+  "widgets": [
+    {
+      "name": "CalmLensComments",
+      "messageDomain": "comments",
+      "autoSizeVertical": true,
+      "props": {
+        "projectId": {
+          "type": "string",
+          "required": true
+        },
+        "thread": {
+          "type": "string",
+          "required": true
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string | null"
+        },
+        "getToken": {
+          "type": "() => Promise<string | null>"
+        },
+        "tokenUrl": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "cdnBaseUrl": {
+          "type": "string"
+        },
+        "live": {
+          "type": "boolean",
+          "default": true
+        },
+        "messages": {
+          "type": "CommentsMessages"
+        },
+        "humanCheck": {
+          "type": "HumanCheck",
+          "notApplicable": {
+            "react-native": "Uses native WebView Turnstile check inside module."
+          }
+        },
+        "transport": {
+          "type": "Transport",
+          "notApplicable": {
+            "react-native": "Native HTTP transport inside Swift/Android libraries."
+          }
+        },
+        "liveTransport": {
+          "type": "LiveTransport",
+          "notApplicable": {
+            "web": "Browser WebSocket / polling handled internally.",
+            "react-native": "Native live transport inside Swift/Android libraries."
+          }
+        },
+        "imageLoader": {
+          "type": "ImageLoader",
+          "notApplicable": {
+            "react-native": "Native image loading inside Swift/Android libraries."
+          }
+        }
+      },
+      "callbacks": {
+        "onCommentPosted": {
+          "type": "(comment: Comment) => void"
+        }
+      }
+    },
+    {
+      "name": "CalmLensUploader",
+      "messageDomain": "uploader",
+      "autoSizeVertical": true,
+      "props": {
+        "uploaderId": {
+          "type": "string",
+          "required": true
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string | null"
+        },
+        "getToken": {
+          "type": "() => Promise<string | null>"
+        },
+        "tokenUrl": {
+          "type": "string"
+        },
+        "multiple": {
+          "type": "boolean",
+          "default": false
+        },
+        "accept": {
+          "type": "string | string[]"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "cdnBaseUrl": {
+          "type": "string"
+        },
+        "messages": {
+          "type": "CalmLensMessages"
+        },
+        "humanCheck": {
+          "type": "HumanCheck",
+          "notApplicable": {
+            "react-native": "Uses native WebView Turnstile check inside module."
+          }
+        },
+        "transport": {
+          "type": "Transport",
+          "notApplicable": {
+            "react-native": "Native HTTP transport inside Swift/Android libraries."
+          }
+        },
+        "filePicker": {
+          "type": "FilePicker",
+          "notApplicable": {
+            "web": "Browser file input / drag-and-drop handled internally.",
+            "react-native": "Uses native document/photo picker inside module."
+          }
+        }
+      },
+      "callbacks": {
+        "onUploaded": {
+          "type": "(result: UploadResult) => void"
+        },
+        "onRejected": {
+          "type": "(result: UploadResult) => void"
+        },
+        "onFailed": {
+          "type": "(failure: UploadFailure) => void"
+        }
+      }
+    },
+    {
+      "name": "CalmLensAsset",
+      "messageDomain": "uploader",
+      "autoSizeVertical": true,
+      "props": {
+        "src": {
+          "type": "string",
+          "required": true
+        },
+        "alt": {
+          "type": "string"
+        },
+        "display": {
+          "type": "'full' | 'preview'",
+          "default": "full"
+        },
+        "viewerClaims": {
+          "type": "ViewerClaims"
+        },
+        "image": {
+          "type": "AssetImageOptions"
+        },
+        "video": {
+          "type": "AssetVideoOptions"
+        },
+        "messages": {
+          "type": "CalmLensMessages"
+        },
+        "transport": {
+          "type": "Transport",
+          "notApplicable": {
+            "react-native": "Native HTTP transport inside Swift/Android libraries."
+          }
+        },
+        "imageLoader": {
+          "type": "ImageLoader",
+          "notApplicable": {
+            "react-native": "Native image loading inside Swift/Android libraries."
+          }
+        }
+      },
+      "callbacks": {
+        "onExpired": {
+          "type": "() => Promise<string>"
+        },
+        "onOpen": {
+          "type": "(url: string) => void"
+        },
+        "onAvailabilityChange": {
+          "type": "(availability: AssetAvailability) => void",
+          "notApplicable": {
+            "swift": "Asset state transitions are rendered inside the SwiftUI view.",
+            "android": "Asset state transitions are rendered inside the Compose view.",
+            "react-native": "Web adapter provides onAvailabilityChange; native waits on AssetModel."
+          }
+        }
+      }
+    },
+    {
+      "name": "CalmLensImage",
+      "messageDomain": null,
+      "props": {
+        "src": {
+          "type": "string",
+          "required": true
+        },
+        "alt": {
+          "type": "string",
+          "default": ""
+        },
+        "widths": {
+          "type": "number[]"
+        },
+        "lens": {
+          "type": "string"
+        },
+        "transform": {
+          "type": "CdnTransform"
+        },
+        "viewerClaims": {
+          "type": "ViewerClaims"
+        },
+        "imageLoader": {
+          "type": "ImageLoader",
+          "notApplicable": {
+            "react-native": "Uses Expo Image / native AsyncImage."
+          }
+        }
+      },
+      "callbacks": {
+        "onLoad": {
+          "type": "() => void"
+        },
+        "onError": {
+          "type": "() => void"
+        }
+      }
+    },
+    {
+      "name": "CalmLensVideo",
+      "messageDomain": "viewer",
+      "props": {
+        "src": {
+          "type": "string",
+          "required": true
+        },
+        "alt": {
+          "type": "string"
+        },
+        "stream": {
+          "type": "boolean",
+          "default": true
+        },
+        "captions": {
+          "type": "boolean",
+          "default": true
+        },
+        "viewerClaims": {
+          "type": "ViewerClaims"
+        },
+        "messages": {
+          "type": "ViewerMessages"
+        }
+      },
+      "callbacks": {}
+    },
+    {
+      "name": "CalmLensMediaPicker",
+      "messageDomain": "uploader",
+      "autoSizeVertical": true,
+      "props": {
+        "projectId": {
+          "type": "string",
+          "required": true
+        },
+        "token": {
+          "type": "string | null"
+        },
+        "getToken": {
+          "type": "() => Promise<string | null>"
+        },
+        "tokenUrl": {
+          "type": "string"
+        },
+        "multiple": {
+          "type": "boolean",
+          "default": false
+        },
+        "maxSelected": {
+          "type": "number"
+        },
+        "accept": {
+          "type": "string"
+        },
+        "folderId": {
+          "type": "string"
+        },
+        "uploaderId": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "cdnBaseUrl": {
+          "type": "string"
+        },
+        "messages": {
+          "type": "CalmLensMessages"
+        },
+        "humanCheck": {
+          "type": "HumanCheck",
+          "notApplicable": {
+            "react-native": "Uses native WebView Turnstile check inside module."
+          }
+        },
+        "transport": {
+          "type": "Transport",
+          "notApplicable": {
+            "react-native": "Native HTTP transport inside Swift/Android libraries."
+          }
+        },
+        "imageLoader": {
+          "type": "ImageLoader",
+          "notApplicable": {
+            "react-native": "Native image loading inside Swift/Android libraries."
+          }
+        },
+        "filePicker": {
+          "type": "FilePicker",
+          "notApplicable": {
+            "web": "Browser file input handled internally.",
+            "react-native": "Uses native document/photo picker inside module."
+          }
+        }
+      },
+      "callbacks": {
+        "onSelect": {
+          "type": "(assets: PickedAsset[]) => void"
+        },
+        "onCancel": {
+          "type": "() => void"
+        }
+      }
+    },
+    {
+      "name": "CalmLensComposer",
+      "messageDomain": "composer",
+      "autoSizeVertical": true,
+      "props": {
+        "value": {
+          "type": "string"
+        },
+        "defaultValue": {
+          "type": "string",
+          "default": ""
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "maxLength": {
+          "type": "number"
+        },
+        "allowEmpty": {
+          "type": "boolean",
+          "default": false
+        },
+        "clearOnSubmit": {
+          "type": "boolean",
+          "default": true
+        },
+        "accept": {
+          "type": "string | string[]",
+          "default": [
+            "image/*",
+            "video/*"
+          ]
+        },
+        "multiple": {
+          "type": "boolean",
+          "default": true
+        },
+        "maxFiles": {
+          "type": "number",
+          "default": 4
+        },
+        "attachments": {
+          "type": "boolean",
+          "default": true
+        },
+        "uploaderId": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string | null"
+        },
+        "getToken": {
+          "type": "() => Promise<string | null>"
+        },
+        "tokenUrl": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "cdnBaseUrl": {
+          "type": "string"
+        },
+        "messages": {
+          "type": "ComposerMessages"
+        },
+        "humanCheck": {
+          "type": "HumanCheck",
+          "notApplicable": {
+            "react-native": "Uses native WebView Turnstile check inside module."
+          }
+        },
+        "transport": {
+          "type": "Transport",
+          "notApplicable": {
+            "react-native": "Native HTTP transport inside Swift/Android libraries."
+          }
+        },
+        "filePicker": {
+          "type": "FilePicker",
+          "notApplicable": {
+            "web": "Browser file input handled internally.",
+            "react-native": "Uses native file picker inside module."
+          }
+        }
+      },
+      "callbacks": {
+        "onValueChange": {
+          "type": "(value: string) => void"
+        },
+        "onSubmit": {
+          "type": "(submission: ComposerSubmission) => Promise<void> | void"
+        },
+        "onCancel": {
+          "type": "() => void"
+        }
+      }
+    },
+    {
+      "name": "CalmLensTextViewer",
+      "messageDomain": "viewer",
+      "autoSizeVertical": true,
+      "props": {
+        "text": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "callbacks": {}
+    },
+    {
+      "name": "CalmLensSpreadsheetViewer",
+      "messageDomain": "viewer",
+      "autoSizeVertical": true,
+      "props": {
+        "text": {
+          "type": "string",
+          "required": true
+        },
+        "pageSize": {
+          "type": "number",
+          "default": 100
+        },
+        "messages": {
+          "type": "ViewerMessages"
+        }
+      },
+      "callbacks": {}
+    },
+    {
+      "name": "CalmLensDocumentViewer",
+      "messageDomain": "viewer",
+      "autoSizeVertical": true,
+      "props": {
+        "src": {
+          "type": "string",
+          "required": true
+        },
+        "initialPage": {
+          "type": "number",
+          "default": 1
+        },
+        "messages": {
+          "type": "ViewerMessages"
+        }
+      },
+      "callbacks": {}
+    }
+  ],
+  "appClients": [
+    {
+      "name": "CalmLensAppClient",
+      "options": {
+        "uploaderId": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string | null"
+        },
+        "getToken": {
+          "type": "() => Promise<string | null>"
+        },
+        "tokenUrl": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "cdnBaseUrl": {
+          "type": "string"
+        }
+      },
+      "methods": {
+        "getTheme": {
+          "params": [],
+          "async": true
+        },
+        "create": {
+          "params": [
+            "upload"
+          ],
+          "async": true
+        },
+        "classify": {
+          "params": [
+            "upload"
+          ],
+          "async": true
+        },
+        "retrieve": {
+          "params": [
+            "assetId"
+          ],
+          "async": true
+        },
+        "getAssetUrl": {
+          "params": [
+            "assetId",
+            "resource"
+          ],
+          "optionalParams": [
+            "transform",
+            "viewerClaims"
+          ]
+        }
+      }
+    },
+    {
+      "name": "CalmLensCommentsClient",
+      "options": {
+        "projectId": {
+          "type": "string",
+          "required": true
+        },
+        "token": {
+          "type": "string | null"
+        },
+        "getToken": {
+          "type": "() => Promise<string | null>"
+        },
+        "tokenUrl": {
+          "type": "string"
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string"
+        }
+      },
+      "methods": {
+        "signIn": {
+          "params": [
+            "authorToken"
+          ],
+          "async": true
+        },
+        "signOut": {
+          "params": [],
+          "async": true
+        },
+        "list": {
+          "params": [
+            "thread"
+          ],
+          "optionalParams": [
+            "sort",
+            "cursor",
+            "parentId"
+          ],
+          "async": true
+        },
+        "post": {
+          "params": [
+            "thread",
+            "body"
+          ],
+          "optionalParams": [
+            "parentId",
+            "attachments",
+            "url",
+            "title"
+          ],
+          "async": true
+        },
+        "edit": {
+          "params": [
+            "postId",
+            "body"
+          ],
+          "async": true
+        },
+        "delete": {
+          "params": [
+            "postId"
+          ],
+          "async": true
+        },
+        "setLiked": {
+          "params": [
+            "postId",
+            "liked"
+          ],
+          "async": true
+        },
+        "report": {
+          "params": [
+            "postId"
+          ],
+          "optionalParams": [
+            "reason"
+          ],
+          "async": true
+        },
+        "count": {
+          "params": [
+            "threads"
+          ],
+          "async": true
+        },
+        "me": {
+          "params": [],
+          "async": true
+        },
+        "deleteMe": {
+          "params": [],
+          "async": true
+        }
+      }
+    },
+    {
+      "name": "CalmLensPickerClient",
+      "options": {
+        "projectId": {
+          "type": "string",
+          "required": true
+        },
+        "token": {
+          "type": "string | null"
+        },
+        "getToken": {
+          "type": "() => Promise<string | null>"
+        },
+        "tokenUrl": {
+          "type": "string"
+        },
+        "folderId": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string"
+        }
+      },
+      "methods": {
+        "list": {
+          "params": [
+            "query"
+          ],
+          "optionalParams": [
+            "cursor",
+            "pageSize",
+            "folderId",
+            "search"
+          ],
+          "async": true
+        }
+      }
+    }
+  ]
+}

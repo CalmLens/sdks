@@ -109,8 +109,10 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly CLIENT_TOKEN_RATE_LIMITED: RequestErrorCode;
   readonly DISCUSSIONS_DISABLED: RequestErrorCode;
   readonly THREAD_NOT_FOUND: RequestErrorCode;
+  readonly THREAD_CHANGED: RequestErrorCode;
   readonly THREAD_CLOSED: RequestErrorCode;
   readonly POST_NOT_FOUND: RequestErrorCode;
+  readonly POST_CHANGED: RequestErrorCode;
   readonly POST_NOT_OWN: RequestErrorCode;
   readonly POST_PARENT_NOT_FOUND: RequestErrorCode;
   readonly POST_EDIT_REFUSED: RequestErrorCode;

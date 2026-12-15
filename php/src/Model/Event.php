@@ -62,6 +62,7 @@ final class Event extends CalmLensObject
     public const TYPE_POST_REMOVED = 'post.removed';
     public const TYPE_POST_RESTORED = 'post.restored';
     public const TYPE_POST_FEATURED = 'post.featured';
+    public const TYPE_POST_UNFEATURED = 'post.unfeatured';
     public const TYPE_THREAD_CLOSED = 'thread.closed';
     public const TYPE_THREAD_REOPENED = 'thread.reopened';
     public const TYPE_DISCUSSION_IMPORT_COMPLETED = 'discussion.import-completed';

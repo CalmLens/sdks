@@ -54,6 +54,9 @@ const createClient = (
     },
   });
 
+const fixtureAssetId = (tag: string, fileName: string) =>
+  `asset_${`${tag}${basename(fileName).replaceAll(/[^a-zA-Z0-9]/g, "")}`.slice(0, 20).padEnd(20, "0")}`;
+
 const readFixtureBytes = async (fileName: string) =>
   new Uint8Array(await readFile(resolve(fixtureRoot, fileName)));
 
@@ -140,7 +143,7 @@ describe("MockCalmLensServerClient", () => {
     for (const fixture of imageFixtures) {
       const bytes = await readFixtureBytes(fixture.fileName);
       const client = createClient({
-        createId: () => `base64-${basename(fixture.fileName).replaceAll(/[^a-zA-Z0-9]/g, "-")}`,
+        createId: () => fixtureAssetId("base64", fixture.fileName),
       });
 
       const asset = await client.assets.classify({
@@ -159,7 +162,7 @@ describe("MockCalmLensServerClient", () => {
     for (const fixture of imageFixtures) {
       const bytes = await readFixtureBytes(fixture.fileName);
       const client = createClient({
-        createId: () => `uint8-${basename(fixture.fileName).replaceAll(/[^a-zA-Z0-9]/g, "-")}`,
+        createId: () => fixtureAssetId("uint8", fixture.fileName),
       });
 
       const asset = await client.assets.classify({
@@ -180,8 +183,7 @@ describe("MockCalmLensServerClient", () => {
         await readFixtureBytes(fixture.fileName),
       );
       const client = createClient({
-        createId: () =>
-          `multipart-base64-${basename(fixture.fileName).replaceAll(/[^a-zA-Z0-9]/g, "-")}`,
+        createId: () => fixtureAssetId("mpB64", fixture.fileName),
       });
 
       const uploading = await client.assets.create({
@@ -213,8 +215,7 @@ describe("MockCalmLensServerClient", () => {
         await readFixtureBytes(fixture.fileName),
       );
       const client = createClient({
-        createId: () =>
-          `multipart-uint8-${basename(fixture.fileName).replaceAll(/[^a-zA-Z0-9]/g, "-")}`,
+        createId: () => fixtureAssetId("mpU8", fixture.fileName),
       });
 
       const uploading = await client.assets.create({
@@ -961,7 +962,7 @@ describe("MockCalmLensServerClient", () => {
       classification: { status: "failed", moderation: { decision: null } },
     });
     await expect(
-      decidedClient.assets.waitForDecision({ assetId: "missing" }),
+      decidedClient.assets.waitForDecision({ assetId: "asset_00000000000000000000" }),
     ).rejects.toMatchObject({ code: PUBLIC_ERROR_CODES.ASSET_NOT_FOUND.getId() });
   });
 
@@ -1312,7 +1313,9 @@ describe("MockCalmLensServerClient", () => {
     });
     expect(updated).toMatchObject({ id: asset.id, name: "renamed", visibility: "public" });
     expect((await client.assets.retrieve({ assetId: asset.id })).name).toBe("renamed");
-    await expect(client.assets.update({ assetId: "missing", name: "x" })).rejects.toMatchObject({
+    await expect(
+      client.assets.update({ assetId: "asset_00000000000000000000", name: "x" }),
+    ).rejects.toMatchObject({
       code: PUBLIC_ERROR_CODES.ASSET_NOT_FOUND.getId(),
     });
   });
@@ -2130,5 +2133,93 @@ describe("MockCalmLensServerClient authors.update and moderate errors", () => {
     expect(caught).toBe(boom);
     expect(caught).not.toBeInstanceOf(CalmLensError);
     expect(client.callsTo("text.classify")).toHaveLength(1);
+  });
+});
+
+describe("MockCalmLensServerClient revisions, featured events, and asset ID validation", () => {
+  it("refuses malformed asset IDs with validation/invalid-request", async () => {
+    const client = createClient();
+    await expect(client.assets.retrieve({ assetId: "not-a-valid-id" })).rejects.toMatchObject({
+      code: PUBLIC_ERROR_CODES.VALIDATION_INVALID_REQUEST.getId(),
+      status: 400,
+    });
+    await expect(
+      client.assets.decide({ assetId: "asset_short", decision: "blocked", note: "Spam" }),
+    ).rejects.toMatchObject({
+      code: PUBLIC_ERROR_CODES.VALIDATION_INVALID_REQUEST.getId(),
+      status: 400,
+    });
+  });
+
+  it("enforces optional revision on threads.update and posts.update and emits post.featured / post.unfeatured", async () => {
+    const client = createClient({ createId: undefined });
+    await client.discussions.import({
+      posts: [
+        {
+          id: "rev-post-1",
+          thread: { key: "rev-thread", title: "Initial title" },
+          author: { id: "rev-user-1", name: "Dana" },
+          body: "First post",
+          createdAt: 1_700_000_000_000,
+        },
+      ],
+    });
+    const [thread] = (await client.threads.list({ key: "rev-thread" })).items;
+    const [post] = (await client.posts.list({ threadId: thread!.id })).items;
+    expect(thread?.revision).toBe(1);
+    expect(post?.revision).toBe(1);
+    expect(post?.featured).toBe(false);
+
+    // Unfeaturing a post that isn't featured increments revision without emitting post.unfeatured.
+    const stillUnfeatured = await client.posts.update({
+      postId: post!.id,
+      featured: false,
+      revision: 1,
+    });
+    expect(stillUnfeatured).toMatchObject({ featured: false, revision: 2 });
+    expect((await client.events.list({ types: ["post.unfeatured"] })).items).toHaveLength(0);
+
+    const featured = await client.posts.update({
+      postId: post!.id,
+      featured: true,
+      revision: 2,
+    });
+    expect(featured).toMatchObject({ featured: true, revision: 3 });
+
+    await expect(
+      client.posts.update({ postId: post!.id, featured: false, revision: 2 }),
+    ).rejects.toMatchObject({ code: PUBLIC_ERROR_CODES.POST_CHANGED.getId(), status: 409 });
+
+    const unfeatured = await client.posts.update({
+      postId: post!.id,
+      featured: false,
+      revision: 3,
+    });
+    expect(unfeatured).toMatchObject({ featured: false, revision: 4 });
+
+    const updatedThread = await client.threads.update({
+      threadId: thread!.id,
+      title: "Updated title",
+      revision: 1,
+    });
+    expect(updatedThread).toMatchObject({ title: "Updated title", revision: 2 });
+
+    await expect(
+      client.threads.update({ threadId: thread!.id, title: "Stale", revision: 1 }),
+    ).rejects.toMatchObject({ code: PUBLIC_ERROR_CODES.THREAD_CHANGED.getId(), status: 409 });
+
+    const featuredEvents = (await client.events.list({ types: ["post.featured"] })).items;
+    const unfeaturedEvents = (await client.events.list({ types: ["post.unfeatured"] })).items;
+    expect(featuredEvents).toHaveLength(1);
+    expect(featuredEvents[0]?.type).toBe("post.featured");
+    expect(featuredEvents[0]?.facts).toEqual([
+      { key: "thread-namespace", value: "default" },
+      { key: "thread-id", value: thread!.id },
+      { key: "thread-key", value: "rev-thread" },
+      { key: "post-id", value: post!.id },
+      { key: "author-id", value: "rev-user-1" },
+    ]);
+    expect(unfeaturedEvents).toHaveLength(1);
+    expect(unfeaturedEvents[0]?.type).toBe("post.unfeatured");
   });
 });

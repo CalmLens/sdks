@@ -155,6 +155,7 @@ declare const DISCUSSION_POST_SCHEMA: zod.ZodObject<{
   }>;
   createdAt: zod.ZodNumber;
   editedAt: zod.ZodNullable<zod.ZodNumber>;
+  revision: zod.ZodNumber;
 }, zod.core.$strip>;
 type DiscussionPost = zod.infer<typeof DISCUSSION_POST_SCHEMA>;
 interface WidgetPost {
@@ -251,6 +252,7 @@ declare const PATCH_DISCUSSION_THREAD_BODY_SCHEMA: zod.ZodObject<{
   }>>>;
   title: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   url: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+  revision: zod.ZodOptional<zod.ZodNumber>;
 }, zod.core.$strict>;
 type PatchDiscussionThreadBody = zod.infer<typeof PATCH_DISCUSSION_THREAD_BODY_SCHEMA>;
 declare const PATCH_DISCUSSION_POST_BODY_SCHEMA: zod.ZodObject<{
@@ -259,6 +261,7 @@ declare const PATCH_DISCUSSION_POST_BODY_SCHEMA: zod.ZodObject<{
     published: "published";
     removed: "removed";
   }>>;
+  revision: zod.ZodOptional<zod.ZodNumber>;
 }, zod.core.$strict>;
 type PatchDiscussionPostBody = zod.infer<typeof PATCH_DISCUSSION_POST_BODY_SCHEMA>;
 /**

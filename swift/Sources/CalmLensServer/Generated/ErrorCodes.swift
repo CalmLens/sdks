@@ -208,6 +208,8 @@ public enum ErrorCodes {
   public static let postAttachmentsNotFound = "post-attachments/not-found"
   /// HTTP 409.
   public static let postAttachmentsTooMany = "post-attachments/too-many"
+  /// HTTP 409.
+  public static let postChanged = "post/changed"
   /// HTTP 422.
   public static let postEditRefused = "post/edit-refused"
   /// HTTP 404.
@@ -262,6 +264,8 @@ public enum ErrorCodes {
   public static let signedUrlSignerCannotShare = "signed-url/signer-cannot-share"
   /// HTTP 404.
   public static let supportTicketNotFound = "support-ticket/not-found"
+  /// HTTP 409.
+  public static let threadChanged = "thread/changed"
   /// HTTP 409.
   public static let threadClosed = "thread/closed"
   /// HTTP 404.
@@ -450,6 +454,7 @@ public enum ErrorCodes {
     "post-attachments/disabled": 403,
     "post-attachments/not-found": 404,
     "post-attachments/too-many": 409,
+    "post/changed": 409,
     "post/edit-refused": 422,
     "post/not-found": 404,
     "post/not-own": 403,
@@ -477,6 +482,7 @@ public enum ErrorCodes {
     "signed-url/not-granted": 403,
     "signed-url/signer-cannot-share": 403,
     "support-ticket/not-found": 404,
+    "thread/changed": 409,
     "thread/closed": 409,
     "thread/not-found": 404,
     "transform/invalid": 400,

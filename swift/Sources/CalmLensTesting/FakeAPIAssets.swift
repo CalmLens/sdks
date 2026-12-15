@@ -1599,6 +1599,9 @@ extension FakeAPI {
   /// (whether or not the asset is in the trash) and restoring. DELETE finds its own asset
   /// (`deleteAsset`), as only `permanent=true` sees the trash.
   func routeAsset(_ method: String, _ action: String?, _ id: String, _ query: J) throws -> J? {
+    if (method == "GET" && action == nil) || (method == "POST" && action == "decisions") {
+      if !matches(id, FakeAPI.assetIdPattern) { try invalid("validation/invalid-format", "assetId", J(id)) }
+    }
     if method == "DELETE" && action == nil { return nil }
 
     var retrieveTrashed = false

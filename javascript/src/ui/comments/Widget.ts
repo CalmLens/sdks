@@ -77,8 +77,8 @@ export interface CommentsWidgetOptions {
   url?: string;
   /** The page's title. */
   title?: string;
-  /** A client token your server signed for its signed-in user, for single sign-on. */
-  token?: string;
+  /** A client token your server signed for its signed-in user, for single sign-on. Pass `null` when signed out to end any prior SSO session. */
+  token?: string | null;
   /** Returns a client token for your page's signed-in user, or nothing when signed out. */
   getToken?: ClientTokenSource;
   /**
@@ -221,7 +221,10 @@ const LIVE_BATCH_MS = 80;
 
 type DraftKey = "root" | `reply:${string}` | `edit:${string}` | `report:${string}`;
 
-type SignInStep = { step: "idle" } | { step: "email" } | { step: "code"; email: string };
+type SignInStep =
+  | { step: "idle" }
+  | { step: "email" }
+  | { step: "code"; email: string; sent: boolean };
 
 const isVisible = (comment: WidgetPost) =>
   comment.status === "published" || comment.status === "limited";
@@ -316,6 +319,8 @@ class CommentsWidgetView implements CommentsWidget {
   /** The comment box the post check is for, and whether the reader has it to answer now. */
   #postCheckKey: DraftKey = "root";
   #postCheckShown = false;
+  #postWaitingHuman?: DraftKey;
+  #postCheckCancelled = false;
   #unsubscribe?: () => void;
   #stopSessionSync?: () => void;
   #stopAccountFloat?: () => void;
@@ -508,10 +513,11 @@ class CommentsWidgetView implements CommentsWidget {
     const getTokenChanged = options.getToken !== previous?.getToken;
     const tokenUrlChanged = options.tokenUrl !== previous?.tokenUrl;
     const ssoRemoved = Boolean(
-      (previous?.token || previous?.getToken || previous?.tokenUrl) &&
-        !options.token &&
-        !options.getToken &&
-        !options.tokenUrl,
+      options.token === null ||
+        ((previous?.token || previous?.getToken || previous?.tokenUrl) &&
+          !options.token &&
+          !options.getToken &&
+          !options.tokenUrl),
     );
     if (key !== this.#key) {
       const shown = this.#currentHeightKey ? threadHeights.get(this.#currentHeightKey) : undefined;
@@ -608,6 +614,7 @@ class CommentsWidgetView implements CommentsWidget {
     this.#humanCheckSlot.replaceChildren();
     this.#signInCheckInteractive = false;
     this.#signInCheckingHuman = false;
+    this.#postWaitingHuman = undefined;
     this.#postCheck?.remove();
     this.#root.replaceChildren();
     this.#root.removeAttribute("data-cl-widget");
@@ -664,29 +671,12 @@ class CommentsWidgetView implements CommentsWidget {
           return await list();
         }
       };
-      const parallelPublic =
-        checkSso &&
-        !ssoRemoved &&
-        !this.#session &&
-        !this.#options.token &&
-        Boolean(this.#options.getToken || this.#options.tokenUrl) &&
-        !this.#stayedOut;
-      let page: Awaited<ReturnType<typeof list>> | undefined;
-      if (parallelPublic) {
-        const publicList = list();
-        publicList.catch(() => {});
+      if (checkSso) {
         sso = this.#trySingleSignOn(ssoRemoved);
-        const [signedIn, publicPage] = await Promise.all([sso, publicList]);
+        await sso;
         if (this.#isStale(requestKey, abort.signal)) return;
-        page = signedIn && this.#session ? await listWithRetry() : publicPage;
-      } else {
-        if (checkSso) {
-          sso = this.#trySingleSignOn(ssoRemoved);
-          await sso;
-          if (this.#isStale(requestKey, abort.signal)) return;
-        }
-        page = await listWithRetry();
       }
+      const page = await listWithRetry();
       if (!page || this.#isStale(requestKey, abort.signal)) return;
       this.#thread = page.thread;
       this.#sort = this.#options.sort ?? page.thread.settings.sort;
@@ -1033,14 +1023,17 @@ class CommentsWidgetView implements CommentsWidget {
     try {
       const signedInThroughSite = isSsoSession(this.#session);
       if (!this.#session && this.#stayedOut) return false;
-      const asked = !token && hasTokenSource && (!this.#session || signedInThroughSite);
-      const source =
-        token ??
-        (asked
-          ? this.#options.getToken
-            ? await this.#options.getToken()
-            : await this.#resolveTokenUrl(this.#load?.signal)
-          : undefined);
+      const explicitSignedOut = token === null;
+      const asked =
+        !explicitSignedOut && !token && hasTokenSource && (!this.#session || signedInThroughSite);
+      const source = explicitSignedOut
+        ? undefined
+        : (token ??
+          (asked
+            ? this.#options.getToken
+              ? await this.#options.getToken()
+              : await this.#resolveTokenUrl(this.#load?.signal)
+            : undefined));
       if (
         this.#isStale(requestKey) ||
         this.#options.token !== token ||
@@ -1048,7 +1041,7 @@ class CommentsWidgetView implements CommentsWidget {
       )
         return false;
       if (!source) {
-        if ((asked || ssoRemoved) && isSsoSession(this.#session)) {
+        if ((asked || ssoRemoved || explicitSignedOut) && isSsoSession(this.#session)) {
           const ended = this.#session!.session;
           this.#setSession(undefined);
           await this.#api.endSession(ended).catch(() => {});
@@ -1216,14 +1209,21 @@ class CommentsWidgetView implements CommentsWidget {
       if (this.#humanCheck) {
         try {
           turnstileToken = await this.#humanCheck.token();
+        } catch (error) {
+          if (this.#signIn.step !== "email") return;
+          this.#humanCheck?.remove();
+          this.#humanCheck = undefined;
+          this.#humanCheckSlot.replaceChildren();
+          throw error;
         } finally {
           this.#signInCheckingHuman = false;
           this.#signInCheckInteractive = false;
         }
+        if (this.#signIn.step !== "email") return;
         this.#humanCheck.reset();
         if (!this.#isStale(requestKey)) this.#render();
       }
-      if (this.#isStale(requestKey)) return;
+      if (this.#isStale(requestKey) || this.#signIn.step !== "email") return;
       await this.#api.sendEmailCode(trimmed, turnstileToken);
       if (this.#isStale(requestKey)) return;
       this.#humanCheck?.remove();
@@ -1231,18 +1231,41 @@ class CommentsWidgetView implements CommentsWidget {
       this.#humanCheckSlot.replaceChildren();
       this.#signInCheckInteractive = false;
       this.#signInCheckingHuman = false;
-      this.#signIn = { step: "code", email: trimmed };
+      this.#signIn = { step: "code", email: trimmed, sent: true };
       this.#codeInput = "";
       this.#displayNameInput = "";
       this.#errors.delete("sign-in");
       this.#focusAfterRender = "code";
       this.#announce(formatCommentsMessage(this.#messages.codeSent, { email: trimmed }));
     } catch (error) {
-      if (this.#isStale(requestKey)) return;
+      if (this.#isStale(requestKey) || this.#signIn.step !== "email") return;
       this.#errors.set("sign-in", commentsErrorMessage(this.#messages, codeOf(error)));
     }
     this.#busy.delete("sign-in");
     if (!this.#isStale(requestKey)) this.#render();
+  }
+
+  #enterExistingCode(email: string) {
+    const trimmed = email.trim();
+    if (!trimmed.includes("@")) {
+      this.#invalidField = "email";
+      this.#errors.set("sign-in", this.#messages.emailInvalid);
+      this.#focusAfterRender = "email";
+      this.#render();
+      return;
+    }
+    this.#humanCheck?.remove();
+    this.#humanCheck = undefined;
+    this.#humanCheckSlot.replaceChildren();
+    this.#signInCheckInteractive = false;
+    this.#signInCheckingHuman = false;
+    this.#invalidField = undefined;
+    this.#errors.delete("sign-in");
+    this.#codeInput = "";
+    this.#displayNameInput = "";
+    this.#signIn = { step: "code", email: trimmed, sent: false };
+    this.#focusAfterRender = "code";
+    this.#render();
   }
 
   async #verifyCode(email: string, code: string, name: string) {
@@ -1320,15 +1343,33 @@ class CommentsWidgetView implements CommentsWidget {
           body,
           ...(bundleId ? { bundleId } : {}),
         });
-      await this.#passing?.catch(() => undefined);
-      if (this.#isStale(requestKey)) return;
+      if (this.#passing) {
+        this.#postWaitingHuman = key;
+        this.#render();
+        try {
+          await this.#passing.catch(() => undefined);
+        } finally {
+          if (this.#postWaitingHuman === key) this.#postWaitingHuman = undefined;
+        }
+        if (this.#isStale(requestKey) || this.#postCheckCancelled) {
+          this.#busy.delete(key);
+          if (!this.#isStale(requestKey)) this.#render();
+          return;
+        }
+      }
       let comment: WidgetPost;
       try {
         comment = await send();
       } catch (error) {
         const required = humanCheckRequired(error);
         if (!required) throw error;
-        await this.#passHumanCheck(required, key);
+        this.#postWaitingHuman = key;
+        this.#render();
+        try {
+          await this.#passHumanCheck(required, key);
+        } finally {
+          if (this.#postWaitingHuman === key) this.#postWaitingHuman = undefined;
+        }
         if (this.#isStale(requestKey)) return;
         comment = await send();
       }
@@ -1359,6 +1400,11 @@ class CommentsWidgetView implements CommentsWidget {
       }
     } catch (error) {
       if (this.#isStale(requestKey)) return;
+      if (this.#postCheckCancelled && error instanceof HumanCheckError) {
+        this.#busy.delete(key);
+        this.#render();
+        return;
+      }
       this.#handleSessionError(error);
       if (error instanceof CommentsApiError && error.code === "author/restricted") {
         this.#restriction = error.details as WidgetPostPage["restriction"];
@@ -1380,8 +1426,22 @@ class CommentsWidgetView implements CommentsWidget {
     this.#passHumanCheck({ mode, action: "discussion-post" }, key).catch(() => undefined);
   }
 
+  #cancelPostHumanCheck() {
+    if (!this.#postCheck) return;
+    this.#postCheckCancelled = true;
+    const key = this.#postWaitingHuman ?? this.#postCheckKey;
+    this.#postCheck.remove();
+    this.#postCheck = undefined;
+    this.#postWaitingHuman = undefined;
+    this.#postCheckShown = false;
+    this.#busy.delete(key);
+    this.#focusAfterRender = key === "root" ? "composer" : key;
+    this.#render();
+  }
+
   #passHumanCheck(required: HumanCheckRequiredDetails, key: DraftKey): Promise<void> {
     this.#postCheckKey = key;
+    this.#postCheckCancelled = false;
     this.#passing ??= (async () => {
       let floating: ReturnType<typeof floatHumanCheckFrame> | undefined;
       const show = () => {
@@ -1406,6 +1466,7 @@ class CommentsWidgetView implements CommentsWidget {
         title: this.#messages.humanCheck,
         anchor: () => this.#content.querySelector('[data-cl-part="comments-human-check-space"]'),
         over: true,
+        onCancel: () => this.#cancelPostHumanCheck(),
       });
       if (check.frame.dataset.clInteractive !== undefined) show();
       try {
@@ -1569,6 +1630,25 @@ class CommentsWidgetView implements CommentsWidget {
   }
 
   // ------ The commenter's account
+
+  async #setReplyEmails(replyEmails: boolean) {
+    if (this.#busy.has("account")) return;
+    const requestKey = this.#key;
+    this.#busy.add("account");
+    this.#errors.delete("account");
+    this.#render();
+    try {
+      const author = await this.#api.updateMe({ replyEmails });
+      if (this.#isStale(requestKey)) return;
+      this.#updateAuthor(author);
+    } catch (error) {
+      if (this.#isStale(requestKey)) return;
+      this.#handleSessionError(error);
+      this.#errors.set("account", commentsErrorMessage(this.#messages, codeOf(error)));
+    }
+    this.#busy.delete("account");
+    if (!this.#isStale(requestKey)) this.#render();
+  }
 
   async #downloadData() {
     if (this.#busy.has("account")) return;
@@ -2103,7 +2183,7 @@ class CommentsWidgetView implements CommentsWidget {
           if (this.#signInCheckInteractive || this.#destroyed) return;
           this.#signInCheckInteractive = true;
           this.#render();
-          this.#announce(this.#messages.humanCheckPrompt);
+          this.#announce(this.#messages.signInHumanCheckPrompt);
         },
       });
       if (!this.#humanCheckSlot.contains(this.#humanCheck.frame)) {
@@ -2264,7 +2344,26 @@ class CommentsWidgetView implements CommentsWidget {
               >
                 ${this.#avatarSettingsTemplate(author)}
                 ${
-                  this.#thread?.settings.avatarUploaderId
+                  author.email
+                    ? html`<label data-cl-part="comments-account-option">
+                        <span>${m.replyEmails}</span>
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          data-cl-focus="reply-emails"
+                          .checked=${live(author.replyEmails)}
+                          ?disabled=${busy}
+                          @change=${(event: Event) => {
+                            void this.#setReplyEmails(
+                              (event.currentTarget as HTMLInputElement).checked,
+                            );
+                          }}
+                        />
+                      </label>`
+                    : nothing
+                }
+                ${
+                  this.#thread?.settings.avatarUploaderId || author.email
                     ? html`<hr data-cl-part="comments-separator" />`
                     : nothing
                 }
@@ -2375,13 +2474,19 @@ class CommentsWidgetView implements CommentsWidget {
             ${
               this.#signInCheckInteractive || this.#signInCheckingHuman
                 ? html`<div data-cl-part="comments-human-check-prompt">
-                    <p>${m.humanCheckPrompt}</p>
+                    <p>${m.signInHumanCheckPrompt}</p>
                   </div>`
                 : nothing
             }
             ${this.#humanCheckSlot}
             <div data-cl-part="comments-buttons">
               ${this.#submitButtonTemplate(m.sendCode, busy)}
+              <button
+                type="button"
+                data-cl-button="outline"
+                ?disabled=${busy}
+                @click=${() => this.#enterExistingCode(this.#emailInput)}
+              >${m.haveCode}</button>
               <button
                 type="button"
                 data-cl-button="outline"
@@ -2395,7 +2500,7 @@ class CommentsWidgetView implements CommentsWidget {
     }
 
     if (this.#signIn.step === "code") {
-      const { email } = this.#signIn;
+      const { email, sent } = this.#signIn;
       const codeInvalid = this.#invalidField === "code" && this.#errors.has("sign-in");
       return {
         body: html`
@@ -2407,7 +2512,7 @@ class CommentsWidgetView implements CommentsWidget {
               void this.#verifyCode(email, this.#codeInput, this.#displayNameInput);
             }}
           >
-            <p>${formatCommentsMessage(m.codeSent, { email })}</p>
+            <p>${formatCommentsMessage(sent ? m.codeSent : m.codePrompt, { email })}</p>
             <label data-cl-part="comments-field">
               <span>${m.codeLabel}</span>
               <input
@@ -2516,6 +2621,7 @@ class CommentsWidgetView implements CommentsWidget {
     this.#humanCheckSlot.replaceChildren();
     this.#signInCheckInteractive = false;
     this.#signInCheckingHuman = false;
+    this.#busy.delete("sign-in");
     this.#errors.delete("sign-in");
     this.#focusAfterRender = "sign-in";
     this.#render();
@@ -2649,11 +2755,26 @@ class CommentsWidgetView implements CommentsWidget {
             }
           : undefined,
       },
-      this.#postCheckShown && this.#postCheckKey === key
+      (this.#postCheckShown && this.#postCheckKey === key) || this.#postWaitingHuman === key
         ? html`
             <div data-cl-part="comments-human-check-prompt">
-              <p>${m.humanCheckPrompt}</p>
-              <div data-cl-part="comments-human-check-space" aria-hidden="true"></div>
+              <div data-cl-part="comments-human-check-row">
+                <p>${
+                  this.#postCheckShown && this.#postCheckKey === key
+                    ? m.humanCheckPrompt
+                    : m.humanCheckWaiting
+                }</p>
+                <button
+                  type="button"
+                  data-cl-button="outline"
+                  @click=${() => this.#cancelPostHumanCheck()}
+                >${m.cancel}</button>
+              </div>
+              ${
+                this.#postCheckShown && this.#postCheckKey === key
+                  ? html`<div data-cl-part="comments-human-check-space" aria-hidden="true"></div>`
+                  : nothing
+              }
             </div>
           `
         : undefined,

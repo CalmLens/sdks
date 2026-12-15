@@ -40,7 +40,9 @@ const caught = (promise: Promise<unknown>) =>
 describe("MockCalmLensServerClient errors", () => {
   it("carry the API's HTTP status, a request ID and response headers", async () => {
     const client = createClient();
-    const error = (await caught(client.assets.retrieve({ assetId: "missing" })))!;
+    const error = (await caught(
+      client.assets.retrieve({ assetId: "asset_00000000000000000000" }),
+    ))!;
     expect(error).toMatchObject({ code: "asset/not-found", status: 404 });
     expect(error.requestId).toMatch(/^mock-request-\d+$/);
     expect(error.headers?.get("x-request-id")).toBe(error.requestId!);

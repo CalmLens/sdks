@@ -2,12 +2,7 @@
 // and the session that fetches the info, refreshes an expired signed URL and follows the CDN's
 // refusals. Independent of both the framework and the DOM.
 
-import {
-  appendAssetLocation,
-  assetUrlOf,
-  getAssetInfo,
-  toUrlViewerClaims,
-} from "../client/CalmLensCdn";
+import { appendAssetLocation, assetUrlOf, getAssetInfo } from "../client/CalmLensCdn";
 import { CalmLensError } from "../client/CalmLensError";
 import type {
   AssetAvailability,
@@ -15,13 +10,20 @@ import type {
   CdnTransform,
   ViewerClaims,
 } from "../client/CalmLensTypes";
-import { serializeTransform, transformSelector } from "../client/CalmLensUtils";
-import { placeholderHashToDataURL } from "../contract/PlaceholderHashDecode.js";
 import type { UploadFileIconFamily } from "./FileIcons";
 import type { WidgetIcons } from "./Icons";
+import {
+  BUILT_IN_WIDTH_LENSES,
+  DEFAULT_IMAGE_WIDTHS,
+  effectiveClaims,
+  hasExplicitSize,
+  withWidth,
+} from "./Image";
+import { decodePlaceholderHash } from "./PlaceholderHash";
 import { getAssetViewerKind, type PdfAssetOptions, type ViewerAsset } from "./viewers/ViewerAsset";
 
 export { assetAlt } from "./viewers/ViewerAsset";
+export { BUILT_IN_WIDTH_LENSES, DEFAULT_IMAGE_WIDTHS, decodePlaceholderHash, hasExplicitSize };
 
 /** `full` shows the asset itself; `preview` shows its still, for grids and lists. */
 export type AssetDisplay = "full" | "preview";
@@ -172,48 +174,6 @@ export type AssetView =
   /** An asset with nothing to show, as its file-type icon. */
   | { kind: "file"; icon: UploadFileIconFamily | "unknown" };
 
-const decodedPlaceholders = new Map<string, string | undefined>();
-
-/** Renders a ThumbHash as a PNG data URL, once per hash; `undefined` for an invalid hash. */
-export const decodePlaceholderHash = (hash: string | null | undefined): string | undefined => {
-  if (!hash) return undefined;
-  if (!decodedPlaceholders.has(hash)) {
-    let decoded: string | undefined;
-    try {
-      decoded = placeholderHashToDataURL(hash);
-    } catch {}
-    if (decodedPlaceholders.size > 500) decodedPlaceholders.clear();
-    decodedPlaceholders.set(hash, decoded);
-  }
-  return decodedPlaceholders.get(hash);
-};
-
-/** Built-in lens widths offered for responsive images without signing URLs. */
-export const DEFAULT_IMAGE_WIDTHS = [640, 768, 1024, 1280, 1536] as const;
-
-/** Built-in size lenses keyed by output width in pixels. */
-export const BUILT_IN_WIDTH_LENSES: Record<number, string> = {
-  128: "thumbnail",
-  640: "sm",
-  768: "md",
-  1024: "lg",
-  1280: "xl",
-  1536: "2xl",
-};
-
-export const hasExplicitSize = (transform: CdnTransform | undefined): boolean => {
-  if (!transform) return false;
-  if (typeof transform === "string") return /(?:^|,)\s*(?:width|height)=/i.test(transform);
-  return transform.width !== undefined || transform.height !== undefined;
-};
-
-// A width joins the options of the transform; a structured transform's own width is replaced.
-const withWidth = (base: CdnTransform | undefined, width?: number): CdnTransform | undefined => {
-  if (width === undefined) return base;
-  if (base === undefined || typeof base !== "string") return { ...base, width };
-  return [transformSelector(base), serializeTransform({ width })].filter(Boolean).join(",");
-};
-
 /** The file-type icon for an asset with nothing to show, from its type. */
 const FILE_ICONS: Record<string, UploadFileIconFamily> = {
   image: "images",
@@ -240,27 +200,6 @@ const pageLink = (address: string | null | undefined): string | undefined => {
  * as a URL signed for `original`, gives the asset URL its resources load beneath.
  */
 const baseOf = (src: string) => assetUrlOf(src);
-
-/** The viewer claims an asset URL carries in its query, if any. */
-const claimsOf = (src: string): ViewerClaims | undefined => {
-  const query = src.split("?", 2)[1];
-  const raw = query ? new URLSearchParams(query).get("viewerClaims") : null;
-  if (!raw) return undefined;
-  try {
-    return JSON.parse(raw) as ViewerClaims;
-  } catch {
-    return undefined;
-  }
-};
-
-/** The claims requests carry: the options', else the URL's. Invalid claims are left out. */
-const effectiveClaims = (src: string | undefined, claims: ViewerClaims | undefined) => {
-  try {
-    return toUrlViewerClaims(claims ?? (src ? claimsOf(src) : undefined));
-  } catch {
-    return undefined;
-  }
-};
 
 /**
  * What `CalmLensAsset` shows for an asset URL and its display info: the image with its

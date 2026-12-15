@@ -1205,6 +1205,7 @@ class ContractTest {
       Map.entry("CalmLensServerClient.fromEnv", "builds the client from the environment (client cases)"),
       Map.entry("CalmLensServerClient.parseWebhookRequest", "parseWebhookEvent reading the signature and timestamp from the request's headers"),
       Map.entry("events().pages", "events.iterate a page at a time, with each page's cursor, which mock-scenarios.json replays"),
+      Map.entry("authors().iterate", "lazily pages through authors.list, matching the other list services' iterate()"),
       Map.entry("toString", "Java's object description"));
 
   /** The capability name of a public method: {@code resource().name}, {@code name} or {@code CalmLensServerClient.name}. */

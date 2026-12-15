@@ -36,6 +36,7 @@ module CalmLens
     # @option options [String, nil] :premoderation `off`, `new-authors` or `all`; nil follows the project
     # @option options [String, nil] :title
     # @option options [String, nil] :url
+    # @option options [Integer] :revision current revision to refuse stale updates (`thread/changed`)
     # @return [DiscussionThread]
     def update(thread_id, **options)
       call(with_ids(options, thread_id: thread_id), __method__) do |api, request|

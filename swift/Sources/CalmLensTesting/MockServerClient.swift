@@ -207,12 +207,12 @@ public final class MockServerClient: @unchecked Sendable {
   /// - Throws: the API's errors, such as `client-token/required` or `client-token/used`.
   @discardableResult
   public func receiveUploaderUpload(
-    _ uploaderId: String, content: Data, name: String, contentType: String = "application/octet-stream", uploadToken: String? = nil,
+    _ uploaderId: String, content: Data, name: String, contentType: String = "application/octet-stream", clientToken: String? = nil,
     wait: Bool = true
   ) throws -> Asset {
     guard !name.isEmpty else { throw invalidArgument("name is required") }
     do {
-      return try asset(try withLock { try fake.receiveUploaderUpload(uploaderId, content, name, contentType, uploadToken, !wait) })
+      return try asset(try withLock { try fake.receiveUploaderUpload(uploaderId, content, name, contentType, clientToken, !wait) })
     } catch let failure as Failure {
       let status = failure.status ?? ErrorCodes.statuses[failure.code] ?? 400
       throw CalmLensError(
@@ -220,12 +220,31 @@ public final class MockServerClient: @unchecked Sendable {
     }
   }
 
+  /// Deprecated alias for ``receiveUploaderUpload(_:content:name:contentType:clientToken:wait:)``.
+  @available(*, deprecated, renamed: "clientToken")
+  @discardableResult
+  public func receiveUploaderUpload(
+    _ uploaderId: String, content: Data, name: String, contentType: String = "application/octet-stream", uploadToken: String?,
+    wait: Bool = true
+  ) throws -> Asset {
+    try receiveUploaderUpload(uploaderId, content: content, name: name, contentType: contentType, clientToken: uploadToken, wait: wait)
+  }
+
   /// Receives a text file (`text/plain` unless `contentType` says otherwise) through an uploader.
   @discardableResult
   public func receiveUploaderUpload(
-    _ uploaderId: String, text: String, name: String, contentType: String = "text/plain", uploadToken: String? = nil, wait: Bool = true
+    _ uploaderId: String, text: String, name: String, contentType: String = "text/plain", clientToken: String? = nil, wait: Bool = true
   ) throws -> Asset {
-    try receiveUploaderUpload(uploaderId, content: Data(text.utf8), name: name, contentType: contentType, uploadToken: uploadToken, wait: wait)
+    try receiveUploaderUpload(uploaderId, content: Data(text.utf8), name: name, contentType: contentType, clientToken: clientToken, wait: wait)
+  }
+
+  /// Deprecated alias for ``receiveUploaderUpload(_:text:name:contentType:clientToken:wait:)``.
+  @available(*, deprecated, renamed: "clientToken")
+  @discardableResult
+  public func receiveUploaderUpload(
+    _ uploaderId: String, text: String, name: String, contentType: String = "text/plain", uploadToken: String?, wait: Bool = true
+  ) throws -> Asset {
+    try receiveUploaderUpload(uploaderId, text: text, name: name, contentType: contentType, clientToken: uploadToken, wait: wait)
   }
 
   /// Changes the grants of the mock's API key, as editing the key in the portal would: later

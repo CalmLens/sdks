@@ -225,6 +225,7 @@ declare const AUTHOR_EXPORT_SCHEMA: zod.ZodObject<{
     }>;
     createdAt: zod.ZodNumber;
     editedAt: zod.ZodNullable<zod.ZodNumber>;
+    revision: zod.ZodNumber;
   }, zod.core.$strip>>;
   likes: zod.ZodArray<zod.ZodObject<{
     postId: zod.ZodString;
@@ -281,6 +282,7 @@ declare const WIDGET_AUTHOR_EXPORT_SCHEMA: zod.ZodObject<{
     }>;
     createdAt: zod.ZodNumber;
     editedAt: zod.ZodNullable<zod.ZodNumber>;
+    revision: zod.ZodNumber;
   }, zod.core.$strip>>;
   likes: zod.ZodArray<zod.ZodObject<{
     postId: zod.ZodString;

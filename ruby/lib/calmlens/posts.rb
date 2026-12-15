@@ -34,6 +34,7 @@ module CalmLens
     # @param post_id [String]
     # @option options [Boolean] :featured
     # @option options [String] :status `removed` or `published`
+    # @option options [Integer] :revision current revision to refuse stale updates (`post/changed`)
     # @return [DiscussionPost]
     def update(post_id, **options)
       call(with_ids(options, post_id: post_id), __method__) do |api, request|

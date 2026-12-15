@@ -469,13 +469,15 @@ type ThreadIDOptions struct {
 
 // UpdateThreadOptions closes or reopens a thread, or changes its pre-moderation, title or
 // URL. Fields left unset are unchanged; calmlens.Null clears Premoderation (to use the project's),
-// Title or URL.
+// Title or URL. Send the Revision you last read to refuse the update with CodeThreadChanged if
+// the thread changed since.
 type UpdateThreadOptions struct {
 	ThreadID      string                         `json:"threadId"`
 	Status        *DiscussionThreadStatus        `json:"status"`
 	Premoderation Patch[DiscussionPremoderation] `json:"premoderation"`
 	Title         Patch[string]                  `json:"title"`
 	URL           Patch[string]                  `json:"url"`
+	Revision      *int                           `json:"revision"`
 	Params        `json:"-"`
 }
 
@@ -488,6 +490,9 @@ func (o UpdateThreadOptions) MarshalJSON() ([]byte, error) {
 	o.Premoderation.put(body, "premoderation")
 	o.Title.put(body, "title")
 	o.URL.put(body, "url")
+	if o.Revision != nil {
+		body["revision"] = *o.Revision
+	}
 	return json.Marshal(body)
 }
 
@@ -586,6 +591,7 @@ type DiscussionPost struct {
 	Source     PostSource `json:"source"`
 	CreatedAt  int64      `json:"createdAt"`
 	EditedAt   *int64     `json:"editedAt"`
+	Revision   int        `json:"revision"`
 	APIResource
 }
 
@@ -617,11 +623,13 @@ type PostIDOptions struct {
 
 // UpdatePostOptions features a post, or changes its Status: PostStatusRemoved takes it
 // down, and PostStatusPublished restores one a moderator took down. Fields left unset are
-// unchanged.
+// unchanged. Send the Revision you last read to refuse the update with CodePostChanged if the post
+// changed since.
 type UpdatePostOptions struct {
 	PostID   string      `json:"postId"`
 	Featured *bool       `json:"featured"`
 	Status   *PostStatus `json:"status"`
+	Revision *int        `json:"revision"`
 	Params   `json:"-"`
 }
 
@@ -633,6 +641,9 @@ func (o UpdatePostOptions) MarshalJSON() ([]byte, error) {
 	}
 	if o.Status != nil {
 		body["status"] = *o.Status
+	}
+	if o.Revision != nil {
+		body["revision"] = *o.Revision
 	}
 	return json.Marshal(body)
 }

@@ -1293,4 +1293,74 @@ class StatefulMockTest {
     assertNotEquals(page1.getItems().get(0).getAsset().getId(), page2.getItems().get(0).getAsset().getId());
     assertTrue(List.of(created.getId(), third.getId()).contains(page2.getItems().get(0).getAsset().getId()));
   }
+
+  @Test void authorsIteratePagesAcrossAllMatchingAuthors() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    for (String authorId : List.of("author-a", "author-b", "author-c")) {
+      mock.client().assets().create(kept(authorId + ".png").setAuthorId(authorId).build());
+    }
+    List<String> iterated = new java.util.ArrayList<>();
+    for (Author author : mock.client().authors().iterate(AuthorListParams.builder().setPageSize(2).build())) {
+      iterated.add(author.getAuthorId());
+    }
+    assertEquals(List.of("author-c", "author-b", "author-a"), iterated);
+
+    List<String> defaultIterated = new java.util.ArrayList<>();
+    for (Author author : mock.client().authors().iterate()) {
+      defaultIterated.add(author.getAuthorId());
+    }
+    assertEquals(iterated, defaultIterated);
+  }
+
+  @Test void discussionsRevisionConflictsFeaturedEventsAndMalformedAssetIds() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    assertEquals(ErrorCodes.VALIDATION_INVALID_REQUEST,
+        assertThrows(BadRequestException.class, () -> mock.client().assets().retrieve("not-a-valid-id")).getCode());
+    assertEquals(ErrorCodes.VALIDATION_INVALID_REQUEST,
+        assertThrows(BadRequestException.class, () -> mock.client().assets().decide("not-a-valid-id",
+            AssetDecideParams.builder().setDecision(AssetModerationDecision.BLOCKED).setNote("Spam").build())).getCode());
+
+    DiscussionImportResult imported = mock.client().discussions().importPosts(DiscussionImportParams.builder()
+        .setPosts(List.of(DiscussionImportLineParams.builder()
+            .setId("p-rev-1")
+            .setThread(DiscussionImportThreadParams.builder().setKey("rev-article").setTitle("First").build())
+            .setAuthor(DiscussionImportAuthorParams.builder().setId("u-rev-1").setName("Ada").build())
+            .setBody("Hello")
+            .setCreatedAt(java.time.Instant.ofEpochMilli(1_699_000_000_000L))
+            .build()))
+        .build());
+    assertEquals(1, imported.getImported());
+
+    DiscussionThread thread = mock.client().threads().list(DiscussionThreadListParams.builder().setKey("rev-article").build())
+        .getItems().get(0);
+    assertEquals(1, thread.getRevision());
+    DiscussionPost post = mock.client().posts().list(DiscussionPostListParams.builder().setThreadId(thread.getId()).build())
+        .getItems().get(0);
+    assertEquals(1, post.getRevision());
+
+    DiscussionPost featured = mock.client().posts().update(post.getId(),
+        DiscussionPostUpdateParams.builder().setFeatured(true).setRevision(1).build());
+    assertTrue(featured.getFeatured());
+    assertEquals(2, featured.getRevision());
+    assertEquals(ErrorCodes.POST_CHANGED, assertThrows(ConflictException.class, () -> mock.client().posts().update(post.getId(),
+        DiscussionPostUpdateParams.builder().setFeatured(false).setRevision(1).build())).getCode());
+    DiscussionPost unfeatured = mock.client().posts().update(post.getId(),
+        DiscussionPostUpdateParams.builder().setFeatured(false).setRevision(2).build());
+    assertFalse(unfeatured.getFeatured());
+    assertEquals(3, unfeatured.getRevision());
+
+    DiscussionThread updatedThread = mock.client().threads().update(thread.getId(),
+        DiscussionThreadUpdateParams.builder().setTitle("Second").setRevision(1).build());
+    assertEquals("Second", updatedThread.getTitle().orElseThrow());
+    assertEquals(2, updatedThread.getRevision());
+    assertEquals(ErrorCodes.THREAD_CHANGED, assertThrows(ConflictException.class, () -> mock.client().threads().update(thread.getId(),
+        DiscussionThreadUpdateParams.builder().setTitle("Stale").setRevision(1).build())).getCode());
+
+    List<Event> featuredEvents = mock.client().events().list(EventListParams.builder().setTypes(List.of(EventType.POST_FEATURED)).build()).getItems();
+    List<Event> unfeaturedEvents = mock.client().events().list(EventListParams.builder().setTypes(List.of(EventType.POST_UNFEATURED)).build()).getItems();
+    assertEquals(1, featuredEvents.size());
+    assertEquals(EventType.POST_FEATURED, featuredEvents.get(0).getType());
+    assertEquals(1, unfeaturedEvents.size());
+    assertEquals(EventType.POST_UNFEATURED, unfeaturedEvents.get(0).getType());
+  }
 }

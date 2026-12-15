@@ -180,7 +180,7 @@ KnownEventType = Literal["asset.uploaded", "asset.classified", "asset.region-res
                          "usage.free-uploads-exhausted", "usage.uploads-paused", "uploader.daily-limit-reached",
                          "author.status-changed", "author.signal-detected", "author.profile-changed", "author.deleted",
                          "post.created", "post.published", "post.deleted", "post.removed",
-                         "post.restored", "post.featured",
+                         "post.restored", "post.featured", "post.unfeatured",
                          "thread.closed", "thread.reopened", "discussion.import-completed",
                          "project.member-joined", "project.member-removed", "project.member-left",
                          "project.member-role-changed", "project.invitation-sent", "project.transferred",
@@ -2125,6 +2125,7 @@ class DiscussionPost(CalmLensObject):
     source: Union[Literal["posted", "imported"], str]
     created_at: int
     edited_at: Optional[int]
+    revision: int
 
 
 class DiscussionPostPage(ListObject[DiscussionPost]):
@@ -2147,6 +2148,7 @@ class ExportedPost(CalmLensObject):
     status: Union[DiscussionPostStatus, str]
     created_at: int
     edited_at: Optional[int]
+    revision: int
 
 
 class ExportedLike(CalmLensObject):

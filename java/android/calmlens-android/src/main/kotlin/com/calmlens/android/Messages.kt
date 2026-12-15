@@ -44,6 +44,12 @@ public class CalmLensMessages private constructor(private val values: Map<String
     /** The uploader's and asset view's defaults. */
     public val uploader: CalmLensMessages by lazy { load("uploader") }
 
+    /** The standalone composer's defaults. */
+    public val composer: CalmLensMessages by lazy { load("composer") }
+
+    /** The standalone document, spreadsheet and video viewers' defaults. */
+    public val viewer: CalmLensMessages by lazy { load("viewer") }
+
     internal fun fill(message: String, values: Map<String, Any>): String =
       Regex("\\{(\\w+)\\}").replace(message) { match -> values[match.groupValues[1]]?.toString() ?: match.value }
   }

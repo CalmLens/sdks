@@ -40,6 +40,7 @@ public enum EventType implements ApiEnum {
   POST_REMOVED("post.removed"),
   POST_RESTORED("post.restored"),
   POST_FEATURED("post.featured"),
+  POST_UNFEATURED("post.unfeatured"),
   THREAD_CLOSED("thread.closed"),
   THREAD_REOPENED("thread.reopened"),
   DISCUSSION_IMPORT_COMPLETED("discussion.import-completed"),

@@ -1906,6 +1906,7 @@ type ExportedPost struct {
 	Status          PostStatus       `json:"status"`
 	CreatedAt       int64            `json:"createdAt"`
 	EditedAt        *int64           `json:"editedAt"`
+	Revision        int              `json:"revision"`
 }
 
 // ExportedLike is a post an exported author liked, and when.

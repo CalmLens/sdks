@@ -39,6 +39,7 @@ const (
 	EventPostRemoved               EventType = "post.removed"
 	EventPostRestored              EventType = "post.restored"
 	EventPostFeatured              EventType = "post.featured"
+	EventPostUnfeatured            EventType = "post.unfeatured"
 	EventThreadClosed              EventType = "thread.closed"
 	EventThreadReopened            EventType = "thread.reopened"
 	EventDiscussionImportCompleted EventType = "discussion.import-completed"
@@ -471,14 +472,14 @@ type AuthorDeletedFacts struct {
 }
 
 // PostFacts are the facts of EventPostCreated, EventPostPublished, EventPostDeleted,
-// EventPostRemoved, EventPostRestored and EventPostFeatured: the post, its thread
-// (ThreadKey is your key for the page) and the author ID of whoever wrote it. ParentID, on
+// EventPostRemoved, EventPostRestored, EventPostFeatured and EventPostUnfeatured: the post, its
+// thread (ThreadKey is your key for the page) and the author ID of whoever wrote it. ParentID, on
 // post.created, is the post it replies to, nil for a top-level post. Status, on
 // post.created, post.published and post.restored, is the post's status ("published",
 // "limited", "pending" or "removed"). RemovedBy, on post.removed, is "moderation" or
-// "moderator". PostCount, on every one but post.featured, is the thread's post count
-// after the change, as readers see it. AttachmentCount, on post.created and post.published, is
-// how many attachments the post carries.
+// "moderator". PostCount, on every one but post.featured and post.unfeatured, is the thread's post
+// count after the change, as readers see it. AttachmentCount, on post.created and post.published,
+// is how many attachments the post carries.
 type PostFacts struct {
 	ThreadID        string  `json:"thread-id"`
 	ThreadNamespace string  `json:"thread-namespace"`
@@ -488,7 +489,7 @@ type PostFacts struct {
 	ParentID        *string `json:"parent-id,omitempty"`
 	Status          string  `json:"status,omitempty"`
 	RemovedBy       string  `json:"removed-by,omitempty"`
-	// PostCount is nil on post.featured, which doesn't change the count.
+	// PostCount is nil on post.featured and post.unfeatured, which don't change the count.
 	PostCount *int64 `json:"post-count,omitempty"`
 	// AttachmentCount is set on post.created and post.published.
 	AttachmentCount *int64 `json:"attachment-count,omitempty"`

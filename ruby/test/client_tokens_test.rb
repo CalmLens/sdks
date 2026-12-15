@@ -33,6 +33,16 @@ class ClientTokensTest < Minitest::Test
     assert_empty mock.requests
   end
 
+  def test_the_mock_uses_its_clock_when_signing_client_tokens
+    now = 1_760_000_000_000
+    mock = CalmLens::MockServerClient.new(now: -> { now })
+    first = mock.client_tokens.sign(author: AUTHOR, expires_in: 60)
+    assert_equal now + 60_000, first.expires_at
+    now += 15_000
+    second = mock.client_tokens.sign(author: AUTHOR, expires_in: 60)
+    assert_equal now + 60_000, second.expires_at
+  end
+
   def test_a_lifetime_over_an_hour_is_refused
     assert_equal 3_600_000, sign(expires_in: 3600).expires_at
     [3601, 7200].each do |ttl|

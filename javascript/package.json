@@ -187,6 +187,7 @@
       "default": "./esm/elements.js"
     },
     "./styles.css": "./esm/styles.css",
+    "./comments.css": "./esm/comments.css",
     "./testing": {
       "import": {
         "types": "./esm/testing.d.ts",

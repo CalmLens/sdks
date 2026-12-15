@@ -130,11 +130,15 @@ export class CalmLensCommentsElement extends BaseElement {
     setStringAttr(this, "page-title", value);
   }
 
-  get token(): string | undefined {
-    return this.getAttribute("token") || undefined;
+  get token(): string | null | undefined {
+    if (!this.hasAttribute("token")) return undefined;
+    return this.getAttribute("token") || null;
   }
-  set token(value: string | undefined) {
-    setStringAttr(this, "token", value);
+  set token(value: string | null | undefined) {
+    if (value === undefined) this.removeAttribute("token");
+    else if (value === null) {
+      if (this.getAttribute("token") !== "") this.setAttribute("token", "");
+    } else setStringAttr(this, "token", value);
   }
 
   get tokenUrl(): string | undefined {
@@ -274,7 +278,7 @@ export class CalmLensCommentsElement extends BaseElement {
       namespace: this.getAttribute("namespace") ?? undefined,
       url: attribute("url"),
       title: attribute("page-title"),
-      token: attribute("token"),
+      token: this.token,
       getToken: this.#getToken,
       tokenUrl: attribute("token-url"),
       sort: attribute("sort") as CommentsWidgetOptions["sort"],
@@ -329,7 +333,7 @@ declare global {
         url?: string;
         "page-title"?: string;
         pageTitle?: string;
-        token?: string;
+        token?: string | null;
         "token-url"?: string;
         tokenUrl?: string;
         sort?: DiscussionSort;

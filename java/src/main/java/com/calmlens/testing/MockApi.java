@@ -302,7 +302,7 @@ final class MockApi {
       "assets.retrieveByExternalId", "assets.removeContent", "assets.restore", "assets.rollback", "assets.listVersions", "assets.iterateVersions",
       "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list", "events.pages", "events.retrieveAsset",
       "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update", "folders.delete", "folders.move",
-      "authors.list", "authors.retrieve", "authors.listSignals", "authors.update", "authors.delete", "authors.export",
+      "authors.list", "authors.iterate", "authors.retrieve", "authors.listSignals", "authors.update", "authors.delete", "authors.export",
       "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions",
       "discussions.import",
       "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
@@ -400,7 +400,7 @@ final class MockApi {
         case "PUT metadata-fields" -> Set.of("metadataFields.ensure");
         case "GET folders" -> Set.of("folders.list", "folders.iterate");
         case "POST folders" -> Set.of("folders.create");
-        case "GET authors" -> Set.of("authors.list");
+        case "GET authors" -> Set.of("authors.list", "authors.iterate");
         case "POST discussion-imports" -> Set.of("discussions.import");
         case "GET threads" -> Set.of("threads.list", "threads.iterate");
         case "GET posts" -> Set.of("posts.list", "posts.iterate");
@@ -3328,6 +3328,9 @@ final class MockApi {
 
   private JsonElement assetRoute(String method, String id, String suffix, JsonObject q, JsonObject body, byte[] raw, long now)
       throws Failure, IOException {
+    if ((method.equals("GET") && suffix.isEmpty()) || (method.equals("POST") && suffix.equals("decisions"))) {
+      if (!ASSET_ID_PATTERN.matcher(id).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "assetId", new JsonPrimitive(id));
+    }
     // Like the API's schemas, which are checked before the asset is looked up.
     JsonObject cleanedPatchMetadata = null;
     JsonElement patchedAltText = null;
@@ -4179,7 +4182,7 @@ final class MockApi {
           item.add("parentId", post.get("parentId"));
           item.add("body", post.get("body"));
           item.add("attachments", new JsonArray());
-          for (String key : List.of("status", "createdAt", "editedAt")) item.add(key, post.get(key));
+          for (String key : List.of("status", "createdAt", "editedAt", "revision")) item.add(key, post.get(key));
           posts.add(item);
         });
     JsonObject export = new JsonObject();
@@ -4803,6 +4806,7 @@ final class MockApi {
       post.addProperty("importId", line.id());
       post.addProperty("createdAt", line.createdAt());
       post.add("editedAt", JsonNull.INSTANCE);
+      post.addProperty("revision", 1);
       post.addProperty("updatedAt", now);
       storage.posts.put(str(post, "id"), post);
       if (isVisibleStatus(line.status())) {
@@ -4834,6 +4838,7 @@ final class MockApi {
     } else if (status.equals("deleted")) post.add("removedBy", JsonNull.INSTANCE);
     post.addProperty("status", status);
     post.addProperty("body", text);
+    post.addProperty("revision", post.get("revision").getAsLong() + 1);
     post.addProperty("updatedAt", now);
     return true;
   }
@@ -4933,19 +4938,22 @@ final class MockApi {
 
   /** PATCH /threads/:threadId: each field given changes, and the revision moves on. */
   private JsonObject updateThread(String threadId, JsonObject body) throws Failure {
-    rejectUnknownKeys(body, "", List.of("status", "premoderation", "title", "url"));
+    rejectUnknownKeys(body, "", List.of("status", "premoderation", "title", "url", "revision"));
     JsonElement status = body.get("status");
     if (status != null) checkEnum(status, "status", List.of("open", "closed"));
     JsonElement premoderation = body.get("premoderation");
     if (premoderation != null && !premoderation.isJsonNull()) checkEnum(premoderation, "premoderation", DISCUSSION_PREMODERATIONS);
     JsonElement title = body.has("title") ? checkThreadTitle(body.get("title"), "title") : null;
     JsonElement url = body.has("url") ? checkHttpUrl(body.get("url"), "url") : null;
+    Long revision = body.has("revision") ? checkInteger(body.get("revision"), "revision", 1, Long.MAX_VALUE) : null;
     JsonObject thread = discussionThread(threadId);
+    if (revision != null && revision != thread.get("revision").getAsLong()) throw new Failure(ErrorCodes.THREAD_CHANGED);
+    boolean hasChanges = status != null || premoderation != null || title != null || url != null;
     if (status != null) thread.add("status", status);
     if (premoderation != null) thread.add("premoderation", premoderation);
     if (title != null) thread.add("title", title);
     if (url != null) thread.add("url", url);
-    thread.addProperty("revision", thread.get("revision").getAsLong() + 1);
+    if (hasChanges) thread.addProperty("revision", thread.get("revision").getAsLong() + 1);
     return toThread(thread);
   }
 
@@ -4966,7 +4974,7 @@ final class MockApi {
     view.add("attachments", new JsonArray());
     for (String key : List.of("featured", "likes")) view.add(key, post.get(key));
     view.addProperty("replyCount", replies);
-    for (String key : List.of("source", "createdAt", "editedAt")) view.add(key, post.get(key));
+    for (String key : List.of("source", "createdAt", "editedAt", "revision")) view.add(key, post.get(key));
     return view;
   }
 
@@ -4993,13 +5001,17 @@ final class MockApi {
    * moderator, and {@code published} restores only a post a moderator took down.
    */
   private JsonObject updatePost(String postId, JsonObject body, long now) throws Failure {
-    rejectUnknownKeys(body, "", List.of("featured", "status"));
+    rejectUnknownKeys(body, "", List.of("featured", "status", "revision"));
     JsonElement featured = body.get("featured");
     if (featured != null && !(featured.isJsonPrimitive() && featured.getAsJsonPrimitive().isBoolean()))
       throw Failure.validation("validation/invalid-type", "featured", featured);
     JsonElement status = body.get("status");
     if (status != null) checkEnum(status, "status", List.of("removed", "published"));
+    Long revision = body.has("revision") ? checkInteger(body.get("revision"), "revision", 1, Long.MAX_VALUE) : null;
     JsonObject post = discussionPost(postId);
+    if (revision != null && revision != post.get("revision").getAsLong()) throw new Failure(ErrorCodes.POST_CHANGED);
+    boolean wasFeatured = post.get("featured").getAsBoolean();
+    boolean hasChanges = featured != null || status != null;
     if (featured != null) post.add("featured", featured);
     if (status != null && status.getAsString().equals("removed") && !"deleted".equals(str(post, "status"))) {
       post.addProperty("status", "removed");
@@ -5008,7 +5020,25 @@ final class MockApi {
       post.addProperty("status", "published");
       post.add("removedBy", JsonNull.INSTANCE);
     }
-    post.addProperty("updatedAt", now);
+    if (hasChanges) {
+      post.addProperty("revision", post.get("revision").getAsLong() + 1);
+      post.addProperty("updatedAt", now);
+    }
+    boolean isFeatured = post.get("featured").getAsBoolean();
+    if (isFeatured != wasFeatured) {
+      JsonObject thread = storage.threads.get(str(post, "threadId"));
+      recordEventWithResource(
+          isFeatured ? "post.featured" : "post.unfeatured",
+          "low",
+          API_KEY_ACTOR,
+          JsonNull.INSTANCE,
+          List.of(
+              EventFact.of("thread-namespace", thread == null ? "default" : str(thread, "namespace"), null),
+              EventFact.of("thread-id", str(post, "threadId"), null),
+              EventFact.of("thread-key", thread == null ? "" : str(thread, "key"), null),
+              EventFact.of("post-id", str(post, "id"), null),
+              EventFact.of("author-id", str(post, "authorId"), null)));
+    }
     return toPost(post);
   }
 

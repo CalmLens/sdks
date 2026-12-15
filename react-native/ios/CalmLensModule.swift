@@ -170,6 +170,8 @@ final class CalmLensCommentsProps: ExpoSwiftUI.ViewProps {
   @Field var projectId: String = ""
   @Field var thread: String = ""
   @Field var namespace: String?
+  @Field var url: String?
+  @Field var title: String?
   @Field var token: String?
   @Field var baseUrl: String?
   @Field var cdnBaseUrl: String?
@@ -178,6 +180,7 @@ final class CalmLensCommentsProps: ExpoSwiftUI.ViewProps {
   /// The theme, as JSON.
   @Field var theme: String?
   var onCommentPosted = EventDispatcher()
+  var onAutoSize = EventDispatcher()
 }
 
 private struct ReportedHeightKey: PreferenceKey {
@@ -191,6 +194,7 @@ private struct ReportedHeightKey: PreferenceKey {
 /// SwiftUI mounts the wrapped view once.
 private struct VerticalAutoSizing<Content: View>: View {
   let shadowNodeProxy: ExpoSwiftUI.ShadowNodeProxy
+  let onAutoSize: EventDispatcher
   @ViewBuilder let content: () -> Content
   @State private var measuredHeight: CGFloat = 0
 
@@ -207,11 +211,11 @@ private struct VerticalAutoSizing<Content: View>: View {
             }
           }
       }
-      .clipped()
       .onPreferenceChange(ReportedHeightKey.self) { height in
         guard height > 0 else { return }
         if measuredHeight != height {
           measuredHeight = height
+          onAutoSize(["height": Double(height)])
         }
         shadowNodeProxy.setStyleSize?(nil, NSNumber(value: Double(height)))
       }
@@ -222,15 +226,16 @@ struct CalmLensCommentsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   @ObservedObject var props: CalmLensCommentsProps
 
   var body: some View {
-    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy) {
+    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize) {
       CalmLensComments(
         projectId: props.projectId, thread: props.thread, namespace: props.namespace,
+        url: props.url, title: props.title,
         token: props.token, baseURL: props.baseUrl,
         cdnBaseURL: props.cdnBaseUrl ?? WebViewHumanCheck.defaultCDNBaseURL, messages: CalmLensMessages.comments.with(props.messages),
         live: props.live,
         onCommentPosted: { comment in props.onCommentPosted(["id": comment.id, "status": comment.status, "parentId": comment.parentId as Any]) }
       )
-      .id([props.projectId, props.thread, props.namespace ?? "default", props.baseUrl ?? "", props.cdnBaseUrl ?? "", String(props.live)])
+      .id([props.projectId, props.thread, props.namespace ?? "default", props.url ?? "", props.title ?? "", props.baseUrl ?? "", props.cdnBaseUrl ?? "", String(props.live)])
       .calmLensStyle(style(props.theme))
     }
   }
@@ -255,6 +260,7 @@ final class CalmLensUploaderProps: ExpoSwiftUI.ViewProps {
   var onFailed = EventDispatcher()
   var onTokenRequest = EventDispatcher()
   var onPickRequest = EventDispatcher()
+  var onAutoSize = EventDispatcher()
 }
 
 struct CalmLensUploaderView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
@@ -264,7 +270,7 @@ struct CalmLensUploaderView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
     let types = utTypes(for: props.accept)
     let request = SendableEventDispatcher(dispatch: props.onTokenRequest)
     let pick = SendableEventDispatcher(dispatch: props.onPickRequest)
-    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy) {
+    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize) {
       CalmLensUploader(
         uploaderId: props.uploaderId, token: props.requestsTokens ? nil : props.token,
         getToken: props.requestsTokens ? { @Sendable in try await TextRequests.shared.ask { request($0) } } : nil,
@@ -288,33 +294,36 @@ struct CalmLensUploaderView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
 final class CalmLensViewerProps: ExpoSwiftUI.ViewProps {
   @Field var kind: String = ""
   @Field var text: String = ""
-  @Field var pageSize: Int = 50
+  @Field var pageSize: Int = 100
   @Field var initialPage: Int = 1
   @Field var src: String = ""
   @Field var theme: String?
   @Field var messages: [String: String] = [:]
+  var onAutoSize = EventDispatcher()
 }
 
 struct CalmLensViewerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   @ObservedObject var props: CalmLensViewerProps
 
   var body: some View {
-    Group {
-      switch props.kind {
-      case "text":
-        CalmLensTextViewer(text: props.text)
-      case "spreadsheet":
-        CalmLensSpreadsheetViewer(text: props.text, pageSize: props.pageSize)
-          .id(props.text).id(props.pageSize)
-      case "document":
-        if let url = URL(string: props.src), ["http", "https"].contains(url.scheme ?? "") {
-          CalmLensDocumentViewer(url: url, initialPage: props.initialPage, messages: CalmLensMessages.uploader.with(props.messages))
-            .id(url).id(props.initialPage)
+    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize) {
+      Group {
+        switch props.kind {
+        case "text":
+          CalmLensTextViewer(text: props.text)
+        case "spreadsheet":
+          CalmLensSpreadsheetViewer(text: props.text, pageSize: props.pageSize, messages: CalmLensMessages.viewer.with(props.messages))
+            .id(props.text).id(props.pageSize)
+        case "document":
+          if let url = URL(string: props.src), ["http", "https"].contains(url.scheme ?? "") {
+            CalmLensDocumentViewer(url: url, initialPage: props.initialPage, messages: CalmLensMessages.viewer.with(props.messages))
+              .id(url).id(props.initialPage)
+          }
+        default:
+          EmptyView()
         }
-      default:
-        EmptyView()
-      }
-    }.calmLensStyle(style(props.theme))
+      }.calmLensStyle(style(props.theme))
+    }
   }
 }
 
@@ -531,7 +540,7 @@ struct CalmLensVideoView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
       captions: props.captions,
       alt: props.alt,
       viewerClaims: claims,
-      messages: CalmLensMessages.uploader.with(props.messages)
+      messages: CalmLensMessages.viewer.with(props.messages)
     )
     .id([props.src, String(props.stream), String(props.captions), props.region ?? "", String(props.ageConfirmed)])
     .calmLensStyle(style(props.theme))
@@ -560,6 +569,7 @@ final class CalmLensComposerProps: ExpoSwiftUI.ViewProps {
   var onSubmit = EventDispatcher()
   var onCancel = EventDispatcher()
   var onTokenRequest = EventDispatcher()
+  var onAutoSize = EventDispatcher()
 }
 
 struct CalmLensComposerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
@@ -570,7 +580,7 @@ struct CalmLensComposerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
     let submit = SendableEventDispatcher(dispatch: props.onSubmit)
     let cancel = props.onCancel
     let acceptValue = props.accept.isEmpty ? nil : props.accept.joined(separator: ",")
-    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy) {
+    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize) {
       CalmLensComposer(
         defaultValue: props.defaultValue,
         placeholder: props.placeholder,
@@ -587,7 +597,7 @@ struct CalmLensComposerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         projectId: props.projectId,
         baseURL: props.baseUrl,
         cdnBaseURL: props.cdnBaseUrl,
-        messages: CalmLensMessages.comments.with(props.messages),
+        messages: CalmLensMessages.composer.with(props.messages),
         onCancel: props.cancellable ? { cancel() } : nil,
         onSubmit: { submission in
           await MainActor.run {

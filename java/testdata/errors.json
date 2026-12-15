@@ -287,7 +287,7 @@
       },
       "body": {
         "code": "signed-url/not-granted",
-        "message": "This signed asset URL doesn't grant what the request asks for: the original file needs a URL signed for the original resource, and a URL signed for a lens serves only that lens's rendered and preview images, without overlays of its own. Sign a URL for what you serve.",
+        "message": "This signed asset URL doesn't grant what the request asks for: the original file needs a URL signed for the original resource, a lens grant serves only that lens's rendered and preview images without overlays of its own, and a transform grant serves only its signed resource and transform options. Sign a URL for what you serve.",
         "traceId": "trace-error",
         "requestId": "req-signed-url-not-granted",
         "details": {
@@ -3280,7 +3280,7 @@
       },
       "body": {
         "code": "project/origin-not-allowed",
-        "message": "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, in the project's settings.",
+        "message": "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, under Platforms in the portal.",
         "traceId": "trace-error",
         "requestId": "req-project-origin-not-allowed",
         "details": {
@@ -3538,6 +3538,40 @@
     }
   },
   {
+    "code": "thread/changed",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-thread-changed"
+      },
+      "body": {
+        "code": "thread/changed",
+        "message": "The thread changed after you read it. Read the thread again and retry with its new `revision`.",
+        "traceId": "trace-error",
+        "requestId": "req-thread-changed",
+        "details": {
+          "reason": "thread_changed"
+        }
+      }
+    },
+    "expected": {
+      "code": "thread/changed",
+      "status": 409,
+      "requestId": "req-thread-changed",
+      "retryAfter": null,
+      "details": {
+        "reason": "thread_changed"
+      }
+    }
+  },
+  {
     "code": "thread/closed",
     "status": 409,
     "kind": "conflict",
@@ -3602,6 +3636,40 @@
       "retryAfter": null,
       "details": {
         "reason": "post_not_found"
+      }
+    }
+  },
+  {
+    "code": "post/changed",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-post-changed"
+      },
+      "body": {
+        "code": "post/changed",
+        "message": "The post changed after you read it. Read the post again and retry with its new `revision`.",
+        "traceId": "trace-error",
+        "requestId": "req-post-changed",
+        "details": {
+          "reason": "post_changed"
+        }
+      }
+    },
+    "expected": {
+      "code": "post/changed",
+      "status": 409,
+      "requestId": "req-post-changed",
+      "retryAfter": null,
+      "details": {
+        "reason": "post_changed"
       }
     }
   },
@@ -4882,7 +4950,7 @@
       },
       "body": {
         "code": "uploader/origin-not-allowed",
-        "message": "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, in the project's settings.",
+        "message": "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, under Platforms in the portal.",
         "traceId": "trace-error",
         "requestId": "req-uploader-origin-not-allowed",
         "details": {

@@ -43,6 +43,10 @@ public struct CalmLensMessages: Sendable, Equatable {
   public static let comments = load("comments")
   /// The uploader's and asset view's defaults.
   public static let uploader = load("uploader")
+  /// The standalone composer's defaults.
+  public static let composer = load("composer")
+  /// The standalone document, spreadsheet and video viewers' defaults.
+  public static let viewer = load("viewer")
 
   private static func load(_ view: String) -> CalmLensMessages {
     guard let url = resources.url(forResource: "ui-messages", withExtension: "json"), let data = try? Data(contentsOf: url),

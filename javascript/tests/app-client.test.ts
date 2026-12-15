@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
 import { CalmLensAppClient, type CalmLensError } from "../src/app";
 
 const PRESET_ID = "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P";
@@ -144,5 +144,66 @@ describe("CalmLensAppClient", () => {
     expect(() => new CalmLensAppClient({} as never)).toThrow(
       expect.objectContaining({ code: "sdk/invalid-config" }),
     );
+  });
+
+  it("caches uploaderId to projectId so a fresh client without projectId reuses the human pass", async () => {
+    const uploaderId = "upl_cache_test_1";
+    const projectId = "proj_cache_test_1";
+    const baseUrl = "https://api.cache-test.calmlens.test/v1";
+    const humanCheck = mock(async () => "turnstile-token-1");
+    const sentPasses: (string | null)[] = [];
+    let humanCheckCalls = 0;
+
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      if (url.pathname === `/v1/projects/${projectId}/human-check`) {
+        humanCheckCalls++;
+        return Response.json({ pass: "clhp_cached_1", expiresAt: Date.now() + 600_000 });
+      }
+      const pass = request.headers.get("x-calmlens-human-pass");
+      sentPasses.push(pass);
+      if (!pass) {
+        return Response.json(
+          {
+            code: "human-check/required",
+            message: "Human check required",
+            details: { mode: "invisible", action: "upload", projectId },
+          },
+          { status: 403 },
+        );
+      }
+      return Response.json({
+        id: `asset_${sentPasses.length}`,
+        name: "photo.png",
+        uploaderId,
+        createdAt: 1,
+        upload: { status: "completed", partsReceived: null },
+        classification: { status: "processing", failureReason: null },
+      });
+    };
+
+    const first = new CalmLensAppClient({
+      uploaderId,
+      baseUrl,
+      fetch: fetchImpl,
+      uploadFetch: fetchImpl,
+      humanCheck,
+    });
+    await first.assets.create({ name: "a.png", content: image });
+
+    // A second client without projectId resolves the cached projectId and sends the pass upfront.
+    const second = new CalmLensAppClient({
+      uploaderId,
+      baseUrl,
+      fetch: fetchImpl,
+      uploadFetch: fetchImpl,
+      humanCheck,
+    });
+    await second.assets.create({ name: "b.png", content: image });
+
+    expect(humanCheck).toHaveBeenCalledTimes(1);
+    expect(humanCheckCalls).toBe(1);
+    expect(sentPasses).toEqual([null, "clhp_cached_1", "clhp_cached_1"]);
   });
 });

@@ -335,13 +335,13 @@ module CalmLens
   class Threads < Resource
     def list: (?cursor: String, ?page_size: Integer, ?namespace: String, ?status: discussion_thread_status, ?key: String, ?request_options: request_options) -> DiscussionThreadPage
     def retrieve: (String thread_id, ?request_options: request_options) -> DiscussionThread
-    def update: (String thread_id, ?status: discussion_thread_status, ?premoderation: discussion_premoderation?, ?title: String?, ?url: String?, ?request_options: request_options) -> DiscussionThread
+    def update: (String thread_id, ?status: discussion_thread_status, ?premoderation: discussion_premoderation?, ?title: String?, ?url: String?, ?revision: Integer, ?request_options: request_options) -> DiscussionThread
   end
 
   class Posts < Resource
     def list: (?cursor: String, ?page_size: Integer, ?thread_id: String, ?author_id: String, ?status: discussion_post_status, ?request_options: request_options) -> DiscussionPostPage
     def retrieve: (String post_id, ?request_options: request_options) -> DiscussionPost
-    def update: (String post_id, ?featured: bool, ?status: "removed" | "published", ?request_options: request_options) -> DiscussionPost
+    def update: (String post_id, ?featured: bool, ?status: "removed" | "published", ?revision: Integer, ?request_options: request_options) -> DiscussionPost
   end
 
   class HashLists < Resource

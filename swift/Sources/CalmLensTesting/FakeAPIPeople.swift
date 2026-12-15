@@ -133,7 +133,7 @@ extension FakeAPI {
     case "deleted": post["removedBy"] = .null
     default: break
     }
-    return post.merge([("status", J(status)), ("body", J(text)), ("updatedAt", J(now()))])
+    return post.merge([("status", J(status)), ("body", J(text)), ("revision", J((post["revision"].int ?? 0) + 1)), ("updatedAt", J(now()))])
   }
 
   func importPost(_ projectId: String, _ line: J, _ thread: J, _ parent: J?) {
@@ -146,7 +146,7 @@ extension FakeAPI {
       ("authorId", author["authorId"]), ("body", deleted ? J("") : line["body"]), ("status", J(status)),
       ("removedBy", status == "removed" ? J("moderator") : .null), ("featured", J(false)), ("likes", J(0)),
       ("source", J("imported")), ("importId", line["id"]), ("createdAt", line["createdAt"]), ("editedAt", .null),
-      ("updatedAt", J(now())),
+      ("revision", J(1)), ("updatedAt", J(now())),
     ])
     state.posts[post["id"].string!] = post
     if visiblePost(post) {
@@ -251,19 +251,23 @@ extension FakeAPI {
   /// `PATCH /threads/:threadId`: each field given changes, and the revision moves on.
   func updateThread(_ threadId: String, _ json: J) throws -> J {
     if !json.isObject { try invalid("validation/invalid-type", "", json) }
-    try rejectUnknownKeys(json, "", ["status", "premoderation", "title", "url"])
+    try rejectUnknownKeys(json, "", ["status", "premoderation", "title", "url", "revision"])
     if json.has("status") && !["open", "closed"].contains(json["status"].string ?? "\u{0}") {
       try invalid("validation/invalid-value", "status", json["status"])
     }
     if !json["premoderation"].isNull {
       try checkEnum(json["premoderation"], "premoderation", FakeAPI.discussionPremoderations)
     }
+    let revision = json.has("revision") ? try checkInteger(json["revision"], "revision", 1, Int.max) : nil
     let changes = json.slice(["status", "premoderation"])
     if json.has("title") { changes["title"] = J(try checkThreadTitle(json["title"], "title")) }
     if json.has("url") { changes["url"] = J(try checkHttpUrl(json["url"], "url")) }
     let thread = try findThread(threadId)
-    thread.merge(changes)
-    thread["revision"] = J((thread["revision"].int ?? 0) + 1)
+    if let revision, revision != thread["revision"].int { try fail(ErrorCodes.threadChanged) }
+    if !changes.isEmpty {
+      thread.merge(changes)
+      thread["revision"] = J((thread["revision"].int ?? 0) + 1)
+    }
     return showThread(thread)
   }
 
@@ -282,6 +286,7 @@ extension FakeAPI {
       ("assetId", .null),
       ("featured", post["featured"]), ("likes", post["likes"]), ("replyCount", J(replies)),
       ("source", post["source"]), ("createdAt", post["createdAt"]), ("editedAt", post["editedAt"]),
+      ("revision", post["revision"]),
     ])
   }
 
@@ -318,17 +323,42 @@ extension FakeAPI {
   /// and `published` restores only a post a moderator took down.
   func updatePost(_ postId: String, _ json: J) throws -> J {
     if !json.isObject { try invalid("validation/invalid-type", "", json) }
-    try rejectUnknownKeys(json, "", ["featured", "status"])
+    try rejectUnknownKeys(json, "", ["featured", "status", "revision"])
     if json.has("featured") && !boolean(json["featured"]) { try invalid("validation/invalid-type", "featured", json["featured"]) }
     if json.has("status") { try checkEnum(json["status"], "status", ["removed", "published"]) }
+    let revision = json.has("revision") ? try checkInteger(json["revision"], "revision", 1, Int.max) : nil
     let post = try findPost(postId)
+    if let revision, revision != post["revision"].int { try fail(ErrorCodes.postChanged) }
+    let wasFeatured = post["featured"].bool == true
+    let hasChanges = json.has("featured") || json.has("status")
     if json.has("featured") { post["featured"] = json["featured"] }
     if json["status"].string == "removed" && post["status"].string != "deleted" {
       post.merge([("status", J("removed")), ("removedBy", J("moderator"))])
     } else if json["status"].string == "published" && post["removedBy"].string == "moderator" {
       post.merge([("status", J("published")), ("removedBy", .null)])
     }
-    post["updatedAt"] = J(now())
+    if hasChanges {
+      post["revision"] = J((post["revision"].int ?? 0) + 1)
+      post["updatedAt"] = J(now())
+    }
+    let isFeatured = post["featured"].bool == true
+    if isFeatured != wasFeatured {
+      let thread = state.threads[post["threadId"].string ?? ""]
+      _ = addEvent(
+        J([
+          ("type", J(isFeatured ? "post.featured" : "post.unfeatured")),
+          ("severity", J("low")),
+          ("facts", J([
+            J([("key", J("thread-namespace")), ("value", thread.isNull ? J("default") : thread["namespace"])]),
+            J([("key", J("thread-id")), ("value", post["threadId"])]),
+            J([("key", J("thread-key")), ("value", thread.isNull ? J("") : thread["key"])]),
+            J([("key", J("post-id")), ("value", post["id"])]),
+            J([("key", J("author-id")), ("value", post["authorId"])]),
+          ])),
+        ]),
+        resource: .null
+      )
+    }
     return showPost(post)
   }
 }

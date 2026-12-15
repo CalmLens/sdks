@@ -63,6 +63,10 @@ export interface CalmLensCommentsProps {
   thread: string;
   /** Namespaces separate discussions that share a thread key. Defaults to `default`. */
   namespace?: string;
+  /** Optional page URL stored when creating the thread. */
+  url?: string;
+  /** Optional page title stored when creating the thread. */
+  title?: string;
   /**
    * The reader's client token (`clct_…`) with `author` capability from your server, or null for a
    * signed-out reader, who can read but not post.
@@ -418,6 +422,22 @@ export function CalmLensMediaPicker({
   );
 }
 
+const useAutoSizeStyle = (style: StyleProp<ViewStyle>) => {
+  const [measuredHeight, setMeasuredHeight] = useState<number>();
+  const flat = StyleSheet.flatten(style);
+  const hasExplicitHeight = flat?.height !== undefined;
+  return {
+    resolvedStyle:
+      !hasExplicitHeight && measuredHeight !== undefined && measuredHeight > 0
+        ? ([style, { height: measuredHeight }] as StyleProp<ViewStyle>)
+        : style,
+    onAutoSize: (event: Event<{ height: number }>) => {
+      const next = event.nativeEvent?.height;
+      if (typeof next === "number" && next > 0) setMeasuredHeight(next);
+    },
+  };
+};
+
 /**
  * A comment thread: its comments and replies, likes, edits, reports, a composer for signed-in
  * readers, and the project's human check when it asks for one. It grows to fit its comments, so put
@@ -432,6 +452,7 @@ export function CalmLensComments({
   style,
   ...props
 }: CalmLensCommentsProps): ReactNode {
+  const autoSize = useAutoSizeStyle(style);
   const { resolvedToken, pending } = useResolvedCommentsToken({
     projectId: props.projectId,
     token,
@@ -445,7 +466,8 @@ export function CalmLensComments({
       theme={themeProp(theme)}
       token={resolvedToken}
       onCommentPosted={(event: Event<PostedComment>) => onCommentPosted?.(event.nativeEvent)}
-      style={style}
+      onAutoSize={autoSize.onAutoSize}
+      style={autoSize.resolvedStyle}
     />
   );
 }
@@ -538,6 +560,7 @@ export function CalmLensUploader({
   style,
   ...props
 }: CalmLensUploaderProps): ReactNode {
+  const autoSize = useAutoSizeStyle(style);
   const tokenSource = resolveTokenSource(
     getToken,
     tokenUrl,
@@ -558,7 +581,8 @@ export function CalmLensUploader({
       onUploaded={(event: Event<UploadedFile>) => onUploaded?.(event.nativeEvent)}
       onRejected={(event: Event<UploadedFile>) => onRejected?.(event.nativeEvent)}
       onFailed={(event: Event<UploadFailure>) => onFailed?.(event.nativeEvent)}
-      style={style}
+      onAutoSize={autoSize.onAutoSize}
+      style={autoSize.resolvedStyle}
     />
   );
 }
@@ -632,7 +656,10 @@ type ViewerProps = {
 };
 
 export type CalmLensTextViewerProps = ViewerProps & { text: string };
-export type CalmLensSpreadsheetViewerProps = CalmLensTextViewerProps & { pageSize?: number };
+export type CalmLensSpreadsheetViewerProps = CalmLensTextViewerProps & {
+  pageSize?: number;
+  messages?: CalmLensMessageOverrides;
+};
 export type CalmLensDocumentViewerProps = ViewerProps & {
   /** URL of the rendered PDF. */
   src: string;
@@ -641,22 +668,35 @@ export type CalmLensDocumentViewerProps = ViewerProps & {
 };
 
 export function CalmLensTextViewer({ text, theme, style }: CalmLensTextViewerProps) {
-  return <NativeViewer kind="text" text={text} theme={themeProp(theme)} style={style} />;
+  const autoSize = useAutoSizeStyle(style);
+  return (
+    <NativeViewer
+      kind="text"
+      text={text}
+      theme={themeProp(theme)}
+      onAutoSize={autoSize.onAutoSize}
+      style={autoSize.resolvedStyle}
+    />
+  );
 }
 
 export function CalmLensSpreadsheetViewer({
   text,
-  pageSize,
+  pageSize = 100,
+  messages,
   theme,
   style,
 }: CalmLensSpreadsheetViewerProps) {
+  const autoSize = useAutoSizeStyle(style);
   return (
     <NativeViewer
       kind="spreadsheet"
       text={text}
       pageSize={pageSize}
+      messages={messages}
       theme={themeProp(theme)}
-      style={style}
+      onAutoSize={autoSize.onAutoSize}
+      style={autoSize.resolvedStyle}
     />
   );
 }
@@ -668,6 +708,7 @@ export function CalmLensDocumentViewer({
   theme,
   style,
 }: CalmLensDocumentViewerProps) {
+  const autoSize = useAutoSizeStyle(style);
   return (
     <NativeViewer
       kind="document"
@@ -675,7 +716,8 @@ export function CalmLensDocumentViewer({
       initialPage={initialPage}
       messages={messages}
       theme={themeProp(theme)}
-      style={style}
+      onAutoSize={autoSize.onAutoSize}
+      style={autoSize.resolvedStyle}
     />
   );
 }
@@ -787,6 +829,7 @@ export function CalmLensComposer({
   style,
   ...props
 }: CalmLensComposerProps): ReactNode {
+  const autoSize = useAutoSizeStyle(style);
   const tokenSource = resolveTokenSource(
     getToken,
     tokenUrl,
@@ -803,7 +846,8 @@ export function CalmLensComposer({
       cancellable={onCancel !== undefined}
       onSubmit={(event: Event<ComposerSubmission>) => onSubmit(event.nativeEvent)}
       onCancel={() => onCancel?.()}
-      style={style}
+      onAutoSize={autoSize.onAutoSize}
+      style={autoSize.resolvedStyle}
     />
   );
 }

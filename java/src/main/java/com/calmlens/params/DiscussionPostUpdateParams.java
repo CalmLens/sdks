@@ -7,11 +7,13 @@ import org.jspecify.annotations.Nullable;
 public final class DiscussionPostUpdateParams extends ApiParams {
   private final @Nullable Boolean featured;
   private final @Nullable DiscussionPostModerationStatus status;
+  private final @Nullable Integer revision;
 
   private DiscussionPostUpdateParams(Builder builder) {
     super(builder);
     this.featured = builder.featured;
     this.status = builder.status;
+    this.revision = builder.revision;
   }
 
   /** @return a builder with nothing set */
@@ -23,10 +25,14 @@ public final class DiscussionPostUpdateParams extends ApiParams {
   /** @return {@code removed} takes the post down; {@code published} restores one a moderator took down; empty when unset */
   public java.util.Optional<DiscussionPostModerationStatus> getStatus() { return java.util.Optional.ofNullable(status); }
 
+  /** @return the post's {@code revision} you last read; empty when unset */
+  public java.util.Optional<Integer> getRevision() { return java.util.Optional.ofNullable(revision); }
+
   /** Builds {@link DiscussionPostUpdateParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable Boolean featured;
     private @Nullable DiscussionPostModerationStatus status;
+    private @Nullable Integer revision;
 
     private Builder() {}
 
@@ -41,6 +47,12 @@ public final class DiscussionPostUpdateParams extends ApiParams {
      * @return this builder
      */
     public Builder setStatus(@Nullable DiscussionPostModerationStatus value) { this.status = value; return this; }
+
+    /**
+     * @param value the post's {@code revision} you last read, so the update is refused with {@code post/changed} if the post changed since; null unsets it
+     * @return this builder
+     */
+    public Builder setRevision(@Nullable Integer value) { this.revision = value; return this; }
 
     /**
      * @return the params

@@ -52,7 +52,7 @@ async fn reports_attempts_and_app_info_like_the_real_client() {
         .await
         .unwrap();
     mock.assets().classify(kept("a.png", b"png")).await.unwrap();
-    let missing = RetrieveAsset::new("asset_missing");
+    let missing = RetrieveAsset::new("asset_00000000000000000099");
     mock.assets().retrieve(missing).await.unwrap_err();
     let attempts = attempts.lock().unwrap();
     let operations: Vec<_> = attempts.iter().map(|event| event.operation).collect();
@@ -2316,7 +2316,7 @@ async fn receives_browser_uploads_through_an_uploader() {
                 .author(ClientTokenAuthor::new("author-42")),
         )
         .unwrap();
-    let with_token = png.clone().upload_token(token.token);
+    let with_token = png.clone().client_token(token.token);
     let asset = mock
         .receive_uploader_upload(with_token.clone())
         .await
@@ -2341,10 +2341,10 @@ async fn receives_browser_uploads_through_an_uploader() {
         .client_tokens()
         .sign(SignClientToken::new().upload(ClientTokenUpload::new(&avatar).single_use(false)))
         .unwrap();
-    mock.receive_uploader_upload(png.clone().upload_token(reusable.token.clone()))
+    mock.receive_uploader_upload(png.clone().client_token(reusable.token.clone()))
         .await
         .unwrap();
-    mock.receive_uploader_upload(png.upload_token(reusable.token))
+    mock.receive_uploader_upload(png.client_token(reusable.token))
         .await
         .unwrap();
     let overlong = mock
@@ -2384,7 +2384,7 @@ async fn browser_uploads_join_the_bundle_their_token_names() {
         .sign(SignClientToken::new().upload(ClientTokenUpload::new(&photos)))
         .unwrap();
     let error = mock
-        .receive_uploader_upload(png.clone().upload_token(token.token).parent_id(&bundle.id))
+        .receive_uploader_upload(png.clone().client_token(token.token).parent_id(&bundle.id))
         .await
         .unwrap_err();
     assert_eq!(
@@ -2399,7 +2399,7 @@ async fn browser_uploads_join_the_bundle_their_token_names() {
         .sign(SignClientToken::new().upload(ClientTokenUpload::new(&photos).parent_id(&bundle.id)))
         .unwrap();
     let sub_asset = mock
-        .receive_uploader_upload(png.upload_token(token.token))
+        .receive_uploader_upload(png.client_token(token.token))
         .await
         .unwrap();
     assert_eq!(
@@ -2436,7 +2436,7 @@ async fn uploader_uploads_enforce_project_origins_and_native_apps() {
     let first = mock
         .receive_uploader_upload(
             png.clone()
-                .upload_token(open_token.token)
+                .client_token(open_token.token)
                 .origin("https://anywhere.example"),
         )
         .await
@@ -2460,7 +2460,7 @@ async fn uploader_uploads_enforce_project_origins_and_native_apps() {
     let refused = mock
         .receive_uploader_upload(
             png.clone()
-                .upload_token(reusable_token.token.clone())
+                .client_token(reusable_token.token.clone())
                 .origin("https://evil.example"),
         )
         .await
@@ -2475,7 +2475,7 @@ async fn uploader_uploads_enforce_project_origins_and_native_apps() {
 
     // Omitted origin is refused while native_apps is false.
     let omitted = mock
-        .receive_uploader_upload(png.clone().upload_token(reusable_token.token.clone()))
+        .receive_uploader_upload(png.clone().client_token(reusable_token.token.clone()))
         .await
         .unwrap_err();
     assert_eq!(
@@ -2490,7 +2490,7 @@ async fn uploader_uploads_enforce_project_origins_and_native_apps() {
     let allowed = mock
         .receive_uploader_upload(
             png.clone()
-                .upload_token(reusable_token.token)
+                .client_token(reusable_token.token)
                 .origin("https://APP.example.com"),
         )
         .await
@@ -2504,7 +2504,7 @@ async fn uploader_uploads_enforce_project_origins_and_native_apps() {
             .sign(SignClientToken::new().upload(ClientTokenUpload::new(&avatar)))
             .unwrap();
         let asset = mock
-            .receive_uploader_upload(png.clone().upload_token(token.token).origin(local_origin))
+            .receive_uploader_upload(png.clone().client_token(token.token).origin(local_origin))
             .await
             .unwrap();
         assert_eq!(asset.uploader_id.as_deref(), Some(avatar.as_str()));
@@ -2524,15 +2524,17 @@ async fn uploader_uploads_enforce_project_origins_and_native_apps() {
     let still_refused = mock
         .receive_uploader_upload(
             png.clone()
-                .upload_token(app_token.token.clone())
+                .client_token(app_token.token.clone())
                 .origin("https://evil.example"),
         )
         .await
         .unwrap_err();
     assert_eq!(still_refused.code(), &ErrorCode::UploaderOriginNotAllowed);
 
+    #[allow(deprecated)]
+    let deprecated_upload = png.upload_token(app_token.token);
     let from_native_app = mock
-        .receive_uploader_upload(png.upload_token(app_token.token))
+        .receive_uploader_upload(deprecated_upload)
         .await
         .unwrap();
     assert_eq!(

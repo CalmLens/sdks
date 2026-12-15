@@ -2,11 +2,11 @@ import { n as HashListEntry, t as HashList } from "./HashList-B-tYWgXP.js";
 import { o as PUBLIC_UPLOADER_SCHEMA } from "./ProjectConfiguration-Ck7NwgDH.js";
 import { l as AssetMetadata } from "./Asset-B2dJBipy.js";
 import { t as Folder } from "./Folder-D1CVstEY.js";
-import { t as Author } from "./Author-D33uNJ24.js";
+import { t as Author } from "./Author-DAQ4RgWp.js";
 import { t as CursorPage } from "./Page-CZEyV_4-.js";
-import { f as DiscussionThread, l as DiscussionPost } from "./Discussions-DGBqwAhB.js";
-import { s as EventType } from "./EventCatalog-CnKIK8pf.js";
-import { r as TypedEvent } from "./Event-Su6dNfIL.js";
+import { f as DiscussionThread, l as DiscussionPost } from "./Discussions-BfCczX-N.js";
+import { s as EventType } from "./EventCatalog-2aTvEZWt.js";
+import { r as TypedEvent } from "./Event-BVE574RB.js";
 import * as zod from "zod";
 declare const GET_FOLDERS_QUERY_SCHEMA: zod.ZodObject<{
   parentId: zod.ZodOptional<zod.ZodString>;
@@ -4850,6 +4850,7 @@ declare const GET_EVENTS_QUERY_SCHEMA: zod.ZodObject<{
     "post.published": "post.published";
     "post.removed": "post.removed";
     "post.restored": "post.restored";
+    "post.unfeatured": "post.unfeatured";
     "project.invitation-sent": "project.invitation-sent";
     "project.member-joined": "project.member-joined";
     "project.member-left": "project.member-left";

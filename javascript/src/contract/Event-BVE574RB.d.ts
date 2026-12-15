@@ -1,4 +1,4 @@
-import { i as EventFacts, s as EventType } from "./EventCatalog-CnKIK8pf.js";
+import { i as EventFacts, s as EventType } from "./EventCatalog-2aTvEZWt.js";
 import * as zod from "zod";
 declare const EVENT_RESOURCE_SCHEMA: zod.ZodObject<{
   kind: zod.ZodEnum<{
@@ -70,6 +70,7 @@ declare const EVENT_SCHEMA: zod.ZodObject<{
     "post.published": "post.published";
     "post.removed": "post.removed";
     "post.restored": "post.restored";
+    "post.unfeatured": "post.unfeatured";
     "project.invitation-sent": "project.invitation-sent";
     "project.member-joined": "project.member-joined";
     "project.member-left": "project.member-left";
@@ -159,6 +160,7 @@ declare const PUBLIC_EVENT_SCHEMA: zod.ZodObject<{
     "post.published": "post.published";
     "post.removed": "post.removed";
     "post.restored": "post.restored";
+    "post.unfeatured": "post.unfeatured";
     "project.invitation-sent": "project.invitation-sent";
     "project.member-joined": "project.member-joined";
     "project.member-left": "project.member-left";

@@ -142,6 +142,20 @@ describe.each(MEDIA_BINDINGS)("CalmLensImage ($name)", (binding) => {
     );
   });
 
+  it("emits 1x, 2x, 3x DPR srcSet without sizes when lens is set without widths or dpr", () => {
+    mounted = binding.mount("image", {
+      src: ASSET,
+      alt: "Avatar",
+      lens: "avatar",
+    });
+    const image = mounted.container.querySelector("img")!;
+    expect(image.getAttribute("src")).toBe(`${ASSET}/rendered/@avatar`);
+    expect(image.getAttribute("srcset")).toBe(
+      `${ASSET}/rendered/@avatar 1x, ${ASSET}/rendered/@avatar,dpr=2 2x, ${ASSET}/rendered/@avatar,dpr=3 3x`,
+    );
+    expect(image.hasAttribute("sizes")).toBe(false);
+  });
+
   it("shows the CDN's placeholder until the image loads", async () => {
     mounted = binding.mount("image", { src: ASSET, alt: "" });
     const image = mounted.container.querySelector("img")!;

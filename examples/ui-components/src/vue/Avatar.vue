@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CalmLensAppClient } from "calmlens/app";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 
 // Builds public CDN URLs without a request or an API key.
 const calmlens = new CalmLensAppClient({ uploaderId: "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P" });
@@ -12,6 +12,9 @@ const src = computed(() =>
     ? calmlens.cdn.getAssetUrl({ projectId: props.projectId, assetId: props.assetId, resource: "rendered", lens: "avatar" })
     : undefined,
 );
+watch(src, () => {
+  failed.value = false;
+});
 </script>
 
 <template>

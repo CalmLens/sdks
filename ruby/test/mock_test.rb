@@ -187,7 +187,7 @@ class MockTest < Minitest::Test
     decided = mock.assets.wait_for_decision(asset['id'])
     assert_equal %w[completed age-restricted],
                  [decided.dig('classification', 'status'), decided.dig('classification', 'moderation', 'decision')]
-    error = assert_raises(CalmLens::NotFoundError) { mock.assets.wait_for_decision('missing') }
+    error = assert_raises(CalmLens::NotFoundError) { mock.assets.wait_for_decision('asset_00000000000000000000') }
     assert_equal CalmLens::ErrorCodes::ASSET_NOT_FOUND, error.code
   end
 
@@ -215,7 +215,7 @@ class MockTest < Minitest::Test
   end
 
   def test_mock_errors_always_carry_a_details_object_and_request_id
-    error = assert_raises(CalmLens::NotFoundError) { CalmLens::MockServerClient.new.assets.retrieve('missing') }
+    error = assert_raises(CalmLens::NotFoundError) { CalmLens::MockServerClient.new.assets.retrieve('asset_00000000000000000000') }
     assert_equal [{}, 'mock-request-1'], [error.details, error.request_id]
   end
 

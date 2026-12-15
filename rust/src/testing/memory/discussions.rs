@@ -705,6 +705,7 @@ fn update_imported_post(post: &mut Value, line: &ImportLine, now: u64) -> bool {
     }
     post["status"] = status.into();
     post["body"] = body.into();
+    post["revision"] = (post["revision"].as_u64().unwrap_or_default() + 1).into();
     post["updatedAt"] = now.into();
     true
 }
@@ -866,6 +867,7 @@ impl Backend {
                 "createdAt": line.created_at,
                 "editedAt": null,
                 "updatedAt": self.now(),
+                "revision": 1,
             });
             if is_visible(&post["status"]) {
                 let stored = &mut self.discussions.threads[thread];
@@ -1046,7 +1048,11 @@ impl Backend {
 
     /// `PATCH /threads/:threadId`: each field given changes, and the revision moves on.
     fn update_thread(&mut self, thread_id: &str, body: Map<String, Value>) -> Outcome<Value> {
-        reject_unknown_keys(&body, "", &["status", "premoderation", "title", "url"])?;
+        reject_unknown_keys(
+            &body,
+            "",
+            &["status", "premoderation", "title", "url", "revision"],
+        )?;
         if let Some(status) = body.get("status") {
             check_enum(Some(status), "status", &THREAD_STATUSES)?;
         }
@@ -1065,20 +1071,36 @@ impl Backend {
             None => None,
             Some(url) => Some(check_http_url(url, "url")?),
         };
+        let revision = body.get("revision");
+        if revision.is_some() {
+            check_integer(revision, "revision", 1.0, f64::INFINITY)?;
+        }
         let index = self.thread_index(thread_id)?;
         let thread = &mut self.discussions.threads[index];
+        if revision.is_some_and(|revision| revision.as_f64() != thread["revision"].as_f64()) {
+            return Err(fail(
+                ErrorCode::ThreadChanged,
+                "The thread changed after you read it. Read the thread again and retry with its new `revision`.",
+            ));
+        }
+        let mut changed = false;
         for key in ["status", "premoderation"] {
             if let Some(value) = body.get(key) {
                 thread[key] = value.clone();
+                changed = true;
             }
         }
         if let Some(title) = title {
             thread["title"] = title;
+            changed = true;
         }
         if let Some(url) = url {
             thread["url"] = url;
+            changed = true;
         }
-        thread["revision"] = (thread["revision"].as_u64().unwrap_or_default() + 1).into();
+        if changed {
+            thread["revision"] = (thread["revision"].as_u64().unwrap_or_default() + 1).into();
+        }
         let thread = thread.clone();
         Ok(self.thread_json(&thread))
     }
@@ -1119,6 +1141,7 @@ impl Backend {
             "source": post["source"],
             "createdAt": post["createdAt"],
             "editedAt": post["editedAt"],
+            "revision": post["revision"],
         })
     }
 
@@ -1197,7 +1220,7 @@ impl Backend {
     /// `PATCH /posts/:postId`: `featured` features it; `removed` takes it down as a moderator,
     /// and `published` restores only a post a moderator took down.
     fn update_post(&mut self, post_id: &str, body: Map<String, Value>, now: u64) -> Outcome<Value> {
-        reject_unknown_keys(&body, "", &["featured", "status"])?;
+        reject_unknown_keys(&body, "", &["featured", "status", "revision"])?;
         let featured = body.get("featured");
         if featured.is_some_and(|featured| !featured.is_boolean()) {
             return Err(validation(IssueCode::InvalidType, "featured", featured));
@@ -1206,8 +1229,20 @@ impl Backend {
         if status.is_some() {
             check_enum(status, "status", &["removed", "published"])?;
         }
+        let revision = body.get("revision");
+        if revision.is_some() {
+            check_integer(revision, "revision", 1.0, f64::INFINITY)?;
+        }
         let index = self.post_index(post_id)?;
         let post = &mut self.discussions.posts[index];
+        if revision.is_some_and(|revision| revision.as_f64() != post["revision"].as_f64()) {
+            return Err(fail(
+                ErrorCode::PostChanged,
+                "The post changed after you read it. Read the post again and retry with its new `revision`.",
+            ));
+        }
+        let previous_featured = post["featured"].as_bool().unwrap_or(false);
+        let mut changed = featured.is_some();
         if let Some(featured) = featured {
             post["featured"] = featured.clone();
         }
@@ -1215,16 +1250,57 @@ impl Backend {
             Some("removed") if post["status"] != "deleted" => {
                 post["status"] = "removed".into();
                 post["removedBy"] = "moderator".into();
+                changed = true;
             }
             Some("published") if post["removedBy"] == "moderator" => {
                 post["status"] = "published".into();
                 post["removedBy"] = Value::Null;
+                changed = true;
             }
             _ => {}
         }
-        post["updatedAt"] = now.into();
+        if changed {
+            post["revision"] = (post["revision"].as_u64().unwrap_or_default() + 1).into();
+            post["updatedAt"] = now.into();
+        }
+        let now_featured = post["featured"].as_bool().unwrap_or(false);
         let post = post.clone();
+        if now_featured && !previous_featured {
+            self.record_post_feature_event("post.featured", &post, now);
+        } else if !now_featured && previous_featured {
+            self.record_post_feature_event("post.unfeatured", &post, now);
+        }
         Ok(self.post_json(&post))
+    }
+
+    fn record_post_feature_event(&mut self, event_type: &str, post: &Value, now: u64) {
+        let thread = self
+            .discussions
+            .threads
+            .iter()
+            .find(|thread| thread["id"] == post["threadId"]);
+        let thread_namespace = thread.map_or("default", |thread| super::text(&thread["namespace"]));
+        let thread_key = thread.map_or("", |thread| super::text(&thread["key"]));
+        let facts = json!([
+            {"key": "thread-namespace", "value": thread_namespace},
+            {"key": "thread-id", "value": post["threadId"]},
+            {"key": "thread-key", "value": thread_key},
+            {"key": "post-id", "value": post["id"]},
+            {"key": "author-id", "value": post["authorId"]},
+        ]);
+        let event = json!({
+            "id": self.create_id("evt"),
+            "projectId": self.options.project_id,
+            "type": event_type,
+            "severity": "low",
+            "title": event_type,
+            "description": null,
+            "resource": null,
+            "actor": super::api_key_actor(),
+            "facts": facts,
+            "createdAt": now,
+        });
+        self.storage.events.push(event);
     }
 
     /// The profile CalmLens Discussions keeps for an author, as the API returns it with their
@@ -1325,6 +1401,7 @@ impl Backend {
                     "status": post["status"],
                     "createdAt": post["createdAt"],
                     "editedAt": post["editedAt"],
+                    "revision": post["revision"],
                 })
             })
             .collect();

@@ -8,7 +8,7 @@
     type CommentsWidgetOptions,
     createCommentsWidget,
     mergeIcons,
-  } from "../ui.js";
+  } from "../ui/comments/index.js";
   import CalmLensCommentsPreview from "./CalmLensCommentsPreview.svelte";
   import { getCalmLensContext } from "./context.js";
 

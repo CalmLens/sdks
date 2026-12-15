@@ -230,6 +230,7 @@ module CalmLens
       @session.use_clock(monotonic: -> { @mock_lock.synchronize { @waited } },
                          pause: ->(seconds) { @mock_lock.synchronize { @waited += seconds } })
       @cdn.instance_variable_set(:@clock, now)
+      @client_tokens.instance_variable_set(:@clock, now)
       @fake.advance = ->(seconds) { @waited += seconds }
     end
 

@@ -211,6 +211,7 @@ fn public_signatures(client: &ServerClient) {
     check(|options| async move { client.threads().update(options).await }, r###"{"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":"new-authors","title":null}"###, |options| { let _ = &options.premoderation; });
     check(|options| async move { client.threads().update(options).await }, r###"{"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":"all","title":null}"###, |options| { let _ = &options.premoderation; });
     check(|options| async move { client.threads().update(options).await }, r###"{"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":null,"title":"example"}"###, |options| { let _ = &options.title; });
+    check(|options| async move { client.threads().update(options).await }, r###"{"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":null,"title":null,"revision":1}"###, |options| { let _ = &options.revision; });
     check(|options| async move { client.posts().list(options).await }, r###"{"cursor":"example"}"###, |options| { let _ = &options.cursor; });
     check(|options| async move { client.posts().list(options).await }, r###"{"pageSize":1}"###, |options| { let _ = &options.page_size; });
     check(|options| async move { client.posts().list(options).await }, r###"{"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C"}"###, |options| { let _ = &options.thread_id; });
@@ -225,6 +226,7 @@ fn public_signatures(client: &ServerClient) {
     check(|options| async move { client.posts().update(options).await }, r###"{"postId":"post_9Vt2Xm7Rk4Lq3Wb8Np6C","featured":true,"status":"removed"}"###, |options| { let _ = &options.featured; });
     check(|options| async move { client.posts().update(options).await }, r###"{"postId":"post_9Vt2Xm7Rk4Lq3Wb8Np6C","featured":true,"status":"removed"}"###, |options| { let _ = &options.status; });
     check(|options| async move { client.posts().update(options).await }, r###"{"postId":"post_9Vt2Xm7Rk4Lq3Wb8Np6C","featured":true,"status":"published"}"###, |options| { let _ = &options.status; });
+    check(|options| async move { client.posts().update(options).await }, r###"{"postId":"post_9Vt2Xm7Rk4Lq3Wb8Np6C","featured":true,"status":"removed","revision":1}"###, |options| { let _ = &options.revision; });
     check(|options| async move { client.hash_lists().list(options).await }, r###"{"cursor":"example"}"###, |options| { let _ = &options.cursor; });
     check(|options| async move { client.hash_lists().list(options).await }, r###"{"pageSize":1}"###, |options| { let _ = &options.page_size; });
     check(|options| async move { client.hash_lists().list(options).await }, r###"{"sort":"createdAt"}"###, |options| { let _ = &options.sort; });
@@ -399,6 +401,7 @@ fn public_signatures(client: &ServerClient) {
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["post.removed"]}"###, |options| { let _ = &options.types; });
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["post.restored"]}"###, |options| { let _ = &options.types; });
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["post.featured"]}"###, |options| { let _ = &options.types; });
+    check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["post.unfeatured"]}"###, |options| { let _ = &options.types; });
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["thread.closed"]}"###, |options| { let _ = &options.types; });
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["thread.reopened"]}"###, |options| { let _ = &options.types; });
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["discussion.import-completed"]}"###, |options| { let _ = &options.types; });

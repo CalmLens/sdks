@@ -24,11 +24,11 @@ import { useCalmLensProvided } from "../ui/VueContext";
 const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
 
 /** The public, read-only part of a thread. No browser or API access required. */
-export const CalmLensCommentsPreview = defineComponent({
+export const CalmLensCommentsPreview = /* @__PURE__ */ defineComponent({
   name: "CalmLensCommentsPreview",
   props: {
     page: { type: Object as PropType<CommentsInitialPage>, required: true as const },
-    messages: optional(Object as PropType<Partial<CommentsMessages>>),
+    messages: /* @__PURE__ */ optional(Object as PropType<Partial<CommentsMessages>>),
   },
   setup(props) {
     return () =>
@@ -45,7 +45,7 @@ export const CalmLensCommentsPreview = defineComponent({
  * commenter's own account. Emits `comment-posted`, `session-change`, `count-change`, `load-error`
  * and `sign-in-request`.
  */
-export const CalmLensComments = defineComponent({
+export const CalmLensComments = /* @__PURE__ */ defineComponent({
   name: "CalmLensComments",
   inheritAttrs: false,
   props: {
@@ -54,23 +54,23 @@ export const CalmLensComments = defineComponent({
     /** Your identifier for the page, such as an article ID. */
     thread: { type: String, required: true as const },
     namespace: String,
-    initialPage: optional(Object as PropType<CommentsInitialPage>),
-    url: optional(String),
-    title: optional(String),
-    token: optional(String),
-    getToken: optional(Function as PropType<ClientTokenSource>),
-    tokenUrl: optional(String),
-    sort: optional(String as PropType<DiscussionSort>),
-    headingLevel: optional(Number as PropType<1 | 2 | 3 | 4 | 5 | 6>),
-    baseUrl: optional(String),
-    origin: optional(String),
-    cdnBaseUrl: optional(String),
-    icons: optional(Object as PropType<WidgetIcons>),
-    messages: optional(Object as PropType<Partial<CommentsMessages>>),
+    initialPage: /* @__PURE__ */ optional(Object as PropType<CommentsInitialPage>),
+    url: /* @__PURE__ */ optional(String),
+    title: /* @__PURE__ */ optional(String),
+    token: { type: null as unknown as PropType<string | null>, default: undefined },
+    getToken: /* @__PURE__ */ optional(Function as PropType<ClientTokenSource>),
+    tokenUrl: /* @__PURE__ */ optional(String),
+    sort: /* @__PURE__ */ optional(String as PropType<DiscussionSort>),
+    headingLevel: /* @__PURE__ */ optional(Number as PropType<1 | 2 | 3 | 4 | 5 | 6>),
+    baseUrl: /* @__PURE__ */ optional(String),
+    origin: /* @__PURE__ */ optional(String),
+    cdnBaseUrl: /* @__PURE__ */ optional(String),
+    icons: /* @__PURE__ */ optional(Object as PropType<WidgetIcons>),
+    messages: /* @__PURE__ */ optional(Object as PropType<Partial<CommentsMessages>>),
     live: { type: Boolean, default: true },
-    fetch: optional(Function as PropType<CommentsFetch>),
-    WebSocket: optional(Function as PropType<typeof WebSocket>),
-    createUploadClient: optional(
+    fetch: /* @__PURE__ */ optional(Function as PropType<CommentsFetch>),
+    WebSocket: /* @__PURE__ */ optional(Function as PropType<typeof WebSocket>),
+    createUploadClient: /* @__PURE__ */ optional(
       Function as PropType<NonNullable<CommentsWidgetOptions["createUploadClient"]>>,
     ),
   },

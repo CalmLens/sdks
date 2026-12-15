@@ -352,7 +352,8 @@ module CalmLens
     reply_count: ["replyCount", nil],
     source: ["source", nil],
     created_at: ["createdAt", nil],
-    edited_at: ["editedAt", nil]
+    edited_at: ["editedAt", nil],
+    revision: ["revision", nil]
   )
 
   DiscussionPostPage.declare(
@@ -676,7 +677,8 @@ module CalmLens
     attachments: ["attachments", [:array, [:model, "CalmLens::PostAttachment"]]],
     status: ["status", nil],
     created_at: ["createdAt", nil],
-    edited_at: ["editedAt", nil]
+    edited_at: ["editedAt", nil],
+    revision: ["revision", nil]
   )
 
   CategoryPolicyScore::Source.declare(

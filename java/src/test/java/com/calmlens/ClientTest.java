@@ -334,7 +334,7 @@ class ClientTest {
     List<RequestEvent> events = Collections.synchronizedList(new ArrayList<>());
     MockCalmLensServerClient mock = new MockCalmLensServerClient(CalmLensServerClient.builder().apiKey("key").projectId("project-1").requestListener(events::add));
     String id = mock.client().assets().create("photo.png", new byte[] {1}, "image/png").getId();
-    CalmLensException error = assertThrows(NotFoundException.class, () -> mock.client().assets().retrieve(id + "-missing"));
+    CalmLensException error = assertThrows(NotFoundException.class, () -> mock.client().assets().retrieve("asset_missing0000000000000"));
     mock.failNextRequest("transport-error");
     assertThrows(com.calmlens.exception.ConnectionException.class, () -> mock.client().assets().retrieve(id));
     assertEquals(List.of("assets.create", "assets.retrieve"), events.stream().map(event -> event.getOperation().orElseThrow()).distinct().toList());

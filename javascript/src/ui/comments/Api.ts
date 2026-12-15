@@ -421,6 +421,17 @@ export class CommentsApi {
     return this.#request("GET", this.paths.me, { session: true, signal: options.signal });
   }
 
+  updateMe(
+    body: { name?: string; replyEmails?: boolean },
+    options: { signal?: AbortSignal } = {},
+  ): Promise<WidgetAuthor> {
+    return this.#request("PATCH", this.paths.me, {
+      body,
+      session: true,
+      signal: options.signal,
+    });
+  }
+
   exportMe(options: { signal?: AbortSignal } = {}): Promise<WidgetAuthorExport> {
     return this.#request("GET", this.paths.meExport, { session: true, signal: options.signal });
   }

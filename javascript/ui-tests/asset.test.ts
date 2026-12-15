@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import { waitFor, within } from "@testing-library/dom";
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { createApp, h, ref } from "vue";
+import type { AssetAvailability } from "../src";
+import * as react from "../src/react";
 import type { ViewerAsset } from "../src/ui";
+import * as vue from "../src/vue";
 import { BINDINGS, type Mounted } from "./bindings";
 
 // CalmLensAsset in every binding: what it shows for each kind of asset from its asset URL and
@@ -140,6 +147,29 @@ for (const binding of BINDINGS) {
         messages.unavailable,
       );
       expect(view().queryByRole("img", { name: ALT })).toBeNull();
+    });
+
+    it("deduplicates consecutive identical availability-change emissions across refreshes", async () => {
+      const seen: AssetAvailability[] = [];
+      const onAvailabilityChange = mock((availability: AssetAvailability) => {
+        seen.push(availability);
+      });
+      mounted = binding.mountAsset({
+        src: SRC,
+        info: IMAGE,
+        alt: ALT,
+        messages,
+        onExpired: async () => FRESH,
+        onAvailabilityChange,
+      });
+      await binding.settleImage(await view().findByRole("img", { name: ALT }), "error");
+      await waitFor(() =>
+        expect(view().getByRole("img", { name: ALT }).getAttribute("src")).toBe(
+          `${FRESH}/rendered`,
+        ),
+      );
+      await settled();
+      expect(seen).toEqual(["available"]);
     });
 
     it("keeps age-restricted content behind the notice, revealing on request", async () => {
@@ -492,3 +522,75 @@ for (const binding of BINDINGS) {
     });
   });
 }
+
+describe("CalmLensAsset availability-change prop updates", () => {
+  it("deduplicates consecutive identical availability emissions in React and Vue when src changes", async () => {
+    const reactSeen: AssetAvailability[] = [];
+    const reactHost = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(reactHost);
+    const second = `${CDN}/assets/${PROJECT_ID}/sig_second`;
+    infoFor = () => Response.json(IMAGE);
+    try {
+      flushSync(() => {
+        root.render(
+          createElement(react.CalmLensAsset, {
+            src: SRC,
+            info: IMAGE,
+            alt: ALT,
+            messages,
+            onAvailabilityChange: (a) => reactSeen.push(a),
+          }),
+        );
+      });
+      flushSync(() => {
+        root.render(
+          createElement(react.CalmLensAsset, {
+            src: second,
+            alt: "Second",
+            messages,
+            onAvailabilityChange: (a) => reactSeen.push(a),
+          }),
+        );
+      });
+      await within(reactHost).findByRole("img", { name: "Second" });
+      await settled();
+      expect(reactSeen).toEqual(["available"]);
+    } finally {
+      flushSync(() => root.unmount());
+      reactHost.remove();
+    }
+
+    const vueSeen: AssetAvailability[] = [];
+    const vueHost = document.body.appendChild(document.createElement("div"));
+    const currentSrc = ref(SRC);
+    const currentInfo = ref<ViewerAsset | undefined>(IMAGE);
+    const app = createApp({
+      setup() {
+        return () =>
+          h(vue.CalmLensAsset, {
+            src: currentSrc.value,
+            info: currentInfo.value,
+            alt: ALT,
+            messages,
+            onAvailabilityChange: (a: AssetAvailability) => vueSeen.push(a),
+          });
+      },
+    });
+    try {
+      app.mount(vueHost);
+      await within(vueHost).findByRole("img", { name: ALT });
+      currentInfo.value = undefined;
+      currentSrc.value = second;
+      await waitFor(() =>
+        expect(within(vueHost).getByRole("img", { name: ALT }).getAttribute("src")).toBe(
+          `${second}/rendered`,
+        ),
+      );
+      await settled();
+      expect(vueSeen).toEqual(["available"]);
+    } finally {
+      app.unmount();
+      vueHost.remove();
+    }
+  });
+});

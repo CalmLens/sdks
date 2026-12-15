@@ -82,7 +82,7 @@ interruption carries on where it stopped.`,
   },
   media: {
     usage:
-      "calmlens media import --from cloudinary [<file>...] [--folder <folderId>] [--concurrency <n>]",
+      "calmlens media import --from cloudinary [<file>...] [--folder <folderId>] [--visibility public|private] [--concurrency <n>] [--dry-run]",
     description: `Copy a Cloudinary media library into the project. Give a URL list (one URL a
 line) or a CSV with a secure_url or url column, such as a media library export;
 with no file, the account is listed through Cloudinary's Admin API, using
@@ -160,9 +160,24 @@ const OPTIONS: CliOption[] = [
     commands: ["media"],
   },
   {
+    flag: "--visibility <level>",
+    description: "Visibility for imported assets: public or private (default: project default)",
+    commands: ["media"],
+  },
+  {
     flag: "--concurrency <n>",
     description: "Uploads to send at once, 1 to 32 (default: 8)",
     commands: ["media"],
+  },
+  {
+    flag: "--dry-run",
+    description: "Parse and count items and folders without calling the API or saving progress",
+    commands: ["media"],
+  },
+  {
+    flag: "--namespace <name>",
+    description: "Thread namespace to import into (default: default)",
+    commands: ["comments"],
   },
   {
     flag: "--classify",

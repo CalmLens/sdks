@@ -41,6 +41,11 @@ const inspectSymbol = Symbol.for("nodejs.util.inspect.custom");
 const humanPasses = new Map<string, { pass: string; expiresAt: number }>();
 /** Human checks running, by the same key, so uploads refused together share one check. */
 const humanChecks = new Map<string, Promise<void>>();
+/**
+ * Project IDs discovered for each uploader (by API base URL and uploader ID), so fresh clients
+ * created without `projectId` still find the pass stored under that project.
+ */
+const uploaderProjects = new Map<string, string>();
 
 /** What a site's human check needs: its mode, the action it runs for, and optional project ID. */
 type HumanCheckRequired = { mode: "invisible" | "always"; action: string; projectId?: string };
@@ -89,11 +94,16 @@ export default class CalmLensAppClient {
     return { uploaderId: this.#uploaderId, baseUrl: this.#connection.options.baseUrl };
   }
 
+  private uploaderProjectKey(): string {
+    return `${this.#connection.options.baseUrl} ${this.#uploaderId}`;
+  }
+
   private resolvedProjectId(override?: string): string | undefined {
     return (
       override ??
       this.#projectId ??
-      (typeof this.#token === "string" ? decodeClientToken(this.#token)?.claims.p : undefined)
+      (typeof this.#token === "string" ? decodeClientToken(this.#token)?.claims.p : undefined) ??
+      uploaderProjects.get(this.uploaderProjectKey())
     );
   }
 
@@ -200,6 +210,7 @@ export default class CalmLensAppClient {
       throw invalidConfig("projectId is required for human check");
     }
     this.#projectId ??= projectId;
+    uploaderProjects.set(this.uploaderProjectKey(), projectId);
     const key = this.passKeyFor(projectId);
     const humanCheck = this.#humanCheck;
     if (!humanCheck) return;

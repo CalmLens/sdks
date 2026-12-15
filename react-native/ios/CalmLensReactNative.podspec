@@ -23,6 +23,7 @@ Pod::Spec.new do |s|
   s.resource_bundles = { 'CalmLensUI' => ['vendor/CalmLensUI/Resources/ui-messages.json'] }
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
-    'SWIFT_COMPILATION_MODE' => 'wholemodule'
+    'SWIFT_COMPILATION_MODE' => 'wholemodule',
+    'OTHER_SWIFT_FLAGS' => '$(inherited) -package-name CalmLensReactNative'
   }
 end

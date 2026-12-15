@@ -57,18 +57,23 @@ public struct CalmLensImage: View {
     let pixels = Int((widthPoints * displayScale).rounded(.up))
     let chosenWidth = targetWidths.first { $0 >= pixels } ?? targetWidths.last
     var effectiveTransform = transform
+    var effectiveLens = lens
     if let chosenWidth, lens == nil {
-      switch transform {
-      case .selector(let text)?:
-        effectiveTransform = .selector([text, "width=\(chosenWidth)"].filter { !$0.isEmpty }.joined(separator: ","))
-      case .options(var opts)?:
-        opts["width"] = .number(Double(chosenWidth))
-        effectiveTransform = .options(opts)
-      case nil:
-        effectiveTransform = .selector("width=\(chosenWidth)")
+      if transform == nil, let builtIn = AssetView.builtInWidthLens(for: chosenWidth) {
+        effectiveLens = builtIn
+      } else {
+        switch transform {
+        case .selector(let text)?:
+          effectiveTransform = .selector([text, "width=\(chosenWidth)"].filter { !$0.isEmpty }.joined(separator: ","))
+        case .options(var opts)?:
+          opts["width"] = .number(Double(chosenWidth))
+          effectiveTransform = .options(opts)
+        case nil:
+          effectiveTransform = .selector("width=\(chosenWidth)")
+        }
       }
     }
-    return try? CdnUrls.appendAssetLocation(base, resource: "rendered", lens: lens, transform: effectiveTransform,
+    return try? CdnUrls.appendAssetLocation(base, resource: "rendered", lens: effectiveLens, transform: effectiveTransform,
       viewerClaims: resolvedClaims)
   }
 
@@ -157,7 +162,7 @@ public struct CalmLensVideo: View {
   #endif
 
   public init(src: String, stream: Bool = true, captions: Bool = true, alt: String? = nil,
-    viewerClaims: ViewerClaims? = nil, messages: CalmLensMessages = .uploader)
+    viewerClaims: ViewerClaims? = nil, messages: CalmLensMessages = .viewer)
   {
     self.src = src
     self.stream = stream
@@ -230,7 +235,7 @@ public struct CalmLensVideo: View {
     }
     .background(style.surface)
     .clipShape(RoundedRectangle(cornerRadius: style.radius))
-    .accessibilityLabel(alt ?? messages["attachmentVideo"])
+    .accessibilityLabel(alt ?? messages["videoLabel"])
     .task(id: captionsURL?.absoluteString ?? "") {
       cues = []
       activeCue = nil

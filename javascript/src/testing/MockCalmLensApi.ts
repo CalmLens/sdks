@@ -1279,6 +1279,7 @@ type MockPost = {
   createdAt: number;
   editedAt: number | null;
   updatedAt: number;
+  revision: number;
 };
 
 /** An import line as DISCUSSION_IMPORT_LINE_SCHEMA reads it. */
@@ -3386,6 +3387,7 @@ export class MockCalmLensApi {
           status: post.status,
           createdAt: post.createdAt,
           editedAt: post.editedAt,
+          revision: post.revision,
         };
       });
     return { author, posts, likes: [] };
@@ -3401,7 +3403,13 @@ export class MockCalmLensApi {
     const now = this.now();
     for (const post of this.posts.values()) {
       if (post.authorId !== authorId || post.status === "deleted") continue;
-      Object.assign(post, { status: "deleted", body: "", removedBy: null, updatedAt: now });
+      Object.assign(post, {
+        status: "deleted",
+        body: "",
+        removedBy: null,
+        updatedAt: now,
+        revision: post.revision + 1,
+      });
     }
     return {};
   }
@@ -3762,6 +3770,7 @@ export class MockCalmLensApi {
               : existing.removedBy;
         existing.status = next;
         existing.body = text;
+        existing.revision += 1;
         existing.updatedAt = this.now();
         result.updated += 1;
         continue;
@@ -3795,6 +3804,7 @@ export class MockCalmLensApi {
         createdAt: line.createdAt,
         editedAt: null,
         updatedAt: this.now(),
+        revision: 1,
       };
       this.posts.set(post.id, post);
       if (isVisibleStatus(post.status))
@@ -3906,22 +3916,32 @@ export class MockCalmLensApi {
 
   /** `PATCH /threads/:threadId`: each field given changes, and the revision moves on. */
   private updateThread(threadId: string, body: Record<string, unknown>): DiscussionThread {
-    rejectUnknownKeys(body, "", ["status", "premoderation", "title", "url"]);
-    const { status, premoderation, title, url } = body;
+    rejectUnknownKeys(body, "", ["status", "premoderation", "title", "url", "revision"]);
+    const { status, premoderation, title, url, revision } = body;
     if (status !== undefined && status !== "open" && status !== "closed")
       throw invalidField("validation/invalid-value", "status", status);
     if (premoderation !== undefined && premoderation !== null)
       checkEnum(premoderation, "premoderation", DISCUSSION_PREMODERATIONS);
     const checkedTitle = title === undefined ? undefined : checkThreadTitle(title, "title");
     const checkedUrl = url === undefined ? undefined : checkHttpUrl(url, "url");
+    if (revision !== undefined) checkInteger(revision, "revision", 1, Number.MAX_SAFE_INTEGER);
     const thread = this.findThread(threadId);
-    Object.assign(thread, {
-      ...(status !== undefined && { status }),
-      ...(premoderation !== undefined && { premoderation }),
-      ...(checkedTitle !== undefined && { title: checkedTitle }),
-      ...(checkedUrl !== undefined && { url: checkedUrl }),
-      revision: thread.revision + 1,
-    });
+    if (revision !== undefined && revision !== thread.revision)
+      throw fail(API_ERROR_CODES.THREAD_CHANGED);
+    const hasChanges =
+      status !== undefined ||
+      premoderation !== undefined ||
+      checkedTitle !== undefined ||
+      checkedUrl !== undefined;
+    if (hasChanges) {
+      Object.assign(thread, {
+        ...(status !== undefined && { status }),
+        ...(premoderation !== undefined && { premoderation }),
+        ...(checkedTitle !== undefined && { title: checkedTitle }),
+        ...(checkedUrl !== undefined && { url: checkedUrl }),
+        revision: thread.revision + 1,
+      });
+    }
     return this.toThread(thread);
   }
 
@@ -3954,6 +3974,7 @@ export class MockCalmLensApi {
       source: post.source,
       createdAt: post.createdAt,
       editedAt: post.editedAt,
+      revision: post.revision,
     };
   }
 
@@ -3986,22 +4007,54 @@ export class MockCalmLensApi {
    * and `published` restores only a post a moderator took down.
    */
   private updatePost(postId: string, body: Record<string, unknown>): DiscussionPost {
-    rejectUnknownKeys(body, "", ["featured", "status"]);
-    const { featured, status } = body;
+    rejectUnknownKeys(body, "", ["featured", "status", "revision"]);
+    const { featured, status, revision } = body;
     if (featured !== undefined && typeof featured !== "boolean")
       throw invalidField("validation/invalid-type", "featured", featured);
     if (status !== undefined) checkEnum(status, "status", ["removed", "published"]);
+    if (revision !== undefined) checkInteger(revision, "revision", 1, Number.MAX_SAFE_INTEGER);
     const post = this.findPost(postId);
-    if (typeof featured === "boolean") post.featured = featured;
+    if (revision !== undefined && revision !== post.revision)
+      throw fail(API_ERROR_CODES.POST_CHANGED);
+    const previousFeatured = post.featured;
+    let changed = false;
+    if (typeof featured === "boolean") {
+      post.featured = featured;
+      changed = true;
+    }
     if (status === "removed" && post.status !== "deleted") {
       post.status = "removed";
       post.removedBy = "moderator";
+      changed = true;
     } else if (status === "published" && post.removedBy === "moderator") {
       post.status = "published";
       post.removedBy = null;
+      changed = true;
     }
-    post.updatedAt = this.now();
+    if (changed) {
+      post.revision += 1;
+      post.updatedAt = this.now();
+    }
+    if (post.featured && !previousFeatured) {
+      this.pushPostFeaturedEvent("post.featured", post);
+    } else if (!post.featured && previousFeatured) {
+      this.pushPostFeaturedEvent("post.unfeatured", post);
+    }
     return this.toPost(post);
+  }
+
+  private pushPostFeaturedEvent(type: "post.featured" | "post.unfeatured", post: MockPost) {
+    const thread = this.threads.get(post.threadId);
+    this.pushEvent({
+      type,
+      facts: [
+        { key: "thread-namespace", value: thread?.namespace ?? "default" },
+        { key: "thread-id", value: post.threadId },
+        { key: "thread-key", value: thread?.key ?? "" },
+        { key: "post-id", value: post.id },
+        { key: "author-id", value: post.authorId },
+      ],
+    } as MockEventInput);
   }
 
   // ---- Hash lists --------------------------------------------------------------------------
@@ -4242,6 +4295,9 @@ export class MockCalmLensApi {
     assetId: string,
     options: { includeTrashed?: boolean } = {},
   ): Promise<Asset> {
+    if (!isId(assetId, "asset")) {
+      throw fail(API_ERROR_CODES.VALIDATION_INVALID_REQUEST);
+    }
     const asset = await this.databaseStorage.getAsset(assetId);
     if (
       !asset ||
@@ -5424,8 +5480,11 @@ export class MockCalmLensApi {
    */
   private async asBundleSubAsset(sent: UploadFields, fields: UploadFields): Promise<UploadFields> {
     const parentId = fields.parentId as string;
-    const bundle = await this.findOwnAsset(parentId).catch(() => {
-      throw fail(API_ERROR_CODES.ASSET_NOT_FOUND, { details: { assetId: parentId } });
+    const bundle = await this.findOwnAsset(parentId).catch((error) => {
+      if (error instanceof ApiFailure && error.code === API_ERROR_CODES.ASSET_NOT_FOUND) {
+        throw fail(API_ERROR_CODES.ASSET_NOT_FOUND, { details: { assetId: parentId } });
+      }
+      throw error;
     });
     if (bundle.type !== "bundle") throw fail(API_ERROR_CODES.BUNDLE_NOT_A_BUNDLE);
     const status = bundle.bundle?.status;

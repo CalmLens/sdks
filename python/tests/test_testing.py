@@ -839,7 +839,7 @@ class MockTests(unittest.TestCase):
 
     def test_errors_have_the_real_status_and_request_id(self):
         with self.assertRaises(CalmLensAPIError) as raised:
-            self.client.assets.retrieve(asset_id="missing")
+            self.client.assets.retrieve(asset_id="asset_00000000000000000000")
         error = raised.exception
         self.assertEqual((error.code, error.status), (error_codes.ASSET_NOT_FOUND, 404))
         self.assertTrue(error.is_not_found)

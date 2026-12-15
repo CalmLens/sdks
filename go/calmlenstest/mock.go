@@ -856,6 +856,9 @@ const maxDecisionNote = 1499
 // unchanged only when no review is waiting. categories must be known categories, each once. Mock assets carry no safety
 // holds and the mock key may make every decision.
 func (m *MockServerClient) decideAsset(id string, body calmlens.JSON) (any, error) {
+	if !assetIDPattern.MatchString(id) {
+		return nil, validation("validation/invalid-format", "assetId", id)
+	}
 	decision := text(body["decision"])
 	switch decision {
 	case OutcomeAllowed, OutcomeLimited, OutcomeAgeRestricted, OutcomeBlocked, OutcomePurged:
@@ -4510,6 +4513,9 @@ func (m *MockServerClient) deleteAssetTree(id string) {
 }
 
 func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.JSON, q url.Values, raw []byte, now int64) (any, error) {
+	if method == "GET" && suffix == "" && !assetIDPattern.MatchString(id) {
+		return nil, validation("validation/invalid-format", "assetId", id)
+	}
 	// Like the API, the body's schema is checked before the asset is looked up.
 	switch {
 	case method == "PATCH" && suffix == "":

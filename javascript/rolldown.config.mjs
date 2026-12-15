@@ -26,6 +26,7 @@ const input = {
   server: "src/server.ts",
   app: "src/app.ts",
   ui: "src/ui.ts",
+  "ui/comments/index": "src/ui/comments/index.ts",
   "file-icons": "src/file-icons.ts",
   theme: "src/theme.ts",
   react: "src/react.tsx",
@@ -49,8 +50,45 @@ const output = (dir, format) => ({
     includeDependenciesRecursively: false,
     groups: [
       { name: "lit-html", test: codeChunk(/\/node_modules\/lit-html\//), priority: 20 },
-      { name: "human-check", test: codeChunk(/\/src\/ui\/BrowserHumanCheck\.ts$/), priority: 15 },
+      { name: "image", test: codeChunk(/\/src\/ui\/Image\.ts$/), priority: 15 },
+      {
+        name: "placeholder-hash",
+        test: codeChunk(/\/src\/(?:ui\/PlaceholderHash\.ts|contract\/PlaceholderHashDecode\.js)$/),
+        priority: 15,
+      },
+      {
+        name: "human-check",
+        test: codeChunk(/\/src\/ui\/(?:BrowserHumanCheck|comments\/HumanCheck)\.ts$/),
+        priority: 15,
+      },
       { name: "preview", test: codeChunk(/\/src\/ui\/ServerPreview\.ts$/), priority: 15 },
+      {
+        name: "upload-controller",
+        test: codeChunk(/\/src\/ui\/UploadController\.ts$/),
+        priority: 15,
+      },
+      {
+        name: "comments-preview",
+        test: codeChunk(/\/src\/ui\/comments\/Preview\.ts$/),
+        priority: 15,
+      },
+      {
+        name: "comments-messages",
+        test: codeChunk(/\/src\/ui\/comments\/Messages\.ts$/),
+        priority: 15,
+      },
+      {
+        name: "comments-uploads",
+        test: codeChunk(/\/src\/ui\/comments\/Uploads\.ts$/),
+        priority: 15,
+      },
+      {
+        name: "ui-utils",
+        test: codeChunk(
+          /\/src\/(?:ui\/(?:SafeUrl|TokenRequest|Dom|EscapeHtml|Icons)|contract\/HumanCheck)\.[jt]s$/,
+        ),
+        priority: 15,
+      },
       {
         name: "widget-styles",
         test: codeChunk(/\/src\/ui\/(?:WidgetStyles|MediaStyles|Theme|Button)\.ts$/),

@@ -56,6 +56,8 @@ data class CalmLensCommentsProps(
   val projectId: String = "",
   val thread: String = "",
   val namespace: String? = null,
+  val url: String? = null,
+  val title: String? = null,
   val token: String? = null,
   val baseUrl: String? = null,
   val cdnBaseUrl: String? = null,
@@ -107,7 +109,7 @@ data class CalmLensVideoProps(
 data class CalmLensViewerProps(
   val kind: String = "",
   val text: String = "",
-  val pageSize: Int = 50,
+  val pageSize: Int = 100,
   val initialPage: Int = 1,
   val src: String = "",
   val theme: String? = null,
@@ -214,13 +216,15 @@ class CalmLensModule : Module() {
       val onCommentPosted by Event<Map<String, Any?>>()
       Content { props ->
         AutoSizingComposable(view.shadowNodeProxy, EnumSet.of(Direction.VERTICAL)) {
-          key(props.projectId, props.thread, props.namespace, props.baseUrl, props.cdnBaseUrl, props.live) {
+          key(props.projectId, props.thread, props.namespace, props.url, props.title, props.baseUrl, props.cdnBaseUrl, props.live) {
             Styled(props.theme) {
             CalmLensComments(
               thread = props.thread,
               projectId = props.projectId,
               token = props.token,
               namespace = props.namespace,
+              url = props.url,
+              title = props.title,
               baseUrl = props.baseUrl,
               cdnBaseUrl = props.cdnBaseUrl ?: WebViewHumanCheck.DEFAULT_CDN_BASE_URL,
               live = props.live,
@@ -282,11 +286,13 @@ class CalmLensModule : Module() {
 
     View<CalmLensViewerProps>("CalmLensViewerView") {
       Content { props ->
-        Styled(props.theme) {
-          when (props.kind) {
-            "text" -> CalmLensTextViewer(props.text)
-            "spreadsheet" -> CalmLensSpreadsheetViewer(props.text, pageSize = props.pageSize)
-            "document" -> CalmLensDocumentViewer(props.src, initialPage = props.initialPage, messages = CalmLensMessages.uploader.with(props.messages))
+        AutoSizingComposable(view.shadowNodeProxy, EnumSet.of(Direction.VERTICAL)) {
+          Styled(props.theme) {
+            when (props.kind) {
+              "text" -> CalmLensTextViewer(props.text)
+              "spreadsheet" -> CalmLensSpreadsheetViewer(props.text, pageSize = props.pageSize, messages = CalmLensMessages.viewer.with(props.messages))
+              "document" -> CalmLensDocumentViewer(props.src, initialPage = props.initialPage, messages = CalmLensMessages.viewer.with(props.messages))
+            }
           }
         }
       }
@@ -400,7 +406,7 @@ class CalmLensModule : Module() {
               captions = props.captions,
               alt = props.alt,
               viewerClaims = claims,
-              messages = CalmLensMessages.uploader.with(props.messages),
+              messages = CalmLensMessages.viewer.with(props.messages),
             )
           }
         }
@@ -447,7 +453,7 @@ class CalmLensModule : Module() {
                 baseUrl = props.baseUrl,
                 cdnBaseUrl = props.cdnBaseUrl ?: WebViewHumanCheck.DEFAULT_CDN_BASE_URL,
                 filePicker = picker,
-                messages = CalmLensMessages.comments.with(props.messages),
+                messages = CalmLensMessages.composer.with(props.messages),
                 onCancel = if (props.cancellable) { { onCancel(emptyMap()) } } else null,
                 onSubmit = { submission ->
                   onSubmit(

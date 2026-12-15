@@ -5,12 +5,7 @@
 import { appendAssetLocation, assetUrlOf, toUrlViewerClaims } from "../client/CalmLensCdn";
 import type { CdnTransform, ViewerClaims } from "../client/CalmLensTypes";
 import { serializeTransform, transformSelector } from "../client/CalmLensUtils";
-import {
-  BUILT_IN_WIDTH_LENSES,
-  DEFAULT_IMAGE_WIDTHS,
-  decodePlaceholderHash,
-  hasExplicitSize,
-} from "./Asset";
+import { decodePlaceholderHash } from "./PlaceholderHash";
 
 /** The options every binding's `CalmLensImage` reads. */
 export interface ImageOptions {
@@ -69,9 +64,44 @@ export interface ImageView {
 /** The custom property each binding sets for the placeholder, which the stylesheet reads. */
 export const IMAGE_PLACEHOLDER_PROPERTY = "--calmlens-placeholder";
 
-const withWidth = (base: CdnTransform | undefined, width: number): CdnTransform => {
+/** Built-in lens widths offered for responsive images without signing URLs. */
+export const DEFAULT_IMAGE_WIDTHS = [640, 768, 1024, 1280, 1536] as const;
+
+/** Built-in size lenses keyed by output width in pixels. */
+export const BUILT_IN_WIDTH_LENSES: Record<number, string> = {
+  128: "thumbnail",
+  640: "sm",
+  768: "md",
+  1024: "lg",
+  1280: "xl",
+  1536: "2xl",
+};
+
+export const hasExplicitSize = (transform: CdnTransform | undefined): boolean => {
+  if (!transform) return false;
+  if (typeof transform === "string") return /(?:^|,)\s*(?:width|height)=/i.test(transform);
+  return transform.width !== undefined || transform.height !== undefined;
+};
+
+export const hasExplicitDpr = (transform: CdnTransform | undefined): boolean => {
+  if (!transform) return false;
+  if (typeof transform === "string") return /(?:^|,)\s*dpr=/i.test(transform);
+  return transform.dpr !== undefined;
+};
+
+// A width joins the options of the transform; a structured transform's own width is replaced.
+export const withWidth = (
+  base: CdnTransform | undefined,
+  width?: number,
+): CdnTransform | undefined => {
+  if (width === undefined) return base;
   if (base === undefined || typeof base !== "string") return { ...base, width };
   return [transformSelector(base), serializeTransform({ width })].filter(Boolean).join(",");
+};
+
+const withDpr = (base: CdnTransform | undefined, dpr: number): CdnTransform => {
+  if (base === undefined || typeof base !== "string") return { ...base, dpr };
+  return [transformSelector(base), serializeTransform({ dpr })].filter(Boolean).join(",");
 };
 
 const placeholderOf = (
@@ -92,11 +122,21 @@ const placeholderOf = (
 };
 
 /** The viewer claims an asset URL carries in its query, if any. */
-const claimsOf = (src: string): ViewerClaims | undefined => {
-  const raw = new URLSearchParams(src.split("?", 2)[1] ?? "").get("viewerClaims");
+export const claimsOf = (src: string): ViewerClaims | undefined => {
+  const query = src.split("?", 2)[1];
+  const raw = query ? new URLSearchParams(query).get("viewerClaims") : null;
   if (!raw) return undefined;
   try {
     return JSON.parse(raw) as ViewerClaims;
+  } catch {
+    return undefined;
+  }
+};
+
+/** The claims requests carry: the options', else the URL's. Invalid claims are left out. */
+export const effectiveClaims = (src: string | undefined, claims: ViewerClaims | undefined) => {
+  try {
+    return toUrlViewerClaims(claims ?? (src ? claimsOf(src) : undefined));
   } catch {
     return undefined;
   }
@@ -108,20 +148,13 @@ const claimsOf = (src: string): ViewerClaims | undefined => {
  */
 export const getImageView = (options: ImageOptions): ImageView => {
   const base = assetUrlOf(options.src);
-  let claims: ViewerClaims | undefined;
-  try {
-    claims = toUrlViewerClaims(options.viewerClaims ?? claimsOf(options.src));
-  } catch {}
+  const claims = effectiveClaims(options.src, options.viewerClaims);
   const build = (width?: number) => {
     const builtInLens =
       !options.lens && width !== undefined ? BUILT_IN_WIDTH_LENSES[width] : undefined;
     return appendAssetLocation(base, {
       lens: builtInLens ?? options.lens,
-      transform: builtInLens
-        ? options.transform
-        : width === undefined
-          ? options.transform
-          : withWidth(options.transform, width),
+      transform: builtInLens ? options.transform : withWidth(options.transform, width),
       viewerClaims: claims,
     });
   };
@@ -141,14 +174,27 @@ export const getImageView = (options: ImageOptions): ImageView => {
     widths = widths.filter((width) => width < maxWidth);
     ownWidth = maxWidth;
   }
-  const srcSet = [
-    ...widths.map((width) => `${build(width)} ${width}w`),
-    ...(ownWidth ? [`${build()} ${ownWidth}w`] : []),
-  ].join(", ");
+  const useLensDpr =
+    Boolean(options.lens) && options.widths === undefined && !hasExplicitDpr(options.transform);
+  const buildDpr = (dpr: number) =>
+    appendAssetLocation(base, {
+      lens: options.lens,
+      transform: withDpr(options.transform, dpr),
+      viewerClaims: claims,
+    });
+  const srcSet = useLensDpr
+    ? `${build()} 1x, ${buildDpr(2)} 2x, ${buildDpr(3)} 3x`
+    : [
+        ...widths.map((width) => `${build(width)} ${width}w`),
+        ...(ownWidth ? [`${build()} ${ownWidth}w`] : []),
+      ].join(", ");
   return {
     src: ownWidth || !widths.length ? build() : build(widths.at(-1)),
     srcSet: srcSet || undefined,
-    sizes: srcSet ? (options.sizes ?? (options.eager ? "100vw" : "auto, 100vw")) : undefined,
+    sizes:
+      srcSet && !useLensDpr
+        ? (options.sizes ?? (options.eager ? "100vw" : "auto, 100vw"))
+        : undefined,
     width: maxWidth,
     height: options.height && options.height > 0 ? options.height : undefined,
     loading: options.eager ? undefined : "lazy",

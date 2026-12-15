@@ -141,7 +141,9 @@ public fun CalmLensImage(
     val chosenWidth = targetWidths.firstOrNull { it >= pixels } ?: targetWidths.lastOrNull()
     val candidateUrl = remember(base, chosenWidth, lens, transform, viewerClaims) {
       if (base.isEmpty()) return@remember null
-      val effectiveTransform = if (chosenWidth != null && lens == null) {
+      val builtInLens = if (chosenWidth != null && lens == null && transform == null) AssetView.builtInWidthLens(chosenWidth) else null
+      val effectiveLens = builtInLens ?: lens
+      val effectiveTransform = if (chosenWidth != null && lens == null && builtInLens == null) {
         when (transform) {
           is String -> listOf(transform, "width=$chosenWidth").filter { it.isNotEmpty() }.joinToString(",")
           is ImageTransformOptions -> buildAssetWidthOptions(transform, chosenWidth)
@@ -156,7 +158,7 @@ public fun CalmLensImage(
       } else {
         transform
       }
-      runCatching { buildAssetLocationUrl(base, "rendered", lens = lens, transform = effectiveTransform, claims = viewerClaims) }.getOrNull()
+      runCatching { buildAssetLocationUrl(base, "rendered", lens = effectiveLens, transform = effectiveTransform, claims = viewerClaims) }.getOrNull()
     }
 
     if (!loaded && placeholderUrl != null) {
@@ -247,7 +249,7 @@ public fun CalmLensVideo(
   captions: Boolean = true,
   alt: String? = null,
   viewerClaims: AssetView.ViewerClaims? = LocalCalmLensViewerClaims.current,
-  messages: CalmLensMessages = CalmLensMessages.uploader,
+  messages: CalmLensMessages = CalmLensMessages.viewer,
   player: (@Composable (url: String, streaming: Boolean, onError: () -> Unit) -> Unit)? = null,
 ): Unit {
   val style = LocalCalmLensStyle.current
@@ -321,7 +323,7 @@ public fun CalmLensVideo(
       .clip(RoundedCornerShape(style.cornerRadius()))
       .background(style.surfaceColor())
       .testTag("calmlens.video")
-      .semantics { contentDescription = alt ?: messages["attachmentVideo"] },
+      .semantics { contentDescription = alt ?: messages["videoLabel"] },
   ) {
     if (targetUrl != null) {
       if (player != null) {

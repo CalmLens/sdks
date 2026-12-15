@@ -76,13 +76,23 @@ export interface CommentsMessages {
   humanCheck: string;
   /** Shown above the human check when a reader must answer it before their comment posts. */
   humanCheckPrompt: string;
+  /** Shown while waiting for a background human check before posting a comment. */
+  humanCheckWaiting: string;
+  /** Shown above the human check on the email sign-in form. */
+  signInHumanCheckPrompt: string;
   sendCode: string;
+  /** Secondary action on the email step for readers who already received a code. */
+  haveCode: string;
   /** `{email}` is the address the code went to. */
   codeSent: string;
+  /** Shown on the code step when the reader jumped straight there with an existing code. */
+  codePrompt: string;
   codeLabel: string;
   nameLabel: string;
   verify: string;
   account: string;
+  /** Label for the reply-email notifications toggle in the account menu. */
+  replyEmails: string;
   downloadData: string;
   /** The heading of the commenter's own picture in their account. */
   avatar: string;
@@ -188,12 +198,17 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   emailLabel: "Email address",
   humanCheck: "Human check",
   humanCheckPrompt: "Confirm you're human to post your comment.",
+  humanCheckWaiting: "Waiting for human check…",
+  signInHumanCheckPrompt: "Confirm you're human to receive a sign-in code.",
   sendCode: "Email me a code",
+  haveCode: "I already have a code",
   codeSent: "We sent a six-digit code to {email}.",
+  codePrompt: "Enter the six-digit code sent to {email}.",
   codeLabel: "Code",
   nameLabel: "Display name",
   verify: "Sign in",
   account: "Your account",
+  replyEmails: "Email me when someone replies",
   downloadData: "Download my data",
   avatar: "Profile picture",
   avatarPending: "Your picture is being checked. Others see your initial until then.",

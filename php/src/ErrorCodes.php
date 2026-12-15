@@ -116,8 +116,10 @@ final class ErrorCodes
     public const CLIENT_TOKEN_RATE_LIMITED = 'client-token/rate-limited';
     public const DISCUSSIONS_DISABLED = 'discussions/disabled';
     public const THREAD_NOT_FOUND = 'thread/not-found';
+    public const THREAD_CHANGED = 'thread/changed';
     public const THREAD_CLOSED = 'thread/closed';
     public const POST_NOT_FOUND = 'post/not-found';
+    public const POST_CHANGED = 'post/changed';
     public const POST_NOT_OWN = 'post/not-own';
     public const POST_PARENT_NOT_FOUND = 'post/parent-not-found';
     public const POST_EDIT_REFUSED = 'post/edit-refused';
@@ -290,8 +292,10 @@ final class ErrorCodes
         'client-token/rate-limited' => 429,
         'discussions/disabled' => 403,
         'thread/not-found' => 404,
+        'thread/changed' => 409,
         'thread/closed' => 409,
         'post/not-found' => 404,
+        'post/changed' => 409,
         'post/not-own' => 403,
         'post/parent-not-found' => 422,
         'post/edit-refused' => 422,

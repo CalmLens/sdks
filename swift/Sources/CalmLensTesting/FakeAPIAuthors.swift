@@ -110,7 +110,7 @@ extension FakeAPI {
           ("id", post["id"]), ("threadNamespace", thread.isNull ? J("default") : thread["namespace"]), ("threadKey", thread.isNull ? J("") : thread["key"]),
           ("threadUrl", thread.isNull ? .null : thread["url"]),
           ("parentId", post["parentId"]), ("body", post["body"]), ("attachments", J.array()), ("status", post["status"]),
-          ("createdAt", post["createdAt"]), ("editedAt", post["editedAt"]),
+          ("createdAt", post["createdAt"]), ("editedAt", post["editedAt"]), ("revision", post["revision"]),
         ])
       })),
       ("likes", J.array()),

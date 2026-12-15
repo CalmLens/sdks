@@ -32,44 +32,52 @@ const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
  * direct asset uploads via `uploaderId` and `token`, and bundle uploads via `startAttachments`.
  * Emits `update:modelValue`, `submitted`, `change`, `attachments-change`, `cancel` and `error`.
  */
-export const CalmLensComposer = defineComponent({
+export const CalmLensComposer = /* @__PURE__ */ defineComponent({
   name: "CalmLensComposer",
   props: {
-    modelValue: optional(String),
-    value: optional(String),
-    defaultValue: optional(String),
-    label: optional(String),
-    placeholder: optional(String),
-    rows: optional(Number),
-    maxLength: optional(Number),
-    accept: optional(String),
+    modelValue: /* @__PURE__ */ optional(String),
+    value: /* @__PURE__ */ optional(String),
+    defaultValue: /* @__PURE__ */ optional(String),
+    label: /* @__PURE__ */ optional(String),
+    placeholder: /* @__PURE__ */ optional(String),
+    rows: /* @__PURE__ */ optional(Number),
+    maxLength: /* @__PURE__ */ optional(Number),
+    accept: /* @__PURE__ */ optional(String),
     multiple: { type: Boolean, default: false },
-    maxFiles: optional(Number),
-    maxFileSize: optional(Number),
+    maxFiles: /* @__PURE__ */ optional(Number),
+    maxFileSize: /* @__PURE__ */ optional(Number),
     allowEmpty: { type: Boolean, default: false },
     clearOnSubmit: { type: Boolean, default: true },
     disabled: { type: Boolean, default: false },
-    submitLabel: optional(String),
-    cancelLabel: optional(String),
+    submitLabel: /* @__PURE__ */ optional(String),
+    cancelLabel: /* @__PURE__ */ optional(String),
     attachments: { type: Boolean, default: true },
-    projectId: optional(String),
-    uploaderId: optional(String),
-    token: optional([String, Function] as PropType<UploadControllerOptions<File>["token"]>),
-    getToken: optional(Function as PropType<UploadControllerOptions<File>["getToken"]>),
-    tokenUrl: optional(String),
-    baseUrl: optional(String),
-    cdnBaseUrl: optional(String),
-    humanCheck: optional(Function as PropType<UploadControllerOptions<File>["humanCheck"]>),
-    createUploadClient: optional(
+    projectId: /* @__PURE__ */ optional(String),
+    uploaderId: /* @__PURE__ */ optional(String),
+    token: /* @__PURE__ */ optional([String, Function] as PropType<
+      UploadControllerOptions<File>["token"]
+    >),
+    getToken: /* @__PURE__ */ optional(
+      Function as PropType<UploadControllerOptions<File>["getToken"]>,
+    ),
+    tokenUrl: /* @__PURE__ */ optional(String),
+    baseUrl: /* @__PURE__ */ optional(String),
+    cdnBaseUrl: /* @__PURE__ */ optional(String),
+    humanCheck: /* @__PURE__ */ optional(
+      Function as PropType<UploadControllerOptions<File>["humanCheck"]>,
+    ),
+    createUploadClient: /* @__PURE__ */ optional(
       Function as PropType<UploadControllerOptions<File>["createClient"]>,
     ),
-    upload: optional(Function as PropType<UploadControllerOptions<File>["upload"]>),
-    startAttachments: optional(Function as PropType<() => Promise<ComposerBundleStart>>),
-    theme: optional(Object as PropType<SiteTheme | null>),
-    font: optional(Object as PropType<SiteThemeFont>),
-    messages: optional(Object as PropType<Partial<ComposerMessages>>),
-    icons: optional(Object as PropType<WidgetIcons>),
-    onSubmit: optional(
+    upload: /* @__PURE__ */ optional(Function as PropType<UploadControllerOptions<File>["upload"]>),
+    startAttachments: /* @__PURE__ */ optional(
+      Function as PropType<() => Promise<ComposerBundleStart>>,
+    ),
+    theme: /* @__PURE__ */ optional(Object as PropType<SiteTheme | null>),
+    font: /* @__PURE__ */ optional(Object as PropType<SiteThemeFont>),
+    messages: /* @__PURE__ */ optional(Object as PropType<Partial<ComposerMessages>>),
+    icons: /* @__PURE__ */ optional(Object as PropType<WidgetIcons>),
+    onSubmit: /* @__PURE__ */ optional(
       Function as PropType<(submission: ComposerSubmission) => void | Promise<void>>,
     ),
   },

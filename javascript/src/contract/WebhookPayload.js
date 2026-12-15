@@ -1679,6 +1679,18 @@ const POST_FEATURED = defineEventType({
 	fields: postFields,
 	example: postExample
 });
+const POST_UNFEATURED = defineEventType({
+	id: "post.unfeatured",
+	name: msg("Post unfeatured"),
+	description: msg("A member or API key stopped featuring a post."),
+	category: "moderation",
+	severity: "low",
+	notify: false,
+	permission: "discussions:read",
+	enabled: true,
+	fields: postFields,
+	example: postExample
+});
 const threadFields = {
 	threadId: threadIdField,
 	threadKey: threadKeyField,
@@ -2097,6 +2109,7 @@ const EVENT_TYPE_INFO = {
 	"post.removed": POST_REMOVED,
 	"post.restored": POST_RESTORED,
 	"post.featured": POST_FEATURED,
+	"post.unfeatured": POST_UNFEATURED,
 	"thread.closed": THREAD_CLOSED,
 	"thread.reopened": THREAD_REOPENED,
 	"discussion.import-completed": DISCUSSION_IMPORT_COMPLETED,

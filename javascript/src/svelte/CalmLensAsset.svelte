@@ -195,8 +195,12 @@
           ? undefined
           : "available",
   );
+  let emittedAvailability: AssetAvailability | undefined;
   $effect(() => {
-    if (availability) untrack(() => onAvailabilityChange?.(availability));
+    if (availability && availability !== emittedAvailability) {
+      emittedAvailability = availability;
+      untrack(() => onAvailabilityChange?.(availability));
+    }
   });
 
   export function refresh() {

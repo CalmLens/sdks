@@ -106,8 +106,10 @@ export const API_ERROR_CODES = {
   CLIENT_TOKEN_RATE_LIMITED: "client-token/rate-limited",
   DISCUSSIONS_DISABLED: "discussions/disabled",
   THREAD_NOT_FOUND: "thread/not-found",
+  THREAD_CHANGED: "thread/changed",
   THREAD_CLOSED: "thread/closed",
   POST_NOT_FOUND: "post/not-found",
+  POST_CHANGED: "post/changed",
   POST_NOT_OWN: "post/not-own",
   POST_PARENT_NOT_FOUND: "post/parent-not-found",
   POST_EDIT_REFUSED: "post/edit-refused",
@@ -218,7 +220,7 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "signed-url/not-granted": {
     status: 403,
-    message: "This signed asset URL doesn't grant what the request asks for: the original file needs a URL signed for the original resource, and a URL signed for a lens serves only that lens's rendered and preview images, without overlays of its own. Sign a URL for what you serve.",
+    message: "This signed asset URL doesn't grant what the request asks for: the original file needs a URL signed for the original resource, a lens grant serves only that lens's rendered and preview images without overlays of its own, and a transform grant serves only its signed resource and transform options. Sign a URL for what you serve.",
   },
   "validation/invalid-request": {
     status: 400,
@@ -570,7 +572,7 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "project/origin-not-allowed": {
     status: 403,
-    message: "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, in the project's settings.",
+    message: "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, under Platforms in the portal.",
   },
   "client-token/required": {
     status: 401,
@@ -600,6 +602,10 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 404,
     message: "Thread not found.",
   },
+  "thread/changed": {
+    status: 409,
+    message: "The thread changed after you read it. Read the thread again and retry with its new `revision`.",
+  },
   "thread/closed": {
     status: 409,
     message: "This thread is closed to new posts.",
@@ -607,6 +613,10 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "post/not-found": {
     status: 404,
     message: "Post not found.",
+  },
+  "post/changed": {
+    status: 409,
+    message: "The post changed after you read it. Read the post again and retry with its new `revision`.",
   },
   "post/not-own": {
     status: 403,
@@ -758,7 +768,7 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "uploader/origin-not-allowed": {
     status: 403,
-    message: "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, in the project's settings.",
+    message: "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, under Platforms in the portal.",
   },
   "uploader/field-not-allowed": {
     status: 400,

@@ -85,7 +85,7 @@ public fun CalmLensComposer(
   humanCheck: HumanCheck? = null,
   transport: Transport? = LocalCalmLensTransport.current,
   filePicker: CalmLensFilePicker? = null,
-  messages: CalmLensMessages = CalmLensMessages.comments,
+  messages: CalmLensMessages = CalmLensMessages.composer,
   onCancel: (() -> Unit)? = null,
 ): Unit {
   val style = LocalCalmLensStyle.current
@@ -123,7 +123,7 @@ public fun CalmLensComposer(
     if (picked.isEmpty()) return
     val limit = if (multiple) effectiveMaxFiles else 1
     if (files.size + picked.size > limit) {
-      errorMessage = CalmLensMessages.uploader.format("file/too-many", "limit" to limit)
+      errorMessage = messages["tooManyAttachments"]
       return
     }
     if (multiple) {
@@ -171,7 +171,7 @@ public fun CalmLensComposer(
         value = activeText,
         onValueChange = ::updateText,
         modifier = Modifier.fillMaxWidth().testTag("composer.input"),
-        placeholder = { Text(placeholder ?: messages["composerPlaceholder"]) },
+        placeholder = { Text(placeholder ?: messages["placeholder"]) },
         readOnly = busy,
         minLines = 2,
       )
@@ -193,7 +193,7 @@ public fun CalmLensComposer(
                     } catch (e: CancellationException) {
                       throw e
                     } catch (_: Exception) {
-                      errorMessage = messages["failed"]
+                      errorMessage = messages["submitFailed"]
                     }
                   }
                 } else {
@@ -217,7 +217,7 @@ public fun CalmLensComposer(
                       } catch (e: CancellationException) {
                         throw e
                       } catch (_: Exception) {
-                        errorMessage = messages["failed"]
+                        errorMessage = messages["submitFailed"]
                       }
                     }
                   },
@@ -280,9 +280,9 @@ public fun CalmLensComposer(
               } catch (e: CancellationException) {
                 throw e
               } catch (e: CalmLensException) {
-                errorMessage = messages.error(e.code)
+                errorMessage = if (messages.has(e.code)) messages.error(e.code) else messages["submitFailed"]
               } catch (e: Exception) {
-                errorMessage = e.message ?: messages["failed"]
+                errorMessage = e.message ?: messages["submitFailed"]
               } finally {
                 busy = false
               }
@@ -291,7 +291,7 @@ public fun CalmLensComposer(
           enabled = canSubmit,
           modifier = Modifier.testTag("composer.submit"),
           colors = style.buttonColors(),
-        ) { Text(if (busy) messages["posting"] else messages["post"]) }
+        ) { Text(if (busy) messages["submitting"] else messages["submit"]) }
       }
     }
   }

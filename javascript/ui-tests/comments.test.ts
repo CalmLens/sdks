@@ -45,6 +45,12 @@ const messages = {
   emailLabel: "msg:email",
   humanCheck: "msg:human-check",
   humanCheckPrompt: "msg:human-check-prompt",
+  humanCheckWaiting: "msg:human-check-waiting",
+  signInHumanCheckPrompt: "msg:sign-in-human-check-prompt",
+  haveCode: "msg:have-code",
+  codePrompt: "msg:code-prompt {email}",
+  codeSent: "msg:code-sent {email}",
+  replyEmails: "msg:reply-emails",
   codeLabel: "msg:code",
   nameLabel: "msg:name",
   composerLabel: "msg:composer",
@@ -656,7 +662,7 @@ describe("<calmlens-comments>", () => {
     expect(sent?.headers["x-turnstile-token"]).toBeUndefined();
   });
 
-  it("shows humanCheckPrompt on the email sign-in form while Turnstile runs or asks to interact", async () => {
+  it("shows signInHumanCheckPrompt on the email sign-in form while Turnstile runs or asks to interact", async () => {
     const api = serve({
       "GET /posts": () => page([]),
       "POST /sessions/email-code": () => ({}),
@@ -665,7 +671,7 @@ describe("<calmlens-comments>", () => {
     fireEvent.click(await within(element).findByRole("button", { name: "msg:sign-in" }));
     const email = await within(element).findByRole("textbox", { name: "msg:email" });
     fireEvent.input(email, { target: { value: "ada@example.com" } });
-    expect(within(element).queryByText("msg:human-check-prompt")).toBeNull();
+    expect(within(element).queryByText("msg:sign-in-human-check-prompt")).toBeNull();
 
     const frame = within(element).getByTitle("msg:human-check") as HTMLIFrameElement;
     // Interactive Turnstile prompt appears and is announced when Cloudflare requests interaction.
@@ -676,15 +682,17 @@ describe("<calmlens-comments>", () => {
         source: frame.contentWindow,
       }),
     );
-    await within(element).findByText("msg:human-check-prompt");
+    await within(element).findByText("msg:sign-in-human-check-prompt");
     await waitFor(() =>
-      expect(within(element).getByRole("status").textContent).toBe("msg:human-check-prompt"),
+      expect(within(element).getByRole("status").textContent).toBe(
+        "msg:sign-in-human-check-prompt",
+      ),
     );
 
     // Submitting while waiting on Turnstile keeps the prompt visible instead of only a blank spinner.
     fireEvent.click(within(element).getByRole("button", { name: "msg:send-code" }));
     const form = email.closest("form")!;
-    expect(within(form).getByText("msg:human-check-prompt")).toBeTruthy();
+    expect(within(form).getByText("msg:sign-in-human-check-prompt")).toBeTruthy();
 
     dispatchEvent(
       new MessageEvent("message", {
@@ -694,7 +702,37 @@ describe("<calmlens-comments>", () => {
       }),
     );
     await within(element).findByRole("textbox", { name: "msg:code" });
-    expect(within(element.querySelector("form")!).queryByText("msg:human-check-prompt")).toBeNull();
+    expect(
+      within(element.querySelector("form")!).queryByText("msg:sign-in-human-check-prompt"),
+    ).toBeNull();
+  });
+
+  it("lets a reader jump straight to the code step via I already have a code after validating email", async () => {
+    const api = serve({
+      "GET /posts": () => page([]),
+      "POST /sessions/email": ({ body }) => {
+        expect(body).toEqual({ email: "ada@example.com", code: "123456" });
+        return session("Ada", "athr_ada");
+      },
+    });
+    const element = mountElement(api);
+    fireEvent.click(await within(element).findByRole("button", { name: "msg:sign-in" }));
+    fireEvent.click(await within(element).findByRole("button", { name: "msg:have-code" }));
+    expect(await within(element).findByRole("alert")).toBeTruthy();
+    expect(within(element).queryByRole("textbox", { name: "msg:code" })).toBeNull();
+
+    const email = within(element).getByRole("textbox", { name: "msg:email" });
+    fireEvent.input(email, { target: { value: "ada@example.com" } });
+    fireEvent.click(within(element).getByRole("button", { name: "msg:have-code" }));
+
+    const code = await within(element).findByRole("textbox", { name: "msg:code" });
+    expect(within(element).getByText("msg:code-prompt ada@example.com")).toBeTruthy();
+    expect(api.find("POST /sessions/email-code")).toHaveLength(0);
+
+    fireEvent.input(code, { target: { value: "123456" } });
+    fireEvent.click(within(element).getByRole("button", { name: "msg:verify" }));
+    await within(element).findByRole("textbox", { name: "msg:composer" });
+    expect(api.find("POST /sessions/email")).toHaveLength(1);
   });
 
   describe("signed in", () => {
@@ -872,6 +910,97 @@ describe("<calmlens-comments>", () => {
       expect(api.find("POST /posts").map((s) => s.headers["x-calmlens-human-pass"])).toEqual([
         PASS.pass,
       ]);
+    });
+
+    it("surfaces a waiting state and lets the reader cancel or handle a timeout during composer human check", async () => {
+      const api = serve({
+        "GET /posts": () => page([], null, [{}, { humanCheck: "invisible" }]),
+        "POST /posts": () =>
+          new Response(
+            JSON.stringify({
+              code: "human-check/required",
+              message: "check",
+              details: { mode: "invisible", action: "discussion-post" },
+            }),
+            { status: 403 },
+          ),
+      });
+      const element = mountElement(api, { "cdn-base-url": "https://cdn.test/v1" });
+      const field = (await within(element).findByRole("textbox", {
+        name: "msg:composer",
+      })) as HTMLTextAreaElement;
+      fireEvent.input(field, { target: { value: "Hello" } });
+      await within(document.body).findByTitle("msg:human-check");
+
+      fireEvent.click(within(field.closest("form")!).getByRole("button", { name: "msg:post" }));
+      await within(element).findByText("msg:human-check-waiting");
+      const cancel = within(element).getByRole("button", { name: "Cancel" }) as HTMLButtonElement;
+      expect(cancel.disabled).toBe(false);
+      fireEvent.click(cancel);
+      await waitFor(() =>
+        expect(within(element).queryByText("msg:human-check-waiting")).toBeNull(),
+      );
+      expect(api.find("POST /posts")).toHaveLength(0);
+      expect(within(element).queryByRole("alert")).toBeNull();
+
+      // Re-submit after a Turnstile timeout message fails cleanly instead of hanging.
+      fireEvent.click(within(field.closest("form")!).getByRole("button", { name: "msg:post" }));
+      await within(element).findByText("msg:human-check-waiting");
+      const nextFrame = (await within(document.body).findByTitle(
+        "msg:human-check",
+      )) as HTMLIFrameElement;
+      dispatchEvent(
+        new MessageEvent("message", {
+          data: { calmlensHumanCheck: 1, type: "timeout" },
+          origin: "https://cdn.test",
+          source: nextFrame.contentWindow,
+        }),
+      );
+      await waitFor(() => expect(api.find("POST /posts")).toHaveLength(1));
+      await within(element).findByRole("alert");
+    });
+
+    it("toggles reply-email notifications in the account menu when email is present", async () => {
+      localStorage.setItem(
+        `calmlens-comments:${PROJECT}`,
+        JSON.stringify({
+          ...session("Ada", "athr_ada"),
+          author: {
+            ...session("Ada", "athr_ada").author,
+            email: "ada@example.com",
+            replyEmails: true,
+          },
+        }),
+      );
+      let failNext = false;
+      const api = serve({
+        "GET /posts": () => page([]),
+        "PATCH /me": ({ body }) => {
+          if (failNext) return refuse("server/internal-error", 500);
+          return {
+            ...session("Ada", "athr_ada").author,
+            email: "ada@example.com",
+            replyEmails: (body as { replyEmails: boolean }).replyEmails,
+          };
+        },
+      });
+      const element = mountElement(api);
+      fireEvent.click(await within(element).findByRole("button", { name: "msg:account" }));
+      const toggle = within(element).getByRole("switch", {
+        name: "msg:reply-emails",
+      }) as HTMLInputElement;
+      expect(toggle.checked).toBe(true);
+
+      fireEvent.click(toggle);
+      await waitFor(() => expect(api.find("PATCH /me")).toHaveLength(1));
+      expect(api.find("PATCH /me")[0]?.body).toEqual({ replyEmails: false });
+      await waitFor(() => expect(toggle.checked).toBe(false));
+
+      failNext = true;
+      fireEvent.click(toggle);
+      await waitFor(() => expect(api.find("PATCH /me")).toHaveLength(2));
+      await within(element).findByRole("alert");
+      expect(toggle.checked).toBe(false);
     });
 
     it("counts a posted comment once when its live messages arrive before the reply", async () => {
@@ -2192,7 +2321,7 @@ describe("framework components", () => {
     expect(within(closed).getByText("msg:closed").textContent).toBe("msg:closed");
   });
 
-  it("requests the first public page in parallel with getToken and avoids a duplicate fetch when signed out", async () => {
+  it("waits for getToken before fetching GET /posts and sends one unauthenticated request when signed out", async () => {
     const pendingToken = held<string | null>(null);
     const getToken = mock(() => pendingToken.respond());
     const api = serve({
@@ -2200,18 +2329,19 @@ describe("framework components", () => {
     });
     const element = mountElement(api, {}, { getToken });
 
-    await waitFor(() => expect(api.find("GET /posts")).toHaveLength(1));
-    expect(getToken).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(getToken).toHaveBeenCalledTimes(1));
+    expect(api.find("GET /posts")).toHaveLength(0);
 
     pendingToken.release();
     await waitFor(() => expect(articles(element)).toEqual(["cmt_1"]));
     expect(api.find("GET /posts")).toHaveLength(1);
+    expect(api.find("GET /posts")[0]?.headers.authorization).toBeUndefined();
     expect(within(element).getByRole("button", { name: "msg:sign-in" }).getAttribute("type")).toBe(
       "button",
     );
   });
 
-  it("starts the public page fetch before getToken resolves and upgrades to the authenticated thread on sign-in", async () => {
+  it("waits for getToken and sends only one authenticated GET /posts when SSO succeeds", async () => {
     const pendingToken = held<string | null>(token("user-1"));
     const getToken = mock(() => pendingToken.respond());
     const api = serve({
@@ -2221,15 +2351,14 @@ describe("framework components", () => {
     });
     const element = mountElement(api, {}, { getToken });
 
-    await waitFor(() => expect(api.find("GET /posts")).toHaveLength(1));
-    expect(api.find("GET /posts")[0]?.headers.authorization).toBeUndefined();
-    expect(getToken).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(getToken).toHaveBeenCalledTimes(1));
+    expect(api.find("GET /posts")).toHaveLength(0);
 
     pendingToken.release();
     await waitFor(() => expect(articles(element)).toEqual(["cmt_auth"]));
     const gets = api.find("GET /posts");
-    expect(gets).toHaveLength(2);
-    expect(gets[1]?.headers.authorization).toBe("Bearer clas_Grace");
+    expect(gets).toHaveLength(1);
+    expect(gets[0]?.headers.authorization).toBe("Bearer clas_Grace");
     const box = within(element).getByRole("textbox", {
       name: "msg:composer",
     }) as HTMLTextAreaElement;
@@ -2287,6 +2416,19 @@ describe("framework components", () => {
     await new Promise((resolve) => setTimeout(resolve, 25));
     expect(emailApi.find("DELETE /sessions/current")).toHaveLength(0);
     expect(within(emailEl).getByRole("button", { name: "msg:account" })).toBeTruthy();
+    emailEl.remove();
+
+    // Mounting with explicit token="" (null) clears an existing SSO session on initial mount.
+    localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
+    const ssoClearApi = serve({
+      "DELETE /sessions/current": () => new Response(null, { status: 204 }),
+      "GET /posts": () => page([comment("cmt_1")]),
+    });
+    const clearedEl = mountElement(ssoClearApi, { token: "" });
+    await within(clearedEl).findByRole("button", { name: "msg:sign-in" });
+    await waitFor(() => expect(ssoClearApi.find("DELETE /sessions/current")).toHaveLength(1));
+    expect(ssoClearApi.find("GET /posts")[0]?.headers.authorization).toBeUndefined();
+    expect(localStorage.getItem(`calmlens-comments:${PROJECT}`)).toBeNull();
   });
 
   it("fires onSessionChange on initial mount and re-checks when getToken reference changes", async () => {

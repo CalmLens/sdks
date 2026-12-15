@@ -16,7 +16,7 @@ error_codes! {
     SignedUrlInvalid = "signed-url/invalid", 403;
     /// `signed-url/signer-cannot-share` (HTTP 403): The API key that signed this URL can't share the asset: serving a signed URL needs the signing key's `assets:share` permission in the asset's folder. Sign it with a key that has that permission.
     SignedUrlSignerCannotShare = "signed-url/signer-cannot-share", 403;
-    /// `signed-url/not-granted` (HTTP 403): This signed asset URL doesn't grant what the request asks for: the original file needs a URL signed for the original resource, and a URL signed for a lens serves only that lens's rendered and preview images, without overlays of its own. Sign a URL for what you serve.
+    /// `signed-url/not-granted` (HTTP 403): This signed asset URL doesn't grant what the request asks for: the original file needs a URL signed for the original resource, a lens grant serves only that lens's rendered and preview images without overlays of its own, and a transform grant serves only its signed resource and transform options. Sign a URL for what you serve.
     SignedUrlNotGranted = "signed-url/not-granted", 403;
     /// `validation/invalid-request` (HTTP 400): The request's parameters, query or body are invalid. details.issues lists each problem, with its path and issue code.
     ValidationInvalidRequest = "validation/invalid-request", 400;
@@ -192,7 +192,7 @@ error_codes! {
     CustomDomainLimitReached = "custom-domain/limit-reached", 409;
     /// `custom-domain/unavailable` (HTTP 503): Custom domains can't be set up right now. Try again later.
     CustomDomainUnavailable = "custom-domain/unavailable", 503;
-    /// `project/origin-not-allowed` (HTTP 403): This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, in the project's settings.
+    /// `project/origin-not-allowed` (HTTP 403): This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, under Platforms in the portal.
     ProjectOriginNotAllowed = "project/origin-not-allowed", 403;
     /// `client-token/required` (HTTP 401): This request needs a client token. Sign one on your server with clientTokens.sign and send it as `Authorization: Bearer <token>`.
     ClientTokenRequired = "client-token/required", 401;
@@ -208,10 +208,14 @@ error_codes! {
     DiscussionsDisabled = "discussions/disabled", 403;
     /// `thread/not-found` (HTTP 404): Thread not found.
     ThreadNotFound = "thread/not-found", 404;
+    /// `thread/changed` (HTTP 409): The thread changed after you read it. Read the thread again and retry with its new `revision`.
+    ThreadChanged = "thread/changed", 409;
     /// `thread/closed` (HTTP 409): This thread is closed to new posts.
     ThreadClosed = "thread/closed", 409;
     /// `post/not-found` (HTTP 404): Post not found.
     PostNotFound = "post/not-found", 404;
+    /// `post/changed` (HTTP 409): The post changed after you read it. Read the post again and retry with its new `revision`.
+    PostChanged = "post/changed", 409;
     /// `post/not-own` (HTTP 403): Only a post's author can edit or delete it.
     PostNotOwn = "post/not-own", 403;
     /// `post/parent-not-found` (HTTP 422): The post you're replying to isn't in this thread, or can't be replied to.
@@ -286,7 +290,7 @@ error_codes! {
     UploadRateLimitReached = "upload/rate-limit-reached", 429;
     /// `uploader/daily-limit-reached` (HTTP 429): You have reached this uploader's daily upload limit. Try again after midnight UTC.
     UploaderDailyLimitReached = "uploader/daily-limit-reached", 429;
-    /// `uploader/origin-not-allowed` (HTTP 403): This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, in the project's settings.
+    /// `uploader/origin-not-allowed` (HTTP 403): This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, under Platforms in the portal.
     UploaderOriginNotAllowed = "uploader/origin-not-allowed", 403;
     /// `uploader/field-not-allowed` (HTTP 400): This field is set by the uploader or the upload token and can't be changed by the upload.
     UploaderFieldNotAllowed = "uploader/field-not-allowed", 400;

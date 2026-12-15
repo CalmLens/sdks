@@ -7547,6 +7547,7 @@
                   "post.removed",
                   "post.restored",
                   "post.featured",
+                  "post.unfeatured",
                   "thread.closed",
                   "thread.reopened",
                   "discussion.import-completed",
@@ -14747,6 +14748,214 @@
                     },
                     "type": {
                       "type": "string",
+                      "const": "post.unfeatured"
+                    },
+                    "severity": {
+                      "type": "string",
+                      "enum": [
+                        "low",
+                        "high"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "resource": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/shared.53"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "facts": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "thread-id"
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "thread-key"
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "thread-namespace"
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "post-id"
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "author-id"
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "test"
+                              },
+                              "value": {
+                                "type": "boolean"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "createdAt": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "projectId",
+                    "actor",
+                    "type",
+                    "severity",
+                    "title",
+                    "resource",
+                    "facts",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "projectId": {
+                      "type": "string"
+                    },
+                    "actor": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "user",
+                            "api-key",
+                            "automated",
+                            "system"
+                          ]
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "type": {
+                      "type": "string",
                       "const": "thread.closed"
                     },
                     "severity": {
@@ -17685,6 +17894,7 @@
                 "post.removed",
                 "post.restored",
                 "post.featured",
+                "post.unfeatured",
                 "thread.closed",
                 "thread.reopened",
                 "discussion.import-completed",
@@ -18110,6 +18320,9 @@
                       "type": "null"
                     }
                   ]
+                },
+                "revision": {
+                  "type": "integer"
                 }
               },
               "required": [
@@ -18122,7 +18335,8 @@
                 "attachments",
                 "status",
                 "createdAt",
-                "editedAt"
+                "editedAt",
+                "revision"
               ],
               "additionalProperties": false
             }
@@ -18438,6 +18652,12 @@
                 }
               ]
             }
+          },
+          "revision": {
+            "location": "body",
+            "schema": {
+              "type": "integer"
+            }
           }
         },
         "required": [
@@ -18598,6 +18818,12 @@
                 "removed",
                 "published"
               ]
+            }
+          },
+          "revision": {
+            "location": "body",
+            "schema": {
+              "type": "integer"
             }
           }
         },
@@ -26523,6 +26749,9 @@
               "type": "null"
             }
           ]
+        },
+        "revision": {
+          "type": "integer"
         }
       },
       "required": [
@@ -26542,7 +26771,8 @@
         "replyCount",
         "source",
         "createdAt",
-        "editedAt"
+        "editedAt",
+        "revision"
       ],
       "additionalProperties": false
     },

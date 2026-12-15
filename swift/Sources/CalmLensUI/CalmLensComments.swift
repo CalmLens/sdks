@@ -4,6 +4,9 @@
   import CalmLens
 #endif
 import SwiftUI
+#if canImport(UIKit)
+  import UIKit
+#endif
 import UniformTypeIdentifiers
 
 /// A comment thread for a project with native apps on: the thread's comments and replies, likes,
@@ -21,6 +24,8 @@ public struct CalmLensComments: View {
   private let projectId: String
   private let thread: String
   private let namespace: String?
+  private let url: String?
+  private let title: String?
   private let token: String?
   private let getToken: (@Sendable () async throws -> String?)?
   private let tokenURL: String?
@@ -43,6 +48,9 @@ public struct CalmLensComments: View {
   /// - Parameters:
   ///   - projectId: the project
   ///   - thread: the thread's key, such as the article's ID
+  ///   - namespace: optional discussion namespace
+  ///   - url: optional page URL for creating/labeling the thread
+  ///   - title: optional page title for creating/labeling the thread
   ///   - token: the reader's client token (`clct_…`) with `author` capability, or nil for a signed-out reader
   ///   - getToken: returns a client token for the signed-in reader, or nil when signed out
   ///   - tokenURL: an endpoint on your server that answers a `POST` of `{ projectId }` with `{ token }`
@@ -56,7 +64,7 @@ public struct CalmLensComments: View {
   ///   - onCommentPosted: called with each comment the reader posts, with its `status`: `published`,
   ///     `limited`, `pending`, or `removed` when moderation refused it. A refused comment isn't
   ///     shown: its text stays in the comment box with a notice.
-  public init(projectId: String, thread: String, namespace: String? = nil, token: String? = nil,
+  public init(projectId: String, thread: String, namespace: String? = nil, url: String? = nil, title: String? = nil, token: String? = nil,
     getToken: (@Sendable () async throws -> String?)? = nil, tokenURL: String? = nil, baseURL: String? = nil,
     cdnBaseURL: String? = nil, messages: CalmLensMessages = .comments, humanCheck: (any HumanCheck)? = nil,
     transport: (any CalmLensTransport)? = nil, live: Bool = true, liveTransport: (any CalmLensLiveTransport)? = nil,
@@ -66,11 +74,13 @@ public struct CalmLensComments: View {
     let effectiveCDN = cdnBaseURL ?? WebViewHumanCheck.defaultCDNBaseURL
     let webCheck = WebViewHumanCheck(cdnBaseURL: effectiveCDN, projectId: projectId)
     _webCheck = StateObject(wrappedValue: webCheck)
-    _model = StateObject(wrappedValue: CommentsModel(projectId: projectId, thread: thread, namespace: namespace, baseURL: baseURL, humanCheck: humanCheck ?? webCheck,
-      transport: transport, liveTransport: liveTransport))
+    _model = StateObject(wrappedValue: CommentsModel(projectId: projectId, thread: thread, namespace: namespace, url: url, title: title, baseURL: baseURL,
+      humanCheck: humanCheck ?? webCheck, transport: transport, liveTransport: liveTransport))
     self.projectId = projectId
     self.thread = thread
     self.namespace = namespace
+    self.url = url
+    self.title = title
     self.token = token
     self.getToken = getToken
     self.tokenURL = tokenURL
@@ -97,8 +107,8 @@ public struct CalmLensComments: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .siteStyle(model.thread?.theme)
-    .task(id: "\(projectId)|\(thread)|\(namespace ?? "")|\(token ?? "")|\(tokenURL ?? "")|\(resolvedBase ?? "")|\(resolvedCDN)|\(live)") {
-      model.configure(projectId: projectId, thread: thread, namespace: namespace, baseURL: resolvedBase, humanCheck: humanCheck ?? webCheck,
+    .task(id: "\(projectId)|\(thread)|\(namespace ?? "")|\(url ?? "")|\(title ?? "")|\(token ?? "")|\(tokenURL ?? "")|\(resolvedBase ?? "")|\(resolvedCDN)|\(live)") {
+      model.configure(projectId: projectId, thread: thread, namespace: namespace, url: url, title: title, baseURL: resolvedBase, humanCheck: humanCheck ?? webCheck,
         transport: resolvedTransport, liveTransport: resolvedLiveTransport)
       await model.run(token, getToken: getToken, tokenURL: tokenURL, transport: resolvedTransport, live: live)
     }
@@ -187,10 +197,12 @@ struct CommentsContent: View {
       HStack {
         Spacer()
         Button(model.busy ? messages["posting"] : messages["post"]) {
+          composerFocused = false
+          dismissCommentsKeyboard()
           Task {
             guard let posted = await model.post() else { return }
-            // Posted: the keyboard goes away. A refused comment's text stays to change.
-            if posted.status != "removed" { composerFocused = false }
+            composerFocused = false
+            dismissCommentsKeyboard()
             onCommentPosted(posted)
           }
         }
@@ -213,6 +225,8 @@ struct CommentRow: View {
   var onCommentPosted: (Comment) -> Void = { _ in }
   @Environment(\.calmLensStyle) private var style
   @Environment(\.openURL) private var openURL
+  @FocusState private var replyFocused: Bool
+  @FocusState private var editFocused: Bool
 
   private var id: String { comment.id }
 
@@ -233,9 +247,20 @@ struct CommentRow: View {
         }
       }
       if model.editing == id {
-        TextField("", text: $model.editDraft, axis: .vertical).textFieldStyle(.roundedBorder).accessibilityIdentifier("comment.\(id).edit-input")
+        TextField("", text: $model.editDraft, axis: .vertical)
+          .textFieldStyle(.roundedBorder)
+          .focused($editFocused)
+          .accessibilityIdentifier("comment.\(id).edit-input")
         HStack {
-          Button(messages["save"]) { Task { await model.saveEdit(id) } }
+          Button(messages["save"]) {
+            editFocused = false
+            dismissCommentsKeyboard()
+            Task {
+              await model.saveEdit(id)
+              editFocused = false
+              dismissCommentsKeyboard()
+            }
+          }
             .disabled(model.editDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .accessibilityIdentifier("comment.\(id).save")
           Button(messages["cancel"]) { model.editing = nil }.accessibilityIdentifier("comment.\(id).cancel")
@@ -387,11 +412,22 @@ struct CommentRow: View {
     CommentBox(model: model, messages: messages, parent: id) {
       TextField("", text: $model.replyDraft, prompt: Text(messages["replyPlaceholder"]), axis: .vertical)
         .textFieldStyle(.plain)
+        .focused($replyFocused)
         .accessibilityIdentifier("comment.\(id).reply-input")
       HStack {
         Spacer()
         Button(messages["cancel"]) { model.replyingTo = nil }
-        Button(messages["post"]) { Task { if let posted = await model.postReply(id) { onCommentPosted(posted) } } }
+        Button(messages["post"]) {
+          replyFocused = false
+          dismissCommentsKeyboard()
+          Task {
+            if let posted = await model.postReply(id) {
+              replyFocused = false
+              dismissCommentsKeyboard()
+              onCommentPosted(posted)
+            }
+          }
+        }
           .disabled(model.replyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.busy)
           .accessibilityIdentifier("comment.\(id).reply-post")
           .buttonStyle(.borderedProminent)
@@ -467,11 +503,19 @@ private struct CommentBox<Content: View>: View {
   }
 }
 
+private func dismissCommentsKeyboard() {
+  #if canImport(UIKit)
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+  #endif
+}
+
 /// The thread as the view shows it.
 @MainActor
 final class CommentsModel: ObservableObject {
   private(set) var client: CalmLensCommentsClient?
   private(set) var threadKey: String
+  private var threadURL: String?
+  private var threadTitle: String?
   private var configuredKey: String?
   @Published var thread: CommentThread?
   @Published var comments: [Comment] = []
@@ -495,17 +539,21 @@ final class CommentsModel: ObservableObject {
   private var replyCursors: [String: String] = [:]
   private var loadGeneration: UInt64 = 0
 
-  init(projectId: String, thread: String, namespace: String? = nil, baseURL: String?, humanCheck: any HumanCheck, transport: (any CalmLensTransport)?,
-    liveTransport: (any CalmLensLiveTransport)? = nil)
+  init(projectId: String, thread: String, namespace: String? = nil, url: String? = nil, title: String? = nil, baseURL: String?, humanCheck: any HumanCheck,
+    transport: (any CalmLensTransport)?, liveTransport: (any CalmLensLiveTransport)? = nil)
   {
     client = try? CalmLensCommentsClient(projectId: projectId, namespace: namespace, baseURL: baseURL, humanCheck: humanCheck, transport: transport,
       liveTransport: liveTransport)
     threadKey = thread
+    threadURL = url
+    threadTitle = title
   }
 
-  func configure(projectId: String, thread: String, namespace: String?, baseURL: String?, humanCheck: any HumanCheck,
+  func configure(projectId: String, thread: String, namespace: String?, url: String? = nil, title: String? = nil, baseURL: String?, humanCheck: any HumanCheck,
     transport: (any CalmLensTransport)?, liveTransport: (any CalmLensLiveTransport)?)
   {
+    threadURL = url
+    threadTitle = title
     let key = "\(projectId)|\(thread)|\(namespace ?? "")|\(baseURL ?? "")"
     if configuredKey == nil {
       configuredKey = key
@@ -759,7 +807,7 @@ final class CommentsModel: ObservableObject {
         let type = try url.resourceValues(forKeys: [.contentTypeKey]).contentType
         return try AppUpload.file(url, contentType: type?.preferredMIMEType ?? "application/octet-stream")
       }
-      return try await client.post(thread: threadKey, parentId: parent, body: body, attachments: uploads)
+      return try await client.post(thread: threadKey, parentId: parent, body: body, attachments: uploads, url: threadURL, title: threadTitle)
     }
     guard reader == authorToken else { return nil }
     if let posted, posted.status != "removed" {

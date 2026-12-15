@@ -4,6 +4,7 @@
 // through the server API with its folder, its public ID as `externalId` and its tags, in batches
 // with resume.
 
+import { createHash } from "node:crypto";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { CalmLensError } from "../client/CalmLensError";
 import type CalmLensServerClient from "../client/CalmLensServerClient";
@@ -11,6 +12,8 @@ import { parseCsv } from "./comments";
 
 export const MEDIA_IMPORT_SOURCES = ["cloudinary"] as const;
 export type MediaImportSource = (typeof MEDIA_IMPORT_SOURCES)[number];
+export const MEDIA_VISIBILITIES = ["public", "private"] as const;
+export type MediaVisibility = (typeof MEDIA_VISIBILITIES)[number];
 
 /** One asset to copy: where to fetch it and what to call it. */
 export interface MediaImportItem {
@@ -291,18 +294,52 @@ export interface MediaImportSourceReader {
   pages: (cursor: string | null) => AsyncIterable<MediaImportPage>;
 }
 
+const fingerprintItems = (items: readonly MediaImportItem[]): string => {
+  const hash = createHash("sha256");
+  for (const item of items) {
+    hash.update(
+      JSON.stringify([
+        item.publicId,
+        item.url,
+        item.folder,
+        item.name,
+        item.tags,
+        item.context,
+        item.bytes ?? null,
+      ]),
+    );
+    hash.update("\0");
+  }
+  return hash.digest("hex").slice(0, 16);
+};
+
 /** Pages of a list read from files, `batchSize` items each; the cursor is the offset. */
 export const listSource = (
   key: string,
   items: MediaImportItem[],
   batchSize: number,
 ): MediaImportSourceReader => ({
-  key: `${key}:${items.length}:${items[0]?.publicId ?? ""}`,
+  key: `${key}:${items.length}:${fingerprintItems(items)}`,
   pages: async function* (cursor) {
     for (let start = Number(cursor ?? 0); start < items.length; start += batchSize) {
       yield { cursor: String(start), items: items.slice(start, start + batchSize) };
     }
   },
+});
+
+export interface MediaImportScope {
+  projectId?: string;
+  folderId?: string | null;
+  visibility?: MediaVisibility;
+}
+
+/** Scopes a media source key by target project, folder and visibility so progress stays isolated. */
+export const scopeMediaSource = (
+  source: MediaImportSourceReader,
+  scope: MediaImportScope,
+): MediaImportSourceReader => ({
+  key: `${source.key}|project=${scope.projectId ?? ""}|folder=${scope.folderId ?? ""}|visibility=${scope.visibility ?? ""}`,
+  pages: source.pages,
 });
 
 const cloudinaryItem = (resource: CloudinaryResource): MediaImportItem => {
@@ -573,6 +610,18 @@ const ancestorPaths = (clean: string): string[] => {
   return paths;
 };
 
+/** Counts the distinct folder paths that importing `items` uses or creates. */
+export const countMediaFolders = (items: readonly Pick<MediaImportItem, "folder">[]): number => {
+  const paths = new Set<string>();
+  for (const item of items) {
+    if (!item.folder) continue;
+    for (const path of ancestorPaths(normalizeFolderPath(item.folder))) {
+      paths.add(path);
+    }
+  }
+  return paths.size;
+};
+
 /**
  * Uploads through a server client: by URL, which CalmLens fetches itself, or for originals over
  * the remote URL limit, downloaded here and sent in parts. Folder paths are created as needed under
@@ -581,7 +630,11 @@ const ancestorPaths = (clean: string): string[] => {
  */
 export const clientTarget = (
   client: CalmLensServerClient,
-  options: { rootFolderId?: string | null; fetch?: typeof fetch } = {},
+  options: {
+    rootFolderId?: string | null;
+    visibility?: MediaVisibility;
+    fetch?: typeof fetch;
+  } = {},
 ): MediaImportTarget => {
   const fetcher = options.fetch ?? fetch;
   const folders = new Map<string, Promise<string | null>>();
@@ -685,6 +738,7 @@ export const clientTarget = (
           name: item.name,
           externalId: item.publicId,
           folderId: folderPath ? await folderId(folderPath) : (options.rootFolderId ?? null),
+          ...(options.visibility ? { visibility: options.visibility } : {}),
           ...(item.tags.length ? { tags: item.tags } : {}),
           ...(Object.keys(item.context).length
             ? {

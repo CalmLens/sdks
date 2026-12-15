@@ -35,37 +35,37 @@ const COMMON_VIEWER_PROPS = {
   /** The asset's display info (`getAssetInfo`), or the asset from the API. */
   asset: { type: Object as PropType<ViewerAsset>, required: true as const },
   /** Returns a fresh asset URL once a signed one expires. */
-  onExpired: optional(Function as PropType<() => string | Promise<string>>),
-  viewerClaims: optional(Object as PropType<ViewerClaims>),
-  label: optional(String),
-  icons: optional(Object as PropType<WidgetIcons>),
-  messages: optional(Object as PropType<Partial<ViewerMessages>>),
+  onExpired: /* @__PURE__ */ optional(Function as PropType<() => string | Promise<string>>),
+  viewerClaims: /* @__PURE__ */ optional(Object as PropType<ViewerClaims>),
+  label: /* @__PURE__ */ optional(String),
+  icons: /* @__PURE__ */ optional(Object as PropType<WidgetIcons>),
+  messages: /* @__PURE__ */ optional(Object as PropType<Partial<ViewerMessages>>),
 };
 
 const TEXT_VIEWER_PROPS = {
   ...COMMON_VIEWER_PROPS,
   /** Text already available in memory. */
-  text: optional(String),
+  text: /* @__PURE__ */ optional(String),
   /** Custom text loader. */
-  getText: optional(Function as PropType<() => Promise<string>>),
+  getText: /* @__PURE__ */ optional(Function as PropType<() => Promise<string>>),
 };
 
 const DOCUMENT_VIEWER_PROPS = {
   ...COMMON_VIEWER_PROPS,
   /** Where pdf.js loads its worker, fonts and decoders from. */
-  pdf: optional(Object as PropType<PdfAssetOptions>),
+  pdf: /* @__PURE__ */ optional(Object as PropType<PdfAssetOptions>),
   /** The page shown first. */
-  initialPage: optional(Number),
+  initialPage: /* @__PURE__ */ optional(Number),
 };
 
 const SPREADSHEET_VIEWER_PROPS = {
   ...COMMON_VIEWER_PROPS,
   /** Extracted spreadsheet text already available in memory. */
-  text: optional(String),
+  text: /* @__PURE__ */ optional(String),
   /** Custom extracted text loader. */
-  getText: optional(Function as PropType<() => Promise<string>>),
+  getText: /* @__PURE__ */ optional(Function as PropType<() => Promise<string>>),
   /** Rows shown at a time. */
-  pageSize: optional(Number),
+  pageSize: /* @__PURE__ */ optional(Number),
 };
 
 const setupViewer =
@@ -113,25 +113,25 @@ const setupViewer =
   };
 
 /** Shows a text asset's text, escaped, in a scrolling region. */
-export const CalmLensTextViewer = defineComponent({
+export const CalmLensTextViewer = /* @__PURE__ */ defineComponent({
   name: "CalmLensTextViewer",
   props: TEXT_VIEWER_PROPS,
   emits: { unavailable: () => true },
-  setup: setupViewer("text"),
+  setup: /* @__PURE__ */ setupViewer("text"),
 });
 
 /** Shows a PDF, or a document rendered as one, a page at a time with pdf.js (loaded lazily). */
-export const CalmLensDocumentViewer = defineComponent({
+export const CalmLensDocumentViewer = /* @__PURE__ */ defineComponent({
   name: "CalmLensDocumentViewer",
   props: DOCUMENT_VIEWER_PROPS,
   emits: { unavailable: () => true },
-  setup: setupViewer("document"),
+  setup: /* @__PURE__ */ setupViewer("document"),
 });
 
 /** Shows a spreadsheet's sheets as tabs and paged tables, from its extracted text. */
-export const CalmLensSpreadsheetViewer = defineComponent({
+export const CalmLensSpreadsheetViewer = /* @__PURE__ */ defineComponent({
   name: "CalmLensSpreadsheetViewer",
   props: SPREADSHEET_VIEWER_PROPS,
   emits: { unavailable: () => true },
-  setup: setupViewer("spreadsheet"),
+  setup: /* @__PURE__ */ setupViewer("spreadsheet"),
 });

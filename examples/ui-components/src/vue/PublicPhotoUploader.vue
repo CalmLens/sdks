@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import "calmlens/styles.css";
 import { type CalmLensUpload, CalmLensUploader } from "calmlens/vue";
 
 const emit = defineEmits<{ uploaded: [upload: CalmLensUpload] }>();

@@ -9,6 +9,10 @@
   const src = $derived(
     assetId ? calmlens.cdn.getAssetUrl({ projectId, assetId, resource: "rendered", lens: "avatar" }) : undefined,
   );
+  $effect(() => {
+    src;
+    failed = false;
+  });
 </script>
 
 {#if src && (status === "allowed" || status === "limited") && !failed}

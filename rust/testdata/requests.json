@@ -5506,7 +5506,8 @@
           "attachments": [],
           "status": "published",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "revision": 0
         }
       ],
       "likes": [
@@ -6102,7 +6103,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "revision": 2
         }
       ],
       "hasMore": false,
@@ -6151,7 +6153,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "revision": 2
         }
       ],
       "hasMore": false,
@@ -6190,7 +6193,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null
+      "editedAt": null,
+      "revision": 2
     }
   },
   {
@@ -6230,7 +6234,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null
+      "editedAt": null,
+      "revision": 2
     }
   },
   {
@@ -151662,7 +151667,8 @@
           ],
           "status": "published",
           "createdAt": 1,
-          "editedAt": 1
+          "editedAt": 1,
+          "revision": 1
         }
       ],
       "likes": [
@@ -151733,7 +151739,8 @@
           ],
           "status": "limited",
           "createdAt": 1,
-          "editedAt": 1
+          "editedAt": 1,
+          "revision": 1
         }
       ],
       "likes": [
@@ -151804,7 +151811,8 @@
           ],
           "status": "pending",
           "createdAt": 1,
-          "editedAt": 1
+          "editedAt": 1,
+          "revision": 1
         }
       ],
       "likes": [
@@ -151875,7 +151883,8 @@
           ],
           "status": "removed",
           "createdAt": 1,
-          "editedAt": 1
+          "editedAt": 1,
+          "revision": 1
         }
       ],
       "likes": [
@@ -151946,7 +151955,8 @@
           ],
           "status": "deleted",
           "createdAt": 1,
-          "editedAt": 1
+          "editedAt": 1,
+          "revision": 1
         }
       ],
       "likes": [
@@ -153323,7 +153333,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1,
-          "editedAt": 1
+          "editedAt": 1,
+          "revision": 1
         }
       ],
       "nextCursor": "example",
@@ -153370,7 +153381,8 @@
           "replyCount": 1,
           "source": "imported",
           "createdAt": 1,
-          "editedAt": 1
+          "editedAt": 1,
+          "revision": 1
         }
       ],
       "nextCursor": "example",
@@ -153417,7 +153429,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1,
-          "editedAt": 1
+          "editedAt": 1,
+          "revision": 1
         }
       ],
       "nextCursor": "example",
@@ -153464,7 +153477,8 @@
           "replyCount": 1,
           "source": "imported",
           "createdAt": 1,
-          "editedAt": 1
+          "editedAt": 1,
+          "revision": 1
         }
       ],
       "nextCursor": "example",
@@ -153511,7 +153525,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1,
-          "editedAt": 1
+          "editedAt": 1,
+          "revision": 1
         }
       ],
       "nextCursor": "example",
@@ -153558,7 +153573,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1,
-      "editedAt": 1
+      "editedAt": 1,
+      "revision": 1
     },
     "fullModel": true
   },
@@ -153601,7 +153617,8 @@
       "replyCount": 1,
       "source": "imported",
       "createdAt": 1,
-      "editedAt": 1
+      "editedAt": 1,
+      "revision": 1
     },
     "fullModel": true
   },
@@ -153644,7 +153661,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1,
-      "editedAt": 1
+      "editedAt": 1,
+      "revision": 1
     },
     "fullModel": true
   },
@@ -153687,7 +153705,8 @@
       "replyCount": 1,
       "source": "imported",
       "createdAt": 1,
-      "editedAt": 1
+      "editedAt": 1,
+      "revision": 1
     },
     "fullModel": true
   },
@@ -153730,7 +153749,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1,
-      "editedAt": 1
+      "editedAt": 1,
+      "revision": 1
     },
     "fullModel": true
   },
@@ -153778,7 +153798,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1,
-      "editedAt": 1
+      "editedAt": 1,
+      "revision": 1
     },
     "fullModel": true
   },
@@ -153826,7 +153847,8 @@
       "replyCount": 1,
       "source": "imported",
       "createdAt": 1,
-      "editedAt": 1
+      "editedAt": 1,
+      "revision": 1
     },
     "fullModel": true
   },
@@ -153874,7 +153896,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1,
-      "editedAt": 1
+      "editedAt": 1,
+      "revision": 1
     },
     "fullModel": true
   },
@@ -153922,7 +153945,8 @@
       "replyCount": 1,
       "source": "imported",
       "createdAt": 1,
-      "editedAt": 1
+      "editedAt": 1,
+      "revision": 1
     },
     "fullModel": true
   },
@@ -153970,7 +153994,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1,
-      "editedAt": 1
+      "editedAt": 1,
+      "revision": 1
     },
     "fullModel": true
   },
@@ -170729,7 +170754,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "thread.closed"
+        "post.unfeatured"
       ]
     },
     "fullModel": true
@@ -170764,6 +170789,57 @@
           "description": "example",
           "resource": {
             "kind": "asset",
+            "id": "example",
+            "externalId": "example",
+            "sequence": 1
+          },
+          "facts": [
+            {
+              "key": "asset-name",
+              "value": "example"
+            }
+          ],
+          "createdAt": 1767225600000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true,
+      "excludedTypes": [
+        "thread.closed"
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "actor": {
+            "type": "api-key",
+            "id": "example"
+          },
+          "type": "asset.uploaded",
+          "severity": "high",
+          "title": "example",
+          "description": "example",
+          "resource": {
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170806,15 +170882,15 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "api-key",
+            "type": "automated",
             "id": "example"
           },
           "type": "asset.uploaded",
-          "severity": "high",
+          "severity": "low",
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170857,15 +170933,15 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "automated",
+            "type": "system",
             "id": "example"
           },
           "type": "asset.uploaded",
-          "severity": "low",
+          "severity": "high",
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "author",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170908,15 +170984,15 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "system",
+            "type": "user",
             "id": "example"
           },
           "type": "asset.uploaded",
-          "severity": "high",
+          "severity": "low",
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "author",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170959,15 +171035,15 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "user",
+            "type": "api-key",
             "id": "example"
           },
           "type": "asset.uploaded",
-          "severity": "low",
+          "severity": "high",
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -171010,15 +171086,15 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "api-key",
+            "type": "automated",
             "id": "example"
           },
           "type": "asset.uploaded",
-          "severity": "high",
+          "severity": "low",
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -171061,15 +171137,15 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "automated",
+            "type": "system",
             "id": "example"
           },
           "type": "asset.uploaded",
-          "severity": "low",
+          "severity": "high",
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "author",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -171112,15 +171188,15 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "system",
+            "type": "user",
             "id": "example"
           },
           "type": "asset.uploaded",
-          "severity": "high",
+          "severity": "low",
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "author",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -171163,57 +171239,6 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "user",
-            "id": "example"
-          },
-          "type": "asset.uploaded",
-          "severity": "low",
-          "title": "example",
-          "description": "example",
-          "resource": {
-            "kind": "asset",
-            "id": "example",
-            "externalId": "example",
-            "sequence": 1
-          },
-          "facts": [
-            {
-              "key": "asset-name",
-              "value": "example"
-            }
-          ],
-          "createdAt": 1767225600000
-        }
-      ],
-      "nextCursor": "example",
-      "hasMore": true,
-      "excludedTypes": [
-        "api-key.created"
-      ]
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "events.list",
-    "options": {
-      "cursor": "123_abc",
-      "pageSize": 100
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/projects/project-1/events",
-      "query": {
-        "cursor": "123_abc",
-        "pageSize": "100"
-      },
-      "body": null
-    },
-    "response": {
-      "items": [
-        {
-          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
-          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-          "actor": {
             "type": "api-key",
             "id": "example"
           },
@@ -171239,7 +171264,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "api-key.revoked"
+        "api-key.created"
       ]
     },
     "fullModel": true
@@ -171290,7 +171315,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "api-key.deleted"
+        "api-key.revoked"
       ]
     },
     "fullModel": true
@@ -171341,7 +171366,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "connector.disabled"
+        "api-key.deleted"
       ]
     },
     "fullModel": true
@@ -171392,7 +171417,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "connection.connected"
+        "connector.disabled"
       ]
     },
     "fullModel": true
@@ -171443,7 +171468,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "connection.disconnected"
+        "connection.connected"
       ]
     },
     "fullModel": true
@@ -171478,6 +171503,57 @@
           "description": "example",
           "resource": {
             "kind": "api-key",
+            "id": "example",
+            "externalId": "example",
+            "sequence": 1
+          },
+          "facts": [
+            {
+              "key": "asset-name",
+              "value": "example"
+            }
+          ],
+          "createdAt": 1767225600000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true,
+      "excludedTypes": [
+        "connection.disconnected"
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "actor": {
+            "type": "system",
+            "id": "example"
+          },
+          "type": "asset.uploaded",
+          "severity": "high",
+          "title": "example",
+          "description": "example",
+          "resource": {
+            "kind": "author",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -188307,7 +188383,8 @@
           "attachments": [],
           "status": "published",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "revision": 0
         }
       ],
       "likes": [
@@ -188373,7 +188450,8 @@
           "attachments": [],
           "status": "published",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "revision": 0
         }
       ],
       "likes": [
@@ -190279,6 +190357,45 @@
     }
   },
   {
+    "operation": "threads.update",
+    "options": {
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "status": "closed",
+      "premoderation": null,
+      "title": null,
+      "revision": 1
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/threads/thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "query": {},
+      "body": {
+        "status": "closed",
+        "premoderation": null,
+        "title": null,
+        "revision": 1
+      }
+    },
+    "response": {
+      "id": "thr-1",
+      "namespace": "default",
+      "projectId": "proj-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "premoderation": null,
+      "postCount": 12,
+      "createdAt": 1760000000000,
+      "lastPostAt": 1760000900000,
+      "revision": 3
+    },
+    "inputContract": {
+      "field": "revision",
+      "location": "body"
+    }
+  },
+  {
     "operation": "posts.list",
     "options": {},
     "request": {
@@ -190310,7 +190427,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "revision": 2
         }
       ],
       "hasMore": false,
@@ -190357,7 +190475,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "revision": 2
         }
       ],
       "hasMore": false,
@@ -190404,7 +190523,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "revision": 2
         }
       ],
       "hasMore": false,
@@ -190451,7 +190571,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "revision": 2
         }
       ],
       "hasMore": false,
@@ -190498,7 +190619,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "revision": 2
         }
       ],
       "hasMore": false,
@@ -190545,7 +190667,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "revision": 2
         }
       ],
       "hasMore": false,
@@ -190592,7 +190715,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "revision": 2
         }
       ],
       "hasMore": false,
@@ -190639,7 +190763,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "revision": 2
         }
       ],
       "hasMore": false,
@@ -190686,7 +190811,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "revision": 2
         }
       ],
       "hasMore": false,
@@ -190733,7 +190859,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "revision": 2
         }
       ],
       "hasMore": false,
@@ -190776,7 +190903,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null
+      "editedAt": null,
+      "revision": 2
     },
     "inputContract": {
       "minimal": true,
@@ -190817,7 +190945,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null
+      "editedAt": null,
+      "revision": 2
     },
     "inputContract": {
       "field": "postId",
@@ -190856,7 +190985,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null
+      "editedAt": null,
+      "revision": 2
     },
     "inputContract": {
       "minimal": true,
@@ -190902,7 +191032,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null
+      "editedAt": null,
+      "revision": 2
     },
     "inputContract": {
       "field": "postId",
@@ -190946,7 +191077,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null
+      "editedAt": null,
+      "revision": 2
     },
     "inputContract": {
       "field": "featured",
@@ -190990,7 +191122,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null
+      "editedAt": null,
+      "revision": 2
     },
     "inputContract": {
       "field": "status",
@@ -191034,10 +191167,58 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null
+      "editedAt": null,
+      "revision": 2
     },
     "inputContract": {
       "field": "status",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "posts.update",
+    "options": {
+      "postId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "featured": true,
+      "status": "removed",
+      "revision": 1
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/posts/post_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "query": {},
+      "body": {
+        "featured": true,
+        "status": "removed",
+        "revision": 1
+      }
+    },
+    "response": {
+      "id": "post-2",
+      "projectId": "proj-1",
+      "threadId": "thr-1",
+      "parentId": "post-1",
+      "depth": 1,
+      "author": {
+        "authorId": "athr-1",
+        "name": "Priya",
+        "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
+      },
+      "body": "Great piece.",
+      "attachments": [],
+      "status": "published",
+      "removedBy": null,
+      "assetId": "asset-1",
+      "featured": true,
+      "likes": 4,
+      "replyCount": 1,
+      "source": "posted",
+      "createdAt": 1760000100000,
+      "editedAt": null,
+      "revision": 2
+    },
+    "inputContract": {
+      "field": "revision",
       "location": "body"
     }
   },
@@ -203826,6 +204007,36 @@
         "cursor": "123_abc",
         "pageSize": "100",
         "types": "post.featured"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [],
+      "nextCursor": "123_abc",
+      "hasMore": false,
+      "excludedTypes": []
+    },
+    "inputContract": {
+      "field": "types",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100,
+      "types": [
+        "post.unfeatured"
+      ]
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100",
+        "types": "post.unfeatured"
       },
       "body": null
     },

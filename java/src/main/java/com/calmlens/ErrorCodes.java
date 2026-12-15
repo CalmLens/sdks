@@ -233,10 +233,14 @@ public final class ErrorCodes {
   public static final String DISCUSSIONS_DISABLED = "discussions/disabled";
   /** {@code thread/not-found} (HTTP 404). */
   public static final String THREAD_NOT_FOUND = "thread/not-found";
+  /** {@code thread/changed} (HTTP 409). */
+  public static final String THREAD_CHANGED = "thread/changed";
   /** {@code thread/closed} (HTTP 409). */
   public static final String THREAD_CLOSED = "thread/closed";
   /** {@code post/not-found} (HTTP 404). */
   public static final String POST_NOT_FOUND = "post/not-found";
+  /** {@code post/changed} (HTTP 409). */
+  public static final String POST_CHANGED = "post/changed";
   /** {@code post/not-own} (HTTP 403). */
   public static final String POST_NOT_OWN = "post/not-own";
   /** {@code post/edit-refused} (HTTP 422). */
@@ -496,8 +500,10 @@ public final class ErrorCodes {
       Map.entry(CLIENT_TOKEN_RATE_LIMITED, 429),
       Map.entry(DISCUSSIONS_DISABLED, 403),
       Map.entry(THREAD_NOT_FOUND, 404),
+      Map.entry(THREAD_CHANGED, 409),
       Map.entry(THREAD_CLOSED, 409),
       Map.entry(POST_NOT_FOUND, 404),
+      Map.entry(POST_CHANGED, 409),
       Map.entry(POST_NOT_OWN, 403),
       Map.entry(POST_EDIT_REFUSED, 422),
       Map.entry(POST_PARENT_NOT_FOUND, 422),

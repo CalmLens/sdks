@@ -39,7 +39,7 @@ final class MockServerClientTest extends TestCase
     {
         $mock = new MockServerClient();
         try {
-            $mock->client()->assets->retrieve(['assetId' => 'asset_missing']);
+            $mock->client()->assets->retrieve(['assetId' => 'asset_00000000000000000000']);
             self::fail('expected asset/not-found');
         } catch (CalmLensException $error) {
             self::assertSame('asset/not-found', $error->errorCode);
@@ -264,14 +264,14 @@ final class MockServerClientTest extends TestCase
         $mock->enqueueJson(['code' => 'server/unavailable'], 503);
         $client = $mock->client();
         try {
-            $client->assets->retrieve(['assetId' => 'missing']);
+            $client->assets->retrieve(['assetId' => 'asset_00000000000000000000']);
             self::fail('Expected the queued error');
         } catch (CalmLensException $error) {
             self::assertSame(['server/unavailable', 503], [$error->errorCode, $error->status]);
         }
         self::assertSame(0, $mock->pending());
         try {
-            $client->assets->retrieve(['assetId' => 'missing']);
+            $client->assets->retrieve(['assetId' => 'asset_00000000000000000000']);
             self::fail('Expected not found');
         } catch (CalmLensException $error) {
             self::assertSame(['asset/not-found', 404], [$error->errorCode, $error->status]);

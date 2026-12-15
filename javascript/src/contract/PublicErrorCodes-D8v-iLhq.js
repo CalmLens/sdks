@@ -327,7 +327,7 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	SIGNED_URL_NOT_GRANTED: new ErrorCode({
 		id: "signed-url/not-granted",
-		defaultMessage: "This signed asset URL doesn't grant what the request asks for: the original file needs a URL signed for the original resource, and a URL signed for a lens serves only that lens's rendered and preview images, without overlays of its own. Sign a URL for what you serve.",
+		defaultMessage: "This signed asset URL doesn't grant what the request asks for: the original file needs a URL signed for the original resource, a lens grant serves only that lens's rendered and preview images without overlays of its own, and a transform grant serves only its signed resource and transform options. Sign a URL for what you serve.",
 		status: 403
 	}),
 	VALIDATION_INVALID_REQUEST: new ErrorCode({
@@ -767,7 +767,7 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	PROJECT_ORIGIN_NOT_ALLOWED: new ErrorCode({
 		id: "project/origin-not-allowed",
-		defaultMessage: "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, in the project's settings.",
+		defaultMessage: "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, under Platforms in the portal.",
 		status: 403
 	}),
 	CLIENT_TOKEN_REQUIRED: new ErrorCode({
@@ -805,6 +805,11 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "Thread not found.",
 		status: 404
 	}),
+	THREAD_CHANGED: new ErrorCode({
+		id: "thread/changed",
+		defaultMessage: "The thread changed after you read it. Read the thread again and retry with its new `revision`.",
+		status: 409
+	}),
 	THREAD_CLOSED: new ErrorCode({
 		id: "thread/closed",
 		defaultMessage: "This thread is closed to new posts.",
@@ -814,6 +819,11 @@ const PUBLIC_ERROR_CODES = {
 		id: "post/not-found",
 		defaultMessage: "Post not found.",
 		status: 404
+	}),
+	POST_CHANGED: new ErrorCode({
+		id: "post/changed",
+		defaultMessage: "The post changed after you read it. Read the post again and retry with its new `revision`.",
+		status: 409
 	}),
 	POST_NOT_OWN: new ErrorCode({
 		id: "post/not-own",
@@ -1002,7 +1012,7 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	UPLOADER_ORIGIN_NOT_ALLOWED: new ErrorCode({
 		id: "uploader/origin-not-allowed",
-		defaultMessage: "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, in the project's settings.",
+		defaultMessage: "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, under Platforms in the portal.",
 		status: 403
 	}),
 	UPLOADER_FIELD_NOT_ALLOWED: new ErrorCode({

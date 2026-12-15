@@ -1805,12 +1805,13 @@ public struct DiscussionPost: CalmLensResult {
   public var source: DiscussionPost.Source
   public var createdAt: Int
   public var editedAt: Int?
+  public var revision: Int
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(id: String, projectId: String, threadId: String, parentId: String? = nil, depth: Int, author: DiscussionPost.Author, body: String, status: AuthorExport.Post.Status, removedBy: DiscussionPost.RemovedBy? = nil, assetId: String? = nil, attachments: [AuthorExport.Post.Attachment], featured: Bool, likes: Int, replyCount: Int, source: DiscussionPost.Source, createdAt: Int, editedAt: Int? = nil) {
+  public init(id: String, projectId: String, threadId: String, parentId: String? = nil, depth: Int, author: DiscussionPost.Author, body: String, status: AuthorExport.Post.Status, removedBy: DiscussionPost.RemovedBy? = nil, assetId: String? = nil, attachments: [AuthorExport.Post.Attachment], featured: Bool, likes: Int, replyCount: Int, source: DiscussionPost.Source, createdAt: Int, editedAt: Int? = nil, revision: Int) {
     self.id = id
     self.projectId = projectId
     self.threadId = threadId
@@ -1828,9 +1829,10 @@ public struct DiscussionPost: CalmLensResult {
     self.source = source
     self.createdAt = createdAt
     self.editedAt = editedAt
+    self.revision = revision
   }
 
-  public static let knownKeys: Set<String> = ["id", "projectId", "threadId", "parentId", "depth", "author", "body", "status", "removedBy", "assetId", "attachments", "featured", "likes", "replyCount", "source", "createdAt", "editedAt"]
+  public static let knownKeys: Set<String> = ["id", "projectId", "threadId", "parentId", "depth", "author", "body", "status", "removedBy", "assetId", "attachments", "featured", "likes", "replyCount", "source", "createdAt", "editedAt", "revision"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -1851,6 +1853,7 @@ public struct DiscussionPost: CalmLensResult {
     self.source = try container.decode(DiscussionPost.Source.self, forKey: "source")
     self.createdAt = try container.decode(Int.self, forKey: "createdAt")
     self.editedAt = try container.decodeIfPresent(Int.self, forKey: "editedAt")
+    self.revision = try container.decode(Int.self, forKey: "revision")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
 
@@ -1873,6 +1876,7 @@ public struct DiscussionPost: CalmLensResult {
     try container.encode(self.source, forKey: "source")
     try container.encode(self.createdAt, forKey: "createdAt")
     try container.encodeOrNull(self.editedAt, forKey: "editedAt")
+    try container.encode(self.revision, forKey: "revision")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
@@ -2473,6 +2477,7 @@ public struct EventType: CalmLensOpenEnum {
   public static let postRemoved: Self = "post.removed"
   public static let postRestored: Self = "post.restored"
   public static let postFeatured: Self = "post.featured"
+  public static let postUnfeatured: Self = "post.unfeatured"
   public static let threadClosed: Self = "thread.closed"
   public static let threadReopened: Self = "thread.reopened"
   public static let discussionImportCompleted: Self = "discussion.import-completed"
@@ -2490,7 +2495,7 @@ public struct EventType: CalmLensOpenEnum {
   public static let connectionDisconnected: Self = "connection.disconnected"
   public static let connectionActionTaken: Self = "connection.action-taken"
   /// Every value the API documents.
-  public static let allCases: [Self] = [.assetUploaded, .assetClassified, .assetRegionRestricted, .assetAllowed, .assetLimited, .assetAgeRestricted, .assetBlocked, .assetPurged, .assetFailed, .assetProgressUpdated, .assetMediaReady, .assetTagged, .assetDeleted, .assetContentRemoved, .assetTrashed, .assetRestored, .assetReplaced, .assetRetried, .assetReviewRequested, .assetReported, .assetReviewCompleted, .assetHashMatched, .usageFreeUploadsExhausted, .usageUploadsPaused, .uploaderDailyLimitReached, .authorStatusChanged, .authorSignalDetected, .authorProfileChanged, .authorDeleted, .postCreated, .postPublished, .postDeleted, .postRemoved, .postRestored, .postFeatured, .threadClosed, .threadReopened, .discussionImportCompleted, .projectMemberJoined, .projectMemberRemoved, .projectMemberLeft, .projectMemberRoleChanged, .projectInvitationSent, .projectTransferred, .apiKeyCreated, .apiKeyRevoked, .apiKeyDeleted, .connectorDisabled, .connectionConnected, .connectionDisconnected, .connectionActionTaken]
+  public static let allCases: [Self] = [.assetUploaded, .assetClassified, .assetRegionRestricted, .assetAllowed, .assetLimited, .assetAgeRestricted, .assetBlocked, .assetPurged, .assetFailed, .assetProgressUpdated, .assetMediaReady, .assetTagged, .assetDeleted, .assetContentRemoved, .assetTrashed, .assetRestored, .assetReplaced, .assetRetried, .assetReviewRequested, .assetReported, .assetReviewCompleted, .assetHashMatched, .usageFreeUploadsExhausted, .usageUploadsPaused, .uploaderDailyLimitReached, .authorStatusChanged, .authorSignalDetected, .authorProfileChanged, .authorDeleted, .postCreated, .postPublished, .postDeleted, .postRemoved, .postRestored, .postFeatured, .postUnfeatured, .threadClosed, .threadReopened, .discussionImportCompleted, .projectMemberJoined, .projectMemberRemoved, .projectMemberLeft, .projectMemberRoleChanged, .projectInvitationSent, .projectTransferred, .apiKeyCreated, .apiKeyRevoked, .apiKeyDeleted, .connectorDisabled, .connectionConnected, .connectionDisconnected, .connectionActionTaken]
 }
 
 /// The options of `events.list`.
@@ -4193,20 +4198,23 @@ public struct PostsListOptions: CalmLensModel {
 public struct PostsUpdateOptions: CalmLensModel {
   public var featured: Bool?
   public var status: PostsUpdateOptions.Status?
+  public var revision: Int?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(featured: Bool? = nil, status: PostsUpdateOptions.Status? = nil) {
+  public init(featured: Bool? = nil, status: PostsUpdateOptions.Status? = nil, revision: Int? = nil) {
     self.featured = featured
     self.status = status
+    self.revision = revision
   }
 
-  public static let knownKeys: Set<String> = ["featured", "status"]
+  public static let knownKeys: Set<String> = ["featured", "status", "revision"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
     self.featured = try container.decodeIfPresent(Bool.self, forKey: "featured")
     self.status = try container.decodeIfPresent(PostsUpdateOptions.Status.self, forKey: "status")
+    self.revision = try container.decodeIfPresent(Int.self, forKey: "revision")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
 
@@ -4214,6 +4222,7 @@ public struct PostsUpdateOptions: CalmLensModel {
     var container = encoder.container(keyedBy: JSONKey.self)
     try container.encodeIfPresent(self.featured, forKey: "featured")
     try container.encodeIfPresent(self.status, forKey: "status")
+    try container.encodeIfPresent(self.revision, forKey: "revision")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
@@ -4594,17 +4603,19 @@ public struct ThreadsUpdateOptions: CalmLensModel {
   public var premoderation: Nullable<DiscussionThread.Premoderation>?
   public var title: Nullable<String>?
   public var url: Nullable<String>?
+  public var revision: Int?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(status: DiscussionThread.Status? = nil, premoderation: Nullable<DiscussionThread.Premoderation>? = nil, title: Nullable<String>? = nil, url: Nullable<String>? = nil) {
+  public init(status: DiscussionThread.Status? = nil, premoderation: Nullable<DiscussionThread.Premoderation>? = nil, title: Nullable<String>? = nil, url: Nullable<String>? = nil, revision: Int? = nil) {
     self.status = status
     self.premoderation = premoderation
     self.title = title
     self.url = url
+    self.revision = revision
   }
 
-  public static let knownKeys: Set<String> = ["status", "premoderation", "title", "url"]
+  public static let knownKeys: Set<String> = ["status", "premoderation", "title", "url", "revision"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -4612,6 +4623,7 @@ public struct ThreadsUpdateOptions: CalmLensModel {
     self.premoderation = try container.decodeNullable(DiscussionThread.Premoderation.self, forKey: "premoderation")
     self.title = try container.decodeNullable(String.self, forKey: "title")
     self.url = try container.decodeNullable(String.self, forKey: "url")
+    self.revision = try container.decodeIfPresent(Int.self, forKey: "revision")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
 
@@ -4621,6 +4633,7 @@ public struct ThreadsUpdateOptions: CalmLensModel {
     try container.encodeNullable(self.premoderation, forKey: "premoderation")
     try container.encodeNullable(self.title, forKey: "title")
     try container.encodeNullable(self.url, forKey: "url")
+    try container.encodeIfPresent(self.revision, forKey: "revision")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
@@ -5530,12 +5543,13 @@ extension AuthorExport {
     public var status: AuthorExport.Post.Status
     public var createdAt: Int
     public var editedAt: Int?
+    public var revision: Int
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
     /// What the API answered to the request that returned this value; it takes no part in comparisons.
     @ResponseMetadata public var lastResponse: LastResponse?
 
-    public init(id: String, threadNamespace: String, threadKey: String, threadUrl: String? = nil, parentId: String? = nil, body: String, attachments: [AuthorExport.Post.Attachment], status: AuthorExport.Post.Status, createdAt: Int, editedAt: Int? = nil) {
+    public init(id: String, threadNamespace: String, threadKey: String, threadUrl: String? = nil, parentId: String? = nil, body: String, attachments: [AuthorExport.Post.Attachment], status: AuthorExport.Post.Status, createdAt: Int, editedAt: Int? = nil, revision: Int) {
       self.id = id
       self.threadNamespace = threadNamespace
       self.threadKey = threadKey
@@ -5546,9 +5560,10 @@ extension AuthorExport {
       self.status = status
       self.createdAt = createdAt
       self.editedAt = editedAt
+      self.revision = revision
     }
 
-    public static let knownKeys: Set<String> = ["id", "threadNamespace", "threadKey", "threadUrl", "parentId", "body", "attachments", "status", "createdAt", "editedAt"]
+    public static let knownKeys: Set<String> = ["id", "threadNamespace", "threadKey", "threadUrl", "parentId", "body", "attachments", "status", "createdAt", "editedAt", "revision"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
@@ -5562,6 +5577,7 @@ extension AuthorExport {
       self.status = try container.decode(AuthorExport.Post.Status.self, forKey: "status")
       self.createdAt = try container.decode(Int.self, forKey: "createdAt")
       self.editedAt = try container.decodeIfPresent(Int.self, forKey: "editedAt")
+      self.revision = try container.decode(Int.self, forKey: "revision")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
@@ -5577,6 +5593,7 @@ extension AuthorExport {
       try container.encode(self.status, forKey: "status")
       try container.encode(self.createdAt, forKey: "createdAt")
       try container.encodeOrNull(self.editedAt, forKey: "editedAt")
+      try container.encode(self.revision, forKey: "revision")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }

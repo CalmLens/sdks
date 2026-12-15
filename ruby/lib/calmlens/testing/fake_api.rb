@@ -3039,6 +3039,9 @@ module CalmLens
       def route_asset(method, action, id, query)
         return nil if method == 'DELETE' && action.nil?
 
+        if ((method == 'GET' && action.nil?) || (method == 'POST' && action == 'decisions')) && !id.match?(ASSET_ID_PATTERN)
+          invalid!('validation/invalid-format', 'assetId', id)
+        end
         retrieve_trashed = method == 'GET' && action.nil? && include_trashed?(query)
         restore = method == 'POST' && action == 'restore'
         item = find_own_asset!(id, include_trashed: retrieve_trashed || restore)
@@ -3461,7 +3464,8 @@ module CalmLens
             { 'id' => post['id'], 'threadNamespace' => thread ? thread['namespace'] : 'default',
               'threadKey' => thread ? thread['key'] : '', 'threadUrl' => thread&.fetch('url'),
               'parentId' => post['parentId'], 'body' => post['body'], 'attachments' => [],
-              'status' => post['status'], 'createdAt' => post['createdAt'], 'editedAt' => post['editedAt'] }
+              'status' => post['status'], 'createdAt' => post['createdAt'], 'editedAt' => post['editedAt'],
+              'revision' => post['revision'] }
           end,
           'likes' => [] }
       end
@@ -3978,7 +3982,7 @@ module CalmLens
         when 'removed' then post['removedBy'] ||= 'moderator'
         when 'deleted' then post['removedBy'] = nil
         end
-        post.merge!('status' => status, 'body' => text, 'updatedAt' => @now.call)
+        post.merge!('status' => status, 'body' => text, 'revision' => post['revision'] + 1, 'updatedAt' => @now.call)
       end
 
       def import_post(project_id, line, thread, parent)
@@ -3989,7 +3993,7 @@ module CalmLens
                  'authorId' => author['authorId'], 'body' => deleted ? '' : line['body'], 'status' => line['status'],
                  'removedBy' => line['status'] == 'removed' ? 'moderator' : nil, 'featured' => false, 'likes' => 0,
                  'source' => 'imported', 'importId' => line['id'], 'createdAt' => line['createdAt'], 'editedAt' => nil,
-                 'updatedAt' => @now.call }
+                 'revision' => 1, 'updatedAt' => @now.call }
         @state.posts[post['id']] = post
         thread['lastPostAt'] = [thread['lastPostAt'] || 0, post['createdAt']].max if visible_post?(post)
       end
@@ -4067,17 +4071,28 @@ module CalmLens
         end
       end
 
+      def check_positive_revision(json)
+        return nil unless json.key?('revision')
+
+        revision = json['revision']
+        invalid!('validation/invalid-type', 'revision', revision) unless whole_number?(revision)
+        invalid!('validation/too-small', 'revision', revision) if revision < 1
+        revision.to_i
+      end
+
       # `PATCH /threads/:threadId`: each field given changes, and the revision moves on.
       def update_thread(thread_id, json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', %w[status premoderation title url])
+        reject_unknown_keys(json, '', %w[status premoderation title url revision])
         invalid!('validation/invalid-value', 'status', json['status']) if json.key?('status') && !%w[open closed].include?(json['status'])
         check_enum(json['premoderation'], 'premoderation', DISCUSSION_PREMODERATIONS) unless json['premoderation'].nil?
         changes = json.slice('status', 'premoderation')
         changes['title'] = check_thread_title(json['title'], 'title') if json.key?('title')
         changes['url'] = check_http_url(json['url'], 'url') if json.key?('url')
+        revision = check_positive_revision(json)
         thread = find_thread(thread_id)
-        thread.merge!(changes, 'revision' => thread['revision'] + 1)
+        fail!(ErrorCodes::THREAD_CHANGED) if revision && revision != thread['revision']
+        thread.merge!(changes, 'revision' => thread['revision'] + 1) unless changes.empty?
         show_thread(thread)
       end
 
@@ -4093,7 +4108,8 @@ module CalmLens
           'body' => post['body'], 'attachments' => [], 'status' => post['status'],
           'removedBy' => post['removedBy'], 'assetId' => nil,
           'featured' => post['featured'], 'likes' => post['likes'], 'replyCount' => replies,
-          'source' => post['source'], 'createdAt' => post['createdAt'], 'editedAt' => post['editedAt'] }
+          'source' => post['source'], 'createdAt' => post['createdAt'], 'editedAt' => post['editedAt'],
+          'revision' => post['revision'] }
       end
 
       # `GET /projects/:projectId/posts`: newest first, in any status, by thread, author or status.
@@ -4124,18 +4140,49 @@ module CalmLens
       # and `published` restores only a post a moderator took down.
       def update_post(post_id, json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', %w[featured status])
+        reject_unknown_keys(json, '', %w[featured status revision])
         invalid!('validation/invalid-type', 'featured', json['featured']) if json.key?('featured') && !boolean?(json['featured'])
         check_enum(json['status'], 'status', %w[removed published]) if json.key?('status')
+        revision = check_positive_revision(json)
         post = find_post(post_id)
-        post['featured'] = json['featured'] if json.key?('featured')
-        if json['status'] == 'removed' && post['status'] != 'deleted'
-          post.merge!('status' => 'removed', 'removedBy' => 'moderator')
-        elsif json['status'] == 'published' && post['removedBy'] == 'moderator'
-          post.merge!('status' => 'published', 'removedBy' => nil)
-        end
-        post['updatedAt'] = @now.call
+        fail!(ErrorCodes::POST_CHANGED) if revision && revision != post['revision']
+        apply_post_update(post, json)
         show_post(post)
+      end
+
+      def apply_post_update(post, json)
+        next_status, removed_by, status_changed = next_post_status(post, json['status'])
+        fail!(ErrorCodes::POST_NOT_VISIBLE) if json['featured'] == true && !visible_post?('status' => next_status)
+
+        was_featured = post['featured']
+        if json.key?('featured') || status_changed
+          post['featured'] = json['featured'] if json.key?('featured')
+          post.merge!('status' => next_status, 'removedBy' => removed_by, 'revision' => post['revision'] + 1, 'updatedAt' => @now.call)
+        end
+        record_post_feature_event(post) if post['featured'] != was_featured
+      end
+
+      def next_post_status(post, status)
+        if status == 'removed' && post['status'] != 'deleted'
+          ['removed', 'moderator', true]
+        elsif status == 'published' && post['removedBy'] == 'moderator'
+          ['published', nil, true]
+        else
+          [post['status'], post['removedBy'], false]
+        end
+      end
+
+      def record_post_feature_event(post)
+        thread = @state.threads[post['threadId']]
+        type = post['featured'] ? 'post.featured' : 'post.unfeatured'
+        facts = [
+          { 'key' => 'thread-namespace', 'value' => thread ? thread['namespace'] : 'default' },
+          { 'key' => 'thread-id', 'value' => post['threadId'] },
+          { 'key' => 'thread-key', 'value' => thread ? thread['key'] : '' },
+          { 'key' => 'post-id', 'value' => post['id'] },
+          { 'key' => 'author-id', 'value' => post['authorId'] }
+        ]
+        add_event('type' => type, 'facts' => facts)
       end
 
       # Hash lists and their entries. Uploads are not compared with them.

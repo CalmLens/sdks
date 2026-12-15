@@ -213,10 +213,14 @@ const (
 	CodeDiscussionsDisabled ErrorCode = "discussions/disabled"
 	// CodeThreadNotFound is returned with HTTP 404.
 	CodeThreadNotFound ErrorCode = "thread/not-found"
+	// CodeThreadChanged is returned with HTTP 409.
+	CodeThreadChanged ErrorCode = "thread/changed"
 	// CodeThreadClosed is returned with HTTP 409.
 	CodeThreadClosed ErrorCode = "thread/closed"
 	// CodePostNotFound is returned with HTTP 404.
 	CodePostNotFound ErrorCode = "post/not-found"
+	// CodePostChanged is returned with HTTP 409.
+	CodePostChanged ErrorCode = "post/changed"
 	// CodePostNotOwn is returned with HTTP 403.
 	CodePostNotOwn ErrorCode = "post/not-own"
 	// CodePostParentNotFound is returned with HTTP 422.
@@ -454,8 +458,10 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeClientTokenRateLimited:            429,
 	CodeDiscussionsDisabled:               403,
 	CodeThreadNotFound:                    404,
+	CodeThreadChanged:                     409,
 	CodeThreadClosed:                      409,
 	CodePostNotFound:                      404,
+	CodePostChanged:                       409,
 	CodePostNotOwn:                        403,
 	CodePostParentNotFound:                422,
 	CodePostEditRefused:                   422,

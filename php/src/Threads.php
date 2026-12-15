@@ -61,6 +61,7 @@ final class Threads extends Resource
      *
      * @param array{
      *     threadId: string, status?: 'open'|'closed', premoderation?: ?DiscussionPremoderation, title?: ?string, url?: ?string,
+     *     revision?: int,
      * } $params
      * @param RequestOptions $requestOptions
      * @return DiscussionThread

@@ -44,6 +44,11 @@ for (const kind of ["node", "binary"] as const) {
     const planHelp = (await run(["help", "plan"])).stdout;
     expect(planHelp).toContain("--detailed-exitcode");
     expect(planHelp).not.toContain("--forward-to");
+    const commentsHelp = (await run(["comments", "--help"])).stdout;
+    expect(commentsHelp).toContain("--namespace");
+    const mediaHelp = (await run(["media", "--help"])).stdout;
+    expect(mediaHelp).toContain("--visibility");
+    expect(mediaHelp).toContain("--dry-run");
     expect((await run(["help", "unknown"])).exitCode).toBe(1);
     const directory = await mkdtemp(join(tmpdir(), "calmlens-cli-test-"));
     const projectId = EXAMPLE_IDS.proj;
@@ -137,6 +142,50 @@ for (const kind of ["node", "binary"] as const) {
         ok: false,
         error: { code: "cli/error", message: expect.stringContaining("Unknown trigger") },
       });
+
+      // media import --dry-run counts items & folders without API calls or a progress file.
+      const dryCsv = join(directory, "dry.csv");
+      await Bun.write(
+        dryCsv,
+        [
+          "public_id,format,asset_folder,secure_url",
+          "a,jpg,Shop/Shoes,https://example.com/a.jpg",
+          "b,png,Shop/Hats,https://example.com/b.png",
+        ].join("\n"),
+      );
+      const dryRunResult = await run([
+        "media",
+        "import",
+        "--from",
+        "cloudinary",
+        dryCsv,
+        "--visibility",
+        "private",
+        "--dry-run",
+        "--json",
+      ]);
+      expect(dryRunResult.exitCode).toBe(0);
+      expect(JSON.parse(dryRunResult.stdout)).toEqual({
+        dryRun: true,
+        items: 2,
+        folders: 3,
+        folder: null,
+        visibility: "private",
+      });
+      expect(await Bun.file(`${dryCsv}.calmlens-media-import.json`).exists()).toBe(false);
+
+      const badVisibility = await run([
+        "media",
+        "import",
+        "--from",
+        "cloudinary",
+        dryCsv,
+        "--visibility",
+        "internal",
+        ...credentials,
+      ]);
+      expect(badVisibility.exitCode).toBe(1);
+      expect(badVisibility.stderr).toContain("--visibility");
 
       // --json writes API error codes when a request is rejected (including importStopped).
       const rejectServer = Bun.serve({

@@ -72,6 +72,9 @@ public struct AssetView: Sendable, Equatable {
     128: "thumbnail", 640: "sm", 768: "md", 1024: "lg", 1280: "xl", 1536: "2xl",
   ]
 
+  /// Returns the built-in width lens (`sm`..`2xl`) for `width`, if any.
+  public static func builtInWidthLens(for width: Int) -> String? { builtInWidthLenses[width] }
+
   private static let fileIcons = [
     "image": "images", "video": "video", "audio": "audio", "plaintext-document": "documents",
     "multimedia-document": "documents", "website": "documents",

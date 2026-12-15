@@ -19,6 +19,7 @@ use CalmLens\CalmLensObject;
  * @property-read DiscussionPost::STATUS_* $status
  * @property-read int $createdAt
  * @property-read null|int $editedAt
+ * @property-read int $revision
  */
 final class ExportedPost extends CalmLensObject
 {

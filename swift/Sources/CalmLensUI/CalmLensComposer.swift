@@ -70,7 +70,7 @@ public struct CalmLensComposer: View {
     cdnBaseURL: String? = nil,
     humanCheck: (any HumanCheck)? = nil,
     transport: (any CalmLensTransport)? = nil,
-    messages: CalmLensMessages = .comments,
+    messages: CalmLensMessages = .composer,
     onCancel: (() -> Void)? = nil,
     onSubmit: @escaping @Sendable (ComposerSubmission) async throws -> Void
   ) {
@@ -84,7 +84,7 @@ public struct CalmLensComposer: View {
       _internalText = State(initialValue: defaultValue)
       usesExternalBinding = false
     }
-    self.placeholder = placeholder ?? messages["composerPlaceholder"]
+    self.placeholder = placeholder ?? messages["placeholder"]
     self.maxLength = maxLength
     self.allowEmpty = allowEmpty
     self.clearOnSubmit = clearOnSubmit
@@ -155,7 +155,7 @@ public struct CalmLensComposer: View {
           }
         }
       }
-      TextField(messages["composerLabel"], text: draftText, prompt: Text(placeholder), axis: .vertical)
+      TextField(messages["label"], text: draftText, prompt: Text(placeholder), axis: .vertical)
         .lineLimit(2...)
         .textFieldStyle(.plain)
         .accessibilityIdentifier("composer.input")
@@ -189,7 +189,7 @@ public struct CalmLensComposer: View {
             .disabled(busy)
             .accessibilityIdentifier("composer.cancel")
         }
-        Button(busy ? messages["posting"] : messages["post"]) {
+        Button(busy ? messages["submitting"] : messages["submit"]) {
           Task { await submit() }
         }
         .buttonStyle(.borderedProminent)
@@ -211,7 +211,7 @@ public struct CalmLensComposer: View {
       let limit = multiple ? maxFiles : 1
       if files.count + picked.count > limit {
         picked.forEach { $0.cleanup() }
-        errorMessage = messages.format("file/too-many", ["limit": limit])
+        errorMessage = messages["tooManyAttachments"]
         return
       }
       if multiple { files += picked } else {
@@ -254,7 +254,7 @@ public struct CalmLensComposer: View {
         files = []
       }
     } catch let error as CalmLensError {
-      errorMessage = messages.error(error.code)
+      errorMessage = messages.has(error.code) ? messages.error(error.code) : messages["submitFailed"]
     } catch {
       errorMessage = error.localizedDescription
     }

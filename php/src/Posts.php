@@ -64,7 +64,7 @@ final class Posts extends Resource
      * Features a post (`featured`), takes it down (`status` `removed`) or restores one a
      * moderator took down (`status` `published`).
      *
-     * @param array{postId: string, featured?: bool, status?: 'removed'|'published'} $params
+     * @param array{postId: string, featured?: bool, status?: 'removed'|'published', revision?: int} $params
      * @param RequestOptions $requestOptions
      * @return DiscussionPost
      */

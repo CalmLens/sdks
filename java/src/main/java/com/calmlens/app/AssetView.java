@@ -103,6 +103,9 @@ public record AssetView(String kind, String src, List<Source> sources, Integer w
   private static final Map<Integer, String> BUILT_IN_WIDTH_LENSES = Map.of(
       128, "thumbnail", 640, "sm", 768, "md", 1024, "lg", 1280, "xl", 1536, "2xl");
 
+  /** @return the built-in width lens (`sm`..`2xl`) for {@code width}, or null */
+  public static String builtInWidthLens(int width) { return BUILT_IN_WIDTH_LENSES.get(width); }
+
   private static final Map<String, String> FILE_ICONS = Map.of(
       "image", "images", "video", "video", "audio", "audio",
       "plaintext-document", "documents", "multimedia-document", "documents", "website", "documents");

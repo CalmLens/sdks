@@ -541,7 +541,7 @@ func TestMockReturnsAnInvalidModerateDecisionFromTheRequest(t *testing.T) {
 func TestMockErrorsUseAPIStatusesAndShape(t *testing.T) {
 	c, _ := NewServerClient(Options{})
 	ctx := context.Background()
-	_, err := c.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: "missing"})
+	_, err := c.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: "asset_00000000000000000099"})
 	var apiErr *calmlens.Error
 	if !errors.As(err, &apiErr) || apiErr.Status != 404 || apiErr.Code != calmlens.CodeAssetNotFound || apiErr.Details == nil || len(apiErr.Details) != 0 || apiErr.RequestID == "" || !calmlens.IsNotFound(err) {
 		t.Fatalf("%#v", apiErr)
@@ -936,7 +936,7 @@ func TestMockWaitForDecisionReadsStorage(t *testing.T) {
 	if err != nil || got.ID != queued.ID || (got.Classification.Moderation.Decision == nil || *got.Classification.Moderation.Decision != calmlens.ModerationDecisionBlocked) {
 		t.Fatal(got, err)
 	}
-	if _, err = c.Assets.WaitForDecision(ctx, calmlens.WaitForDecisionOptions{AssetID: "missing"}); calmlens.CodeOf(err) != calmlens.CodeAssetNotFound {
+	if _, err = c.Assets.WaitForDecision(ctx, calmlens.WaitForDecisionOptions{AssetID: "asset_00000000000000000099"}); calmlens.CodeOf(err) != calmlens.CodeAssetNotFound {
 		t.Fatal(err)
 	}
 }
@@ -1675,7 +1675,7 @@ func TestMockAttemptsAndErrorsHaveServerTimingAsLiveOnes(t *testing.T) {
 	if _, err = c.Text.Classify(ctx, calmlens.ClassifyTextOptions{Text: "hello"}); err != nil {
 		t.Fatal(err)
 	}
-	_, err = c.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: "asset_missing"})
+	_, err = c.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: "asset_00000000000000000099"})
 	var apiErr *calmlens.Error
 	if !errors.As(err, &apiErr) || apiErr.Status != http.StatusNotFound || apiErr.ServerTiming == nil || apiErr.ClientOverhead == nil {
 		t.Fatalf("%#v", err)

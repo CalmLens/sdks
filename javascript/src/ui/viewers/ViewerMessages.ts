@@ -36,6 +36,12 @@ export interface ViewerMessages {
   rowRange: string;
   /** The sheet's comments and chart titles, below its table. */
   sheetNotes: string;
+  /** Accessible label for a video viewer when no custom alt text is given. */
+  videoLabel: string;
+  /** Accessible label for the video captions toggle. */
+  captions: string;
+  /** Fallback play link label when an inline video player isn't used. */
+  play: string;
 }
 
 export const DEFAULT_VIEWER_MESSAGES: ViewerMessages = {
@@ -66,6 +72,9 @@ export const DEFAULT_VIEWER_MESSAGES: ViewerMessages = {
   nextRows: "Next rows",
   rowRange: "Rows {from}–{to} of {count}",
   sheetNotes: "Comments and charts",
+  videoLabel: "Video",
+  captions: "Captions",
+  play: "Play",
 };
 
 /** The default messages with your replacements. */

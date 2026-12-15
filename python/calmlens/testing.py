@@ -4167,6 +4167,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         # Like the API, only the trash's own operations see an asset in the trash: retrieving with
         # ``includeTrashed``, restoring and deleting for good with ``permanent``. Otherwise an
         # asset in the trash acts as deleted.
+        if ((retrieving) or (method == "POST" and suffix == "decisions")) \
+                and not _ASSET_ID_PATTERN.fullmatch(identifier):
+            raise _invalid_field(error_codes.VALIDATION_INVALID_FORMAT, "assetId", identifier)
         restoring = method == "POST" and suffix == "restore"
         asset = self._asset(identifier, include_trashed or permanent or restoring)
         if include_trashed or restoring:
@@ -4709,7 +4712,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                     "authorId": author["authorId"], "body": "" if line["status"] == "deleted" else line["body"],
                     "status": line["status"], "removedBy": "moderator" if line["status"] == "removed" else None,
                     "featured": False, "likes": 0, "source": "imported", "importId": line["id"],
-                    "createdAt": line["createdAt"], "editedAt": None, "updatedAt": self.now()}
+                    "createdAt": line["createdAt"], "editedAt": None, "revision": 1, "updatedAt": self.now()}
             self._posts[post["id"]] = post
             if _is_visible_post(post):
                 thread["lastPostAt"] = max(thread["lastPostAt"] or 0, post["createdAt"])
@@ -4731,7 +4734,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             post["removedBy"] = post["removedBy"] or "moderator"
         elif status == "deleted":
             post["removedBy"] = None
-        post.update(status=status, body=text, updatedAt=self.now())
+        post.update(status=status, body=text, revision=post["revision"] + 1, updatedAt=self.now())
         return True
 
     def _imported_post(self, project_id: str, import_id: str) -> dict[str, Any] | None:
@@ -4799,9 +4802,20 @@ class MockCalmLensServerClient(CalmLensServerClient):
         page["items"] = [self._thread_view(thread) for thread in page["items"]]
         return page
 
+    @staticmethod
+    def _check_positive_revision(body: Mapping[str, Any]) -> int | None:
+        if "revision" not in body:
+            return None
+        revision = body["revision"]
+        if not _is_whole_number(revision):
+            raise _invalid_field("validation/invalid-type", "revision", revision)
+        if revision < 1:
+            raise _invalid_field("validation/too-small", "revision", revision)
+        return int(revision)
+
     def _update_thread(self, thread_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """``PATCH /threads/:threadId``: each field given changes, and the revision moves on."""
-        _reject_unknown_keys(body, "", ("status", "premoderation", "title", "url"))
+        _reject_unknown_keys(body, "", ("status", "premoderation", "title", "url", "revision"))
         if "status" in body and body["status"] not in ("open", "closed"):
             raise _invalid_field("validation/invalid-value", "status", body["status"])
         if body.get("premoderation") is not None:
@@ -4811,8 +4825,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
             changes["title"] = _check_thread_title(body["title"], "title")
         if "url" in body:
             changes["url"] = _check_http_url(body["url"], "url")
+        revision = self._check_positive_revision(body)
         thread = self._thread(thread_id)
-        thread.update(changes, revision=thread["revision"] + 1)
+        if revision is not None and revision != thread["revision"]:
+            raise _Failure(error_codes.THREAD_CHANGED)
+        if changes:
+            thread.update(changes, revision=thread["revision"] + 1)
         return self._thread_view(thread)
 
     def _post_view(self, post: Mapping[str, Any]) -> dict[str, Any]:
@@ -4827,7 +4845,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "body": post["body"], "attachments": [], "status": post["status"],
                 "removedBy": post["removedBy"],
                 "assetId": None, "featured": post["featured"], "likes": post["likes"], "replyCount": replies,
-                "source": post["source"], "createdAt": post["createdAt"], "editedAt": post["editedAt"]}
+                "source": post["source"], "createdAt": post["createdAt"], "editedAt": post["editedAt"],
+                "revision": post["revision"]}
 
     def _list_posts(self, project_id: str, query: dict[str, Any]) -> dict[str, Any]:
         """``GET /projects/:projectId/posts``: newest first, in any status, by thread, author or status."""
@@ -4851,20 +4870,41 @@ class MockCalmLensServerClient(CalmLensServerClient):
     def _update_post(self, post_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """``PATCH /posts/:postId``: ``featured`` features it; ``removed`` takes it down as a
         moderator, and ``published`` restores only a post a moderator took down."""
-        _reject_unknown_keys(body, "", ("featured", "status"))
+        _reject_unknown_keys(body, "", ("featured", "status", "revision"))
         if "featured" in body and not isinstance(body["featured"], bool):
             raise _invalid_field("validation/invalid-type", "featured", body["featured"])
         status = body.get("status", _ABSENT)
         if status is not _ABSENT:
             _check_enum(status, "status", ("removed", "published"))
+        revision = self._check_positive_revision(body)
         post = self._post(post_id)
-        if "featured" in body:
-            post["featured"] = body["featured"]
+        if revision is not None and revision != post["revision"]:
+            raise _Failure(error_codes.POST_CHANGED)
+        next_status, removed_by = post["status"], post["removedBy"]
+        status_changed = False
         if status == "removed" and post["status"] != "deleted":
-            post.update(status="removed", removedBy="moderator")
+            next_status, removed_by, status_changed = "removed", "moderator", True
         elif status == "published" and post["removedBy"] == "moderator":
-            post.update(status="published", removedBy=None)
-        post["updatedAt"] = self.now()
+            next_status, removed_by, status_changed = "published", None, True
+        if body.get("featured") is True and next_status not in ("published", "limited"):
+            raise _Failure(error_codes.POST_NOT_VISIBLE)
+        was_featured = post["featured"]
+        if "featured" in body or status_changed:
+            if "featured" in body:
+                post["featured"] = body["featured"]
+            post.update(status=next_status, removedBy=removed_by, revision=post["revision"] + 1, updatedAt=self.now())
+        if post["featured"] != was_featured:
+            thread = self._threads.get(post["threadId"])
+            self._record_event(
+                "post.featured" if post["featured"] else "post.unfeatured",
+                facts=[
+                    {"key": "thread-namespace", "value": thread["namespace"] if thread else "default"},
+                    {"key": "thread-id", "value": post["threadId"]},
+                    {"key": "thread-key", "value": thread["key"] if thread else ""},
+                    {"key": "post-id", "value": post["id"]},
+                    {"key": "author-id", "value": post["authorId"]},
+                ],
+            )
         return self._post_view(post)
 
     def _profile_of(self, author: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -4893,7 +4933,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                              "threadKey": thread["key"] if thread else "",
                              "threadUrl": thread["url"] if thread else None, "parentId": post["parentId"],
                              "body": post["body"], "attachments": [], "status": post["status"],
-                             "createdAt": post["createdAt"], "editedAt": post["editedAt"]})
+                             "createdAt": post["createdAt"], "editedAt": post["editedAt"], "revision": post["revision"]})
         return {"author": author, "posts": exported, "likes": []}
 
     def _delete_author(self, author_id: str) -> None:

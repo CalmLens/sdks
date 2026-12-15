@@ -1214,6 +1214,7 @@ type T_shared_66 = {
   source: "posted" | "imported";
   createdAt: number;
   editedAt: number | null;
+  revision: number;
 };
 type T_shared_67 = {
   id: string;
@@ -2877,6 +2878,7 @@ export function checkTypes(): void {
           | "post.removed"
           | "post.restored"
           | "post.featured"
+          | "post.unfeatured"
           | "thread.closed"
           | "thread.reopened"
           | "discussion.import-completed"
@@ -3665,6 +3667,25 @@ export function checkTypes(): void {
               id: string;
               projectId: string;
               actor: { type: "user" | "api-key" | "automated" | "system"; id: string | null };
+              type: "post.unfeatured";
+              severity: "low" | "high";
+              title: string;
+              description?: string | null;
+              resource: T_shared_53 | null;
+              facts: (
+                | { key: "thread-id"; value: string; url?: string }
+                | { key: "thread-key"; value: string; url?: string }
+                | { key: "thread-namespace"; value: string; url?: string }
+                | { key: "post-id"; value: string; url?: string }
+                | { key: "author-id"; value: string; url?: string }
+                | { key: "test"; value: boolean; url?: string }
+              )[];
+              createdAt: number;
+            }
+          | {
+              id: string;
+              projectId: string;
+              actor: { type: "user" | "api-key" | "automated" | "system"; id: string | null };
               type: "thread.closed";
               severity: "low" | "high";
               title: string;
@@ -4018,6 +4039,7 @@ export function checkTypes(): void {
           | "post.removed"
           | "post.restored"
           | "post.featured"
+          | "post.unfeatured"
           | "thread.closed"
           | "thread.reopened"
           | "discussion.import-completed"
@@ -4145,6 +4167,7 @@ export function checkTypes(): void {
           status: "published" | "limited" | "pending" | "removed" | "deleted";
           createdAt: number;
           editedAt: number | null;
+          revision: number;
         }[];
         likes: { postId: string; createdAt: number }[];
       },
@@ -4229,6 +4252,7 @@ export function checkTypes(): void {
         premoderation?: ("off" | "new-authors" | "all") | null;
         title?: string | null;
         url?: string | null;
+        revision?: number;
       },
       "threads.update options $"
     >
@@ -4277,7 +4301,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Options<CalmLensServerClient["posts"]["update"]>,
-      { postId: string; featured?: boolean; status?: "removed" | "published" },
+      { postId: string; featured?: boolean; status?: "removed" | "published"; revision?: number },
       "posts.update options $"
     >
   >();

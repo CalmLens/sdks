@@ -76,7 +76,12 @@ import type { ViewerAsset } from "./ui/viewers";
 export * from "./comments/Vue";
 export * from "./composer/Vue";
 export * from "./media/Vue";
-export * from "./ui";
+export type { MountedViewerKind } from "./ui/AssetViewerMount";
+export {
+  AssetViewerMount,
+  getMountedViewerOptions,
+  isMountedViewerKind,
+} from "./ui/AssetViewerMount";
 export type {
   CalmLensUpload,
   UploadControllerOptions,
@@ -85,8 +90,20 @@ export type {
   UploadSnapshot,
 } from "./ui/BrowserUpload";
 export { createUploadController } from "./ui/BrowserUpload";
+export { widgetButtons } from "./ui/Button";
+export * from "./ui/Core";
+export * from "./ui/comments";
+export * from "./ui/composer";
+export type { HlsLoader, PdfLoaders } from "./ui/MediaLibraries";
+export { enableHls, enablePdf } from "./ui/MediaLibraries";
+export { MediaStreamPlayer } from "./ui/MediaStream";
+export * from "./ui/picker";
+export * from "./ui/ServerPreview";
+export * from "./ui/SiteTheme";
+export * from "./ui/ThemeColors";
 export type { CalmLensVueProvidedOptions } from "./ui/VueContext";
 export { provideCalmLens } from "./ui/VueContext";
+export * from "./ui/viewers";
 export * from "./viewers/Vue";
 
 const icon = (name: IconName, icons?: WidgetIcons) =>
@@ -149,41 +166,49 @@ export const useCalmLensUpload = <F extends UploadFile = File>(
 };
 
 const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
-const messagesProp = optional(Object as PropType<Partial<CalmLensMessages>>);
+const messagesProp = /* @__PURE__ */ optional(Object as PropType<Partial<CalmLensMessages>>);
 
 /**
  * A drop zone and file list that uploads through an uploader, shows each file's progress
  * and moderation decision, and emits `uploaded` for finished uploads.
  */
-export const CalmLensUploader = defineComponent({
+export const CalmLensUploader = /* @__PURE__ */ defineComponent({
   name: "CalmLensUploader",
   props: {
-    projectId: optional(String),
-    uploaderId: optional(String),
-    upload: optional(Function as PropType<UploadControllerOptions["upload"]>),
-    checkStatus: optional(Function as PropType<UploadControllerOptions["checkStatus"]>),
-    checkUpload: optional(Function as PropType<UploadControllerOptions<File>["checkUpload"]>),
-    createClient: optional(Function as PropType<UploadControllerOptions["createClient"]>),
-    token: optional([String, Function] as PropType<UploadControllerOptions["token"]>),
-    getToken: optional(Function as PropType<UploadControllerOptions["getToken"]>),
-    tokenUrl: optional(String),
-    accept: optional(String),
-    maxFileSize: optional(Number),
+    projectId: /* @__PURE__ */ optional(String),
+    uploaderId: /* @__PURE__ */ optional(String),
+    upload: /* @__PURE__ */ optional(Function as PropType<UploadControllerOptions["upload"]>),
+    checkStatus: /* @__PURE__ */ optional(
+      Function as PropType<UploadControllerOptions["checkStatus"]>,
+    ),
+    checkUpload: /* @__PURE__ */ optional(
+      Function as PropType<UploadControllerOptions<File>["checkUpload"]>,
+    ),
+    createClient: /* @__PURE__ */ optional(
+      Function as PropType<UploadControllerOptions["createClient"]>,
+    ),
+    token: /* @__PURE__ */ optional([String, Function] as PropType<
+      UploadControllerOptions["token"]
+    >),
+    getToken: /* @__PURE__ */ optional(Function as PropType<UploadControllerOptions["getToken"]>),
+    tokenUrl: /* @__PURE__ */ optional(String),
+    accept: /* @__PURE__ */ optional(String),
+    maxFileSize: /* @__PURE__ */ optional(Number),
     autoUpload: { type: Boolean, default: true },
     multiple: { type: Boolean, default: false },
-    maxFiles: optional(Number),
-    concurrency: optional(Number),
-    decisionTimeoutMs: optional(Number),
-    baseUrl: optional(String),
-    cdnBaseUrl: optional(String),
+    maxFiles: /* @__PURE__ */ optional(Number),
+    concurrency: /* @__PURE__ */ optional(Number),
+    decisionTimeoutMs: /* @__PURE__ */ optional(Number),
+    baseUrl: /* @__PURE__ */ optional(String),
+    cdnBaseUrl: /* @__PURE__ */ optional(String),
     disabled: { type: Boolean, default: false },
-    capture: optional(String as PropType<"user" | "environment">),
+    capture: /* @__PURE__ */ optional(String as PropType<"user" | "environment">),
     camera: { type: Boolean, default: false },
-    theme: optional(Object as PropType<SiteTheme | null>),
-    font: optional(Object as PropType<SiteThemeFont>),
+    theme: /* @__PURE__ */ optional(Object as PropType<SiteTheme | null>),
+    font: /* @__PURE__ */ optional(Object as PropType<SiteThemeFont>),
     messages: messagesProp,
     icons: Object as PropType<WidgetIcons>,
-    controller: optional(Object as PropType<UploadController<File>>),
+    controller: /* @__PURE__ */ optional(Object as PropType<UploadController<File>>),
   },
   emits: {
     uploaded: (_upload: CalmLensUpload) => true,
@@ -539,27 +564,27 @@ const waveform = (
  * content. The `unavailable` and `age-gate` slots (`{ placeholderUrl, confirm }`) replace the
  * notices.
  */
-export const CalmLensAsset = defineComponent({
+export const CalmLensAsset = /* @__PURE__ */ defineComponent({
   name: "CalmLensAsset",
   props: {
     /** The asset URL, public or signed. Nothing is requested until it is set. */
-    src: optional(String),
-    display: optional(String as PropType<AssetDisplay>),
-    viewerClaims: optional(Object as PropType<ViewerClaims>),
+    src: /* @__PURE__ */ optional(String),
+    display: /* @__PURE__ */ optional(String as PropType<AssetDisplay>),
+    viewerClaims: /* @__PURE__ */ optional(Object as PropType<ViewerClaims>),
     /** The asset's display info, prefetched with `getAssetInfo`. */
-    info: optional(Object as PropType<ViewerAsset>),
+    info: /* @__PURE__ */ optional(Object as PropType<ViewerAsset>),
     /** Defaults to the asset's own alt text; `""` marks a decorative image. */
-    alt: optional(String),
-    fit: optional(String as PropType<"cover" | "contain">),
-    aspectRatio: optional(Number),
+    alt: /* @__PURE__ */ optional(String),
+    fit: /* @__PURE__ */ optional(String as PropType<"cover" | "contain">),
+    aspectRatio: /* @__PURE__ */ optional(Number),
     lazy: { type: Boolean, default: true },
-    fetchPriority: optional(String as PropType<"high" | "low" | "auto">),
-    image: optional(Object as PropType<AssetImageOptions>),
-    video: optional(Object as PropType<AssetVideoOptions>),
-    document: optional(Object as PropType<AssetDocumentOptions>),
-    spreadsheet: optional(Object as PropType<AssetSpreadsheetOptions>),
+    fetchPriority: /* @__PURE__ */ optional(String as PropType<"high" | "low" | "auto">),
+    image: /* @__PURE__ */ optional(Object as PropType<AssetImageOptions>),
+    video: /* @__PURE__ */ optional(Object as PropType<AssetVideoOptions>),
+    document: /* @__PURE__ */ optional(Object as PropType<AssetDocumentOptions>),
+    spreadsheet: /* @__PURE__ */ optional(Object as PropType<AssetSpreadsheetOptions>),
     /** Returns a fresh asset URL from your server once a signed one expires. */
-    onExpired: optional(Function as PropType<() => string | Promise<string>>),
+    onExpired: /* @__PURE__ */ optional(Function as PropType<() => string | Promise<string>>),
     messages: messagesProp,
     icons: Object as PropType<WidgetIcons>,
   },
@@ -707,10 +732,14 @@ export const CalmLensAsset = defineComponent({
             ? undefined
             : "available",
     );
+    let emittedAvailability: AssetAvailability | undefined;
     watch(
       availability,
       (value) => {
-        if (value) emit("availability-change", value);
+        if (value && value !== emittedAvailability) {
+          emittedAvailability = value;
+          emit("availability-change", value);
+        }
       },
       { immediate: true },
     );

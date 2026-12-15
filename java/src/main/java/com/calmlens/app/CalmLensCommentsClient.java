@@ -175,10 +175,17 @@ public final class CalmLensCommentsClient {
 
   /** Posts a comment or reply with up to four images or videos, decided together. */
   public Comment post(String thread, String parentId, String body, List<AppUpload> attachments) {
+    return post(thread, parentId, body, attachments, null, null);
+  }
+
+  /** Posts a comment or reply with optional thread page URL and title, plus up to four attachments. */
+  public Comment post(String thread, String parentId, String body, List<AppUpload> attachments, String url, String title) {
     JsonObject payload = new JsonObject();
     JsonObject threadJson = new JsonObject();
     threadJson.addProperty("key", requireText(thread, "thread"));
     if (namespace != null) threadJson.addProperty("namespace", namespace);
+    if (url != null) threadJson.addProperty("url", url);
+    if (title != null) threadJson.addProperty("title", title);
     payload.add("thread", threadJson);
     if (parentId != null) payload.addProperty("parentId", parentId);
     payload.addProperty("body", requireText(body, "body"));

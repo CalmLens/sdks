@@ -39,13 +39,17 @@ import {
 import {
   clientTarget,
   cloudinarySource,
+  countMediaFolders,
   listSource,
   MEDIA_IMPORT_SOURCES,
+  MEDIA_VISIBILITIES,
   type MediaImportItem,
   type MediaImportSource,
+  type MediaVisibility,
   mediaImportStatePath,
   parseMediaList,
   readCloudinaryCredentials,
+  scopeMediaSource,
   sendMediaImport,
 } from "./media";
 import { DEFAULT_PING_COUNT, formatPingAttempt, formatPingSummary, ping } from "./ping";
@@ -151,6 +155,8 @@ const main = async () => {
       truncate: { type: "boolean" },
       namespace: { type: "string" },
       folder: { type: "string" },
+      visibility: { type: "string" },
+      "dry-run": { type: "boolean" },
       concurrency: { type: "string" },
       help: { type: "boolean", short: "h" },
       version: { type: "boolean", short: "v" },
@@ -257,22 +263,28 @@ const main = async () => {
   if (profile !== undefined && !stored && !(explicitKey && explicitProject)) {
     fail(`No login for profile "${profile}". Run \`calmlens login --profile ${profile}\`.`);
   }
+  const dryRunMediaImport = command === "media" && Boolean(values["dry-run"]);
   const apiKey = explicitKey ?? stored?.apiKey;
   const projectId = explicitProject ?? stored?.projectId;
-  if (!apiKey || !projectId) {
-    fail(
-      "Run `calmlens login`, or set CALMLENS_API_KEY and CALMLENS_PROJECT_ID (or pass --api-key and --project-id).\n" +
-        "Both are on the Developer → API Keys page of the CalmLens portal.",
-    );
-  }
-  const baseUrl = values["api-url"] ?? process.env.CALMLENS_BASE_URL ?? stored?.apiUrl;
-  const client = new CalmLensServerClient({
-    apiKey: apiKey as string,
-    projectId: projectId as string,
-    ...(baseUrl ? { baseUrl } : {}),
-    logLevel: logLevel ?? "off",
-    logger: stderrLogger,
-  });
+  const requireClient = (): CalmLensServerClient => {
+    if (!apiKey || !projectId) {
+      fail(
+        "Run `calmlens login`, or set CALMLENS_API_KEY and CALMLENS_PROJECT_ID (or pass --api-key and --project-id).\n" +
+          "Both are on the Developer → API Keys page of the CalmLens portal.",
+      );
+    }
+    const baseUrl = values["api-url"] ?? process.env.CALMLENS_BASE_URL ?? stored?.apiUrl;
+    return new CalmLensServerClient({
+      apiKey: apiKey as string,
+      projectId: projectId as string,
+      ...(baseUrl ? { baseUrl } : {}),
+      logLevel: logLevel ?? "off",
+      logger: stderrLogger,
+    });
+  };
+  const client = dryRunMediaImport
+    ? (undefined as unknown as CalmLensServerClient)
+    : requireClient();
 
   if (command === "listen") {
     const forwardTo = values["forward-to"];
@@ -501,15 +513,21 @@ const main = async () => {
     const from = values.from as MediaImportSource;
     if (!MEDIA_IMPORT_SOURCES.includes(from))
       fail(`media import needs --from ${MEDIA_IMPORT_SOURCES.join("|")}.`);
+    const visibility = values.visibility as MediaVisibility | undefined;
+    if (visibility !== undefined && !MEDIA_VISIBILITIES.includes(visibility)) {
+      fail(`--visibility must be ${MEDIA_VISIBILITIES.join(" or ")}.`);
+    }
+    const dryRun = Boolean(values["dry-run"]);
     const concurrency = Number(values.concurrency ?? 8);
     if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 32)
       fail("--concurrency must be a whole number from 1 to 32.");
     const batchSize = 100;
     const files = positionals.slice(2);
+    const folderId = values.folder?.trim() || null;
     let source: Parameters<typeof sendMediaImport>[0]["source"];
     let statePath: string;
+    const parsedItems: MediaImportItem[] = [];
     if (files.length) {
-      const items: MediaImportItem[] = [];
       let leftOut = 0;
       for (const file of files) {
         let text = "";
@@ -520,16 +538,16 @@ const main = async () => {
         }
         try {
           const list = parseMediaList(text);
-          items.push(...list.items);
+          parsedItems.push(...list.items);
           leftOut += list.skipped;
         } catch (error) {
           fail(`Couldn't read ${file}: ${describeError(error)}`, errorCode(error));
         }
       }
       say(
-        `Read ${items.length} assets${leftOut ? ` (left out ${leftOut} lines that aren't HTTP or HTTPS URLs)` : ""}.\n`,
+        `Read ${parsedItems.length} assets${leftOut ? ` (left out ${leftOut} lines that aren't HTTP or HTTPS URLs)` : ""}.\n`,
       );
-      source = listSource(from, items, batchSize);
+      source = listSource(from, parsedItems, batchSize);
       statePath = mediaImportStatePath(files[0] as string);
     } else {
       const credentials = readCloudinaryCredentials(process.env);
@@ -541,10 +559,33 @@ const main = async () => {
       source = cloudinarySource({ credentials, batchSize });
       statePath = mediaImportStatePath(`cloudinary-${credentials.cloudName}`);
     }
+    if (dryRun) {
+      let itemCount = parsedItems.length;
+      let folderCount = countMediaFolders(parsedItems);
+      if (!files.length) {
+        const listed: MediaImportItem[] = [];
+        for await (const page of source.pages(null)) listed.push(...page.items);
+        itemCount = listed.length;
+        folderCount = countMediaFolders(listed);
+      }
+      say(
+        `Dry run: would import ${itemCount} assets across ${folderCount} folders (no API calls or progress file written).\n`,
+      );
+      if (json) {
+        printJson({
+          dryRun: true,
+          items: itemCount,
+          folders: folderCount,
+          folder: folderId,
+          visibility: visibility ?? null,
+        });
+      }
+      return;
+    }
     try {
       const result = await sendMediaImport({
-        source,
-        target: clientTarget(client, { rootFolderId: values.folder?.trim() || null }),
+        source: scopeMediaSource(source, { projectId, folderId, visibility }),
+        target: clientTarget(client!, { rootFolderId: folderId, visibility }),
         statePath,
         concurrency,
         onBatch: ({ sent }) => say(`Sent ${sent}\n`),

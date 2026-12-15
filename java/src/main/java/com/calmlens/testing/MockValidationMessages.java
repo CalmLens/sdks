@@ -47,7 +47,7 @@ final class MockValidationMessages {
       "Invalid option: expected one of \"active\"|\"watched\"|\"suspended\"|\"banned\"",
       "Invalid option: expected one of \"allow\"|\"deny\"",
       "Invalid option: expected one of \"allow\"|\"limit\"|\"age-restrict\"|\"block\"|\"purge\"",
-      "Invalid option: expected one of \"asset.uploaded\"|\"asset.classified\"|\"asset.region-restricted\"|\"asset.allowed\"|\"asset.limited\"|\"asset.age-restricted\"|\"asset.blocked\"|\"asset.purged\"|\"asset.failed\"|\"asset.progress-updated\"|\"asset.media-ready\"|\"asset.tagged\"|\"asset.deleted\"|\"asset.content-removed\"|\"asset.trashed\"|\"asset.restored\"|\"asset.replaced\"|\"asset.retried\"|\"asset.review-requested\"|\"asset.reported\"|\"asset.review-completed\"|\"asset.hash-matched\"|\"usage.free-uploads-exhausted\"|\"usage.uploads-paused\"|\"uploader.daily-limit-reached\"|\"author.status-changed\"|\"author.signal-detected\"|\"author.profile-changed\"|\"author.deleted\"|\"post.created\"|\"post.published\"|\"post.deleted\"|\"post.removed\"|\"post.restored\"|\"post.featured\"|\"thread.closed\"|\"thread.reopened\"|\"discussion.import-completed\"|\"project.member-joined\"|\"project.member-removed\"|\"project.member-left\"|\"project.member-role-changed\"|\"project.invitation-sent\"|\"project.transferred\"|\"api-key.created\"|\"api-key.revoked\"|\"api-key.deleted\"|\"connector.disabled\"|\"connection.connected\"|\"connection.disconnected\"|\"connection.action-taken\"",
+      "Invalid option: expected one of \"asset.uploaded\"|\"asset.classified\"|\"asset.region-restricted\"|\"asset.allowed\"|\"asset.limited\"|\"asset.age-restricted\"|\"asset.blocked\"|\"asset.purged\"|\"asset.failed\"|\"asset.progress-updated\"|\"asset.media-ready\"|\"asset.tagged\"|\"asset.deleted\"|\"asset.content-removed\"|\"asset.trashed\"|\"asset.restored\"|\"asset.replaced\"|\"asset.retried\"|\"asset.review-requested\"|\"asset.reported\"|\"asset.review-completed\"|\"asset.hash-matched\"|\"usage.free-uploads-exhausted\"|\"usage.uploads-paused\"|\"uploader.daily-limit-reached\"|\"author.status-changed\"|\"author.signal-detected\"|\"author.profile-changed\"|\"author.deleted\"|\"post.created\"|\"post.published\"|\"post.deleted\"|\"post.removed\"|\"post.restored\"|\"post.featured\"|\"post.unfeatured\"|\"thread.closed\"|\"thread.reopened\"|\"discussion.import-completed\"|\"project.member-joined\"|\"project.member-removed\"|\"project.member-left\"|\"project.member-role-changed\"|\"project.invitation-sent\"|\"project.transferred\"|\"api-key.created\"|\"api-key.revoked\"|\"api-key.deleted\"|\"connector.disabled\"|\"connection.connected\"|\"connection.disconnected\"|\"connection.action-taken\"",
       "Invalid option: expected one of \"auto\"|\"light\"|\"dark\"",
       "Invalid option: expected one of \"delete\"|\"delete-permanently\"|\"restore\"|\"remove-content\"|\"add-tags\"|\"remove-tags\"|\"move\"|\"set-visibility\"|\"update-metadata\"|\"auto-tag\"",
       "Invalid option: expected one of \"flag\"|\"block\"",
@@ -1259,6 +1259,8 @@ final class MockValidationMessages {
       index.put("posts.update  validation/invalid-type", 18);
       index.put("posts.update  validation/unknown-field", 114);
       index.put("posts.update featured validation/invalid-type", 16);
+      index.put("posts.update revision validation/invalid-type", 22);
+      index.put("posts.update revision validation/too-small", 109);
       index.put("posts.update status validation/invalid-value", 40);
       index.put("projects.replaceSettings  validation/invalid-type", 18);
       index.put("projects.replaceSettings  validation/unknown-field", 114);
@@ -1383,13 +1385,13 @@ final class MockValidationMessages {
       index.put("projects.replaceSettings settings.theme.light.surface validation/invalid-format", 119);
       index.put("projects.replaceSettings settings.theme.light.surface validation/invalid-type", 20);
       index.put("projects.replaceSettings settings.theme.radius validation/invalid-type", 22);
-      index.put("projects.replaceSettings settings.theme.radius validation/too-big", 83);
-      index.put("projects.replaceSettings settings.theme.radius validation/too-small", 108);
     }
   }
 
   private static final class Keys3 {
     static void add(Map<String, Integer> index) {
+      index.put("projects.replaceSettings settings.theme.radius validation/too-big", 83);
+      index.put("projects.replaceSettings settings.theme.radius validation/too-small", 108);
       index.put("projects.replaceSettings settings.trashRetentionDays validation/invalid-type", 22);
       index.put("projects.replaceSettings settings.trashRetentionDays validation/too-big", 86);
       index.put("projects.replaceSettings settings.trashRetentionDays validation/too-small", 108);
@@ -1538,6 +1540,8 @@ final class MockValidationMessages {
       index.put("threads.update  validation/invalid-type", 18);
       index.put("threads.update  validation/unknown-field", 114);
       index.put("threads.update premoderation validation/invalid-value", 35);
+      index.put("threads.update revision validation/invalid-type", 22);
+      index.put("threads.update revision validation/too-small", 109);
       index.put("threads.update status validation/invalid-value", 36);
       index.put("threads.update title validation/invalid-type", 20);
       index.put("threads.update title validation/too-big", 97);

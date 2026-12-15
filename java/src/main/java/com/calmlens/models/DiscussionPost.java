@@ -28,6 +28,7 @@ public final class DiscussionPost extends CalmLensObject {
   @Required private DiscussionPostSource source;
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
   @JsonAdapter(EpochMillis.class) private Instant editedAt;
+  @Required private Integer revision;
 
   private DiscussionPost() {}
 
@@ -81,4 +82,7 @@ public final class DiscussionPost extends CalmLensObject {
 
   /** @return when it was last edited; empty when never */
   public Optional<Instant> getEditedAt() { return Optional.ofNullable(editedAt); }
+
+  /** @return changes with every update */
+  public int getRevision() { return required(revision, "revision"); }
 }

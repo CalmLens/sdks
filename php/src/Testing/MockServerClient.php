@@ -1702,6 +1702,9 @@ final class MockServerClient
             }
             $includeTrashed = $raw === 'true';
         }
+        if (($route === 'GET ' || $route === 'POST decisions') && !preg_match(self::ASSET_ID_PATTERN, $id)) {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'assetId', $id);
+        }
         $asset = $this->liveAsset($id, $includeTrashed || $route === 'POST restore');
         if ($route === 'DELETE ' && ($asset['parentId'] ?? null) !== null) {
             self::fail(ErrorCodes::ASSET_CHILD_NOT_DELETABLE);
@@ -4410,7 +4413,7 @@ final class MockServerClient
             'id' => $post['id'], 'threadNamespace' => $this->threads[$post['threadId']]['namespace'] ?? 'default', 'threadKey' => $this->threads[$post['threadId']]['key'] ?? '',
             'threadUrl' => $this->threads[$post['threadId']]['url'] ?? null, 'parentId' => $post['parentId'],
             'body' => $post['body'], 'attachments' => [], 'status' => $post['status'], 'createdAt' => $post['createdAt'],
-            'editedAt' => $post['editedAt']], $posts), 'likes' => []];
+            'editedAt' => $post['editedAt'], 'revision' => $post['revision']], $posts), 'likes' => []];
     }
 
     /**
@@ -5123,7 +5126,7 @@ final class MockServerClient
                 'depth' => $parent === null ? 0 : $parent['depth'] + 1, 'authorId' => $authorId, 'body' => $line['status'] === 'deleted' ? '' : $line['body'],
                 'status' => $line['status'], 'removedBy' => $line['status'] === 'removed' ? 'moderator' : null, 'featured' => false,
                 'likes' => 0, 'source' => 'imported', 'importId' => $line['id'], 'createdAt' => $line['createdAt'], 'editedAt' => null,
-                'updatedAt' => ($this->now)()];
+                'revision' => 1, 'updatedAt' => ($this->now)()];
             $this->posts[$post['id']] = $post;
             if (self::isVisibleStatus($post['status'])) {
                 $last = $this->threads[$threadId]['lastPostAt'];
@@ -5154,7 +5157,8 @@ final class MockServerClient
             'deleted' => null,
             default => $post['removedBy'],
         };
-        $this->posts[$post['id']] = ['status' => $status, 'body' => $body, 'removedBy' => $removedBy, 'updatedAt' => ($this->now)()] + $post;
+        $this->posts[$post['id']] = ['status' => $status, 'body' => $body, 'removedBy' => $removedBy,
+            'revision' => $post['revision'] + 1, 'updatedAt' => ($this->now)()] + $post;
         return true;
     }
 
@@ -5269,6 +5273,21 @@ final class MockServerClient
         return $page;
     }
 
+    private static function checkPositiveRevision(array $json): ?int
+    {
+        if (!array_key_exists('revision', $json)) {
+            return null;
+        }
+        $revision = $json['revision'];
+        if (!is_int($revision)) {
+            self::invalid('validation/invalid-type', 'revision', $revision);
+        }
+        if ($revision < 1) {
+            self::invalid('validation/too-small', 'revision', $revision);
+        }
+        return $revision;
+    }
+
     /** GET and PATCH /threads/:threadId, like the API. */
     private function threadRoute(string $method, string $threadId, array $json): array
     {
@@ -5279,7 +5298,7 @@ final class MockServerClient
             throw new \LogicException("MockServerClient does not emulate $method on a thread; enqueue a response for it");
         }
         // Like the API: the strict body first, then the thread; each field given changes.
-        self::rejectUnknownKeys($json, '', ['status', 'premoderation', 'title', 'url']);
+        self::rejectUnknownKeys($json, '', ['status', 'premoderation', 'title', 'url', 'revision']);
         $changes = [];
         if (array_key_exists('status', $json)) {
             $changes['status'] = self::checkEnum($json['status'], 'status', ['open', 'closed']);
@@ -5294,8 +5313,14 @@ final class MockServerClient
         if (array_key_exists('url', $json)) {
             $changes['url'] = self::checkHttpUrl($json['url'], 'url');
         }
+        $revision = self::checkPositiveRevision($json);
         $thread = $this->thread($threadId);
-        $thread = $this->threads[$threadId] = ['revision' => $thread['revision'] + 1] + $changes + $thread;
+        if ($revision !== null && $revision !== $thread['revision']) {
+            self::fail(ErrorCodes::THREAD_CHANGED);
+        }
+        if ($changes !== []) {
+            $thread = $this->threads[$threadId] = ['revision' => $thread['revision'] + 1] + $changes + $thread;
+        }
         return $this->toThread($thread);
     }
 
@@ -5315,7 +5340,7 @@ final class MockServerClient
             'body' => $post['body'], 'attachments' => [], 'status' => $post['status'],
             'removedBy' => $post['removedBy'], 'assetId' => null,
             'featured' => $post['featured'], 'likes' => $post['likes'], 'replyCount' => $replies, 'source' => $post['source'],
-            'createdAt' => $post['createdAt'], 'editedAt' => $post['editedAt']];
+            'createdAt' => $post['createdAt'], 'editedAt' => $post['editedAt'], 'revision' => $post['revision']];
     }
 
     /** `GET /projects/:projectId/posts`: newest first, in any status, by thread, author or status. */
@@ -5355,22 +5380,47 @@ final class MockServerClient
         if ($method !== 'PATCH') {
             throw new \LogicException("MockServerClient does not emulate $method on a post; enqueue a response for it");
         }
-        self::rejectUnknownKeys($json, '', ['featured', 'status']);
+        self::rejectUnknownKeys($json, '', ['featured', 'status', 'revision']);
         if (array_key_exists('featured', $json) && !is_bool($json['featured'])) {
             self::invalid('validation/invalid-type', 'featured', $json['featured']);
         }
         $status = array_key_exists('status', $json) ? self::checkEnum($json['status'], 'status', ['removed', 'published']) : null;
+        $revision = self::checkPositiveRevision($json);
         $post = $this->post($postId);
-        if (array_key_exists('featured', $json)) {
-            $post['featured'] = $json['featured'];
+        if ($revision !== null && $revision !== $post['revision']) {
+            self::fail(ErrorCodes::POST_CHANGED);
         }
-        if ($status === 'removed' && $post['status'] !== 'deleted') {
-            $post = ['status' => 'removed', 'removedBy' => 'moderator'] + $post;
-        } elseif ($status === 'published' && $post['removedBy'] === 'moderator') {
-            $post = ['status' => 'published', 'removedBy' => null] + $post;
+        [$nextStatus, $removedBy, $statusChanged] = match (true) {
+            $status === 'removed' && $post['status'] !== 'deleted' => ['removed', 'moderator', true],
+            $status === 'published' && $post['removedBy'] === 'moderator' => ['published', null, true],
+            default => [$post['status'], $post['removedBy'], false],
+        };
+        if (($json['featured'] ?? null) === true && !self::isVisibleStatus($nextStatus)) {
+            self::fail(ErrorCodes::POST_NOT_VISIBLE);
         }
-        $post['updatedAt'] = ($this->now)();
-        return $this->toPost($this->posts[$postId] = $post);
+        $wasFeatured = $post['featured'];
+        if (array_key_exists('featured', $json) || $statusChanged) {
+            if (array_key_exists('featured', $json)) {
+                $post['featured'] = $json['featured'];
+            }
+            $post = ['status' => $nextStatus, 'removedBy' => $removedBy, 'revision' => $post['revision'] + 1,
+                'updatedAt' => ($this->now)()] + $post;
+            $this->posts[$postId] = $post;
+        }
+        if ($post['featured'] !== $wasFeatured) {
+            $thread = $this->threads[$post['threadId']] ?? null;
+            $this->recordEvent([
+                'type' => $post['featured'] ? 'post.featured' : 'post.unfeatured',
+                'facts' => [
+                    ['key' => 'thread-namespace', 'value' => $thread['namespace'] ?? 'default'],
+                    ['key' => 'thread-id', 'value' => $post['threadId']],
+                    ['key' => 'thread-key', 'value' => $thread['key'] ?? ''],
+                    ['key' => 'post-id', 'value' => $post['id']],
+                    ['key' => 'author-id', 'value' => $post['authorId']],
+                ],
+            ]);
+        }
+        return $this->toPost($post);
     }
 
     /** GET, PATCH and DELETE /hash-lists/:id and its entries, like the API. Deleting a list deletes its entries. */

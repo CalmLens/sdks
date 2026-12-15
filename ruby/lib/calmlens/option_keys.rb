@@ -103,7 +103,7 @@ module CalmLens
       'policies.upgrade' => %w[policyId presetVersion revision].freeze,
       'posts.list' => %w[authorId cursor pageSize status threadId].freeze,
       'posts.retrieve' => %w[postId].freeze,
-      'posts.update' => %w[featured postId status].freeze,
+      'posts.update' => %w[featured postId revision status].freeze,
       'projects.replaceSettings' => %w[revision searchIndexingBudgetUnits settings].freeze,
       'projects.retrieveSettings' => %w[].freeze,
       'projects.updateSettings' => %w[revision searchIndexingBudgetUnits settings].freeze,
@@ -113,7 +113,7 @@ module CalmLens
       ].freeze,
       'threads.list' => %w[cursor key namespace pageSize status].freeze,
       'threads.retrieve' => %w[threadId].freeze,
-      'threads.update' => %w[premoderation status threadId title url].freeze,
+      'threads.update' => %w[premoderation revision status threadId title url].freeze,
       'uploaders.create' => %w[
         access allowOverwrite allowedContentTypes dailyUploadLimit enabled folderId key maxSizeInBytes name
         policyId processingOptions revealDecision visibility

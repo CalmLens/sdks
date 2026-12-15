@@ -2115,6 +2115,13 @@ impl Backend {
     /// no review is waiting. Mock assets carry no safety holds and the mock key may make every
     /// decision.
     fn decide_asset(&mut self, id: &str, body: Map<String, Value>) -> Outcome<Value> {
+        if !is_asset_id(id) {
+            return Err(validation(
+                IssueCode::InvalidFormat,
+                "assetId",
+                Some(&Value::String(id.to_owned())),
+            ));
+        }
         let decision = body.get("decision").and_then(Value::as_str).unwrap_or("");
         if !matches!(
             decision,
@@ -5622,6 +5629,13 @@ impl Backend {
         // of seconds from 1 to 30. The mock settles assets only through its test hooks, so it
         // answers at once rather than holding the response.
         if (method, suffix) == ("GET", "") {
+            if !is_asset_id(id) {
+                return Err(validation(
+                    IssueCode::InvalidFormat,
+                    "assetId",
+                    Some(&Value::String(id.to_owned())),
+                ));
+            }
             if q.get("waitFor").is_some_and(|wait| wait != "decision") {
                 return Err(query_validation(
                     IssueCode::InvalidValue,

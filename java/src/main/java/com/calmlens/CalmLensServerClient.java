@@ -3126,6 +3126,28 @@ public final class CalmLensServerClient implements AutoCloseable {
       return c.decode(c.json("GET", project("authors"), encode(params), null), AuthorPage.class);
     }
 
+    /** @return a lazy iterable over every matching author of the project */
+    public AutoPager<Author> iterate() { return iterate(null, null); }
+
+    /**
+     * Iterates over every matching author, page by page, from the supplied cursor.
+     *
+     * @param params cursor, page size, status, sort and filters, or null
+     * @return a lazy iterable
+     */
+    public AutoPager<Author> iterate(@Nullable AuthorListParams params) { return iterate(params, null); }
+
+    /**
+     * @param params cursor, page size, status, sort and filters, or null
+     * @param requestOptions deadlines, retries and headers for each page's request
+     * @return a lazy iterable
+     */
+    public AutoPager<Author> iterate(@Nullable AuthorListParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "authors.iterate");
+      JsonObject o = encode(params);
+      return pages(o, cursor -> c.page(project("authors"), o, cursor, AuthorPage.class));
+    }
+
     /** @param authorId the {@code authorId} your uploads name @return the author */
     public Author retrieve(String authorId) { return retrieve(authorId, null); }
 

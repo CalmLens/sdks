@@ -88,7 +88,7 @@ class ServerTimingTest < Minitest::Test
   def test_the_mock_reports_server_timing_as_live_requests_do
     events = []
     mock = CalmLens::MockServerClient.new(on_request: ->(event) { events << event })
-    error = assert_raises(CalmLens::NotFoundError) { mock.assets.retrieve('missing') }
+    error = assert_raises(CalmLens::NotFoundError) { mock.assets.retrieve('asset_00000000000000000000') }
     mock.fail_next_request('transport-error')
     assert_raises(CalmLens::ConnectionError) { mock.assets.list }
     [events.first, { server_timing: error.server_timing, client_overhead_ms: error.client_overhead_ms }].each do |timed|

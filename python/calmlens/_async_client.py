@@ -452,9 +452,9 @@ class AsyncThreads:
         """Like :meth:`calmlens.client.Threads.retrieve`, awaitable."""
         return await _run(lambda: self._sync.retrieve(thread_id=thread_id, options=options))
 
-    async def update(self, *, thread_id: str, status: DiscussionThreadStatus = _UNSET, premoderation: DiscussionPremoderation | None = _UNSET, title: str | None = _UNSET, url: str | None = _UNSET, options: RequestOptions | None = None) -> DiscussionThread:
+    async def update(self, *, thread_id: str, status: DiscussionThreadStatus = _UNSET, premoderation: DiscussionPremoderation | None = _UNSET, title: str | None = _UNSET, url: str | None = _UNSET, revision: int = _UNSET, options: RequestOptions | None = None) -> DiscussionThread:
         """Like :meth:`calmlens.client.Threads.update`, awaitable."""
-        return await _run(lambda: self._sync.update(thread_id=thread_id, status=status, premoderation=premoderation, title=title, url=url, options=options))
+        return await _run(lambda: self._sync.update(thread_id=thread_id, status=status, premoderation=premoderation, title=title, url=url, revision=revision, options=options))
 
 
 class AsyncPosts:
@@ -475,9 +475,9 @@ class AsyncPosts:
         """Like :meth:`calmlens.client.Posts.retrieve`, awaitable."""
         return await _run(lambda: self._sync.retrieve(post_id=post_id, options=options))
 
-    async def update(self, *, post_id: str, featured: bool = _UNSET, status: Literal["removed", "published"] = _UNSET, options: RequestOptions | None = None) -> DiscussionPost:
+    async def update(self, *, post_id: str, featured: bool = _UNSET, status: Literal["removed", "published"] = _UNSET, revision: int = _UNSET, options: RequestOptions | None = None) -> DiscussionPost:
         """Like :meth:`calmlens.client.Posts.update`, awaitable."""
-        return await _run(lambda: self._sync.update(post_id=post_id, featured=featured, status=status, options=options))
+        return await _run(lambda: self._sync.update(post_id=post_id, featured=featured, status=status, revision=revision, options=options))
 
 
 class AsyncPolicies:

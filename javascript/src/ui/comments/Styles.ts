@@ -128,6 +128,11 @@ export const COMMENT_RULES = `
 [data-cl-part="comments-avatar-controls"] [data-cl-part="comments-buttons"] > :first-child { border-color: var(--calmlens-border); }
 [data-cl-part="comments-avatar-note"] { margin: 0; font-size: 0.8125em; color: var(--calmlens-muted); }
 [data-cl-part="comments-separator"] { margin: 4px -8px; border: 0; border-block-start: 1px solid var(--calmlens-border); }
+[data-cl-part="comments-account-option"] {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px;
+  font-size: 0.875em; cursor: pointer; border-radius: var(--calmlens-control-radius);
+}
+[data-cl-part="comments-account-option"]:hover { background: color-mix(in srgb, var(--calmlens-accent) 8%, transparent); }
 [data-cl-part="comments-account-actions"] > [data-cl-part="comments-action"] { justify-content: flex-start; text-align: start; }
 [data-cl-part="comments-sign-in"], [data-cl-part="comments-composer"] { display: grid; gap: 8px; }
 [data-cl-part="comments-sign-in"] p { margin: 0; }
@@ -136,6 +141,8 @@ export const COMMENT_RULES = `
 [data-cl-part="comments-human-check"][data-cl-interactive] { height: 65px; }
 
 [data-cl-part="comments-human-check-prompt"] p { margin: 0 0 0.5em; font-size: 0.875em; }
+[data-cl-part="comments-human-check-row"] { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block-end: 0.5em; }
+[data-cl-part="comments-human-check-row"] p { margin: 0; }
 [data-cl-part="comments-human-check-space"] { height: 65px; max-width: 300px; }
 [data-cl-part="comments-field"] { display: grid; gap: 4px; font-size: 0.875em; max-inline-size: 360px; }
 [data-cl-part="comments-field"] input { padding-block: 8px; padding-inline: 10px; font-size: 1rem; }

@@ -547,7 +547,7 @@ impl MockServerClient {
     /// processing options, file types and size limit, and its project must accept
     /// [`MockUploaderUpload::origin`] (a project with no origins accepts any, and `native_apps`
     /// accepts uploads without an origin), failing with `uploader/origin-not-allowed` otherwise.
-    /// An uploader whose access is `token` needs [`MockUploaderUpload::upload_token`]: missing a
+    /// An uploader whose access is `token` needs [`MockUploaderUpload::client_token`]: missing a
     /// token fails with `client-token/required`, a token for another project or uploader, lacking
     /// upload capability, or malformed or signed with another key fails with `client-token/invalid`,
     /// an expired one with `client-token/expired`, and a single-use token that already uploaded an
@@ -567,12 +567,13 @@ impl MockServerClient {
                 "uploader_id, name and content_type are required",
             ));
         }
+        #[allow(deprecated)]
+        let token = upload
+            .client_token
+            .as_deref()
+            .or(upload.upload_token.as_deref());
         let (claims, nonce) = self.backend(|backend| {
-            backend.check_uploader_upload(
-                &upload.uploader_id,
-                upload.upload_token.as_deref(),
-                upload.origin.as_deref(),
-            )
+            backend.check_uploader_upload(&upload.uploader_id, token, upload.origin.as_deref())
         })?;
         // Like the API, a browser adds sub-assets only to the bundle its server signed into its token.
         if upload.parent_id.is_some() && upload.parent_id != claims.parent_id {
@@ -1019,6 +1020,9 @@ pub struct MockUploaderUpload {
     /// A token signed with [`ClientTokensClient::sign`](crate::ClientTokensClient::sign) by the
     /// mock's own client, for an uploader whose access is `token`. An uploader open to anyone needs
     /// none.
+    pub client_token: Option<String>,
+    /// Deprecated alias for [`Self::client_token`].
+    #[deprecated(note = "Use client_token instead")]
     pub upload_token: Option<String>,
     /// The file's name.
     pub name: String,
@@ -1057,9 +1061,14 @@ impl MockUploaderUpload {
         }
     }
     /// The client token the browser sends.
-    pub fn upload_token(mut self, token: impl Into<String>) -> Self {
-        self.upload_token = Some(token.into());
+    pub fn client_token(mut self, token: impl Into<String>) -> Self {
+        self.client_token = Some(token.into());
         self
+    }
+    /// Deprecated alias for [`Self::client_token`].
+    #[deprecated(note = "Use client_token instead")]
+    pub fn upload_token(self, token: impl Into<String>) -> Self {
+        self.client_token(token)
     }
     /// The asset's external ID, unless the token sets one.
     pub fn external_id(mut self, external_id: impl Into<String>) -> Self {

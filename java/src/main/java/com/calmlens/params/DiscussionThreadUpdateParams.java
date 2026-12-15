@@ -11,6 +11,7 @@ public final class DiscussionThreadUpdateParams extends ApiParams {
   private final @Nullable Patch<DiscussionPremoderation> premoderation;
   private final @Nullable Patch<String> title;
   private final @Nullable Patch<String> url;
+  private final @Nullable Integer revision;
 
   private DiscussionThreadUpdateParams(Builder builder) {
     super(builder);
@@ -18,6 +19,7 @@ public final class DiscussionThreadUpdateParams extends ApiParams {
     this.premoderation = builder.premoderation;
     this.title = builder.title;
     this.url = builder.url;
+    this.revision = builder.revision;
   }
 
   /** @return a builder with nothing set */
@@ -35,6 +37,9 @@ public final class DiscussionThreadUpdateParams extends ApiParams {
   /** @return the page's http or https URL, up to 2,048 characters: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getUrl() { return java.util.Optional.ofNullable(url == null ? null : url.get()); }
 
+  /** @return the thread's {@code revision} you last read; empty when unset */
+  public java.util.Optional<Integer> getRevision() { return java.util.Optional.ofNullable(revision); }
+
   /**
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
@@ -51,6 +56,7 @@ public final class DiscussionThreadUpdateParams extends ApiParams {
     private @Nullable Patch<DiscussionPremoderation> premoderation;
     private @Nullable Patch<String> title;
     private @Nullable Patch<String> url;
+    private @Nullable Integer revision;
 
     private Builder() {}
 
@@ -98,6 +104,12 @@ public final class DiscussionThreadUpdateParams extends ApiParams {
      * @return this builder
      */
     public Builder clearUrl() { this.url = Patch.clear(); return this; }
+
+    /**
+     * @param value the thread's {@code revision} you last read, so the update is refused with {@code thread/changed} if the thread changed since; null unsets it
+     * @return this builder
+     */
+    public Builder setRevision(@Nullable Integer value) { this.revision = value; return this; }
 
     /**
      * @return the params

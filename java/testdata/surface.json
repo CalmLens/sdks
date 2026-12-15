@@ -3500,6 +3500,13 @@
       "kind": "not-found"
     },
     {
+      "code": "thread/changed",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
       "code": "thread/closed",
       "status": 409,
       "retryable": false,
@@ -3512,6 +3519,13 @@
       "retryable": false,
       "local": false,
       "kind": "not-found"
+    },
+    {
+      "code": "post/changed",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
     },
     {
       "code": "post/not-own",

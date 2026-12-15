@@ -351,6 +351,7 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.threads.update({"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":"new-authors","title":null});
   void client.threads.update({"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":"all","title":null});
   void client.threads.update({"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":null,"title":"example"});
+  void client.threads.update({"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":null,"title":null,"revision":1});
   void client.posts.list({});
   void client.posts.list({"cursor":"example"});
   void client.posts.list({"pageSize":1});
@@ -372,6 +373,7 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.posts.update({"postId":"post_9Vt2Xm7Rk4Lq3Wb8Np6C","featured":true,"status":"removed"});
   void client.posts.update({"postId":"post_9Vt2Xm7Rk4Lq3Wb8Np6C","featured":true,"status":"removed"});
   void client.posts.update({"postId":"post_9Vt2Xm7Rk4Lq3Wb8Np6C","featured":true,"status":"published"});
+  void client.posts.update({"postId":"post_9Vt2Xm7Rk4Lq3Wb8Np6C","featured":true,"status":"removed","revision":1});
   void client.hashLists.list({});
   void client.hashLists.list({"cursor":"example"});
   void client.hashLists.list({"pageSize":1});
@@ -656,6 +658,7 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["post.removed"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["post.restored"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["post.featured"]});
+  void client.events.list({"cursor":"123_abc","pageSize":100,"types":["post.unfeatured"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["thread.closed"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["thread.reopened"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["discussion.import-completed"]});

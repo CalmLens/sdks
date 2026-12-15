@@ -3119,11 +3119,11 @@ class Threads:
 
     def update(self, *, thread_id: str, status: DiscussionThreadStatus = _UNSET,
                premoderation: DiscussionPremoderation | None = _UNSET, title: str | None = _UNSET, url: str | None = _UNSET,
-               options: RequestOptions | None = None) -> DiscussionThread:
+               revision: int = _UNSET, options: RequestOptions | None = None) -> DiscussionThread:
         """Close or reopen a thread, or change its pre-moderation (``None`` uses the project's),
         title or page ``url``."""
         merged = _merge("threads.update", thread_id=thread_id, status=status, premoderation=premoderation,
-                        title=title, url=url)
+                        title=title, url=url, revision=revision)
         return _load(DiscussionThread, self._c._request("PATCH", self._path(merged.get("threadId")),
                                                         body=_without(merged, "threadId")))
 
@@ -3163,10 +3163,10 @@ class Posts:
         return _load(DiscussionPost, self._c._request("GET", self._path(merged.get("postId"))))
 
     def update(self, *, post_id: str, featured: bool = _UNSET, status: Literal["removed", "published"] = _UNSET,
-               options: RequestOptions | None = None) -> DiscussionPost:
+               revision: int = _UNSET, options: RequestOptions | None = None) -> DiscussionPost:
         """Feature a post, take it down (``status="removed"``) or restore one a moderator
         removed (``status="published"``)."""
-        merged = _merge("posts.update", post_id=post_id, featured=featured, status=status)
+        merged = _merge("posts.update", post_id=post_id, featured=featured, status=status, revision=revision)
         return _load(DiscussionPost, self._c._request("PATCH", self._path(merged.get("postId")),
                                                       body=_without(merged, "postId")))
 

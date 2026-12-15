@@ -117,6 +117,8 @@ public fun CalmLensComments(
   getToken: (suspend () -> String)? = null,
   tokenUrl: String? = null,
   namespace: String? = null,
+  url: String? = null,
+  title: String? = null,
   baseUrl: String? = LocalCalmLensBaseUrl.current,
   cdnBaseUrl: String = LocalCalmLensCdnBaseUrl.current,
   messages: CalmLensMessages = CalmLensMessages.comments,
@@ -140,7 +142,7 @@ public fun CalmLensComments(
   var savedReplyDraft by rememberSaveable(resolvedProjectId, namespace, thread) { mutableStateOf("") }
   var savedEditDraft by rememberSaveable(resolvedProjectId, namespace, thread) { mutableStateOf("") }
   val state = remember(client, thread) {
-    CommentsState(client, thread).apply {
+    CommentsState(client, thread, url, title).apply {
       if (savedDraft.isNotEmpty()) draft = savedDraft
       if (savedReplyDraft.isNotEmpty()) replyDraft = savedReplyDraft
       if (savedEditDraft.isNotEmpty()) editDraft = savedEditDraft
@@ -153,6 +155,10 @@ public fun CalmLensComments(
   }
   val scope = rememberCoroutineScope()
 
+  LaunchedEffect(state, url, title) {
+    state.threadUrl = url
+    state.threadTitle = title
+  }
   LaunchedEffect(state, token, getToken, tokenUrl, live) {
     state.load(token, getToken, tokenUrl, transport, resolvedProjectId)
     if (live) state.listen(liveTransport ?: OkHttpLiveTransport)
@@ -510,7 +516,12 @@ private fun CommentAttachments(
 }
 
 /** The thread as the view shows it; every request runs off the main thread. */
-internal class CommentsState(private val client: CalmLensCommentsClient, private val threadKey: String) {
+internal class CommentsState(
+  private val client: CalmLensCommentsClient,
+  private val threadKey: String,
+  var threadUrl: String? = null,
+  var threadTitle: String? = null,
+) {
   var thread by mutableStateOf<CommentThread?>(null)
   val comments = mutableStateListOf<Comment>()
   var nextCursor by mutableStateOf<String?>(null)
@@ -593,7 +604,7 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
       val uploads = files[parent].orEmpty().map { file ->
         AppUpload.ofReopenable(file.name, file.contentType, file.size) { file.open() }
       }
-      val result = attempt { client.post(threadKey, parent, body, uploads) }
+      val result = attempt { client.post(threadKey, parent, body, uploads, threadUrl, threadTitle) }
       if (result != null && result.status() != "removed") files.remove(parent)
       return result
     } catch (failure: kotlinx.coroutines.CancellationException) {

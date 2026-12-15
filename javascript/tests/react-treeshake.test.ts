@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { rolldown } from "rolldown";
+import { compile as compileSvelte } from "svelte/compiler";
 import rolldownConfigs from "../rolldown.config.mjs";
 
 const SDK_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -17,14 +18,18 @@ afterEach(async () => {
 });
 
 /**
- * Ensures we have a built `esm/react.js` + `package.json` directory to bundle from: uses the
+ * Ensures we have a built `esm/` + `package.json` directory to bundle from: uses the
  * workspace's built `esm/` when present, or builds the ESM config into a temp package directory on
  * a clean checkout before `npm run build`.
  */
-async function ensureBuiltEsmPackage(): Promise<{ esmReactPath: string; packageDir: string }> {
+async function ensureBuiltEsmPackage(): Promise<{
+  esmDir: string;
+  esmReactPath: string;
+  packageDir: string;
+}> {
   const builtReact = join(SDK_DIR, "esm", "react.js");
   if (existsSync(builtReact)) {
-    return { esmReactPath: builtReact, packageDir: SDK_DIR };
+    return { esmDir: join(SDK_DIR, "esm"), esmReactPath: builtReact, packageDir: SDK_DIR };
   }
   const tempPkg = await mkdtemp(join(tmpdir(), "calmlens-treeshake-pkg-"));
   tempDirs.push(tempPkg);
@@ -43,48 +48,80 @@ async function ensureBuiltEsmPackage(): Promise<{ esmReactPath: string; packageD
   } finally {
     await bundle.close();
   }
+  await cp(join(SDK_DIR, "src", "svelte"), join(tempPkg, "esm", "svelte"), { recursive: true });
   await mkdir(join(tempPkg, "esm"), { recursive: true });
-  return { esmReactPath: join(tempPkg, "esm", "react.js"), packageDir: tempPkg };
+  return {
+    esmDir: join(tempPkg, "esm"),
+    esmReactPath: join(tempPkg, "esm", "react.js"),
+    packageDir: tempPkg,
+  };
 }
 
-async function bundleReactImport(
-  esmReactPath: string,
+async function bundleEntryImport(
+  entryPath: string,
+  specifier: string,
   code: string,
-  minify = true,
+  options: { minify?: boolean; external?: string[]; svelte?: boolean; splitting?: boolean } = {},
 ): Promise<{ text: string; size: number }> {
   const workDir = await mkdtemp(join(tmpdir(), "calmlens-treeshake-app-"));
   tempDirs.push(workDir);
   const entry = join(workDir, "entry.js");
-  const normalized = code.replaceAll('"calmlens/react"', JSON.stringify(esmReactPath));
+  const outDir = join(workDir, "out");
+  const normalized = code.replaceAll(JSON.stringify(specifier), JSON.stringify(entryPath));
   const result = await Bun.build({
     entrypoints: [entry],
     files: { [entry]: normalized },
-    minify,
-    external: ["react", "react/jsx-runtime", "@floating-ui/dom"],
+    outdir: options.splitting ? outDir : undefined,
+    splitting: options.splitting ?? false,
+    minify: options.minify ?? true,
+    external: options.external ?? [],
+    plugins: options.svelte
+      ? [
+          {
+            name: "svelte-compile",
+            setup(build) {
+              build.onLoad({ filter: /\.svelte$/ }, async ({ path }) => {
+                const { js } = compileSvelte(await readFile(path, "utf8"), {
+                  filename: path,
+                  generate: "client",
+                  dev: false,
+                });
+                return { contents: js.code, loader: "js" };
+              });
+            },
+          },
+        ]
+      : undefined,
   });
   expect(result.success).toBe(true);
-  const text = await result.outputs[0]!.text();
+  const entryOutput =
+    result.outputs.find((output) => output.kind === "entry-point") ?? result.outputs[0]!;
+  const text = await entryOutput.text();
   return { text, size: text.length };
 }
 
-describe("calmlens/react tree-shaking", () => {
-  test("importing CalmLensImage excludes Comments, SpreadsheetViewer, Uploader, and lit-html", async () => {
+describe("SDK tree-shaking", () => {
+  test("importing CalmLensImage from calmlens/react excludes Discussions, comments, picker, @floating-ui, Uploader, and lit-html", async () => {
     const { esmReactPath } = await ensureBuiltEsmPackage();
+    const external = ["react", "react/jsx-runtime", "@floating-ui/dom"];
 
-    const imageOnlyMin = await bundleReactImport(
+    const imageOnlyMin = await bundleEntryImport(
       esmReactPath,
+      "calmlens/react",
       'import { CalmLensImage } from "calmlens/react"; console.log(CalmLensImage);',
-      true,
+      { minify: true, external },
     );
-    const imageOnlyReadable = await bundleReactImport(
+    const imageOnlyReadable = await bundleEntryImport(
       esmReactPath,
+      "calmlens/react",
       'import { CalmLensImage } from "calmlens/react"; console.log(CalmLensImage);',
-      false,
+      { minify: false, external },
     );
-    const fullEntryMin = await bundleReactImport(
+    const fullEntryMin = await bundleEntryImport(
       esmReactPath,
+      "calmlens/react",
       'import * as calmlens from "calmlens/react"; console.log(calmlens);',
-      true,
+      { minify: true, external },
     );
 
     expect(imageOnlyReadable.text).toContain("CalmLensImage");
@@ -95,11 +132,87 @@ describe("calmlens/react tree-shaking", () => {
       expect(bundleText).not.toContain("CalmLensSpreadsheetViewer");
       expect(bundleText).not.toContain("viewer-sheet");
       expect(bundleText).not.toContain("CalmLensUploader");
+      expect(bundleText).not.toContain("UploadController");
+      expect(bundleText).not.toContain("AssetSession");
+      expect(bundleText).not.toContain("CalmLensMediaPicker");
       expect(bundleText).not.toContain("litHtmlVersions");
+      expect(bundleText).not.toContain("@floating-ui");
     }
 
     expect(fullEntryMin.text).toContain("Comments by CalmLens");
     expect(fullEntryMin.text).toContain("viewer-sheet");
     expect(imageOnlyMin.size).toBeLessThan(fullEntryMin.size / 4);
+  });
+
+  test("importing CalmLensUploader and CalmLensAsset from calmlens/vue excludes Discussions, comments, picker, and lit-html", async () => {
+    const { esmDir } = await ensureBuiltEsmPackage();
+    const esmVuePath = join(esmDir, "vue.js");
+    const external = ["vue", "@floating-ui/dom"];
+
+    const vueBundleReadable = await bundleEntryImport(
+      esmVuePath,
+      "calmlens/vue",
+      'import { CalmLensUploader, CalmLensAsset } from "calmlens/vue"; console.log(CalmLensUploader, CalmLensAsset);',
+      { minify: false, external },
+    );
+    const vueBundleMin = await bundleEntryImport(
+      esmVuePath,
+      "calmlens/vue",
+      'import { CalmLensUploader, CalmLensAsset } from "calmlens/vue"; console.log(CalmLensUploader, CalmLensAsset);',
+      { minify: true, external },
+    );
+    const assetOnlyReadable = await bundleEntryImport(
+      esmVuePath,
+      "calmlens/vue",
+      'import { CalmLensAsset } from "calmlens/vue"; console.log(CalmLensAsset);',
+      { minify: false, external },
+    );
+
+    for (const bundleText of [vueBundleReadable.text, vueBundleMin.text, assetOnlyReadable.text]) {
+      expect(bundleText).not.toContain("Comments by CalmLens");
+      expect(bundleText).not.toContain("CalmLensComments");
+      expect(bundleText).not.toContain("CalmLensMediaPicker");
+      expect(bundleText).not.toContain("createMediaPicker");
+      expect(bundleText).not.toContain("PickerApi");
+      expect(bundleText).not.toContain("litHtmlVersions");
+    }
+    expect(assetOnlyReadable.text).not.toContain("@floating-ui");
+    expect(assetOnlyReadable.text).not.toContain("UploadController");
+  });
+
+  test("importing CalmLensComments from calmlens/svelte excludes UploadController, CalmLensAsset, and picker", async () => {
+    const { esmDir } = await ensureBuiltEsmPackage();
+    const esmSveltePath = join(esmDir, "svelte", "index.js");
+    const external = ["svelte", "@floating-ui/dom"];
+
+    const svelteReadable = await bundleEntryImport(
+      esmSveltePath,
+      "calmlens/svelte",
+      'import { CalmLensComments } from "calmlens/svelte"; console.log(CalmLensComments);',
+      { minify: false, external, svelte: true, splitting: true },
+    );
+    const svelteMin = await bundleEntryImport(
+      esmSveltePath,
+      "calmlens/svelte",
+      'import { CalmLensComments } from "calmlens/svelte"; console.log(CalmLensComments);',
+      { minify: true, external, svelte: true, splitting: true },
+    );
+
+    expect(svelteReadable.text).toContain("CalmLensComments");
+    for (const bundleText of [svelteReadable.text, svelteMin.text]) {
+      expect(bundleText).not.toContain("UploadController");
+      expect(bundleText).not.toContain("CalmLensAsset");
+      expect(bundleText).not.toContain("AssetSession");
+      expect(bundleText).not.toContain("CalmLensMediaPicker");
+      expect(bundleText).not.toContain("picker-search");
+    }
+  });
+
+  test("builds esm/comments.css with comments styles only", async () => {
+    const builtCss = join(SDK_DIR, "esm", "comments.css");
+    if (!existsSync(builtCss)) return;
+    const css = await readFile(builtCss, "utf8");
+    expect(css).toContain('[data-cl-widget="comments"]');
+    expect(css).not.toContain('[data-cl-part="dropzone"]');
   });
 });

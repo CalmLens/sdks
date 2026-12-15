@@ -109,8 +109,10 @@ module CalmLens
     CLIENT_TOKEN_RATE_LIMITED = 'client-token/rate-limited'
     DISCUSSIONS_DISABLED = 'discussions/disabled'
     THREAD_NOT_FOUND = 'thread/not-found'
+    THREAD_CHANGED = 'thread/changed'
     THREAD_CLOSED = 'thread/closed'
     POST_NOT_FOUND = 'post/not-found'
+    POST_CHANGED = 'post/changed'
     POST_NOT_OWN = 'post/not-own'
     POST_PARENT_NOT_FOUND = 'post/parent-not-found'
     POST_EDIT_REFUSED = 'post/edit-refused'
@@ -283,8 +285,10 @@ module CalmLens
       'client-token/rate-limited' => 429,
       'discussions/disabled' => 403,
       'thread/not-found' => 404,
+      'thread/changed' => 409,
       'thread/closed' => 409,
       'post/not-found' => 404,
+      'post/changed' => 409,
       'post/not-own' => 403,
       'post/parent-not-found' => 422,
       'post/edit-refused' => 422,

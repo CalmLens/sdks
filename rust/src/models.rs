@@ -658,6 +658,8 @@ string_enum! {
         PostRestored = "post.restored",
         /// `post.featured`.
         PostFeatured = "post.featured",
+        /// `post.unfeatured`.
+        PostUnfeatured = "post.unfeatured",
         /// `thread.closed`.
         ThreadClosed = "thread.closed",
         /// `thread.reopened`.
@@ -8820,6 +8822,8 @@ pub struct ExportedPost {
     /// When it was last edited, in milliseconds since the Unix epoch, or None.
     #[serde(default)]
     pub edited_at: Option<u64>,
+    /// The post's revision.
+    pub revision: u64,
 }
 
 /// A post an author liked, in their export.
@@ -10484,6 +10488,10 @@ pub struct UpdateThread {
     /// The page's http or https URL; `Patch::Null` clears it.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub url: Patch<String>,
+    /// The thread's `revision` you last read; the update is refused with `thread/changed` if the
+    /// thread changed since.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<u64>,
 }
 impl UpdateThread {
     /// Options with `thread_id`; set the changes with the methods below.
@@ -10494,6 +10502,7 @@ impl UpdateThread {
             premoderation: Patch::Missing,
             title: Patch::Missing,
             url: Patch::Missing,
+            revision: None,
         }
     }
     /// Open or close the thread.
@@ -10529,6 +10538,11 @@ impl UpdateThread {
     /// Clears `url`.
     pub fn clear_url(mut self) -> Self {
         self.url = Patch::Null;
+        self
+    }
+    /// The thread's `revision` you last read.
+    pub fn revision(mut self, value: u64) -> Self {
+        self.revision = Some(value);
         self
     }
 }
@@ -10676,6 +10690,8 @@ pub struct DiscussionPost {
     /// When its author last edited it, in milliseconds since the Unix epoch, or None.
     #[serde(default)]
     pub edited_at: Option<u64>,
+    /// The post's revision.
+    pub revision: u64,
     /// Fields this SDK version does not know.
     #[serde(flatten, deserialize_with = "extra_fields::<DiscussionPost, _>")]
     pub extra: HashMap<String, Value>,
@@ -10827,6 +10843,10 @@ pub struct UpdatePost {
     /// `Removed` takes it down; `Published` restores one a moderator took down.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<PostModeratorStatus>,
+    /// The post's `revision` you last read; the update is refused with `post/changed` if the
+    /// post changed since.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<u64>,
 }
 impl UpdatePost {
     /// Options with `post_id`; set the changes with the methods below.
@@ -10835,6 +10855,7 @@ impl UpdatePost {
             post_id: post_id.into(),
             featured: None,
             status: None,
+            revision: None,
         }
     }
     /// Feature the post, or stop featuring it.
@@ -10845,6 +10866,11 @@ impl UpdatePost {
     /// `Removed` takes it down; `Published` restores one a moderator took down.
     pub fn status(mut self, value: impl Into<PostModeratorStatus>) -> Self {
         self.status = Some(value.into());
+        self
+    }
+    /// The post's `revision` you last read.
+    pub fn revision(mut self, value: u64) -> Self {
+        self.revision = Some(value);
         self
     }
 }

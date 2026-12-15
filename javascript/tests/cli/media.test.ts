@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
   clientTarget,
   cloudinarySource,
+  countMediaFolders,
   itemFromUrl,
   listSource,
   type MediaImportItem,
@@ -13,6 +14,7 @@ import {
   parseCloudinaryUrl,
   parseMediaList,
   readCloudinaryCredentials,
+  scopeMediaSource,
   sendMediaImport,
 } from "../../src/cli/media";
 import { CalmLensError } from "../../src/client/CalmLensError";
@@ -560,5 +562,72 @@ describe("the CalmLens side", () => {
     const shared = topFolders.find((f) => f.name === "shared")!;
     const sharedChildren = (await calmlens.folders.list({ parentId: shared.id })).items;
     expect(sharedChildren.map((f) => f.name)).toEqual(["ok"]);
+  });
+
+  test("listSource fingerprint invalidates stale failed URLs when rows are edited in place and scopeMediaSource isolates targets", async () => {
+    await withTempDir(async (dir) => {
+      const statePath = join(dir, "list.csv.calmlens-media-import.json");
+      const firstItems = [
+        item("a", { url: "https://example.com/a.jpg" }),
+        item("b", { url: "https://example.com/broken-b.jpg" }),
+      ];
+      const firstRun = await sendMediaImport({
+        source: scopeMediaSource(listSource("cloudinary", firstItems, 10), {
+          projectId: "proj_1",
+          folderId: null,
+          visibility: "public",
+        }),
+        target: {
+          upload: async (entry) => {
+            if (entry.url.includes("broken")) throw new Error("404");
+            return "imported";
+          },
+        },
+        statePath,
+      });
+      expect(firstRun.failed).toHaveLength(1);
+      expect(await exists(statePath)).toBe(true);
+
+      // Editing row 2's URL in place (same row count and first publicId) produces a new source key,
+      // so the stale broken URL in the progress file is invalidated and the fixed URL is sent.
+      const editedItems = [
+        item("a", { url: "https://example.com/a.jpg" }),
+        item("b", { url: "https://example.com/fixed-b.jpg" }),
+      ];
+      const sentUrls: string[] = [];
+      const secondRun = await sendMediaImport({
+        source: scopeMediaSource(listSource("cloudinary", editedItems, 10), {
+          projectId: "proj_1",
+          folderId: null,
+          visibility: "public",
+        }),
+        target: {
+          upload: async (entry) => {
+            sentUrls.push(entry.url);
+            return entry.publicId === "a" ? "skipped" : "imported";
+          },
+        },
+        statePath,
+      });
+      expect(sentUrls).toEqual(["https://example.com/a.jpg", "https://example.com/fixed-b.jpg"]);
+      expect(secondRun).toEqual({ imported: 1, skipped: 1, failed: [], resumed: false });
+      expect(await exists(statePath)).toBe(false);
+    });
+  });
+
+  test("clientTarget forwards visibility and countMediaFolders counts distinct nested folders", async () => {
+    const calmlens = client();
+    const target = clientTarget(calmlens, { visibility: "private" });
+    await target.upload(item("albums/2026/photo", { folder: "albums/2026" }));
+    const assets = await calmlens.assets.list({});
+    expect(assets.items[0]?.visibility).toBe("private");
+
+    expect(
+      countMediaFolders([
+        item("a", { folder: "albums/2026" }),
+        item("b", { folder: "albums/2025" }),
+        item("c", { folder: null }),
+      ]),
+    ).toBe(3);
   });
 });

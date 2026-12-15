@@ -1065,7 +1065,7 @@ class RequestTimingTests(unittest.TestCase):
         attempts = []
         mock = MockCalmLensServerClient(on_attempt=attempts.append)
         with self.assertRaises(calmlens.CalmLensNotFoundError) as raised:
-            mock.assets.retrieve(asset_id="missing")
+            mock.assets.retrieve(asset_id="asset_00000000000000000000")
         mock.fail_next_request("transport-error")
         with self.assertRaises(calmlens.CalmLensError) as failed:
             mock.assets.list()

@@ -18,7 +18,7 @@ export const DEFAULT_COMMENTS_CDN_BASE_URL = "https://cdn.calmlens.com/v1";
  */
 const READY_TIMEOUT_MS = 10_000;
 /** How long `token()` waits for the check before giving up, while it needs nobody's click. */
-const TOKEN_TIMEOUT_MS = 30_000;
+const TOKEN_TIMEOUT_MS = 15_000;
 /** How long it waits once the check asks the visitor to interact, who may take their time. */
 const INTERACTIVE_TIMEOUT_MS = 5 * 60_000;
 
@@ -26,7 +26,7 @@ type HumanCheckMessage =
   | { calmlensHumanCheck: 1; type: "token"; token: string }
   | {
       calmlensHumanCheck: 1;
-      type: "ready" | "interactive" | "not-required" | "expired" | "error";
+      type: "ready" | "interactive" | "not-required" | "expired" | "error" | "timeout";
     };
 
 const isHumanCheckMessage = (data: unknown): data is HumanCheckMessage =>
@@ -35,7 +35,7 @@ const isHumanCheckMessage = (data: unknown): data is HumanCheckMessage =>
   (data as { calmlensHumanCheck?: unknown }).calmlensHumanCheck === 1 &&
   (((data as { type?: unknown }).type === "token" &&
     typeof (data as { token?: unknown }).token === "string") ||
-    ["ready", "interactive", "not-required", "expired", "error"].includes(
+    ["ready", "interactive", "not-required", "expired", "error", "timeout"].includes(
       (data as { type?: unknown }).type as string,
     ));
 
@@ -122,6 +122,9 @@ export const renderHumanCheck = (options: {
       showFrame();
     } else if (event.data.type === "expired") {
       current = undefined;
+    } else if (event.data.type === "timeout") {
+      failed = true;
+      settle({ error: new HumanCheckError("The human check timed out") });
     } else {
       failed = true;
       settle({ error: new HumanCheckError("The human check failed") });

@@ -27,7 +27,12 @@ module CalmLens
     def initialize(session, api_key)
       super(session)
       @api_key = api_key
+      @clock = nil
     end
+
+    # @api private
+    def now_ms = @clock ? @clock.call : (Time.now.to_f * 1000).to_i
+    private :now_ms
 
     # Signs a client token (`clct_…`) scoped to `read`, `upload`, and/or `author` for this project.
     # @option options [Boolean, Hash] :read grant read/browse access (`true`, or `{folder_id:, accept:}`)
@@ -40,7 +45,7 @@ module CalmLens
         ClientTokens.sign_at(
           @api_key,
           options.merge(project_id: @session.project_id),
-          now: (Time.now.to_f * 1000).to_i,
+          now: now_ms,
           nonce: SecureRandom.uuid
         )
       end

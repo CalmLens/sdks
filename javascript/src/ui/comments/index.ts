@@ -8,6 +8,7 @@ import type {
   CommentsWidgetOptions,
 } from "./Widget";
 
+export { mergeIcons } from "../Icons";
 export type {
   CommentsApiOptions,
   CommentsFetch,
@@ -34,6 +35,8 @@ export {
   formatCommentsMessage,
   resolveCommentsMessages,
 } from "./Messages";
+export type { CommentsInitialPage } from "./Preview";
+export { renderCommentsPreview } from "./Preview";
 export { readAuthorSession, writeAuthorSession } from "./Session";
 export { COMMENTS_STYLES } from "./Styles";
 export { createCommentsWidget } from "./Widget";

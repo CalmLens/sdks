@@ -1,7 +1,7 @@
 <script lang="ts">
   // Public, read-only comment thread HTML preview; no browser runtime or API access required.
-  import type { CommentsInitialPage, CommentsMessages } from "../ui.js";
-  import { renderCommentsPreview } from "../ui.js";
+  import type { CommentsInitialPage, CommentsMessages } from "../ui/comments/index.js";
+  import { renderCommentsPreview } from "../ui/comments/index.js";
 
   let {
     page,

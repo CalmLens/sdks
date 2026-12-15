@@ -161,6 +161,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -169,6 +172,13 @@ jobs:
       - name: Android Tests
         run: ./gradlew --no-daemon :calmlens-sdk:check :calmlens-android:testDebugUnitTest :calmlens-android:lintRelease :calmlens-android:assembleRelease
         working-directory: java/android
+      - name: Compile React Native Android bridge
+        run: |
+          (cd ../../react-native && bun install --frozen-lockfile --ignore-scripts)
+          bun install --frozen-lockfile --ignore-scripts
+          node scripts/android-sdk.mjs
+          cd android && ./gradlew --no-daemon :calmlens-react-native:compileDebugKotlin
+        working-directory: examples/native-app-expo
   # The Swift package (Package.swift, swift/): macOS tests, iOS client tests, and iOS UI tests run in parallel.
   swift:
     runs-on: macos-26
@@ -239,6 +249,17 @@ jobs:
       - name: Check
         run: bun run check
         working-directory: react-native
+      - name: Contract Tests
+        run: bun test
+        working-directory: react-native
+  react-native-ios:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v6
+      - name: Vendor Swift sources and typecheck with podspec flags
+        run: |
+          node react-native/scripts/vendor-swift.mjs
+          xcrun --sdk iphonesimulator swiftc -typecheck -target arm64-apple-ios16.4-simulator -package-name CalmLensReactNative $(find react-native/ios/vendor -name '*.swift' | sort)
   rust:
     runs-on: ubuntu-latest
     strategy:

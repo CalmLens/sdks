@@ -611,6 +611,7 @@ func (m *MockServerClient) importDiscussions(projectID string, body calmlens.JSO
 			"id": m.options.CreateID("post"), "projectId": projectID, "threadId": thread["id"], "parentId": nil, "depth": int64(0),
 			"authorId": author["authorId"], "body": line.body, "status": line.status, "removedBy": nil, "featured": false,
 			"likes": int64(0), "source": "imported", "importId": line.id, "createdAt": line.createdAt, "editedAt": nil, "updatedAt": now,
+			"revision": int64(1),
 		}
 		if parent != nil {
 			post["parentId"], post["depth"] = parent["id"], int64(number(parent["depth"]))+1
@@ -662,6 +663,7 @@ func updateImportedPost(post calmlens.JSON, line importLine, now int64) bool {
 		post["removedBy"] = nil
 	}
 	post["status"], post["body"], post["updatedAt"] = status, body, now
+	post["revision"] = int64(number(post["revision"])) + 1
 	return true
 }
 
@@ -825,7 +827,7 @@ func (m *MockServerClient) threadRoute(method, id, suffix string, body calmlens.
 
 // updateThread changes each field the body gives, and the revision moves on.
 func (m *MockServerClient) updateThread(id string, body calmlens.JSON) (any, error) {
-	if err := rejectUnknownKeys(body, "", []string{"status", "premoderation", "title", "url"}); err != nil {
+	if err := rejectUnknownKeys(body, "", []string{"status", "premoderation", "title", "url", "revision"}); err != nil {
 		return nil, err
 	}
 	changes := calmlens.JSON{}
@@ -857,12 +859,23 @@ func (m *MockServerClient) updateThread(id string, body calmlens.JSON) (any, err
 		}
 		changes["url"] = checked
 	}
+	revision, hasRevision := body["revision"]
+	if hasRevision {
+		if err := checkInteger(revision, "revision", 1, math.MaxFloat64); err != nil {
+			return nil, err
+		}
+	}
 	thread, err := m.findThread(id)
 	if err != nil {
 		return nil, err
 	}
-	maps.Copy(thread, changes)
-	thread["revision"] = int64(number(thread["revision"])) + 1
+	if hasRevision && number(revision) != number(thread["revision"]) {
+		return nil, fail(calmlens.CodeThreadChanged)
+	}
+	if len(changes) > 0 {
+		maps.Copy(thread, changes)
+		thread["revision"] = int64(number(thread["revision"])) + 1
+	}
 	return m.toThread(thread), nil
 }
 
@@ -880,7 +893,7 @@ func (m *MockServerClient) toPost(post calmlens.JSON) calmlens.JSON {
 		}
 	}
 	view := calmlens.JSON{"author": author, "assetId": nil, "attachments": []any{}, "replyCount": replies}
-	for _, key := range []string{"id", "projectId", "threadId", "parentId", "depth", "body", "status", "removedBy", "featured", "likes", "source", "createdAt", "editedAt"} {
+	for _, key := range []string{"id", "projectId", "threadId", "parentId", "depth", "body", "status", "removedBy", "featured", "likes", "source", "createdAt", "editedAt", "revision"} {
 		view[key] = post[key]
 	}
 	return view
@@ -939,7 +952,7 @@ func (m *MockServerClient) postRoute(method, id, suffix string, body calmlens.JS
 // updatePost features a post; status removed takes it down as a moderator, and published
 // restores only a post a moderator took down.
 func (m *MockServerClient) updatePost(id string, body calmlens.JSON, now int64) (any, error) {
-	if err := rejectUnknownKeys(body, "", []string{"featured", "status"}); err != nil {
+	if err := rejectUnknownKeys(body, "", []string{"featured", "status", "revision"}); err != nil {
 		return nil, err
 	}
 	featured, hasFeatured := body["featured"]
@@ -952,21 +965,66 @@ func (m *MockServerClient) updatePost(id string, body calmlens.JSON, now int64) 
 			return nil, err
 		}
 	}
+	revision, hasRevision := body["revision"]
+	if hasRevision {
+		if err := checkInteger(revision, "revision", 1, math.MaxFloat64); err != nil {
+			return nil, err
+		}
+	}
 	post, err := m.findPost(id)
 	if err != nil {
 		return nil, err
 	}
+	if hasRevision && number(revision) != number(post["revision"]) {
+		return nil, fail(calmlens.CodePostChanged)
+	}
+	previousFeatured := post["featured"] == true
+	changed := hasFeatured
 	if hasFeatured {
 		post["featured"] = featured
 	}
 	switch {
 	case status == "removed" && post["status"] != "deleted":
 		post["status"], post["removedBy"] = "removed", "moderator"
+		changed = true
 	case status == "published" && post["removedBy"] == "moderator":
 		post["status"], post["removedBy"] = "published", nil
+		changed = true
 	}
-	post["updatedAt"] = now
+	if changed {
+		post["revision"] = int64(number(post["revision"])) + 1
+		post["updatedAt"] = now
+	}
+	nowFeatured := post["featured"] == true
+	if nowFeatured && !previousFeatured {
+		m.recordPostFeatureEvent(calmlens.EventPostFeatured, post, now)
+	} else if !nowFeatured && previousFeatured {
+		m.recordPostFeatureEvent(calmlens.EventPostUnfeatured, post, now)
+	}
 	return m.toPost(post), nil
+}
+
+func (m *MockServerClient) recordPostFeatureEvent(eventType calmlens.EventType, post calmlens.JSON, now int64) {
+	thread := m.DatabaseStorage.Threads[text(post["threadId"])]
+	threadNamespace, threadKey := "default", ""
+	if thread != nil {
+		threadNamespace = text(thread["namespace"])
+		threadKey = text(thread["key"])
+	}
+	actor := mockAPIKeyActor()
+	m.events = append(m.events, calmlens.JSON{
+		"id": m.options.CreateID("evt"), "projectId": m.options.ProjectID,
+		"actor": calmlens.JSON{"type": actor.Type, "id": actor.ID},
+		"type": string(eventType), "severity": string(calmlens.SeverityLow), "title": string(eventType),
+		"description": nil, "resource": nil, "createdAt": now,
+		"facts": []any{
+			calmlens.JSON{"key": string(calmlens.FactThreadNamespace), "value": threadNamespace},
+			calmlens.JSON{"key": string(calmlens.FactThreadID), "value": post["threadId"]},
+			calmlens.JSON{"key": string(calmlens.FactThreadKey), "value": threadKey},
+			calmlens.JSON{"key": string(calmlens.FactPostID), "value": post["id"]},
+			calmlens.JSON{"key": string(calmlens.FactAuthorID), "value": post["authorId"]},
+		},
+	})
 }
 
 // authorProfile is the profile hosted Discussions keeps for an author, with their visible posts
@@ -1012,6 +1070,7 @@ func (m *MockServerClient) exportAuthor(authorID string) (any, error) {
 		posts[i] = calmlens.JSON{
 			"id": post["id"], "threadNamespace": text(thread["namespace"]), "threadKey": text(thread["key"]), "threadUrl": thread["url"], "parentId": post["parentId"],
 			"body": post["body"], "attachments": []any{}, "status": post["status"], "createdAt": post["createdAt"], "editedAt": post["editedAt"],
+			"revision": post["revision"],
 		}
 	}
 	return calmlens.JSON{"author": m.toAuthor(author, m.authorStrikes()), "posts": posts, "likes": []any{}}, nil

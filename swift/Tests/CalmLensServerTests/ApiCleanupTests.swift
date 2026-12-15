@@ -378,4 +378,55 @@ struct ApiCleanupTests {
     #expect(headers[Webhooks.deliveryHeader] == "del_1")
     #expect(Webhooks.verifyRequest(payload: payload, headers: headers.mapValues { [$0] }, secret: "whsec_test", now: 1_760_000_000))
   }
+
+  @Test func mockReceiveUploaderUploadAcceptsClientToken() async throws {
+    let mock = try MockServerClient()
+    let uploader = try await mock.uploaders.create(.init(key: "tok-up", name: "Token Uploader", access: .token))
+    let signed = try mock.client.clientTokens.sign(upload: .init(uploaderId: uploader.id, externalId: "ext-1"))
+    let uploaded = try mock.receiveUploaderUpload(uploader.id, text: "hello", name: "note.txt", clientToken: signed.token)
+    #expect(uploaded.externalId == "ext-1")
+    #expect(uploaded.uploaderId == uploader.id)
+  }
+
+  @Test func discussionsRevisionEventsAndMalformedAssetIdValidation() async throws {
+    let mock = try MockServerClient()
+
+    do {
+      _ = try await mock.assets.retrieve("not-a-valid-id")
+      Issue.record("Expected validation/invalid-request for malformed assetId")
+    } catch let error as CalmLensError {
+      #expect(error.code == ErrorCodes.validationInvalidRequest)
+      #expect(error.status == 400)
+    }
+
+    _ = try await mock.discussions.import(.init(posts: [
+      .init(
+        id: "rev-p-swift",
+        thread: .init(key: "rev-thread-swift", title: "Initial"),
+        author: .init(id: "rev-u-swift", name: "Dana"),
+        body: "Hello",
+        createdAt: 1_765_000_000_000
+      )
+    ]))
+
+    let thread = try #require(try await mock.threads.list(.init(key: "rev-thread-swift")).items.first)
+    #expect(thread.revision == 1)
+    let post = try #require(try await mock.posts.list(.init(threadId: thread.id)).items.first)
+    #expect(post.revision == 1)
+
+    let featured = try await mock.posts.update(post.id, .init(featured: true, revision: 1))
+    #expect(featured.featured == true)
+    #expect(featured.revision == 2)
+
+    let unfeatured = try await mock.posts.update(post.id, .init(featured: false, revision: 2))
+    #expect(unfeatured.featured == false)
+    #expect(unfeatured.revision == 3)
+
+    let featuredEvents = try await mock.events.list(.init(types: [.postFeatured])).items
+    let unfeaturedEvents = try await mock.events.list(.init(types: [.postUnfeatured])).items
+    #expect(featuredEvents.count == 1)
+    #expect(featuredEvents.first?.type == .postFeatured)
+    #expect(unfeaturedEvents.count == 1)
+    #expect(unfeaturedEvents.first?.type == .postUnfeatured)
+  }
 }

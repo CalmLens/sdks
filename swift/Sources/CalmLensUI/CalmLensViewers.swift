@@ -63,13 +63,15 @@ struct ExtractedSheet {
 public struct CalmLensSpreadsheetViewer: View {
   private let sheets: [ExtractedSheet]
   private let pageSize: Int
+  private let messages: CalmLensMessages
   @State private var index = 0
   @State private var start = 0
   @Environment(\.calmLensStyle) private var style
 
-  public init(text: String, pageSize: Int = 50) {
+  public init(text: String, pageSize: Int = 100, messages: CalmLensMessages = .viewer) {
     sheets = ExtractedSheet.parse(text)
     self.pageSize = max(1, pageSize)
+    self.messages = messages
   }
 
   public var body: some View {
@@ -77,7 +79,7 @@ public struct CalmLensSpreadsheetViewer: View {
       let sheet = sheets[index]
       VStack {
         if sheets.count > 1 {
-          Picker("Sheet", selection: $index) {
+          Picker(messages["sheets"], selection: $index) {
             ForEach(sheets.indices, id: \.self) { i in Text(sheets[i].name).tag(i) }
           }.onChange(of: index) { _ in start = 0 }
         }
@@ -100,8 +102,8 @@ public struct CalmLensSpreadsheetViewer: View {
         }
         if sheet.rows.count > pageSize {
           HStack {
-            Button("Previous rows") { start = max(0, start - pageSize) }.disabled(start == 0)
-            Button("Next rows") { start += pageSize }.disabled(start + pageSize >= sheet.rows.count)
+            Button(messages["previousRows"]) { start = max(0, start - pageSize) }.disabled(start == 0)
+            Button(messages["nextRows"]) { start += pageSize }.disabled(start + pageSize >= sheet.rows.count)
           }
         }
       }.foregroundStyle(style.text).tint(style.accent).frame(minHeight: 160, maxHeight: 440)
@@ -142,7 +144,8 @@ public struct CalmLensDocumentViewer: View {
   let messages: CalmLensMessages
   @State private var document: PDFDocument?
   @State private var failed = false
-  public init(url: URL, initialPage: Int = 1, messages: CalmLensMessages = .uploader) {
+  @Environment(\.calmLensStyle) private var style
+  public init(url: URL, initialPage: Int = 1, messages: CalmLensMessages = .viewer) {
     self.url = url
     self.initialPage = max(1, initialPage)
     self.messages = messages
@@ -151,7 +154,12 @@ public struct CalmLensDocumentViewer: View {
   public var body: some View {
     Group {
       if let document { PDFPages(document: document, initialPage: initialPage).id(url) }
-      else if failed { Link(messages["openDocument"], destination: url) }
+      else if failed {
+        VStack(spacing: 8) {
+          Text(messages["documentFailed"]).font(.footnote).foregroundStyle(style.muted)
+          Link(messages["openDocument"], destination: url)
+        }
+      }
       else { ProgressView() }
     }.frame(minHeight: 320, maxHeight: 560).task(id: url) {
       document = nil

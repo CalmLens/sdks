@@ -965,7 +965,7 @@ describe("the human check's deadline", () => {
     const { check, message } = start();
     const token = check.token();
     message({ type: "ready" });
-    jest.advanceTimersByTime(20_000);
+    jest.advanceTimersByTime(10_000);
     let settled = false;
     token
       .catch(() => undefined)
@@ -974,7 +974,7 @@ describe("the human check's deadline", () => {
       });
     await Promise.resolve();
     expect(settled).toBe(false);
-    jest.advanceTimersByTime(11_000);
+    jest.advanceTimersByTime(6_000);
     await expect(token).rejects.toMatchObject({ code: "turnstile/failed" });
     check.remove();
   });
@@ -996,7 +996,7 @@ describe("the human check's deadline", () => {
     const { check, message } = start();
     const token = check.token();
     message({ type: "ready" });
-    jest.advanceTimersByTime(20_000);
+    jest.advanceTimersByTime(10_000);
     message({ type: "interactive" });
     jest.advanceTimersByTime(60_000);
     message({ type: "token", token: "human-ok" });
