@@ -119,17 +119,24 @@ module CalmLens
     # @return [Hash{String => Object}]
     # @raise [InvalidArgumentError] `sdk/invalid-argument` for an unknown signal or kind
     def for_signal(signal, kind = 'text')
+      kind = kind.to_s if kind.is_a?(Symbol)
       raise Internal.invalid("Test input kind must be text or image (got #{kind.inspect})") unless %w[text image].include?(kind)
 
-      preset = case signal
-               when 'clean' then PRESETS[:clean]
-               when 'harassment.insult' then PRESETS[:limited]
-               when 'sexual.adult' then PRESETS[kind == 'image' ? :adult_image : :adult_text]
-               when 'hate.regional-symbol' then one_instance('hate', %w[hate-symbol hate-nazi-symbols-public-display])
-               when 'sexual.involving-minors' then one_instance('sexual', ['sexual-minors'])
-               when 'violence.graphic' then one_instance('violence', %w[violence-injury violence-graphic])
-               when *MockClassification::CATEGORIES then one_instance(signal, [])
-               else raise Internal.invalid("Unknown test signal #{signal.inspect}")
+      preset_name = signal
+      signal = signal.to_s if signal.is_a?(Symbol)
+      preset = if preset_name.is_a?(Symbol) && PRESETS.key?(preset_name)
+                 PRESETS[preset_name]
+               else
+                 case signal
+                 when 'clean' then PRESETS[:clean]
+                 when 'harassment.insult' then PRESETS[:limited]
+                 when 'sexual.adult' then PRESETS[kind == 'image' ? :adult_image : :adult_text]
+                 when 'hate.regional-symbol' then one_instance('hate', %w[hate-symbol hate-nazi-symbols-public-display])
+                 when 'sexual.involving-minors' then one_instance('sexual', ['sexual-minors'])
+                 when 'violence.graphic' then one_instance('violence', %w[violence-injury violence-graphic])
+                 when *MockClassification::CATEGORIES then one_instance(signal, [])
+                 else raise Internal.invalid("Unknown test signal #{preset_name.inspect}")
+                 end
                end
       Marshal.load(Marshal.dump(preset))
     end
@@ -154,9 +161,10 @@ module CalmLens
     # @return [String]
     # @raise [InvalidArgumentError] `sdk/invalid-argument` for an invalid key or an unknown signal
     def generate_compact_code(signal, test_input_key)
-      alias_name = COMPACT_CODE_ALIASES.fetch(signal) { raise Internal.invalid("Unknown compact test code signal #{signal.inspect}") }
+      key = signal.is_a?(Symbol) ? signal.to_s : signal
+      alias_name = COMPACT_CODE_ALIASES.fetch(key) { raise Internal.invalid("Unknown compact test code signal #{signal.inspect}") }
       check_key(test_input_key)
-      "clt_#{alias_name}_#{tag(test_input_key, "calmlens-test:compact:#{signal}")[0, 16]}"
+      "clt_#{alias_name}_#{tag(test_input_key, "calmlens-test:compact:#{key}")[0, 16]}"
     end
 
     # Paints the signed test image for a scenario or a signal (one of {SIGNALS}): a grid that
@@ -184,17 +192,19 @@ module CalmLens
     # @return [String]
     # @raise [InvalidArgumentError] `sdk/invalid-argument` for an invalid key or signal
     def generate_media_code(signal, test_input_key)
-      raise Internal.invalid("Unsupported media test signal #{signal.inspect}") unless MEDIA_SIGNALS.include?(signal)
+      key = signal.is_a?(Symbol) ? signal.to_s : signal
+      raise Internal.invalid("Unsupported media test signal #{signal.inspect}") unless MEDIA_SIGNALS.include?(key)
 
       check_key(test_input_key)
-      words = tag(test_input_key, "calmlens-test:media:#{signal}").each_char.map { |digit| HEX_WORDS[digit.to_i(16)] }
-      ['Calm Lens test', *words, signal.tr('.-', '  '), 'end test'].join(' ')
+      words = tag(test_input_key, "calmlens-test:media:#{key}").each_char.map { |digit| HEX_WORDS[digit.to_i(16)] }
+      ['Calm Lens test', *words, key.tr('.-', '  '), 'end test'].join(' ')
     end
 
     # The checked scenario for an input or signal, in canonical form.
     def scenario(input, kind, test_input_key)
       check_key(test_input_key)
-      Scenario.validate(input.is_a?(String) ? for_signal(input, kind) : input)
+      resolved = input.is_a?(String) || input.is_a?(Symbol) ? for_signal(input, kind) : input
+      Scenario.validate(resolved)
     end
 
     # A scenario of one instance of `category`.

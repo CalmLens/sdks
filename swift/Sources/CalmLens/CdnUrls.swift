@@ -64,12 +64,18 @@ public enum CdnUrls {
 
   /// The URL of an asset's resource beneath an asset URL (public or signed), with a lens or
   /// transform and the viewer's claims.
+  public static func normalizeLens(_ lens: String) throws -> String {
+    let normalized = lens.hasPrefix("@") ? String(lens.dropFirst()) : lens
+    guard !normalized.isEmpty else { throw CalmLensError.argument("A lens must be a non-empty string") }
+    return normalized
+  }
+
   public static func appendAssetLocation(_ assetURL: String, resource: String = "rendered", lens: String? = nil,
     transform: CdnTransform? = nil, viewerClaims: ViewerClaims? = nil) throws -> String
   {
     var url = assetURL + "/" + (try resourcePaths[resource] ?? id(resource))
     var selector: [String] = []
-    if let lens { selector.append("@" + (try id(lens))) }
+    if let lens { selector.append("@" + (try id(try normalizeLens(lens)))) }
     switch transform {
     case .selector(let text)?: if !text.isEmpty { selector.append(try transformPath(text)) }
     case .options(let options)?: selector.append(try serialize(options))

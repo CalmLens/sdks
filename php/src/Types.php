@@ -140,7 +140,7 @@ namespace CalmLens;
  *     radius?: ?int, fontFamily?: ?string,
  * }
  * @phpstan-type DiscussionImportLineParams array{
- *     id: string, parentId?: ?string, thread: array{key: string, namespace?: string, url?: ?string, title?: ?string},
+ *     id: string, parentId?: ?string, thread: array{key: string, namespace?: string, url?: ?string, title?: ?string, status?: 'open'|'closed'},
  *     author: array{id?: ?string, name: string, email?: ?string}, body: string, createdAt: int,
  *     status?: 'published'|'removed'|'deleted', attachments?: list<array{url: string}>,
  * }

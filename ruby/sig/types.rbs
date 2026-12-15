@@ -439,7 +439,7 @@ module CalmLens
   type discussion_import_line = {
     id: String,
     ?parent_id: String?,
-    thread: { key: String, ?namespace: String, ?url: String?, ?title: String? },
+    thread: { key: String, ?namespace: String, ?url: String?, ?title: String?, ?status: discussion_thread_status },
     # `id`, `email` or both: an author with only an email belongs to whoever signs in with it.
     author: { ?id: String?, name: String, ?email: String? },
     body: String,

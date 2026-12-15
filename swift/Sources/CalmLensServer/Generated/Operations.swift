@@ -797,7 +797,7 @@ extension CalmLensServerClient.Threads {
   public func list(_ options: ThreadsListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> DiscussionThreadPage {
     try await client.send(
       "threads.list", method: "GET", path: "/projects/\(try client.projectSegment())/threads",
-      options: options, query: ["cursor", "pageSize", "status", "namespace", "key"], body: false,
+      options: options, query: ["cursor", "pageSize", "status", "namespace", "key", "keys"], body: false,
       requestOptions: requestOptions)
   }
 

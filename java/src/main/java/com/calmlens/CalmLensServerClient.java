@@ -3537,33 +3537,43 @@ public final class CalmLensServerClient implements AutoCloseable {
   public final class ThreadService {
     private ThreadService() {}
 
+    private JsonObject threadsQuery(@Nullable DiscussionThreadListParams params) {
+      JsonObject query = encode(params);
+      if (query.has("keys")) {
+        List<String> keys = new ArrayList<>();
+        query.remove("keys").getAsJsonArray().forEach(entry -> keys.add(entry.getAsString()));
+        if (!keys.isEmpty()) query.addProperty("keys", String.join(",", keys));
+      }
+      return query;
+    }
+
     /** @return the first page of the project's threads, newest first */
     public DiscussionThreadPage list() { return list(null, null); }
 
-    /** @param params cursor, page size, namespace, status and key, or null @return one page of the project's threads, newest first */
+    /** @param params cursor, page size, namespace, status, key and keys, or null @return one page of the project's threads, newest first */
     public DiscussionThreadPage list(@Nullable DiscussionThreadListParams params) { return list(params, null); }
 
     /**
-     * @param params cursor, page size, namespace, status and key, or null
+     * @param params cursor, page size, namespace, status, key and keys, or null
      * @param requestOptions deadlines, retries and headers for this call
      * @return one page of the project's threads, newest first
      */
     public DiscussionThreadPage list(@Nullable DiscussionThreadListParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "threads.list");
-      return c.decode(c.json("GET", project("threads"), encode(params), null), DiscussionThreadPage.class);
+      return c.decode(c.json("GET", project("threads"), threadsQuery(params), null), DiscussionThreadPage.class);
     }
 
-    /** @param params page size, namespace, status and key, or null @return a lazy iterable over every thread of the project */
+    /** @param params page size, namespace, status, key and keys, or null @return a lazy iterable over every thread of the project */
     public AutoPager<DiscussionThread> iterate(@Nullable DiscussionThreadListParams params) { return iterate(params, null); }
 
     /**
-     * @param params page size, namespace, status and key, or null
+     * @param params page size, namespace, status, key and keys, or null
      * @param requestOptions deadlines, retries and headers for each page's request
      * @return a lazy iterable over every thread of the project
      */
     public AutoPager<DiscussionThread> iterate(@Nullable DiscussionThreadListParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "threads.iterate");
-      JsonObject o = encode(params);
+      JsonObject o = threadsQuery(params);
       String path = project("threads");
       return pages(o, cursor -> c.page(path, o, cursor, DiscussionThreadPage.class));
     }
@@ -4470,8 +4480,9 @@ public final class CalmLensServerClient implements AutoCloseable {
      * URL's project and has the Share assets permission ({@code assets:share}) on the asset's
      * folder, so revoking the key stops every URL it signed. It is signed for {@code resource}
      * ({@code rendered} unless one is set) and ends in it, with the lens, transform and viewer
-     * claims appended as {@link #getAssetUrl} appends them (a transform is signed apart, as
-     * {@link #signTransformUrl} signs it); only a URL signed for {@code original}
+     * claims appended as {@link #getAssetUrl} appends them ({@code transform} is bound to the
+     * grant when set, matching {@link #signTransformUrl}, while {@code viewerClaims} stay outside
+     * the grant); only a URL signed for {@code original}
      * serves the exact upload, a URL signed with a {@code lens} serves only that lens's {@code
      * rendered} and {@code preview} images (with its overlays drawn), and any other serves every
      * other resource beneath its grant. A lens with any other resource is refused. The
@@ -4496,7 +4507,8 @@ public final class CalmLensServerClient implements AutoCloseable {
         if (expiresIn < 1) throw argument("expiresIn must be a whole number of seconds, at least 1");
       }
       String resource = resourceOf(o);
-      String lens = str(o, "lens", null);
+      String rawLens = str(o, "lens", null);
+      String lens = rawLens == null ? null : CdnUrls.normalizeLens(rawLens);
       if (lens != null && !resource.equals("rendered") && !resource.equals("preview")) {
         throw argument("A URL signed for a lens serves only its rendered or preview image");
       }

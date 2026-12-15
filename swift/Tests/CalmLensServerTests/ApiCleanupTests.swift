@@ -452,4 +452,76 @@ struct ApiCleanupTests {
     #expect(year.period.start == 1_760_486_400_000)
     #expect(year.period.end == Double(nowMs))
   }
+
+  @Test func bundleAggregatesChildDecisionsAndRegions() async throws {
+    let moderate: MockModerate = { input in
+      if input.asset.name == "bad.png" {
+        return try MockDecision("blocked").flag("sexual", 0.91).region("DE", "purged", rule: "de-netzwerk")
+      }
+      return try MockDecision("allowed").region("DE", "limited", rule: "de-soft")
+    }
+
+    let mock = try MockServerClient(moderate: moderate)
+    let bundle = try await mock.assets.create(.init(type: .bundle, name: "post"))
+    _ = try await mock.assets.create(.content(.bytes(Data("ok".utf8), type: "image/png")), .init(name: "ok.png", parentId: .value(bundle.id)))
+    _ = try await mock.assets.create(.content(.bytes(Data("bad".utf8), type: "image/png")), .init(name: "bad.png", parentId: .value(bundle.id)))
+    _ = try await mock.assets.completeBundle(bundle.id)
+
+    let settled = try mock.completeProcessing(bundle.id)
+    #expect(settled.classification.moderation.decision == .blocked)
+    #expect(settled.classification.moderation.flaggedCategories == [.sexual])
+    #expect(settled.classification.moderation.regions.count == 1)
+    #expect(settled.classification.moderation.regions.first?.region.rawValue == "DE")
+    #expect(settled.classification.moderation.regions.first?.status == .purged)
+
+    let autoMock = try MockServerClient(moderate: moderate, completeProcessing: true)
+    let autoBundle = try await autoMock.assets.create(.init(type: .bundle, name: "post"))
+    _ = try await autoMock.assets.create(.content(.bytes(Data("ok".utf8), type: "image/png")), .init(name: "ok.png", parentId: .value(autoBundle.id)))
+    _ = try await autoMock.assets.create(.content(.bytes(Data("bad".utf8), type: "image/png")), .init(name: "bad.png", parentId: .value(autoBundle.id)))
+    let done = try await autoMock.assets.completeBundle(autoBundle.id)
+    #expect(done.classification.moderation.decision == .blocked)
+    #expect(done.classification.moderation.flaggedCategories == [.sexual])
+  }
+
+  @Test func cdnNormalizesLeadingAtInLens() async throws {
+    let mock = try MockServerClient(now: { 1_700_000_000_000 })
+    let bare = try mock.cdn.getAssetUrl(.init(assetId: "ast_1", lens: "thumb"))
+    let atUrl = try mock.cdn.getAssetUrl(.init(assetId: "ast_1", lens: "@thumb"))
+    #expect(bare == atUrl)
+    #expect(bare.hasSuffix("/rendered/@thumb"))
+
+    let bareSigned = try mock.cdn.signAssetUrl(.init(assetId: "ast_1", lens: "thumb"), expiresIn: 60)
+    let atSigned = try mock.cdn.signAssetUrl(.init(assetId: "ast_1", lens: "@thumb"), expiresIn: 60)
+    #expect(bareSigned.url == atSigned.url)
+
+    for bad in ["@", ""] {
+      do {
+        _ = try mock.cdn.getAssetUrl(.init(assetId: "ast_1", lens: bad))
+        Issue.record("Expected invalidArgument for lens \(bad)")
+      } catch let error as CalmLensError {
+        #expect(error.code == "sdk/invalid-argument")
+      }
+      do {
+        _ = try mock.cdn.signAssetUrl(.init(assetId: "ast_1", lens: bad), expiresIn: 60)
+        Issue.record("Expected invalidArgument for signAssetUrl lens \(bad)")
+      } catch let error as CalmLensError {
+        #expect(error.code == "sdk/invalid-argument")
+      }
+    }
+  }
+
+  @Test func threadsListKeysImportThreadStatusAndEventResourceKinds() async throws {
+    let mock = try MockServerClient()
+    _ = try await mock.discussions.import(.init(posts: [
+      .init(id: "p1", thread: .init(key: "alpha", status: .closed), author: .init(id: "u1", name: "A"), body: "one", createdAt: 1_700_000_000_000),
+      .init(id: "p2", thread: .init(key: "beta"), author: .init(id: "u1", name: "A"), body: "two", createdAt: 1_700_000_001_000),
+      .init(id: "p3", thread: .init(key: "gamma", status: .open), author: .init(id: "u1", name: "A"), body: "three", createdAt: 1_700_000_002_000),
+    ]))
+    let page = try await mock.threads.list(.init(keys: ["alpha", "gamma"]))
+    let byKey = Dictionary(uniqueKeysWithValues: page.items.map { ($0.key, $0.status) })
+    #expect(byKey == ["alpha": .closed, "gamma": .open])
+    #expect(mock.requests.last?.query == ["keys": "alpha,gamma"])
+    #expect(EventResource.Kind.post.rawValue == "post")
+    #expect(EventResource.Kind.thread.rawValue == "thread")
+  }
 }

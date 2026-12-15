@@ -1363,4 +1363,79 @@ class StatefulMockTest {
     assertEquals(1, unfeaturedEvents.size());
     assertEquals(EventType.POST_UNFEATURED, unfeaturedEvents.get(0).getType());
   }
+
+  @Test void bundleAggregatesChildDecisionsAndRegions() {
+    java.util.function.Function<MockCalmLensServerClient.ModerationInput, MockDecision> moderate = input -> {
+      if ("bad.png".equals(input.asset().getName())) {
+        return MockDecision.of("blocked").flag("sexual", 0.91).region("DE", "purged", "de-netzwerk");
+      }
+      return MockDecision.of("allowed").region("DE", "limited", "de-soft");
+    };
+
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic().moderate(moderate));
+    Asset bundle = mock.client().assets().create(AssetCreateParams.builder().setType(AssetCreateType.BUNDLE).setName("post").build());
+    mock.client().assets().create(kept("ok.png").setParentId(bundle.getId()).build());
+    mock.client().assets().create(kept("bad.png").setParentId(bundle.getId()).build());
+    mock.client().assets().completeBundle(bundle.getId());
+
+    Asset settled = mock.completeProcessing(bundle.getId());
+    assertEquals(Optional.of(AssetModerationDecision.BLOCKED), decision(settled));
+    assertEquals(List.of(ModerationCategory.SEXUAL), settled.getClassification().getModeration().getFlaggedCategories());
+    List<RegionalDecision> regions = settled.getClassification().getModeration().getRegions();
+    assertEquals(1, regions.size());
+    assertEquals("DE", regions.get(0).getRegion().getValue());
+    assertEquals(RegionalRestriction.PURGED, regions.get(0).getStatus());
+
+    MockCalmLensServerClient autoMock = new MockCalmLensServerClient(deterministic().completeProcessing(true).moderate(moderate));
+    Asset autoBundle = autoMock.client().assets().create(AssetCreateParams.builder().setType(AssetCreateType.BUNDLE).setName("post").build());
+    autoMock.client().assets().create(kept("ok.png").setParentId(autoBundle.getId()).build());
+    autoMock.client().assets().create(kept("bad.png").setParentId(autoBundle.getId()).build());
+    Asset done = autoMock.client().assets().completeBundle(autoBundle.getId());
+    assertEquals(Optional.of(AssetModerationDecision.BLOCKED), decision(done));
+    assertEquals(List.of(ModerationCategory.SEXUAL), done.getClassification().getModeration().getFlaggedCategories());
+  }
+
+  @Test void cdnNormalizesLeadingAtInLens() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic().now(() -> 1_700_000_000_000L));
+    String bare = mock.client().cdn().getAssetUrl(CdnRequestParams.builder().setAssetId("ast_1").setLens("thumb").build());
+    String atUrl = mock.client().cdn().getAssetUrl(CdnRequestParams.builder().setAssetId("ast_1").setLens("@thumb").build());
+    assertEquals(bare, atUrl);
+    assertTrue(bare.endsWith("/rendered/@thumb"));
+
+    SignedAssetUrl bareSigned = mock.client().cdn().signAssetUrl(CdnSignAssetUrlParams.builder().setAssetId("ast_1").setLens("thumb").setExpiresIn(60).build());
+    SignedAssetUrl atSigned = mock.client().cdn().signAssetUrl(CdnSignAssetUrlParams.builder().setAssetId("ast_1").setLens("@thumb").setExpiresIn(60).build());
+    assertEquals(bareSigned.getUrl(), atSigned.getUrl());
+
+    for (String bad : List.of("@", "")) {
+      assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(InvalidArgumentException.class,
+          () -> mock.client().cdn().getAssetUrl(CdnRequestParams.builder().setAssetId("ast_1").setLens(bad).build())).getCode());
+      assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(InvalidArgumentException.class,
+          () -> mock.client().cdn().signAssetUrl(CdnSignAssetUrlParams.builder().setAssetId("ast_1").setLens(bad).build())).getCode());
+    }
+  }
+
+  @Test void threadsListKeysImportThreadStatusAndEventResourceKinds() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    java.time.Instant postedAt = java.time.Instant.ofEpochMilli(1_700_000_000_000L);
+    DiscussionImportAuthorParams author = DiscussionImportAuthorParams.builder().setId("u1").setName("A").build();
+    mock.client().discussions().importPosts(DiscussionImportParams.builder().setPosts(List.of(
+        DiscussionImportLineParams.builder().setId("p1")
+            .setThread(DiscussionImportThreadParams.builder().setKey("alpha").setStatus(DiscussionThreadStatus.CLOSED).build())
+            .setAuthor(author).setBody("one").setCreatedAt(postedAt).build(),
+        DiscussionImportLineParams.builder().setId("p2")
+            .setThread(DiscussionImportThreadParams.builder().setKey("beta").build())
+            .setAuthor(author).setBody("two").setCreatedAt(postedAt.plusSeconds(1)).build(),
+        DiscussionImportLineParams.builder().setId("p3")
+            .setThread(DiscussionImportThreadParams.builder().setKey("gamma").setStatus(DiscussionThreadStatus.OPEN).build())
+            .setAuthor(author).setBody("three").setCreatedAt(postedAt.plusSeconds(2)).build())).build());
+
+    DiscussionThreadPage page = mock.client().threads().list(DiscussionThreadListParams.builder().setKeys(List.of("alpha", "gamma")).build());
+    java.util.Map<String, DiscussionThreadStatus> got = new java.util.HashMap<>();
+    page.getItems().forEach(t -> got.put(t.getKey(), t.getStatus()));
+    assertEquals(java.util.Map.of("alpha", DiscussionThreadStatus.CLOSED, "gamma", DiscussionThreadStatus.OPEN), got);
+    MockCalmLensServerClient.Request last = mock.requests().get(mock.requests().size() - 1);
+    assertEquals(java.util.Map.of("keys", "alpha,gamma"), last.query());
+    assertEquals("post", EventResourceKind.POST.getValue());
+    assertEquals("thread", EventResourceKind.THREAD.getValue());
+  }
 }

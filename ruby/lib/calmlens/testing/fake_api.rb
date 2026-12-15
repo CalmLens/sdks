@@ -424,14 +424,19 @@ module CalmLens
         return unless item
         raise Internal.invalid("Asset #{asset_id} isn't processing") unless item['classification']['status'] == 'processing'
 
-        moderate_stored(item, 'complete', decision.nil? ? nil : MockDecision.from(decision))
+        resolved = decision.nil? ? nil : MockDecision.from(decision)
+        complete_bundle_children(item) if resolved.nil? && item['type'] == 'bundle'
+        moderate_stored(item, 'complete', resolved)
         deep_copy(item)
       end
 
       # Finishes processing every uploaded asset still processing, as {#complete_processing} would
       # without a decision, for `complete_processing:`.
       def complete_queued
-        project_assets.each do |item|
+        queued = project_assets.select do |item|
+          item['classification']['status'] == 'processing' && item['upload']['status'] == 'completed'
+        end
+        queued.sort_by { |item| [item['type'] == 'bundle' ? 1 : 0, item['createdAt'], item['id']] }.each do |item|
           next unless item['classification']['status'] == 'processing' && item['upload']['status'] == 'completed'
 
           moderate_stored(item, 'complete')
@@ -2460,6 +2465,11 @@ module CalmLens
         item['bundle'] = item['bundle'].merge('status' => 'completed')
         item['classification'].merge!('status' => 'processing', 'updatedAt' => now)
         touch(item)
+        if @completes_processing
+          complete_bundle_children(item)
+          moderate_stored(item, 'complete')
+        end
+        item
       end
 
       # An API-key upload through an uploader, as the API applies it: the uploader gives the
@@ -2873,13 +2883,92 @@ module CalmLens
 
       # Asks `moderate` (unless `decision` is given) and settles a processing asset: a decision and
       # its events, or nothing for `pending`.
+      BUNDLE_OUTCOME_RANK = {
+        'purged' => 6,
+        'blocked' => 5,
+        'failed' => 4,
+        'pending' => 3,
+        'age-restricted' => 2,
+        'limited' => 1,
+        'allowed' => 0
+      }.freeze
+      private_constant :BUNDLE_OUTCOME_RANK
+
       def moderate_stored(asset, trigger, decision = nil)
-        decision ||= decision_for(asset, trigger, true)
+        decision ||= asset['type'] == 'bundle' ? bundle_decision(asset, trigger) : decision_for(asset, trigger, true)
         return asset if decision.status == 'pending'
 
         decided(asset, decision)
         record_processing_events(asset, decision)
         settle_version(asset)
+      end
+
+      def complete_bundle_children(bundle)
+        bundle_sub_assets(bundle).sort_by { |child| [child['createdAt'], child['id']] }.each do |child|
+          next unless child['classification']['status'] == 'processing' && child['upload']['status'] == 'completed'
+
+          moderate_stored(child, 'complete')
+        end
+      end
+
+      def bundle_decision(bundle, trigger)
+        children = bundle_sub_assets(bundle).sort_by { |child| [child['createdAt'], child['id']] }
+        return decision_for(bundle, trigger, true) if children.empty?
+
+        child_outcomes = children.map { |child| bundle_child_outcome(child) }
+        winning = child_outcomes.max_by { |status| BUNDLE_OUTCOME_RANK.fetch(status, 0) } || 'allowed'
+        return MockDecision.of(winning) if %w[pending failed].include?(winning)
+
+        decision = MockDecision.of(winning)
+        apply_bundle_flags(decision, children, child_outcomes, winning) unless winning == 'allowed'
+        apply_bundle_regions(decision, children, winning)
+        decision
+      end
+
+      def bundle_child_outcome(child)
+        cls_status = child['classification']['status']
+        child_decision = child['classification'].dig('moderation', 'decision')
+        return 'purged' if child_decision == 'purged'
+        return 'blocked' if child_decision == 'blocked'
+        return 'failed' if cls_status == 'failed'
+        return child_decision if cls_status == 'completed' && child_decision && child_decision != 'pending'
+
+        'pending'
+      end
+
+      def apply_bundle_flags(decision, children, child_outcomes, winning)
+        flag_scores = {}
+        children.each_with_index do |child, idx|
+          next unless child_outcomes[idx] == winning
+
+          mod = child['classification']['moderation']
+          raw_cats = mod.dig('raw', 'categories') || {}
+          (mod['flaggedCategories'] || []).each do |cat|
+            raw_score = raw_cats.dig(cat, 'score')
+            score = raw_score.is_a?(Numeric) && raw_score >= 0.5 ? raw_score : 1.0
+            flag_scores[cat] = score if !flag_scores.key?(cat) || score > flag_scores[cat]
+          end
+        end
+        flag_scores.each { |cat, score| decision.flag(cat, score) }
+      end
+
+      def apply_bundle_regions(decision, children, winning)
+        best_regions = {}
+        winning_rank = BUNDLE_OUTCOME_RANK.fetch(winning, 0)
+        children.each do |child|
+          (child['classification'].dig('moderation', 'regions') || []).each do |entry|
+            reg = entry['region']
+            rank = BUNDLE_OUTCOME_RANK.fetch(entry['status'], 0)
+            next if reg.nil? || reg.empty? || rank <= winning_rank
+
+            prev = best_regions[reg]
+            best_regions[reg] = entry if prev.nil? || rank > BUNDLE_OUTCOME_RANK.fetch(prev['status'], 0)
+          end
+        end
+        best_regions.keys.sort.each do |reg|
+          entry = best_regions[reg]
+          decision.region(entry['region'], entry['status'], entry['rule'], entry['category'])
+        end
       end
 
       def asset_name_fact(item) = { 'key' => 'asset-name', 'value' => item['name'], 'url' => "https://calmlens.com/go/asset/#{item['id']}" }
@@ -3962,10 +4051,13 @@ module CalmLens
 
       def check_import_thread(value, path)
         thread = check_object(value, path)
-        reject_unknown_keys(thread, path, %w[key url title namespace])
+        reject_unknown_keys(thread, path, %w[key url title namespace status])
+        status = thread['status']
+        check_enum(status, "#{path}.status", %w[open closed]) unless status.nil?
         { 'namespace' => check_text(thread.fetch('namespace', 'default'), "#{path}.namespace", 1, 64),
           'key' => check_text(MockValidation.at(thread, 'key'), "#{path}.key", 1, THREAD_KEY_MAX_LENGTH),
-          'url' => check_http_url(thread['url'], "#{path}.url"), 'title' => check_thread_title(thread['title'], "#{path}.title") }
+          'url' => check_http_url(thread['url'], "#{path}.url"), 'title' => check_thread_title(thread['title'], "#{path}.title"),
+          'status' => status }
       end
 
       def check_import_author(value, path)
@@ -4058,11 +4150,13 @@ module CalmLens
         thread = @state.threads.each_value.find do |item|
           item['projectId'] == project_id && item['namespace'] == line_thread['namespace'] && item['key'] == line_thread['key']
         end
-        unless thread
+        if thread
+          thread['status'] = line_thread['status'] if line_thread['status']
+        else
           thread = { 'id' => @create_id.call('thr'), 'projectId' => @project_id, 'namespace' => line_thread['namespace'],
                      'key' => line_thread['key'],
-                     'url' => nil, 'title' => nil, 'status' => 'open', 'premoderation' => nil, 'createdAt' => created_at,
-                     'lastPostAt' => nil, 'revision' => 1 }
+                     'url' => nil, 'title' => nil, 'status' => line_thread['status'] || 'open', 'premoderation' => nil,
+                     'createdAt' => created_at, 'lastPostAt' => nil, 'revision' => 1 }
           @state.threads[thread['id']] = thread
         end
         thread['url'] = line_thread['url'] unless line_thread['url'].to_s.empty?
@@ -4097,18 +4191,33 @@ module CalmLens
       end
 
       # `GET /projects/:projectId/threads`: newest first, by `status` and `key`.
+      def parse_thread_keys(query)
+        return nil unless query.key?('keys')
+
+        raw_keys = query['keys']
+        keys = raw_keys.is_a?(String) ? raw_keys.split(',', -1) : Array(raw_keys)
+        invalid!('validation/too-small', 'keys', keys) if keys.empty?
+        invalid!('validation/too-big', 'keys', keys) if keys.size > 50
+        keys.each_with_index.map do |entry, index|
+          check_text(entry.is_a?(String) ? entry.strip : entry, "keys.#{index}", 1, THREAD_KEY_MAX_LENGTH)
+        end
+      end
+
       def list_threads(project_id, query)
-        check_list_query(query, %w[status key namespace])
+        check_list_query(query, %w[status key keys namespace])
         status = query['status']
         invalid!('validation/invalid-value', 'status', status) unless status.nil? || %w[open closed].include?(status)
         key = query['key']&.strip
         invalid!('validation/too-small', 'key', key) if key && key.empty?
+        keys = parse_thread_keys(query)
         namespace = check_text(query['namespace'], 'namespace', 1, 64) if query.key?('namespace')
         threads = @state.threads.values.select do |thread|
           thread['projectId'] == project_id && (namespace.nil? || namespace == thread['namespace']) &&
-            (status.nil? || thread['status'] == status) && (key.nil? || thread['key'] == key)
+            (status.nil? || thread['status'] == status) && (key.nil? || thread['key'] == key) &&
+            (keys.nil? || keys.include?(thread['key']))
         end
-        result = page(threads, query, "threads:#{project_id}:#{namespace}:#{status}:#{key}")
+        sorted_keys = (keys || []).sort.join(',')
+        result = page(threads, query, "threads:#{project_id}:#{namespace}:#{status}:#{key}:#{sorted_keys}")
         result.merge('items' => result['items'].map { |thread| show_thread(thread) })
       end
 

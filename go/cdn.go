@@ -261,7 +261,11 @@ func (l assetLocation) append(assetURL string) (string, error) {
 	}
 	var selector []string
 	if l.lens != "" {
-		lens, err := segment(l.lens)
+		lens, err := normalizeLens(l.lens)
+		if err != nil {
+			return "", err
+		}
+		lens, err = segment(lens)
 		if err != nil {
 			return "", err
 		}
@@ -333,10 +337,18 @@ func signAssetURL(apiKey, cdnBaseURL, clientProjectID string, options SignAssetU
 		return nil, err
 	}
 	resource := orRendered(options.Resource)
-	if options.Lens != "" && resource != ResourceRendered && resource != ResourcePreview {
-		return nil, invalid(CodeSDKInvalidArgument, "A URL signed for a lens serves only its rendered or preview image")
+	normalizedLens := ""
+	if options.Lens != "" {
+		var err error
+		normalizedLens, err = normalizeLens(options.Lens)
+		if err != nil {
+			return nil, err
+		}
+		if resource != ResourceRendered && resource != ResourcePreview {
+			return nil, invalid(CodeSDKInvalidArgument, "A URL signed for a lens serves only its rendered or preview image")
+		}
 	}
-	location := assetLocation{options.Resource, options.Lens, options.Transform, options.TransformOptions, options.ViewerClaims}
+	location := assetLocation{options.Resource, normalizedLens, options.Transform, options.TransformOptions, options.ViewerClaims}
 	resourcePath, err := location.append("")
 	if err != nil {
 		return nil, err
@@ -350,8 +362,8 @@ func signAssetURL(apiKey, cdnBaseURL, clientProjectID string, options SignAssetU
 	hasTransform := options.Transform != "" || options.TransformOptions != nil
 	scope := assetgrant.ScopeAll
 	switch {
-	case options.Lens != "":
-		scope = assetgrant.LensScope(options.Lens)
+	case normalizedLens != "":
+		scope = assetgrant.LensScope(normalizedLens)
 	case resource == ResourceOriginal:
 		scope = assetgrant.ScopeOriginal
 	case hasTransform && selector != "" && assetgrant.SignedTransformSelector(selector) != "":
@@ -653,4 +665,12 @@ func (b *cancelOnClose) Close() error {
 	err := b.ReadCloser.Close()
 	b.cancel()
 	return err
+}
+
+func normalizeLens(lens string) (string, error) {
+	trimmed := strings.TrimPrefix(lens, "@")
+	if trimmed == "" {
+		return "", invalid(CodeSDKInvalidArgument, "A lens must be a non-empty string")
+	}
+	return trimmed, nil
 }

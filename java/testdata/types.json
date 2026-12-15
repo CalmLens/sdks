@@ -18523,6 +18523,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          "keys": {
+            "location": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         },
         "required": [],
@@ -18906,6 +18915,13 @@
                           {
                             "type": "null"
                           }
+                        ]
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "open",
+                          "closed"
                         ]
                       }
                     },
@@ -26227,7 +26243,9 @@
             "asset",
             "member",
             "api-key",
-            "author"
+            "author",
+            "post",
+            "thread"
           ]
         },
         "id": {

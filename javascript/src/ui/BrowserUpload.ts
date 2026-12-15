@@ -28,6 +28,7 @@ export type UseCalmLensUploadResult<F extends UploadFile = File> = CoreUseCalmLe
 export const browserDefaultHumanCheck = <F extends UploadFile>(
   options: CoreUploadControllerOptions<F>,
   signal?: AbortSignal,
+  onInteractive?: () => void,
 ): CalmLensAppClientOptions["humanCheck"] | undefined => {
   if (!canShowHumanCheck()) return undefined;
   const messages = resolveMessages(options.messages);
@@ -38,6 +39,7 @@ export const browserDefaultHumanCheck = <F extends UploadFile>(
     theme: options.element && uploaderColorScheme(options.element),
     anchor: options.element,
     signal,
+    onInteractive,
   });
 };
 

@@ -1020,3 +1020,213 @@ async fn upload_attempts_are_reported_under_the_method_called() {
         ]
     );
 }
+
+#[tokio::test]
+async fn bundle_aggregates_child_decisions_and_regions() {
+    use calmlens::testing::{MockDecision, MockModerationInput, MockOutcome};
+
+    let moderate = |input: &MockModerationInput| -> MockDecision {
+        if input.asset.name == "bad.png" {
+            MockDecision::new(MockOutcome::Blocked)
+                .flag("sexual", 0.91, &[])
+                .unwrap()
+                .region("DE", "purged", "de-netzwerk", None)
+                .unwrap()
+        } else {
+            MockDecision::new(MockOutcome::Allowed)
+                .region("DE", "limited", "de-soft", None)
+                .unwrap()
+        }
+    };
+
+    let mock = MockServerClient::in_memory(MockOptions::new().moderate(moderate)).unwrap();
+    let bundle = mock
+        .assets()
+        .create(SubmitAsset::bundle("post"))
+        .await
+        .unwrap();
+    mock.assets()
+        .create(
+            SubmitAsset::new("ok.png", Content::bytes(b"ok".to_vec(), "image/png"))
+                .parent_id(bundle.id.clone()),
+        )
+        .await
+        .unwrap();
+    mock.assets()
+        .create(
+            SubmitAsset::new("bad.png", Content::bytes(b"bad".to_vec(), "image/png"))
+                .parent_id(bundle.id.clone()),
+        )
+        .await
+        .unwrap();
+    mock.assets()
+        .complete_bundle(AssetId::new(bundle.id.clone()))
+        .await
+        .unwrap();
+
+    let settled = mock.complete_processing(&bundle.id, None).unwrap();
+    let mod_result = settled.classification.moderation;
+    assert_eq!(mod_result.decision, Some(AssetModerationDecision::Blocked));
+    assert_eq!(
+        mod_result.flagged_categories,
+        vec![ClassificationCategory::Sexual]
+    );
+    assert_eq!(mod_result.regions.len(), 1);
+    assert_eq!(
+        serde_json::to_value(mod_result.regions[0].region.clone()).unwrap(),
+        json!("DE")
+    );
+    assert_eq!(mod_result.regions[0].status, RegionalDecisionStatus::Purged);
+
+    let auto_mock = MockServerClient::in_memory(
+        MockOptions::new()
+            .complete_processing(true)
+            .moderate(moderate),
+    )
+    .unwrap();
+    let auto_bundle = auto_mock
+        .assets()
+        .create(SubmitAsset::bundle("post"))
+        .await
+        .unwrap();
+    auto_mock
+        .assets()
+        .create(
+            SubmitAsset::new("ok.png", Content::bytes(b"ok".to_vec(), "image/png"))
+                .parent_id(auto_bundle.id.clone()),
+        )
+        .await
+        .unwrap();
+    auto_mock
+        .assets()
+        .create(
+            SubmitAsset::new("bad.png", Content::bytes(b"bad".to_vec(), "image/png"))
+                .parent_id(auto_bundle.id.clone()),
+        )
+        .await
+        .unwrap();
+    let done = auto_mock
+        .assets()
+        .complete_bundle(AssetId::new(auto_bundle.id))
+        .await
+        .unwrap();
+    let auto_mod = done.classification.moderation;
+    assert_eq!(auto_mod.decision, Some(AssetModerationDecision::Blocked));
+    assert_eq!(
+        auto_mod.flagged_categories,
+        vec![ClassificationCategory::Sexual]
+    );
+}
+
+#[test]
+fn cdn_normalizes_leading_at_in_lens() {
+    let mock =
+        MockServerClient::in_memory(MockOptions::new().now(|| 1_700_000_000_000)).unwrap();
+    let bare = mock
+        .cdn()
+        .get_asset_url(&CdnRequest::new().asset_id("ast_1").lens("thumb"))
+        .unwrap();
+    let at_url = mock
+        .cdn()
+        .get_asset_url(&CdnRequest::new().asset_id("ast_1").lens("@thumb"))
+        .unwrap();
+    assert_eq!(bare, at_url);
+    assert!(bare.ends_with("/rendered/@thumb"));
+
+    let bare_signed = mock
+        .cdn()
+        .sign_asset_url(
+            SignAssetUrlOptions::new()
+                .asset_id("ast_1")
+                .lens("thumb")
+                .expires_in(60),
+        )
+        .unwrap();
+    let at_signed = mock
+        .cdn()
+        .sign_asset_url(
+            SignAssetUrlOptions::new()
+                .asset_id("ast_1")
+                .lens("@thumb")
+                .expires_in(60),
+        )
+        .unwrap();
+    assert_eq!(bare_signed.url, at_signed.url);
+
+    for bad in ["@", ""] {
+        assert_eq!(
+            mock.cdn()
+                .get_asset_url(&CdnRequest::new().asset_id("ast_1").lens(bad))
+                .unwrap_err()
+                .code(),
+            &ErrorCode::InvalidArgument
+        );
+        assert_eq!(
+            mock.cdn()
+                .sign_asset_url(SignAssetUrlOptions::new().asset_id("ast_1").lens(bad))
+                .unwrap_err()
+                .code(),
+            &ErrorCode::InvalidArgument
+        );
+    }
+}
+
+#[tokio::test]
+async fn threads_list_keys_import_thread_status_and_event_resource_kinds() {
+    let mock = MockServerClient::in_memory(MockOptions::new()).unwrap();
+    mock.discussions()
+        .import(ImportDiscussions::new(vec![
+            DiscussionImportLine::new(
+                "p1",
+                DiscussionImportThread::new("alpha").status(DiscussionThreadStatus::Closed),
+                DiscussionImportAuthor::new("u1", "A"),
+                "one",
+                1_700_000_000_000,
+            ),
+            DiscussionImportLine::new(
+                "p2",
+                DiscussionImportThread::new("beta"),
+                DiscussionImportAuthor::new("u1", "A"),
+                "two",
+                1_700_000_001_000,
+            ),
+            DiscussionImportLine::new(
+                "p3",
+                DiscussionImportThread::new("gamma").status(DiscussionThreadStatus::Open),
+                DiscussionImportAuthor::new("u1", "A"),
+                "three",
+                1_700_000_002_000,
+            ),
+        ]))
+        .await
+        .unwrap();
+
+    let page = mock
+        .threads()
+        .list(ListThreads::new().keys(["alpha", "gamma"]))
+        .await
+        .unwrap();
+    let mut got: std::collections::BTreeMap<String, DiscussionThreadStatus> = Default::default();
+    for thread in page.items {
+        got.insert(thread.key, thread.status);
+    }
+    assert_eq!(got.len(), 2);
+    assert_eq!(got["alpha"], DiscussionThreadStatus::Closed);
+    assert_eq!(got["gamma"], DiscussionThreadStatus::Open);
+
+    let last = mock.requests().pop().unwrap();
+    let keys_param = last
+        .query
+        .iter()
+        .find(|(k, _)| k == "keys")
+        .map(|(_, v)| v.as_str());
+    assert_eq!(keys_param, Some("alpha,gamma"));
+    assert_eq!(
+        serde_json::to_value(EventResourceKind::Post).unwrap(),
+        json!("post")
+    );
+    assert_eq!(
+        serde_json::to_value(EventResourceKind::Thread).unwrap(),
+        json!("thread")
+    );
+}

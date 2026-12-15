@@ -1,9 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import * as sdk from "../src/client/CalmLensWebhooks";
-import type { Event, TypedEvent } from "../src/contract/Event.js";
+import type { Event, EventResource, TypedEvent } from "../src/contract/Event.js";
+import type { EventResourceKind } from "../src/contract/EventCatalog.js";
 import * as shared from "../src/contract/WebhookPayload.js";
 import {
   CalmLensError,
+  isNewerEvent,
   parseWebhookEvent,
   type VerifyWebhookSignatureOptions,
   verifyWebhookSignature,
@@ -242,5 +244,21 @@ describe("parseWebhookEvent", () => {
         parseWebhookEvent({ payload, signature, timestamp: timestampSeconds, secret, now }),
       ).rejects.toMatchObject({ code: "sdk/invalid-webhook-payload" });
     }
+  });
+});
+
+describe("EventResourceKind and isNewerEvent", () => {
+  it("supports post and thread event resources and orders deliveries by sequence", () => {
+    const kinds: EventResourceKind[] = ["asset", "member", "api-key", "author", "post", "thread"];
+    expect(kinds).toContain("post");
+    expect(kinds).toContain("thread");
+    const postResource: EventResource = { kind: "post", id: "post_1", sequence: 3 };
+    const threadResource: EventResource = { kind: "thread", id: "thr_1", sequence: 2 };
+
+    expect(isNewerEvent({ resource: postResource }, 2)).toBe(true);
+    expect(isNewerEvent({ resource: postResource }, 3)).toBe(false);
+    expect(isNewerEvent({ resource: threadResource }, null)).toBe(true);
+    expect(isNewerEvent({ resource: threadResource }, 2)).toBe(false);
+    expect(isNewerEvent({ resource: null }, 5)).toBe(true);
   });
 });

@@ -29,18 +29,20 @@ final class Plugin
     /**
      * Whether CalmLens Comments replaces the post's comment area. Not on a private or draft post,
      * whose thread anyone with its key could read, or on a password-protected post until the
-     * visitor enters its password, as WordPress's own comment area does.
+     * visitor enters its password, as WordPress's own comment area does. Closed published posts
+     * stay active when they have comments so visitors still see the CalmLens thread.
      */
     public static function isActiveFor(?\WP_Post $post): bool
     {
         $active = $post !== null && Settings::hasProject() && post_type_supports($post->post_type, 'comments')
-            && comments_open($post) && is_post_publicly_viewable($post) && !post_password_required($post);
+            && is_post_publicly_viewable($post) && !post_password_required($post)
+            && (comments_open($post) || (int) get_comments_number($post) > 0);
         /**
          * Filters whether CalmLens Comments replaces a post's comment area.
          *
-         * @param bool     $active Whether it does: the project is set, the post's comments are open and
-         *                         the visitor can read the post because it is public and any
-         *                         password it has was entered.
+         * @param bool     $active Whether it does: the project is set, the post's comments are open
+         *                         (or it is closed with comments) and the visitor can read the post
+         *                         because it is public and any password it has was entered.
          * @param ?WP_Post $post   The post.
          */
         return (bool) apply_filters('calmlens_comments_active', $active, $post);
@@ -195,7 +197,7 @@ final class Plugin
     /** Fetches the counts of a page of posts together, before the theme asks for each one. */
     public static function primeCounts(array $posts, \WP_Query $query): array
     {
-        if (!is_admin() && $query->is_main_query() && count($posts) > 1 && Settings::hasProject()) {
+        if (!is_admin() && count($posts) > 1 && Settings::hasProject()) {
             self::counts()->prime(array_values(array_map(static fn ($post) => (int) ($post->ID ?? $post), $posts)));
         }
         return $posts;

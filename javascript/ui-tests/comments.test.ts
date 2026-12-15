@@ -7,6 +7,7 @@ import { renderToString } from "react-dom/server";
 import { flushSync as flushSvelte, mount as mountSvelte, unmount as unmountSvelte } from "svelte";
 import { createApp, h } from "vue";
 import "../src/elements";
+import { CalmLensCommentsElement } from "../src/elements";
 import * as react from "../src/react";
 import * as svelte from "../src/svelte/index.js";
 import { MockCalmLensAppClient } from "../src/testing";
@@ -2659,5 +2660,86 @@ describe("CommentsApi", () => {
       .postComment({ thread: { key: THREAD }, body: "Hi" })
       .catch((error: { status?: number }) => error.status);
     expect([failure, calls]).toEqual([503, 1]);
+  });
+});
+
+describe("<calmlens-comments> upgrade, cross-tab sync, and error serialization", () => {
+  it("triggers only one authenticated GET /posts when getToken is set before custom element upgrade", async () => {
+    const api = serve({
+      "POST /sessions/sso": () => session(),
+      "GET /posts": () => page([comment("cmt_1")]),
+    });
+    const tag = "calmlens-comments-upgrade-test";
+    const el = document.createElement(tag) as HTMLElement & {
+      getToken?: () => Promise<string>;
+      fetch?: typeof fetch;
+      WebSocket?: typeof WebSocket;
+      messages?: Record<string, string>;
+    };
+    el.setAttribute("project-id", PROJECT);
+    el.setAttribute("thread", THREAD);
+    el.getToken = async () => token("user-1");
+    el.fetch = api.fetch as unknown as typeof fetch;
+    el.WebSocket = FakeSocket as unknown as typeof WebSocket;
+    el.messages = messages;
+
+    document.body.append(el);
+    cleanup = () => el.remove();
+
+    // Upgrading a connected element fires attributeChangedCallback before connectedCallback.
+    customElements.define(tag, class extends CalmLensCommentsElement {});
+
+    await within(el).findByRole("textbox", { name: "msg:composer" });
+    const postGets = api.find("GET /posts");
+    expect(postGets).toHaveLength(1);
+    expect(postGets[0]?.headers.authorization).toBe(`Bearer ${session().session}`);
+  });
+
+  it("ignores cross-tab localStorage session updates when token='' or token=null is active", async () => {
+    const api = serve({
+      "GET /posts": () => page([comment("cmt_1")]),
+    });
+    const element = mountElement(api, { token: "" });
+    await within(element).findByRole("button", { name: "msg:sign-in" });
+    const initialPosts = api.find("GET /posts").length;
+
+    const storageKey = `calmlens-comments:${PROJECT}`;
+    localStorage.setItem(storageKey, JSON.stringify(session("OtherTab", "athr_other")));
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: storageKey,
+        newValue: localStorage.getItem(storageKey),
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 25));
+
+    expect(within(element).getByRole("button", { name: "msg:sign-in" })).toBeTruthy();
+    expect(within(element).queryByRole("button", { name: "msg:account" })).toBeNull();
+    expect(api.find("GET /posts")).toHaveLength(initialPosts);
+  });
+
+  it("serializes message and code on calmlens-load-error evt.detail", async () => {
+    const api = serve({
+      "GET /posts": () =>
+        Response.json({ code: "project/not-found", message: "Project missing" }, { status: 404 }),
+    });
+    const events: string[] = [];
+    const el = document.createElement("calmlens-comments");
+    el.setAttribute("project-id", PROJECT);
+    el.setAttribute("thread", THREAD);
+    Object.assign(el, { fetch: api.fetch, WebSocket: FakeSocket, messages });
+    el.addEventListener("calmlens-load-error", (evt) => {
+      events.push(JSON.stringify((evt as CustomEvent).detail));
+    });
+    document.body.append(el);
+    cleanup = () => el.remove();
+
+    await waitFor(() => expect(events).toHaveLength(1));
+    expect(JSON.parse(events[0]!)).toMatchObject({
+      name: "CommentsApiError",
+      code: "project/not-found",
+      message: "Project missing",
+      status: 404,
+    });
   });
 });

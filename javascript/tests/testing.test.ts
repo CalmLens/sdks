@@ -2222,4 +2222,104 @@ describe("MockCalmLensServerClient revisions, featured events, and asset ID vali
     expect(unfeaturedEvents).toHaveLength(1);
     expect(unfeaturedEvents[0]?.type).toBe("post.unfeatured");
   });
+
+  it("filters threads.list by keys", async () => {
+    const client = createClient({ createId: undefined });
+    await client.discussions.import({
+      posts: [
+        {
+          id: "k1",
+          thread: { key: "alpha" },
+          author: { id: "u1", name: "Ada" },
+          body: "One",
+          createdAt: 1_700_000_000_000,
+        },
+        {
+          id: "k2",
+          thread: { key: "beta" },
+          author: { id: "u1", name: "Ada" },
+          body: "Two",
+          createdAt: 1_700_000_001_000,
+        },
+        {
+          id: "k3",
+          thread: { key: "gamma" },
+          author: { id: "u1", name: "Ada" },
+          body: "Three",
+          createdAt: 1_700_000_002_000,
+        },
+      ],
+    });
+    const matched = await client.threads.list({ keys: ["gamma", "alpha"] });
+    expect(matched.items.map((thread) => thread.key).sort()).toEqual(["alpha", "gamma"]);
+  });
+
+  it("propagates a hash-list blocked child and child flags/regions to the parent bundle decision", async () => {
+    const blockedBytes = new Uint8Array([9, 8, 7, 6]);
+    const cleanBytes = new Uint8Array([1, 2, 3, 4]);
+    const client = createClient({
+      createId: undefined,
+      moderate: ({ asset }) => {
+        if (asset.name === "flagged.png") {
+          return mockDecision("age-restricted")
+            .flag("sexual", 0.9)
+            .region("DE", "blocked", "law", "sexual");
+        }
+        return "allowed";
+      },
+    });
+    const list = await client.hashLists.create({ name: "Blocked hashes", action: "block" });
+    // Upload once to get the perceptual hash the mock computes for blockedBytes, then register it.
+    const seed = await client.assets.create({
+      name: "seed.png",
+      content: { uint8Array: blockedBytes, type: "image/png" },
+    });
+    await client.hashLists.addEntry({ hashListId: list.id, assetId: seed.id });
+
+    // 1. Custom synchronous moderate settles children on upload -> completeBundle aggregates immediately.
+    const syncBundle = await client.assets.createBundle({
+      name: "Sync bundle",
+      subAssets: [
+        { name: "clean.png", content: { uint8Array: cleanBytes, type: "image/png" } },
+        { name: "bad.png", content: { uint8Array: blockedBytes, type: "image/png" } },
+      ],
+    });
+    expect(syncBundle.classification.status).toBe("completed");
+    expect(syncBundle.classification.moderation.decision).toBe("blocked");
+
+    // 2. Async/queued children settle when completeProcessing runs on the bundle.
+    const asyncClient = createClient({ createId: undefined });
+    const asyncList = await asyncClient.hashLists.create({ name: "Blocked", action: "block" });
+    const asyncSeed = await asyncClient.assets.classify({
+      name: "seed.png",
+      content: { uint8Array: blockedBytes, type: "image/png" },
+    });
+    await asyncClient.hashLists.addEntry({ hashListId: asyncList.id, assetId: asyncSeed.id });
+
+    const pendingBundle = await asyncClient.assets.createBundle({
+      name: "Async bundle",
+      subAssets: [
+        { name: "clean.png", content: { uint8Array: cleanBytes, type: "image/png" } },
+        { name: "bad.png", content: { uint8Array: blockedBytes, type: "image/png" } },
+      ],
+    });
+    expect(pendingBundle.classification.status).toBe("processing");
+    const completed = await asyncClient.completeProcessing(pendingBundle.id);
+    expect(completed.classification.status).toBe("completed");
+    expect(completed.classification.moderation.decision).toBe("blocked");
+
+    // 3. Regions and flagged categories propagate from a child to the bundle.
+    const regionBundle = await client.assets.createBundle({
+      name: "Region bundle",
+      subAssets: [
+        { name: "flagged.png", content: { uint8Array: cleanBytes, type: "image/png" } },
+        { name: "clean.png", content: { uint8Array: cleanBytes, type: "image/png" } },
+      ],
+    });
+    expect(regionBundle.classification.moderation.decision).toBe("age-restricted");
+    expect(regionBundle.classification.moderation.flaggedCategories).toEqual(["sexual"]);
+    expect(regionBundle.classification.moderation.regions).toEqual([
+      { region: "DE", status: "blocked", rule: "law", category: "sexual" },
+    ]);
+  });
 });

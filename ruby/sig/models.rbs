@@ -565,7 +565,7 @@ module CalmLens
     def url: () -> String?
   end
   class Event::Resource < Model
-    def kind: () -> ("asset" | "member" | "api-key" | "author")
+    def kind: () -> ("asset" | "member" | "api-key" | "author" | "post" | "thread")
     def id: () -> String
     def external_id: () -> String?
     def sequence: () -> Integer

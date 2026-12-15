@@ -46,6 +46,40 @@ describe("cdn.getAssetUrl on the app client", () => {
       "https://cdn.calmlens.com/v1/assets/project-1/asset-1/rendered",
     );
   });
+
+  test("strips an optional leading @ on lens and rejects empty or bare @", async () => {
+    const server = new CalmLensServerClient({
+      apiKey: "clsk_test_0123456789abcdef0123456789abcdef",
+      projectId: "project-1",
+      cdnBaseUrl: "https://cdn.test/v1",
+      fetch: failingFetch,
+      cdnFetch: failingFetch,
+    });
+    expect(server.cdn.getAssetUrl({ assetId: "asset-1", lens: "@thumb" })).toBe(
+      "https://cdn.test/v1/assets/project-1/asset-1/rendered/@thumb",
+    );
+    expect(server.cdn.getAssetUrl({ assetId: "asset-1", lens: "thumb" })).toBe(
+      "https://cdn.test/v1/assets/project-1/asset-1/rendered/@thumb",
+    );
+    const signed = await server.cdn.signAssetUrl({ assetId: "asset-1", lens: "@thumb" });
+    expect(signed.url).toContain("/rendered/@thumb");
+    const unsignable = await server.cdn.signAssetUrl({ assetId: "asset-1", lens: "thumb" });
+    expect(new URL(signed.url).pathname.split("/").pop()).toBe("@thumb");
+    expect(new URL(unsignable.url).pathname.split("/").pop()).toBe("@thumb");
+    // The signed grant token binds the normalized lens name without a leading @.
+    const signedToken = new URL(signed.url).pathname.split("/")[4]!;
+    const plainToken = new URL(unsignable.url).pathname.split("/")[4]!;
+    expect(signedToken.split(".")[0]).toBe(plainToken.split(".")[0]);
+
+    for (const invalid of ["", "@"]) {
+      expect(codeOf(() => server.cdn.getAssetUrl({ assetId: "asset-1", lens: invalid }))).toBe(
+        "sdk/invalid-argument",
+      );
+      await expect(
+        server.cdn.signAssetUrl({ assetId: "asset-1", lens: invalid }),
+      ).rejects.toMatchObject({ code: "sdk/invalid-argument" });
+    }
+  });
 });
 
 describe("getAssetInfo", () => {

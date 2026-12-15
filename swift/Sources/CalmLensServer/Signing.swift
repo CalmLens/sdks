@@ -189,10 +189,11 @@ extension CalmLensServerClient.Cdn {
   package func sign(_ location: CdnAssetLocation, expiresIn: Int, now: Int64) throws -> SignedAssetUrl {
     guard expiresIn >= 1 else { throw CalmLensError.argument("expiresIn must be a whole number of seconds, 1 or more") }
     _ = try CdnUrls.assetSegment(assetId: location.assetId, externalId: location.externalId)
-    if location.lens != nil && !["rendered", "preview"].contains(location.resource) {
+    let normalizedLens = try location.lens.map { try CdnUrls.normalizeLens($0) }
+    if normalizedLens != nil && !["rendered", "preview"].contains(location.resource) {
       throw CalmLensError.argument("A URL signed for a lens serves only its rendered or preview image")
     }
-    let resourcePath = try CdnUrls.appendAssetLocation("", resource: location.resource, lens: location.lens, transform: location.transform)
+    let resourcePath = try CdnUrls.appendAssetLocation("", resource: location.resource, lens: normalizedLens, transform: location.transform)
     let pathWithoutQuery = String(resourcePath.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)[0])
     let resourceSegment = try CdnUrls.resourcePaths[location.resource] ?? CdnUrls.id(location.resource)
     let resourcePrefix = "/\(resourceSegment)/"
@@ -204,7 +205,7 @@ extension CalmLensServerClient.Cdn {
     let projectSegment = try PathSegment.encode(projectId)
     let expiresAt = (now + Int64(expiresIn) * 1000 + 999) / 1000 * 1000
     let scope: String
-    if let lens = location.lens {
+    if let lens = normalizedLens {
       scope = "@\(lens)"
     } else if location.resource == "original" {
       scope = "o"
@@ -216,7 +217,7 @@ extension CalmLensServerClient.Cdn {
     let token = Signing.grant(
       apiKey: client.signingKey, projectId: projectId, assetId: location.assetId, externalId: location.externalId, scope: scope, expiresAt: expiresAt)
     var url = try CdnUrls.appendAssetLocation(
-      "\(client.cdnBaseURL)/assets/\(projectSegment)/\(token)", resource: location.resource, lens: location.lens, transform: location.transform,
+      "\(client.cdnBaseURL)/assets/\(projectSegment)/\(token)", resource: location.resource, lens: normalizedLens, transform: location.transform,
       viewerClaims: location.viewerClaims)
     if let transform = location.transform, transform != .selector("") {
       url = Signing.signTransformedURL(url, projectSegment: projectSegment, projectId: projectId, apiKey: client.signingKey)

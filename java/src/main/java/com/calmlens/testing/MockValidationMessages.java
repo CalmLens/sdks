@@ -523,6 +523,7 @@ final class MockValidationMessages {
       index.put("discussions.import posts.*.thread.namespace validation/invalid-type", 20);
       index.put("discussions.import posts.*.thread.namespace validation/too-big", 104);
       index.put("discussions.import posts.*.thread.namespace validation/too-small", 114);
+      index.put("discussions.import posts.*.thread.status validation/invalid-value", 38);
       index.put("discussions.import posts.*.thread.title validation/invalid-type", 20);
       index.put("discussions.import posts.*.thread.title validation/too-big", 99);
       index.put("discussions.import posts.*.thread.url validation/invalid-format", 123);
@@ -576,12 +577,12 @@ final class MockValidationMessages {
       index.put("folders.list search validation/invalid-type", 20);
       index.put("folders.list search validation/too-big", 91);
       index.put("folders.list sort validation/invalid-type", 20);
-      index.put("folders.list sort validation/invalid-value", 68);
     }
   }
 
   private static final class Keys1 {
     static void add(Map<String, Integer> index) {
+      index.put("folders.list sort validation/invalid-value", 68);
       index.put("folders.list sort validation/invalid-value duplicate", 126);
       index.put("folders.list sort validation/invalid-value too-many", 69);
       index.put("folders.list sort validation/too-big", 94);
@@ -981,12 +982,12 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.sexual.action validation/invalid-value", 26);
       index.put("policies.create settings.categorySettings.sexual.allowances validation/invalid-type", 15);
       index.put("policies.create settings.categorySettings.sexual.allowances validation/too-big", 76);
-      index.put("policies.create settings.categorySettings.sexual.allowances.* validation/invalid-type", 18);
     }
   }
 
   private static final class Keys2 {
     static void add(Map<String, Integer> index) {
+      index.put("policies.create settings.categorySettings.sexual.allowances.* validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.sexual.allowances.* validation/unknown-field", 116);
       index.put("policies.create settings.categorySettings.sexual.allowances.*.action validation/invalid-value", 26);
       index.put("policies.create settings.categorySettings.sexual.allowances.*.name validation/invalid-type", 20);
@@ -1386,12 +1387,12 @@ final class MockValidationMessages {
       index.put("projects.replaceSettings settings.theme.light validation/unknown-field", 116);
       index.put("projects.replaceSettings settings.theme.light.primary validation/invalid-format", 121);
       index.put("projects.replaceSettings settings.theme.light.primary validation/invalid-type", 20);
-      index.put("projects.replaceSettings settings.theme.light.surface validation/invalid-format", 121);
     }
   }
 
   private static final class Keys3 {
     static void add(Map<String, Integer> index) {
+      index.put("projects.replaceSettings settings.theme.light.surface validation/invalid-format", 121);
       index.put("projects.replaceSettings settings.theme.light.surface validation/invalid-type", 20);
       index.put("projects.replaceSettings settings.theme.radius validation/invalid-type", 22);
       index.put("projects.replaceSettings settings.theme.radius validation/too-big", 85);
@@ -1537,6 +1538,10 @@ final class MockValidationMessages {
       index.put("threads.list key validation/invalid-type", 20);
       index.put("threads.list key validation/too-big", 98);
       index.put("threads.list key validation/too-small", 114);
+      index.put("threads.list keys validation/invalid-type", 15);
+      index.put("threads.list keys.* validation/invalid-type", 20);
+      index.put("threads.list keys.* validation/too-big", 98);
+      index.put("threads.list keys.* validation/too-small", 114);
       index.put("threads.list namespace validation/invalid-type", 20);
       index.put("threads.list namespace validation/too-big", 104);
       index.put("threads.list namespace validation/too-small", 114);

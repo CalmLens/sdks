@@ -12,10 +12,21 @@ module CalmLens
     # @option options [Integer] :page_size 1 to 100, default 50
     # @option options [String] :status `open` or `closed`
     # @option options [String] :key the thread of one page
+    # @option options [Array<String>] :keys up to 50 page keys to look up
     # @option options [String] :namespace the thread's namespace
     # @return [DiscussionThreadPage] {Page#auto_paging_each} fetches the rest.
     def list(**options)
       call(options, __method__) do |api, request|
+        if api.key?('keys')
+          keys = api['keys']
+          raise Internal.invalid('keys must be an Array of thread keys') unless keys.is_a?(Array) && keys.all?(String)
+
+          if keys.empty?
+            api.delete('keys')
+          else
+            api['keys'] = keys.join(',')
+          end
+        end
         path = project('threads')
         response = request('GET', path, query: api, request_options: request)
         page(DiscussionThreadPage, response, options) { list(**_1) }

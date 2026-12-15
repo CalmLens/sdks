@@ -2,6 +2,7 @@ package com.calmlens.params;
 
 import com.calmlens.internal.Patch;
 import com.calmlens.internal.Required;
+import com.calmlens.models.DiscussionThreadStatus;
 import org.jspecify.annotations.Nullable;
 
 /** The thread of a post to import, found by its key or created. */
@@ -10,6 +11,7 @@ public final class DiscussionImportThreadParams extends ApiParams {
   private final @Nullable String namespace;
   private final @Nullable Patch<String> url;
   private final @Nullable Patch<String> title;
+  private final @Nullable DiscussionThreadStatus status;
 
   private DiscussionImportThreadParams(Builder builder) {
     super(builder);
@@ -17,6 +19,7 @@ public final class DiscussionImportThreadParams extends ApiParams {
     this.namespace = builder.namespace;
     this.url = builder.url;
     this.title = builder.title;
+    this.status = builder.status;
   }
 
   /** @return the thread namespace, empty when unset */
@@ -34,6 +37,9 @@ public final class DiscussionImportThreadParams extends ApiParams {
   /** @return the page's title, kept when the thread has none: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getTitle() { return java.util.Optional.ofNullable(title == null ? null : title.get()); }
 
+  /** @return the thread status ({@code open} or {@code closed}); empty when unset */
+  public java.util.Optional<DiscussionThreadStatus> getStatus() { return java.util.Optional.ofNullable(status); }
+
   /**
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
@@ -49,6 +55,7 @@ public final class DiscussionImportThreadParams extends ApiParams {
     private @Nullable String namespace;
     private @Nullable Patch<String> url;
     private @Nullable Patch<String> title;
+    private @Nullable DiscussionThreadStatus status;
 
     private Builder() {}
 
@@ -86,6 +93,12 @@ public final class DiscussionImportThreadParams extends ApiParams {
      * @return this builder
      */
     public Builder clearTitle() { this.title = Patch.clear(); return this; }
+
+    /**
+     * @param value the thread status ({@code open} or {@code closed}); null unsets it
+     * @return this builder
+     */
+    public Builder setStatus(@Nullable DiscussionThreadStatus value) { this.status = value; return this; }
 
     /**
      * @return the params

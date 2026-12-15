@@ -1748,6 +1748,10 @@ final class MockApi {
     JsonObject classification = bundle.getAsJsonObject("classification");
     classification.addProperty("status", "processing");
     classification.addProperty("updatedAt", now);
+    if (options.completeProcessing) {
+      completeBundleChildren(str(bundle, "id"));
+      moderateStored(bundle, MockCalmLensServerClient.Trigger.COMPLETE, null);
+    }
     return bundle;
   }
 
@@ -2120,10 +2124,20 @@ final class MockApi {
    * MockCalmLensServerClient.Options#completeProcessing(boolean)}.
    */
   private void completeQueued() {
-    for (JsonObject asset : List.copyOf(storage.assets.values())) {
-      if (projectId.equals(str(asset, "projectId")) && "processing".equals(str(asset.getAsJsonObject("classification"), "status"))
-          && "completed".equals(str(asset.getAsJsonObject("upload"), "status")))
-        moderateStored(asset, MockCalmLensServerClient.Trigger.COMPLETE, null);
+    List<JsonObject> queued = projectAssets().stream()
+        .filter(asset -> "processing".equals(str(asset.getAsJsonObject("classification"), "status"))
+            && "completed".equals(str(asset.getAsJsonObject("upload"), "status")))
+        .sorted(Comparator
+            .comparingInt((JsonObject asset) -> "bundle".equals(str(asset, "type")) ? 1 : 0)
+            .thenComparingLong(asset -> asset.get("createdAt").getAsLong())
+            .thenComparing(asset -> str(asset, "id")))
+        .toList();
+    for (JsonObject asset : queued) {
+      String id = str(asset, "id");
+      JsonObject current = storage.assets.get(id);
+      if (current != null && "processing".equals(str(current.getAsJsonObject("classification"), "status"))
+          && "completed".equals(str(current.getAsJsonObject("upload"), "status")))
+        moderateStored(current, MockCalmLensServerClient.Trigger.COMPLETE, null);
     }
   }
 
@@ -2132,12 +2146,112 @@ final class MockApi {
    * its events; a {@code pending} decision leaves it processing.
    */
   void moderateStored(JsonObject asset, MockCalmLensServerClient.Trigger trigger, MockDecision decision) {
-    MockDecision settled = decision != null ? decision : decisionFor(asset, trigger, true);
+    MockDecision settled = decision != null ? decision
+        : ("bundle".equals(str(asset, "type")) ? bundleDecision(asset, trigger) : decisionFor(asset, trigger, true));
     if (settled.status() == MockCalmLensServerClient.Outcome.PENDING) return;
     JsonObject report = decided(asset, settled);
     recordProcessingEvents(asset, settled);
     recordQueuedReport(asset, report);
     settleVersion(asset);
+  }
+
+  void completeBundleChildren(String bundleId) {
+    List<JsonObject> children = projectAssets().stream()
+        .filter(asset -> bundleId.equals(str(asset, "parentId")))
+        .sorted(Comparator.comparingLong((JsonObject asset) -> asset.get("createdAt").getAsLong())
+            .thenComparing(asset -> str(asset, "id")))
+        .toList();
+    for (JsonObject child : children) {
+      String childId = str(child, "id");
+      JsonObject current = storage.assets.get(childId);
+      if (current != null && "processing".equals(str(current.getAsJsonObject("classification"), "status"))
+          && "completed".equals(str(current.getAsJsonObject("upload"), "status"))) {
+        moderateStored(current, MockCalmLensServerClient.Trigger.COMPLETE, null);
+      }
+    }
+  }
+
+  private static int bundleOutcomeRank(String status) {
+    return switch (Objects.requireNonNullElse(status, "")) {
+      case "purged" -> 6;
+      case "blocked" -> 5;
+      case "failed" -> 4;
+      case "pending" -> 3;
+      case "age-restricted" -> 2;
+      case "limited" -> 1;
+      default -> 0;
+    };
+  }
+
+  private MockDecision bundleDecision(JsonObject bundle, MockCalmLensServerClient.Trigger trigger) {
+    String bundleId = str(bundle, "id");
+    List<JsonObject> children = projectAssets().stream()
+        .filter(asset -> bundleId.equals(str(asset, "parentId")))
+        .sorted(Comparator.comparingLong((JsonObject asset) -> asset.get("createdAt").getAsLong())
+            .thenComparing(asset -> str(asset, "id")))
+        .toList();
+    if (children.isEmpty()) return decisionFor(bundle, trigger, true);
+
+    String winning = "allowed";
+    List<String> childOutcomes = new ArrayList<>(children.size());
+    for (JsonObject child : children) {
+      String clsStatus = str(child.getAsJsonObject("classification"), "status");
+      JsonObject mod = child.getAsJsonObject("classification").getAsJsonObject("moderation");
+      String childDecision = mod == null ? null : str(mod, "decision");
+      String effective = "pending";
+      if ("purged".equals(childDecision)) effective = "purged";
+      else if ("blocked".equals(childDecision)) effective = "blocked";
+      else if ("failed".equals(clsStatus)) effective = "failed";
+      else if ("completed".equals(clsStatus) && childDecision != null && !"pending".equals(childDecision)) effective = childDecision;
+      childOutcomes.add(effective);
+      if (bundleOutcomeRank(effective) > bundleOutcomeRank(winning)) winning = effective;
+    }
+    if ("pending".equals(winning) || "failed".equals(winning)) return MockDecision.of(winning);
+
+    MockDecision decision = MockDecision.of(winning);
+    if (!"allowed".equals(winning)) {
+      Map<String, Double> flagScores = new LinkedHashMap<>();
+      for (int i = 0; i < children.size(); i++) {
+        if (!winning.equals(childOutcomes.get(i))) continue;
+        JsonObject mod = children.get(i).getAsJsonObject("classification").getAsJsonObject("moderation");
+        JsonElement rawCatsEl = path(mod, "raw.categories");
+        JsonObject rawCats = rawCatsEl != null && rawCatsEl.isJsonObject() ? rawCatsEl.getAsJsonObject() : null;
+        JsonElement flaggedEl = mod.get("flaggedCategories");
+        if (flaggedEl != null && flaggedEl.isJsonArray()) {
+          for (JsonElement catEl : flaggedEl.getAsJsonArray()) {
+            String cat = catEl.getAsString();
+            double score = 1.0;
+            if (rawCats != null && rawCats.has(cat) && rawCats.get(cat).isJsonObject()) {
+              JsonElement s = rawCats.getAsJsonObject(cat).get("score");
+              if (s != null && s.isJsonPrimitive() && s.getAsJsonPrimitive().isNumber() && s.getAsDouble() >= 0.5) score = s.getAsDouble();
+            }
+            Double prev = flagScores.get(cat);
+            if (prev == null || score > prev) flagScores.put(cat, score);
+          }
+        }
+      }
+      flagScores.forEach(decision::flag);
+    }
+    Map<String, JsonObject> bestRegions = new TreeMap<>();
+    int winningRank = bundleOutcomeRank(winning);
+    for (JsonObject child : children) {
+      JsonElement regionsEl = child.getAsJsonObject("classification").getAsJsonObject("moderation").get("regions");
+      if (regionsEl == null || !regionsEl.isJsonArray()) continue;
+      for (JsonElement el : regionsEl.getAsJsonArray()) {
+        if (!el.isJsonObject()) continue;
+        JsonObject entry = el.getAsJsonObject();
+        String reg = str(entry, "region");
+        String regStatus = str(entry, "status");
+        int rank = bundleOutcomeRank(regStatus);
+        if (reg == null || reg.isEmpty() || rank <= winningRank) continue;
+        JsonObject prev = bestRegions.get(reg);
+        if (prev == null || rank > bundleOutcomeRank(str(prev, "status"))) bestRegions.put(reg, entry);
+      }
+    }
+    for (JsonObject entry : bestRegions.values()) {
+      decision.region(str(entry, "region"), str(entry, "status"), str(entry, "rule"), str(entry, "category"));
+    }
+    return decision;
   }
 
   /**
@@ -4656,7 +4770,7 @@ final class MockApi {
 
   /** An import line as DISCUSSION_IMPORT_LINE_SCHEMA reads it: authorId is null for an author with only an email. */
   private record ImportLine(String id, String parentId, String threadKey, String namespace, JsonElement threadUrl, JsonElement threadTitle,
-      String authorId, String authorName, JsonElement authorEmail, String body, long createdAt, String status) {}
+      String threadStatus, String authorId, String authorName, JsonElement authorEmail, String body, long createdAt, String status) {}
 
   private static String checkSourceId(JsonElement value, String path) throws Failure {
     if (!isString(value)) throw Failure.validation("validation/invalid-type", path, value);
@@ -4697,11 +4811,16 @@ final class MockApi {
       JsonElement parent = line.get("parentId");
       String parentId = parent == null || parent.isJsonNull() ? null : checkSourceId(parent, path + ".parentId");
       JsonObject thread = checkObject(line.get("thread"), path + ".thread");
-      rejectUnknownKeys(thread, path + ".thread", List.of("key", "url", "title", "namespace"));
+      rejectUnknownKeys(thread, path + ".thread", List.of("key", "url", "title", "namespace", "status"));
       String namespace = thread.has("namespace") ? checkString(thread.get("namespace"), path + ".thread.namespace", 1, 64) : "default";
       String key = checkString(thread.get("key"), path + ".thread.key", 1, THREAD_KEY_MAX_LENGTH);
       JsonElement url = thread.has("url") ? checkHttpUrl(thread.get("url"), path + ".thread.url") : JsonNull.INSTANCE;
       JsonElement title = thread.has("title") ? checkThreadTitle(thread.get("title"), path + ".thread.title") : JsonNull.INSTANCE;
+      String threadStatus = null;
+      if (thread.has("status") && !thread.get("status").isJsonNull()) {
+        checkEnum(thread.get("status"), path + ".thread.status", List.of("open", "closed"));
+        threadStatus = thread.get("status").getAsString();
+      }
       JsonObject author = checkObject(line.get("author"), path + ".author");
       rejectUnknownKeys(author, path + ".author", List.of("id", "name", "email"));
       String authorId = author.has("id") && !author.get("id").isJsonNull() ? checkSourceId(author.get("id"), path + ".author.id") : null;
@@ -4726,7 +4845,7 @@ final class MockApi {
       JsonElement status = line.has("status") ? line.get("status") : new JsonPrimitive("published");
       checkEnum(status, path + ".status", List.of("published", "removed", "deleted"));
       // A line with no text is a deleted placeholder, whatever its status.
-      checked.add(new ImportLine(id, parentId, key, namespace, url, title, authorId, name, email, body.getAsString(),
+      checked.add(new ImportLine(id, parentId, key, namespace, url, title, threadStatus, authorId, name, email, body.getAsString(),
           createdAt.getAsLong(), body.getAsString().strip().isEmpty() ? "deleted" : status.getAsString()));
     }
     return checked;
@@ -4869,12 +4988,14 @@ final class MockApi {
       thread.addProperty("key", line.threadKey());
       thread.add("url", JsonNull.INSTANCE);
       thread.add("title", JsonNull.INSTANCE);
-      thread.addProperty("status", "open");
+      thread.addProperty("status", line.threadStatus() != null ? line.threadStatus() : "open");
       thread.add("premoderation", JsonNull.INSTANCE);
       thread.addProperty("createdAt", line.createdAt());
       thread.add("lastPostAt", JsonNull.INSTANCE);
       thread.addProperty("revision", 1);
       storage.threads.put(str(thread, "id"), thread);
+    } else if (line.threadStatus() != null) {
+      thread.addProperty("status", line.threadStatus());
     }
     if (!line.threadUrl().isJsonNull() && !line.threadUrl().getAsString().isEmpty()) thread.add("url", line.threadUrl());
     if (!line.threadTitle().isJsonNull() && !line.threadTitle().getAsString().isEmpty()) thread.add("title", line.threadTitle());
@@ -4931,16 +5052,30 @@ final class MockApi {
 
   /** GET /projects/:projectId/threads: newest first, by {@code status} and {@code key}. */
   private JsonObject listThreads(JsonObject q) throws Failure {
-    checkCursorQuery(q, List.of("status", "key", "namespace"));
+    checkCursorQuery(q, List.of("status", "key", "keys", "namespace"));
     String namespace = q.has("namespace") ? checkString(q.get("namespace"), "namespace", 1, 64) : null;
     String status = q.has("status") ? q.get("status").getAsString() : null;
     if (status != null && !status.equals("open") && !status.equals("closed")) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "status", q.get("status"));
     String key = q.has("key") ? q.get("key").getAsString().strip() : null;
     if (key != null && key.isEmpty()) throw Failure.validation("validation/too-small", "key", new JsonPrimitive(key));
+    List<String> keys = null;
+    if (q.has("keys")) {
+      String raw = q.get("keys").getAsString();
+      String[] parts = raw.split(",", -1);
+      if (parts.length == 0) throw Failure.validation("validation/too-small", "keys", q.get("keys"));
+      if (parts.length > 50) throw Failure.validation("validation/too-big", "keys", q.get("keys"));
+      keys = new ArrayList<>(parts.length);
+      for (int i = 0; i < parts.length; i++) {
+        keys.add(checkString(new JsonPrimitive(parts[i].strip()), "keys." + i, 1, THREAD_KEY_MAX_LENGTH));
+      }
+    }
+    List<String> finalKeys = keys;
     List<JsonObject> threads = storage.threads.values().stream()
         .filter(thread -> projectId.equals(str(thread, "projectId")) && (status == null || status.equals(str(thread, "status")))
-            && (namespace == null || namespace.equals(str(thread, "namespace"))) && (key == null || key.equals(str(thread, "key")))).collect(Collectors.toList());
-    return newestFirst(threads, q, Json.write(Json.GSON.toJsonTree(List.of("threads", projectId, Objects.requireNonNullElse(status, ""), Objects.requireNonNullElse(namespace, ""), Objects.requireNonNullElse(key, "")))),
+            && (namespace == null || namespace.equals(str(thread, "namespace"))) && (key == null || key.equals(str(thread, "key")))
+            && (finalKeys == null || finalKeys.contains(str(thread, "key")))).collect(Collectors.toList());
+    List<String> sortedKeys = finalKeys == null ? List.of() : finalKeys.stream().sorted().toList();
+    return newestFirst(threads, q, Json.write(Json.GSON.toJsonTree(List.of("threads", projectId, Objects.requireNonNullElse(status, ""), Objects.requireNonNullElse(namespace, ""), Objects.requireNonNullElse(key, ""), String.join(",", sortedKeys)))),
         this::toThread);
   }
 

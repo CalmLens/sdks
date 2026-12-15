@@ -298,6 +298,8 @@ export const browserHumanCheck =
       anchor?: () => Element | null | undefined;
       /** Cancels and removes the floating human check when aborted. */
       signal?: AbortSignal;
+      /** Called when an invisible human check asks the visitor to interact. */
+      onInteractive?: () => void;
     } = {},
   ): HumanCheckRunner =>
   async (required) => {
@@ -313,7 +315,10 @@ export const browserHumanCheck =
       action: required.action as HumanCheckAction,
       appearance: humanCheckAppearance(required.mode),
       // Called during rendering for `always`, before the frame floats; shown below then.
-      onInteractive: () => floating?.show(),
+      onInteractive: () => {
+        floating?.show();
+        options.onInteractive?.();
+      },
     });
     const cleanup = () => {
       check.remove();
@@ -326,7 +331,10 @@ export const browserHumanCheck =
       anchor: options.anchor,
       onCancel: cleanup,
     });
-    if (check.frame.dataset.clInteractive !== undefined) floating.show();
+    if (check.frame.dataset.clInteractive !== undefined) {
+      floating.show();
+      options.onInteractive?.();
+    }
     options.signal?.addEventListener("abort", cleanup, { once: true });
     try {
       return await check.token();

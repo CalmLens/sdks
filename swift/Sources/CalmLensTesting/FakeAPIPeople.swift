@@ -53,12 +53,15 @@ extension FakeAPI {
 
   func checkImportThread(_ value: J?, _ path: String) throws -> J {
     let thread = try checkObject(value, path)
-    try rejectUnknownKeys(thread, path, ["key", "url", "title", "namespace"])
+    try rejectUnknownKeys(thread, path, ["key", "url", "title", "namespace", "status"])
+    let statusValue = thread["status"]
+    if !statusValue.isNull { try checkEnum(statusValue, "\(path).status", ["open", "closed"]) }
     return J([
       ("namespace", J(thread.has("namespace") ? try checkText(thread["namespace"], "\(path).namespace", 1, 64) : "default")),
       ("key", J(try checkText(MockValidation.at(thread, "key"), "\(path).key", 1, FakeAPI.threadKeyMaxLength))),
       ("url", J(try checkHttpUrl(thread["url"], "\(path).url"))),
       ("title", J(try checkThreadTitle(thread["title"], "\(path).title"))),
+      ("status", statusValue.isNull ? .null : statusValue),
     ])
   }
 
@@ -167,11 +170,13 @@ extension FakeAPI {
     if thread == nil {
       let created = J([
         ("id", J(createId("thr"))), ("projectId", J(projectId)), ("namespace", lineThread["namespace"]), ("key", key),
-        ("url", .null), ("title", .null), ("status", J("open")), ("premoderation", .null), ("createdAt", createdAt),
-        ("lastPostAt", .null), ("revision", J(1)),
+        ("url", .null), ("title", .null), ("status", lineThread["status"].string.map { J($0) } ?? J("open")), ("premoderation", .null),
+        ("createdAt", createdAt), ("lastPostAt", .null), ("revision", J(1)),
       ])
       state.threads[created["id"].string!] = created
       thread = created
+    } else if let status = lineThread["status"].string {
+      thread?["status"] = J(status)
     }
     let found = thread!
     if let url = lineThread["url"].string, !url.isEmpty { found["url"] = J(url) }
@@ -221,7 +226,7 @@ extension FakeAPI {
 
   /// `GET /projects/:projectId/threads`: newest first, by `status` and `key`.
   func listThreads(_ projectId: String, _ query: J) throws -> J {
-    try checkListQuery(query, ["status", "key", "namespace"])
+    try checkListQuery(query, ["status", "key", "keys", "namespace"])
     let statusValue = query["status"]
     if !statusValue.isNull && !["open", "closed"].contains(statusValue.string ?? "\u{0}") {
       try invalid("validation/invalid-value", "status", statusValue)
@@ -229,13 +234,29 @@ extension FakeAPI {
     let status = statusValue.string
     let key = query["key"].string.map(strip)
     if let key, key.isEmpty { try invalid("validation/too-small", "key", J(key)) }
+    var keys: [String]?
+    if query.has("keys") {
+      let rawList: [J] = if let strVal = query["keys"].string {
+        strVal.split(separator: ",", omittingEmptySubsequences: false).map { J(String($0)) }
+      } else {
+        query["keys"].items
+      }
+      if rawList.isEmpty { try invalid("validation/too-small", "keys", query["keys"]) }
+      if rawList.count > 50 { try invalid("validation/too-big", "keys", query["keys"]) }
+      keys = try rawList.enumerated().map { index, entry in
+        let candidate = entry.string.map { J(strip($0)) } ?? entry
+        return try checkText(candidate, "keys.\(index)", 1, FakeAPI.threadKeyMaxLength)
+      }
+    }
     let namespace = query.has("namespace") ? try checkText(query["namespace"], "namespace", 1, 64) : nil
     let threads = state.threads.values.filter { thread in
       thread["projectId"].string == projectId && (status == nil || thread["status"].string == status)
         && (namespace == nil || thread["namespace"].string == namespace)
         && (key == nil || thread["key"].string == key)
+        && (keys == nil || (thread["key"].string.map { keys!.contains($0) } ?? false))
     }
-    let result = try page(threads, query, "threads:\(projectId):\(status ?? ""):\(key ?? ""):\(namespace ?? "")")
+    let sortedKeys = (keys ?? []).sorted().joined(separator: ",")
+    let result = try page(threads, query, "threads:\(projectId):\(status ?? ""):\(key ?? ""):\(namespace ?? ""):\(sortedKeys)")
     return result.merging([("items", J(result["items"].items.map { showThread($0) }))])
   }
 

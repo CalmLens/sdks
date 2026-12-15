@@ -170061,7 +170061,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "post",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170112,7 +170112,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "thread",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170163,7 +170163,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170214,7 +170214,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "author",
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170265,7 +170265,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170316,7 +170316,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "author",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170367,7 +170367,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "post",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170418,7 +170418,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "author",
+            "kind": "thread",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170673,7 +170673,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "post",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170724,7 +170724,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "thread",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170775,7 +170775,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170826,7 +170826,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "author",
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170877,7 +170877,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170928,7 +170928,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "author",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170979,7 +170979,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "post",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -171030,7 +171030,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "author",
+            "kind": "thread",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -171285,7 +171285,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "post",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -171336,7 +171336,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "thread",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -171387,7 +171387,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -171438,7 +171438,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "author",
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -171489,7 +171489,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -171540,7 +171540,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "author",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -171591,7 +171591,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "post",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -171642,7 +171642,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "author",
+            "kind": "thread",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -171897,7 +171897,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "post",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -171948,7 +171948,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "thread",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -171999,7 +171999,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -172050,7 +172050,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "author",
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -172101,7 +172101,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -172152,7 +172152,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "author",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -172203,7 +172203,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "post",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -172254,7 +172254,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "author",
+            "kind": "thread",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -190747,7 +190747,8 @@
             "namespace": "example",
             "key": "example",
             "url": "https://example.com",
-            "title": "example"
+            "title": "example",
+            "status": "open"
           },
           "author": {
             "id": "u-7",
@@ -190780,7 +190781,8 @@
               "namespace": "example",
               "key": "example",
               "url": "https://example.com",
-              "title": "example"
+              "title": "example",
+              "status": "open"
             },
             "author": {
               "id": "u-7",
@@ -190828,7 +190830,8 @@
             "namespace": "example",
             "key": "example",
             "url": "https://example.com",
-            "title": "example"
+            "title": "example",
+            "status": "closed"
           },
           "author": {
             "id": "u-7",
@@ -190861,7 +190864,8 @@
               "namespace": "example",
               "key": "example",
               "url": "https://example.com",
-              "title": "example"
+              "title": "example",
+              "status": "closed"
             },
             "author": {
               "id": "u-7",
@@ -190909,7 +190913,8 @@
             "namespace": "example",
             "key": "example",
             "url": "https://example.com",
-            "title": "example"
+            "title": "example",
+            "status": "open"
           },
           "author": {
             "id": "u-7",
@@ -190942,7 +190947,8 @@
               "namespace": "example",
               "key": "example",
               "url": "https://example.com",
-              "title": "example"
+              "title": "example",
+              "status": "open"
             },
             "author": {
               "id": "u-7",
@@ -191929,6 +191935,46 @@
     },
     "inputContract": {
       "field": "key",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "threads.list",
+    "options": {
+      "keys": [
+        "example"
+      ]
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/threads",
+      "query": {
+        "keys": "example"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "thr-1",
+          "namespace": "default",
+          "projectId": "proj-1",
+          "key": "article-1842",
+          "url": "https://dailybugle.example/1842",
+          "title": "City council votes",
+          "status": "open",
+          "premoderation": null,
+          "postCount": 12,
+          "createdAt": 1760000000000,
+          "lastPostAt": 1760000900000,
+          "revision": 3
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "keys",
       "location": "query"
     }
   },

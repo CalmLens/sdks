@@ -176,9 +176,10 @@ module CalmLens
     # It is signed for `resource` (`rendered` unless one is given) and ends in it;
     # only a URL signed for `original` serves the exact upload, and any other serves every other resource beneath
     # its grant. With a `lens`, the grant serves only that lens's `rendered` and `preview` images, with
-    # its overlays drawn: not the clean image, another lens or the original. Transforms and viewer
-    # claims are appended as {#get_asset_url} appends them and aren't part of the grant; a transform
-    # is signed apart, as {#sign_transform_url} signs it.
+    # its overlays drawn: not the clean image, another lens or the original. `transform` is bound
+    # to the grant when set (`sign_transform_url` signs a separate transform URL), whereas
+    # `viewer_claims` stay outside the grant and are appended like {#get_asset_url} so viewers
+    # can change without re-signing.
     # @option options [String] :asset_id give it or `external_id`, not both
     # @option options [String] :external_id
     # @option options [String] :project_id the client's by default
@@ -201,7 +202,8 @@ module CalmLens
         has_transform = !transform.nil? && transform != ''
         selector = has_transform ? resource_path.split('?', 2).first.split('/', -1).drop(2).join('/') : ''
         # The grant signs the project ID itself; the URL carries it encoded.
-        scope = AssetGrant.scope(resource, api['lens']&.to_s, selector, has_transform: has_transform)
+        lens = api['lens'].nil? ? nil : normalize_lens(api['lens'])
+        scope = AssetGrant.scope(resource, lens, selector, has_transform: has_transform)
         token = AssetGrant.sign(@api_key, project_id, api.slice('assetId', 'externalId'), scope, expires_at)
         url = "#{@session.cdn_base_url}/assets/#{Internal.segment(project_id)}/#{token}#{resource_path}"
         url = AssetGrant.sign_transformed_url(url, Internal.segment(project_id), project_id, @api_key) if has_transform
@@ -295,7 +297,7 @@ module CalmLens
     def append_location(url, api)
       url = "#{url}/#{resource_path(api.fetch('resource', 'rendered'))}"
       transform = api['transform']
-      selector = [("@#{Internal.segment(api['lens'])}" if api['lens']),
+      selector = [(api['lens'].nil? ? nil : "@#{Internal.segment(normalize_lens(api['lens']))}"),
                   (Transforms.path(transform) unless transform.nil? || transform == '')].compact.join(',')
       url += "/#{selector}" unless selector.empty?
       "#{url}#{viewer_claims_query(api['viewerClaims'])}"
@@ -366,6 +368,15 @@ module CalmLens
     def asset_info?(info)
       info.is_a?(Hash) && info['id'].is_a?(String) && info['projectId'].is_a?(String) && info['type'].is_a?(String) &&
         info['content'].is_a?(Hash) && %w[available age-restricted unavailable].include?(info['availability'])
+    end
+
+    def normalize_lens(lens)
+      raise Internal.invalid('A lens must be a non-empty String') unless lens.is_a?(String)
+
+      normalized = lens.delete_prefix('@')
+      raise Internal.invalid('A lens must be a non-empty String') if normalized.empty?
+
+      normalized
     end
   end
 

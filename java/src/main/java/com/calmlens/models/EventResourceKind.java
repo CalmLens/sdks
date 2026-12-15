@@ -9,6 +9,8 @@ public enum EventResourceKind implements ApiEnum {
   MEMBER("member"),
   API_KEY("api-key"),
   AUTHOR("author"),
+  POST("post"),
+  THREAD("thread"),
   /** A value this SDK version doesn't know. It can't be sent. */
   UNKNOWN(null);
 

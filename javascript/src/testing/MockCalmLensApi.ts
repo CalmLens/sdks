@@ -118,6 +118,7 @@ import {
   MockDecision,
   type MockModerate,
   type MockModerationTrigger,
+  type MockRegionalDecision,
 } from "./MockDecision";
 import type { MockDatabaseStorage, MockImageStorage } from "./MockStorage";
 import { textLinks } from "./MockTextLinks";
@@ -472,6 +473,16 @@ const isStoredAsset = (value: unknown): value is Asset =>
   "upload" in value &&
   "classification" in value &&
   "content" in value;
+
+const BUNDLE_OUTCOME_RANK: Record<string, number> = {
+  purged: 6,
+  blocked: 5,
+  failed: 4,
+  pending: 3,
+  "age-restricted": 2,
+  limited: 1,
+  allowed: 0,
+};
 
 /** A `moderate` answer or `completeProcessing` decision as a checked `MockDecision`. */
 const toDecision = (value: unknown): MockDecision => {
@@ -1288,7 +1299,13 @@ type MockPost = {
 type MockImportLine = {
   id: string;
   parentId: string | null;
-  thread: { namespace: string; key: string; url: string | null; title: string | null };
+  thread: {
+    namespace: string;
+    key: string;
+    url: string | null;
+    title: string | null;
+    status?: "open" | "closed";
+  };
   author: { id: string | null; name: string; email: string | null };
   body: string;
   createdAt: number;
@@ -1545,11 +1562,14 @@ const checkImportLines = (lines: unknown, now: number): MockImportLine[] => {
     }
     const parentId = checkOptionalSourceId(line.parentId, `${path}.parentId`);
     const thread = checkObject(line.thread, `${path}.thread`);
-    rejectUnknownKeys(thread, `${path}.thread`, ["namespace", "key", "url", "title"]);
+    rejectUnknownKeys(thread, `${path}.thread`, ["namespace", "key", "url", "title", "status"]);
     const key = checkString(thread.key, `${path}.thread.key`, 1, THREAD_KEY_MAX_LENGTH);
     const url = thread.url === undefined ? null : checkHttpUrl(thread.url, `${path}.thread.url`);
     const title =
       thread.title === undefined ? null : checkThreadTitle(thread.title, `${path}.thread.title`);
+    if (thread.status !== undefined) {
+      checkEnum(thread.status, `${path}.thread.status`, ["open", "closed"]);
+    }
     const author = checkObject(line.author, `${path}.author`);
     rejectUnknownKeys(author, `${path}.author`, ["id", "name", "email"]);
     const authorId = checkOptionalSourceId(author.id, `${path}.author.id`);
@@ -1586,6 +1606,7 @@ const checkImportLines = (lines: unknown, now: number): MockImportLine[] => {
         key,
         url,
         title,
+        ...(thread.status !== undefined && { status: thread.status as "open" | "closed" }),
       },
       author: { id: authorId, name, email },
       body: line.body,
@@ -2238,18 +2259,31 @@ export class MockCalmLensApi {
       throw invalidArgument(`asset ${assetId} isn't processing`);
     }
     const settled = decision === undefined ? undefined : toDecision(decision);
+    if (settled === undefined && asset.type === "bundle") {
+      await this.completeBundleChildren(asset);
+    }
     return this.toPublished(await this.moderateStored(asset, "complete", settled));
   }
 
   /**
    * Finishes processing every uploaded asset still processing, as `completeProcessing` would, for
-   * `mockOptions.completeProcessing`.
+   * `mockOptions.completeProcessing`. Decides child assets before parent bundles so bundles
+   * aggregate their children's settled decisions.
    */
   private async completeQueued(): Promise<void> {
-    for (const asset of await this.databaseStorage.listAssets(this.projectId)) {
-      if (asset.classification.status === "processing" && asset.upload.status === "completed") {
-        await this.moderateStored(asset, "complete");
-      }
+    const queued = (await this.databaseStorage.listAssets(this.projectId))
+      .filter(
+        (asset) =>
+          asset.classification.status === "processing" && asset.upload.status === "completed",
+      )
+      .sort(
+        (a, b) =>
+          Number(a.type === "bundle") - Number(b.type === "bundle") ||
+          a.createdAt - b.createdAt ||
+          (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+      );
+    for (const asset of queued) {
+      await this.moderateStored(asset, "complete");
     }
   }
 
@@ -3832,7 +3866,7 @@ export class MockCalmLensApi {
    */
   private importThread(
     projectId: string,
-    { namespace, key, url, title }: MockImportLine["thread"],
+    { namespace, key, url, title, status }: MockImportLine["thread"],
     createdAt: number,
   ) {
     let thread = [...this.threads.values()].find(
@@ -3849,13 +3883,15 @@ export class MockCalmLensApi {
         key,
         url: null,
         title: null,
-        status: "open",
+        status: status ?? "open",
         premoderation: null,
         createdAt,
         lastPostAt: null,
         revision: 1,
       };
       this.threads.set(thread.id, thread);
+    } else if (status) {
+      thread.status = status;
     }
     if (url) thread.url = url;
     if (title) thread.title = title;
@@ -3895,14 +3931,26 @@ export class MockCalmLensApi {
     return { ...thread, postCount };
   }
 
-  /** `GET /projects/:projectId/threads`: newest first, by `status` and `key`. */
+  /** `GET /projects/:projectId/threads`: newest first, by `status`, `key`/`keys` and `namespace`. */
   private listThreads(projectId: string, query: URLSearchParams): DiscussionThreadPage {
-    const page = this.cursorPageQuery(query, ["status", "key", "namespace"]);
+    const page = this.cursorPageQuery(query, ["status", "key", "keys", "namespace"]);
     const status = query.get("status");
     if (status !== null && status !== "open" && status !== "closed")
       throw invalidField("validation/invalid-value", "status", status);
     const key = query.get("key")?.trim() ?? null;
     if (key !== null && !key) throw invalidField("validation/too-small", "key", key);
+    const rawKeys = query.getAll("keys");
+    const keys =
+      rawKeys.length === 0
+        ? null
+        : rawKeys.flatMap((entry) => (rawKeys.length === 1 ? entry.split(",") : [entry]));
+    if (keys !== null) {
+      if (keys.length === 0) throw invalidField("validation/too-small", "keys", keys);
+      if (keys.length > 50) throw invalidField("validation/too-big", "keys", keys);
+      keys.forEach((entry, index) => {
+        checkString(entry.trim(), `keys.${index}`, 1, THREAD_KEY_MAX_LENGTH);
+      });
+    }
     const namespace = query.has("namespace")
       ? checkString(query.get("namespace"), "namespace", 1, 64)
       : undefined;
@@ -3911,10 +3959,11 @@ export class MockCalmLensApi {
         thread.projectId === projectId &&
         (namespace === undefined || thread.namespace === namespace) &&
         (status === null || thread.status === status) &&
-        (key === null || thread.key === key),
+        (key === null || thread.key === key) &&
+        (keys === null || keys.includes(thread.key)),
     );
     const result = createPage(threads, page, {
-      scope: `threads:${projectId}:${namespace ?? ""}:${status ?? ""}:${key ?? ""}`,
+      scope: `threads:${projectId}:${namespace ?? ""}:${status ?? ""}:${key ?? ""}:${keys ? [...keys].sort().join(",") : ""}`,
       fail: this.pageFailure,
     });
     return { ...result, items: result.items.map((thread) => this.toThread(thread)) };
@@ -5524,16 +5573,23 @@ export class MockCalmLensApi {
     if (bundle.type !== "bundle") throw fail(API_ERROR_CODES.BUNDLE_NOT_A_BUNDLE);
     const status = bundle.bundle?.status;
     if (status !== "open") throw fail(API_ERROR_CODES.BUNDLE_CLOSED, { details: { status } });
-    const assets = await this.databaseStorage.listAssets(this.projectId);
-    if (!assets.some((asset) => asset.parentId === bundle.id))
-      throw fail(API_ERROR_CODES.BUNDLE_EMPTY);
+    const children = await this.bundleChildren(bundle.id);
+    if (children.length === 0) throw fail(API_ERROR_CODES.BUNDLE_EMPTY);
     const now = this.now();
-    return this.databaseStorage.updateAsset({
+    const completed = await this.databaseStorage.updateAsset({
       ...bundle,
       updatedAt: now,
       bundle: { status: "completed", expiresAt: bundle.bundle!.expiresAt },
       classification: { ...bundle.classification, status: "processing", updatedAt: now },
     });
+    if (this.completesProcessing) {
+      await this.completeBundleChildren(completed);
+      return this.moderateStored(completed, "complete");
+    }
+    if (children.every((child) => child.classification.status !== "processing")) {
+      return this.moderateStored(completed, "complete");
+    }
+    return completed;
   }
 
   /**
@@ -6339,7 +6395,108 @@ export class MockCalmLensApi {
     trigger: MockModerationTrigger,
     decision?: MockDecision,
   ): Promise<Asset> {
-    return this.settle(asset, decision ?? (await this.decisionFor(asset, trigger, true)));
+    const resolved =
+      decision ??
+      (asset.type === "bundle"
+        ? await this.bundleDecision(asset, trigger)
+        : await this.decisionFor(asset, trigger, true));
+    return this.settle(asset, resolved);
+  }
+
+  private async bundleChildren(bundleId: string): Promise<Asset[]> {
+    const assets = await this.databaseStorage.listAssets(this.projectId);
+    return assets
+      .filter((asset) => asset.parentId === bundleId)
+      .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  }
+
+  private async completeBundleChildren(bundle: Asset): Promise<void> {
+    for (const child of await this.bundleChildren(bundle.id)) {
+      if (child.classification.status === "processing" && child.upload.status === "completed") {
+        await this.moderateStored(child, "complete");
+      }
+    }
+  }
+
+  private async bundleDecision(
+    bundle: Asset,
+    trigger: MockModerationTrigger,
+  ): Promise<MockDecision> {
+    const children = await this.bundleChildren(bundle.id);
+    if (children.length === 0) {
+      return this.decisionFor(bundle, trigger, true);
+    }
+    let winning: MockAssetOutcome = "allowed";
+    const childOutcomes: MockAssetOutcome[] = [];
+    for (const child of children) {
+      const clsStatus = child.classification.status;
+      const childOutcome = child.classification.moderation.decision;
+      let effective: MockAssetOutcome = "pending";
+      if (childOutcome === "purged") {
+        effective = "purged";
+      } else if (childOutcome === "blocked") {
+        effective = "blocked";
+      } else if (clsStatus === "failed") {
+        effective = "failed";
+      } else if (clsStatus === "completed" && childOutcome && childOutcome !== "pending") {
+        effective = childOutcome as MockAssetOutcome;
+      }
+      childOutcomes.push(effective);
+      if ((BUNDLE_OUTCOME_RANK[effective] ?? 0) > (BUNDLE_OUTCOME_RANK[winning] ?? 0)) {
+        winning = effective;
+      }
+    }
+    if (winning === "pending" || winning === "failed") {
+      return new MockDecision(winning);
+    }
+    const decision = new MockDecision(winning);
+    type Category = (typeof CLASSIFICATION_CATEGORIES)[number];
+    if (winning !== "allowed") {
+      const flagScores = new Map<Category, number>();
+      for (let i = 0; i < children.length; i++) {
+        if (childOutcomes[i] !== winning) continue;
+        const mod = children[i]!.classification.moderation;
+        const rawCats = (mod.raw?.categories ?? {}) as Record<string, { score?: number }>;
+        for (const cat of mod.flaggedCategories ?? []) {
+          const rawScore = rawCats[cat]?.score;
+          const score = typeof rawScore === "number" && rawScore >= 0.5 ? rawScore : 1.0;
+          const prev = flagScores.get(cat as Category) ?? 0;
+          if (score > prev) flagScores.set(cat as Category, score);
+        }
+      }
+      for (const cat of CLASSIFICATION_CATEGORIES) {
+        const score = flagScores.get(cat);
+        if (score !== undefined) decision.flag(cat, score);
+      }
+    }
+    const bestRegions = new Map<string, MockRegionalDecision>();
+    for (const child of children) {
+      for (const entry of child.classification.moderation.regions ?? []) {
+        if (
+          !entry.region ||
+          (BUNDLE_OUTCOME_RANK[entry.status] ?? 0) <= (BUNDLE_OUTCOME_RANK[winning] ?? 0)
+        ) {
+          continue;
+        }
+        const prev = bestRegions.get(entry.region);
+        if (
+          !prev ||
+          (BUNDLE_OUTCOME_RANK[entry.status] ?? 0) > (BUNDLE_OUTCOME_RANK[prev.status] ?? 0)
+        ) {
+          bestRegions.set(entry.region, entry as MockRegionalDecision);
+        }
+      }
+    }
+    for (const reg of [...bestRegions.keys()].sort()) {
+      const entry = bestRegions.get(reg)!;
+      decision.region(
+        entry.region as MockRegionalDecision["region"],
+        entry.status as MockRegionalDecision["status"],
+        entry.rule,
+        entry.category as Category | undefined,
+      );
+    }
+    return decision;
   }
 
   /** `asset.uploaded`, as the API records it when an upload completes (UploadAssetUtils.ts). */

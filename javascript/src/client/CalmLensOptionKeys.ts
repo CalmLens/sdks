@@ -88,7 +88,7 @@ export const SERVER_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "projects.retrieveUsage": ["period"],
   "projects.updateSettings": ["revision", "searchIndexingBudgetUnits", "settings"],
   "text.classify": ["altText", "authorId", "context", "externalId", "externalUrl", "folderId", "metadata", "name", "overwrite", "parentId", "processingOptions", "tags", "text", "uploaderId", "visibility"],
-  "threads.list": ["cursor", "key", "namespace", "pageSize", "status"],
+  "threads.list": ["cursor", "key", "keys", "namespace", "pageSize", "status"],
   "threads.retrieve": ["threadId"],
   "threads.update": ["premoderation", "revision", "status", "threadId", "title", "url"],
   "uploaders.create": ["access", "allowOverwrite", "allowedContentTypes", "dailyUploadLimit", "enabled", "folderId", "key", "maxSizeInBytes", "name", "policyId", "processingOptions", "revealDecision", "visibility"],

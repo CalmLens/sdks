@@ -708,6 +708,8 @@ export class CalmLensUploaderElement extends BaseElement {
         list.append(row.element);
       }
       row.element.dataset.clStage = item.stage;
+      if (item.humanCheck) row.element.dataset.clHumanCheck = item.humanCheck;
+      else delete row.element.dataset.clHumanCheck;
       if (itemView.outcome) row.element.dataset.clOutcome = itemView.outcome;
       else delete row.element.dataset.clOutcome;
       row.progress.hidden = !itemView.busy;

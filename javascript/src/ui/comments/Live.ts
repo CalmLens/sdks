@@ -2,6 +2,7 @@ import type { DiscussionLiveMessage } from "./Api";
 
 const PERMANENT_CLOSE_CODES = new Set([1008, 4401, 4403, 4404]);
 const MAX_CONSECUTIVE_FAILURES = 8;
+const CANCEL_SOCKET = Symbol("cancelSocket");
 
 export interface SubscribeToCommentsOptions {
   /** Called when the live socket reconnects after dropping so missed posts/counts can be reconciled. */
@@ -91,8 +92,21 @@ export function subscribeToComments(
     }
     socket = active;
     let openedThisAttempt = false;
-    active.addEventListener("open", () => {
-      if (active !== socket) return;
+    let cancelled = false;
+    let onOpen: () => void;
+    let onMessage: (event: MessageEvent) => void;
+    let onClose: (event: CloseEvent) => void;
+    const clearHandlers = () => {
+      active.removeEventListener?.("open", onOpen);
+      active.removeEventListener?.("message", onMessage);
+      active.removeEventListener?.("close", onClose);
+    };
+    onOpen = () => {
+      if (cancelled || active !== socket) {
+        clearHandlers();
+        active.close();
+        return;
+      }
       const reconnecting = hasConnected;
       hasConnected = true;
       openedThisAttempt = true;
@@ -119,17 +133,18 @@ export function subscribeToComments(
         }, pingMs);
       }
       if (reconnecting) options.onReconnect?.();
-    });
-    active.addEventListener("message", (event) => {
-      if (active !== socket) return;
+    };
+    onMessage = (event) => {
+      if (cancelled || active !== socket) return;
       try {
         receive(JSON.parse(String(event.data)) as DiscussionLiveMessage);
       } catch {
         // Ignore messages from a newer protocol.
       }
-    });
-    active.addEventListener("close", (event) => {
-      if (active !== socket) return;
+    };
+    onClose = (event) => {
+      clearHandlers();
+      if (cancelled || active !== socket) return;
       socket = undefined;
       stopHeartbeat();
       if (unsubscribed) return;
@@ -137,7 +152,20 @@ export function subscribeToComments(
       if (code !== undefined && PERMANENT_CLOSE_CODES.has(code)) return;
       if (!openedThisAttempt) consecutiveFailures++;
       scheduleReconnect();
-    });
+    };
+    active.addEventListener("open", onOpen);
+    active.addEventListener("message", onMessage);
+    active.addEventListener("close", onClose);
+    (active as WebSocket & { [CANCEL_SOCKET]?: () => void })[CANCEL_SOCKET] = () => {
+      cancelled = true;
+      active.removeEventListener?.("message", onMessage);
+      if (active.readyState === 0) {
+        // Closing a CONNECTING WebSocket synchronously logs a browser warning; let open/close clean up.
+        return;
+      }
+      clearHandlers();
+      active.close();
+    };
   };
   connect();
   return () => {
@@ -146,8 +174,8 @@ export function subscribeToComments(
     timer = undefined;
     stopHeartbeat();
     stopWait();
-    const active = socket;
+    const active = socket as (WebSocket & { [CANCEL_SOCKET]?: () => void }) | undefined;
     socket = undefined;
-    active?.close();
+    active?.[CANCEL_SOCKET]?.();
   };
 }

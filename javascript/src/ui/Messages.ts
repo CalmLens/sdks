@@ -104,6 +104,8 @@ export interface CalmLensMessages {
   humanCheck: string;
   /** Shown above the uploader's human check when a visitor must answer it before uploading. */
   humanCheckPrompt: string;
+  /** Shown on a file row while waiting on a non-interactive human check before uploading. */
+  humanCheckWaiting: string;
   [errorCode: string]: string;
 }
 
@@ -144,6 +146,7 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   "client-token/refused": "Could not get a client token. Please try again.",
   humanCheck: "Human check",
   humanCheckPrompt: "Confirm you're human to upload.",
+  humanCheckWaiting: "Waiting for human check…",
   "human-check/required": "We couldn't check you're human. Please try again.",
   "sdk/cancelled": "Cancelled.",
   retry: "Retry",
@@ -201,6 +204,11 @@ export const getUploadItemMessage = (item: UploadItem, messages: CalmLensMessage
   if (item.stage === "complete" && item.refusal !== undefined)
     return item.refusal || messages.failed;
   if (item.stage === "complete") return messages[item.status ?? "submitted"] ?? messages.submitted;
+  if (item.stage === "uploading" && item.humanCheck) {
+    return item.humanCheck === "interactive"
+      ? messages.humanCheckPrompt
+      : messages.humanCheckWaiting;
+  }
   return messages[item.stage];
 };
 
@@ -277,7 +285,7 @@ export const describeUploadItem = (
     outcome: getUploadItemOutcome(item),
     busy,
     progressPercent:
-      item.stage === "uploading" && item.progress !== null
+      item.stage === "uploading" && !item.humanCheck && item.progress !== null
         ? Math.round(item.progress * 100)
         : undefined,
     canRetry:

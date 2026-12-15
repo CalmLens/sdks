@@ -1,4 +1,4 @@
-import { i as EventFacts, s as EventType } from "./EventCatalog-BFbyuch0.js";
+import { i as EventFacts, s as EventType } from "./EventCatalog-BnLxeubU.js";
 import * as zod from "zod";
 declare const EVENT_RESOURCE_SCHEMA: zod.ZodObject<{
   kind: zod.ZodEnum<{
@@ -6,6 +6,8 @@ declare const EVENT_RESOURCE_SCHEMA: zod.ZodObject<{
     asset: "asset";
     author: "author";
     member: "member";
+    post: "post";
+    thread: "thread";
   }>;
   id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
   externalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
@@ -185,6 +187,8 @@ declare const PUBLIC_EVENT_SCHEMA: zod.ZodObject<{
       asset: "asset";
       author: "author";
       member: "member";
+      post: "post";
+      thread: "thread";
     }>;
     id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
     externalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;

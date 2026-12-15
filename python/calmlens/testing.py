@@ -2088,10 +2088,13 @@ def _check_import_lines(lines: Any, now: int) -> list[dict[str, Any]]:
         parent_id = line.get("parentId")
         parent_id = None if parent_id is None else _check_source_id(parent_id, f"{path}.parentId")
         thread = _check_object(line.get("thread", _ABSENT), f"{path}.thread")
-        _reject_unknown_keys(thread, f"{path}.thread", ("key", "url", "title", "namespace"))
+        _reject_unknown_keys(thread, f"{path}.thread", ("key", "url", "title", "namespace", "status"))
         key = _check_string(thread.get("key", _ABSENT), f"{path}.thread.key", 1, _THREAD_KEY_MAX_LENGTH)
         url = _check_http_url(thread["url"], f"{path}.thread.url") if "url" in thread else None
         title = _check_thread_title(thread["title"], f"{path}.thread.title") if "title" in thread else None
+        thread_status = thread.get("status")
+        if thread_status is not None:
+            _check_enum(thread_status, f"{path}.thread.status", ("open", "closed"))
         author = _check_object(line.get("author", _ABSENT), f"{path}.author")
         _reject_unknown_keys(author, f"{path}.author", ("id", "name", "email"))
         author_id = None if author.get("id") is None else _check_source_id(author["id"], f"{path}.author.id")
@@ -2122,7 +2125,7 @@ def _check_import_lines(lines: Any, now: int) -> list[dict[str, Any]]:
         # A line with no text is a deleted placeholder, whatever its status.
         if not body.strip():
             status = "deleted"
-        checked.append({"id": line_id, "parentId": parent_id, "thread": {"namespace": _check_string(thread.get("namespace", "default"), f"{path}.thread.namespace", 1, 64), "key": key, "url": url, "title": title},
+        checked.append({"id": line_id, "parentId": parent_id, "thread": {"namespace": _check_string(thread.get("namespace", "default"), f"{path}.thread.namespace", 1, 64), "key": key, "url": url, "title": title, "status": thread_status},
                         "author": {"id": author_id, "name": name, "email": email},
                         "body": body, "createdAt": int(created_at), "status": status})
     return checked
@@ -2366,7 +2369,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
                                     status=error_codes.STATUS_BY_CODE[error_codes.ASSET_NOT_FOUND])
             if asset["classification"]["status"] != "processing":
                 raise _invalid(f"asset {asset_id} isn't processing")
-            self._moderate_stored(asset, "complete", None if decision is None else _to_decision(decision))
+            settled = None if decision is None else _to_decision(decision)
+            if settled is None and asset["type"] == "bundle":
+                self._complete_bundle_children(asset["id"])
+            self._moderate_stored(asset, "complete", settled)
             return Asset(self._published(asset))
 
     def receive_uploader_upload(self, uploader_id: str, content: bytes | str, *, name: str,
@@ -3016,8 +3022,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
 
     def _complete_queued(self) -> None:
         """Finish processing every uploaded asset still processing, as :meth:`complete_processing`
-        would without a decision, for the ``complete_processing`` mock option."""
-        for asset in self._project_assets():
+        would without a decision, for the ``complete_processing`` mock option. Decides child assets
+        before parent bundles so bundles aggregate their children's settled decisions."""
+        queued = [asset for asset in self._project_assets()
+                  if asset["classification"]["status"] == "processing" and asset["upload"]["status"] == "completed"]
+        queued.sort(key=lambda asset: (1 if asset["type"] == "bundle" else 0, asset["createdAt"], asset["id"]))
+        for asset in queued:
             if asset["classification"]["status"] == "processing" and asset["upload"]["status"] == "completed":
                 self._moderate_stored(asset, "complete")
 
@@ -3648,6 +3658,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         bundle["bundle"] = {**bundle["bundle"], "status": "completed"}
         bundle["classification"] = {**bundle["classification"], "status": "processing", "updatedAt": now}
         bundle["updatedAt"] = now
+        if self._completes_processing:
+            self._complete_bundle_children(bundle["id"])
+            self._moderate_stored(bundle, "complete")
         return bundle
 
     def _upload_author(self, author_id: str) -> dict[str, Any]:
@@ -3963,11 +3976,91 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if moderation.get("automated") is not None:
                 moderation["automated"].update(decision="blocked", source="hash-list")
 
+    _BUNDLE_OUTCOME_RANK: dict[str, int] = {
+        "purged": 6,
+        "blocked": 5,
+        "failed": 4,
+        "pending": 3,
+        "age-restricted": 2,
+        "limited": 1,
+        "allowed": 0,
+    }
+
+    def _bundle_children(self, bundle_id: str) -> list[dict[str, Any]]:
+        children = [asset for asset in self._project_assets() if asset.get("parentId") == bundle_id]
+        children.sort(key=lambda asset: (asset["createdAt"], asset["id"]))
+        return children
+
+    def _complete_bundle_children(self, bundle_id: str) -> None:
+        for child in self._bundle_children(bundle_id):
+            if child["classification"]["status"] == "processing" and child["upload"]["status"] == "completed":
+                self._moderate_stored(child, "complete")
+
+    def _bundle_decision(self, bundle: dict[str, Any], trigger: MockModerationTrigger) -> MockDecision:
+        children = self._bundle_children(bundle["id"])
+        if not children:
+            return self._decision_for(bundle, trigger, True)
+        winning = "allowed"
+        child_outcomes: list[str] = []
+        for child in children:
+            cls_status = child["classification"]["status"]
+            child_decision = (child["classification"].get("moderation") or {}).get("decision")
+            if child_decision == "purged":
+                effective = "purged"
+            elif child_decision == "blocked":
+                effective = "blocked"
+            elif cls_status == "failed":
+                effective = "failed"
+            elif cls_status == "completed" and child_decision and child_decision != "pending":
+                effective = str(child_decision)
+            else:
+                effective = "pending"
+            child_outcomes.append(effective)
+            if self._BUNDLE_OUTCOME_RANK.get(effective, 0) > self._BUNDLE_OUTCOME_RANK.get(winning, 0):
+                winning = effective
+        if winning in ("pending", "failed"):
+            return mock_decision(cast(MockAssetOutcome, winning))
+        decision = mock_decision(cast(MockAssetOutcome, winning))
+        if winning != "allowed":
+            flag_scores: dict[str, float] = {}
+            for idx, child in enumerate(children):
+                if child_outcomes[idx] != winning:
+                    continue
+                mod = child["classification"]["moderation"]
+                raw_cats = (mod.get("raw") or {}).get("categories") or {}
+                for cat in mod.get("flaggedCategories") or ():
+                    raw_score = (raw_cats.get(cat) or {}).get("score")
+                    score = float(raw_score) if isinstance(raw_score, (int, float)) and not isinstance(raw_score, bool) and raw_score >= 0.5 else 1.0
+                    if cat not in flag_scores or score > flag_scores[cat]:
+                        flag_scores[cat] = score
+            for cat, score in flag_scores.items():
+                decision.flag(cat, score)
+        best_regions: dict[str, dict[str, Any]] = {}
+        winning_rank = self._BUNDLE_OUTCOME_RANK.get(winning, 0)
+        for child in children:
+            for entry in (child["classification"].get("moderation") or {}).get("regions") or ():
+                reg = entry.get("region")
+                rank = self._BUNDLE_OUTCOME_RANK.get(entry.get("status") or "", 0)
+                if not reg or rank <= winning_rank:
+                    continue
+                prev = best_regions.get(reg)
+                if prev is None or rank > self._BUNDLE_OUTCOME_RANK.get(prev.get("status") or "", 0):
+                    best_regions[reg] = entry
+        for reg in sorted(best_regions):
+            entry = best_regions[reg]
+            decision.region(entry["region"], cast(MockRegionalStatus, entry["status"]), entry["rule"], entry.get("category"))
+        return decision
+
     def _moderate_stored(self, asset: dict[str, Any], trigger: MockModerationTrigger,
                          decision: MockDecision | None = None) -> None:
         """Ask ``moderate`` (unless ``decision`` is given) and settle a processing asset: a decision
         gets its report and events, and ``pending`` leaves it processing."""
-        settled = decision if decision is not None else self._decision_for(asset, trigger, True)
+        if decision is not None:
+            settled = decision
+        elif asset["type"] == "bundle":
+            settled = self._bundle_decision(asset, trigger)
+        else:
+            settled = self._decision_for(asset, trigger, True)
         if settled.status == "pending":
             return
         self._decided(asset, settled)
@@ -4756,9 +4849,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
                        if candidate["projectId"] == project_id and candidate["key"] == line_thread["key"] and candidate["namespace"] == line_thread["namespace"]), None)
         if thread is None:
             thread = {"id": self.create_id("thr"), "projectId": self.project_id, "namespace": line_thread["namespace"],
-                      "key": line_thread["key"], "url": None, "title": None, "status": "open", "premoderation": None,
-                      "createdAt": created_at, "lastPostAt": None, "revision": 1}
+                      "key": line_thread["key"], "url": None, "title": None, "status": line_thread.get("status") or "open",
+                      "premoderation": None, "createdAt": created_at, "lastPostAt": None, "revision": 1}
             self._threads[thread["id"]] = thread
+        elif line_thread.get("status"):
+            thread["status"] = line_thread["status"]
         if line_thread["url"]:
             thread["url"] = line_thread["url"]
         if line_thread["title"]:
@@ -4795,18 +4890,35 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return {**thread, "postCount": count}
 
     def _list_threads(self, project_id: str, query: dict[str, Any]) -> dict[str, Any]:
-        """``GET /projects/:projectId/threads``: newest first, by ``status`` and ``key``."""
-        self._cursor_page_query(query, ("status", "key", "namespace"))
+        """``GET /projects/:projectId/threads``: newest first, by ``status``, ``key``/``keys``, and ``namespace``."""
+        self._cursor_page_query(query, ("status", "key", "keys", "namespace"))
         status = query.get("status")
         if status is not None and status not in ("open", "closed"):
             raise _invalid_field("validation/invalid-value", "status", status)
         key = str(query["key"]).strip() if "key" in query else None
         if key is not None and not key:
             raise _invalid_field("validation/too-small", "key", key)
+        keys: list[str] | None = None
+        if "keys" in query:
+            raw_keys = query["keys"]
+            if isinstance(raw_keys, str):
+                keys = raw_keys.split(",")
+            elif isinstance(raw_keys, (list, tuple)):
+                keys = list(raw_keys)
+            else:
+                keys = [raw_keys]
+            if not keys:
+                raise _invalid_field("validation/too-small", "keys", keys)
+            if len(keys) > 50:
+                raise _invalid_field("validation/too-big", "keys", keys)
+            keys = [_check_string(entry.strip() if isinstance(entry, str) else entry, f"keys.{index}", 1, _THREAD_KEY_MAX_LENGTH)
+                    for index, entry in enumerate(keys)]
         namespace = _check_string(query["namespace"], "namespace", 1, 64) if "namespace" in query else None
         threads = [thread for thread in self._threads.values() if thread["projectId"] == project_id and (namespace is None or thread["namespace"] == namespace)
-                   and (status is None or thread["status"] == status) and (key is None or thread["key"] == key)]
-        page = self._page(threads, query, f"threads:{project_id}:{namespace}:{status or ''}:{key or ''}")
+                   and (status is None or thread["status"] == status) and (key is None or thread["key"] == key)
+                   and (keys is None or thread["key"] in keys)]
+        sorted_keys = ",".join(sorted(keys)) if keys is not None else ""
+        page = self._page(threads, query, f"threads:{project_id}:{namespace}:{status or ''}:{key or ''}:{sorted_keys}")
         page["items"] = [self._thread_view(thread) for thread in page["items"]]
         return page
 

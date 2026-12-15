@@ -4690,18 +4690,20 @@ public struct ThreadsListOptions: CalmLensModel {
   public var status: DiscussionThread.Status?
   public var namespace: String?
   public var key: String?
+  public var keys: [String]?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(cursor: String? = nil, pageSize: Int? = nil, status: DiscussionThread.Status? = nil, namespace: String? = nil, key: String? = nil) {
+  public init(cursor: String? = nil, pageSize: Int? = nil, status: DiscussionThread.Status? = nil, namespace: String? = nil, key: String? = nil, keys: [String]? = nil) {
     self.cursor = cursor
     self.pageSize = pageSize
     self.status = status
     self.namespace = namespace
     self.key = key
+    self.keys = keys
   }
 
-  public static let knownKeys: Set<String> = ["cursor", "pageSize", "status", "namespace", "key"]
+  public static let knownKeys: Set<String> = ["cursor", "pageSize", "status", "namespace", "key", "keys"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -4710,6 +4712,7 @@ public struct ThreadsListOptions: CalmLensModel {
     self.status = try container.decodeIfPresent(DiscussionThread.Status.self, forKey: "status")
     self.namespace = try container.decodeIfPresent(String.self, forKey: "namespace")
     self.key = try container.decodeIfPresent(String.self, forKey: "key")
+    self.keys = try container.decodeIfPresent([String].self, forKey: "keys")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
 
@@ -4720,6 +4723,7 @@ public struct ThreadsListOptions: CalmLensModel {
     try container.encodeIfPresent(self.status, forKey: "status")
     try container.encodeIfPresent(self.namespace, forKey: "namespace")
     try container.encodeIfPresent(self.key, forKey: "key")
+    try container.encodeIfPresent(self.keys, forKey: "keys")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
@@ -6264,8 +6268,10 @@ extension EventResource {
     public static let member: Self = "member"
     public static let apiKey: Self = "api-key"
     public static let author: Self = "author"
+    public static let post: Self = "post"
+    public static let thread: Self = "thread"
     /// Every value the API documents.
-    public static let allCases: [Self] = [.asset, .member, .apiKey, .author]
+    public static let allCases: [Self] = [.asset, .member, .apiKey, .author, .post, .thread]
   }
 }
 
@@ -8300,17 +8306,19 @@ extension DiscussionsImportOptions.Post {
     public var key: String
     public var url: Nullable<String>?
     public var title: Nullable<String>?
+    public var status: DiscussionThread.Status?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(namespace: String? = nil, key: String, url: Nullable<String>? = nil, title: Nullable<String>? = nil) {
+    public init(namespace: String? = nil, key: String, url: Nullable<String>? = nil, title: Nullable<String>? = nil, status: DiscussionThread.Status? = nil) {
       self.namespace = namespace
       self.key = key
       self.url = url
       self.title = title
+      self.status = status
     }
 
-    public static let knownKeys: Set<String> = ["namespace", "key", "url", "title"]
+    public static let knownKeys: Set<String> = ["namespace", "key", "url", "title", "status"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
@@ -8318,6 +8326,7 @@ extension DiscussionsImportOptions.Post {
       self.key = try container.decode(String.self, forKey: "key")
       self.url = try container.decodeNullable(String.self, forKey: "url")
       self.title = try container.decodeNullable(String.self, forKey: "title")
+      self.status = try container.decodeIfPresent(DiscussionThread.Status.self, forKey: "status")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
@@ -8327,6 +8336,7 @@ extension DiscussionsImportOptions.Post {
       try container.encode(self.key, forKey: "key")
       try container.encodeNullable(self.url, forKey: "url")
       try container.encodeNullable(self.title, forKey: "title")
+      try container.encodeIfPresent(self.status, forKey: "status")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }

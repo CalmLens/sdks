@@ -498,6 +498,11 @@ class CommentsWidgetView implements CommentsWidget {
     this.#stopSessionSync = subscribeAuthorSession(projectId, (nextSession) => {
       if (this.#destroyed || this.#options.projectId !== projectId) return;
       const nextStayedOut = readSignedOut(projectId);
+      const explicitSignedOut = this.#options.token === null || this.#options.token === "";
+      if (explicitSignedOut && nextSession) {
+        this.#stayedOut = nextStayedOut;
+        return;
+      }
       const changedSession =
         nextSession?.session !== this.#session?.session ||
         nextSession?.author.authorId !== this.#session?.author.authorId ||
@@ -552,6 +557,7 @@ class CommentsWidgetView implements CommentsWidget {
     const tokenUrlChanged = options.tokenUrl !== previous?.tokenUrl;
     const ssoRemoved = Boolean(
       options.token === null ||
+        options.token === "" ||
         ((previous?.token || previous?.getToken || previous?.tokenUrl) &&
           !options.token &&
           !options.getToken &&
@@ -1065,7 +1071,7 @@ class CommentsWidgetView implements CommentsWidget {
     try {
       const signedInThroughSite = isSsoSession(this.#session);
       if (!this.#session && this.#stayedOut) return false;
-      const explicitSignedOut = token === null;
+      const explicitSignedOut = token === null || token === "";
       const asked =
         !explicitSignedOut && !token && hasTokenSource && (!this.#session || signedInThroughSite);
       const source = explicitSignedOut

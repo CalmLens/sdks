@@ -151,6 +151,7 @@ const line = (fields: {
   threadKey: string;
   url?: string;
   title?: string;
+  threadStatus?: "open" | "closed";
   /** Left out for a guest known only by their email address. */
   authorId: string | null;
   authorName: string;
@@ -160,14 +161,16 @@ const line = (fields: {
   status: DiscussionImportLine["status"];
 }): DiscussionImportLine => {
   const title = fields.title?.trim();
+  const thread: DiscussionImportLine["thread"] & { status?: "open" | "closed" } = {
+    key: clip(fields.threadKey.trim(), THREAD_KEY_MAX_LENGTH),
+    url: httpUrl(fields.url),
+    title: title ? clip(title, 300) : null,
+    ...(fields.threadStatus ? { status: fields.threadStatus } : {}),
+  };
   return {
     id: clip(fields.id, 256),
     parentId: fields.parentId ? clip(fields.parentId, 256) : null,
-    thread: {
-      key: clip(fields.threadKey.trim(), THREAD_KEY_MAX_LENGTH),
-      url: httpUrl(fields.url),
-      title: title ? clip(title, 300) : null,
-    },
+    thread,
     author: {
       ...(fields.authorId ? { id: clip(fields.authorId, 256) } : {}),
       name: clip(fields.authorName.trim(), AUTHOR_NAME_MAX_LENGTH),
@@ -471,7 +474,7 @@ const descendants = function* (element: XmlElement, name: string): Generator<Xml
 const readDisqus = (xml: string): ExportLines => {
   const document = parseXml(xml);
   const disqus = document.children.find((node) => node.name === "disqus") ?? document;
-  const threads = new Map<string, { key: string; url: string; title: string }>();
+  const threads = new Map<string, { key: string; url: string; title: string; status?: "closed" }>();
   for (const thread of disqus.children.filter((node) => node.name === "thread")) {
     const id = thread.attributes["dsq:id"];
     if (!id) continue;
@@ -480,6 +483,7 @@ const readDisqus = (xml: string): ExportLines => {
       key: childText(thread, "id") || url || id,
       url,
       title: childText(thread, "title"),
+      ...(childText(thread, "isClosed") === "true" ? { status: "closed" as const } : {}),
     });
   }
   const lines: DiscussionImportLine[] = [];
@@ -504,6 +508,7 @@ const readDisqus = (xml: string): ExportLines => {
         threadKey: thread.key,
         url: thread.url,
         title: thread.title,
+        threadStatus: thread.status,
         authorId: email(address)
           ? null
           : username && !anonymous

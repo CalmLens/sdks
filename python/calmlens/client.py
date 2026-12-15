@@ -2144,12 +2144,21 @@ def _cdn_resource_path(resource: Any) -> str:
     return _id(resource, "resource")
 
 
+def _normalize_lens(lens: Any) -> str:
+    if not isinstance(lens, str):
+        raise _invalid("A lens must be a non-empty string")
+    normalized = lens[1:] if lens.startswith("@") else lens
+    if not normalized:
+        raise _invalid("A lens must be a non-empty string")
+    return normalized
+
+
 def _append_asset_location(asset_url: str, options: Mapping[str, Any]) -> str:
     """Append a resource (``rendered`` unless one is given), its ``@lens`` and transform selector,
     and the viewer claims to an asset URL (public or signed)."""
     resource, lens, transform = options.get("resource", "rendered"), options.get("lens"), options.get("transform")
     url = asset_url + "/" + _cdn_resource_path(resource)
-    selector = [] if lens is None else ["@" + _id(lens, "lens")]
+    selector = [] if lens is None else ["@" + _id(_normalize_lens(lens), "lens")]
     if _has_transform(transform):
         selector.append(_transform_path(transform))
     if selector:
@@ -3108,21 +3117,30 @@ class Threads:
         return "/threads/" + _id(thread_id, "threadId")
 
     def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET,
-             status: DiscussionThreadStatus = _UNSET, key: str = _UNSET, namespace: str = _UNSET,
+             status: DiscussionThreadStatus = _UNSET, key: str = _UNSET,
+             keys: List[str] = _UNSET, namespace: str = _UNSET,
              options: RequestOptions | None = None) -> DiscussionThreadPage:
-        """One page of a project's threads, newest first, by ``status`` or a page's ``key``; pass the
-        previous page's ``nextCursor`` as ``cursor`` for the next."""
+        """One page of a project's threads, newest first, by ``status``, a page's ``key``, or up to 50 ``keys``;
+        pass the previous page's ``nextCursor`` as ``cursor`` for the next."""
         merged = _merge("threads.list", cursor=cursor, page_size=page_size, status=status,
-                        key=key, namespace=namespace)
+                        key=key, keys=keys, namespace=namespace)
+        keys_given = merged.pop("keys", None)
+        if keys_given is not None:
+            if isinstance(keys_given, str) or not isinstance(keys_given, (list, tuple)) \
+                    or not all(isinstance(k, str) for k in keys_given):
+                raise _invalid("keys must be a list of thread keys")
+            if keys_given:
+                merged["keys"] = ",".join(keys_given)
         path = self._c._project("threads")
         query = merged
         return _page(DiscussionThreadPage, lambda cursor: self._c._request("GET", path, query=_at_cursor(query, cursor)),
                      query.get("cursor"))
 
     def iter(self, *, page_size: int = _UNSET, status: DiscussionThreadStatus = _UNSET,
-             key: str = _UNSET, namespace: str = _UNSET, options: RequestOptions | None = None) -> Iterator[DiscussionThread]:
+             key: str = _UNSET, keys: List[str] = _UNSET, namespace: str = _UNSET,
+             options: RequestOptions | None = None) -> Iterator[DiscussionThread]:
         """Yield every thread of a project, requesting pages lazily."""
-        return _lazy(lambda: self.list(page_size=page_size, status=status, key=key, namespace=namespace).auto_paging_iter())
+        return _lazy(lambda: self.list(page_size=page_size, status=status, key=key, keys=keys, namespace=namespace).auto_paging_iter())
 
     def retrieve(self, *, thread_id: str, options: RequestOptions | None = None) -> DiscussionThread:
         """Fetch a thread by ID."""
@@ -3751,9 +3769,10 @@ class CDN:
         URL signed for ``original`` serves the exact uploaded file; any other serves every other resource beneath
         its grant. With a ``lens``, the grant serves only that lens's ``rendered`` and ``preview``
         images, with its overlays drawn: not the clean image, another lens or the original; a
-        ``lens`` with any other ``resource`` raises ``sdk/invalid-argument``. The transform and
-        viewer claims are appended as :meth:`get_asset_url` appends them and are not part of the
-        grant; a transform is signed apart, as :meth:`sign_transform_url` signs it."""
+        ``lens`` with any other ``resource`` raises ``sdk/invalid-argument``. ``transform`` is
+        bound into the grant when set (matching :meth:`sign_transform_url`), while
+        ``viewer_claims`` stay outside the grant and are appended like :meth:`get_asset_url` so
+        viewers can vary without re-signing."""
         merged = _merge("cdn.signAssetUrl", project_id=project_id, asset_id=asset_id,
                         external_id=external_id, expires_in=expires_in, resource=resource,
                         lens=lens, transform=transform, viewer_claims=viewer_claims)
@@ -3763,7 +3782,8 @@ class CDN:
             raise _invalid("expires_in must be a whole number of seconds, 1 or more")
         _asset_segment(merged)
         resource = merged.get("resource", "rendered")
-        grant_lens = merged.get("lens")
+        raw_lens = merged.get("lens")
+        grant_lens = None if raw_lens is None else _normalize_lens(raw_lens)
         if grant_lens is not None and resource not in ("rendered", "preview"):
             raise _invalid("A URL signed for a lens serves only its rendered or preview image")
         # The location is appended to the signed URL: check it before signing.
@@ -3776,7 +3796,7 @@ class CDN:
         expires_at = _grant_expiry(self._c._wall_clock_ms() + int(expires) * 1000)
         asset = {"assetId": merged["assetId"]} if "assetId" in merged else {"externalId": merged["externalId"]}
         # The grant signs the project ID itself; the URL carries it encoded.
-        scope = _asset_grant_scope(resource, None if grant_lens is None else str(grant_lens), selector,
+        scope = _asset_grant_scope(resource, grant_lens, selector,
                                    has_transform=has_transform)
         token = _sign_asset_grant(self._c.api_key, project_id, asset, scope, expires_at)
         url = f"{self._c.cdn_base_url}/assets/{project}/{token}{resource_path}"

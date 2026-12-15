@@ -143,9 +143,9 @@ final class Cdn extends Resource
      * Name the asset by exactly one of `assetId` and `externalId`; `projectId` defaults to the
      * client's project. `expiresIn` is the lifetime in whole seconds, from 1 to 86400
      * (`DEFAULT_SIGNED_URL_EXPIRES_IN`, 15 minutes, when omitted); `expiresAt` is when it ends, in
-     * Unix milliseconds rounded up to the second. `transform` and `viewerClaims` aren't part of the
-     * grant: they are appended exactly as `getAssetUrl` appends them. A transform is signed apart,
-     * as `signTransformUrl` signs it; the viewer claims can be changed later without signing again.
+     * Unix milliseconds rounded up to the second. `transform` is bound to the grant when set,
+     * matching the URL signed by `signTransformUrl`; `viewerClaims` stay outside the grant and are
+     * appended like `getAssetUrl` so viewers or regions can vary without re-signing.
      *
      * @param array{
      *     assetId?: string, externalId?: string, expiresIn?: int, projectId?: string,
@@ -164,7 +164,7 @@ final class Cdn extends Resource
         }
         self::assetSegment($api);
         $resource = $api['resource'] ?? 'rendered';
-        $lens = $api['lens'] ?? null;
+        $lens = array_key_exists('lens', $api) && $api['lens'] !== null ? self::normalizeLens($api['lens']) : null;
         if ($lens !== null && $resource !== 'rendered' && $resource !== 'preview') {
             Values::invalid('A URL signed for a lens serves only its rendered or preview image');
         }
@@ -177,7 +177,7 @@ final class Cdn extends Resource
         $asset = array_key_exists('assetId', $api) ? $api['assetId'] : 'ext:' . $api['externalId'];
         // The grant carries its expiry rounded up to the second; the result reports that second.
         $expiry = intdiv(($this->session->wallClock)() + $expiresIn * 1000 + 999, 1000);
-        $scope = AssetGrantSigner::scope($resource, $lens !== null ? (string) $lens : null, $selector, $hasTransform);
+        $scope = AssetGrantSigner::scope($resource, $lens, $selector, $hasTransform);
         $token = AssetGrantSigner::sign($this->apiKey, $project, $asset, $scope, $expiry);
         $url = $this->session->cdnBaseUrl . '/assets/' . $project . '/' . $token . $location;
         if ($hasTransform) {
@@ -300,7 +300,7 @@ final class Cdn extends Resource
         // One path segment: the lens, then options that replace the lens's same-named options.
         $selector = [];
         if (array_key_exists('lens', $options)) {
-            $selector[] = '@' . Values::segment($options['lens']);
+            $selector[] = '@' . Values::segment(self::normalizeLens($options['lens']));
         }
         if (array_key_exists('transform', $options) && ($transform = Transforms::path($options['transform'])) !== '') {
             $selector[] = $transform;
@@ -334,5 +334,18 @@ final class Cdn extends Resource
         }
         $sent = ($region !== null ? ['region' => $region] : []) + ($ageConfirmed === true ? ['ageConfirmed' => true] : []);
         return $sent === [] ? '' : '?viewerClaims=' . rawurlencode(Values::json($sent));
+    }
+
+    /** Strips an optional single leading `@` and rejects empty or bare `@` lenses. */
+    private static function normalizeLens(mixed $lens): string
+    {
+        if (!is_string($lens)) {
+            Values::invalid('A lens must be a non-empty string');
+        }
+        $normalized = str_starts_with($lens, '@') ? substr($lens, 1) : $lens;
+        if ($normalized === '') {
+            Values::invalid('A lens must be a non-empty string');
+        }
+        return $normalized;
     }
 }

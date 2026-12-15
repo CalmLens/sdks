@@ -842,19 +842,31 @@ final class MockServerClient
             throw self::invalidArgument("asset $assetId isn't processing");
         }
         $decision = $decision === null ? null : MockDecision::from($decision);
+        if ($decision === null && $asset['type'] === 'bundle') {
+            $this->completeBundleChildren($assetId);
+            $asset = $this->assets[$assetId];
+        }
         return Asset::constructFrom($this->published($this->moderateStored($asset, MockModerationInput::COMPLETE, $decision)));
     }
 
     /**
      * Finishes processing every uploaded asset still processing, as `completeProcessing` would
-     * without a decision, for the `completeProcessing` option.
+     * without a decision, for the `completeProcessing` option. Decides child assets before
+     * parent bundles so bundles aggregate their children's settled decisions.
      */
     private function completeQueued(): void
     {
-        foreach (array_keys($this->assets) as $id) {
-            $asset = $this->assets[$id] ?? null;
-            if ($asset !== null && $asset['classification']['status'] === 'processing' && $asset['upload']['status'] === 'completed') {
-                $this->moderateStored($asset, MockModerationInput::COMPLETE);
+        $queued = array_values(array_filter(
+            $this->assets,
+            static fn (array $asset): bool => $asset['classification']['status'] === 'processing' && $asset['upload']['status'] === 'completed',
+        ));
+        usort($queued, static fn (array $a, array $b): int => (($a['type'] === 'bundle' ? 1 : 0) <=> ($b['type'] === 'bundle' ? 1 : 0))
+            ?: ($a['createdAt'] <=> $b['createdAt'])
+            ?: strcmp($a['id'], $b['id']));
+        foreach ($queued as $asset) {
+            $current = $this->assets[$asset['id']] ?? null;
+            if ($current !== null && $current['classification']['status'] === 'processing' && $current['upload']['status'] === 'completed') {
+                $this->moderateStored($current, MockModerationInput::COMPLETE);
             }
         }
     }
@@ -2373,7 +2385,12 @@ final class MockServerClient
         $bundle['bundle']['status'] = 'completed';
         $bundle['classification'] = ['status' => 'processing', 'updatedAt' => $now] + $bundle['classification'];
         $bundle['updatedAt'] = $now;
-        return $this->assets[$bundle['id']] = $bundle;
+        $this->assets[$bundle['id']] = $bundle;
+        if ($this->completesProcessing) {
+            $this->completeBundleChildren($bundle['id']);
+            return $this->moderateStored($this->assets[$bundle['id']], MockModerationInput::COMPLETE);
+        }
+        return $bundle;
     }
 
     /**
@@ -2787,13 +2804,111 @@ final class MockServerClient
     /** Asks `moderate` (unless `$decision` is given) and settles a processing asset; `pending` leaves it processing. */
     private function moderateStored(array $asset, string $trigger, ?MockDecision $decision = null): array
     {
-        $decision ??= $this->decisionFor($asset, $trigger, true);
+        $decision ??= $asset['type'] === 'bundle'
+            ? $this->bundleDecision($asset, $trigger)
+            : $this->decisionFor($asset, $trigger, true);
         if ($decision->status === 'pending') {
             return $asset;
         }
         $stored = $this->decided($asset, $decision);
         $this->recordProcessingEvents($stored, $decision);
         return $this->settleVersion($stored);
+    }
+
+    private function completeBundleChildren(string $bundleId): void
+    {
+        $children = $this->subAssetsOf($bundleId);
+        usort($children, static fn (array $a, array $b): int => ($a['createdAt'] <=> $b['createdAt']) ?: strcmp($a['id'], $b['id']));
+        foreach ($children as $child) {
+            $current = $this->assets[$child['id']] ?? null;
+            if ($current !== null && $current['classification']['status'] === 'processing' && $current['upload']['status'] === 'completed') {
+                $this->moderateStored($current, MockModerationInput::COMPLETE);
+            }
+        }
+    }
+
+    private static function bundleOutcomeRank(string $status): int
+    {
+        return match ($status) {
+            'purged' => 6,
+            'blocked' => 5,
+            'failed' => 4,
+            'pending' => 3,
+            'age-restricted' => 2,
+            'limited' => 1,
+            default => 0,
+        };
+    }
+
+    private function bundleDecision(array $bundle, string $trigger): MockDecision
+    {
+        $children = $this->subAssetsOf($bundle['id']);
+        usort($children, static fn (array $a, array $b): int => ($a['createdAt'] <=> $b['createdAt']) ?: strcmp($a['id'], $b['id']));
+        if ($children === []) {
+            return $this->decisionFor($bundle, $trigger, true);
+        }
+        $winning = 'allowed';
+        $childOutcomes = [];
+        foreach ($children as $child) {
+            $clsStatus = $child['classification']['status'];
+            $childDecision = $child['classification']['moderation']['decision'] ?? null;
+            $effective = 'pending';
+            if ($childDecision === 'purged') {
+                $effective = 'purged';
+            } elseif ($childDecision === 'blocked') {
+                $effective = 'blocked';
+            } elseif ($clsStatus === 'failed') {
+                $effective = 'failed';
+            } elseif ($clsStatus === 'completed' && $childDecision !== null && $childDecision !== 'pending') {
+                $effective = $childDecision;
+            }
+            $childOutcomes[] = $effective;
+            if (self::bundleOutcomeRank($effective) > self::bundleOutcomeRank($winning)) {
+                $winning = $effective;
+            }
+        }
+        if ($winning === 'pending' || $winning === 'failed') {
+            return MockDecision::of($winning);
+        }
+        $decision = MockDecision::of($winning);
+        if ($winning !== 'allowed') {
+            $flagScores = [];
+            foreach ($children as $i => $child) {
+                if ($childOutcomes[$i] !== $winning) {
+                    continue;
+                }
+                $mod = $child['classification']['moderation'];
+                $rawCats = $mod['raw']['categories'] ?? [];
+                foreach ($mod['flaggedCategories'] ?? [] as $cat) {
+                    $rawScore = $rawCats[$cat]['score'] ?? null;
+                    $score = (is_int($rawScore) || is_float($rawScore)) && $rawScore >= 0.5 ? $rawScore : 1.0;
+                    if (!isset($flagScores[$cat]) || $score > $flagScores[$cat]) {
+                        $flagScores[$cat] = $score;
+                    }
+                }
+            }
+            foreach ($flagScores as $cat => $score) {
+                $decision->flag((string) $cat, $score);
+            }
+        }
+        $bestRegions = [];
+        foreach ($children as $child) {
+            foreach ($child['classification']['moderation']['regions'] ?? [] as $entry) {
+                $reg = $entry['region'] ?? '';
+                $regStatus = $entry['status'] ?? '';
+                if ($reg === '' || self::bundleOutcomeRank($regStatus) <= self::bundleOutcomeRank($winning)) {
+                    continue;
+                }
+                if (!isset($bestRegions[$reg]) || self::bundleOutcomeRank($regStatus) > self::bundleOutcomeRank($bestRegions[$reg]['status'])) {
+                    $bestRegions[$reg] = $entry;
+                }
+            }
+        }
+        ksort($bestRegions);
+        foreach ($bestRegions as $entry) {
+            $decision->region($entry['region'], $entry['status'], $entry['rule'], $entry['category'] ?? null);
+        }
+        return $decision;
     }
 
     /** `asset.uploaded`, as the API records it when an upload completes. */
@@ -4858,8 +4973,8 @@ final class MockServerClient
      * An import's lines, as the API's schema reads them: 1 to 1,000, each with its thread and
      * author, its status `published` unless it says otherwise, and `deleted` when it has no text.
      *
-     * @return list<array{id: string, parentId: ?string, thread: array{key: string, url: ?string, title: ?string},
-     *     author: array{id: string, name: string, email: ?string}, body: string, createdAt: int, status: string}>
+     * @return list<array{id: string, parentId: ?string, thread: array{namespace: string, key: string, url: ?string, title: ?string, status: ?string},
+     *     author: array{id: ?string, name: string, email: ?string}, body: string, createdAt: int, status: string}>
      */
     private static function checkImportLines(mixed $lines, int $now): array
     {
@@ -4899,11 +5014,12 @@ final class MockServerClient
             }
             $parentId = ($line['parentId'] ?? null) === null ? null : self::checkSourceId($line['parentId'], "$path.parentId");
             $thread = self::checkObject(self::member($line, 'thread'), "$path.thread");
-            self::rejectUnknownKeys($thread, "$path.thread", ['key', 'url', 'title', 'namespace']);
+            self::rejectUnknownKeys($thread, "$path.thread", ['key', 'url', 'title', 'namespace', 'status']);
             $key = self::checkString(self::member($thread, 'key'), "$path.thread.key", 1, self::THREAD_KEY_MAX_LENGTH);
             $namespace = array_key_exists('namespace', $thread) ? self::checkString($thread['namespace'], "$path.thread.namespace", 1, 64) : 'default';
             $url = array_key_exists('url', $thread) ? self::checkHttpUrl($thread['url'], "$path.thread.url") : null;
             $title = array_key_exists('title', $thread) ? self::checkThreadTitle($thread['title'], "$path.thread.title") : null;
+            $threadStatus = ($thread['status'] ?? null) === null ? null : self::checkEnum($thread['status'], "$path.thread.status", ['open', 'closed']);
             $author = self::checkObject(self::member($line, 'author'), "$path.author");
             self::rejectUnknownKeys($author, "$path.author", ['id', 'name', 'email']);
             $authorId = ($author['id'] ?? null) === null ? null : self::checkSourceId($author['id'], "$path.author.id");
@@ -4942,7 +5058,7 @@ final class MockServerClient
             if (preg_match('/^[\s\x{FEFF}]*$/Du', $body)) {
                 $status = 'deleted';
             }
-            $checked[] = ['id' => $id, 'parentId' => $parentId, 'thread' => ['namespace' => $namespace, 'key' => $key, 'url' => $url, 'title' => $title],
+            $checked[] = ['id' => $id, 'parentId' => $parentId, 'thread' => ['namespace' => $namespace, 'key' => $key, 'url' => $url, 'title' => $title, 'status' => $threadStatus],
                 'author' => ['id' => $authorId, 'name' => $name, 'email' => $email],
                 'body' => $body, 'createdAt' => $createdAt, 'status' => $status];
         }
@@ -5191,8 +5307,10 @@ final class MockServerClient
         if ($id === null) {
             $id = ($this->createId)('thr');
             $this->threads[$id] = ['id' => $id, 'projectId' => $this->projectId, 'namespace' => $line['namespace'], 'key' => $line['key'],
-                'url' => null, 'title' => null, 'status' => 'open', 'premoderation' => null, 'createdAt' => $createdAt,
+                'url' => null, 'title' => null, 'status' => $line['status'] ?? 'open', 'premoderation' => null, 'createdAt' => $createdAt,
                 'lastPostAt' => null, 'revision' => 1];
+        } elseif ($line['status'] !== null) {
+            $this->threads[$id]['status'] = $line['status'];
         }
         foreach (['url', 'title'] as $field) {
             if (($line[$field] ?? '') !== '') {
@@ -5252,10 +5370,10 @@ final class MockServerClient
         return ['postCount' => $count] + $thread;
     }
 
-    /** `GET /projects/:projectId/threads`: newest first, by `status` and `key`. */
+    /** `GET /projects/:projectId/threads`: newest first, by `status`, `key`/`keys` and `namespace`. */
     private function listThreads(string $projectId, array $query): array
     {
-        self::checkCursorQuery($query, ['status', 'key', 'namespace']);
+        self::checkCursorQuery($query, ['status', 'key', 'keys', 'namespace']);
         $status = $query['status'] ?? null;
         if ($status !== null && $status !== 'open' && $status !== 'closed') {
             self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'status', $status);
@@ -5268,10 +5386,30 @@ final class MockServerClient
         if ($key === '') {
             self::invalid('validation/too-small', 'key', $key);
         }
+        $keys = null;
+        if (array_key_exists('keys', $query)) {
+            $rawKeys = $query['keys'];
+            $keys = is_string($rawKeys) ? explode(',', $rawKeys) : (is_array($rawKeys) ? $rawKeys : [$rawKeys]);
+            if (count($keys) === 0) {
+                self::invalid('validation/too-small', 'keys', $keys);
+            }
+            if (count($keys) > 50) {
+                self::invalid('validation/too-big', 'keys', $keys);
+            }
+            foreach ($keys as $index => $entry) {
+                if (!is_string($entry)) {
+                    self::invalid('validation/invalid-type', "keys.$index", $entry);
+                }
+                $keys[$index] = self::checkString(trim($entry), "keys.$index", 1, self::THREAD_KEY_MAX_LENGTH);
+            }
+        }
         $namespace = isset($query['namespace']) ? self::checkString($query['namespace'], 'namespace', 1, 64) : null;
         $threads = array_filter($this->threads, fn (array $thread) => $thread['projectId'] === $projectId && ($namespace === null || $thread['namespace'] === $namespace)
-            && ($status === null || $thread['status'] === $status) && ($key === null || $thread['key'] === $key));
-        $page = $this->page($threads, $query, "threads:$projectId:$namespace:" . ($status ?? '') . ':' . ($key ?? ''));
+            && ($status === null || $thread['status'] === $status) && ($key === null || $thread['key'] === $key)
+            && ($keys === null || in_array($thread['key'], $keys, true)));
+        $sortedKeys = $keys ?? [];
+        sort($sortedKeys);
+        $page = $this->page($threads, $query, "threads:$projectId:$namespace:" . ($status ?? '') . ':' . ($key ?? '') . ':' . implode(',', $sortedKeys));
         $page['items'] = array_map(fn (array $thread) => $this->toThread($thread), $page['items']);
         return $page;
     }

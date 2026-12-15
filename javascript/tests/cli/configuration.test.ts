@@ -178,6 +178,29 @@ test("parseConfiguration rejects metadataFields missing required properties", ()
   );
 });
 
+test("parseConfiguration and planConfiguration validate metadata field icon against allowed values", async () => {
+  for (const icon of ["tag", "hash", "user", "folder", "layers", "photo", "link"] as const) {
+    expect(() =>
+      parseConfiguration(
+        JSON.stringify({ metadataFields: { sku: { title: "SKU", type: "string", icon } } }),
+      ),
+    ).not.toThrow();
+  }
+  expect(() =>
+    parseConfiguration(
+      JSON.stringify({ metadataFields: { sku: { title: "SKU", type: "string", icon: "star" } } }),
+    ),
+  ).toThrow(ConfigurationError);
+
+  const file = {
+    metadataFields: {
+      sku: { title: "SKU", type: "string" as const, icon: "star" as never },
+    },
+  };
+  const state = await readConfigurationState((await newClient()).client, file);
+  expect(() => planConfiguration(file, state)).toThrow(ConfigurationError);
+});
+
 test("the CLI's plan prints the differences and changes nothing", async () => {
   const { buildCli } = await import("./build");
   const { command, cleanup } = await buildCli("node");

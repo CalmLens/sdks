@@ -3,6 +3,7 @@ package calmlens
 import (
 	"context"
 	"encoding/json"
+	"strings"
 )
 
 // ---- Discussions & themes ------------------------------------------------------------------------
@@ -307,10 +308,11 @@ func (p SiteThemePatch) MarshalJSON() ([]byte, error) {
 // DiscussionImportThread is the page an imported post belongs to: the thread with Key, created
 // on first use. URL and Title fill in a thread that has none.
 type DiscussionImportThread struct {
-	Namespace string        `json:"namespace,omitempty"`
-	Key       string        `json:"key"`
-	URL       Patch[string] `json:"url"`
-	Title     Patch[string] `json:"title"`
+	Namespace string                 `json:"namespace,omitempty"`
+	Key       string                 `json:"key"`
+	URL       Patch[string]          `json:"url"`
+	Title     Patch[string]          `json:"title"`
+	Status    DiscussionThreadStatus `json:"status,omitempty"`
 }
 
 // MarshalJSON encodes Key and the fields that are set.
@@ -318,6 +320,9 @@ func (o DiscussionImportThread) MarshalJSON() ([]byte, error) {
 	body := map[string]any{"key": o.Key}
 	if o.Namespace != "" {
 		body["namespace"] = o.Namespace
+	}
+	if o.Status != "" {
+		body["status"] = o.Status
 	}
 	o.URL.put(body, "url")
 	o.Title.put(body, "title")
@@ -458,6 +463,7 @@ type ListThreadsOptions struct {
 	PageSize  int                    `json:"pageSize,omitempty"`
 	Status    DiscussionThreadStatus `json:"status,omitempty"`
 	Key       string                 `json:"key,omitempty"`
+	Keys      []string               `json:"keys,omitempty"`
 	Params    `json:"-"`
 }
 
@@ -694,8 +700,16 @@ func (s *ThreadsService) List(ctx context.Context, options ListThreadsOptions) (
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
+	params, err := query(options)
+	if err != nil {
+		return nil, err
+	}
+	params.Del("keys")
+	if len(options.Keys) > 0 {
+		params.Set("keys", strings.Join(options.Keys, ","))
+	}
 	var result DiscussionThreadPage
-	if err := s.c.projectDiscussionsList(ctx, "threads", options, &result); err != nil {
+	if err := s.c.request(ctx, "GET", s.c.project("threads"), params, nil, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil

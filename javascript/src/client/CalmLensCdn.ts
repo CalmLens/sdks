@@ -83,6 +83,14 @@ export const viewerClaimsQuery = (claims: unknown): string => {
   return sent ? `?${new URLSearchParams({ viewerClaims: JSON.stringify(sent) })}` : "";
 };
 
+/** Strips an optional leading `@` on a lens identifier and rejects empty or bare `"@"`. */
+const normalizeLens = (lens: unknown): string => {
+  if (typeof lens !== "string") throw invalidArgument("Lens is required");
+  const stripped = lens.startsWith("@") ? lens.slice(1) : lens;
+  if (!stripped) throw invalidArgument("Lens is required");
+  return stripped;
+};
+
 /**
  * Appends a resource (`rendered` unless one is given), its `@lens` and transform selector, and the
  * viewer claims to an asset URL (public or signed).
@@ -93,9 +101,10 @@ export const appendAssetLocation = (assetUrl: string, location: CdnAssetLocation
   const resourcePath = Object.hasOwn(ASSET_RESOURCE_PATHS, resource)
     ? ASSET_RESOURCE_PATHS[resource as CdnResource]
     : encodePathSegment(resource, "resource");
+  const normalizedLens = lens !== undefined ? normalizeLens(lens) : undefined;
   const selector = transformSelector(transform);
   const parts = [
-    ...(lens !== undefined ? [`@${encodePathSegment(lens, "Lens")}`] : []),
+    ...(normalizedLens !== undefined ? [`@${encodePathSegment(normalizedLens, "Lens")}`] : []),
     // Structured options are already path-safe: unreserved characters, escapes, `=`, `,`, `.`.
     ...(selector ? [typeof transform === "string" ? encodeURI(selector) : selector] : []),
   ];
@@ -168,7 +177,8 @@ export const signAssetUrlWithApiKey = async (
   }
   getAssetSegment({ assetId, externalId });
   const resource = location.resource ?? "rendered";
-  if (location.lens !== undefined && resource !== "rendered" && resource !== "preview") {
+  const normalizedLens = location.lens !== undefined ? normalizeLens(location.lens) : undefined;
+  if (normalizedLens !== undefined && resource !== "rendered" && resource !== "preview") {
     throw invalidArgument("A URL signed for a lens serves only its rendered or preview image");
   }
   const project = encodePathSegment(projectId, "Project ID");
@@ -179,8 +189,8 @@ export const signAssetUrlWithApiKey = async (
   // The grant lasts to the second, rounded up, as the CDN reads it.
   const expiresAt = Math.ceil((now + expiresIn * 1000) / 1000) * 1000;
   const scope =
-    location.lens !== undefined
-      ? { lens: String(location.lens) }
+    normalizedLens !== undefined
+      ? { lens: normalizedLens }
       : resource === "original"
         ? "original"
         : location.transform !== undefined && selector && signedTransformSelector(selector) !== ""

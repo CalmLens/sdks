@@ -61,6 +61,17 @@ const SECTIONS = ["policies", "policy", "uploaders", "lenses", "metadataFields",
 /** A lens's identifier, as its CDN URLs name it after `@`. */
 const LENS_IDENTIFIER = /^[a-z0-9-]{1,50}$/;
 
+const METADATA_FIELD_ICONS = ["tag", "hash", "user", "folder", "layers", "photo", "link"] as const;
+
+const validateMetadataFieldIcon = (name: string, icon: unknown, prefix = ""): void => {
+  if (icon === undefined) return;
+  if (typeof icon !== "string" || !(METADATA_FIELD_ICONS as readonly string[]).includes(icon)) {
+    throw new ConfigurationError(
+      `${prefix}metadata field "${name}" has an invalid icon ${JSON.stringify(icon)}. Use ${METADATA_FIELD_ICONS.join(", ")}.`,
+    );
+  }
+};
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -113,6 +124,7 @@ export const parseConfiguration = (
         `${source}: metadata field "${name}" is missing required ${missing.length === 1 ? "property" : "properties"}: ${missing.map((key) => `"${key}"`).join(", ")}.`,
       );
     }
+    validateMetadataFieldIcon(name, (field as Record<string, unknown>).icon, `${source}: `);
   }
   return config;
 };
@@ -301,6 +313,7 @@ export const planConfiguration = (
   if (config.metadataFields) {
     const current = new Map(state.metadataFields.map((field) => [field.id, field]));
     for (const [id, field] of Object.entries(config.metadataFields)) {
+      validateMetadataFieldIcon(id, field.icon);
       const existing = current.get(id);
       if (!existing) changes.push({ kind: "metadataField", action: "create", name: id });
       else update("metadataField", id, changedFields({ id, ...field }, existing));

@@ -1,5 +1,5 @@
-import { a as EventResourceKind, i as EventFacts } from "./EventCatalog-BFbyuch0.js";
-import { r as TypedEvent, t as Event } from "./Event-DWbMz7om.js";
+import { a as EventResourceKind, i as EventFacts } from "./EventCatalog-BnLxeubU.js";
+import { r as TypedEvent, t as Event } from "./Event-C2tmlANf.js";
 import * as zod from "zod";
 declare const ACTOR_SCHEMA: zod.ZodObject<{
   type: zod.ZodEnum<{
@@ -41,6 +41,8 @@ export declare const WEBHOOK_EVENT_PAYLOAD_SCHEMA: zod.ZodDiscriminatedUnion<[zo
       asset: "asset";
       author: "author";
       member: "member";
+      post: "post";
+      thread: "thread";
     }>;
     id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
     externalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
@@ -73,6 +75,8 @@ export declare const WEBHOOK_EVENT_PAYLOAD_SCHEMA: zod.ZodDiscriminatedUnion<[zo
       asset: "asset";
       author: "author";
       member: "member";
+      post: "post";
+      thread: "thread";
     }>;
     id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
     externalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;

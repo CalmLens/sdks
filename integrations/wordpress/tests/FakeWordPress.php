@@ -23,6 +23,13 @@ namespace CalmLens\WordPress\Tests {
         public static ?array $avatarArgs = null;
         /** @var list<array{group: string, option: string, args: array<string, mixed>}> */
         public static array $registeredSettings = [];
+        /** @var array<string, mixed> */
+        public static array $transients = [];
+        public static bool $isAdmin = false;
+        /** @var list<string> */
+        public static array $remoteRequests = [];
+        /** @var ?\Closure(string, array<string, mixed>): array{response: array{code: int}, body: string} */
+        public static ?\Closure $remoteHandler = null;
 
         public static function reset(): void
         {
@@ -34,15 +41,20 @@ namespace CalmLens\WordPress\Tests {
             self::$avatarUrl = null;
             self::$avatarArgs = null;
             self::$registeredSettings = [];
+            self::$transients = [];
+            self::$isAdmin = false;
+            self::$remoteRequests = [];
+            self::$remoteHandler = null;
         }
 
-        public static function post(int $id, string $status = 'publish', string $password = '', string $commentStatus = 'open'): \WP_Post
+        public static function post(int $id, string $status = 'publish', string $password = '', string $commentStatus = 'open', int $commentCount = 0): \WP_Post
         {
             $post = new \WP_Post();
             $post->ID = $id;
             $post->post_status = $status;
             $post->post_password = $password;
             $post->comment_status = $commentStatus;
+            $post->comment_count = (string) $commentCount;
             $post->post_title = "Post $id";
             return self::$posts[$id] = $post;
         }
@@ -64,6 +76,10 @@ namespace CalmLens\WordPress\Tests {
 namespace {
     use CalmLens\WordPress\Tests\FakeWordPress;
 
+    if (!defined('CALMLENS_COMMENTS_VERSION')) {
+        define('CALMLENS_COMMENTS_VERSION', '0.56.0');
+    }
+
     if (!class_exists('WP_Post')) {
         final class WP_Post
         {
@@ -73,6 +89,21 @@ namespace {
             public string $post_password = '';
             public string $post_title = '';
             public string $comment_status = 'open';
+            public string $comment_count = '0';
+        }
+    }
+
+    if (!class_exists('WP_Query')) {
+        final class WP_Query
+        {
+            public function __construct(private readonly bool $mainQuery = true)
+            {
+            }
+
+            public function is_main_query(): bool
+            {
+                return $this->mainQuery;
+            }
         }
     }
 
@@ -254,6 +285,67 @@ namespace {
             echo $result;
         }
         return $result;
+    }
+
+    function get_comments_number(WP_Post|int $post = 0): string|int
+    {
+        $target = $post instanceof WP_Post ? $post : get_post($post);
+        if ($target === null) {
+            return 0;
+        }
+        return \CalmLens\WordPress\Plugin::commentsNumber((int) $target->comment_count, $target->ID);
+    }
+
+    function is_admin(): bool
+    {
+        return FakeWordPress::$isAdmin;
+    }
+
+    function home_url(string $path = ''): string
+    {
+        return 'https://blog.example.com' . ($path === '' ? '' : '/' . ltrim($path, '/'));
+    }
+
+    function get_transient(string $transient): mixed
+    {
+        return FakeWordPress::$transients[$transient] ?? false;
+    }
+
+    function set_transient(string $transient, mixed $value, int $expiration = 0): bool
+    {
+        FakeWordPress::$transients[$transient] = $value;
+        return true;
+    }
+
+    function delete_transient(string $transient): bool
+    {
+        unset(FakeWordPress::$transients[$transient]);
+        return true;
+    }
+
+    /** @param array<string, mixed> $args */
+    function wp_remote_request(string $url, array $args = []): mixed
+    {
+        FakeWordPress::$remoteRequests[] = $url;
+        if (FakeWordPress::$remoteHandler !== null) {
+            return (FakeWordPress::$remoteHandler)($url, $args);
+        }
+        return ['response' => ['code' => 200], 'body' => '{"counts":{}}'];
+    }
+
+    function is_wp_error(mixed $thing): bool
+    {
+        return false;
+    }
+
+    function wp_remote_retrieve_response_code(mixed $response): int
+    {
+        return is_array($response) ? (int) ($response['response']['code'] ?? 0) : 0;
+    }
+
+    function wp_remote_retrieve_body(mixed $response): string
+    {
+        return is_array($response) ? (string) ($response['body'] ?? '') : '';
     }
 
     function submit_button(): void

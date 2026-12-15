@@ -1520,6 +1520,63 @@ class MockProjectConfigurationTests(unittest.TestCase):
                 self.client.authors.list_signals(author_id="author-1", page_size=bad_limit)
             self.assertEqual(raised.exception.details["issues"][0]["code"], code)
 
+    def test_bundle_aggregates_child_decisions_and_regions(self) -> None:
+        from calmlens.testing import mock_decision
+
+        def moderate(inp):
+            if inp.asset.name == "bad.png":
+                return mock_decision("blocked").flag("sexual", 0.91).region("DE", "purged", "de-netzwerk")
+            return mock_decision("allowed").region("DE", "limited", "de-soft")
+
+        mock = MockCalmLensServerClient(mock_options={"moderate": moderate})
+        bundle = mock.assets.create(type="bundle", name="post")
+        mock.assets.create(parent_id=bundle.id, name="ok.png", content={"data": b"ok", "type": "image/png"})
+        mock.assets.create(parent_id=bundle.id, name="bad.png", content={"data": b"bad", "type": "image/png"})
+        mock.assets.complete_bundle(asset_id=bundle.id)
+        settled = mock.complete_processing(bundle.id)
+        self.assertEqual(settled.classification.moderation.decision, "blocked")
+        self.assertEqual(settled.classification.moderation.flagged_categories, ["sexual"])
+        self.assertEqual([(r.region, r.status) for r in settled.classification.moderation.regions], [("DE", "purged")])
+
+        auto_mock = MockCalmLensServerClient(mock_options={"complete_processing": True, "moderate": moderate})
+        auto_bundle = auto_mock.assets.create(type="bundle", name="post")
+        auto_mock.assets.create(parent_id=auto_bundle.id, name="ok.png", content={"data": b"ok", "type": "image/png"})
+        auto_mock.assets.create(parent_id=auto_bundle.id, name="bad.png", content={"data": b"bad", "type": "image/png"})
+        done = auto_mock.assets.complete_bundle(asset_id=auto_bundle.id)
+        self.assertEqual(done.classification.moderation.decision, "blocked")
+        self.assertEqual(done.classification.moderation.flagged_categories, ["sexual"])
+
+    def test_cdn_normalizes_leading_at_in_lens(self) -> None:
+        mock = MockCalmLensServerClient(mock_options={"now": lambda: 1_700_000_000_000})
+        bare = mock.cdn.get_asset_url(asset_id="ast_1", lens="thumb")
+        prefixed = mock.cdn.get_asset_url(asset_id="ast_1", lens="@thumb")
+        self.assertEqual(bare, prefixed)
+        self.assertTrue(bare.endswith("/rendered/@thumb"))
+
+        bare_signed = mock.cdn.sign_asset_url(asset_id="ast_1", lens="thumb", expires_in=60)
+        at_signed = mock.cdn.sign_asset_url(asset_id="ast_1", lens="@thumb", expires_in=60)
+        self.assertEqual(bare_signed.url, at_signed.url)
+
+        for bad in ("@", ""):
+            with self.assertRaises(CalmLensInvalidArgumentError):
+                mock.cdn.get_asset_url(asset_id="ast_1", lens=bad)
+            with self.assertRaises(CalmLensInvalidArgumentError):
+                mock.cdn.sign_asset_url(asset_id="ast_1", lens=bad)
+
+    def test_threads_list_keys_and_import_thread_status(self) -> None:
+        mock = MockCalmLensServerClient()
+        mock.discussions.import_posts(posts=[
+            {"id": "p1", "thread": {"key": "alpha", "status": "closed"},
+             "author": {"id": "u1", "name": "A"}, "body": "one", "createdAt": 1_700_000_000_000},
+            {"id": "p2", "thread": {"key": "beta"},
+             "author": {"id": "u1", "name": "A"}, "body": "two", "createdAt": 1_700_000_001_000},
+            {"id": "p3", "thread": {"key": "gamma", "status": "open"},
+             "author": {"id": "u1", "name": "A"}, "body": "three", "createdAt": 1_700_000_002_000},
+        ])
+        page = mock.threads.list(keys=["alpha", "gamma"])
+        self.assertEqual({t.key: t.status for t in page.items}, {"gamma": "open", "alpha": "closed"})
+        self.assertEqual(mock.requests[-1].query, {"keys": "alpha,gamma"})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1076,3 +1076,70 @@ describe("where the uploader's human check shows", () => {
     expect(humanCheckPosition(undefined, view)).toEqual({ top: 800 - 65 - 16, left: 450 });
   });
 });
+
+describe("<calmlens-uploader> human-check status message", () => {
+  it("shows a human-check message and indeterminate progress instead of Uploading 0%", async () => {
+    const PROJECT = "proj_uploaderHumanStatus";
+    const UPLOADER = "upl_uploaderHumanStatus";
+    const BASE_URL = "https://uploader-human-status.api.test/v1";
+    const originalFetch = globalThis.fetch;
+    const originalXhr = globalThis.XMLHttpRequest;
+    onTestFinished(() => {
+      globalThis.fetch = originalFetch;
+      globalThis.XMLHttpRequest = originalXhr;
+    });
+    (globalThis as { XMLHttpRequest?: typeof XMLHttpRequest }).XMLHttpRequest = undefined;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const path = new URL(input instanceof Request ? input.url : String(input)).pathname;
+      if (path === `/v1/projects/${PROJECT}/theme`) {
+        return Response.json(themeChecking("invisible"));
+      }
+      if (path === `/v1/projects/${PROJECT}/human-check`) {
+        return Response.json({ pass: "clhp_ok", expiresAt: Date.now() + 60_000 });
+      }
+      return Response.json({
+        id: "ast_human_status",
+        upload: { status: "completed" },
+        classification: { status: "completed", moderation: { decision: "allowed" } },
+      });
+    }) as typeof fetch;
+
+    const el = document.createElement("calmlens-uploader");
+    el.setAttribute("project-id", PROJECT);
+    el.setAttribute("uploader-id", UPLOADER);
+    el.setAttribute("base-url", BASE_URL);
+    document.body.append(el);
+    onTestFinished(() => el.remove());
+
+    await waitFor(() => expect(el.dataset.clScheme).toBe("light"));
+    el.controller.addFiles([photo("check.png")]);
+
+    const frame = await waitFor(
+      () => within(document.body).getByTitle("Human check") as HTMLIFrameElement,
+    );
+    const status = el.querySelector('[data-cl-part="upload-message"]')!;
+    const progress = el.querySelector<HTMLProgressElement>('[data-cl-part="upload-progress"]')!;
+    expect(status.textContent).toBe(DEFAULT_MESSAGES.humanCheckWaiting);
+    expect(progress.hasAttribute("value")).toBe(false);
+
+    // Escalating to interactive switches the row message to the interactive prompt.
+    dispatchEvent(
+      new MessageEvent("message", {
+        data: { calmlensHumanCheck: 1, type: "interactive" },
+        origin: "https://cdn.calmlens.com",
+        source: frame.contentWindow,
+      }),
+    );
+    expect(status.textContent).toBe(DEFAULT_MESSAGES.humanCheckPrompt);
+    expect(progress.hasAttribute("value")).toBe(false);
+
+    dispatchEvent(
+      new MessageEvent("message", {
+        data: { calmlensHumanCheck: 1, type: "token", token: "ok" },
+        origin: "https://cdn.calmlens.com",
+        source: frame.contentWindow,
+      }),
+    );
+    await waitFor(() => expect(el.controller.getSnapshot().items[0]?.stage).toBe("complete"));
+  });
+});

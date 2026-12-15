@@ -990,6 +990,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     JsonObject asset = stored(assetId);
     if (!"processing".equals(MockApi.str(asset.getAsJsonObject("classification"), "status")))
       throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "Asset " + assetId + " isn't processing");
+    if (decision == null && "bundle".equals(MockApi.str(asset, "type"))) api.completeBundleChildren(assetId);
     api.moderateStored(asset, Trigger.COMPLETE, decision);
     return Json.GSON.fromJson(api.publish(asset), Asset.class);
   }

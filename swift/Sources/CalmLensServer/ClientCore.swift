@@ -162,7 +162,7 @@ package final class ClientCore: @unchecked Sendable {
       var bodyFields: [String: JSONValue] = [:]
       for (key, value) in fields.sorted(by: { $0.key < $1.key }) {
         if query.contains(key) {
-          if value != .null { queryItems.append((key, Self.queryText(value))) }
+          if value != .null && value != .array([]) { queryItems.append((key, Self.queryText(value))) }
         } else {
           bodyFields[key] = value
         }
@@ -196,6 +196,7 @@ package final class ClientCore: @unchecked Sendable {
   static func queryText(_ value: JSONValue) -> String {
     switch value {
     case .string(let text): text
+    case .array(let items): items.map { queryText($0) }.joined(separator: ",")
     default: value.jsonText
     }
   }

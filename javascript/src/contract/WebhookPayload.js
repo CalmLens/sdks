@@ -1561,6 +1561,7 @@ const POST_CREATED = defineEventType({
 	notify: false,
 	permission: "discussions:read",
 	enabled: true,
+	resource: "post",
 	fields: {
 		...postFields,
 		parentId: field(() => idField("post").nullable(), {
@@ -1589,6 +1590,7 @@ const POST_PUBLISHED = defineEventType({
 	notify: false,
 	permission: "discussions:read",
 	enabled: true,
+	resource: "post",
 	fields: {
 		...postFields,
 		status: postStatusField("`published`, or `limited` when readers see it with a limit."),
@@ -1611,6 +1613,7 @@ const POST_DELETED = defineEventType({
 	notify: false,
 	permission: "discussions:read",
 	enabled: true,
+	resource: "post",
 	fields: {
 		...postFields,
 		postCount: postCountField
@@ -1629,6 +1632,7 @@ const POST_REMOVED = defineEventType({
 	notify: false,
 	permission: "discussions:read",
 	enabled: true,
+	resource: "post",
 	fields: {
 		...postFields,
 		removedBy: field(() => zod.enum(["moderation", "moderator"]), {
@@ -1657,6 +1661,7 @@ const POST_RESTORED = defineEventType({
 	notify: false,
 	permission: "discussions:read",
 	enabled: true,
+	resource: "post",
 	fields: {
 		...postFields,
 		status: postStatusField("The post's status now."),
@@ -1677,6 +1682,7 @@ const POST_FEATURED = defineEventType({
 	notify: false,
 	permission: "discussions:read",
 	enabled: true,
+	resource: "post",
 	fields: postFields,
 	example: postExample
 });
@@ -1689,6 +1695,7 @@ const POST_UNFEATURED = defineEventType({
 	notify: false,
 	permission: "discussions:read",
 	enabled: true,
+	resource: "post",
 	fields: postFields,
 	example: postExample
 });
@@ -1715,6 +1722,7 @@ const THREAD_CLOSED = defineEventType({
 	notify: false,
 	permission: "discussions:read",
 	enabled: true,
+	resource: "thread",
 	fields: threadFields,
 	example: threadExample
 });
@@ -1727,6 +1735,7 @@ const THREAD_REOPENED = defineEventType({
 	notify: false,
 	permission: "discussions:read",
 	enabled: true,
+	resource: "thread",
 	fields: threadFields,
 	example: threadExample
 });
@@ -2214,7 +2223,9 @@ const EVENT_RESOURCE_KIND_SCHEMA = zod.enum([
 	"asset",
 	"member",
 	"api-key",
-	"author"
+	"author",
+	"post",
+	"thread"
 ]);
 /** The kind of resource events of `type` are about, or `null` for events about none. */
 const getEventResourceKind = (type) => isAssetEventType(type) ? "asset" : EVENT_TYPE_INFO[type].resource ?? null;
@@ -2253,8 +2264,8 @@ const UNPUBLISHED_EVENT_FIELD_KEYS = [
 	"resourceSequence"
 ];
 const EVENT_RESOURCE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.strictObject({
-	kind: EVENT_RESOURCE_KIND_SCHEMA.describe("What the event is about: `asset`, `member` (a membership of the project), `api-key` or `author`"),
-	id: saneStringField().describe("ID of the asset, membership, API key or author. A member who leaves and joins again has a new membership, with a new ID."),
+	kind: EVENT_RESOURCE_KIND_SCHEMA.describe("What the event is about: `asset`, `member` (a membership of the project), `api-key`, `author`, `post` or `thread`"),
+	id: saneStringField().describe("ID of the asset, membership, API key, author, discussion post or thread. A member who leaves and joins again has a new membership, with a new ID."),
 	externalId: saneStringField().nullish().describe("For an asset: the asset's `externalId` when the event was recorded, or `null` when it had none. Omitted for other resource kinds."),
 	sequence: zod.number().int().positive().describe("The event's place among the events about this resource: it increases with each later event about the same resource. Deliveries can arrive out of order, so store the highest `sequence` you have processed for each resource and ignore an event with a lower one. A retrieved asset's `sequence` is its latest event's.")
 }).meta(metaStore([docPropertyInfo({
@@ -2381,7 +2392,7 @@ const TYPED_EVENT_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.discriminatedUni
 	docsSchema: PUBLIC_EVENT_SCHEMA
 })])));
 EVENT_TYPES.filter((type) => Object.values(EVENT_TYPE_INFO[type].fields).some((definition) => Boolean(definition.names)));
-EXAMPLE_IDS.asset, EXAMPLE_IDS.mem, EXAMPLE_IDS.key;
+EXAMPLE_IDS.asset, EXAMPLE_IDS.mem, EXAMPLE_IDS.key, EXAMPLE_IDS.post, EXAMPLE_IDS.thr;
 // packages/shared/src/WebhookPayload.ts
 const WEBHOOK_DELIVERY_HEADER = "x-calmlens-delivery";
 const WEBHOOK_TIMESTAMP_HEADER = "x-calmlens-timestamp";

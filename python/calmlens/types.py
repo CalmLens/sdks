@@ -1799,8 +1799,8 @@ class Actor(CalmLensObject):
 
 
 #: What an event is about: an ``asset``, a project ``member`` (its membership ID, ``mem_…``), an
-#: ``api-key`` or an ``author``. New kinds may be added.
-EventResourceKind = Union[Literal["asset", "member", "api-key", "author"], str]
+#: ``api-key``, an ``author``, a ``post``, or a ``thread``. New kinds may be added.
+EventResourceKind = Union[Literal["asset", "member", "api-key", "author", "post", "thread"], str]
 
 
 class EventResource(CalmLensObject):
@@ -2094,6 +2094,7 @@ class DiscussionImportThreadParams(_DiscussionImportThreadRequired, total=False)
     namespace: str
     url: Optional[str]
     title: Optional[str]
+    status: DiscussionThreadStatus
 
 
 class _DiscussionImportAuthorRequired(TypedDict):

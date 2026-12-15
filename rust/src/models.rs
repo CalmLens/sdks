@@ -6161,6 +6161,10 @@ string_enum! {
         ApiKey = "api-key",
         /// An author, identified by its author ID.
         Author = "author",
+        /// A discussion post, identified by its post ID.
+        Post = "post",
+        /// A discussion thread, identified by its thread ID.
+        Thread = "thread",
     }
 }
 
@@ -10519,6 +10523,9 @@ pub struct DiscussionImportThread {
     /// The page's title; fills in a thread without one.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub title: Patch<String>,
+    /// Whether the thread is open or closed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<DiscussionThreadStatus>,
 }
 impl DiscussionImportThread {
     /// Sets the namespace for the thread key.
@@ -10533,6 +10540,7 @@ impl DiscussionImportThread {
             namespace: None,
             url: Patch::Missing,
             title: Patch::Missing,
+            status: None,
         }
     }
     /// The page's URL.
@@ -10543,6 +10551,11 @@ impl DiscussionImportThread {
     /// The page's title.
     pub fn title(mut self, value: impl Into<String>) -> Self {
         self.title = Patch::Value(value.into());
+        self
+    }
+    /// The thread's status (`open` or `closed`).
+    pub fn status(mut self, value: impl Into<DiscussionThreadStatus>) -> Self {
+        self.status = Some(value.into());
         self
     }
 }
@@ -10875,6 +10888,9 @@ pub struct ListThreads {
     /// Only the thread with this key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key: Option<String>,
+    /// Look up up to 50 page keys at once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keys: Option<Vec<String>>,
 }
 impl ListThreads {
     /// Sets the namespace for the thread key.
@@ -10890,6 +10906,7 @@ impl ListThreads {
             page_size: None,
             status: None,
             key: None,
+            keys: None,
         }
     }
     /// The previous page's `next_cursor`; omit for the first page.
@@ -10910,6 +10927,15 @@ impl ListThreads {
     /// Only the thread with this key.
     pub fn key(mut self, value: impl Into<String>) -> Self {
         self.key = Some(value.into());
+        self
+    }
+    /// Look up threads matching any of these page keys (up to 50).
+    pub fn keys<I, S>(mut self, values: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.keys = Some(values.into_iter().map(Into::into).collect());
         self
     }
 }

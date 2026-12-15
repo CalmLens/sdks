@@ -112,7 +112,7 @@ module CalmLens
         altText authorId context externalId externalUrl folderId metadata name overwrite parentId
         processingOptions tags text uploaderId visibility
       ].freeze,
-      'threads.list' => %w[cursor key namespace pageSize status].freeze,
+      'threads.list' => %w[cursor key keys namespace pageSize status].freeze,
       'threads.retrieve' => %w[threadId].freeze,
       'threads.update' => %w[premoderation revision status threadId title url].freeze,
       'uploaders.create' => %w[

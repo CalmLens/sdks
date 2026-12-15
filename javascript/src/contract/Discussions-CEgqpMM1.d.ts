@@ -276,6 +276,10 @@ declare const DISCUSSION_IMPORT_LINE_SCHEMA: zod.ZodObject<{
     key: zod.ZodString;
     url: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     title: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    status: zod.ZodOptional<zod.ZodEnum<{
+      closed: "closed";
+      open: "open";
+    }>>;
   }, zod.core.$strict>;
   author: zod.ZodObject<{
     id: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -303,6 +307,10 @@ declare const DISCUSSION_IMPORT_BODY_SCHEMA: zod.ZodObject<{
       key: zod.ZodString;
       url: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       title: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+      status: zod.ZodOptional<zod.ZodEnum<{
+        closed: "closed";
+        open: "open";
+      }>>;
     }, zod.core.$strict>;
     author: zod.ZodObject<{
       id: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;

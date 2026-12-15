@@ -1,6 +1,9 @@
 package com.calmlens.params;
 
 import com.calmlens.models.DiscussionThreadStatus;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /** Options for {@code threads().list}: a page of a project's threads, newest first. */
@@ -9,6 +12,7 @@ public final class DiscussionThreadListParams extends ApiParams {
   private final @Nullable Integer pageSize;
   private final @Nullable DiscussionThreadStatus status;
   private final @Nullable String key;
+  private final @Nullable List<String> keys;
   private final @Nullable String namespace;
 
   private DiscussionThreadListParams(Builder builder) {
@@ -17,6 +21,7 @@ public final class DiscussionThreadListParams extends ApiParams {
     this.pageSize = builder.pageSize;
     this.status = builder.status;
     this.key = builder.key;
+    this.keys = builder.keys;
     this.namespace = builder.namespace;
   }
 
@@ -38,12 +43,16 @@ public final class DiscussionThreadListParams extends ApiParams {
   /** @return only the thread with this key; empty when unset */
   public java.util.Optional<String> getKey() { return java.util.Optional.ofNullable(key); }
 
+  /** @return up to 50 page keys to look up; empty when unset */
+  public java.util.Optional<List<String>> getKeys() { return java.util.Optional.ofNullable(keys); }
+
   /** Builds {@link DiscussionThreadListParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable String cursor;
     private @Nullable Integer pageSize;
     private @Nullable DiscussionThreadStatus status;
     private @Nullable String key;
+    private @Nullable List<String> keys;
     private @Nullable String namespace;
 
     private Builder() {}
@@ -74,6 +83,12 @@ public final class DiscussionThreadListParams extends ApiParams {
      * @return this builder
      */
     public Builder setKey(@Nullable String value) { this.key = value; return this; }
+
+    /**
+     * @param value up to 50 page keys to look up; null unsets it
+     * @return this builder
+     */
+    public Builder setKeys(@Nullable List<String> value) { this.keys = value == null ? null : Collections.unmodifiableList(new ArrayList<>(value)); return this; }
 
     /**
      * @return the params

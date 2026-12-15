@@ -3892,9 +3892,166 @@ impl Backend {
     ) -> Outcome<Value> {
         let decision = match decision {
             Some(decision) => decision,
+            None if asset["type"] == "bundle" => self.bundle_decision(&asset, trigger)?,
             None => self.decision_for(&asset, trigger, true)?,
         };
         Ok(self.settle(asset, &decision, now))
+    }
+
+    fn bundle_children(&self, bundle_id: &str) -> Vec<Value> {
+        let mut children: Vec<Value> = self
+            .storage
+            .assets
+            .values()
+            .filter(|asset| {
+                asset["projectId"] == self.options.project_id.as_str()
+                    && asset["parentId"] == bundle_id
+            })
+            .cloned()
+            .collect();
+        children.sort_by(|a, b| {
+            (a["createdAt"].as_u64(), text(&a["id"]))
+                .cmp(&(b["createdAt"].as_u64(), text(&b["id"])))
+        });
+        children
+    }
+
+    fn complete_bundle_children(&mut self, bundle_id: &str) -> Outcome<()> {
+        for child in self.bundle_children(bundle_id) {
+            if child["classification"]["status"] == "processing"
+                && child["upload"]["status"] == "completed"
+            {
+                let now = self.now();
+                self.moderate_stored(child, MockModerationTrigger::Complete, None, now)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn bundle_outcome_rank(status: &str) -> u8 {
+        match status {
+            "purged" => 6,
+            "blocked" => 5,
+            "failed" => 4,
+            "pending" => 3,
+            "age-restricted" => 2,
+            "limited" => 1,
+            _ => 0,
+        }
+    }
+
+    fn bundle_decision(
+        &self,
+        bundle: &Value,
+        trigger: MockModerationTrigger,
+    ) -> Outcome<MockDecision> {
+        let children = self.bundle_children(text(&bundle["id"]));
+        if children.is_empty() {
+            return self.decision_for(bundle, trigger, true);
+        }
+        let mut winning = "allowed";
+        let mut child_outcomes = Vec::with_capacity(children.len());
+        for child in &children {
+            let cls_status = text(&child["classification"]["status"]);
+            let child_decision = child["classification"]["moderation"]["decision"].as_str();
+            let effective = match (cls_status, child_decision) {
+                (_, Some("purged")) => "purged",
+                (_, Some("blocked")) => "blocked",
+                ("failed", _) => "failed",
+                ("completed", Some(d)) if d != "pending" => d,
+                _ => "pending",
+            };
+            child_outcomes.push(effective);
+            if Self::bundle_outcome_rank(effective) > Self::bundle_outcome_rank(winning) {
+                winning = effective;
+            }
+        }
+        let outcome = match winning {
+            "purged" => MockOutcome::Purged,
+            "blocked" => MockOutcome::Blocked,
+            "failed" => return Ok(MockDecision::new(MockOutcome::Failed)),
+            "pending" => return Ok(MockDecision::new(MockOutcome::Pending)),
+            "age-restricted" => MockOutcome::AgeRestricted,
+            "limited" => MockOutcome::Limited,
+            _ => MockOutcome::Allowed,
+        };
+        let mut decision = MockDecision::new(outcome);
+        if winning != "allowed" {
+            let mut flag_scores: BTreeMap<String, f64> = BTreeMap::new();
+            for (child, child_outcome) in children.iter().zip(child_outcomes.iter()) {
+                if *child_outcome != winning {
+                    continue;
+                }
+                let moderation = &child["classification"]["moderation"];
+                let raw_cats = moderation["raw"]["categories"].as_object();
+                if let Some(flagged) = moderation["flaggedCategories"].as_array() {
+                    for cat in flagged.iter().filter_map(Value::as_str) {
+                        let raw_score = raw_cats
+                            .and_then(|cats| cats.get(cat))
+                            .and_then(|entry| entry.get("score"))
+                            .and_then(Value::as_f64);
+                        let score = raw_score.filter(|s| *s >= 0.5).unwrap_or(1.0);
+                        flag_scores
+                            .entry(cat.to_owned())
+                            .and_modify(|prev| {
+                                if score > *prev {
+                                    *prev = score;
+                                }
+                            })
+                            .or_insert(score);
+                    }
+                }
+            }
+            for (cat, score) in flag_scores {
+                decision = decision.flag(&cat, score, &[]).map_err(|err| {
+                    fail(ErrorCode::InvalidArgument, err.message())
+                })?;
+            }
+        }
+        let mut best_regions: BTreeMap<String, (String, String, String, Option<String>)> =
+            BTreeMap::new();
+        let winning_rank = Self::bundle_outcome_rank(winning);
+        for child in &children {
+            if let Some(regions) = child["classification"]["moderation"]["regions"].as_array() {
+                for entry in regions {
+                    let Some(reg) = entry.get("region").and_then(Value::as_str) else {
+                        continue;
+                    };
+                    let Some(reg_status) = entry.get("status").and_then(Value::as_str) else {
+                        continue;
+                    };
+                    let rank = Self::bundle_outcome_rank(reg_status);
+                    if rank <= winning_rank {
+                        continue;
+                    }
+                    let rule = entry.get("rule").and_then(Value::as_str).unwrap_or("");
+                    let category = entry
+                        .get("category")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned);
+                    let replace = best_regions
+                        .get(reg)
+                        .is_none_or(|prev| rank > Self::bundle_outcome_rank(&prev.1));
+                    if replace {
+                        best_regions.insert(
+                            reg.to_owned(),
+                            (
+                                reg.to_owned(),
+                                reg_status.to_owned(),
+                                rule.to_owned(),
+                                category,
+                            ),
+                        );
+                    }
+                }
+            }
+        }
+        for (_, (reg, reg_status, rule, category)) in best_regions {
+            decision = decision
+                .region(&reg, &reg_status, &rule, category.as_deref())
+                .map_err(|err| fail(ErrorCode::InvalidArgument, err.message()))?;
+        }
+        Ok(decision)
     }
 
     /// Moderates a completed upload (`asset`, still processing and not yet stored), stores it and records `asset.uploaded` and the processing events.
@@ -3937,6 +4094,10 @@ impl Backend {
                 format!("asset {asset_id} isn't processing"),
             ));
         }
+        if decision.is_none() && asset["type"] == "bundle" {
+            self.complete_bundle_children(asset_id)
+                .map_err(Failure::into_error)?;
+        }
         let now = self.now();
         self.moderate_stored(asset, MockModerationTrigger::Complete, decision, now)
             .map(|asset| self.publish(asset))
@@ -3945,7 +4106,8 @@ impl Backend {
 
     /// Finishes processing every uploaded asset still processing, as
     /// [`complete_processing`](Self::complete_processing) would without a decision, for the
-    /// `complete_processing` option. Oldest first.
+    /// `complete_processing` option. Decides child assets before parent bundles so bundles
+    /// aggregate their children's settled decisions.
     fn complete_queued(&mut self) -> Outcome<()> {
         let mut queued: Vec<Value> = self
             .storage
@@ -3959,12 +4121,30 @@ impl Backend {
             .cloned()
             .collect();
         queued.sort_by(|a, b| {
-            (a["createdAt"].as_u64(), text(&a["id"]))
-                .cmp(&(b["createdAt"].as_u64(), text(&b["id"])))
+            (
+                u8::from(a["type"] == "bundle"),
+                a["createdAt"].as_u64(),
+                text(&a["id"]),
+            )
+                .cmp(&(
+                    u8::from(b["type"] == "bundle"),
+                    b["createdAt"].as_u64(),
+                    text(&b["id"]),
+                ))
         });
         for asset in queued {
+            let asset_id = text(&asset["id"]).to_owned();
+            let current = match self.storage.assets.get(&asset_id) {
+                Some(current)
+                    if current["classification"]["status"] == "processing"
+                        && current["upload"]["status"] == "completed" =>
+                {
+                    current.clone()
+                }
+                _ => continue,
+            };
             let now = self.now();
-            self.moderate_stored(asset, MockModerationTrigger::Complete, None, now)?;
+            self.moderate_stored(current, MockModerationTrigger::Complete, None, now)?;
         }
         Ok(())
     }
@@ -5596,7 +5776,11 @@ impl Backend {
         bundle["bundle"]["status"] = "completed".into();
         bundle["classification"]["status"] = "processing".into();
         bundle["classification"]["updatedAt"] = now.into();
-        self.storage.assets.insert(id, bundle.clone());
+        self.storage.assets.insert(id.clone(), bundle.clone());
+        if self.options.complete_processing {
+            self.complete_bundle_children(&id)?;
+            return self.moderate_stored(bundle, MockModerationTrigger::Complete, None, self.now());
+        }
         Ok(bundle)
     }
 

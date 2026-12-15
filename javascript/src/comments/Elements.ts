@@ -88,6 +88,7 @@ export class CalmLensCommentsElement extends BaseElement {
 
   #widget?: CommentsWidget;
   #upgrading = false;
+  #connected = false;
   #getToken?: ClientTokenSource;
   #icons?: WidgetIcons;
   #messages?: Partial<CommentsMessages>;
@@ -251,14 +252,16 @@ export class CalmLensCommentsElement extends BaseElement {
     } finally {
       this.#upgrading = false;
     }
+    this.#connected = true;
     this.#render();
   }
 
   attributeChangedCallback() {
-    if (!this.#upgrading) this.#render();
+    if (this.#connected && !this.#upgrading) this.#render();
   }
 
   disconnectedCallback() {
+    this.#connected = false;
     this.#widget?.destroy();
     this.#widget = undefined;
   }
@@ -270,7 +273,7 @@ export class CalmLensCommentsElement extends BaseElement {
   #render() {
     const projectId = this.getAttribute("project-id");
     const thread = this.getAttribute("thread");
-    if (!this.isConnected || !projectId || !thread) return;
+    if (!this.#connected || !this.isConnected || !projectId || !thread) return;
     const attribute = (name: string) => this.getAttribute(name) || undefined;
     const options: CommentsWidgetOptions = {
       projectId,

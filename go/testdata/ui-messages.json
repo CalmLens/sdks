@@ -142,6 +142,7 @@
     "client-token/refused": "Could not get a client token. Please try again.",
     "humanCheck": "Human check",
     "humanCheckPrompt": "Confirm you're human to upload.",
+    "humanCheckWaiting": "Waiting for human check…",
     "human-check/required": "We couldn't check you're human. Please try again.",
     "sdk/cancelled": "Cancelled.",
     "retry": "Retry",

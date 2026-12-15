@@ -2958,7 +2958,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: undefined;
+    resource?: "post" | undefined;
     fields: {
       threadId: EventFieldDefinition<zod.ZodString>;
       threadKey: EventFieldDefinition<zod.ZodString>;
@@ -3044,7 +3044,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: undefined;
+    resource?: "post" | undefined;
     fields: {
       threadId: EventFieldDefinition<zod.ZodString>;
       threadKey: EventFieldDefinition<zod.ZodString>;
@@ -3127,7 +3127,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: undefined;
+    resource?: "post" | undefined;
     fields: {
       threadId: EventFieldDefinition<zod.ZodString>;
       threadKey: EventFieldDefinition<zod.ZodString>;
@@ -3194,7 +3194,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: undefined;
+    resource?: "post" | undefined;
     fields: {
       threadId: EventFieldDefinition<zod.ZodString>;
       threadKey: EventFieldDefinition<zod.ZodString>;
@@ -3270,7 +3270,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: undefined;
+    resource?: "post" | undefined;
     fields: {
       threadId: EventFieldDefinition<zod.ZodString>;
       threadKey: EventFieldDefinition<zod.ZodString>;
@@ -3350,7 +3350,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: undefined;
+    resource?: "post" | undefined;
     fields: {
       threadId: EventFieldDefinition<zod.ZodString>;
       threadKey: EventFieldDefinition<zod.ZodString>;
@@ -3414,7 +3414,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: undefined;
+    resource?: "post" | undefined;
     fields: {
       threadId: EventFieldDefinition<zod.ZodString>;
       threadKey: EventFieldDefinition<zod.ZodString>;
@@ -3478,7 +3478,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: undefined;
+    resource?: "thread" | undefined;
     fields: {
       threadId: EventFieldDefinition<zod.ZodString>;
       threadKey: EventFieldDefinition<zod.ZodString>;
@@ -3536,7 +3536,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: undefined;
+    resource?: "thread" | undefined;
     fields: {
       threadId: EventFieldDefinition<zod.ZodString>;
       threadKey: EventFieldDefinition<zod.ZodString>;
@@ -4794,6 +4794,6 @@ type EventFact<TType extends EventType = EventType> = TType extends EventType ? 
 } : never;
 type EventFacts<TType extends EventType = EventType> = EventFact<TType>[];
 /** The kinds of resource an event can be about. Each resource numbers its own events in sequence. */
-declare const EVENT_RESOURCE_KINDS: readonly ["asset", "member", "api-key", "author"];
+declare const EVENT_RESOURCE_KINDS: readonly ["asset", "member", "api-key", "author", "post", "thread"];
 type EventResourceKind = (typeof EVENT_RESOURCE_KINDS)[number];
 export { EventResourceKind as a, EventFacts as i, EventFact as n, EventSeverity as o, EventFactValues as r, EventType as s, EventCategory as t };

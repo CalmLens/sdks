@@ -1112,6 +1112,7 @@ export type ListDiscussionThreadsOptions = CursorListOptions & {
   namespace?: string;
   status?: DiscussionThreadStatus;
   key?: string;
+  keys?: string[];
 };
 export type DiscussionThreadPage = GetThreadsResponse;
 export interface DiscussionThreadIdOptions {

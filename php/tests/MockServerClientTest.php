@@ -2030,4 +2030,77 @@ final class MockServerClientTest extends TestCase
         ]);
         self::assertStringContainsString('overlays.0.text=', $url);
     }
+
+    public function testBundleAggregatesChildDecisionsAndRegions(): void
+    {
+        $childDecision = static fn (string $name): MockDecision => match ($name) {
+            'bad.png' => MockDecision::of('blocked')->flag('sexual', 0.91)->region('DE', 'purged', 'de-netzwerk'),
+            default => MockDecision::of('allowed')->region('DE', 'limited', 'de-soft'),
+        };
+
+        $mock = new MockServerClient(moderate: static fn (MockModerationInput $input) => $childDecision($input->asset->name));
+        $client = $mock->client();
+        $bundle = $client->assets->create(['type' => 'bundle', 'name' => 'post']);
+        $client->assets->create(['parentId' => $bundle->id, 'name' => 'ok.png', 'content' => ['data' => 'ok', 'type' => 'image/png']]);
+        $client->assets->create(['parentId' => $bundle->id, 'name' => 'bad.png', 'content' => ['data' => 'bad', 'type' => 'image/png']]);
+        $client->assets->completeBundle(['assetId' => $bundle->id]);
+
+        $decided = $mock->completeProcessing($bundle->id);
+        self::assertSame('blocked', $decided->classification->moderation->decision);
+        self::assertSame(['sexual'], $decided->classification->moderation->flaggedCategories);
+        self::assertCount(1, $decided->classification->moderation->regions);
+        self::assertSame(['DE', 'purged'], [$decided->classification->moderation->regions[0]->region, $decided->classification->moderation->regions[0]->status]);
+
+        $autoMock = new MockServerClient(
+            completeProcessing: true,
+            moderate: static fn (MockModerationInput $input) => $childDecision($input->asset->name),
+        );
+        $autoClient = $autoMock->client();
+        $autoBundle = $autoClient->assets->create(['type' => 'bundle', 'name' => 'post']);
+        $autoClient->assets->create(['parentId' => $autoBundle->id, 'name' => 'ok.png', 'content' => ['data' => 'ok', 'type' => 'image/png']]);
+        $autoClient->assets->create(['parentId' => $autoBundle->id, 'name' => 'bad.png', 'content' => ['data' => 'bad', 'type' => 'image/png']]);
+        $autoDone = $autoClient->assets->completeBundle(['assetId' => $autoBundle->id]);
+        self::assertSame('blocked', $autoDone->classification->moderation->decision);
+        self::assertSame(['sexual'], $autoDone->classification->moderation->flaggedCategories);
+    }
+
+    public function testLensNormalizationStripsSingleLeadingAt(): void
+    {
+        $mock = new MockServerClient(now: static fn (): int => 1_700_000_000_000);
+        $client = $mock->client();
+        $bareUrl = $client->cdn->getAssetUrl(['assetId' => 'ast_1', 'lens' => 'thumb']);
+        $atUrl = $client->cdn->getAssetUrl(['assetId' => 'ast_1', 'lens' => '@thumb']);
+        self::assertSame($bareUrl, $atUrl);
+        self::assertStringEndsWith('/rendered/@thumb', $atUrl);
+
+        $bareSigned = $client->cdn->signAssetUrl(['assetId' => 'ast_1', 'lens' => 'thumb', 'expiresIn' => 60]);
+        $atSigned = $client->cdn->signAssetUrl(['assetId' => 'ast_1', 'lens' => '@thumb', 'expiresIn' => 60]);
+        self::assertSame($bareSigned->url, $atSigned->url);
+
+        self::assertSame('sdk/invalid-argument', self::code(fn () => $client->cdn->getAssetUrl(['assetId' => 'ast_1', 'lens' => '@'])));
+        self::assertSame('sdk/invalid-argument', self::code(fn () => $client->cdn->getAssetUrl(['assetId' => 'ast_1', 'lens' => ''])));
+        self::assertSame('sdk/invalid-argument', self::code(fn () => $client->cdn->signAssetUrl(['assetId' => 'ast_1', 'lens' => '@'])));
+    }
+
+    public function testThreadKeysImportThreadStatusAndEventResourceKinds(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $client->discussions->import([
+            'posts' => [
+                ['id' => 'p1', 'thread' => ['key' => 'alpha', 'status' => 'closed'], 'author' => ['id' => 'u1', 'name' => 'A'], 'body' => 'hello', 'createdAt' => 1_700_000_000_000],
+                ['id' => 'p2', 'thread' => ['key' => 'beta'], 'author' => ['id' => 'u1', 'name' => 'A'], 'body' => 'world', 'createdAt' => 1_700_000_001_000],
+                ['id' => 'p3', 'thread' => ['key' => 'gamma', 'status' => 'open'], 'author' => ['id' => 'u1', 'name' => 'A'], 'body' => 'third', 'createdAt' => 1_700_000_002_000],
+            ],
+        ]);
+        $page = $client->threads->list(['keys' => ['alpha', 'gamma']]);
+        $byKey = [];
+        foreach ($page->items as $thread) {
+            $byKey[$thread->key] = $thread->status;
+        }
+        self::assertSame(['gamma' => 'open', 'alpha' => 'closed'], $byKey);
+        $last = $mock->requests()[array_key_last($mock->requests())];
+        self::assertSame(['keys' => 'alpha,gamma'], $last->query);
+        self::assertSame(['author', 'post', 'thread'], [EventResource::KIND_AUTHOR, EventResource::KIND_POST, EventResource::KIND_THREAD]);
+    }
 }

@@ -372,8 +372,8 @@ func checkSiteTheme(value any, path string, mergePatch bool) (calmlens.JSON, err
 
 // importLine is an import line as DISCUSSION_IMPORT_LINE_SCHEMA reads it.
 type importLine struct {
-	id, parentID, namespace, key, body, status string
-	url, title                                 any
+	id, parentID, namespace, key, threadStatus, body, status string
+	url, title                                               any
 	authorID, name                             string // authorID is empty for an author with only an email
 	email                                      any
 	createdAt                                  int64
@@ -454,7 +454,7 @@ func checkImportLines(value any, now int64) ([]importLine, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err = rejectUnknownKeys(thread, path+".thread", []string{"key", "url", "title", "namespace"}); err != nil {
+		if err = rejectUnknownKeys(thread, path+".thread", []string{"key", "url", "title", "namespace", "status"}); err != nil {
 			return nil, err
 		}
 		result.namespace = "default"
@@ -471,6 +471,12 @@ func checkImportLines(value any, now int64) ([]importLine, error) {
 		}
 		if result.title, err = checkThreadTitle(thread["title"], path+".thread.title"); err != nil {
 			return nil, err
+		}
+		if ts, ok := thread["status"]; ok && ts != nil {
+			if err = checkEnum(ts, path+".thread.status", []string{"open", "closed"}); err != nil {
+				return nil, err
+			}
+			result.threadStatus = ts.(string)
 		}
 		author, err := checkObject(field(line, "author"), path+".author")
 		if err != nil {
@@ -689,10 +695,12 @@ func (m *MockServerClient) importThread(projectID string, line importLine) calml
 	if thread == nil {
 		thread = calmlens.JSON{
 			"id": m.options.CreateID("thr"), "projectId": m.options.ProjectID, "namespace": line.namespace, "key": line.key,
-			"url": nil, "title": nil, "status": "open", "premoderation": nil, "createdAt": line.createdAt,
+			"url": nil, "title": nil, "status": cmp.Or(line.threadStatus, "open"), "premoderation": nil, "createdAt": line.createdAt,
 			"lastPostAt": nil, "revision": int64(1),
 		}
 		m.DatabaseStorage.Threads[text(thread["id"])] = thread
+	} else if line.threadStatus != "" {
+		thread["status"] = line.threadStatus
 	}
 	if url := text(line.url); url != "" {
 		thread["url"] = url
@@ -768,7 +776,7 @@ func (m *MockServerClient) toThread(thread calmlens.JSON) calmlens.JSON {
 
 // listThreads pages a project's threads, newest first, by status, namespace and key.
 func (m *MockServerClient) listThreads(projectID string, q url.Values) (any, error) {
-	size, err := cursorPageQuery(q, "status", "key", "namespace")
+	size, err := cursorPageQuery(q, "status", "key", "keys", "namespace")
 	if err != nil {
 		return nil, err
 	}
@@ -780,6 +788,29 @@ func (m *MockServerClient) listThreads(projectID string, q url.Values) (any, err
 	if q.Has("key") && key == "" {
 		return nil, validation("validation/too-small", "key", key)
 	}
+	var keys []string
+	if q.Has("keys") {
+		rawKeys := q["keys"]
+		if len(rawKeys) == 1 {
+			keys = strings.Split(rawKeys[0], ",")
+		} else {
+			keys = slices.Clone(rawKeys)
+		}
+		if len(keys) == 0 {
+			return nil, validation("validation/too-small", "keys", keys)
+		}
+		if len(keys) > 50 {
+			return nil, validation("validation/too-big", "keys", keys)
+		}
+		for i, entry := range keys {
+			trimmed := strings.TrimSpace(entry)
+			cleaned, kErr := checkString(trimmed, "keys."+strconv.Itoa(i), 1, threadKeyMaxLength)
+			if kErr != nil {
+				return nil, kErr
+			}
+			keys[i] = cleaned
+		}
+	}
 	namespace := ""
 	if q.Has("namespace") {
 		namespace, err = checkString(q.Get("namespace"), "namespace", 1, 64)
@@ -789,11 +820,13 @@ func (m *MockServerClient) listThreads(projectID string, q url.Values) (any, err
 	}
 	items := []calmlens.JSON{}
 	for _, thread := range m.DatabaseStorage.Threads {
-		if thread["projectId"] == projectID && (namespace == "" || thread["namespace"] == namespace) && (!q.Has("status") || thread["status"] == status) && (!q.Has("key") || thread["key"] == key) {
+		if thread["projectId"] == projectID && (namespace == "" || thread["namespace"] == namespace) && (!q.Has("status") || thread["status"] == status) && (!q.Has("key") || thread["key"] == key) && (keys == nil || slices.Contains(keys, text(thread["key"]))) {
 			items = append(items, thread)
 		}
 	}
-	page, err := keysetPage(items, newestFirstOrdering, q.Get("cursor"), "threads:"+projectID+":"+status+":"+key+":"+namespace, size)
+	sortedKeys := slices.Clone(keys)
+	slices.Sort(sortedKeys)
+	page, err := keysetPage(items, newestFirstOrdering, q.Get("cursor"), "threads:"+projectID+":"+status+":"+key+":"+namespace+":"+strings.Join(sortedKeys, ","), size)
 	if err != nil {
 		return nil, err
 	}

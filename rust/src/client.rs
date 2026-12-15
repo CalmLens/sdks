@@ -1789,6 +1789,13 @@ pub(crate) fn id(value: &str) -> Result<String> {
     }
     Ok(percent_encode(value, b"-_.!~*'()"))
 }
+fn normalize_lens(lens: &str) -> Result<&str> {
+    let trimmed = lens.strip_prefix('@').unwrap_or(lens);
+    if trimmed.is_empty() {
+        return Err(invalid_argument("A lens must be a non-empty string"));
+    }
+    Ok(trimmed)
+}
 /// Encodes a CDN transform selector like JavaScript's encodeURI, keeping its separators and
 /// the literal `[` and `]` the CDN matches.
 fn encode_selector(value: &str) -> String {
@@ -2818,6 +2825,9 @@ impl ThreadsClient<'_> {
         query.opt("status", options.status.as_ref());
         query.opt("namespace", options.namespace.as_ref());
         query.opt("key", options.key.as_ref());
+        if let Some(keys) = options.keys.as_ref().filter(|keys| !keys.is_empty()) {
+            query.push("keys", keys.join(","));
+        }
         let request = self
             .0
             .prepare_for("threads.list", Method::GET, &path, &query.0)?;
@@ -3637,9 +3647,10 @@ pub(crate) fn sign_asset_url(
         (Some(asset_id), _) => GrantAsset::Id(asset_id),
         (_, external_id) => GrantAsset::ExternalId(external_id.unwrap_or_default()),
     };
+    let normalized_lens = options.lens.as_deref().map(normalize_lens).transpose()?;
     let location = AssetLocation {
         resource: options.resource.as_ref(),
-        lens: options.lens.as_deref(),
+        lens: normalized_lens,
         transform: options.transform.as_ref(),
         viewer_claims: options.viewer_claims.as_ref(),
     };
@@ -4077,7 +4088,7 @@ impl AssetLocation<'_> {
         let mut url = format!("{asset_url}/{path}");
         let mut selector = Vec::new();
         if let Some(lens) = self.lens {
-            selector.push(format!("@{}", id(lens)?));
+            selector.push(format!("@{}", id(normalize_lens(lens)?)?));
         }
         if let Some(value) = self.transform.filter(|value| !value.is_empty()) {
             selector.push(match value {

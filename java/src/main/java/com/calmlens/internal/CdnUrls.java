@@ -267,6 +267,14 @@ public final class CdnUrls {
     return str(o, "resource", "rendered");
   }
 
+  /** Strips an optional single leading {@code @} and refuses empty or bare {@code "@"} lenses. */
+  public static String normalizeLens(String lens) {
+    if (lens == null) throw argument("A lens must be a non-empty string");
+    String normalized = lens.startsWith("@") ? lens.substring(1) : lens;
+    if (normalized.isEmpty()) throw argument("A lens must be a non-empty string");
+    return normalized;
+  }
+
   /**
    * Appends a resource ({@code rendered} unless one is given), its {@code @lens} and transform
    * selector, and the viewer claims to an asset URL, public or signed.
@@ -278,7 +286,7 @@ public final class CdnUrls {
     String path = RESOURCE_PATHS.getOrDefault(resource, id(resource));
     String url = assetUrl + "/" + path;
     List<String> selector = new ArrayList<>();
-    if (lens != null) selector.add("@" + id(lens));
+    if (lens != null) selector.add("@" + id(normalizeLens(lens)));
     if (transform instanceof String text) { if (!text.isEmpty()) selector.add(transformPath(text)); }
     // Serialized options are already path-safe: unreserved characters, escapes, "=", "," and ".".
     else if (transform != null) selector.add(transformSelector(transform));

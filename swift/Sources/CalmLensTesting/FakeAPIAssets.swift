@@ -947,7 +947,12 @@ extension FakeAPI {
     if bundleSubAssets(item).isEmpty { try fail(ErrorCodes.bundleEmpty) }
     item["bundle"] = item["bundle"].merging([("status", "completed")])
     item["classification"].merge([("status", "processing"), ("updatedAt", J(now()))])
-    return touch(item)
+    touch(item)
+    if completesProcessing {
+      try completeBundleChildren(item)
+      try moderateStored(item, "complete", nil)
+    }
+    return item
   }
 
   /// An API-key upload through an uploader, as the API applies it: the uploader gives the
@@ -1422,12 +1427,123 @@ extension FakeAPI {
   /// its events, or nothing for `pending`.
   @discardableResult
   func moderateStored(_ asset: J, _ trigger: String, _ decision: MockDecision? = nil) throws -> J {
-    let decision = try decision ?? decisionFor(asset, trigger, true)
-    if decision.status == "pending" { return asset }
+    let resolved: MockDecision
+    if let decision {
+      resolved = decision
+    } else if asset["type"].string == "bundle" {
+      resolved = try bundleDecision(asset, trigger)
+    } else {
+      resolved = try decisionFor(asset, trigger, true)
+    }
+    if resolved.status == "pending" { return asset }
 
-    try decided(asset, decision)
-    recordProcessingEvents(asset, decision)
+    try decided(asset, resolved)
+    recordProcessingEvents(asset, resolved)
     return settleVersion(asset)
+  }
+
+  func completeBundleChildren(_ bundle: J) throws {
+    let children = bundleSubAssets(bundle).sorted { lhs, rhs in
+      let lc = lhs["createdAt"].double ?? 0
+      let rc = rhs["createdAt"].double ?? 0
+      if lc != rc { return lc < rc }
+      return (lhs["id"].string ?? "") < (rhs["id"].string ?? "")
+    }
+    for child in children where child["classification"]["status"].string == "processing" && child["upload"]["status"].string == "completed" {
+      try moderateStored(child, "complete", nil)
+    }
+  }
+
+  private static func bundleOutcomeRank(_ status: String?) -> Int {
+    switch status {
+    case "purged": 6
+    case "blocked": 5
+    case "failed": 4
+    case "pending": 3
+    case "age-restricted": 2
+    case "limited": 1
+    default: 0
+    }
+  }
+
+  func bundleDecision(_ bundle: J, _ trigger: String) throws -> MockDecision {
+    let children = bundleSubAssets(bundle).sorted { lhs, rhs in
+      let lc = lhs["createdAt"].double ?? 0
+      let rc = rhs["createdAt"].double ?? 0
+      if lc != rc { return lc < rc }
+      return (lhs["id"].string ?? "") < (rhs["id"].string ?? "")
+    }
+    if children.isEmpty { return try decisionFor(bundle, trigger, true) }
+
+    var winning = "allowed"
+    var childOutcomes: [String] = []
+    childOutcomes.reserveCapacity(children.count)
+    for child in children {
+      let clsStatus = child["classification"]["status"].string ?? ""
+      let childDecision = child["classification"]["moderation"]["decision"].string
+      let effective: String
+      if childDecision == "purged" {
+        effective = "purged"
+      } else if childDecision == "blocked" {
+        effective = "blocked"
+      } else if clsStatus == "failed" {
+        effective = "failed"
+      } else if clsStatus == "completed", let childDecision, childDecision != "pending" {
+        effective = childDecision
+      } else {
+        effective = "pending"
+      }
+      childOutcomes.append(effective)
+      if Self.bundleOutcomeRank(effective) > Self.bundleOutcomeRank(winning) {
+        winning = effective
+      }
+    }
+    if winning == "pending" || winning == "failed" { return try MockDecision(winning) }
+
+    var decision = try MockDecision(winning)
+    if winning != "allowed" {
+      var flagScores: [String: Double] = [:]
+      for (index, child) in children.enumerated() where childOutcomes[index] == winning {
+        let mod = child["classification"]["moderation"]
+        let rawCats = mod["raw"]["categories"]
+        for catValue in mod["flaggedCategories"].items {
+          guard let cat = catValue.string else { continue }
+          let rawScore = rawCats[cat]["score"].double
+          let score = rawScore.flatMap { $0 >= 0.5 ? $0 : nil } ?? 1.0
+          if let prev = flagScores[cat] {
+            if score > prev { flagScores[cat] = score }
+          } else {
+            flagScores[cat] = score
+          }
+        }
+      }
+      for cat in flagScores.keys.sorted() {
+        decision = try decision.flag(cat, flagScores[cat]!)
+      }
+    }
+    var bestRegions: [String: J] = [:]
+    let winningRank = Self.bundleOutcomeRank(winning)
+    for child in children {
+      for entry in child["classification"]["moderation"]["regions"].items {
+        guard let reg = entry["region"].string, !reg.isEmpty,
+          let regStatus = entry["status"].string, Self.bundleOutcomeRank(regStatus) > winningRank
+        else { continue }
+        if let prev = bestRegions[reg] {
+          if Self.bundleOutcomeRank(regStatus) > Self.bundleOutcomeRank(prev["status"].string) {
+            bestRegions[reg] = entry
+          }
+        } else {
+          bestRegions[reg] = entry
+        }
+      }
+    }
+    for reg in bestRegions.keys.sorted() {
+      let entry = bestRegions[reg]!
+      decision = try decision.region(
+        entry["region"].string ?? reg, entry["status"].string ?? "limited",
+        rule: entry["rule"].string ?? "", category: entry["category"].string)
+    }
+    return decision
   }
 
   /// The events the pipeline records when it settles an asset (AssetClassification.ts and

@@ -444,13 +444,13 @@ class AsyncThreads:
     def __init__(self, sync: _client.Threads):
         self._sync = sync
 
-    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, status: DiscussionThreadStatus = _UNSET, key: str = _UNSET, namespace: str = _UNSET, options: RequestOptions | None = None) -> DiscussionThreadPage:
+    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, status: DiscussionThreadStatus = _UNSET, key: str = _UNSET, keys: List[str] = _UNSET, namespace: str = _UNSET, options: RequestOptions | None = None) -> DiscussionThreadPage:
         """Like :meth:`calmlens.client.Threads.list`, awaitable."""
-        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, status=status, key=key, namespace=namespace, options=options))
+        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, status=status, key=key, keys=keys, namespace=namespace, options=options))
 
-    def iter(self, *, page_size: int = _UNSET, status: DiscussionThreadStatus = _UNSET, key: str = _UNSET, namespace: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[DiscussionThread]:
+    def iter(self, *, page_size: int = _UNSET, status: DiscussionThreadStatus = _UNSET, key: str = _UNSET, keys: List[str] = _UNSET, namespace: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[DiscussionThread]:
         """Like :meth:`calmlens.client.Threads.iter`, for ``async for``."""
-        return _aiter(lambda: self._sync.iter(page_size=page_size, status=status, key=key, namespace=namespace, options=options))
+        return _aiter(lambda: self._sync.iter(page_size=page_size, status=status, key=key, keys=keys, namespace=namespace, options=options))
 
     async def retrieve(self, *, thread_id: str, options: RequestOptions | None = None) -> DiscussionThread:
         """Like :meth:`calmlens.client.Threads.retrieve`, awaitable."""

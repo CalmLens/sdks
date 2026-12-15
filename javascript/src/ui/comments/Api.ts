@@ -47,6 +47,22 @@ export class CommentsApiError extends Error {
     this.status = status;
     this.details = details;
   }
+
+  toJSON(): {
+    name: string;
+    message: string;
+    code: string;
+    status: number | undefined;
+    details: unknown;
+  } {
+    return {
+      name: this.name,
+      message: this.message,
+      code: this.code,
+      status: this.status,
+      details: this.details,
+    };
+  }
 }
 
 /** The human check a `human-check/required` refusal asks for, if it is one. */

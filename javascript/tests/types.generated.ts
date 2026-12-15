@@ -1072,7 +1072,7 @@ type T_shared_52 = {
   updatedAt?: number;
 };
 type T_shared_53 = {
-  kind: "asset" | "member" | "api-key" | "author";
+  kind: "asset" | "member" | "api-key" | "author" | "post" | "thread";
   id: string;
   externalId?: string | null;
   sequence: number;
@@ -4222,6 +4222,7 @@ export function checkTypes(): void {
         status?: "open" | "closed";
         namespace?: string;
         key?: string;
+        keys?: string[];
       },
       "threads.list options $"
     >
@@ -4323,7 +4324,13 @@ export function checkTypes(): void {
         posts: {
           id: string;
           parentId?: string | null;
-          thread: { namespace?: string; key: string; url?: string | null; title?: string | null };
+          thread: {
+            namespace?: string;
+            key: string;
+            url?: string | null;
+            title?: string | null;
+            status?: "open" | "closed";
+          };
           author: { id?: string | null; name: string; email?: string | null };
           body: string;
           createdAt: number;

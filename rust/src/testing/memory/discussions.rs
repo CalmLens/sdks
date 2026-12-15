@@ -466,6 +466,7 @@ struct ImportLine {
     parent_id: Option<String>,
     namespace: String,
     key: String,
+    thread_status: Option<String>,
     url: Value,
     title: Value,
     /// `None` for an author with only an email.
@@ -552,7 +553,11 @@ fn check_import_lines(value: Option<&Value>, now: i64) -> Outcome<Vec<ImportLine
         };
         let thread_path = at("thread");
         let thread = check_object(line.get("thread"), &thread_path)?;
-        reject_unknown_keys(thread, &thread_path, &["key", "url", "title", "namespace"])?;
+        reject_unknown_keys(
+            thread,
+            &thread_path,
+            &["key", "url", "title", "namespace", "status"],
+        )?;
         let namespace = if thread.contains_key("namespace") {
             check_string(
                 thread.get("namespace"),
@@ -576,6 +581,13 @@ fn check_import_lines(value: Option<&Value>, now: i64) -> Outcome<Vec<ImportLine
         let title = match thread.get("title") {
             None => Value::Null,
             Some(title) => check_thread_title(title, &format!("{thread_path}.title"))?,
+        };
+        let thread_status = match thread.get("status") {
+            None | Some(Value::Null) => None,
+            Some(value) => {
+                check_enum(Some(value), &format!("{thread_path}.status"), &THREAD_STATUSES)?;
+                value.as_str().map(str::to_owned)
+            }
         };
         let author_path = at("author");
         let author = check_object(line.get("author"), &author_path)?;
@@ -658,6 +670,7 @@ fn check_import_lines(value: Option<&Value>, now: i64) -> Outcome<Vec<ImportLine
             parent_id,
             namespace,
             key,
+            thread_status,
             url,
             title,
             author_id,
@@ -891,7 +904,12 @@ impl Backend {
                 && thread["namespace"] == line.namespace.as_str()
         });
         let index = match found {
-            Some(index) => index,
+            Some(index) => {
+                if let Some(status) = line.thread_status.as_deref() {
+                    self.discussions.threads[index]["status"] = Value::from(status);
+                }
+                index
+            }
             None => {
                 let thread = json!({
                     "id": self.create_id("thr"),
@@ -900,7 +918,7 @@ impl Backend {
                     "key": line.key,
                     "url": null,
                     "title": null,
-                    "status": "open",
+                    "status": line.thread_status.as_deref().unwrap_or("open"),
                     "premoderation": null,
                     "createdAt": line.created_at,
                     "lastPostAt": null,
@@ -995,7 +1013,7 @@ impl Backend {
         project_id: &str,
         q: &HashMap<String, String>,
     ) -> Outcome<Value> {
-        let size = Self::cursor_page_size(q, &["status", "key", "namespace"])?;
+        let size = Self::cursor_page_size(q, &["status", "key", "keys", "namespace"])?;
         let status = q.get("status");
         if status.is_some_and(|status| !THREAD_STATUSES.contains(&status.as_str())) {
             return Err(query_validation(IssueCode::InvalidValue, "status", status));
@@ -1004,6 +1022,28 @@ impl Backend {
         if key.as_deref() == Some("") {
             return Err(query_validation(IssueCode::TooSmall, "key", key.as_ref()));
         }
+        let keys: Option<Vec<String>> = match q.get("keys") {
+            None => None,
+            Some(raw) => {
+                let parts: Vec<&str> = raw.split(',').collect();
+                if parts.is_empty() {
+                    return Err(query_validation(IssueCode::TooSmall, "keys", Some(raw)));
+                }
+                if parts.len() > 50 {
+                    return Err(query_validation(IssueCode::TooBig, "keys", Some(raw)));
+                }
+                let mut parsed = Vec::with_capacity(parts.len());
+                for (index, entry) in parts.into_iter().enumerate() {
+                    parsed.push(check_string(
+                        Some(&Value::from(entry.trim())),
+                        &format!("keys.{index}"),
+                        1,
+                        THREAD_KEY_MAX_LENGTH,
+                    )?);
+                }
+                Some(parsed)
+            }
+        };
         let namespace = q
             .get("namespace")
             .map(|v| check_string(Some(&Value::from(v.as_str())), "namespace", 1, 64))
@@ -1019,12 +1059,20 @@ impl Backend {
                         .as_deref()
                         .is_none_or(|ns| thread["namespace"] == ns)
                     && key.as_deref().is_none_or(|key| thread["key"] == key)
+                    && keys.as_ref().is_none_or(|list| {
+                        thread["key"]
+                            .as_str()
+                            .is_some_and(|tk| list.iter().any(|candidate| candidate == tk))
+                    })
             })
             .collect();
+        let mut sorted_keys = keys.unwrap_or_default();
+        sorted_keys.sort();
         let scope = format!(
-            "threads:{project_id}:{namespace:?}:{}:{}",
+            "threads:{project_id}:{namespace:?}:{}:{}:{}",
             status.map(String::as_str).unwrap_or_default(),
-            key.as_deref().unwrap_or_default()
+            key.as_deref().unwrap_or_default(),
+            sorted_keys.join(",")
         );
         self.newest_first_page(threads, q, &scope, size, Self::thread_json)
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CalmLens;
 
+use CalmLens\Internal\Values;
 use CalmLens\Model\DiscussionThread;
 
 /**
@@ -18,16 +19,31 @@ final class Threads extends Resource
 
     /**
      * One page of the project's threads, newest first, optionally only those with a
-     * `status` (`open` or `closed`) or a page `key`. Pass the page's `nextCursor` as `cursor` and a
-     * `pageSize` (1 to 100, 50 by default).
+     * `status` (`open` or `closed`), a page `key`, or up to 50 page `keys`. Pass the page's
+     * `nextCursor` as `cursor` and a `pageSize` (1 to 100, 50 by default).
      *
-     * @param array{cursor?: string, pageSize?: int, status?: 'open'|'closed', key?: string, namespace?: string} $params
+     * @param array{cursor?: string, pageSize?: int, status?: 'open'|'closed', key?: string, keys?: list<string>, namespace?: string} $params
      * @param RequestOptions $requestOptions
      * @return Collection<DiscussionThread>
      */
     public function list(array $params = [], array $requestOptions = []): Collection
     {
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        if (array_key_exists('keys', $api)) {
+            $keys = $api['keys'];
+            if (!is_array($keys) || !array_is_list($keys)) {
+                Values::invalid('keys must be a list of thread keys');
+            }
+            if (count($keys) > 50) {
+                Values::invalid('keys must have at most 50 entries');
+            }
+            foreach ($keys as $key) {
+                if (!is_string($key) || trim($key) === '' || str_contains($key, ',')) {
+                    Values::invalid('Every thread key must be a non-empty string without commas');
+                }
+            }
+            $api['keys'] = $keys === [] ? null : implode(',', $keys);
+        }
         $path = $this->session->project('threads');
         $page = $this->session->request('GET', $path, query: $api, options: $request);
         return $this->collection(Collection::class, DiscussionThread::class, $page, fn (array $next) => $this->list($next, $requestOptions), $params);
@@ -36,7 +52,7 @@ final class Threads extends Resource
     /**
      * Yields every thread of the project, fetching pages as needed.
      *
-     * @param array{cursor?: string, pageSize?: int, status?: 'open'|'closed', key?: string, namespace?: string} $params
+     * @param array{cursor?: string, pageSize?: int, status?: 'open'|'closed', key?: string, keys?: list<string>, namespace?: string} $params
      * @param RequestOptions $requestOptions
      * @return \Generator<int, DiscussionThread>
      */

@@ -184,4 +184,85 @@ class MockServerChecksTest < Minitest::Test
       assert_equal [[expected_path, expected_code]], issues
     end
   end
+
+  def test_test_inputs_accept_symbol_presets_and_signals
+    assert_equal CalmLens::TestInputs.for_signal('clean'), CalmLens::TestInputs.for_signal(:clean)
+    assert_equal CalmLens::TestInputs.for_signal('harassment.insult'), CalmLens::TestInputs.for_signal(:limited)
+    assert_equal CalmLens::TestInputs::PRESETS[:adult_face], CalmLens::TestInputs.for_signal(:adult_face)
+    assert_equal CalmLens::TestInputs.for_signal('violence', 'image'), CalmLens::TestInputs.for_signal(:violence, :image)
+
+    key = 'a' * 32
+    assert_equal CalmLens::TestInputs.generate_text_code('harassment.insult', key),
+                 CalmLens::TestInputs.generate_text_code(:limited, key)
+    assert_equal CalmLens::TestInputs.generate_compact_code('violence', key),
+                 CalmLens::TestInputs.generate_compact_code(:violence, key)
+    assert_equal CalmLens::TestInputs.generate_media_code('violence', key),
+                 CalmLens::TestInputs.generate_media_code(:violence, key)
+    assert_equal CalmLens::TestInputs.paint_image('clean', key).png,
+                 CalmLens::TestInputs.paint_image(:clean, key).png
+  end
+
+  def test_cdn_normalizes_leading_at_in_lens
+    now = 1_700_000_000_000
+    mock = CalmLens::MockServerClient.new(now: -> { now })
+    bare = mock.cdn.get_asset_url(asset_id: 'ast_1', lens: 'thumb')
+    prefixed = mock.cdn.get_asset_url(asset_id: 'ast_1', lens: '@thumb')
+    assert_equal bare, prefixed
+    assert_operator bare, :end_with?, '/rendered/@thumb'
+
+    bare_signed = mock.cdn.sign_asset_url(asset_id: 'ast_1', lens: 'thumb', expires_in: 60)
+    at_signed = mock.cdn.sign_asset_url(asset_id: 'ast_1', lens: '@thumb', expires_in: 60)
+    assert_equal bare_signed.url, at_signed.url
+
+    ['@', ''].each do |bad|
+      err = assert_raises(CalmLens::InvalidArgumentError) { mock.cdn.get_asset_url(asset_id: 'ast_1', lens: bad) }
+      assert_equal 'sdk/invalid-argument', err.code
+      sign_err = assert_raises(CalmLens::InvalidArgumentError) { mock.cdn.sign_asset_url(asset_id: 'ast_1', lens: bad) }
+      assert_equal 'sdk/invalid-argument', sign_err.code
+    end
+  end
+
+  def test_bundle_aggregates_child_decisions_and_regions
+    moderate = lambda do |input|
+      if input.asset.name == 'bad.png'
+        CalmLens::MockDecision.of('blocked').flag('sexual', 0.91).region('DE', 'purged', 'de-netzwerk')
+      else
+        CalmLens::MockDecision.of('allowed').region('DE', 'limited', 'de-soft')
+      end
+    end
+
+    mock = CalmLens::MockServerClient.new(moderate: moderate)
+    bundle = mock.assets.create(type: 'bundle', name: 'post')
+    mock.assets.create(parent_id: bundle.id, name: 'ok.png', content: { data: 'ok', type: 'image/png' })
+    mock.assets.create(parent_id: bundle.id, name: 'bad.png', content: { data: 'bad', type: 'image/png' })
+    mock.assets.complete_bundle(bundle.id)
+
+    settled = mock.complete_processing(bundle.id)
+    assert_equal 'blocked', settled.classification.moderation.decision
+    assert_equal ['sexual'], settled.classification.moderation.flagged_categories
+    assert_equal([%w[DE purged]], settled.classification.moderation.regions.map { |r| [r.region, r.status] })
+
+    auto_mock = CalmLens::MockServerClient.new(complete_processing: true, moderate: moderate)
+    auto_bundle = auto_mock.assets.create(type: 'bundle', name: 'post')
+    auto_mock.assets.create(parent_id: auto_bundle.id, name: 'ok.png', content: { data: 'ok', type: 'image/png' })
+    auto_mock.assets.create(parent_id: auto_bundle.id, name: 'bad.png', content: { data: 'bad', type: 'image/png' })
+    done = auto_mock.assets.complete_bundle(auto_bundle.id)
+    assert_equal 'blocked', done.classification.moderation.decision
+    assert_equal ['sexual'], done.classification.moderation.flagged_categories
+  end
+
+  def test_threads_list_keys_and_import_thread_status
+    mock = CalmLens::MockServerClient.new
+    mock.discussions.import(posts: [
+                              { id: 'p1', thread: { key: 'alpha', status: 'closed' },
+                                author: { id: 'u1', name: 'A' }, body: 'one', created_at: 1_700_000_000_000 },
+                              { id: 'p2', thread: { key: 'beta' },
+                                author: { id: 'u1', name: 'A' }, body: 'two', created_at: 1_700_000_001_000 },
+                              { id: 'p3', thread: { key: 'gamma', status: 'open' },
+                                author: { id: 'u1', name: 'A' }, body: 'three', created_at: 1_700_000_002_000 }
+                            ])
+    page = mock.threads.list(keys: %w[alpha gamma])
+    assert_equal({ 'gamma' => 'open', 'alpha' => 'closed' }, page.items.to_h { |t| [t.key, t.status] })
+    assert_equal({ 'keys' => 'alpha,gamma' }, mock.requests.last.query)
+  end
 end

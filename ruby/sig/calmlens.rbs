@@ -337,7 +337,7 @@ module CalmLens
   end
 
   class Threads < Resource
-    def list: (?cursor: String, ?page_size: Integer, ?namespace: String, ?status: discussion_thread_status, ?key: String, ?request_options: request_options) -> DiscussionThreadPage
+    def list: (?cursor: String, ?page_size: Integer, ?namespace: String, ?status: discussion_thread_status, ?key: String, ?keys: Array[String], ?request_options: request_options) -> DiscussionThreadPage
     def retrieve: (String thread_id, ?request_options: request_options) -> DiscussionThread
     def update: (String thread_id, ?status: discussion_thread_status, ?premoderation: discussion_premoderation?, ?title: String?, ?url: String?, ?revision: Integer, ?request_options: request_options) -> DiscussionThread
   end
@@ -727,7 +727,7 @@ module CalmLens
     type signal = "clean" | classification_category | "sexual.involving-minors" | "harassment.insult" | "sexual.adult"
                 | "hate.regional-symbol" | "violence.graphic"
     type media_signal = classification_category | "violence.graphic"
-    type input = scenario | Hash[String | Symbol, untyped] | signal
+    type input = scenario | Hash[String | Symbol, untyped] | signal | Symbol
 
     # A painted test image: width by height pixels of 8-bit RGBA in the binary String `rgba`, and
     # the same image as binary PNG bytes in `png`.
@@ -753,10 +753,10 @@ module CalmLens
     COMPACT_CODE_ALIASES: Hash[String, String]
     COMPACT_CODE_LENGTH: Integer
 
-    def self.for_signal: (signal signal, ?("text" | "image") kind) -> scenario
+    def self.for_signal: (signal | Symbol signal, ?("text" | "image" | Symbol) kind) -> scenario
     def self.generate_text_code: (input input, String test_input_key) -> String
     def self.paint_image: (input input, String test_input_key) -> Image
-    def self.generate_media_code: (media_signal signal, String test_input_key) -> String
-    def self.generate_compact_code: (signal signal, String test_input_key) -> String
+    def self.generate_media_code: (media_signal | Symbol signal, String test_input_key) -> String
+    def self.generate_compact_code: (signal | Symbol signal, String test_input_key) -> String
   end
 end

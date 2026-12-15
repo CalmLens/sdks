@@ -2410,6 +2410,8 @@ const (
 	EventResourceKindMember EventResourceKind = "member"
 	EventResourceKindAPIKey EventResourceKind = "api-key"
 	EventResourceKindAuthor EventResourceKind = "author"
+	EventResourceKindPost   EventResourceKind = "post"
+	EventResourceKindThread EventResourceKind = "thread"
 )
 
 // EventResource is the resource an event is about.

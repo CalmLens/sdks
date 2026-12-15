@@ -1448,11 +1448,17 @@ export default class CalmLensServerClient {
         options: ListDiscussionThreadsOptions = {},
         requestOptions?: RequestOptions,
       ): ListPromise<DiscussionThreadPage> =>
-        this.#paginate("threads.list", options, requestOptions, (query) =>
-          this.#send("threads.list", requestOptions, "GET", `${this.#projectPath}/threads`, {
-            query,
-          }),
-        ),
+        this.#paginate("threads.list", options, requestOptions, ({ keys, ...query }) => {
+          if (keys != null && (!Array.isArray(keys) || keys.some((k) => typeof k !== "string"))) {
+            throw invalidArgument("keys must be an array of thread keys");
+          }
+          return this.#send("threads.list", requestOptions, "GET", `${this.#projectPath}/threads`, {
+            query: {
+              ...query,
+              ...(keys?.length ? { keys: keys.join(",") } : {}),
+            },
+          });
+        }),
 
       retrieve: async (
         options: DiscussionThreadIdOptions,

@@ -6,6 +6,8 @@ import {
   type AssetView,
   type CalmLensUpload,
   createUploadController,
+  DEFAULT_MESSAGES,
+  describeUploadItem,
   getAssetView,
   getImageView,
   getPlayedPercent,
@@ -896,6 +898,60 @@ describe("UploadController", () => {
     controller.addFiles([photo()]);
     await settle(controller);
     expect(controller.getSnapshot().items[0]?.errorCode).toBe("sdk/invalid-config");
+  });
+
+  it("distinguishes human-check waiting and interactive states from active uploading", async () => {
+    let resolveCheck!: (token: string) => void;
+    let checkCalls = 0;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), "https://app.example");
+      if (url.pathname.endsWith("/theme")) {
+        return Response.json({ theme: {}, font: null, humanCheck: "invisible" });
+      }
+      if (url.pathname.endsWith("/human-check")) {
+        return Response.json({ pass: "clhp_ok", expiresAt: Date.now() + 60_000 });
+      }
+      if (!new Headers(init?.headers).get("x-calmlens-human-pass")) {
+        return Response.json(
+          {
+            code: "human-check/required",
+            message: "Human check required",
+            details: { mode: "always", action: "upload", projectId: PROJECT_ID },
+          },
+          { status: 403 },
+        );
+      }
+      return Response.json(uploadedAsset("allowed"));
+    }) as typeof fetch;
+
+    const controller = createUploadController({
+      projectId: PROJECT_ID,
+      uploaderId: PRESET_ID,
+      humanCheck: () => {
+        checkCalls++;
+        return new Promise<string>((resolve) => {
+          resolveCheck = resolve;
+        });
+      },
+    });
+    controller.addFiles([photo()]);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+
+    const waitingItem = controller.getSnapshot().items[0]!;
+    expect(waitingItem.stage).toBe("uploading");
+    expect(waitingItem.humanCheck).toBe("interactive");
+    const view = describeUploadItem(waitingItem, DEFAULT_MESSAGES);
+    expect(view.message).toBe(DEFAULT_MESSAGES.humanCheckPrompt);
+    expect(view.progressPercent).toBeUndefined();
+    expect(checkCalls).toBe(1);
+
+    resolveCheck("turnstile-token");
+    await settle(controller);
+    expect(controller.getSnapshot().items[0]).toMatchObject({
+      stage: "complete",
+      status: "allowed",
+      humanCheck: undefined,
+    });
   });
 });
 

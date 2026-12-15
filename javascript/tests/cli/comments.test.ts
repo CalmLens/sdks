@@ -229,6 +229,15 @@ describe("Disqus", () => {
     expect(lines[4]?.author).toEqual({ id: "disqus:noemail", name: "NoEmail", email: null });
     expect(orphans).toBe(1);
   });
+
+  test("parses <isClosed>true</isClosed> on a Disqus thread as status closed", () => {
+    const closedXml = xml
+      .replace('<thread dsq:id="t1">', '<thread dsq:id="t1">\n    <isClosed>true</isClosed>')
+      .replace('<thread dsq:id="t2">', '<thread dsq:id="t2"><isClosed>false</isClosed>');
+    const { lines } = convertDisqus(closedXml);
+    expect(lines.find((entry) => entry.id === "p1")?.thread.status).toBe("closed");
+    expect(lines.find((entry) => entry.id === "p3")?.thread.status).toBeUndefined();
+  });
 });
 
 describe("WordPress", () => {

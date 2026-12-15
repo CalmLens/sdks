@@ -475,13 +475,28 @@ final class FakeAPI: @unchecked Sendable {
   func completeProcessing(_ assetId: String, _ decision: MockDecision?) throws -> J? {
     guard let item = ownAsset(assetId) else { return nil }
     guard item["classification"]["status"].string == "processing" else { throw invalidArgument("Asset \(assetId) isn't processing") }
+    if decision == nil && item["type"].string == "bundle" {
+      try completeBundleChildren(item)
+    }
     try moderateStored(item, "complete", decision)
     return item.copy()
   }
 
   /// Finishes processing every uploaded asset still processing, for `completeProcessing: true`.
+  /// Decides child assets before parent bundles so bundles aggregate their children's settled decisions.
   func completeQueued() throws {
-    for item in projectAssets() where item["classification"]["status"].string == "processing" && item["upload"]["status"].string == "completed" {
+    let queued = projectAssets()
+      .filter { $0["classification"]["status"].string == "processing" && $0["upload"]["status"].string == "completed" }
+      .sorted { lhs, rhs in
+        let lb = lhs["type"].string == "bundle" ? 1 : 0
+        let rb = rhs["type"].string == "bundle" ? 1 : 0
+        if lb != rb { return lb < rb }
+        let lc = lhs["createdAt"].double ?? 0
+        let rc = rhs["createdAt"].double ?? 0
+        if lc != rc { return lc < rc }
+        return (lhs["id"].string ?? "") < (rhs["id"].string ?? "")
+      }
+    for item in queued where item["classification"]["status"].string == "processing" && item["upload"]["status"].string == "completed" {
       try moderateStored(item, "complete", nil)
     }
   }

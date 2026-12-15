@@ -3057,3 +3057,94 @@ func TestMockRejectsInvalidOrPrivateRemoteURLs(t *testing.T) {
 		}
 	}
 }
+
+func TestCDNNormalizesLeadingAtInLens(t *testing.T) {
+	now := int64(1700000000000)
+	c, err := NewServerClient(Options{Now: func() int64 { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bareURL, err := c.CDN.GetAssetURL(calmlens.CDNAssetURLOptions{AssetID: "ast_1", Lens: "thumb"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	atURL, err := c.CDN.GetAssetURL(calmlens.CDNAssetURLOptions{AssetID: "ast_1", Lens: "@thumb"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if atURL != bareURL || !strings.HasSuffix(atURL, "/rendered/@thumb") {
+		t.Fatalf("GetAssetURL lens mismatch: bare=%q at=%q", bareURL, atURL)
+	}
+	bareSigned, err := c.CDN.SignAssetURL(calmlens.SignAssetURLOptions{AssetID: "ast_1", Lens: "thumb", ExpiresIn: 60})
+	if err != nil {
+		t.Fatal(err)
+	}
+	atSigned, err := c.CDN.SignAssetURL(calmlens.SignAssetURLOptions{AssetID: "ast_1", Lens: "@thumb", ExpiresIn: 60})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if atSigned.URL != bareSigned.URL {
+		t.Fatalf("SignAssetURL lens mismatch: bare=%q at=%q", bareSigned.URL, atSigned.URL)
+	}
+	if _, err := c.CDN.GetAssetURL(calmlens.CDNAssetURLOptions{AssetID: "ast_1", Lens: "@"}); calmlens.CodeOf(err) != calmlens.CodeSDKInvalidArgument {
+		t.Fatalf("GetAssetURL('@') code = %q, want %q", calmlens.CodeOf(err), calmlens.CodeSDKInvalidArgument)
+	}
+	if _, err := c.CDN.SignAssetURL(calmlens.SignAssetURLOptions{AssetID: "ast_1", Lens: "@"}); calmlens.CodeOf(err) != calmlens.CodeSDKInvalidArgument {
+		t.Fatalf("SignAssetURL('@') code = %q, want %q", calmlens.CodeOf(err), calmlens.CodeSDKInvalidArgument)
+	}
+}
+
+func TestThreadsListKeysAndImportThreadStatus(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	_, err = c.Discussions.Import(ctx, calmlens.ImportDiscussionsOptions{
+		Posts: []calmlens.DiscussionImportLine{
+			{
+				ID:        "p1",
+				Thread:    calmlens.DiscussionImportThread{Key: "alpha", Status: calmlens.DiscussionThreadStatusClosed},
+				Author:    calmlens.DiscussionImportAuthor{ID: "u1", Name: "A"},
+				Body:      "first",
+				CreatedAt: 1700000000000,
+			},
+			{
+				ID:        "p2",
+				Thread:    calmlens.DiscussionImportThread{Key: "beta"},
+				Author:    calmlens.DiscussionImportAuthor{ID: "u1", Name: "A"},
+				Body:      "second",
+				CreatedAt: 1700000001000,
+			},
+			{
+				ID:        "p3",
+				Thread:    calmlens.DiscussionImportThread{Key: "gamma", Status: calmlens.DiscussionThreadStatusOpen},
+				Author:    calmlens.DiscussionImportAuthor{ID: "u1", Name: "A"},
+				Body:      "third",
+				CreatedAt: 1700000002000,
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := c.Threads.List(ctx, calmlens.ListThreadsOptions{Keys: []string{"alpha", "gamma"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]calmlens.DiscussionThreadStatus{}
+	for _, thread := range page.Items {
+		got[thread.Key] = thread.Status
+	}
+	if len(got) != 2 || got["alpha"] != calmlens.DiscussionThreadStatusClosed || got["gamma"] != calmlens.DiscussionThreadStatusOpen {
+		t.Fatalf("threads.List(Keys) = %+v", got)
+	}
+	reqs := c.Requests()
+	last := reqs[len(reqs)-1]
+	if last.Query.Get("keys") != "alpha,gamma" {
+		t.Fatalf("keys wire query = %q, want alpha,gamma", last.Query.Get("keys"))
+	}
+	if calmlens.EventResourceKindPost != "post" || calmlens.EventResourceKindThread != "thread" {
+		t.Fatalf("unexpected EventResourceKind constants: %q, %q", calmlens.EventResourceKindPost, calmlens.EventResourceKindThread)
+	}
+}
