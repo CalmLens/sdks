@@ -103,4 +103,18 @@ final class PostVisibilityTest extends TestCase
         self::assertSame(['10'], array_column($lines, 'id'));
         self::assertSame('1', $lines[0]['thread']['key']);
     }
+
+    public function testImportsClosedPostsWithClosedThreadStatus(): void
+    {
+        FakeWordPress::post(1, commentStatus: 'open', commentCount: 1);
+        FakeWordPress::post(2, commentStatus: 'closed', commentCount: 1);
+        FakeWordPress::comment(10, 1);
+        FakeWordPress::comment(20, 2);
+
+        $lines = WordPressComments::importLines([10, 20]);
+
+        self::assertCount(2, $lines);
+        self::assertArrayNotHasKey('status', $lines[0]['thread']);
+        self::assertSame('closed', $lines[1]['thread']['status']);
+    }
 }

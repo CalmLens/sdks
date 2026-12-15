@@ -30,6 +30,22 @@ module CalmLens
     # The statuses a regional outcome can give: stricter than allowed.
     REGION_STATUSES = %w[limited age-restricted blocked purged].freeze
     private_constant :REGION_STATUSES
+    # Processing features that can be marked not-evaluated.
+    FEATURES = {
+      'ocr' => 'ocr',
+      'link_detection' => 'linkDetection',
+      'linkDetection' => 'linkDetection',
+      'person_detection' => 'personDetection',
+      'personDetection' => 'personDetection',
+      'people' => 'personDetection',
+      'face_detection' => 'faceDetection',
+      'faceDetection' => 'faceDetection',
+      'faces' => 'faceDetection'
+    }.freeze
+    private_constant :FEATURES
+    # Reasons a processing feature was not evaluated.
+    FEATURE_NOT_EVALUATED_REASONS = %w[not-supported unavailable in-children].freeze
+    private_constant :FEATURE_NOT_EVALUATED_REASONS
 
     # @return [String]
     attr_reader :status
@@ -56,6 +72,7 @@ module CalmLens
       @status = status
       @flags = {}
       @not_evaluated = []
+      @feature_not_evaluated = {}
       @regions = []
     end
 
@@ -158,6 +175,7 @@ module CalmLens
       raise Internal.invalid('text must be a String or nil') unless text.nil? || text.is_a?(String)
       raise Internal.invalid('text_regions must be an Array') unless text_regions.is_a?(Array)
 
+      @feature_not_evaluated.delete('ocr')
       @ocr = { 'text' => text, 'textRegions' => MockDecision.json_copy(text_regions) }
       self
     end
@@ -173,6 +191,7 @@ module CalmLens
     def with_link_detection(qr_codes = [], links = [])
       raise Internal.invalid('qr_codes and links must be Arrays') unless qr_codes.is_a?(Array) && links.is_a?(Array)
 
+      @feature_not_evaluated.delete('linkDetection')
       @link_detection = { 'qrCodes' => MockDecision.json_copy(qr_codes), 'links' => MockDecision.json_copy(links) }
       self
     end
@@ -186,6 +205,7 @@ module CalmLens
     def with_person_detection(people)
       raise Internal.invalid('people must be an Array') unless people.is_a?(Array)
 
+      @feature_not_evaluated.delete('personDetection')
       @people = MockDecision.json_copy(people)
       self
     end
@@ -199,9 +219,38 @@ module CalmLens
     def with_face_detection(faces)
       raise Internal.invalid('faces must be an Array') unless faces.is_a?(Array)
 
+      @feature_not_evaluated.delete('faceDetection')
       @faces = MockDecision.json_copy(faces)
       self
     end
+
+    # Marks a processing feature (`person_detection`, `face_detection`, `ocr` or `link_detection`)
+    # as not assessed (`status: "not-evaluated"` with `reason`, `unavailable` by default).
+    # @param feature [String, Symbol]
+    # @param reason [String, Symbol] `unavailable`, `not-supported` or `in-children`
+    # @return [self]
+    # @raise [InvalidArgumentError] for an unknown feature or reason, or a `pending` or `failed` decision
+    def feature_not_evaluated(feature, reason = 'unavailable')
+      raise Internal.invalid("a #{@status} decision has no findings") if undecided?
+
+      key = FEATURES[feature.to_s]
+      unless key
+        raise Internal.invalid("feature must be one of ocr, link_detection, person_detection, face_detection (got #{feature.inspect})")
+      end
+
+      reason = reason.to_s
+      unless FEATURE_NOT_EVALUATED_REASONS.include?(reason)
+        raise Internal.invalid("reason must be one of #{FEATURE_NOT_EVALUATED_REASONS.join(', ')} (got #{reason.inspect})")
+      end
+
+      @feature_not_evaluated[key] = reason
+      clear_feature_findings(key)
+      self
+    end
+
+    # Why `feature` was not evaluated, or nil when it was.
+    # @api private
+    def feature_not_evaluated_reason(feature) = @feature_not_evaluated[FEATURES[feature.to_s] || feature.to_s]
 
     # What {#with_person_detection} set, or nil.
     # @api private
@@ -252,6 +301,15 @@ module CalmLens
     private
 
     def undecided? = %w[pending failed].include?(@status)
+
+    def clear_feature_findings(key)
+      case key
+      when 'ocr' then @ocr = nil
+      when 'linkDetection' then @link_detection = nil
+      when 'personDetection' then @people = nil
+      when 'faceDetection' then @faces = nil
+      end
+    end
 
     def known_category(category)
       category = category.to_s

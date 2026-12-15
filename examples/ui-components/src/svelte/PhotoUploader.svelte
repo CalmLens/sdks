@@ -1,4 +1,5 @@
 <script lang="ts">
+  import "calmlens/styles.css";
   import { type CalmLensUpload, CalmLensUploader } from "calmlens/svelte";
 
   let { onUploaded }: { onUploaded: (upload: CalmLensUpload) => void } = $props();

@@ -245,6 +245,8 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   "author/token-expired": "Your sign-in expired. Please sign in again.",
   "author/session-invalid": "Your sign-in expired. Please sign in again.",
   "author/session-required": "Sign in to comment.",
+  "client-token/invalid": "We couldn't sign you in. Reload the page and try again.",
+  "client-token/expired": "Your sign-in expired. Reload the page to sign in again.",
   "author-avatar/uploads-disabled": "This site doesn't let you upload a picture.",
   "post-attachments/disabled": "This site doesn't let you add pictures or videos.",
   "post-attachments/too-many": "A comment can have up to 4 pictures or videos.",

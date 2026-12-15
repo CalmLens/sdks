@@ -137,8 +137,7 @@ export interface ComposerWidget {
 
 const DEFAULT_ACCEPT = "image/*,video/*";
 
-const isFileRejection = (code: string | undefined) =>
-  code === "file/not-accepted" || code === "file/too-large";
+const isFileRejection = (code: string | undefined) => Boolean(code?.startsWith("file/"));
 
 const shallowEqualRecords = (
   a: Record<string, unknown> | undefined,

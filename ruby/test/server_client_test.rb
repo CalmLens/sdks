@@ -410,6 +410,36 @@ class ServerClientTest < Minitest::Test
   end
 end
 
+class ServerClientCallbackTest < Minitest::Test
+  def test_on_request_argument_error_propagates_without_invalid_argument_wrapping
+    boom = ArgumentError.new('caller callback rejected event')
+    mock = CalmLens::MockServerClient.new(on_request: ->(_event) { raise boom })
+    error = assert_raises(ArgumentError) { mock.assets.list }
+    assert_same boom, error
+    refute_kind_of CalmLens::InvalidArgumentError, error
+
+    # A failing request (observed inside rescue Error) also lets callback ArgumentError propagate unchanged.
+    failing = CalmLens::MockServerClient.new(on_request: ->(_event) { raise boom })
+    failing_error = assert_raises(ArgumentError) { failing.assets.retrieve('asset_00000000000000000000') }
+    assert_same boom, failing_error
+    refute_kind_of CalmLens::InvalidArgumentError, failing_error
+
+    # Nested SDK call inside on_request unwraps its own callback ArgumentError without leaking CallerError.
+    outer = CalmLens::MockServerClient.new(on_request: lambda { |_event|
+      inner = CalmLens::MockServerClient.new(on_request: ->(_inner) { raise ArgumentError, 'inner' })
+      caught = assert_raises(ArgumentError) { inner.request('GET', '/health-check') }
+      assert_equal 'inner', caught.message
+    })
+    assert_empty outer.assets.list.items
+    assert_equal 1, outer.requests.size
+
+    # cdn.get_asset_info also lets callback ArgumentError propagate unchanged.
+    cdn_mock = CalmLens::MockServerClient.new(on_request: ->(_event) { raise boom })
+    cdn_error = assert_raises(ArgumentError) { cdn_mock.cdn.get_asset_info("#{cdn_mock.cdn_base_url}/assets/#{cdn_mock.project_id}/ast_1") }
+    assert_same boom, cdn_error
+  end
+end
+
 class ClientEnvConfigTest < Minitest::Test
   include ScriptedTransport
 

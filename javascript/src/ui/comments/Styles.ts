@@ -162,7 +162,7 @@ export const COMMENT_RULES = `
 [data-cl-part="comments-list"] > li:first-child > [data-cl-part="comment"] { padding-block-start: 0; }
 [data-cl-part="comment"]:focus { outline: none; }
 [data-cl-part="comment"]:focus-visible { outline: var(--calmlens-focus-width) solid var(--calmlens-focus-ring); outline-offset: var(--calmlens-focus-offset); }
-[data-cl-part="comment-header"] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.875em; }
+[data-cl-part="comment-header"] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; font-size: 0.875em; }
 [data-cl-part="comment-author"] { font-weight: 600; overflow-wrap: anywhere; }
 /* Keep text, media and actions on one reading edge beside the avatar. */
 [data-cl-part="comment"]:has(> [data-cl-part="comment-header"] > [data-cl-part="comments-avatar"]) {

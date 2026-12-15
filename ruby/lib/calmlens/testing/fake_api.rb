@@ -2735,22 +2735,40 @@ module CalmLens
         classification['linkDetection'] = link_detection(asset, decision, text) unless setting.call('linkDetection') == false
         return asset if asset['type'] == 'plaintext-document'
 
-        if setting.call('ocr') == true
-          ocr = decision.ocr_findings || { 'text' => nil, 'textRegions' => [] }
-          classification['ocr'] = { 'status' => 'evaluated', 'textRegions' => ocr['textRegions'] }
-          if !ocr['text'].nil? && asset['content']['status'] == 'stored'
-            asset['content']['extractedText'] = { 'type' => 'string', 'content' => ocr['text'] }
-          end
-        end
-        if setting.call('personDetection') == true
-          classification['personDetection'] = { 'status' => 'evaluated', 'people' => decision.person_findings || [] }
-        end
-        if setting.call('faceDetection') == true
-          ages = features['faceDetection']['ageEstimation'] == true
-          faces = (decision.face_findings || []).map { |face| ages ? face : face.except('ageRange') }
-          classification['faceDetection'] = { 'status' => 'evaluated', 'faces' => faces }
-        end
+        classification['ocr'] = ocr_result(asset, decision) if setting.call('ocr') == true
+        classification['personDetection'] = person_detection_result(decision) if setting.call('personDetection') == true
+        classification['faceDetection'] = face_detection_result(decision, features) if setting.call('faceDetection') == true
         asset
+      end
+
+      def ocr_result(asset, decision)
+        if (reason = decision.feature_not_evaluated_reason('ocr'))
+          return { 'status' => 'not-evaluated', 'reason' => reason }
+        end
+
+        ocr = decision.ocr_findings || { 'text' => nil, 'textRegions' => [] }
+        if !ocr['text'].nil? && asset['content']['status'] == 'stored'
+          asset['content']['extractedText'] = { 'type' => 'string', 'content' => ocr['text'] }
+        end
+        { 'status' => 'evaluated', 'textRegions' => ocr['textRegions'] }
+      end
+
+      def person_detection_result(decision)
+        if (reason = decision.feature_not_evaluated_reason('personDetection'))
+          return { 'status' => 'not-evaluated', 'reason' => reason }
+        end
+
+        { 'status' => 'evaluated', 'people' => decision.person_findings || [] }
+      end
+
+      def face_detection_result(decision, features)
+        if (reason = decision.feature_not_evaluated_reason('faceDetection'))
+          return { 'status' => 'not-evaluated', 'reason' => reason }
+        end
+
+        ages = features['faceDetection']['ageEstimation'] == true
+        faces = (decision.face_findings || []).map { |face| ages ? face : face.except('ageRange') }
+        { 'status' => 'evaluated', 'faces' => faces }
       end
 
       # What a decision reads of an asset's content: an image's bytes (else nil) and a text asset's
@@ -2762,6 +2780,10 @@ module CalmLens
       # What link detection reports for a decided asset: the decision's findings, and in a text asset
       # no QR codes and, unless the decision supplies links, the links in `text` as the API reads them.
       def link_detection(asset, decision, text)
+        if (reason = decision.feature_not_evaluated_reason('linkDetection'))
+          return { 'status' => 'not-evaluated', 'reason' => reason }
+        end
+
         found = decision.link_findings
         if asset['type'] == 'plaintext-document'
           links = found ? found['links'] : TextLinks.links(text).map { |url| { 'url' => url, 'source' => 'text' } }
@@ -2922,6 +2944,7 @@ module CalmLens
         decision = MockDecision.of(winning)
         apply_bundle_flags(decision, children, child_outcomes, winning) unless winning == 'allowed'
         apply_bundle_regions(decision, children, winning)
+        apply_bundle_pending_review(decision, children)
         decision
       end
 
@@ -2968,6 +2991,28 @@ module CalmLens
         best_regions.keys.sort.each do |reg|
           entry = best_regions[reg]
           decision.region(entry['region'], entry['status'], entry['rule'], entry['category'])
+        end
+      end
+
+      def apply_bundle_pending_review(decision, children)
+        uncertain_categories = {}
+        has_uncertain = false
+        has_sampled = false
+        children.each do |child|
+          review = child['classification'].dig('moderation', 'pendingReview')
+          next unless review
+
+          if review['reason'] == 'uncertain'
+            has_uncertain = true
+            Array(review['uncertainCategories']).each { |cat| uncertain_categories[cat] = true }
+          elsif review['reason'] == 'sampled'
+            has_sampled = true
+          end
+        end
+        if has_uncertain
+          decision.pending_review('uncertain', MockClassification::CATEGORIES.select { |cat| uncertain_categories.key?(cat) })
+        elsif has_sampled
+          decision.pending_review('sampled')
         end
       end
 

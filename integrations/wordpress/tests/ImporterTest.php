@@ -286,6 +286,26 @@ final class ImporterTest extends TestCase
         }
     }
 
+    public function testImportLinesSetClosedThreadStatusOnlyWhenClosed(): void
+    {
+        $base = [
+            'id' => 12,
+            'parent' => 0,
+            'postId' => 7,
+            'userId' => 42,
+            'authorName' => 'Ada',
+            'authorEmail' => 'ada@example.com',
+            'content' => 'Hi',
+            'createdAt' => 1_700_000_000_000,
+            'status' => '1',
+        ];
+        $open = ImportLine::build($base, ['url' => 'https://blog.example/hello', 'title' => 'Open', 'status' => 'open']);
+        $closed = ImportLine::build($base, ['url' => 'https://blog.example/hello', 'title' => 'Closed', 'status' => 'closed']);
+
+        self::assertArrayNotHasKey('status', $open['thread']);
+        self::assertSame('closed', $closed['thread']['status']);
+    }
+
     public function testGuestsWithoutAnEmailAddressAreOneAuthorPerComment(): void
     {
         self::assertNotSame(ImportLine::authorId(0, '', 1), ImportLine::authorId(0, '', 2));

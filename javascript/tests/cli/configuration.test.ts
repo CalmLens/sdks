@@ -6,6 +6,7 @@ import {
   applyConfiguration,
   ConfigurationError,
   type ConfigurationFile,
+  formatPlan,
   parseConfiguration,
   planConfiguration,
   readConfigurationState,
@@ -284,3 +285,15 @@ test("the CLI's plan prints the differences and changes nothing", async () => {
     await cleanup();
   }
 }, 120_000);
+
+test("formatPlan uses singular 'matches' for 1 unchanged item and 'match' otherwise", () => {
+  expect(formatPlan({ changes: [], unchanged: 0 })).toBe(
+    "No changes: 0 items already match the file.\n",
+  );
+  expect(formatPlan({ changes: [], unchanged: 1 })).toBe(
+    "No changes: 1 item already matches the file.\n",
+  );
+  expect(formatPlan({ changes: [], unchanged: 2 })).toBe(
+    "No changes: 2 items already match the file.\n",
+  );
+});

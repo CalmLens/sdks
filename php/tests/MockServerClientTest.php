@@ -2064,6 +2064,46 @@ final class MockServerClientTest extends TestCase
         self::assertSame(['sexual'], $autoDone->classification->moderation->flaggedCategories);
     }
 
+    public function testBundlePropagatesPendingReview(): void
+    {
+        $mixedDecision = static fn (string $name): MockDecision => match ($name) {
+            'sampled.png' => MockDecision::of('allowed')->pendingReview('sampled'),
+            'spam.png' => MockDecision::of('limited')->flag('spam', 0.7)->pendingReview('uncertain', ['spam']),
+            'hate-sexual.png' => MockDecision::of('limited')->flag('hate', 0.7)->pendingReview('uncertain', ['hate', 'sexual']),
+            default => MockDecision::of('allowed'),
+        };
+        $autoMock = new MockServerClient(
+            completeProcessing: true,
+            moderate: static fn (MockModerationInput $input) => $mixedDecision($input->asset->name),
+        );
+        $autoClient = $autoMock->client();
+        $autoBundle = $autoClient->assets->create(['type' => 'bundle', 'name' => 'post']);
+        $autoClient->assets->create(['parentId' => $autoBundle->id, 'name' => 'sampled.png', 'content' => ['data' => 'a', 'type' => 'image/png']]);
+        $autoClient->assets->create(['parentId' => $autoBundle->id, 'name' => 'spam.png', 'content' => ['data' => 'b', 'type' => 'image/png']]);
+        $autoClient->assets->create(['parentId' => $autoBundle->id, 'name' => 'hate-sexual.png', 'content' => ['data' => 'c', 'type' => 'image/png']]);
+        $autoDone = $autoClient->assets->completeBundle(['assetId' => $autoBundle->id]);
+        $review = $autoDone->classification->moderation->pendingReview;
+        self::assertNotNull($review);
+        self::assertSame('uncertain', $review->reason);
+        self::assertSame(['sexual', 'hate', 'spam'], $review->uncertainCategories);
+
+        $sampledMock = new MockServerClient(
+            moderate: static fn (MockModerationInput $input) => $input->asset->name === 'sampled.png'
+                ? MockDecision::of('allowed')->pendingReview('sampled')
+                : MockDecision::of('allowed'),
+        );
+        $sampledClient = $sampledMock->client();
+        $sampledBundle = $sampledClient->assets->create(['type' => 'bundle', 'name' => 'post']);
+        $sampledClient->assets->create(['parentId' => $sampledBundle->id, 'name' => 'ok.png', 'content' => ['data' => 'a', 'type' => 'image/png']]);
+        $sampledClient->assets->create(['parentId' => $sampledBundle->id, 'name' => 'sampled.png', 'content' => ['data' => 'b', 'type' => 'image/png']]);
+        $sampledClient->assets->completeBundle(['assetId' => $sampledBundle->id]);
+        $settled = $sampledMock->completeProcessing($sampledBundle->id);
+        $sampledReview = $settled->classification->moderation->pendingReview;
+        self::assertNotNull($sampledReview);
+        self::assertSame('sampled', $sampledReview->reason);
+        self::assertSame([], $sampledReview->uncertainCategories);
+    }
+
     public function testLensNormalizationStripsSingleLeadingAt(): void
     {
         $mock = new MockServerClient(now: static fn (): int => 1_700_000_000_000);

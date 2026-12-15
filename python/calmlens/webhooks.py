@@ -190,8 +190,8 @@ def parse_webhook_event(payload: str | bytes, *, signature: str | None = None, t
         event = json.loads(body)
     except (ValueError, UnicodeDecodeError) as error:
         raise CalmLensWebhookVerificationError(error_codes.SDK_INVALID_WEBHOOK_PAYLOAD, "Webhook body is not valid JSON") from error
-    if not _is_webhook_event(event):
-        raise CalmLensWebhookVerificationError(error_codes.SDK_INVALID_WEBHOOK_PAYLOAD, "Webhook body is not a CalmLens event")
+    if (reason := _webhook_event_error(event)) is not None:
+        raise CalmLensWebhookVerificationError(error_codes.SDK_INVALID_WEBHOOK_PAYLOAD, reason)
     return WebhookEventPayload(event)
 
 
@@ -199,31 +199,61 @@ def _is_number(value: object) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
-def _optional(data: Mapping[str, object], key: str, nullable: bool) -> bool:
-    return key not in data or (nullable and data[key] is None) or isinstance(data[key], str)
+def _missing_or_invalid(data: Mapping[str, object], key: str, label: str | None = None) -> str:
+    name = label or key
+    return f"Webhook event has invalid field '{name}'" if key in data else f"Webhook event is missing required field '{name}'"
 
 
-def _optional_resource(data: Mapping[str, object]) -> bool:
+def _resource_error(resource: object) -> str | None:
     """``resource`` absent, null, or an object with a string ``kind`` and ``id`` and a numeric
     ``sequence``; a kind added later still parses."""
-    resource = data.get("resource")
-    return resource is None or (isinstance(resource, dict) and isinstance(resource.get("kind"), str)
-                                and isinstance(resource.get("id"), str) and _is_number(resource.get("sequence")))
+    if resource is None:
+        return None
+    if not isinstance(resource, dict):
+        return "Webhook event has invalid field 'resource'"
+    for field in ("kind", "id"):
+        if not isinstance(resource.get(field), str):
+            return _missing_or_invalid(resource, field, f"resource.{field}")
+    if not _is_number(resource.get("sequence")):
+        return _missing_or_invalid(resource, "sequence", "resource.sequence")
+    return None
 
 
-def _is_webhook_event(value: object) -> bool:
-    """Whether ``value`` is a webhook body: the fields CalmLens always sends, and the API's types
-    for the other known fields when present. Unknown fields are accepted."""
-    if not isinstance(value, dict) or not all(isinstance(value.get(key), str) for key in ("id", "type", "projectId")):
-        return False
+def _facts_error(data: Mapping[str, object]) -> str | None:
+    if "facts" not in data:
+        return None
+    facts = data["facts"]
+    if not isinstance(facts, list):
+        return "Webhook event has invalid field 'facts'"
+    for index, fact in enumerate(facts):
+        path = f"facts[{index}]"
+        if not isinstance(fact, dict):
+            return f"Webhook event has invalid field '{path}'"
+        if not isinstance(fact.get("key"), str):
+            return _missing_or_invalid(fact, "key", f"{path}.key")
+        if "value" not in fact:
+            return f"Webhook event is missing required field '{path}.value'"
+        if "url" in fact and not isinstance(fact["url"], str):
+            return f"Webhook event has invalid field '{path}.url'"
+    return None
+
+
+def _webhook_event_error(value: object) -> str | None:
+    """Return a field-specific error when ``value`` is not a valid webhook event body."""
+    if not isinstance(value, dict):
+        return "Webhook body is not a CalmLens event object"
+    for key in ("id", "type", "projectId"):
+        if not isinstance(value.get(key), str):
+            return _missing_or_invalid(value, key)
     if not _is_number(value.get("createdAt")):
-        return False
-    facts = value.get("facts", [])
-    return (_optional(value, "severity", False) and _optional(value, "title", False)
-            and _optional(value, "description", True) and _optional_resource(value)
-            and isinstance(facts, list)
-            and all(isinstance(fact, dict) and isinstance(fact.get("key"), str) and "value" in fact
-                    and _optional(fact, "url", False) for fact in facts))
+        return _missing_or_invalid(value, "createdAt")
+    for key, nullable in (("severity", False), ("title", False), ("description", True)):
+        if key not in value:
+            continue
+        field_value = value[key]
+        if not ((nullable and field_value is None) or isinstance(field_value, str)):
+            return f"Webhook event has invalid field '{key}'"
+    return _resource_error(value.get("resource")) or _facts_error(value)
 
 
 def get_event_fact(event: CalmLensObject | Mapping[str, Any], key: str) -> Any:

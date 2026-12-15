@@ -173,6 +173,7 @@ final class CalmLensCommentsProps: ExpoSwiftUI.ViewProps {
   @Field var url: String?
   @Field var title: String?
   @Field var token: String?
+  @Field var requestsTokens: Bool = false
   @Field var baseUrl: String?
   @Field var cdnBaseUrl: String?
   @Field var live: Bool = true
@@ -180,6 +181,7 @@ final class CalmLensCommentsProps: ExpoSwiftUI.ViewProps {
   /// The theme, as JSON.
   @Field var theme: String?
   @Field var autoSize: Bool = true
+  var onTokenRequest = EventDispatcher()
   var onCommentPosted = EventDispatcher()
   var onAutoSize = EventDispatcher()
 }
@@ -249,16 +251,25 @@ struct CalmLensCommentsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   @ObservedObject var props: CalmLensCommentsProps
 
   var body: some View {
+    let request = SendableEventDispatcher(dispatch: props.onTokenRequest)
     VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize, autoSize: props.autoSize) {
       CalmLensComments(
         projectId: props.projectId, thread: props.thread, namespace: props.namespace,
         url: props.url, title: props.title,
-        token: props.token, baseURL: props.baseUrl,
+        token: props.token,
+        getToken: props.requestsTokens ? { @Sendable in
+          do {
+            return try await TextRequests.shared.ask { request($0) }
+          } catch let error as CalmLensError where error.code == CalmLensError.invalidConfig {
+            return nil
+          }
+        } : nil,
+        baseURL: props.baseUrl,
         cdnBaseURL: props.cdnBaseUrl ?? WebViewHumanCheck.defaultCDNBaseURL, messages: CalmLensMessages.comments.with(props.messages),
         live: props.live,
         onCommentPosted: { comment in props.onCommentPosted(["id": comment.id, "status": comment.status, "parentId": comment.parentId as Any]) }
       )
-      .id([props.projectId, props.thread, props.namespace ?? "default", props.url ?? "", props.title ?? "", props.baseUrl ?? "", props.cdnBaseUrl ?? "", String(props.live)])
+      .id([props.projectId, props.thread, props.namespace ?? "default", props.url ?? "", props.title ?? "", props.baseUrl ?? "", props.cdnBaseUrl ?? "", String(props.live), String(props.requestsTokens)])
       .calmLensStyle(style(props.theme))
     }
   }

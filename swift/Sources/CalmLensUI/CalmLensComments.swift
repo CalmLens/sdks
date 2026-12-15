@@ -107,7 +107,7 @@ public struct CalmLensComments: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .siteStyle(model.thread?.theme)
-    .task(id: "\(projectId)|\(thread)|\(namespace ?? "")|\(url ?? "")|\(title ?? "")|\(token ?? "")|\(tokenURL ?? "")|\(resolvedBase ?? "")|\(resolvedCDN)|\(live)") {
+    .task(id: "\(projectId)|\(thread)|\(namespace ?? "")|\(url ?? "")|\(title ?? "")|\(getToken == nil ? (token ?? "") : "")|\(tokenURL ?? "")|\(resolvedBase ?? "")|\(resolvedCDN)|\(live)") {
       model.configure(projectId: projectId, thread: thread, namespace: namespace, url: url, title: title, baseURL: resolvedBase, humanCheck: humanCheck ?? webCheck,
         transport: resolvedTransport, liveTransport: resolvedLiveTransport)
       await model.run(token, getToken: getToken, tokenURL: tokenURL, transport: resolvedTransport, live: live)
@@ -130,7 +130,7 @@ struct CommentsContent: View {
     VStack(alignment: .leading, spacing: 12) {
       if model.loadFailed {
         Text(messages["loadFailed"]).foregroundStyle(style.danger).accessibilityIdentifier("comments.load-failed")
-        Button(messages["retry"]) { Task { await model.load(model.authorToken) } }.accessibilityIdentifier("comments.retry")
+        Button(messages["retry"]) { Task { await model.retry() } }.accessibilityIdentifier("comments.retry")
       } else if let thread = model.thread {
         loaded(thread)
       } else {
@@ -542,8 +542,17 @@ final class CommentsModel: ObservableObject {
   /// The signed-in reader's suspension or ban: the composer gives way to a notice.
   @Published var restriction: AuthorRestriction?
   private(set) var authorToken: String?
+  private var staticToken: String?
+  private var getToken: (@Sendable () async throws -> String?)?
+  private var tokenURL: String?
+  private var tokenTransport: (any CalmLensTransport)?
   private var replyCursors: [String: String] = [:]
   private var loadGeneration: UInt64 = 0
+
+  private static let sessionInvalidCodes: Set<String> = ["author/session-invalid", "author/session-required"]
+  private static let tokenExpiredCodes: Set<String> = ["client-token/expired", "client-token/invalid"]
+
+  private var hasDynamicTokenSource: Bool { getToken != nil || tokenURL != nil }
 
   init(projectId: String, thread: String, namespace: String? = nil, url: String? = nil, title: String? = nil, baseURL: String?, humanCheck: any HumanCheck,
     transport: (any CalmLensTransport)?, liveTransport: (any CalmLensLiveTransport)? = nil)
@@ -579,22 +588,42 @@ final class CommentsModel: ObservableObject {
     replyCursors = [:]
   }
 
+  func setTokenSource(_ token: String?, getToken: (@Sendable () async throws -> String?)? = nil, tokenURL: String? = nil,
+    transport: (any CalmLensTransport)? = nil)
+  {
+    staticToken = token
+    self.getToken = getToken
+    self.tokenURL = tokenURL
+    tokenTransport = transport
+  }
+
+  private func resolveDynamicToken() async -> String? {
+    if let getToken {
+      return try? await getToken()
+    }
+    if let tokenURL, let projectId = client?.projectId {
+      return try? await ClientTokenCodec.fetchToken(from: tokenURL, body: ["projectId": .string(projectId)], transport: tokenTransport)
+    }
+    return nil
+  }
+
   /// Loads the thread, then, with `live`, keeps its live connection until the task is cancelled.
   func run(_ token: String?, getToken: (@Sendable () async throws -> String?)? = nil, tokenURL: String? = nil,
     transport: (any CalmLensTransport)? = nil, live: Bool) async
   {
-    let resolved: String?
-    if let token {
-      resolved = token
-    } else if let getToken {
-      resolved = try? await getToken()
-    } else if let tokenURL, let projectId = client?.projectId {
-      resolved = try? await ClientTokenCodec.fetchToken(from: tokenURL, body: ["projectId": .string(projectId)], transport: transport)
-    } else {
-      resolved = nil
-    }
+    setTokenSource(token, getToken: getToken, tokenURL: tokenURL, transport: transport)
+    let resolved = if let token { token } else { await resolveDynamicToken() }
     await load(resolved)
     if live && !Task.isCancelled { await listen() }
+  }
+
+  /// Re-evaluates `getToken` or `tokenURL` (or reuses the static `token`) and reloads the thread.
+  func retry() async {
+    if hasDynamicTokenSource {
+      await load(await resolveDynamicToken())
+    } else {
+      await load(staticToken ?? authorToken)
+    }
   }
 
   /// Reconnecting waits this long at first, doubling to `liveMaxDelay`, as the widget does.
@@ -707,6 +736,30 @@ final class CommentsModel: ObservableObject {
     } catch let failure as CalmLensError where failure.code == CalmLensError.authorRestricted {
       // Suspended or banned since the thread loaded.
       restriction = AuthorRestriction(failure.details) ?? AuthorRestriction(["status": .string("suspended")])
+    } catch let failure as CalmLensError where Self.sessionInvalidCodes.contains(failure.code) {
+      await client.setSession(nil)
+      if hasDynamicTokenSource, let fresh = await resolveDynamicToken() {
+        authorToken = fresh
+        do {
+          try await client.signIn(token: fresh)
+          signedIn = await client.isSignedIn
+          return try await body(client)
+        } catch let retryFailure as CalmLensError where retryFailure.code == CalmLensError.authorRestricted {
+          restriction = AuthorRestriction(retryFailure.details) ?? AuthorRestriction(["status": .string("suspended")])
+        } catch let retryFailure as CalmLensError {
+          if Self.sessionInvalidCodes.contains(retryFailure.code) || Self.tokenExpiredCodes.contains(retryFailure.code) {
+            await client.setSession(nil)
+            signedIn = false
+          }
+          error = retryFailure.code
+        } catch {
+          self.error = CalmLensError.transportError
+        }
+      } else {
+        if hasDynamicTokenSource { authorToken = nil }
+        signedIn = false
+        error = failure.code
+      }
     } catch let failure as CalmLensError {
       error = failure.code
     } catch {
@@ -745,7 +798,40 @@ final class CommentsModel: ObservableObject {
       }
       let isSignedIn = await client.isSignedIn
       guard generation == loadGeneration else { return }
-      let page = try await client.list(thread: threadKey, sort: order)
+      let page: CommentPage
+      do {
+        page = try await client.list(thread: threadKey, sort: order)
+      } catch let failure as CalmLensError where Self.sessionInvalidCodes.contains(failure.code) {
+        await client.setSession(nil)
+        guard generation == loadGeneration else { return }
+        if hasDynamicTokenSource {
+          let fresh = await resolveDynamicToken()
+          guard generation == loadGeneration else { return }
+          self.authorToken = fresh
+          if let fresh {
+            try await client.signIn(token: fresh)
+            guard generation == loadGeneration else { return }
+          }
+          signedIn = await client.isSignedIn
+          guard generation == loadGeneration else { return }
+          let retried = try await client.list(thread: threadKey, sort: order)
+          guard generation == loadGeneration, !Task.isCancelled else { return }
+          thread = retried.thread
+          comments = retried.posts
+          nextCursor = retried.nextCursor
+          restriction = retried.restriction
+          return
+        }
+        self.authorToken = nil
+        signedIn = false
+        let anonymous = try await client.list(thread: threadKey, sort: order)
+        guard generation == loadGeneration, !Task.isCancelled else { return }
+        thread = anonymous.thread
+        comments = anonymous.posts
+        nextCursor = anonymous.nextCursor
+        restriction = anonymous.restriction
+        return
+      }
       guard generation == loadGeneration, !Task.isCancelled else { return }
       signedIn = isSignedIn
       thread = page.thread
@@ -807,7 +893,7 @@ final class CommentsModel: ObservableObject {
     let urls = files[parent, default: []]
     let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
     defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
-    let reader = authorToken
+    let startingGeneration = loadGeneration
     let posted = await attempt { client in
       let uploads = try urls.map { url in
         let type = try url.resourceValues(forKeys: [.contentTypeKey]).contentType
@@ -815,7 +901,7 @@ final class CommentsModel: ObservableObject {
       }
       return try await client.post(thread: threadKey, parentId: parent, body: body, attachments: uploads, url: threadURL, title: threadTitle)
     }
-    guard reader == authorToken else { return nil }
+    guard startingGeneration == loadGeneration else { return nil }
     if let posted, posted.status != "removed" {
       urls.forEach(cleanupTemporaryUploadURL)
       files[parent] = nil

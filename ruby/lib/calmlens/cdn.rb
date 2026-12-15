@@ -221,14 +221,17 @@ module CalmLens
     # @return [AssetInfo]
     # @raise [APIError] with the CDN's code, such as `signed-url/expired` or `asset/not-available`
     def get_asset_info(url, viewer_claims: nil)
-      base, claims = split_asset_url(url)
-      claims = Internal.normalize(viewer_claims) unless viewer_claims.nil?
-      info = as_operation('cdn.getAssetInfo') { @session.cdn_json("#{base}/info#{viewer_claims_query(claims)}") }
+      info_url = begin
+        base, claims = split_asset_url(url)
+        claims = Internal.normalize(viewer_claims) unless viewer_claims.nil?
+        "#{base}/info#{viewer_claims_query(claims)}"
+      rescue TypeError, ArgumentError, JSON::GeneratorError, EncodingError, URI::Error => e
+        raise InvalidArgumentError.new(SdkErrorCodes::INVALID_ARGUMENT, e.message), cause: e
+      end
+      info = as_operation('cdn.getAssetInfo') { @session.cdn_json(info_url) }
       return AssetInfo.new(info) if asset_info?(info)
 
       raise InvalidResponseError.new(SdkErrorCodes::INVALID_RESPONSE, 'The CDN returned no asset info')
-    rescue TypeError, ArgumentError, JSON::GeneratorError, EncodingError, URI::Error => e
-      raise InvalidArgumentError.new(SdkErrorCodes::INVALID_ARGUMENT, e.message), cause: e
     end
 
     # Fetches content from the CDN with the client's API key.

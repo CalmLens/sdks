@@ -431,6 +431,10 @@ class Picker implements MediaPicker {
         ? PLACEHOLDERS_MORE
         : PLACEHOLDERS
       : 0;
+    const currentFolder = this.#trail.at(-1);
+    const searchPlaceholder = currentFolder
+      ? formatMessage(m.pickerSearchFolder ?? "Search in {folder}", { folder: currentFolder.name })
+      : m.pickerSearch;
     const count = this.#selected.size;
     const countText = count ? formatMessage(m.pickerSelectedCount, { count: String(count) }) : "";
 
@@ -442,7 +446,7 @@ class Picker implements MediaPicker {
             data-cl-part="picker-search"
             autocomplete="off"
             aria-label=${m.pickerSearch}
-            placeholder=${m.pickerSearch}
+            placeholder=${searchPlaceholder}
             .value=${live(this.#searchInputValue)}
             @input=${(event: InputEvent) => {
               const input = event.currentTarget as HTMLInputElement;

@@ -73,4 +73,13 @@ describe("React Native widget contract", () => {
     expect(podspec).toContain("-package-name CalmLensReactNative");
     expect(podspec).toContain("'CalmLensUI' => ['vendor/CalmLensUI/Resources/ui-messages.json']");
   });
+
+  it("wires CalmLensComments token refresh requests through native bridges", () => {
+    expect(nativeEntry).toMatch(/export function CalmLensComments[\s\S]*?requestsTokens=\{requestsTokens\}[\s\S]*?onTokenRequest=/);
+    expect(swiftModule).toMatch(/CalmLensCommentsProps[\s\S]*?@Field var requestsTokens: Bool = false/);
+    expect(swiftModule).toMatch(/CalmLensCommentsProps[\s\S]*?var onTokenRequest = EventDispatcher\(\)/);
+    expect(swiftModule).toMatch(/CalmLensCommentsView[\s\S]*?TextRequests\.shared\.ask/);
+    expect(kotlinModule).toMatch(/CalmLensCommentsProps[\s\S]*?val requestsTokens: Boolean = false/);
+    expect(kotlinModule).toMatch(/View<CalmLensCommentsProps>\("CalmLensCommentsView"\)[\s\S]*?val onTokenRequest by Event/);
+  });
 });

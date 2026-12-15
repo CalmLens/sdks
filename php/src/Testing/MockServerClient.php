@@ -2908,6 +2908,32 @@ final class MockServerClient
         foreach ($bestRegions as $entry) {
             $decision->region($entry['region'], $entry['status'], $entry['rule'], $entry['category'] ?? null);
         }
+        $uncertainCategories = [];
+        $hasUncertain = false;
+        $hasSampled = false;
+        foreach ($children as $child) {
+            $review = $child['classification']['moderation']['pendingReview'] ?? null;
+            if (!is_array($review)) {
+                continue;
+            }
+            if (($review['reason'] ?? null) === 'uncertain') {
+                $hasUncertain = true;
+                foreach ($review['uncertainCategories'] ?? [] as $cat) {
+                    $uncertainCategories[(string) $cat] = true;
+                }
+            } elseif (($review['reason'] ?? null) === 'sampled') {
+                $hasSampled = true;
+            }
+        }
+        if ($hasUncertain) {
+            $ordered = array_values(array_filter(
+                Classification::CATEGORIES,
+                static fn (string $cat): bool => isset($uncertainCategories[$cat]),
+            ));
+            $decision->pendingReview('uncertain', $ordered);
+        } elseif ($hasSampled) {
+            $decision->pendingReview('sampled');
+        }
         return $decision;
     }
 

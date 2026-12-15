@@ -65,6 +65,7 @@ final class WordPressComments
             ], [
                 'url' => (string) get_permalink($post),
                 'title' => (string) $post->post_title,
+                'status' => comments_open($post) ? 'open' : 'closed',
             ]);
         }
         return $lines;

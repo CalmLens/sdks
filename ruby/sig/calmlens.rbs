@@ -657,6 +657,10 @@ module CalmLens
     # The faces that face detection finds in an image (`classification.faceDetection`); `ageRange`
     # only when the upload asks for age estimation.
     def with_face_detection: (Array[Hash[String | Symbol, untyped]] faces) -> self
+    # Marks a processing feature (`person_detection`, `face_detection`, `ocr` or `link_detection`)
+    # as not evaluated (`status: "not-evaluated"` with `reason`).
+    def feature_not_evaluated: (String | Symbol feature, ?(feature_not_evaluated_reason | Symbol) reason) -> self
+    def feature_not_evaluated_reason: (String | Symbol feature) -> feature_not_evaluated_reason?
     def person_findings: () -> Array[Hash[String, untyped]]?
     def face_findings: () -> Array[Hash[String, untyped]]?
     def self.json_copy: (untyped value) -> untyped

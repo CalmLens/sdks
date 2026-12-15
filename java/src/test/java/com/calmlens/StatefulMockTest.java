@@ -1393,6 +1393,31 @@ class StatefulMockTest {
     Asset done = autoMock.client().assets().completeBundle(autoBundle.getId());
     assertEquals(Optional.of(AssetModerationDecision.BLOCKED), decision(done));
     assertEquals(List.of(ModerationCategory.SEXUAL), done.getClassification().getModeration().getFlaggedCategories());
+
+    MockCalmLensServerClient reviewMock = new MockCalmLensServerClient(deterministic().moderate(input -> switch (input.asset().getName()) {
+      case "sampled.png" -> MockDecision.of("allowed").pendingReview("sampled");
+      case "uncertain-profanity.png" -> MockDecision.of("limited").pendingReview("uncertain", List.of("profanity"));
+      case "uncertain-violence.png" -> MockDecision.of("limited").pendingReview("uncertain", List.of("violence"));
+      default -> MockDecision.of("allowed");
+    }));
+    Asset sampledBundle = reviewMock.client().assets().create(AssetCreateParams.builder().setType(AssetCreateType.BUNDLE).setName("sampled").build());
+    reviewMock.client().assets().create(kept("sampled.png").setParentId(sampledBundle.getId()).build());
+    reviewMock.client().assets().create(kept("clean.png").setParentId(sampledBundle.getId()).build());
+    reviewMock.client().assets().completeBundle(sampledBundle.getId());
+    AssetPendingReview sampledReview = reviewMock.completeProcessing(sampledBundle.getId()).getClassification().getModeration().getPendingReview().orElseThrow();
+    assertSame(PendingReviewReason.SAMPLED, sampledReview.getReason());
+    assertEquals(List.of(), sampledReview.getUncertainCategories());
+
+    Asset uncertainBundle = reviewMock.client().assets().create(AssetCreateParams.builder().setType(AssetCreateType.BUNDLE).setName("uncertain").build());
+    reviewMock.client().assets().create(kept("sampled.png").setParentId(uncertainBundle.getId()).build());
+    reviewMock.client().assets().create(kept("uncertain-profanity.png").setParentId(uncertainBundle.getId()).build());
+    reviewMock.client().assets().create(kept("uncertain-violence.png").setParentId(uncertainBundle.getId()).build());
+    reviewMock.client().assets().completeBundle(uncertainBundle.getId());
+    Asset uncertainDone = reviewMock.completeProcessing(uncertainBundle.getId());
+    assertEquals(Optional.of(AssetModerationDecision.LIMITED), decision(uncertainDone));
+    AssetPendingReview uncertainReview = uncertainDone.getClassification().getModeration().getPendingReview().orElseThrow();
+    assertSame(PendingReviewReason.UNCERTAIN, uncertainReview.getReason());
+    assertEquals(List.of(ModerationCategory.VIOLENCE, ModerationCategory.PROFANITY), uncertainReview.getUncertainCategories());
   }
 
   @Test void cdnNormalizesLeadingAtInLens() {

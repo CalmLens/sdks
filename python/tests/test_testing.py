@@ -1546,6 +1546,45 @@ class MockProjectConfigurationTests(unittest.TestCase):
         self.assertEqual(done.classification.moderation.decision, "blocked")
         self.assertEqual(done.classification.moderation.flagged_categories, ["sexual"])
 
+    def test_bundle_propagates_pending_review(self) -> None:
+        from calmlens.testing import mock_decision
+
+        def moderate_mixed(inp):
+            if inp.asset.name == "sampled.png":
+                return mock_decision("allowed").pending_review("sampled")
+            if inp.asset.name == "spam.png":
+                return mock_decision("limited").flag("spam", 0.7).pending_review("uncertain", ["spam"])
+            if inp.asset.name == "hate-sexual.png":
+                return mock_decision("limited").flag("hate", 0.7).pending_review("uncertain", ["hate", "sexual"])
+            return mock_decision("allowed")
+
+        mock = MockCalmLensServerClient(mock_options={"complete_processing": True, "moderate": moderate_mixed})
+        bundle = mock.assets.create(type="bundle", name="post")
+        mock.assets.create(parent_id=bundle.id, name="sampled.png", content={"data": b"a", "type": "image/png"})
+        mock.assets.create(parent_id=bundle.id, name="spam.png", content={"data": b"b", "type": "image/png"})
+        mock.assets.create(parent_id=bundle.id, name="hate-sexual.png", content={"data": b"c", "type": "image/png"})
+        done = mock.assets.complete_bundle(asset_id=bundle.id)
+        review = done.classification.moderation.pending_review
+        assert review is not None
+        self.assertEqual(review.reason, "uncertain")
+        self.assertEqual(review.uncertain_categories, ["sexual", "hate", "spam"])
+
+        def moderate_sampled(inp):
+            if inp.asset.name == "sampled.png":
+                return mock_decision("allowed").pending_review("sampled")
+            return mock_decision("allowed")
+
+        sampled_mock = MockCalmLensServerClient(mock_options={"moderate": moderate_sampled})
+        sampled_bundle = sampled_mock.assets.create(type="bundle", name="post")
+        sampled_mock.assets.create(parent_id=sampled_bundle.id, name="ok.png", content={"data": b"a", "type": "image/png"})
+        sampled_mock.assets.create(parent_id=sampled_bundle.id, name="sampled.png", content={"data": b"b", "type": "image/png"})
+        sampled_mock.assets.complete_bundle(asset_id=sampled_bundle.id)
+        settled = sampled_mock.complete_processing(sampled_bundle.id)
+        sampled_review = settled.classification.moderation.pending_review
+        assert sampled_review is not None
+        self.assertEqual(sampled_review.reason, "sampled")
+        self.assertEqual(sampled_review.uncertain_categories, [])
+
     def test_cdn_normalizes_leading_at_in_lens(self) -> None:
         mock = MockCalmLensServerClient(mock_options={"now": lambda: 1_700_000_000_000})
         bare = mock.cdn.get_asset_url(asset_id="ast_1", lens="thumb")

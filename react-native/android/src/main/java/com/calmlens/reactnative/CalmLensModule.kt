@@ -59,6 +59,7 @@ data class CalmLensCommentsProps(
   val url: String? = null,
   val title: String? = null,
   val token: String? = null,
+  val requestsTokens: Boolean = false,
   val baseUrl: String? = null,
   val cdnBaseUrl: String? = null,
   val live: Boolean = true,
@@ -214,9 +215,10 @@ class CalmLensModule : Module() {
 
     View<CalmLensCommentsProps>("CalmLensCommentsView") {
       val onCommentPosted by Event<Map<String, Any?>>()
+      val onTokenRequest by Event<Map<String, Any?>>()
       Content { props ->
         AutoSizingComposable(view.shadowNodeProxy, EnumSet.of(Direction.VERTICAL)) {
-          key(props.projectId, props.thread, props.namespace, props.url, props.title, props.baseUrl, props.cdnBaseUrl, props.live) {
+          key(props.projectId, props.thread, props.namespace, props.url, props.title, props.baseUrl, props.cdnBaseUrl, props.live, props.requestsTokens) {
             Styled(props.theme) {
             CalmLensComments(
               thread = props.thread,

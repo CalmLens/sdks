@@ -291,7 +291,25 @@ type CheckedAsset = {
   status?: AssetModerationStatus;
   settled: boolean;
   failed?: boolean;
+  failureReason?: string | null;
 };
+
+const FAILURE_REASON_ERROR_CODES: Record<string, string> = {
+  "file-too-large": "file/too-large",
+  "undecodable-content": "file/undecodable-content",
+  "unsupported-format": "file/unsupported-format",
+  "duration-limit": "file/duration-limit",
+  "resolution-limit": "file/resolution-limit",
+  "multiple-tracks": "file/multiple-tracks",
+  "type-mismatch": "file/type-mismatch",
+  "too-many-items": "file/too-many-items",
+  "free-upload-text-limit": "usage/free-uploads-exhausted",
+  "media-limit": "usage/media-limit",
+  "uploads-paused": "usage/uploads-paused",
+};
+
+const failureReasonErrorCode = (reason: string | null | undefined): string | undefined =>
+  reason ? FAILURE_REASON_ERROR_CODES[reason] : undefined;
 
 /** A custom upload is settled once it has a status other than `pending`, or reports none. */
 const checkedCustomUpload = (id: string, status?: AssetModerationStatus): CheckedAsset => ({
@@ -309,6 +327,7 @@ const checkedUploaderUpload = ({ id, classification }: UploadedAsset): CheckedAs
   status: classification.moderation ? (classification.moderation.decision ?? "pending") : undefined,
   settled: classification.status === "completed" || classification.status === "failed",
   failed: classification.status === "failed",
+  failureReason: classification.failureReason,
 });
 
 let nextKey = 0;
@@ -745,7 +764,13 @@ export class UploadController<F extends UploadFile = UploadFile> {
       if (asset.failed) {
         // Checking a failed upload again would find it failed, so `retry` uploads the file again.
         this.#checks.delete(key);
-        this.#update(key, { stage: "failed", progress: null, humanCheck: undefined });
+        const errorCode = failureReasonErrorCode(asset.failureReason);
+        this.#update(key, {
+          stage: "failed",
+          progress: null,
+          humanCheck: undefined,
+          ...(errorCode ? { errorCode } : {}),
+        });
         const item = this.#find(key);
         if (item) this.#options.onFailed?.(item);
         return;

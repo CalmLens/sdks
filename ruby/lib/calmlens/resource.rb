@@ -45,16 +45,21 @@ module CalmLens
       api = api.reject { |key, value| value.nil? && !nullable.include?(key) } unless keep_nil
       outer = Thread.current[:calmlens_operation]
       outer_deadline = Thread.current[deadline_key]
+      outer_resource_call = Thread.current[:calmlens_resource_call]
       deadline_at = call_deadline(outer_deadline, request.delete(:deadline_ms))
       request[:deadline_at] = deadline_at if deadline_at
       Thread.current[:calmlens_operation] ||= operation
       Thread.current[deadline_key] = deadline_at
+      Thread.current[:calmlens_resource_call] = true
       begin
         yield api, request
       ensure
         Thread.current[:calmlens_operation] = outer
         Thread.current[deadline_key] = outer_deadline
+        Thread.current[:calmlens_resource_call] = outer_resource_call
       end
+    rescue Session::CallerError => e
+      raise e.error
     rescue Error
       raise
     rescue KeyError, TypeError, ArgumentError, JSON::GeneratorError, EncodingError, URI::Error, FloatDomainError => e

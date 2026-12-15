@@ -3013,6 +3013,88 @@ func TestMockBundleAggregatesChildDecisionsInPrecedenceOrder(t *testing.T) {
 	}
 }
 
+func TestMockBundlePropagatesPendingReview(t *testing.T) {
+	ctx := context.Background()
+	t.Run("uncertain beats sampled and orders categories canonically", func(t *testing.T) {
+		c, err := NewServerClient(Options{
+			CompleteProcessing: true,
+			Moderate: func(in ModerationInput) *Decision {
+				switch in.Asset.Name {
+				case "sampled.txt":
+					return NewDecision(OutcomeAllowed).PendingReview(PendingReviewSampled)
+				case "spam.txt":
+					return NewDecision(OutcomeLimited).Flag("spam", 0.7, nil).PendingReview(PendingReviewUncertain, "spam")
+				case "hate-sexual.txt":
+					return NewDecision(OutcomeLimited).Flag("hate", 0.7, nil).PendingReview(PendingReviewUncertain, "hate", "sexual")
+				default:
+					return NewDecision(OutcomeAllowed)
+				}
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		bundle, err := c.Assets.CreateBundle(ctx, calmlens.CreateBundleOptions{
+			Name: "Post",
+			SubAssets: []calmlens.BundleSubAsset{
+				{Name: "sampled.txt", Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("a")}},
+				{Name: "spam.txt", Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("b")}},
+				{Name: "hate-sexual.txt", Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("c")}},
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		settled, err := c.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: bundle.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		review := settled.Classification.Moderation.PendingReview
+		if review == nil || review.Reason != calmlens.PendingReviewReasonUncertain {
+			t.Fatalf("pendingReview = %+v, want uncertain", review)
+		}
+		wantCats := []calmlens.Category{calmlens.CategorySexual, calmlens.CategoryHate, calmlens.CategorySpam}
+		if !slices.Equal(review.UncertainCategories, wantCats) {
+			t.Fatalf("uncertainCategories = %v, want %v", review.UncertainCategories, wantCats)
+		}
+	})
+
+	t.Run("sampled propagates when no child is uncertain", func(t *testing.T) {
+		c, err := NewServerClient(Options{
+			Moderate: func(in ModerationInput) *Decision {
+				if in.Queued && in.Trigger != TriggerComplete {
+					return NewDecision(OutcomePending)
+				}
+				if in.Asset.Name == "sampled.txt" {
+					return NewDecision(OutcomeAllowed).PendingReview(PendingReviewSampled)
+				}
+				return NewDecision(OutcomeAllowed)
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		bundle, err := c.Assets.CreateBundle(ctx, calmlens.CreateBundleOptions{
+			Name: "Post",
+			SubAssets: []calmlens.BundleSubAsset{
+				{Name: "ok.txt", Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("a")}},
+				{Name: "sampled.txt", Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("b")}},
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		settled, err := c.CompleteProcessing(bundle.ID, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		review := settled.Classification.Moderation.PendingReview
+		if review == nil || review.Reason != calmlens.PendingReviewReasonSampled || len(review.UncertainCategories) != 0 {
+			t.Fatalf("pendingReview = %+v, want sampled with no uncertainCategories", review)
+		}
+	})
+}
+
 func TestMockRejectsInvalidOrPrivateRemoteURLs(t *testing.T) {
 	c, err := NewServerClient(Options{})
 	if err != nil {

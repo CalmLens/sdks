@@ -21,4 +21,65 @@ class MockDecisionTest < Minitest::Test
                  error.details.slice('category', 'qualifier', 'reason'))
     assert_includes error.details['allowed'], 'harassment-abuse'
   end
+
+  def test_feature_not_evaluated_marks_person_and_face_detection_not_evaluated
+    mock = CalmLens::MockServerClient.new(
+      moderate: lambda do |_input|
+        CalmLens::MockDecision.of('allowed')
+                              .feature_not_evaluated(:person_detection)
+                              .feature_not_evaluated('faceDetection', 'not-supported')
+      end
+    )
+
+    asset = mock.assets.classify(
+      name: 'unavailable.png',
+      content: { data: 'img', type: 'image/png' },
+      processing_options: {
+        retain_content: true,
+        features: { person_detection: { enabled: true }, face_detection: { enabled: true, age_estimation: true } }
+      }
+    )
+    assert_equal 'not-evaluated', asset.classification.person_detection.status
+    assert_equal 'unavailable', asset.classification.person_detection.reason
+    assert_nil asset.classification.person_detection.people
+    assert_equal 'not-evaluated', asset.classification.face_detection.status
+    assert_equal 'not-supported', asset.classification.face_detection.reason
+    assert_nil asset.classification.face_detection.faces
+
+    backfilled = mock.assets.classify_features(asset.id, features: { person_detection: { enabled: true } })
+    assert_equal 'evaluated', backfilled.classification.person_detection.status
+  end
+
+  def test_with_person_detection_overrides_feature_not_evaluated
+    mock = CalmLens::MockServerClient.new(
+      moderate: lambda do |_input|
+        CalmLens::MockDecision.of('allowed')
+                              .feature_not_evaluated(:person_detection)
+                              .with_person_detection([{ 'box' => { 'left' => 0.1, 'top' => 0.1, 'width' => 0.2, 'height' => 0.2 },
+                                                        'confidence' => 0.9 }])
+      end
+    )
+    overridden = mock.assets.classify(
+      name: 'override.png',
+      content: { data: 'img', type: 'image/png' },
+      processing_options: { features: { person_detection: { enabled: true } } }
+    )
+    assert_equal 'evaluated', overridden.classification.person_detection.status
+    assert_equal 1, overridden.classification.person_detection.people.size
+  end
+
+  def test_feature_not_evaluated_refuses_unknown_feature_reason_or_undecided_status
+    bad_feature = assert_raises(CalmLens::InvalidArgumentError) { CalmLens::MockDecision.of('allowed').feature_not_evaluated(:unknown) }
+    assert_equal 'sdk/invalid-argument', bad_feature.code
+
+    bad_reason = assert_raises(CalmLens::InvalidArgumentError) do
+      CalmLens::MockDecision.of('allowed').feature_not_evaluated(:person_detection, 'bad-reason')
+    end
+    assert_equal 'sdk/invalid-argument', bad_reason.code
+
+    undecided = assert_raises(CalmLens::InvalidArgumentError) do
+      CalmLens::MockDecision.of('pending').feature_not_evaluated(:face_detection)
+    end
+    assert_equal 'sdk/invalid-argument', undecided.code
+  end
 end

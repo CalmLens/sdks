@@ -1543,6 +1543,28 @@ extension FakeAPI {
         entry["region"].string ?? reg, entry["status"].string ?? "limited",
         rule: entry["rule"].string ?? "", category: entry["category"].string)
     }
+    var uncertainCategories: Set<String> = []
+    var hasUncertain = false
+    var hasSampled = false
+    for child in children {
+      let review = child["classification"]["moderation"]["pendingReview"]
+      guard review.isObject else { continue }
+      let reason = review["reason"].string
+      if reason == "uncertain" {
+        hasUncertain = true
+        for catValue in review["uncertainCategories"].items {
+          if let cat = catValue.string { uncertainCategories.insert(cat) }
+        }
+      } else if reason == "sampled" {
+        hasSampled = true
+      }
+    }
+    if hasUncertain {
+      let ordered = MockClassification.categories.filter { uncertainCategories.contains($0) }
+      decision = try decision.pendingReview("uncertain", uncertainCategories: ordered)
+    } else if hasSampled {
+      decision = try decision.pendingReview("sampled")
+    }
     return decision
   }
 

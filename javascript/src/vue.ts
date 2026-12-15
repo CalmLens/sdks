@@ -709,11 +709,13 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
       [viewerRoot, view, options, state],
       () => {
         const kind = view.value.kind;
+        const viewerKind = isMountedViewerKind(kind) ? kind : undefined;
         viewers.update(
           viewerRoot.value,
-          isMountedViewerKind(kind) ? kind : undefined,
-          getMountedViewerOptions(options.value, session),
+          viewerKind,
+          getMountedViewerOptions(options.value, session, viewerKind),
           (viewerState, error) => {
+            if (viewerState === "loaded") session.loaded();
             if (viewerState !== "loading") {
               loadError.value = error;
               load.value = viewerState;

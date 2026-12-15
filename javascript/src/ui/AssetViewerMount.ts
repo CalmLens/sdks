@@ -1,6 +1,6 @@
 // Mounts the document, text and spreadsheet viewers for `CalmLensAsset` in every web binding.
 
-import type { AssetOptions, AssetSession, AssetView } from "./Asset";
+import { type AssetOptions, type AssetSession, type AssetView, getAssetView } from "./Asset";
 import { ASSET_VIEWERS, type AssetViewer } from "./viewers";
 import { assetAlt, type ViewerOptions } from "./viewers/ViewerAsset";
 import type { ViewerState } from "./viewers/ViewerBase";
@@ -18,8 +18,10 @@ export const isMountedViewerKind = (kind: AssetView["kind"]): kind is MountedVie
 export const getMountedViewerOptions = (
   options: AssetOptions & { alt?: string },
   session: AssetSession,
+  kind?: MountedViewerKind,
 ): ViewerOptions & Record<string, unknown> => {
   const { src, info } = session.state;
+  const resolvedKind = kind ?? (info ? getAssetView(options, session.state).kind : undefined);
   return {
     src: src!,
     asset: info!,
@@ -28,10 +30,12 @@ export const getMountedViewerOptions = (
     label: assetAlt(options.alt, info),
     onExpired: options.onExpired ? () => session.refresh() : undefined,
     onUnavailable: () => session.unavailable(),
-    pdf: options.document?.pdf,
-    initialPage: options.document?.initialPage,
-    pageSize: options.spreadsheet?.pageSize,
-    getText: options.spreadsheet?.getText,
+    ...(resolvedKind === "document"
+      ? { pdf: options.document?.pdf, initialPage: options.document?.initialPage }
+      : {}),
+    ...(resolvedKind === "spreadsheet"
+      ? { pageSize: options.spreadsheet?.pageSize, getText: options.spreadsheet?.getText }
+      : {}),
   };
 };
 
@@ -58,6 +62,15 @@ export class AssetViewerMount {
       this.destroy();
       return;
     }
+    const scopedOptions = { ...options };
+    if (kind !== "document") {
+      delete scopedOptions.pdf;
+      delete scopedOptions.initialPage;
+    }
+    if (kind !== "spreadsheet") {
+      delete scopedOptions.pageSize;
+      delete scopedOptions.getText;
+    }
     if (root !== this.#root || kind !== this.#kind) {
       this.destroy();
       this.#root = root;
@@ -76,10 +89,10 @@ export class AssetViewerMount {
         });
         this.#observer.observe(root, { attributes: true, attributeFilter: ["data-cl-state"] });
       }
-      this.#viewer = ASSET_VIEWERS[kind](root, options as never) as AssetViewer<never>;
+      this.#viewer = ASSET_VIEWERS[kind](root, scopedOptions as never) as AssetViewer<never>;
       return;
     }
-    this.#viewer?.update(options as never);
+    this.#viewer?.update(scopedOptions as never);
   }
 
   destroy(): void {

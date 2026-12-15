@@ -362,7 +362,10 @@ export const planConfiguration = (
 /** The plan as `calmlens plan` prints it. */
 export const formatPlan = (plan: ConfigurationPlan): string => {
   const items = (count: number) => `${count} item${count === 1 ? "" : "s"}`;
-  if (!plan.changes.length) return `No changes: ${items(plan.unchanged)} already match the file.\n`;
+  if (!plan.changes.length) {
+    const verb = plan.unchanged === 1 ? "matches" : "match";
+    return `No changes: ${items(plan.unchanged)} already ${verb} the file.\n`;
+  }
   const symbol = { create: "+", update: "~", delete: "-" } as const;
   const lines = plan.changes.map((change) => {
     const subject =

@@ -481,6 +481,38 @@ struct ApiCleanupTests {
     let done = try await autoMock.assets.completeBundle(autoBundle.id)
     #expect(done.classification.moderation.decision == .blocked)
     #expect(done.classification.moderation.flaggedCategories == [.sexual])
+
+    let reviewMock = try MockServerClient(moderate: { input in
+      switch input.asset.name {
+      case "sampled.png":
+        return try MockDecision("allowed").pendingReview("sampled")
+      case "uncertain-profanity.png":
+        return try MockDecision("limited").pendingReview("uncertain", uncertainCategories: ["profanity"])
+      case "uncertain-violence.png":
+        return try MockDecision("limited").pendingReview("uncertain", uncertainCategories: ["violence"])
+      default:
+        return try MockDecision("allowed")
+      }
+    })
+    let sampledBundle = try await reviewMock.assets.create(.init(type: .bundle, name: "sampled"))
+    _ = try await reviewMock.assets.create(.content(.bytes(Data("s".utf8), type: "image/png")), .init(name: "sampled.png", parentId: .value(sampledBundle.id)))
+    _ = try await reviewMock.assets.create(.content(.bytes(Data("c".utf8), type: "image/png")), .init(name: "clean.png", parentId: .value(sampledBundle.id)))
+    _ = try await reviewMock.assets.completeBundle(sampledBundle.id)
+    let sampledDone = try reviewMock.completeProcessing(sampledBundle.id)
+    #expect(sampledDone.classification.moderation.pendingReview?.reason == .sampled)
+    #expect(sampledDone.classification.moderation.pendingReview?.uncertainCategories == [])
+
+    let uncertainBundle = try await reviewMock.assets.create(.init(type: .bundle, name: "uncertain"))
+    _ = try await reviewMock.assets.create(.content(.bytes(Data("s".utf8), type: "image/png")), .init(name: "sampled.png", parentId: .value(uncertainBundle.id)))
+    _ = try await reviewMock.assets.create(
+      .content(.bytes(Data("p".utf8), type: "image/png")), .init(name: "uncertain-profanity.png", parentId: .value(uncertainBundle.id)))
+    _ = try await reviewMock.assets.create(
+      .content(.bytes(Data("v".utf8), type: "image/png")), .init(name: "uncertain-violence.png", parentId: .value(uncertainBundle.id)))
+    _ = try await reviewMock.assets.completeBundle(uncertainBundle.id)
+    let uncertainDone = try reviewMock.completeProcessing(uncertainBundle.id)
+    #expect(uncertainDone.classification.moderation.decision == .limited)
+    #expect(uncertainDone.classification.moderation.pendingReview?.reason == .uncertain)
+    #expect(uncertainDone.classification.moderation.pendingReview?.uncertainCategories == [.violence, .profanity])
   }
 
   @Test func cdnNormalizesLeadingAtInLens() async throws {

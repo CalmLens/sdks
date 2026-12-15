@@ -750,8 +750,9 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
       viewers.update(
         viewerRoot.current,
         viewerKind,
-        getMountedViewerOptions(options, session),
+        getMountedViewerOptions(options, session, viewerKind),
         (viewerState, error) => {
+          if (viewerState === "loaded") session.loaded();
           if (viewerState !== "loading")
             setLoad({ key: loadKey, state: viewerState, instant: false, error });
         },

@@ -1462,6 +1462,7 @@ export class CalmLensAssetElement extends BaseElement {
       present(root);
       this.#viewers.update(root, view.kind, viewerOptions, (viewerState, error) => {
         if (viewerState === "loading") return;
+        if (viewerState === "loaded") this.#session.loaded();
         this.dataset.clState = viewerState;
         this.#emit(
           viewerState === "loaded" ? "calmlens-load" : "calmlens-error",

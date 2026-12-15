@@ -3826,6 +3826,39 @@ func (m *MockServerClient) bundleDecision(bundle calmlens.JSON, trigger string) 
 			decision.Region(reg, text(entry["status"]), text(entry["rule"]))
 		}
 	}
+	uncertainCategories := map[string]bool{}
+	hasUncertain := false
+	hasSampled := false
+	for _, child := range children {
+		review := asJSON(section(section(child, "classification"), "moderation")["pendingReview"])
+		if len(review) == 0 {
+			continue
+		}
+		switch text(review["reason"]) {
+		case PendingReviewUncertain:
+			hasUncertain = true
+			if rawCats, ok := review["uncertainCategories"].([]any); ok {
+				for _, rawCat := range rawCats {
+					if cat := text(rawCat); cat != "" {
+						uncertainCategories[cat] = true
+					}
+				}
+			}
+		case PendingReviewSampled:
+			hasSampled = true
+		}
+	}
+	if hasUncertain {
+		ordered := make([]string, 0, len(uncertainCategories))
+		for _, cat := range mockCategories {
+			if uncertainCategories[cat] {
+				ordered = append(ordered, cat)
+			}
+		}
+		decision.PendingReview(PendingReviewUncertain, ordered...)
+	} else if hasSampled {
+		decision.PendingReview(PendingReviewSampled)
+	}
 	return decision, decision.Err()
 }
 

@@ -540,19 +540,68 @@ describe("<calmlens-comments>", () => {
   });
 
   it("keeps a reader whose profile was deleted signed out, quietly, until they press Sign in", async () => {
-    const api = serve({
-      "POST /sessions/sso": ({ body }) =>
-        (body as { silent?: boolean }).silent ? refuse("author/erased", 409) : session(),
-      "GET /posts": () => page([]),
-    });
-    const element = mountElement(api, { token: token("user-1") });
-    fireEvent.click(await within(element).findByRole("button", { name: "msg:sign-in" }));
-    expect(within(element).queryByRole("alert")).toBeNull();
-    await within(element).findByRole("textbox", { name: "msg:composer" });
-    expect(api.find("POST /sessions/sso").map((sent) => sent.body)).toEqual([
-      { token: token("user-1"), silent: true },
-      { token: token("user-1") },
-    ]);
+    const warn = mock((..._messages: unknown[]) => {});
+    const originalWarn = console.warn;
+    console.warn = warn;
+    try {
+      const api = serve({
+        "POST /sessions/sso": ({ body }) =>
+          (body as { silent?: boolean }).silent ? refuse("author/erased", 409) : session(),
+        "GET /posts": () => page([]),
+      });
+      const loadErrors: unknown[] = [];
+      const element = mountElement(api, { token: token("user-1") });
+      element.addEventListener("calmlens-load-error", (event) => loadErrors.push(event.detail));
+      fireEvent.click(await within(element).findByRole("button", { name: "msg:sign-in" }));
+      expect(within(element).queryByRole("alert")).toBeNull();
+      expect(loadErrors).toEqual([]);
+      expect(warn).not.toHaveBeenCalled();
+      await within(element).findByRole("textbox", { name: "msg:composer" });
+      expect(api.find("POST /sessions/sso").map((sent) => sent.body)).toEqual([
+        { token: token("user-1"), silent: true },
+        { token: token("user-1") },
+      ]);
+    } finally {
+      console.warn = originalWarn;
+    }
+  });
+
+  it("notifies onLoadError, console.warn, and shows a clear message when SSO fails with client-token/invalid", async () => {
+    const warn = mock((..._messages: unknown[]) => {});
+    const originalWarn = console.warn;
+    console.warn = warn;
+    try {
+      const badToken = token("user-1");
+      const api = serve({
+        "POST /sessions/sso": () => refuse("client-token/invalid", 401),
+        "GET /posts": () => page([]),
+      });
+      const loadErrors: Array<{ code: string; status?: number }> = [];
+      const element = mountElement(
+        api,
+        { token: badToken },
+        {
+          messages: {
+            ...messages,
+            "client-token/invalid": "msg:client-token-invalid",
+          },
+        },
+      );
+      element.addEventListener("calmlens-load-error", (event) =>
+        loadErrors.push(event.detail as { code: string; status?: number }),
+      );
+
+      const alert = await within(element).findByRole("alert");
+      expect(alert.textContent).toBe("msg:client-token-invalid");
+      expect(loadErrors).toHaveLength(1);
+      expect(loadErrors[0]).toMatchObject({ code: "client-token/invalid", status: 401 });
+      expect(warn).toHaveBeenCalledTimes(1);
+      const logged = String(warn.mock.calls[0]?.[0]);
+      expect(logged).toContain("client-token/invalid");
+      expect(logged).not.toContain(badToken);
+    } finally {
+      console.warn = originalWarn;
+    }
   });
 
   it("asks getToken for a token when the reader presses Sign in", async () => {

@@ -1,7 +1,8 @@
 import json
 import unittest
 
-from calmlens import parse_webhook_event, to_webhook_event_payload, verify_webhook_signature
+from calmlens import (CalmLensWebhookVerificationError, error_codes, parse_webhook_event,
+                      to_webhook_event_payload, verify_webhook_signature)
 from calmlens.webhooks import create_webhook_signature_header
 
 # Shared test vector (packages/sdk-contract/README.md).
@@ -55,6 +56,47 @@ class WebhookTests(unittest.TestCase):
         # Events carry no asset: a stored row's own ``asset`` stays out of the payload too.
         stored = {**event, "asset": {"id": "asset_1"}, "userId": "user-1", "notify": True, "readAt": 1, "updatedAt": 2}
         self.assertEqual(to_webhook_event_payload(stored), event)  # type: ignore[arg-type]
+
+    def test_parse_webhook_event_names_missing_or_invalid_fields(self) -> None:
+        base = {
+            "id": "evt_1",
+            "projectId": "project-1",
+            "type": "asset.allowed",
+            "severity": "low",
+            "title": "Asset allowed",
+            "description": None,
+            "resource": {"kind": "asset", "id": "asset_1", "sequence": 3},
+            "facts": [{"key": "flagged-categories", "value": []}],
+            "createdAt": 1760000000000,
+        }
+        cases: list[tuple[str, object, str]] = [
+            ("non-object", [], "event object"),
+            ("missing-id", {k: v for k, v in base.items() if k != "id"}, "'id'"),
+            ("invalid-id", {**base, "id": 1}, "'id'"),
+            ("missing-type", {k: v for k, v in base.items() if k != "type"}, "'type'"),
+            ("missing-projectId", {k: v for k, v in base.items() if k != "projectId"}, "'projectId'"),
+            ("missing-createdAt", {k: v for k, v in base.items() if k != "createdAt"}, "'createdAt'"),
+            ("bool-createdAt", {**base, "createdAt": True}, "'createdAt'"),
+            ("invalid-severity", {**base, "severity": None}, "'severity'"),
+            ("invalid-title", {**base, "title": 1}, "'title'"),
+            ("invalid-description", {**base, "description": 1}, "'description'"),
+            ("invalid-resource", {**base, "resource": "asset_1"}, "'resource'"),
+            ("missing-resource-id", {**base, "resource": {"kind": "asset", "sequence": 3}}, "'resource.id'"),
+            ("invalid-resource-sequence", {**base, "resource": {"kind": "asset", "id": "a", "sequence": "3"}}, "'resource.sequence'"),
+            ("invalid-facts", {**base, "facts": {"key": "k", "value": 1}}, "'facts'"),
+            ("invalid-fact-entry", {**base, "facts": ["k"]}, "'facts[0]'"),
+            ("missing-fact-key", {**base, "facts": [{"value": 1}]}, "'facts[0].key'"),
+            ("missing-fact-value", {**base, "facts": [{"key": "k"}]}, "'facts[0].value'"),
+            ("invalid-fact-url", {**base, "facts": [{"key": "k", "value": 1, "url": 1}]}, "'facts[0].url'"),
+        ]
+        for name, payload, expected_field in cases:
+            raw = json.dumps(payload)
+            sig = create_webhook_signature_header(raw, TIMESTAMP, SECRET)
+            with self.subTest(name=name):
+                with self.assertRaises(CalmLensWebhookVerificationError) as raised:
+                    parse_webhook_event(raw, signature=sig, timestamp=TIMESTAMP, secret=SECRET, now=NOW)
+                self.assertEqual(raised.exception.code, error_codes.SDK_INVALID_WEBHOOK_PAYLOAD)
+                self.assertIn(expected_field, str(raised.exception))
 
 
 if __name__ == "__main__":

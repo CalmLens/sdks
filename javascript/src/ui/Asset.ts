@@ -455,6 +455,7 @@ export class AssetSession {
   #failed = false;
   #error?: Error;
   #refreshing = false;
+  #refreshPromise?: Promise<string>;
   #resume?: MediaPlayback;
   #generation = 0;
 
@@ -477,6 +478,7 @@ export class AssetSession {
       this.#failed = false;
       this.#error = undefined;
       this.#refreshing = false;
+      this.#refreshPromise = undefined;
       this.#resume = undefined;
     }
     const claimsKey = JSON.stringify(effectiveClaims(this.#src, options.viewerClaims) ?? null);
@@ -503,7 +505,7 @@ export class AssetSession {
 
   /** Fetches the display info when it is needed and not yet fetched or loading. Call once mounted. */
   load(): void {
-    if (!this.#src || this.#options.info || this.#unavailable) return;
+    if (!this.#src || this.#options.info || this.#unavailable || this.#refreshPromise) return;
     const key = this.#key();
     if (this.#infoKey === key || this.#loading === key) return;
     this.#loading = key;
@@ -604,23 +606,32 @@ export class AssetSession {
       this.#onChange();
       throw error;
     }
+    if (this.#refreshPromise) return this.#refreshPromise;
     this.#refreshing = true;
-    try {
-      const src = await onExpired();
-      if (typeof src !== "string" || !src) throw new Error("onExpired returned no asset URL");
-      if (generation === this.#generation) {
-        this.#src = src;
-        this.#onChange();
+    let task: Promise<string> | undefined;
+    task = (async () => {
+      try {
+        const src = await onExpired();
+        if (typeof src !== "string" || !src) throw new Error("onExpired returned no asset URL");
+        if (this.#refreshPromise === task) this.#refreshPromise = undefined;
+        if (generation === this.#generation) {
+          this.#loading = undefined;
+          this.#src = src;
+          this.#onChange();
+        }
+        return src;
+      } catch (error) {
+        if (this.#refreshPromise === task) this.#refreshPromise = undefined;
+        if (generation === this.#generation) {
+          this.#unavailable = true;
+          this.#error = toError(error, "Failed to refresh asset URL");
+          this.#onChange();
+        }
+        throw error;
       }
-      return src;
-    } catch (error) {
-      if (generation === this.#generation) {
-        this.#unavailable = true;
-        this.#error = toError(error, "Failed to refresh asset URL");
-        this.#onChange();
-      }
-      throw error;
-    }
+    })();
+    this.#refreshPromise = task;
+    return task;
   }
 
   /** For a video or audio element's `error`: where it was, so it resumes beneath a fresh URL. */

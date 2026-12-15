@@ -4049,6 +4049,23 @@ class MockCalmLensServerClient(CalmLensServerClient):
         for reg in sorted(best_regions):
             entry = best_regions[reg]
             decision.region(entry["region"], cast(MockRegionalStatus, entry["status"]), entry["rule"], entry.get("category"))
+        uncertain_categories: set[str] = set()
+        has_uncertain = False
+        has_sampled = False
+        for child in children:
+            review = (child["classification"].get("moderation") or {}).get("pendingReview")
+            if not review:
+                continue
+            if review.get("reason") == "uncertain":
+                has_uncertain = True
+                for cat in review.get("uncertainCategories") or ():
+                    uncertain_categories.add(str(cat))
+            elif review.get("reason") == "sampled":
+                has_sampled = True
+        if has_uncertain:
+            decision.pending_review("uncertain", [cat for cat in CATEGORIES if cat in uncertain_categories])
+        elif has_sampled:
+            decision.pending_review("sampled")
         return decision
 
     def _moderate_stored(self, asset: dict[str, Any], trigger: MockModerationTrigger,

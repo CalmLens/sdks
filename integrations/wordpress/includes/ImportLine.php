@@ -33,7 +33,7 @@ final class ImportLine
      * @param array{id: int, parent: int, postId: int, userId: int, authorName: string, authorEmail: string, content: string, createdAt: int, status: string} $comment
      *        `content` is the comment's HTML as WordPress stores it; `createdAt` is in milliseconds;
      *        `status` is its `comment_approved`.
-     * @param array{url: ?string, title: string} $post
+     * @param array{url: ?string, title: string, status?: string} $post
      * @return array<string, mixed> its line, with its whole text: a caller fits a text that `isTooLong`.
      */
     public static function build(array $comment, array $post): array
@@ -55,6 +55,9 @@ final class ImportLine
         $title = self::truncate(trim(html_entity_decode(strip_tags($post['title']), ENT_QUOTES | ENT_HTML5, 'UTF-8')), self::TITLE_MAX_LENGTH);
         if ($title !== '') {
             $thread['title'] = $title;
+        }
+        if (($post['status'] ?? null) === 'closed') {
+            $thread['status'] = 'closed';
         }
         return [
             'id' => (string) $comment['id'],

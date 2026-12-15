@@ -5,8 +5,13 @@
 
 export * from "./hooks";
 import { requireNativeModule, requireNativeView } from "expo";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { nextMeasuredHeight, resolveAutoSizeStyle } from "./autoSize";
+import {
+  type CommentsTokenState,
+  createCommentsTokenController,
+  hasAsyncCommentsTokenSource,
+} from "./commentsToken";
 import {
   type NativeSyntheticEvent,
   Platform,
@@ -309,16 +314,23 @@ const CalmLens = requireNativeModule<{
   mediaLoaded(playerId: string): Promise<void>;
 }>("CalmLens");
 
-/** Answers a view's request for text, such as an upload token, with what `get` resolves to. */
-const answerText = (requestId: string, get: (() => Promise<string>) | undefined) => {
+/** Answers a view's request for text, such as an upload or comments token, with what `get` resolves to. */
+const answerText = (
+  requestId: string,
+  get: (() => Promise<string | null | undefined>) | undefined,
+) => {
   if (!get) {
     void CalmLens.resolveText(requestId, null, "No callback provided");
     return;
   }
   get().then(
-    (text) => CalmLens.resolveText(requestId, text, null),
+    (text) => CalmLens.resolveText(requestId, text ?? null, null),
     (error: unknown) =>
-      CalmLens.resolveText(requestId, null, error instanceof Error ? error.message : String(error)),
+      CalmLens.resolveText(
+        requestId,
+        null,
+        error instanceof Error ? error.message : String(error),
+      ),
   );
 };
 type NativeProps = Record<string, unknown> & { style?: StyleProp<ViewStyle> };
@@ -454,7 +466,7 @@ export function CalmLensComments({
   ...props
 }: CalmLensCommentsProps): ReactNode {
   const autoSize = useAutoSizeStyle(style);
-  const { resolvedToken, pending } = useResolvedCommentsToken({
+  const { resolvedToken, pending, requestsTokens, refresh } = useResolvedCommentsToken({
     projectId: props.projectId,
     token,
     getToken,
@@ -466,6 +478,10 @@ export function CalmLensComments({
       {...props}
       theme={themeProp(theme)}
       token={resolvedToken}
+      requestsTokens={requestsTokens}
+      onTokenRequest={(event: Event<{ requestId: string }>) =>
+        answerText(event.nativeEvent.requestId, requestsTokens ? refresh : undefined)
+      }
       onCommentPosted={(event: Event<PostedComment>) => onCommentPosted?.(event.nativeEvent)}
       autoSize={Platform.OS === "ios" ? autoSize.autoSize : undefined}
       onAutoSize={autoSize.onAutoSize}
@@ -485,14 +501,10 @@ function answerPick(
   );
 }
 
-type CommentsTokenState = {
-  resolvedToken: string | null;
-  pending: boolean;
-};
-
 /**
  * The token as a string: waits for an initial async `getToken` or `tokenUrl` request to resolve
- * before mounting as signed-out, and keeps the latest `getToken` callback in a ref.
+ * before mounting as signed-out, keeps the latest `getToken` callback in a ref, and re-evaluates
+ * it when native requests a fresh token on Retry or session/token invalidation.
  */
 function useResolvedCommentsToken({
   projectId,
@@ -504,9 +516,12 @@ function useResolvedCommentsToken({
   token: string | null | undefined;
   getToken: (() => Promise<string | null>) | undefined;
   tokenUrl: string | undefined;
-}): CommentsTokenState {
-  const hasExplicitToken = token !== undefined;
-  const hasAsyncSource = !hasExplicitToken && (getToken !== undefined || tokenUrl !== undefined);
+}): CommentsTokenState & {
+  requestsTokens: boolean;
+  refresh: () => Promise<string | null>;
+} {
+  const hasGetToken = getToken !== undefined;
+  const hasAsyncSource = hasAsyncCommentsTokenSource({ token, getToken, tokenUrl });
   const getterRef = useRef(getToken);
   getterRef.current = getToken;
 
@@ -514,36 +529,52 @@ function useResolvedCommentsToken({
     resolvedToken: hasAsyncSource ? null : (token ?? null),
     pending: hasAsyncSource,
   }));
+  const controllerRef = useRef<ReturnType<typeof createCommentsTokenController> | null>(null);
 
   useEffect(() => {
-    if (!hasAsyncSource) return;
-    let current = true;
-    setState((prev) => (prev.pending ? prev : { resolvedToken: prev.resolvedToken, pending: true }));
-    Promise.resolve()
-      .then(() =>
-        getterRef.current
-          ? getterRef.current()
-          : tokenUrl
-            ? fetchTokenFromUrl(tokenUrl, { projectId })
-            : null,
-      )
-      .then(
-        (value) => {
-          if (current) setState({ resolvedToken: value ?? null, pending: false });
-        },
-        () => {
-          if (current) setState({ resolvedToken: null, pending: false });
-        },
-      );
+    const controller = createCommentsTokenController(
+      {
+        projectId,
+        token,
+        getToken: hasGetToken ? () => getterRef.current?.() ?? Promise.resolve(null) : undefined,
+        tokenUrl,
+      },
+      fetchTokenFromUrl,
+      setState,
+    );
+    controllerRef.current = controller;
+    if (!hasAsyncSource) {
+      return () => {
+        controller.dispose();
+        if (controllerRef.current === controller) controllerRef.current = null;
+      };
+    }
+    void controller.loadInitial();
     return () => {
-      current = false;
+      controller.dispose();
+      if (controllerRef.current === controller) controllerRef.current = null;
     };
-  }, [hasAsyncSource, projectId, tokenUrl]);
+  }, [hasAsyncSource, hasGetToken, projectId, token, tokenUrl]);
+
+  const refresh = useCallback(async (): Promise<string | null> => {
+    if (!hasAsyncSource) return token ?? null;
+    if (controllerRef.current) return controllerRef.current.refresh();
+    return getterRef.current
+      ? ((await getterRef.current()) ?? null)
+      : tokenUrl
+        ? await fetchTokenFromUrl(tokenUrl, { projectId })
+        : null;
+  }, [hasAsyncSource, projectId, token, tokenUrl]);
 
   if (!hasAsyncSource) {
-    return { resolvedToken: token ?? null, pending: false };
+    return {
+      resolvedToken: token ?? null,
+      pending: false,
+      requestsTokens: false,
+      refresh,
+    };
   }
-  return state;
+  return { ...state, requestsTokens: true, refresh };
 }
 
 /**

@@ -15,8 +15,9 @@ module CalmLens
     # The `X-CalmLens-Client` every request sends: the SDK's name and version, as in its User-Agent.
     CLIENT_HEADER = "calmlens-ruby/#{VERSION}".freeze
 
-    # Raised through the transport so an exception from the caller's streaming block is
-    # re-raised unchanged instead of being mistaken for a network failure.
+    # Raised through the transport and {Resource#call} so an exception from a caller callback
+    # (`on_request`, streaming `cdn.serve` block, logger, etc.) is re-raised unchanged instead of
+    # being mistaken for a network, timeout or argument error.
     class CallerError < Exception # rubocop:disable Lint/InheritException
       attr_reader :error
 
@@ -130,19 +131,9 @@ module CalmLens
         next response.tap { response.body(limit: limit) } unless block
 
         streaming = Response.new(status: response.status, headers: response.headers) do |&sink|
-          response.each_chunk do |chunk|
-            sink.call(chunk)
-          rescue StandardError => e
-            raise CallerError, e
-          end
+          response.each_chunk { |chunk| invoke_callback { sink.call(chunk) } }
         end
-        begin
-          block.call(streaming)
-        rescue CallerError
-          raise
-        rescue StandardError => e
-          raise CallerError, e
-        end
+        invoke_callback { block.call(streaming) }
       end
     end
 
@@ -259,6 +250,10 @@ module CalmLens
         pause(value)
         attempt += 1
       end
+    rescue CallerError => e
+      raise if Thread.current[:calmlens_resource_call]
+
+      raise e.error
     end
 
     # The whole-attempt limit in seconds, none without an upload timeout or a call deadline. The
@@ -322,7 +317,7 @@ module CalmLens
                 path: loggable_path(request.url, context[:authenticate]), attempt: context[:attempt] + 1,
                 status: context[:status] || error&.status, request_id: context[:request_id] || error&.request_id,
                 error_code: error&.code, duration_ms: duration_ms, server_timing: timing, client_overhead_ms: overhead }
-      @on_request&.call(event)
+      invoke_callback { @on_request.call(event) } if @on_request
       log(:info) do
         outcome = if delay
                     "retrying in #{delay}s"
@@ -346,7 +341,21 @@ module CalmLens
       return unless @logger
       return if level == :debug && @log_level != 'debug'
 
-      @logger.public_send(level, &)
+      invoke_callback { @logger.public_send(level, &) }
+    end
+
+    # Runs a user-supplied callback (`on_request`, streaming block, logger) so any StandardError it
+    # raises escapes transport and {Resource#call} error-wrapping unchanged.
+    def invoke_callback
+      outer = Thread.current[:calmlens_resource_call]
+      Thread.current[:calmlens_resource_call] = nil
+      yield
+    rescue CallerError
+      raise
+    rescue StandardError => e
+      raise CallerError, e
+    ensure
+      Thread.current[:calmlens_resource_call] = outer
     end
 
     # One attempt: `[:ok, result]`, `[:error, error]` for an error response, or `[:retry, seconds]`.
@@ -401,8 +410,6 @@ module CalmLens
       else
         handler.call(returned.is_a?(Response) ? returned : adapt(returned))
       end
-    rescue CallerError => e
-      raise e.error
     rescue Error
       raise
     rescue ::Timeout::Error => e

@@ -73,6 +73,14 @@ export function renderAssetPreview(options: AssetProps) {
       return `<audio controls src="${url(view.src)}"></audio>`;
     case "text":
     case "document":
+      return src && info
+        ? renderViewerPreview(view.kind, {
+            src,
+            asset: info,
+            label: alt,
+            viewerClaims,
+          })
+        : "";
     case "spreadsheet":
       return src && info
         ? renderViewerPreview(view.kind, {

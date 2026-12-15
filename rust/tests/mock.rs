@@ -1,7 +1,7 @@
 mod common;
 use calmlens::{
     models::*,
-    testing::{MockOptions, MockResponse, MockServerClient},
+    testing::{create_mock_api_key, MockApiKeyGrant, MockOptions, MockResponse, MockServerClient},
     AttemptEvent, ErrorCode, ServerClient,
 };
 use common::{complete, typed};
@@ -1116,6 +1116,121 @@ async fn bundle_aggregates_child_decisions_and_regions() {
         auto_mod.flagged_categories,
         vec![ClassificationCategory::Sexual]
     );
+
+    let review_mock = MockServerClient::in_memory(MockOptions::new().moderate(
+        |input: &MockModerationInput| -> MockDecision {
+            match input.asset.name.as_str() {
+                "sampled.png" => MockDecision::new(MockOutcome::Allowed)
+                    .pending_review("sampled", &[])
+                    .unwrap(),
+                "uncertain-profanity.png" => MockDecision::new(MockOutcome::Limited)
+                    .pending_review("uncertain", &["profanity"])
+                    .unwrap(),
+                "uncertain-violence.png" => MockDecision::new(MockOutcome::Limited)
+                    .pending_review("uncertain", &["violence"])
+                    .unwrap(),
+                _ => MockDecision::new(MockOutcome::Allowed),
+            }
+        },
+    ))
+    .unwrap();
+    let sampled_bundle = review_mock
+        .assets()
+        .create(SubmitAsset::bundle("sampled"))
+        .await
+        .unwrap();
+    review_mock
+        .assets()
+        .create(
+            SubmitAsset::new("sampled.png", Content::bytes(b"s".to_vec(), "image/png"))
+                .parent_id(sampled_bundle.id.clone()),
+        )
+        .await
+        .unwrap();
+    review_mock
+        .assets()
+        .create(
+            SubmitAsset::new("clean.png", Content::bytes(b"c".to_vec(), "image/png"))
+                .parent_id(sampled_bundle.id.clone()),
+        )
+        .await
+        .unwrap();
+    review_mock
+        .assets()
+        .complete_bundle(AssetId::new(sampled_bundle.id.clone()))
+        .await
+        .unwrap();
+    let sampled_done = review_mock
+        .complete_processing(&sampled_bundle.id, None)
+        .unwrap();
+    let sampled_review = sampled_done
+        .classification
+        .moderation
+        .pending_review
+        .unwrap();
+    assert_eq!(sampled_review.reason, PendingReviewReason::Sampled);
+    assert!(sampled_review.uncertain_categories.is_empty());
+
+    let uncertain_bundle = review_mock
+        .assets()
+        .create(SubmitAsset::bundle("uncertain"))
+        .await
+        .unwrap();
+    review_mock
+        .assets()
+        .create(
+            SubmitAsset::new("sampled.png", Content::bytes(b"s".to_vec(), "image/png"))
+                .parent_id(uncertain_bundle.id.clone()),
+        )
+        .await
+        .unwrap();
+    review_mock
+        .assets()
+        .create(
+            SubmitAsset::new(
+                "uncertain-profanity.png",
+                Content::bytes(b"p".to_vec(), "image/png"),
+            )
+            .parent_id(uncertain_bundle.id.clone()),
+        )
+        .await
+        .unwrap();
+    review_mock
+        .assets()
+        .create(
+            SubmitAsset::new(
+                "uncertain-violence.png",
+                Content::bytes(b"v".to_vec(), "image/png"),
+            )
+            .parent_id(uncertain_bundle.id.clone()),
+        )
+        .await
+        .unwrap();
+    review_mock
+        .assets()
+        .complete_bundle(AssetId::new(uncertain_bundle.id.clone()))
+        .await
+        .unwrap();
+    let uncertain_done = review_mock
+        .complete_processing(&uncertain_bundle.id, None)
+        .unwrap();
+    assert_eq!(
+        uncertain_done.classification.moderation.decision,
+        Some(AssetModerationDecision::Limited)
+    );
+    let uncertain_review = uncertain_done
+        .classification
+        .moderation
+        .pending_review
+        .unwrap();
+    assert_eq!(uncertain_review.reason, PendingReviewReason::Uncertain);
+    assert_eq!(
+        uncertain_review.uncertain_categories,
+        vec![
+            ClassificationCategory::Violence,
+            ClassificationCategory::Profanity
+        ]
+    );
 }
 
 #[test]
@@ -1228,4 +1343,46 @@ async fn threads_list_keys_import_thread_status_and_event_resource_kinds() {
         serde_json::to_value(EventResourceKind::Thread).unwrap(),
         json!("thread")
     );
+}
+
+#[tokio::test]
+async fn mock_api_key_grant_download_and_share_allow_cdn_serve_and_fetch_cdn() {
+    let api_key = create_mock_api_key(&[MockApiKeyGrant::download(), MockApiKeyGrant::share()]);
+    let mock = MockServerClient::in_memory(MockOptions::new().api_key(api_key)).unwrap();
+    let asset = mock
+        .assets()
+        .classify(
+            SubmitAsset::new(
+                "photo.png",
+                Content::bytes(b"png-bytes".as_slice(), "image/png"),
+            )
+            .visibility(Visibility::Private)
+            .processing_options(ProcessingOptions::new().retain_content(true)),
+        )
+        .await
+        .unwrap();
+
+    let served = mock
+        .cdn()
+        .serve(
+            CdnRequest::new()
+                .asset_id(&asset.id)
+                .resource(CdnResource::Original),
+        )
+        .await
+        .unwrap();
+    assert_eq!(served.status(), 200);
+    assert_eq!(served.bytes().await.unwrap().as_ref(), b"png-bytes");
+
+    let signed = mock
+        .cdn()
+        .sign_asset_url(
+            SignAssetUrlOptions::new()
+                .asset_id(&asset.id)
+                .resource(CdnResource::Original),
+        )
+        .unwrap();
+    let fetched = mock.fetch_cdn(&signed.url).await.unwrap();
+    assert_eq!(fetched.status(), 200);
+    assert_eq!(fetched.bytes().await.unwrap().as_ref(), b"png-bytes");
 }

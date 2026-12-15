@@ -70,6 +70,8 @@ export interface CalmLensMessages {
   useCamera: string;
   /** The media picker's search box. */
   pickerSearch: string;
+  /** The media picker's search box when inside a subfolder; `{folder}` is replaced with the folder name. */
+  pickerSearchFolder: string;
   /** The media picker's folder path, for screen readers. */
   pickerPath: string;
   /** The top of the media picker's folder path. */
@@ -133,12 +135,28 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   "file/too-many": "You can upload up to {limit} files at once.",
   "file/too-many-one": "Only one file can be uploaded at a time.",
   "file/directory": "Folders can't be uploaded. Please choose individual files.",
+  "file/undecodable-content":
+    "This file couldn't be read because it's corrupt or damaged. Choose another file.",
+  "file/unsupported-format":
+    "This file's format isn't supported. Convert it or choose another file.",
+  "file/duration-limit":
+    "This audio or video is longer than allowed. Trim it or choose a shorter file.",
+  "file/resolution-limit":
+    "This video is larger than the maximum resolution. Re-encode it smaller or choose another file.",
+  "file/multiple-tracks":
+    "This file has more than one audio or video track. Keep one of each and choose another file.",
+  "file/type-mismatch": "This file's contents don't match its file type. Choose another file.",
+  "file/too-many-items":
+    "This file has more embedded media than can be checked. Split it into smaller files.",
   "upload/too-large": "This file is too large.",
   tooLargeLimit: "This file is too large. Files can be up to {size}.",
   "uploader/origin-not-allowed": "Uploads aren't accepted from this page.",
   "upload/unsupported-type": "This type of file isn't accepted.",
   "uploader/daily-limit-reached": "You've reached today's upload limit. Try again tomorrow.",
   "usage/free-uploads-exhausted": "Uploads are currently unavailable. Please try again later.",
+  "usage/media-limit":
+    "Today's limit for long audio and video has been reached. Please try again later.",
+  "usage/uploads-paused": "Uploads are currently unavailable. Please try again later.",
   "client-token/expired": "Your upload expired. Please try again.",
   "client-token/invalid": "This token can't be used here. Please try again.",
   "client-token/used": "This upload token has already been used. Please try again.",
@@ -164,6 +182,7 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   unavailable: "Unavailable",
   useCamera: "Use camera",
   pickerSearch: "Search files",
+  pickerSearchFolder: "Search in {folder}",
   pickerPath: "Folder",
   pickerAllFiles: "All files",
   pickerFolders: "Folders",

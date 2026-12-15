@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
+import { renderAssetPreview } from "../src/ElementPreviews";
 import { getFileIcon, renderFileIconSvg } from "../src/file-icons";
 import { MockCalmLensAppClient } from "../src/testing";
 import {
@@ -10,6 +11,7 @@ import {
   describeUploadItem,
   getAssetView,
   getImageView,
+  getMountedViewerOptions,
   getPlayedPercent,
   isFileAccepted,
   pickAssetSource,
@@ -404,6 +406,99 @@ describe("AssetSession", () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  it("does not re-fetch expired info or mark unavailable when load runs while onExpired is in flight", async () => {
+    const fresh = `${CDN}/assets/${PROJECT_ID}/sig_fresh_render`;
+    const urls = serving((url) =>
+      url.startsWith(SRC)
+        ? Response.json({ code: "signed-url/expired" }, { status: 403 })
+        : Response.json(IMAGE),
+    );
+    let resolveRefresh!: (next: string) => void;
+    const onExpired = mock(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveRefresh = resolve;
+        }),
+    );
+    const session = new AssetSession(() => {});
+    session.update({ src: SRC, onExpired });
+    session.load();
+    await settled();
+    expect(onExpired).toHaveBeenCalledTimes(1);
+
+    // Simulates a re-render invoking session.load() before onExpired resolves.
+    session.load();
+    await settled();
+    expect(urls).toEqual([`${SRC}/info`]);
+    expect(session.state.unavailable).toBe(false);
+
+    resolveRefresh(fresh);
+    await settled();
+    await settled();
+    session.load();
+    await settled();
+    expect(session.state.src).toBe(fresh);
+    expect(session.state.unavailable).toBe(false);
+    expect(session.state.info).toEqual(IMAGE);
+  });
+});
+
+describe("mounted viewer options", () => {
+  it("scopes document and spreadsheet options to their own viewer kind", () => {
+    const spreadsheetGetText = async () => "col1\nval1";
+    const textInfo = info("plaintext-document", {
+      extractedText: { type: "string", content: "Plain text body" },
+    });
+    const session = new AssetSession(() => {});
+    session.update({
+      src: SRC,
+      info: textInfo,
+      spreadsheet: { pageSize: 25, getText: spreadsheetGetText },
+      document: { initialPage: 2 },
+    });
+
+    const textViewerOpts = getMountedViewerOptions(
+      {
+        src: SRC,
+        info: textInfo,
+        spreadsheet: { pageSize: 25, getText: spreadsheetGetText },
+        document: { initialPage: 2 },
+      },
+      session,
+      "text",
+    );
+    expect(textViewerOpts.getText).toBeUndefined();
+    expect(textViewerOpts.pageSize).toBeUndefined();
+    expect(textViewerOpts.initialPage).toBeUndefined();
+
+    const textHtml = renderAssetPreview({
+      src: SRC,
+      info: textInfo,
+      spreadsheet: { pageSize: 25, getText: spreadsheetGetText },
+    });
+    expect(textHtml).toContain("Plain text body");
+
+    const sheetInfo = info("spreadsheet", {
+      extractedText: { type: "string", content: "Name\nAlice" },
+    });
+    session.update({
+      src: SRC,
+      info: sheetInfo,
+      spreadsheet: { pageSize: 25, getText: spreadsheetGetText },
+    });
+    const sheetViewerOpts = getMountedViewerOptions(
+      {
+        src: SRC,
+        info: sheetInfo,
+        spreadsheet: { pageSize: 25, getText: spreadsheetGetText },
+      },
+      session,
+      "spreadsheet",
+    );
+    expect(sheetViewerOpts.getText).toBe(spreadsheetGetText);
+    expect(sheetViewerOpts.pageSize).toBe(25);
   });
 });
 
@@ -952,6 +1047,77 @@ describe("UploadController", () => {
       status: "allowed",
       humanCheck: undefined,
     });
+  });
+
+  it("maps content classification failure reasons to non-retryable file error codes and messages", async () => {
+    for (const [failureReason, expectedCode] of [
+      ["undecodable-content", "file/undecodable-content"],
+      ["unsupported-format", "file/unsupported-format"],
+      ["duration-limit", "file/duration-limit"],
+      ["file-too-large", "file/too-large"],
+    ] as const) {
+      let uploads = 0;
+      globalThis.fetch = (async () => {
+        uploads++;
+        return Response.json({
+          id: "asset-bad",
+          name: "bad.bin",
+          uploaderId: PRESET_ID,
+          createdAt: 1,
+          upload: { status: "completed", partsReceived: null },
+          classification: {
+            status: "failed",
+            failureReason,
+            moderation: { decision: null },
+          },
+        });
+      }) as typeof fetch;
+
+      const controller = createUploadController({ uploaderId: PRESET_ID });
+      controller.addFiles([photo()]);
+      await settle(controller);
+
+      const item = controller.getSnapshot().items[0]!;
+      expect(item.stage).toBe("failed");
+      expect(item.errorCode).toBe(expectedCode);
+
+      const view = describeUploadItem(item, DEFAULT_MESSAGES);
+      expect(view.canRetry).toBe(false);
+      expect(view.message).toBe(DEFAULT_MESSAGES[expectedCode]);
+      expect(view.message).not.toBe(DEFAULT_MESSAGES.failed);
+
+      // Retrying a content failure is a no-op and does not re-upload the corrupt file.
+      controller.retry(item.key);
+      await settle(controller);
+      expect(uploads).toBe(1);
+    }
+  });
+
+  it("maps account usage failure reasons while keeping them retryable", async () => {
+    globalThis.fetch = (async () =>
+      Response.json({
+        id: "asset-limit",
+        name: "photo.png",
+        uploaderId: PRESET_ID,
+        createdAt: 1,
+        upload: { status: "completed", partsReceived: null },
+        classification: {
+          status: "failed",
+          failureReason: "free-upload-text-limit",
+          moderation: { decision: null },
+        },
+      })) as typeof fetch;
+
+    const controller = createUploadController({ uploaderId: PRESET_ID });
+    controller.addFiles([photo()]);
+    await settle(controller);
+
+    const item = controller.getSnapshot().items[0]!;
+    expect(item.stage).toBe("failed");
+    expect(item.errorCode).toBe("usage/free-uploads-exhausted");
+    const view = describeUploadItem(item, DEFAULT_MESSAGES);
+    expect(view.canRetry).toBe(true);
+    expect(view.message).toBe(DEFAULT_MESSAGES["usage/free-uploads-exhausted"]);
   });
 });
 

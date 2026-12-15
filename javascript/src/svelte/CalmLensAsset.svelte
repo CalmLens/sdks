@@ -149,9 +149,10 @@
     void sessionState;
     const rootEl = viewerRoot;
     const viewerKind = isMountedViewerKind(view.kind) ? view.kind : undefined;
-    const viewerOptions = getMountedViewerOptions(options, session);
+    const viewerOptions = getMountedViewerOptions(options, session, viewerKind);
     untrack(() =>
       viewers.update(rootEl, viewerKind, viewerOptions, (viewerState, error) => {
+        if (viewerState === "loaded") session.loaded();
         if (viewerState !== "loading") {
           loadError = error;
           load = viewerState;

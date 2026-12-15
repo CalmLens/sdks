@@ -2251,6 +2251,31 @@ final class MockApi {
     for (JsonObject entry : bestRegions.values()) {
       decision.region(str(entry, "region"), str(entry, "status"), str(entry, "rule"), str(entry, "category"));
     }
+    Set<String> uncertainCategories = new HashSet<>();
+    boolean hasUncertain = false;
+    boolean hasSampled = false;
+    for (JsonObject child : children) {
+      JsonElement reviewEl = path(child, "classification.moderation.pendingReview");
+      if (reviewEl == null || !reviewEl.isJsonObject()) continue;
+      JsonObject review = reviewEl.getAsJsonObject();
+      String reason = str(review, "reason");
+      if ("uncertain".equals(reason)) {
+        hasUncertain = true;
+        JsonElement cats = review.get("uncertainCategories");
+        if (cats != null && cats.isJsonArray()) {
+          for (JsonElement catEl : cats.getAsJsonArray()) {
+            if (catEl.isJsonPrimitive()) uncertainCategories.add(catEl.getAsString());
+          }
+        }
+      } else if ("sampled".equals(reason)) {
+        hasSampled = true;
+      }
+    }
+    if (hasUncertain) {
+      decision.pendingReview("uncertain", MockClassification.CATEGORIES.stream().filter(uncertainCategories::contains).toList());
+    } else if (hasSampled) {
+      decision.pendingReview("sampled");
+    }
     return decision;
   }
 

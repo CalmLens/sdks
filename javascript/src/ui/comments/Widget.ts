@@ -746,12 +746,7 @@ class CommentsWidgetView implements CommentsWidget {
       } else {
         this.#handleSessionError(error);
         this.#state = "error";
-        const failure =
-          error instanceof CommentsApiError
-            ? error
-            : new CommentsApiError("sdk/network-error", String(error));
-        console.warn(`CalmLens comments couldn't load: ${failure.code}. ${failure.message}`);
-        this.#options.onLoadError?.(failure);
+        reportWidgetLoadError(error, "couldn't load", this.#options.onLoadError);
       }
     } finally {
       if (sso && !this.#isStale(requestKey, abort.signal) && !this.#sessionReported) {
@@ -1126,8 +1121,10 @@ class CommentsWidgetView implements CommentsWidget {
       });
     } catch (error) {
       if (this.#isStale(requestKey)) return false;
-      if (codeOf(error) !== "author/erased")
+      if (codeOf(error) !== "author/erased") {
         this.#errors.set("sign-in", commentsErrorMessage(this.#messages, codeOf(error)));
+        reportWidgetLoadError(error, "sign-in failed", this.#options.onLoadError);
+      }
     }
     if (!this.#isStale(requestKey)) this.#render();
     return this.#session?.author.authorId !== before;
@@ -3330,6 +3327,21 @@ class CommentsWidgetView implements CommentsWidget {
     `;
   }
 }
+
+/** Logs a thread-load or SSO failure and forwards it as a `CommentsApiError` to `onLoadError`. */
+export const reportWidgetLoadError = (
+  error: unknown,
+  context: "couldn't load" | "sign-in failed",
+  onLoadError?: (error: CommentsApiError) => void,
+): CommentsApiError => {
+  const failure =
+    error instanceof CommentsApiError
+      ? error
+      : new CommentsApiError("sdk/network-error", String(error));
+  console.warn(`CalmLens comments ${context}: ${failure.code}. ${failure.message}`);
+  onLoadError?.(failure);
+  return failure;
+};
 
 const codeOf = (error: unknown) =>
   error instanceof CommentsApiError || error instanceof HumanCheckError ? error.code : undefined;

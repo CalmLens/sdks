@@ -58,6 +58,14 @@ impl MockApiKeyGrant {
             ..Self::default()
         }
     }
+
+    /// `assets:share` for every asset.
+    pub fn share() -> Self {
+        Self {
+            actions: vec!["assets:share".into()],
+            ..Self::default()
+        }
+    }
 }
 
 /// A mock API key carrying `grants`, for [`MockOptions::api_key`]. A key without an
@@ -4049,6 +4057,39 @@ impl Backend {
         for (_, (reg, reg_status, rule, category)) in best_regions {
             decision = decision
                 .region(&reg, &reg_status, &rule, category.as_deref())
+                .map_err(|err| fail(ErrorCode::InvalidArgument, err.message()))?;
+        }
+        let mut uncertain_categories: HashSet<String> = HashSet::new();
+        let mut has_uncertain = false;
+        let mut has_sampled = false;
+        for child in &children {
+            let review = &child["classification"]["moderation"]["pendingReview"];
+            let Some(reason) = review.get("reason").and_then(Value::as_str) else {
+                continue;
+            };
+            if reason == "uncertain" {
+                has_uncertain = true;
+                if let Some(cats) = review.get("uncertainCategories").and_then(Value::as_array) {
+                    for cat in cats.iter().filter_map(Value::as_str) {
+                        uncertain_categories.insert(cat.to_owned());
+                    }
+                }
+            } else if reason == "sampled" {
+                has_sampled = true;
+            }
+        }
+        if has_uncertain {
+            let ordered: Vec<&str> = super::classification::CATEGORIES
+                .iter()
+                .copied()
+                .filter(|cat| uncertain_categories.contains(*cat))
+                .collect();
+            decision = decision
+                .pending_review("uncertain", &ordered)
+                .map_err(|err| fail(ErrorCode::InvalidArgument, err.message()))?;
+        } else if has_sampled {
+            decision = decision
+                .pending_review("sampled", &[])
                 .map_err(|err| fail(ErrorCode::InvalidArgument, err.message()))?;
         }
         Ok(decision)

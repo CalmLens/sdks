@@ -251,6 +251,35 @@ class MockServerChecksTest < Minitest::Test
     assert_equal ['sexual'], done.classification.moderation.flagged_categories
   end
 
+  def test_bundle_propagates_child_pending_review
+    review_moderate = lambda do |input|
+      case input.asset.name
+      when 'sampled.png' then CalmLens::MockDecision.of('allowed').pending_review('sampled')
+      when 'uncertain_profanity.png' then CalmLens::MockDecision.of('limited').pending_review('uncertain', ['profanity'])
+      when 'uncertain_violence.png' then CalmLens::MockDecision.of('limited').pending_review('uncertain', ['violence'])
+      else CalmLens::MockDecision.of('allowed')
+      end
+    end
+    review_mock = CalmLens::MockServerClient.new(moderate: review_moderate)
+    sampled_bundle = review_mock.assets.create(type: 'bundle', name: 'sampled')
+    review_mock.assets.create(parent_id: sampled_bundle.id, name: 'sampled.png', content: { data: 's', type: 'image/png' })
+    review_mock.assets.create(parent_id: sampled_bundle.id, name: 'clean.png', content: { data: 'c', type: 'image/png' })
+    review_mock.assets.complete_bundle(sampled_bundle.id)
+    sampled_done = review_mock.complete_processing(sampled_bundle.id)
+    assert_equal 'sampled', sampled_done.classification.moderation.pending_review.reason
+    assert_equal [], sampled_done.classification.moderation.pending_review.uncertain_categories
+
+    uncertain_bundle = review_mock.assets.create(type: 'bundle', name: 'uncertain')
+    review_mock.assets.create(parent_id: uncertain_bundle.id, name: 'sampled.png', content: { data: 's', type: 'image/png' })
+    review_mock.assets.create(parent_id: uncertain_bundle.id, name: 'uncertain_profanity.png', content: { data: 'p', type: 'image/png' })
+    review_mock.assets.create(parent_id: uncertain_bundle.id, name: 'uncertain_violence.png', content: { data: 'v', type: 'image/png' })
+    review_mock.assets.complete_bundle(uncertain_bundle.id)
+    uncertain_done = review_mock.complete_processing(uncertain_bundle.id)
+    assert_equal 'limited', uncertain_done.classification.moderation.decision
+    assert_equal 'uncertain', uncertain_done.classification.moderation.pending_review.reason
+    assert_equal %w[violence profanity], uncertain_done.classification.moderation.pending_review.uncertain_categories
+  end
+
   def test_threads_list_keys_and_import_thread_status
     mock = CalmLens::MockServerClient.new
     mock.discussions.import(posts: [

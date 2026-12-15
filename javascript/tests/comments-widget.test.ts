@@ -1,7 +1,9 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
 import { CalmLensCommentsElement } from "../src/comments/Elements";
-import { CommentsApiError } from "../src/ui/comments/Api";
+import { CommentsApi, CommentsApiError } from "../src/ui/comments/Api";
 import { subscribeToComments } from "../src/ui/comments/Live";
+import { commentsErrorMessage, DEFAULT_COMMENTS_MESSAGES } from "../src/ui/comments/Messages";
+import { reportWidgetLoadError } from "../src/ui/comments/Widget";
 
 describe("CommentsApiError.toJSON", () => {
   it("serializes name, message, code, status and details for JSON.stringify", () => {
@@ -102,5 +104,56 @@ describe("CalmLensCommentsElement upgrade lifecycle", () => {
 
     // Must not attempt to render before connectedCallback upgrades own properties.
     expect(() => el.attributeChangedCallback()).not.toThrow();
+  });
+});
+
+describe("SSO sign-in error reporting", () => {
+  it("maps client-token/invalid and client-token/expired to distinct user-facing messages", () => {
+    expect(commentsErrorMessage(DEFAULT_COMMENTS_MESSAGES, "client-token/invalid")).not.toBe(
+      DEFAULT_COMMENTS_MESSAGES.failed,
+    );
+    expect(commentsErrorMessage(DEFAULT_COMMENTS_MESSAGES, "client-token/expired")).not.toBe(
+      DEFAULT_COMMENTS_MESSAGES.failed,
+    );
+  });
+
+  it("triggers onLoadError and console.warn without leaking the token on 401 client-token/invalid from POST /sessions/sso", async () => {
+    const secretToken = "clct_secret_sso_token_value";
+    const api = new CommentsApi({
+      projectId: "proj_1",
+      fetch: async (url, init) => {
+        expect(init.method).toBe("POST");
+        expect(url).toContain("/sessions/sso");
+        return Response.json(
+          { code: "client-token/invalid", message: "The client token is invalid." },
+          { status: 401 },
+        );
+      },
+    });
+    const warn = mock((..._args: unknown[]) => {});
+    const onLoadError = mock((_error: CommentsApiError) => {});
+    const originalWarn = console.warn;
+    console.warn = warn;
+    try {
+      let caught: unknown;
+      try {
+        await api.signInWithToken(secretToken, { silent: true });
+      } catch (error) {
+        caught = error;
+        reportWidgetLoadError(error, "sign-in failed", onLoadError);
+      }
+      expect(caught).toBeInstanceOf(CommentsApiError);
+      expect(onLoadError).toHaveBeenCalledTimes(1);
+      const [reported] = onLoadError.mock.calls[0]!;
+      expect(reported).toBeInstanceOf(CommentsApiError);
+      expect(reported.code).toBe("client-token/invalid");
+      expect(reported.status).toBe(401);
+      expect(warn).toHaveBeenCalledTimes(1);
+      const logged = String(warn.mock.calls[0]?.[0]);
+      expect(logged).toContain("client-token/invalid");
+      expect(logged).not.toContain(secretToken);
+    } finally {
+      console.warn = originalWarn;
+    }
   });
 });
