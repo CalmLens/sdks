@@ -398,10 +398,17 @@ struct CommentRow: View {
           .contentShape(Rectangle())
           .accessibilityIdentifier("comment.\(id).delete")
       } else if model.signedIn {
-        Button(messages["report"]) { Task { await model.report(id) } }
-          .padding(.vertical, 6)
-          .contentShape(Rectangle())
-          .accessibilityIdentifier("comment.\(id).report")
+        Menu {
+          Button(messages["report"], role: .destructive) { Task { await model.report(id) } }
+            .accessibilityIdentifier("comment.\(id).report")
+        } label: {
+          Image(systemName: "ellipsis")
+            .padding(.vertical, 6)
+            .padding(.horizontal, 4)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(messages["moreActions"])
+        .accessibilityIdentifier("comment.\(id).more")
       }
     }
     .buttonStyle(.borderless)

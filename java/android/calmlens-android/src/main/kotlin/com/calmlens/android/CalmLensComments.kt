@@ -435,7 +435,27 @@ private fun CommentItem(
           TextButton(onClick = { state.startEdit(comment) }, Modifier.testTag("comment.$id.edit")) { Text(messages["edit"]) }
           TextButton(onClick = { state.confirmingDelete = id }, Modifier.testTag("comment.$id.delete")) { Text(messages["delete"]) }
         } else if (state.signedIn) {
-          TextButton(onClick = { scope.launch { state.report(id) } }, Modifier.testTag("comment.$id.report")) { Text(messages["report"]) }
+          var moreMenuExpanded by remember(id) { mutableStateOf(false) }
+          Box {
+            TextButton(
+              onClick = { moreMenuExpanded = true },
+              modifier = Modifier.testTag("comment.$id.more").semantics {
+                contentDescription = messages["moreActions"]
+              },
+            ) {
+              Icon(CalmLensVectors.More, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+            DropdownMenu(expanded = moreMenuExpanded, onDismissRequest = { moreMenuExpanded = false }) {
+              DropdownMenuItem(
+                text = { Text(messages["report"]) },
+                modifier = Modifier.testTag("comment.$id.report"),
+                onClick = {
+                  moreMenuExpanded = false
+                  scope.launch { state.report(id) }
+                },
+              )
+            }
+          }
         }
       }
     }

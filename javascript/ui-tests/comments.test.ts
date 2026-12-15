@@ -35,6 +35,7 @@ const messages = {
   edit: "msg:edit",
   save: "msg:save",
   delete: "msg:delete",
+  moreActions: "msg:more-actions",
   report: "msg:report",
   reportSend: "msg:report-send",
   like: "msg:like",
@@ -1025,6 +1026,7 @@ describe("<calmlens-comments>", () => {
       // The reply says it's the reader's own, so they can edit it at once.
       const mine = element.querySelector<HTMLElement>('[data-cl-comment-id="cmt_new"]')!;
       expect(within(mine).getByRole("button", { name: "msg:edit" })).toBeInstanceOf(HTMLElement);
+      expect(within(mine).queryByRole("button", { name: "msg:more-actions" })).toBeNull();
       expect(within(mine).queryByRole("button", { name: "msg:report" })).toBeNull();
     });
 
@@ -1067,9 +1069,13 @@ describe("<calmlens-comments>", () => {
       await waitFor(() => expect(articles(element)).toEqual(["cmt_other", "cmt_mine", "cmt_1"]));
       const mine = element.querySelector<HTMLElement>('[data-cl-comment-id="cmt_mine"]')!;
       expect(within(mine).getByRole("button", { name: "msg:edit" })).toBeInstanceOf(HTMLElement);
+      expect(within(mine).queryByRole("button", { name: "msg:more-actions" })).toBeNull();
       expect(within(mine).queryByRole("button", { name: "msg:report" })).toBeNull();
       const other = element.querySelector<HTMLElement>('[data-cl-comment-id="cmt_other"]')!;
-      expect(within(other).getByRole("button", { name: "msg:report" })).toBeInstanceOf(HTMLElement);
+      expect(within(other).getByRole("button", { name: "msg:more-actions" })).toBeInstanceOf(
+        HTMLElement,
+      );
+      expect(within(other).queryByRole("button", { name: "msg:report" })).toBeNull();
       expect(within(other).queryByRole("button", { name: "msg:edit" })).toBeNull();
     });
 
@@ -1274,13 +1280,29 @@ describe("<calmlens-comments>", () => {
       expect(within(element).queryByRole("button", { name: /msg:like/ })).toBeNull();
     });
 
-    it("reports a comment with a reason", async () => {
+    it("reports a comment with a reason from the overflow actions menu", async () => {
       const api = serve({
         "GET /posts": () => page([comment("cmt_1")]),
         "POST /posts/cmt_1/reports": () => ({}),
       });
       const element = mountElement(api);
-      fireEvent.click(await within(element).findByRole("button", { name: "msg:report" }));
+      const moreButton = await within(element).findByRole("button", { name: "msg:more-actions" });
+      expect(moreButton.getAttribute("aria-expanded")).toBe("false");
+      expect(within(element).queryByRole("button", { name: "msg:report" })).toBeNull();
+
+      fireEvent.click(moreButton);
+      expect(
+        within(element)
+          .getByRole("button", { name: "msg:more-actions" })
+          .getAttribute("aria-expanded"),
+      ).toBe("true");
+      fireEvent.click(within(element).getByRole("button", { name: "msg:report" }));
+      expect(
+        within(element)
+          .getByRole("button", { name: "msg:more-actions" })
+          .getAttribute("aria-expanded"),
+      ).toBe("false");
+
       const reason = await within(element).findByRole("textbox", {
         name: "Why should a moderator look at this? (optional)",
       });
@@ -1288,6 +1310,61 @@ describe("<calmlens-comments>", () => {
       fireEvent.click(within(element).getByRole("button", { name: "msg:report-send" }));
       await waitFor(() =>
         expect(api.find("POST /posts/cmt_1/reports")[0]?.body).toEqual({ reason: "Spam" }),
+      );
+    });
+
+    it("closes the comment actions menu on Escape, outside click, or switching menus, and restores focus", async () => {
+      const api = serve({
+        "GET /posts": () => page([comment("cmt_1"), comment("cmt_2")]),
+      });
+      const element = mountElement(api);
+      const item1 = (await within(element).findAllByRole("article"))[0]!;
+      const item2 = within(element).getAllByRole("article")[1]!;
+      const toggle1 = within(item1).getByRole("button", { name: "msg:more-actions" });
+
+      // Escape closes the menu and restores focus to its trigger.
+      fireEvent.click(toggle1);
+      expect(toggle1.getAttribute("aria-expanded")).toBe("true");
+      const panel1 = document.getElementById(toggle1.getAttribute("aria-controls")!)!;
+      fireEvent.keyDown(within(panel1).getByRole("button", { name: "msg:report" }), {
+        key: "Escape",
+      });
+      expect(
+        within(item1)
+          .getByRole("button", { name: "msg:more-actions" })
+          .getAttribute("aria-expanded"),
+      ).toBe("false");
+      expect(document.activeElement).toBe(
+        within(item1).getByRole("button", { name: "msg:more-actions" }),
+      );
+
+      // Opening another comment's menu closes the first; outside click closes the active one.
+      fireEvent.click(within(item1).getByRole("button", { name: "msg:more-actions" }));
+      fireEvent.click(within(item2).getByRole("button", { name: "msg:more-actions" }));
+      expect(
+        within(item1)
+          .getByRole("button", { name: "msg:more-actions" })
+          .getAttribute("aria-expanded"),
+      ).toBe("false");
+      expect(
+        within(item2)
+          .getByRole("button", { name: "msg:more-actions" })
+          .getAttribute("aria-expanded"),
+      ).toBe("true");
+
+      fireEvent.pointerDown(document.body);
+      expect(
+        within(item2)
+          .getByRole("button", { name: "msg:more-actions" })
+          .getAttribute("aria-expanded"),
+      ).toBe("false");
+
+      // Cancelling the report form returns focus to the more-actions button.
+      fireEvent.click(within(item1).getByRole("button", { name: "msg:more-actions" }));
+      fireEvent.click(within(item1).getByRole("button", { name: "msg:report" }));
+      fireEvent.click(within(item1).getByRole("button", { name: "Cancel" }));
+      expect(document.activeElement).toBe(
+        within(item1).getByRole("button", { name: "msg:more-actions" }),
       );
     });
 

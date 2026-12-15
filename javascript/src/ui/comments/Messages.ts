@@ -38,6 +38,8 @@ export interface CommentsMessages {
   edit: string;
   delete: string;
   deleteConfirm: string;
+  /** Accessible label for a comment's overflow actions menu button. */
+  moreActions: string;
   report: string;
   reportReason: string;
   reportSend: string;
@@ -170,6 +172,7 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   edit: "Edit",
   delete: "Delete",
   deleteConfirm: "Delete this comment?",
+  moreActions: "More actions",
   report: "Report",
   reportReason: "Why should a moderator look at this? (optional)",
   reportSend: "Send report",

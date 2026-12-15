@@ -324,6 +324,7 @@ class CommentsWidgetView implements CommentsWidget {
   #unsubscribe?: () => void;
   #stopSessionSync?: () => void;
   #stopAccountFloat?: () => void;
+  #stopCommentMenuFloat?: () => void;
   #load?: AbortController;
   #destroyed = false;
   #tokenTried?: string;
@@ -358,6 +359,7 @@ class CommentsWidgetView implements CommentsWidget {
   #focusAfterRender?: string;
   #onFirstRender?: () => void;
   #accountOpen = false;
+  #commentMenuId?: string;
 
   #attachments = new Map<DraftKey, AttachmentEntry>();
   #startingAttachments = new Map<DraftKey, Promise<AttachmentEntry>>();
@@ -401,34 +403,59 @@ class CommentsWidgetView implements CommentsWidget {
     this.update(options);
   }
 
-  /** Escape closes the account menu and returns focus to its button. */
+  /** Escape closes an open account menu or comment actions menu and returns focus to its button. */
   readonly #onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || !this.#accountOpen) return;
-    event.preventDefault();
-    this.#closeAccountMenu(true);
+    if (event.key !== "Escape") return;
+    if (this.#accountOpen) {
+      event.preventDefault();
+      this.#closeAccountMenu(true);
+    } else if (this.#commentMenuId) {
+      event.preventDefault();
+      this.#closeCommentMenu(true);
+    }
   };
 
-  /** A click outside the account menu closes it. */
+  /** A click outside an open menu closes it. */
   readonly #onPointerDown = (event: PointerEvent) => {
-    if (!this.#accountOpen) return;
-    const inside = event
-      .composedPath()
-      .some(
+    const path = event.composedPath();
+    if (
+      this.#accountOpen &&
+      !path.some(
         (node) =>
           node instanceof Element && node.getAttribute("data-cl-part") === "comments-account-menu",
-      );
-    if (!inside) this.#closeAccountMenu(false);
+      )
+    ) {
+      this.#closeAccountMenu(false);
+    }
+    if (
+      this.#commentMenuId &&
+      !path.some(
+        (node) =>
+          node instanceof Element && node.getAttribute("data-cl-part") === "comment-more-menu",
+      )
+    ) {
+      this.#closeCommentMenu(false);
+    }
   };
 
-  /** Keyboard focus moving outside the account menu closes it. */
+  /** Keyboard focus moving outside an open menu closes it. */
   readonly #onFocusOut = () => {
-    if (!this.#accountOpen) return;
+    if (!this.#accountOpen && !this.#commentMenuId) return;
     queueMicrotask(() => {
-      if (this.#destroyed || !this.#accountOpen) return;
+      if (this.#destroyed) return;
       const active = this.#root.ownerDocument.activeElement;
       if (!active || active === this.#root.ownerDocument.body) return;
-      const menu = this.#content.querySelector('[data-cl-part="comments-account-menu"]');
-      if (menu && !menu.contains(active)) this.#closeAccountMenu(false);
+      if (this.#accountOpen) {
+        const menu = this.#content.querySelector('[data-cl-part="comments-account-menu"]');
+        if (menu && !menu.contains(active)) this.#closeAccountMenu(false);
+      }
+      if (this.#commentMenuId) {
+        const panel = this.#content.querySelector(
+          `#${CSS.escape(this.#commentMenuDomId(this.#commentMenuId))}`,
+        );
+        const menu = panel?.closest('[data-cl-part="comment-more-menu"]');
+        if (!menu?.contains(active)) this.#closeCommentMenu(false);
+      }
     });
   };
 
@@ -436,6 +463,17 @@ class CommentsWidgetView implements CommentsWidget {
     this.#accountOpen = false;
     this.#confirmingAccountDelete = false;
     if (returnFocus) this.#focusAfterRender = "account";
+    this.#render();
+  }
+
+  #commentMenuDomId(commentId: string): string {
+    return `${this.#ids.heading}-more-${commentId}`;
+  }
+
+  #closeCommentMenu(returnFocus: boolean) {
+    const id = this.#commentMenuId;
+    this.#commentMenuId = undefined;
+    if (returnFocus && id) this.#focusAfterRender = `more-button:${id}`;
     this.#render();
   }
 
@@ -596,6 +634,9 @@ class CommentsWidgetView implements CommentsWidget {
     this.#stopSessionSync = undefined;
     this.#stopAccountFloat?.();
     this.#stopAccountFloat = undefined;
+    this.#stopCommentMenuFloat?.();
+    this.#stopCommentMenuFloat = undefined;
+    this.#commentMenuId = undefined;
     this.#root.removeEventListener("keydown", this.#onKeyDown);
     this.#root.removeEventListener("focusout", this.#onFocusOut);
     this.#root.ownerDocument.removeEventListener("pointerdown", this.#onPointerDown);
@@ -649,6 +690,7 @@ class CommentsWidgetView implements CommentsWidget {
     this.#pendingLikes.clear();
     this.#nextCursor = null;
     this.#replyCursors.clear();
+    this.#commentMenuId = undefined;
     this.#disconnect();
     this.#render();
     let sso: Promise<boolean> | undefined;
@@ -2098,6 +2140,122 @@ class CommentsWidgetView implements CommentsWidget {
     };
   }
 
+  #syncCommentMenuFloat() {
+    this.#stopCommentMenuFloat?.();
+    this.#stopCommentMenuFloat = undefined;
+
+    for (const openPanel of this.#content.querySelectorAll<HTMLElement>(
+      '[data-cl-part="comment-more-actions"][popover]',
+    )) {
+      if (this.#commentMenuId && openPanel.id === this.#commentMenuDomId(this.#commentMenuId))
+        continue;
+      if (typeof openPanel.hidePopover === "function") {
+        try {
+          openPanel.hidePopover();
+        } catch {
+          // Ignore if already closed or unsupported in simulated DOM.
+        }
+      }
+      openPanel.style.left = "";
+      openPanel.style.top = "";
+    }
+
+    if (!this.#commentMenuId) return;
+
+    const panel = this.#content.querySelector<HTMLElement>(
+      `#${CSS.escape(this.#commentMenuDomId(this.#commentMenuId))}`,
+    );
+    const toggle = this.#content.querySelector<HTMLElement>(
+      `[data-cl-focus="${CSS.escape(`more-button:${this.#commentMenuId}`)}"]`,
+    );
+    if (!panel || !toggle) {
+      this.#commentMenuId = undefined;
+      return;
+    }
+
+    const supportsPopover =
+      typeof panel.showPopover === "function" && typeof panel.hidePopover === "function";
+    if (supportsPopover && !panel.hasAttribute("popover")) {
+      panel.setAttribute("popover", "manual");
+    }
+
+    const supportsImplicitAnchor =
+      supportsPopover &&
+      typeof CSS !== "undefined" &&
+      typeof ToggleEvent !== "undefined" &&
+      "source" in ToggleEvent.prototype &&
+      CSS.supports("position-area: block-end") &&
+      CSS.supports("position-try-fallbacks: flip-block");
+
+    if (supportsPopover) {
+      try {
+        if (supportsImplicitAnchor) {
+          (panel.showPopover as (options?: { source?: HTMLElement }) => void)({ source: toggle });
+        } else {
+          panel.showPopover();
+        }
+      } catch {
+        // Ignore if unsupported in simulated DOM.
+      }
+    }
+
+    if (supportsImplicitAnchor) {
+      panel.style.left = "";
+      panel.style.top = "";
+      panel.style.right = "";
+      panel.style.bottom = "";
+      panel.style.margin = "";
+      return;
+    }
+
+    const place = async () => {
+      if (!this.#commentMenuId || this.#destroyed || !toggle.isConnected || !panel.isConnected)
+        return;
+      const rect = panel.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return;
+      try {
+        const { x, y } = await computePosition(toggle, panel, {
+          strategy: "fixed",
+          placement: "bottom-start",
+          middleware: [offset(6), flip(), shift({ padding: 8 })],
+        });
+        if (!this.#commentMenuId || this.#destroyed) return;
+        Object.assign(panel.style, {
+          left: `${Math.round(x)}px`,
+          top: `${Math.round(y)}px`,
+          right: "auto",
+          bottom: "auto",
+          margin: "0",
+        });
+      } catch {
+        // Fallback to relative placement.
+      }
+    };
+
+    let raf = 0;
+    let positioned = false;
+    const schedule = () => {
+      if (!positioned || typeof requestAnimationFrame !== "function") {
+        positioned = true;
+        void place();
+        return;
+      }
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        void place();
+      });
+    };
+    const stopAuto = autoUpdate(toggle, panel, schedule);
+    this.#stopCommentMenuFloat = () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      stopAuto();
+    };
+  }
+
   #render() {
     if (this.#destroyed) return;
     const active = this.#root.ownerDocument.activeElement as HTMLElement | null;
@@ -2153,6 +2311,7 @@ class CommentsWidgetView implements CommentsWidget {
       this.#stopAccountFloat?.();
       this.#stopAccountFloat = undefined;
     }
+    this.#syncCommentMenuFloat();
 
     if (focusKey) {
       const target = this.#content.querySelector<HTMLElement>(
@@ -2327,6 +2486,7 @@ class CommentsWidgetView implements CommentsWidget {
                 @click=${() => {
                   if (this.#accountOpen) this.#closeAccountMenu(true);
                   else {
+                    this.#commentMenuId = undefined;
                     this.#accountOpen = true;
                     this.#render();
                   }
@@ -2783,9 +2943,13 @@ class CommentsWidgetView implements CommentsWidget {
 
   #closeForms(comment: WidgetPost) {
     const action =
-      this.#replyingTo === comment.id ? "reply" : this.#editing === comment.id ? "edit" : "report";
+      this.#replyingTo === comment.id
+        ? `reply-button:${comment.id}`
+        : this.#editing === comment.id
+          ? `edit-button:${comment.id}`
+          : `more-button:${comment.id}`;
     this.#replyingTo = this.#editing = this.#reporting = undefined;
-    this.#focusAfterRender = `${action}-button:${comment.id}`;
+    this.#focusAfterRender = action;
     this.#render();
   }
 
@@ -2975,20 +3139,54 @@ class CommentsWidgetView implements CommentsWidget {
                         }
                       `
                       : isVisible(comment)
-                        ? html`<button
-                          type="button"
-                          data-cl-button="bare"
-                          data-cl-part="comments-action"
-                          aria-expanded=${String(this.#reporting === comment.id)}
-                          data-cl-focus=${`report-button:${comment.id}`}
-                          @click=${() => {
-                            if (!signedIn) return void this.#requestSignIn();
-                            this.#reporting = comment.id;
-                            this.#replyingTo = this.#editing = undefined;
-                            this.#focusAfterRender = `report:${comment.id}`;
-                            this.#render();
-                          }}
-                        >${m.report}</button>`
+                        ? (() => {
+                            const menuId = this.#commentMenuDomId(comment.id);
+                            const menuOpen = this.#commentMenuId === comment.id;
+                            return html`<div data-cl-part="comment-more-menu">
+                              <button
+                                type="button"
+                                data-cl-button="bare"
+                                data-cl-part="comment-more-toggle"
+                                aria-label=${m.moreActions}
+                                aria-expanded=${menuOpen ? "true" : "false"}
+                                aria-controls=${menuId}
+                                data-cl-focus=${`more-button:${comment.id}`}
+                                @click=${() => {
+                                  if (this.#commentMenuId === comment.id)
+                                    this.#closeCommentMenu(true);
+                                  else {
+                                    this.#accountOpen = false;
+                                    this.#confirmingAccountDelete = false;
+                                    this.#commentMenuId = comment.id;
+                                    this.#render();
+                                  }
+                                }}
+                              >${iconTemplate("more", this.#options.icons)}</button>
+                              <div
+                                data-cl-part="comment-more-actions"
+                                id=${menuId}
+                                ?hidden=${!menuOpen}
+                              >
+                                <button
+                                  type="button"
+                                  data-cl-button="bare"
+                                  data-cl-part="comments-action"
+                                  data-cl-focus=${`report-button:${comment.id}`}
+                                  @click=${() => {
+                                    this.#commentMenuId = undefined;
+                                    if (!signedIn) {
+                                      this.#render();
+                                      return void this.#requestSignIn();
+                                    }
+                                    this.#reporting = comment.id;
+                                    this.#replyingTo = this.#editing = undefined;
+                                    this.#focusAfterRender = `report:${comment.id}`;
+                                    this.#render();
+                                  }}
+                                >${m.report}</button>
+                              </div>
+                            </div>`;
+                          })()
                         : nothing
                   }
                 </div>

@@ -193,4 +193,14 @@ internal object CalmLensVectors {
       lineTo(15.07f, 6.1f)
     }
   }
+
+  val More: ImageVector by lazy {
+    fillIcon("CalmLensMore") {
+      for (cx in listOf(5f, 12f, 19f)) {
+        moveTo(cx - 1.75f, 12f)
+        arcToRelative(1.75f, 1.75f, 0f, true, false, 3.5f, 0f)
+        arcToRelative(1.75f, 1.75f, 0f, true, false, -3.5f, 0f)
+      }
+    }
+  }
 }
