@@ -108,6 +108,7 @@ export async function captureStates(page: Page, shots: Map<string, Buffer>) {
     own.getByText(/Your comment was deleted|No comments yet/).first(),
   );
   const report = root("CommentsReport");
+  await button(report, "More actions").click();
   await button(report, "Report").click();
   await report.getByRole("textbox", { name: /moderator/ }).fill("This is an unsolicited advert.");
   await show("CommentsReport", "CommentsReport", button(report, "Send report"));
