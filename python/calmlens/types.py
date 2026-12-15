@@ -66,6 +66,7 @@ __all__ = [
     "OcrResult", "Uploader", "UploaderAccess", "UploaderPage", "UploaderDefinition", "EnsureUploadersResponse",
     "RemoteUrlRule", "AuthorRuleStatus", "AuthorSignalEffect", "AuthorRules", "AuthorRulesParams", "AuthorRulesPatch", "VelocitySignalRule", "RepetitionSignalRule", "AuthorSignalRules", "VelocitySignalRuleParams", "RepetitionSignalRuleParams", "AuthorSignalRulesParams", "VelocitySignalRulePatch", "RepetitionSignalRulePatch", "AuthorSignalRulesPatch", "HumanReviewSettings", "HumanReviewSettingsInput", "PublicProjectSettings", "PublicProjectSettingsInput",
     "ProjectSettingsResource", "MetadataFieldType", "MetadataFieldIcon", "MetadataField", "MetadataFieldDefinition", "MetadataFieldsResource",
+    "MetadataItemParams", "MetadataInput",
     "AiGeneratedDetectionFeatureParams", "CategoryPolicySettingsParams", "CategorySettingsParams", "FaceDetectionFeatureParams", "LinkDetectionFeatureParams",
     "ModerationContextItemParams", "ModerationContextParams", "OcrFeatureParams", "PersonDetectionFeatureParams",
     "PolicyRuleSnapshotParams", "PolicySettingsParams", "DetectionFeaturesParams", "ProcessingFeaturesParams", "ProcessingParams", "RemoteUrlRuleParams", "RemoteUrlRulePatch", "StreamingFeatureParams",
@@ -467,6 +468,16 @@ class _BundleSubAssetRequired(TypedDict):
     name: str
 
 
+class MetadataItemParams(TypedDict):
+    """A legacy ``{id, value}`` metadata entry."""
+    id: str
+    value: Any
+
+
+#: Custom metadata values by field ID (or legacy ``[{id, value}]`` entries).
+MetadataInput = Union[Mapping[str, Any], List[MetadataItemParams]]
+
+
 class BundleSubAssetParams(_BundleSubAssetRequired, total=False):
     """One sub-asset of ``assets.create_bundle``: exactly one of ``content`` or ``url``, with the fields
     a sub-asset may have. A sub-asset takes its bundle's folder and visibility, and its author unless it names
@@ -474,7 +485,7 @@ class BundleSubAssetParams(_BundleSubAssetRequired, total=False):
     content: Content
     url: str
     processing_options: ProcessingParams
-    metadata: Mapping[str, Any]
+    metadata: MetadataInput
     tags: List[str]
     alt_text: Optional[str]
     author_id: str

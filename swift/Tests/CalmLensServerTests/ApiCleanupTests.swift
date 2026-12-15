@@ -211,17 +211,117 @@ struct ApiCleanupTests {
       }
 
       do {
-        _ = try await mock.assets.update(created.id, .init(metadata: .value(badMeta)))
+        _ = try await mock.assets.update(created.id, .init(metadata: .value(.object(badMeta))))
         Issue.record("Expected validation error on update for \(label)")
       } catch let error as CalmLensError {
         #expect(error.code == ErrorCodes.validationInvalidRequest, "\(label)")
       }
 
       do {
-        _ = try await mock.assets.batch(.init(assetIds: [created.id], operation: .updateMetadata, metadata: badMeta))
+        _ = try await mock.assets.batch(.init(assetIds: [created.id], operation: .updateMetadata, metadata: .object(badMeta)))
         Issue.record("Expected validation error on batch for \(label)")
       } catch let error as CalmLensError {
         #expect(error.code == ErrorCodes.validationInvalidRequest, "\(label)")
+      }
+    }
+  }
+
+  @Test func legacyMetadataItemArraysAndValidationShapes() async throws {
+    let mock = try MockServerClient()
+    _ = try await mock.metadataFields.ensure(
+      .init(fields: [
+        .init(id: "label", title: "Label", type: .string),
+        .init(id: "count", title: "Count", type: .number),
+      ]))
+
+    let created = try await mock.assets.create(
+      .content(.text("hello")),
+      .init(
+        name: "legacy.txt",
+        metadata: .value(.array([
+          ["id": "label", "value": "First"],
+          ["id": "label", "value": "Legacy"],
+          ["id": "count", "value": 7],
+          ["id": "ignored", "value": .null],
+        ]))))
+    #expect(created.metadata == ["label": "Legacy", "count": 7])
+
+    let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+    let rawCreated = try await mock.assets.create(
+      .content(.bytes(png, type: "image/png")),
+      .init(
+        name: "legacy-raw.png",
+        metadata: .value(.array([["id": "label", "value": "Raw"], ["id": "ignored", "value": .null]]))))
+    #expect(rawCreated.metadata == ["label": "Raw"])
+
+    let updated = try await mock.assets.update(
+      created.id,
+      .init(metadata: .value(.array([
+        ["id": "label", "value": "Updated"],
+        ["id": "count", "value": .null],
+      ]))))
+    #expect(updated.metadata == ["label": "Updated"])
+
+    _ = try await mock.assets.batch(
+      .init(
+        assetIds: [created.id],
+        operation: .updateMetadata,
+        metadata: .array([
+          ["id": "label", "value": .null],
+          ["id": "count", "value": 12],
+        ])))
+    let refreshed = try await mock.assets.retrieve(created.id)
+    #expect(refreshed.metadata == ["count": 12])
+
+    // Declared field type enforcement applies to normalized legacy arrays.
+    do {
+      _ = try await mock.assets.create(
+        .content(.text("hi")),
+        .init(name: "bad-legacy.txt", metadata: .value(.array([["id": "count", "value": "not-a-number"]]))))
+      Issue.record("Expected validation error for legacy field type")
+    } catch let error as CalmLensError {
+      let issue = error.details["issues"]?.array?.first
+      #expect(issue?["path"] == "metadata.count")
+      #expect(issue?["code"] == "validation/invalid-type")
+    }
+
+    let tooManyArray = JSONValue.array((0...100).map { .object(["id": .string("k\($0)"), "value": .number(Double($0))]) })
+    let tooManyObject = JSONValue.object(Dictionary(uniqueKeysWithValues: (0...100).map { ("k\($0)", .number(Double($0))) }))
+    let bigText = JSONValue.string(String(repeating: "x", count: 16_500))
+    let invalidShapes: [(JSONValue, String, String)] = [
+      ("x", "metadata", "validation/invalid-value"),
+      (.number(5), "metadata", "validation/invalid-value"),
+      (.bool(true), "metadata", "validation/invalid-value"),
+      (.array(["x"]), "metadata.0", "validation/invalid-type"),
+      (.array([["value": 1]]), "metadata.0.id", "validation/invalid-type"),
+      (.array([["id": 1, "value": 1]]), "metadata.0.id", "validation/invalid-type"),
+      (.array([["id": "", "value": 1]]), "metadata.0.id", "validation/invalid-value"),
+      (.array([["id": .string(String(repeating: "a", count: 256)), "value": 1]]), "metadata.0.id", "validation/invalid-value"),
+      (.array([["id": "ok"]]), "metadata.0.value", "validation/invalid-value"),
+      (tooManyArray, "metadata", "validation/too-big"),
+      (tooManyObject, "metadata", "validation/too-big"),
+      (.array([["id": "big", "value": bigText]]), "metadata", "validation/too-big"),
+      (.object(["big": bigText]), "metadata", "validation/too-big"),
+    ]
+    for (badShape, expectedPath, expectedCode) in invalidShapes {
+      do {
+        _ = try await mock.assets.create(.content(.text("hi")), .init(name: "bad.txt", metadata: .value(badShape)))
+        Issue.record("Expected validation error for \(expectedPath) \(expectedCode)")
+      } catch let error as CalmLensError {
+        let issue = error.details["issues"]?.array?.first
+        #expect(issue?["path"]?.string == expectedPath)
+        #expect(issue?["code"]?.string == expectedCode)
+      }
+    }
+
+    for (batchMeta, expectedCode) in [(.null, "validation/invalid-value"), (.array([]), "validation/too-small"), (.object([:]), "validation/too-small")] as [(JSONValue, String)] {
+      do {
+        _ = try await mock.assets.batch(.init(assetIds: [created.id], operation: .updateMetadata, metadata: batchMeta))
+        Issue.record("Expected batch validation error for \(expectedCode)")
+      } catch let error as CalmLensError {
+        let issue = error.details["issues"]?.array?.first
+        #expect(issue?["path"] == "metadata")
+        #expect(issue?["code"]?.string == expectedCode)
       }
     }
   }

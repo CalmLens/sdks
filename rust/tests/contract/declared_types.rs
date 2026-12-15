@@ -69,6 +69,10 @@ const SWITCHED_FIELDS: &[(&str, &str, &str)] = &[
 /// Enum values the API hides behind a disabled feature switch, as `(enum, value, switch)`.
 const SWITCHED_VALUES: &[(&str, &str, &str)] = &[];
 
+/// Operations whose options intentionally omit the deprecated legacy `[{ id, value }]` array
+/// branch on `metadata` to preserve `Map<String, Value>` without a breaking type change.
+const LEGACY_METADATA_OMITTED: &[&str] = &["assets.create", "assets.update", "assets.batch"];
+
 /// Operations whose Rust method returns a model although `types.json` has no result for it, as
 /// `(operation, reason)`.
 const SDK_RESULTS: &[(&str, &str)] = &[(
@@ -491,6 +495,22 @@ impl Walk<'_> {
     }
 
     fn compare_union(&mut self, path: &str, branches: &[Value], shape: &Shape) {
+        if self.part == "options"
+            && path == "metadata"
+            && LEGACY_METADATA_OMITTED.contains(&self.operation)
+        {
+            let non_array: Vec<Value> = branches
+                .iter()
+                .filter(|branch| branch.get("type").and_then(Value::as_str) != Some("array"))
+                .cloned()
+                .collect();
+            if !non_array.is_empty() && non_array.len() < branches.len() {
+                return match non_array.as_slice() {
+                    [branch] => self.compare_one(path, branch, shape),
+                    other => self.compare_union(path, other, shape),
+                };
+            }
+        }
         if branches
             .iter()
             .all(|branch| self.matches(path, branch, shape))

@@ -589,16 +589,66 @@ class StatefulMockTest {
     assertEquals(200, raw(api, "POST", "/projects/project-1/assets", java.util.Map.of(), null, "{\"name\":\"x\",\"url\":\"https://example.com/\"}")
         .get("status").getAsInt());
 
+    // Legacy [{id, value}] array metadata is accepted and normalized to a map on create, multipart upload, update, and batch.
     JsonObject listMeta = raw(api, "POST", "/projects/project-1/assets", java.util.Map.of(), null,
-        "{\"name\":\"x\",\"url\":\"https://example.com/\",\"metadata\":[{\"id\":\"a\",\"value\":1}]}");
-    assertIssue(listMeta, "metadata", "validation/invalid-type");
+        "{\"name\":\"x\",\"url\":\"https://example.com/\",\"metadata\":[{\"id\":\"a\",\"value\":1},{\"id\":\"b\",\"value\":null}]}");
+    assertEquals(200, listMeta.get("status").getAsInt());
+    assertEquals(1, listMeta.getAsJsonObject("metadata").get("a").getAsInt());
+    assertFalse(listMeta.getAsJsonObject("metadata").has("b"));
+
+    JsonObject formMeta = raw(api, "POST", "/projects/project-1/assets", java.util.Map.of("contentType", "text/plain"), "content",
+        "{\"name\":\"x\",\"metadata\":[{\"id\":\"fromForm\",\"value\":\"yes\"}]}");
+    assertEquals(200, formMeta.get("status").getAsInt());
+    assertEquals("yes", formMeta.getAsJsonObject("metadata").get("fromForm").getAsString());
+
+    String assetId = listMeta.get("id").getAsString();
+    JsonObject arrayUpdate = raw(api, "PATCH", "/assets/" + assetId, java.util.Map.of(), null,
+        "{\"metadata\":[{\"id\":\"a\",\"value\":2},{\"id\":\"c\",\"value\":\"ok\"}]}");
+    assertEquals(200, arrayUpdate.get("status").getAsInt());
+    assertEquals(2, arrayUpdate.getAsJsonObject("metadata").get("a").getAsInt());
+    assertEquals("ok", arrayUpdate.getAsJsonObject("metadata").get("c").getAsString());
+
+    JsonObject arrayBatch = raw(api, "POST", "/projects/project-1/assets/batch", java.util.Map.of(), null,
+        "{\"assetIds\":[\"" + assetId + "\"],\"operation\":\"update-metadata\",\"metadata\":[{\"id\":\"a\",\"value\":null},{\"id\":\"d\",\"value\":true}]}");
+    assertEquals(202, arrayBatch.get("status").getAsInt());
+    JsonObject afterBatch = send(api, "GET", "/assets/" + assetId, java.util.Map.of(), java.util.Map.of(), null);
+    assertFalse(afterBatch.getAsJsonObject("metadata").has("a"));
+    assertEquals("ok", afterBatch.getAsJsonObject("metadata").get("c").getAsString());
+    assertEquals(true, afterBatch.getAsJsonObject("metadata").get("d").getAsBoolean());
+
+    // Declared field types are checked after normalizing legacy array metadata.
+    raw(api, "POST", "/projects/project-1/metadata-fields", java.util.Map.of(), null,
+        "{\"id\":\"score\",\"title\":\"Score\",\"type\":\"number\"}");
+    assertIssue(raw(api, "POST", "/projects/project-1/assets", java.util.Map.of(), null,
+        "{\"name\":\"x\",\"url\":\"https://example.com/\",\"metadata\":[{\"id\":\"score\",\"value\":\"nope\"}]}"), "metadata.score", "validation/invalid-type");
+
+    // Invalid legacy array items, non-object/non-array values, and batch null/empty metadata fail with the API's codes and paths.
+    assertIssue(raw(api, "POST", "/projects/project-1/assets", java.util.Map.of(), null,
+        "{\"name\":\"x\",\"url\":\"https://example.com/\",\"metadata\":[\"bad\"]}"), "metadata.0", "validation/invalid-type");
+    assertIssue(raw(api, "POST", "/projects/project-1/assets", java.util.Map.of(), null,
+        "{\"name\":\"x\",\"url\":\"https://example.com/\",\"metadata\":[{\"id\":7,\"value\":1}]}"), "metadata.0.id", "validation/invalid-type");
+    assertIssue(raw(api, "POST", "/projects/project-1/assets", java.util.Map.of(), null,
+        "{\"name\":\"x\",\"url\":\"https://example.com/\",\"metadata\":[{\"value\":1}]}"), "metadata.0.id", "validation/invalid-type");
+    assertIssue(raw(api, "POST", "/projects/project-1/assets", java.util.Map.of(), null,
+        "{\"name\":\"x\",\"url\":\"https://example.com/\",\"metadata\":[{\"id\":\"\",\"value\":1}]}"), "metadata.0.id", "validation/invalid-value");
+    assertIssue(raw(api, "POST", "/projects/project-1/assets", java.util.Map.of(), null,
+        "{\"name\":\"x\",\"url\":\"https://example.com/\",\"metadata\":[{\"id\":\"" + "a".repeat(256) + "\",\"value\":1}]}"), "metadata.0.id", "validation/invalid-value");
+    assertIssue(raw(api, "POST", "/projects/project-1/assets", java.util.Map.of(), null,
+        "{\"name\":\"x\",\"url\":\"https://example.com/\",\"metadata\":[{\"id\":\"a\"}]}"), "metadata.0.value", "validation/invalid-value");
+    assertIssue(raw(api, "POST", "/projects/project-1/assets", java.util.Map.of(), null,
+        "{\"name\":\"x\",\"url\":\"https://example.com/\",\"metadata\":5}"), "metadata", "validation/invalid-value");
+    assertIssue(raw(api, "POST", "/projects/project-1/assets/batch", java.util.Map.of(), null,
+        "{\"assetIds\":[\"" + assetId + "\"],\"operation\":\"update-metadata\",\"metadata\":null}"), "metadata", "validation/invalid-value");
+    assertIssue(raw(api, "POST", "/projects/project-1/assets/batch", java.util.Map.of(), null,
+        "{\"assetIds\":[\"" + assetId + "\"],\"operation\":\"update-metadata\",\"metadata\":[]}"), "metadata", "validation/too-small");
+
     JsonObject options = raw(api, "POST", "/projects/project-1/assets", java.util.Map.of("contentType", "text/plain"), "content",
         "{\"name\":\"x\",\"metadata\":{\"a\":[1]}}");
     assertIssue(options, "metadata.a", "validation/invalid-type");
     // Schema checks come before the asset lookup.
     JsonObject update = raw(api, "PATCH", "/assets/asset_missing", java.util.Map.of(), null, "{\"metadata\":\"bad\"}");
     assertEquals(400, update.get("status").getAsInt());
-    assertIssue(update, "metadata", "validation/invalid-type");
+    assertIssue(update, "metadata", "validation/invalid-value");
     JsonObject name = raw(api, "PATCH", "/assets/asset_missing", java.util.Map.of(), null, "{\"name\":null}");
     assertIssue(name, "name", "validation/invalid-type");
   }

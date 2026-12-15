@@ -1374,6 +1374,80 @@ class MockProjectConfigurationTests(unittest.TestCase):
                                               "publishedAt": "2026-01-15T10:30:00Z", "sourceUrl": "https://example.com/a"})
         self.assertEqual(self.client.assets.update(asset_id=a1.id, metadata=None).metadata, {})
 
+        # Legacy [{ id, value }] metadata arrays normalize on create (raw & multipart), update, and batch.
+        legacy = self.client.assets.create(
+            name="legacy.txt",
+            content={"plainText": "hello"},
+            metadata=[
+                {"id": "title", "value": "First"},
+                {"id": "title", "value": "Legacy"},
+                {"id": "views", "value": 7},
+                {"id": "ignored", "value": None},
+            ],
+        )
+        self.assertEqual(legacy.metadata, {"title": "Legacy", "views": 7})
+
+        part_legacy = self.client.assets.create(
+            name="legacy-part.txt",
+            part={"data": b"part", "type": "text/plain", "isFinal": True},
+            metadata=[{"id": "title", "value": "Part"}, {"id": "ignored", "value": None}],
+        )
+        self.assertEqual(part_legacy.metadata, {"title": "Part"})
+
+        legacy_updated = self.client.assets.update(
+            asset_id=legacy.id,
+            metadata=[{"id": "title", "value": "Updated"}, {"id": "views", "value": None}],
+        )
+        self.assertEqual(legacy_updated.metadata, {"title": "Updated"})
+
+        self.client.assets.batch(
+            asset_ids=[legacy.id],
+            operation="update-metadata",
+            metadata=[{"id": "title", "value": None}, {"id": "views", "value": 12}],
+        )
+        self.assertEqual(self.client.assets.retrieve(asset_id=legacy.id).metadata, {"views": 12})
+
+        # Declared field type enforcement applies to normalized legacy metadata arrays too.
+        with self.assertRaises(CalmLensAPIError) as raised:
+            self.client.assets.create(
+                name="bad-legacy.txt",
+                content={"plainText": "hi"},
+                metadata=[{"id": "views", "value": "not-a-number"}],
+            )
+        self.assertEqual(raised.exception.details["issues"][0], {
+            "path": "metadata.views",
+            "message": "Expected a finite number for views",
+            "code": "validation/invalid-type",
+        })
+
+        # Structural validation for metadata maps, legacy arrays, and batch update-metadata.
+        invalid_shapes: list[tuple[Any, str, str]] = [
+            ("x", "metadata", "validation/invalid-value"),
+            (5, "metadata", "validation/invalid-value"),
+            (True, "metadata", "validation/invalid-value"),
+            (["x"], "metadata.0", "validation/invalid-type"),
+            ([{"value": 1}], "metadata.0.id", "validation/invalid-type"),
+            ([{"id": 1, "value": 1}], "metadata.0.id", "validation/invalid-type"),
+            ([{"id": "", "value": 1}], "metadata.0.id", "validation/invalid-value"),
+            ([{"id": "a" * 256, "value": 1}], "metadata.0.id", "validation/invalid-value"),
+            ([{"id": "ok"}], "metadata.0.value", "validation/invalid-value"),
+            ([{"id": f"k{i}", "value": i} for i in range(101)], "metadata", "validation/too-big"),
+            ({f"k{i}": i for i in range(101)}, "metadata", "validation/too-big"),
+            ([{"id": "big", "value": "x" * 16_500}], "metadata", "validation/too-big"),
+            ({"big": "x" * 16_500}, "metadata", "validation/too-big"),
+        ]
+        for bad_shape, expected_path, expected_code in invalid_shapes:
+            with self.subTest(shape=expected_path, code=expected_code), self.assertRaises(CalmLensAPIError) as raised:
+                self.client.assets.create(name="bad-shape.txt", content={"plainText": "hi"}, metadata=bad_shape)
+            self.assertEqual(raised.exception.details["issues"][0]["path"], expected_path)
+            self.assertEqual(raised.exception.details["issues"][0]["code"], expected_code)
+
+        for batch_bad, expected_code in [(None, "validation/invalid-value"), ([], "validation/too-small"), ({}, "validation/too-small")]:
+            with self.subTest(batch_bad=batch_bad), self.assertRaises(CalmLensAPIError) as raised:
+                self.client.assets.batch(asset_ids=[legacy.id], operation="update-metadata", metadata=batch_bad)  # type: ignore[arg-type]
+            self.assertEqual(raised.exception.details["issues"][0]["path"], "metadata")
+            self.assertEqual(raised.exception.details["issues"][0]["code"], expected_code)
+
         # Unscoped timeline route works & fail_next_request targets assets.listTimeline.
         self.assertEqual(self.client.assets.list_timeline(asset_id=a1.id).items, [])
         self.client.fail_next_request("usage/free-uploads-exhausted", operation="assets.listTimeline")

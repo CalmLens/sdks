@@ -482,6 +482,77 @@ class MockCleanupsTest < Minitest::Test
     assert_equal 5, after_batch.metadata['count']
   end
 
+  def test_legacy_metadata_item_arrays_on_create_multipart_update_and_batch
+    mock = CalmLens::MockServerClient.new
+    seed_metadata_fields(mock)
+    created = mock.assets.create(
+      name: 'legacy.txt',
+      content: { data: 'hello', type: 'text/plain' },
+      metadata: [{ 'id' => 'title', 'value' => 'First' }, { 'id' => 'title', 'value' => 'Legacy' },
+                 { 'id' => 'count', 'value' => 7 }, { 'id' => 'ignored', 'value' => nil }]
+    )
+    assert_equal({ 'title' => 'Legacy', 'count' => 7 }, created.metadata)
+
+    part_asset = mock.assets.create(
+      name: 'legacy-part.txt',
+      part: { data: 'part', type: 'text/plain', is_final: true },
+      metadata: [{ 'id' => 'title', 'value' => 'Part' }, { 'id' => 'ignored', 'value' => nil }]
+    )
+    assert_equal({ 'title' => 'Part' }, part_asset.metadata)
+
+    updated = mock.assets.update(created.id, metadata: [{ 'id' => 'title', 'value' => 'Updated' },
+                                                        { 'id' => 'count', 'value' => nil }])
+    assert_equal({ 'title' => 'Updated' }, updated.metadata)
+
+    mock.assets.batch(asset_ids: [created.id], operation: 'update-metadata',
+                      metadata: [{ 'id' => 'title', 'value' => nil }, { 'id' => 'count', 'value' => 12 }])
+    assert_equal({ 'count' => 12 }, mock.assets.retrieve(created.id).metadata)
+  end
+
+  def test_legacy_metadata_validation_shapes_and_batch_errors
+    mock = CalmLens::MockServerClient.new
+    seed_metadata_fields(mock)
+    mock.assets.create(name: 'seed.txt', content: { data: 'hello', type: 'text/plain' })
+
+    bad_type = assert_raises(CalmLens::BadRequestError) do
+      mock.assets.create(name: 'bad-legacy.txt', content: { data: 'hi', type: 'text/plain' },
+                         metadata: [{ 'id' => 'count', 'value' => 'not-a-number' }])
+    end
+    assert_equal('validation/invalid-type', bad_type.details['issues'][0]['code'])
+    assert_equal('metadata.count', bad_type.details['issues'][0]['path'])
+
+    [
+      ['x', 'metadata', 'validation/invalid-value'], [5, 'metadata', 'validation/invalid-value'],
+      [true, 'metadata', 'validation/invalid-value'], [['x'], 'metadata.0', 'validation/invalid-type'],
+      [[{ 'value' => 1 }], 'metadata.0.id', 'validation/invalid-type'],
+      [[{ 'id' => 1, 'value' => 1 }], 'metadata.0.id', 'validation/invalid-type'],
+      [[{ 'id' => '', 'value' => 1 }], 'metadata.0.id', 'validation/invalid-value'],
+      [[{ 'id' => 'a' * 256, 'value' => 1 }], 'metadata.0.id', 'validation/invalid-value'],
+      [[{ 'id' => 'ok' }], 'metadata.0.value', 'validation/invalid-value'],
+      [(0..100).map { |i| { 'id' => "k#{i}", 'value' => i } }, 'metadata', 'validation/too-big'],
+      [(0..100).to_h { |i| ["k#{i}", i] }, 'metadata', 'validation/too-big'],
+      [[{ 'id' => 'big', 'value' => 'x' * 16_500 }], 'metadata', 'validation/too-big'],
+      [{ 'big' => 'x' * 16_500 }, 'metadata', 'validation/too-big']
+    ].each do |bad_shape, expected_path, expected_code|
+      error = assert_raises(CalmLens::BadRequestError) do
+        mock.assets.create(name: 'bad-shape.txt', content: { data: 'hi', type: 'text/plain' }, metadata: bad_shape)
+      end
+      assert_equal([expected_path, expected_code],
+                   [error.details['issues'][0]['path'], error.details['issues'][0]['code']])
+    end
+  end
+
+  def test_batch_update_metadata_rejects_nil_and_empty_inputs
+    mock = CalmLens::MockServerClient.new
+    asset = mock.assets.create(name: 'seed.txt', content: { data: 'hello', type: 'text/plain' })
+    [[nil, 'validation/invalid-value'], [[], 'validation/too-small'], [{}, 'validation/too-small']].each do |bad_batch, code|
+      error = assert_raises(CalmLens::BadRequestError) do
+        mock.assets.batch(asset_ids: [asset.id], operation: 'update-metadata', metadata: bad_batch)
+      end
+      assert_equal(['metadata', code], [error.details['issues'][0]['path'], error.details['issues'][0]['code']])
+    end
+  end
+
   def seed_metadata_fields(mock)
     mock.metadata_fields.create(id: 'title', title: 'Title', type: 'string')
     mock.metadata_fields.create(id: 'count', title: 'Count', type: 'number')

@@ -1099,14 +1099,26 @@ func TestMockValidatesRequestsTheClientCannotSend(t *testing.T) {
 		code                      calmlens.ErrorCode
 		details                   map[string]any
 	}{
-		{"JSON metadata array", "POST", assets, "wait=true", jsonHeader, `{"name":"x","url":"https://example.com","metadata":["a"]}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata")},
-		{"raw upload metadata not an object", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","metadata":["source"]}`), calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata")},
+		{"JSON metadata array item not an object", "POST", assets, "wait=true", jsonHeader, `{"name":"x","url":"https://example.com","metadata":["a"]}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata.0")},
+		{"raw upload metadata array item not an object", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","metadata":["source"]}`), calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata.0")},
+		{"JSON metadata string", "POST", assets, "wait=true", jsonHeader, `{"name":"x","url":"https://example.com","metadata":"x"}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "metadata")},
+		{"JSON metadata number", "POST", assets, "wait=true", jsonHeader, `{"name":"x","url":"https://example.com","metadata":5}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "metadata")},
+		{"JSON metadata bool", "POST", assets, "wait=true", jsonHeader, `{"name":"x","url":"https://example.com","metadata":true}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "metadata")},
+		{"JSON metadata array missing id", "POST", assets, "wait=true", jsonHeader, `{"name":"x","url":"https://example.com","metadata":[{"value":"a"}]}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata.0.id")},
+		{"JSON metadata array non-string id", "POST", assets, "wait=true", jsonHeader, `{"name":"x","url":"https://example.com","metadata":[{"id":123,"value":"a"}]}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata.0.id")},
+		{"JSON metadata array empty id", "POST", assets, "wait=true", jsonHeader, `{"name":"x","url":"https://example.com","metadata":[{"id":"","value":"a"}]}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "metadata.0.id")},
+		{"JSON metadata array id >= 256", "POST", assets, "wait=true", jsonHeader, `{"name":"x","url":"https://example.com","metadata":[{"id":"` + strings.Repeat("a", 256) + `","value":"a"}]}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "metadata.0.id")},
+		{"JSON metadata array id control char", "POST", assets, "wait=true", jsonHeader, `{"name":"x","url":"https://example.com","metadata":[{"id":"a\nb","value":"a"}]}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "metadata.0.id")},
+		{"JSON metadata array missing value", "POST", assets, "wait=true", jsonHeader, `{"name":"x","url":"https://example.com","metadata":[{"id":"a"}]}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "metadata.0.value")},
+		{"batch update-metadata null", "POST", assets + "/batch", "", jsonHeader, `{"assetIds":["asset_aaaaaaaaaaaaaaaaaaaa"],"operation":"update-metadata","metadata":null}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "metadata")},
+		{"batch update-metadata empty object", "POST", assets + "/batch", "", jsonHeader, `{"assetIds":["asset_aaaaaaaaaaaaaaaaaaaa"],"operation":"update-metadata","metadata":{}}`, calmlens.CodeValidationInvalidRequest, issue("validation/too-small", "metadata")},
+		{"batch update-metadata empty array", "POST", assets + "/batch", "", jsonHeader, `{"assetIds":["asset_aaaaaaaaaaaaaaaaaaaa"],"operation":"update-metadata","metadata":[]}`, calmlens.CodeValidationInvalidRequest, issue("validation/too-small", "metadata")},
 		{"upload form option the API doesn't know", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","colour":"red"}`), calmlens.CodeValidationInvalidRequest, issue("validation/unknown-field", "")},
 		{"upload form with its file first", "POST", assets, "contentType=text%2Fplain", upload("content"), fileFirst, calmlens.CodeUploadPayloadInvalid, map[string]any{}},
 		{"raw upload that isn't a form", "POST", assets, "contentType=text%2Fplain", http.Header{"X-Calmlens-Upload": {"content"}, "Content-Type": {"text/plain"}}, "hello", calmlens.CodeRequestUnsupportedContentType, map[string]any{"contentType": "text/plain"}},
 		{"upload form with fields in its query", "POST", assets, "contentType=text%2Fplain&tags=d&authorId=u", upload("content"), form(`{"name":"x"}`), calmlens.CodeUploadOptionsInQuery, map[string]any{"fields": []any{"tags", "authorId"}}},
 		{"JSON text with fields in its query", "POST", assets, "wait=true&context=" + url.QueryEscape(`{"items":[]}`), jsonHeader, `{"name":"x","content":{"plainText":"hi","type":"text/plain"}}`, calmlens.CodeUploadOptionsInQuery, map[string]any{"fields": []any{"context"}}},
-		{"update metadata array", "PATCH", "/assets/missing", "", jsonHeader, `{"metadata":["a"]}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata")},
+		{"update metadata array item not an object", "PATCH", "/assets/missing", "", jsonHeader, `{"metadata":["a"]}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata.0")},
 		{"update null name", "PATCH", "/assets/missing", "", jsonHeader, `{"name":null}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "name")},
 		{"delete with permanent not a boolean", "DELETE", "/assets/missing", "permanent=yes", http.Header{}, "", calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "permanent")},
 		{"raw upload of a refused type", "POST", assets, "contentType=application%2Fzip", upload("content"), form(`{"name":"x"}`), calmlens.CodeUploadUnsupportedType, map[string]any{"mimeType": "application/zip", "source": "calmlens"}},
@@ -2639,6 +2651,108 @@ func TestMockMetadataFieldsCRUDDefaultsAndAssetValidation(t *testing.T) {
 	})
 	if err != nil || len(cleared.Metadata) != 0 {
 		t.Fatalf("cleared metadata: %+v %v", cleared, err)
+	}
+}
+
+func TestMockLegacyMetadataArrayValidationAndNormalization(t *testing.T) {
+	m, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, err := m.MetadataFields.Create(ctx, calmlens.CreateMetadataFieldOptions{
+		ID: "views", Title: "Views", Type: calmlens.MetadataFieldTypeNumber,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	send := func(method, path, query string, header http.Header, body string) (int, map[string]any) {
+		t.Helper()
+		req, err := http.NewRequest(method, "https://api.calmlens.com/v1"+path+"?"+query, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header = header.Clone()
+		req.Header.Set("X-Api-Key", m.options.APIKey)
+		res, err := transport{m}.RoundTrip(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var decoded map[string]any
+		if err := json.NewDecoder(res.Body).Decode(&decoded); err != nil {
+			t.Fatal(err)
+		}
+		return res.StatusCode, decoded
+	}
+
+	jsonHeader := http.Header{"Content-Type": {"application/json"}}
+	uploadHeader := http.Header{"X-Calmlens-Upload": {"content"}, "Content-Type": {"multipart/form-data; boundary=b"}}
+	form := func(options string) string {
+		return "--b\r\nContent-Disposition: form-data; name=\"options\"\r\nContent-Type: application/json\r\n\r\n" + options + "\r\n--b\r\nContent-Disposition: form-data; name=\"file\"\r\nContent-Type: text/plain\r\n\r\nhello\r\n--b--\r\n"
+	}
+	assetsPath := "/projects/project-1/assets"
+
+	// Declared field validation runs after normalizing [{ id, value }].
+	status, badBody := send("POST", assetsPath, "wait=true", jsonHeader, `{"name":"bad","url":"https://example.com","metadata":[{"id":"views","value":"nope"}]}`)
+	if status != http.StatusBadRequest || badBody["code"] != string(calmlens.CodeValidationInvalidRequest) {
+		t.Fatalf("expected declared field error on legacy array, got %d %+v", status, badBody)
+	}
+
+	// Over 100 items and over 16384 bytes fail with validation/too-big.
+	tooMany := make([]map[string]any, 101)
+	for i := range tooMany {
+		tooMany[i] = map[string]any{"id": fmt.Sprintf("k%d", i), "value": i}
+	}
+	tooManyBytes, _ := json.Marshal(map[string]any{"name": "many", "url": "https://example.com", "metadata": tooMany})
+	status, tooManyBody := send("POST", assetsPath, "wait=true", jsonHeader, string(tooManyBytes))
+	if status != http.StatusBadRequest || !reflect.DeepEqual(withoutIssueMessages(asJSON(tooManyBody["details"])), issue("validation/too-big", "metadata")) {
+		t.Fatalf("expected too-big for >100 items, got %d %+v", status, tooManyBody)
+	}
+	tooLargeBytes, _ := json.Marshal(map[string]any{"name": "big", "url": "https://example.com", "metadata": []map[string]any{{"id": "big", "value": strings.Repeat("x", 16385)}}})
+	status, tooLargeBody := send("POST", assetsPath, "wait=true", jsonHeader, string(tooLargeBytes))
+	if status != http.StatusBadRequest || !reflect.DeepEqual(withoutIssueMessages(asJSON(tooLargeBody["details"])), issue("validation/too-big", "metadata")) {
+		t.Fatalf("expected too-big for >16384 bytes, got %d %+v", status, tooLargeBody)
+	}
+
+	// JSON create normalizes legacy array and omits null values.
+	status, created := send("POST", assetsPath, "wait=true", jsonHeader, `{"name":"one","url":"https://example.com","metadata":[{"id":"views","value":12},{"id":"ignored","value":null}]}`)
+	if status != http.StatusOK || !reflect.DeepEqual(created["metadata"], map[string]any{"views": float64(12)}) {
+		t.Fatalf("legacy create metadata: %d %+v", status, created)
+	}
+	assetID := created["id"].(string)
+
+	// Raw/multipart upload normalizes legacy array too.
+	status, uploaded := send("POST", assetsPath, "contentType=text%2Fplain", uploadHeader, form(`{"name":"raw","metadata":[{"id":"views","value":7},{"id":"drop","value":null}]}`))
+	if status != http.StatusOK || !reflect.DeepEqual(uploaded["metadata"], map[string]any{"views": float64(7)}) {
+		t.Fatalf("legacy raw upload metadata: %d %+v", status, uploaded)
+	}
+
+	// Update with legacy array replaces metadata and omits null values.
+	status, updated := send("PATCH", "/assets/"+assetID, "", jsonHeader, `{"metadata":[{"id":"views","value":20},{"id":"author","value":"Ada"},{"id":"gone","value":null}]}`)
+	if status != http.StatusOK || !reflect.DeepEqual(updated["metadata"], map[string]any{"views": float64(20), "author": "Ada"}) {
+		t.Fatalf("legacy update metadata: %d %+v", status, updated)
+	}
+
+	// Batch update-metadata with legacy array merges and deletes keys with value: null.
+	batchPayload, _ := json.Marshal(map[string]any{
+		"assetIds":  []string{assetID},
+		"operation": "update-metadata",
+		"metadata": []map[string]any{
+			{"id": "views", "value": 99},
+			{"id": "author", "value": nil},
+		},
+	})
+	status, batchResp := send("POST", assetsPath+"/batch", "", jsonHeader, string(batchPayload))
+	if status != http.StatusAccepted || batchResp["assetCount"] != float64(1) {
+		t.Fatalf("legacy batch update-metadata: %d %+v", status, batchResp)
+	}
+	retrieved, err := m.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: assetID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := retrieved.Metadata["author"]; exists || len(retrieved.Metadata) != 1 || fmt.Sprint(retrieved.Metadata["views"]) != "99" {
+		t.Fatalf("after legacy batch update-metadata: %#v", retrieved.Metadata)
 	}
 }
 

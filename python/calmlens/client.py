@@ -57,6 +57,7 @@ from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, Bun
                     CustomDomain, CustomDomainPage,
                     PolicySettings, LensPage, AssetTimelineSegment, EnsureUploadersResponse,
                     MetadataField, MetadataFieldDefinition, MetadataFieldIcon, MetadataFieldsResource, MetadataFieldType,
+                    MetadataInput,
                     ProjectSettingsResource,
                     PublicProjectSettingsInput, Uploader, UploaderAccess, UploaderDefinition, UploaderPage,
                     ViewerClaims, Visibility, ModerationContextParams, PolicySettingsParams, PolicySettingsPatch,
@@ -2319,7 +2320,7 @@ class Assets:
              "moderationDecision": moderation_status})
 
     def update(self, *, asset_id: str, name: str = _UNSET, tags: List[str] | None = _UNSET,
-               metadata: Mapping[str, Any] | None = _UNSET, external_id: str | None = _UNSET,
+               metadata: MetadataInput | None = _UNSET, external_id: str | None = _UNSET,
                external_url: str | None = _UNSET, visibility: Visibility | None = _UNSET,
                auto_tags: List[str] | None = _UNSET, alt_text: str | None = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Change asset fields. Omitted fields are unchanged; ``None`` clears a nullable field
@@ -2395,7 +2396,7 @@ class Assets:
     def create(self, *, name: str, content: Content = _UNSET,
                part: Content = _UNSET, url: str = _UNSET, type: Literal["bundle"] = _UNSET,
                processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
-               metadata: Mapping[str, Any] | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET,
+               metadata: MetadataInput | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET,
                author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET,
                external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
                total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET, parent_id: str | None = _UNSET,
@@ -2448,7 +2449,7 @@ class Assets:
     def classify(self, *, name: str = _UNSET, content: Content = _UNSET,
                  part: Content = _UNSET, url: str = _UNSET,
                  processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
-                 metadata: Mapping[str, Any] | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET,
+                 metadata: MetadataInput | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET,
                  author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET,
                  external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
                  total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET, parent_id: str | None = _UNSET,
@@ -2682,7 +2683,7 @@ class Assets:
 
     def create_bundle(self, *, name: str, sub_assets: List[BundleSubAssetParams],
                       processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
-                      metadata: Mapping[str, Any] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
+                      metadata: MetadataInput = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
                       context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET,
                       folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
                       options: RequestOptions | None = None) -> Asset:
@@ -2797,7 +2798,7 @@ class Assets:
     def batch(self, *, asset_ids: List[str], operation: AssetBatchOperation,
               tags: List[str] = _UNSET, folder_id: str | None = _UNSET,
               visibility: Visibility = _UNSET,
-              metadata: Mapping[str, Any] = _UNSET, options: RequestOptions | None = None) -> BatchAssetsResponse:
+              metadata: MetadataInput = _UNSET, options: RequestOptions | None = None) -> BatchAssetsResponse:
         """Run one operation on up to 500 assets: ``delete`` (into the trash, or for good),
         ``delete-permanently`` (for good at once, from the trash or not), ``restore``,
         ``remove-content``, ``add-tags`` or ``remove-tags`` (with ``tags``), ``move`` (with
@@ -4012,7 +4013,7 @@ class Text:
 
     def classify(self, *, text: str = _UNSET, name: str = _UNSET,
                  processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
-                 metadata: Mapping[str, Any] | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET,
+                 metadata: MetadataInput | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET,
                  author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET,
                  external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
                  overwrite: bool = _UNSET, parent_id: str | None = _UNSET,

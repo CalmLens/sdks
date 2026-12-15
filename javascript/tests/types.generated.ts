@@ -21,6 +21,13 @@ type T_assets_create_metadata_0___schema0 =
   | null
   | T_assets_create_metadata_0___schema0[]
   | { [key: string]: T_assets_create_metadata_0___schema0 };
+type T_assets_create_metadata_0___schema1 =
+  | string
+  | number
+  | boolean
+  | null
+  | T_assets_create_metadata_0___schema1[]
+  | { [key: string]: T_assets_create_metadata_0___schema1 };
 type T_assets_create_metadata_1___schema0 =
   | string
   | number
@@ -28,6 +35,13 @@ type T_assets_create_metadata_1___schema0 =
   | null
   | T_assets_create_metadata_1___schema0[]
   | { [key: string]: T_assets_create_metadata_1___schema0 };
+type T_assets_create_metadata_1___schema1 =
+  | string
+  | number
+  | boolean
+  | null
+  | T_assets_create_metadata_1___schema1[]
+  | { [key: string]: T_assets_create_metadata_1___schema1 };
 type T_assets_create_metadata_2___schema0 =
   | string
   | number
@@ -35,6 +49,13 @@ type T_assets_create_metadata_2___schema0 =
   | null
   | T_assets_create_metadata_2___schema0[]
   | { [key: string]: T_assets_create_metadata_2___schema0 };
+type T_assets_create_metadata_2___schema1 =
+  | string
+  | number
+  | boolean
+  | null
+  | T_assets_create_metadata_2___schema1[]
+  | { [key: string]: T_assets_create_metadata_2___schema1 };
 type T_assets_create_metadata_3___schema0 =
   | string
   | number
@@ -42,6 +63,13 @@ type T_assets_create_metadata_3___schema0 =
   | null
   | T_assets_create_metadata_3___schema0[]
   | { [key: string]: T_assets_create_metadata_3___schema0 };
+type T_assets_create_metadata_3___schema1 =
+  | string
+  | number
+  | boolean
+  | null
+  | T_assets_create_metadata_3___schema1[]
+  | { [key: string]: T_assets_create_metadata_3___schema1 };
 type T_assets_create___schema0 =
   | string
   | number
@@ -105,6 +133,13 @@ type T_assets_update_metadata_0___schema0 =
   | null
   | T_assets_update_metadata_0___schema0[]
   | { [key: string]: T_assets_update_metadata_0___schema0 };
+type T_assets_update_metadata_0___schema1 =
+  | string
+  | number
+  | boolean
+  | null
+  | T_assets_update_metadata_0___schema1[]
+  | { [key: string]: T_assets_update_metadata_0___schema1 };
 type T_assets_update___schema0 =
   | string
   | number
@@ -189,6 +224,13 @@ type T_assets_batch_metadata_0___schema0 =
   | null
   | T_assets_batch_metadata_0___schema0[]
   | { [key: string]: T_assets_batch_metadata_0___schema0 };
+type T_assets_batch_metadata_0___schema1 =
+  | string
+  | number
+  | boolean
+  | null
+  | T_assets_batch_metadata_0___schema1[]
+  | { [key: string]: T_assets_batch_metadata_0___schema1 };
 type T_shared_1 = {
   id: string;
   projectId: string;
@@ -1459,10 +1501,34 @@ export function checkTypes(): void {
         name: string;
         visibility?: ("public" | "private") | null;
         metadata?:
-          | ({ [key: string]: T_assets_create_metadata_0___schema0 } | null)
-          | ({ [key: string]: T_assets_create_metadata_1___schema0 } | null)
-          | ({ [key: string]: T_assets_create_metadata_2___schema0 } | null)
-          | ({ [key: string]: T_assets_create_metadata_3___schema0 } | null);
+          | (
+              | (
+                  | { [key: string]: T_assets_create_metadata_0___schema0 }
+                  | { id: string; value: T_assets_create_metadata_0___schema1 }[]
+                )
+              | null
+            )
+          | (
+              | (
+                  | { [key: string]: T_assets_create_metadata_1___schema0 }
+                  | { id: string; value: T_assets_create_metadata_1___schema1 }[]
+                )
+              | null
+            )
+          | (
+              | (
+                  | { [key: string]: T_assets_create_metadata_2___schema0 }
+                  | { id: string; value: T_assets_create_metadata_2___schema1 }[]
+                )
+              | null
+            )
+          | (
+              | (
+                  | { [key: string]: T_assets_create_metadata_3___schema0 }
+                  | { id: string; value: T_assets_create_metadata_3___schema1 }[]
+                )
+              | null
+            );
         tags?: string[] | null;
         altText?: string | null;
         externalId?: string | null;
@@ -2003,7 +2069,12 @@ export function checkTypes(): void {
         name?: string;
         externalId?: string | null;
         externalUrl?: string | null;
-        metadata?: { [key: string]: T_assets_update_metadata_0___schema0 } | null;
+        metadata?:
+          | (
+              | { [key: string]: T_assets_update_metadata_0___schema0 }
+              | { id: string; value: T_assets_update_metadata_0___schema1 }[]
+            )
+          | null;
         tags?: string[] | null;
         autoTags?: string[] | null;
         altText?: string | null;
@@ -2655,7 +2726,9 @@ export function checkTypes(): void {
           | "auto-tag";
         tags?: string[];
         folderId?: string | null;
-        metadata?: { [key: string]: T_assets_batch_metadata_0___schema0 };
+        metadata?:
+          | { [key: string]: T_assets_batch_metadata_0___schema0 }
+          | { id: string; value: T_assets_batch_metadata_0___schema1 }[];
         visibility?: "public" | "private";
       },
       "assets.batch options $"

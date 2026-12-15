@@ -340,12 +340,12 @@ public struct AssetsBatchOptions: CalmLensModel {
   public var operation: AssetsBatchOptions.Operation
   public var tags: [String]?
   public var folderId: Nullable<String>?
-  public var metadata: [String: JSONValue]?
+  public var metadata: JSONValue?
   public var visibility: Asset.Visibility?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(assetIds: [String], operation: AssetsBatchOptions.Operation, tags: [String]? = nil, folderId: Nullable<String>? = nil, metadata: [String: JSONValue]? = nil, visibility: Asset.Visibility? = nil) {
+  public init(assetIds: [String], operation: AssetsBatchOptions.Operation, tags: [String]? = nil, folderId: Nullable<String>? = nil, metadata: JSONValue? = nil, visibility: Asset.Visibility? = nil) {
     self.assetIds = assetIds
     self.operation = operation
     self.tags = tags
@@ -362,7 +362,7 @@ public struct AssetsBatchOptions: CalmLensModel {
     self.operation = try container.decode(AssetsBatchOptions.Operation.self, forKey: "operation")
     self.tags = try container.decodeIfPresent([String].self, forKey: "tags")
     self.folderId = try container.decodeNullable(String.self, forKey: "folderId")
-    self.metadata = try container.decodeIfPresent([String: JSONValue].self, forKey: "metadata")
+    self.metadata = try container.decodeIfPresent(JSONValue.self, forKey: "metadata")
     self.visibility = try container.decodeIfPresent(Asset.Visibility.self, forKey: "visibility")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
@@ -861,7 +861,7 @@ public struct AssetsUpdateOptions: CalmLensModel {
   public var name: String?
   public var externalId: Nullable<String>?
   public var externalUrl: Nullable<String>?
-  public var metadata: Nullable<[String: JSONValue]>?
+  public var metadata: Nullable<JSONValue>?
   public var tags: Nullable<[String]>?
   public var autoTags: Nullable<[String]>?
   public var altText: Nullable<String>?
@@ -869,7 +869,7 @@ public struct AssetsUpdateOptions: CalmLensModel {
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(name: String? = nil, externalId: Nullable<String>? = nil, externalUrl: Nullable<String>? = nil, metadata: Nullable<[String: JSONValue]>? = nil, tags: Nullable<[String]>? = nil, autoTags: Nullable<[String]>? = nil, altText: Nullable<String>? = nil, visibility: Nullable<Asset.Visibility>? = nil) {
+  public init(name: String? = nil, externalId: Nullable<String>? = nil, externalUrl: Nullable<String>? = nil, metadata: Nullable<JSONValue>? = nil, tags: Nullable<[String]>? = nil, autoTags: Nullable<[String]>? = nil, altText: Nullable<String>? = nil, visibility: Nullable<Asset.Visibility>? = nil) {
     self.name = name
     self.externalId = externalId
     self.externalUrl = externalUrl
@@ -887,7 +887,7 @@ public struct AssetsUpdateOptions: CalmLensModel {
     self.name = try container.decodeIfPresent(String.self, forKey: "name")
     self.externalId = try container.decodeNullable(String.self, forKey: "externalId")
     self.externalUrl = try container.decodeNullable(String.self, forKey: "externalUrl")
-    self.metadata = try container.decodeNullable([String: JSONValue].self, forKey: "metadata")
+    self.metadata = try container.decodeNullable(JSONValue.self, forKey: "metadata")
     self.tags = try container.decodeNullable([String].self, forKey: "tags")
     self.autoTags = try container.decodeNullable([String].self, forKey: "autoTags")
     self.altText = try container.decodeNullable(String.self, forKey: "altText")

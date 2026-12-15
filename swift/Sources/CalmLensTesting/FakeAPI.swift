@@ -164,6 +164,7 @@ final class FakeAPI: @unchecked Sendable {
   static let contextMaxItemCharacters = 2_000
   static let maxSearchPageSize = 20
   static let maxSearchQueryLength = 200
+  static let maxMetadataBytes = 16_384
   /// Every API cursor list returns this many items unless `pageSize` says otherwise.
   static let defaultPageSize = 50
   static let maxPageSize = 100
@@ -946,29 +947,63 @@ final class FakeAPI: @unchecked Sendable {
     if trimmed.contains("/") { try invalid("validation/invalid-value", "name", J(trimmed), variant: "slash") }
   }
 
-  /// Like the API's schema (`ASSET_METADATA_MAP_SCHEMA`): `null` or a `{ [fieldId]: value }` object of at most 100 keys.
-  func checkMetadata(_ metadata: J?) throws {
-    guard let metadata, !metadata.isNull else { return }
-    guard metadata.isObject else { try invalid("validation/invalid-type", "metadata", metadata) }
-    if metadata.count > 100 { try invalid("validation/too-big", "metadata", metadata) }
+  /// Normalizes an input metadata object or legacy `[{ id, value }]` array into a plain object.
+  func metadataEntriesObject(_ metadata: J?) -> J {
+    guard let metadata else { return .object() }
+    if metadata.isObject { return metadata.copy() }
+    guard let items = metadata.array else { return .object() }
+    let result = J.object()
+    for item in items where item.isObject {
+      if let id = item["id"].string {
+        result[id] = item["value"].copy()
+      }
+    }
+    return result
   }
 
-  /// Normalizes input metadata map into stored public metadata (`null` entries omitted).
+  /// Like the API's schema (`ASSET_METADATA_MAP_SCHEMA`): `null`, a `{ [fieldId]: value }` object,
+  /// or a legacy `[{ id, value }]` array of at most 100 entries and 16 KiB as JSON.
+  func checkMetadata(_ metadata: J?) throws {
+    guard let metadata, !metadata.isNull else { return }
+    if let items = metadata.array {
+      for (index, item) in items.enumerated() {
+        guard item.isObject else { try invalid("validation/invalid-type", "metadata.\(index)", item) }
+        let rawId = MockValidation.at(item, "id")
+        guard let itemId = rawId?.string else { try invalid("validation/invalid-type", "metadata.\(index).id", rawId) }
+        if itemId.isEmpty || itemId.count >= 200 {
+          try invalid("validation/invalid-value", "metadata.\(index).id", rawId)
+        }
+        if !item.has("value") {
+          try invalid("validation/invalid-value", "metadata.\(index).value", nil)
+        }
+      }
+      if items.count > 100 || metadata.jsonData.count > Self.maxMetadataBytes {
+        try invalid("validation/too-big", "metadata", metadata)
+      }
+      return
+    }
+    guard metadata.isObject else { try invalid("validation/invalid-value", "metadata", metadata) }
+    if metadata.count > 100 || metadata.jsonData.count > Self.maxMetadataBytes {
+      try invalid("validation/too-big", "metadata", metadata)
+    }
+  }
+
+  /// Normalizes input metadata map or legacy item array into stored public metadata (`null` entries omitted).
   func cleanMetadata(_ metadata: J?) -> J {
-    guard let metadata, metadata.isObject else { return .object() }
-    return J(metadata.entries.filter { !$0.value.isNull }.map { ($0.key, $0.value.copy()) })
+    guard let metadata, metadata.isObject || metadata.isArray else { return .object() }
+    return J(metadataEntriesObject(metadata).entries.filter { !$0.value.isNull }.map { ($0.key, $0.value.copy()) })
   }
 
   /// Checks metadata schema and validates values against any matching declared metadata field definitions.
   func assertValidMetadata(_ metadata: J?) throws {
     try checkMetadata(metadata)
-    guard let metadata, metadata.isObject else { return }
+    guard let metadata, metadata.isObject || metadata.isArray else { return }
     let fieldsById = Dictionary(uniqueKeysWithValues: metadataFields.items.compactMap { field in
       field["id"].string.map { ($0, field) }
     })
     guard !fieldsById.isEmpty else { return }
     var issues: [J] = []
-    for (key, value) in metadata.entries where !value.isNull {
+    for (key, value) in cleanMetadata(metadata).entries {
       guard let field = fieldsById[key], let type = field["type"].string else { continue }
       let path = "metadata.\(key)"
       switch type {
@@ -1379,9 +1414,9 @@ final class FakeAPI: @unchecked Sendable {
     }
     guard json.has("metadata") else { return }
     let metadata = json["metadata"]
-    if metadata.isNull { try invalid("validation/invalid-type", "metadata", metadata) }
+    if metadata.isNull { try invalid("validation/invalid-value", "metadata", metadata) }
     try checkMetadata(metadata)
-    if metadata.isEmpty { try invalid("validation/too-small", "metadata", metadata) }
+    if metadataEntriesObject(metadata).isEmpty { try invalid("validation/too-small", "metadata", metadata) }
   }
 
   /// What a batch edit changes on an asset, as the API applies it, or nil when it changes nothing.
@@ -1399,7 +1434,7 @@ final class FakeAPI: @unchecked Sendable {
       return item["visibility"] == json["visibility"] ? nil : ["visibility": json["visibility"]]
     case "update-metadata":
       let next = item["metadata"].isObject ? item["metadata"].copy() : J.object()
-      for (key, value) in json["metadata"].entries {
+      for (key, value) in metadataEntriesObject(json["metadata"]).entries {
         if value.isNull { next.delete(key) } else { next[key] = value.copy() }
       }
       return next == item["metadata"] ? nil : ["metadata": next]

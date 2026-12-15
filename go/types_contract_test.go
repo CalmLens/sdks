@@ -93,7 +93,10 @@ var sdkOnlyFields = map[string]string{
 // typeExceptions lists differences Go cannot express, keyed by
 // "<operation> <options|result> $.<path>", with the reason.
 var typeExceptions = map[string]string{
-	"lenses.ensure result $": "the lens helper returns the lenses it ensured, not a response model (types.ts UNTYPED_RESULTS)",
+	"lenses.ensure result $":           "the lens helper returns the lenses it ensured, not a response model (types.ts UNTYPED_RESULTS)",
+	"assets.create options $.metadata": "Go declares map[string]any; the deprecated legacy [{id, value}] array branch is omitted to avoid a breaking type change",
+	"assets.update options $.metadata": "Go declares Patch[map[string]any]; the deprecated legacy [{id, value}] array branch is omitted to avoid a breaking type change",
+	"assets.batch options $.metadata":  "Go declares map[string]any; the deprecated legacy [{id, value}] array branch is omitted to avoid a breaking type change",
 }
 
 type typeSchema struct {

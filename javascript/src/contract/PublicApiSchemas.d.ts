@@ -1,5 +1,6 @@
 import { n as HashListEntry, t as HashList } from "./HashList-B-tYWgXP.js";
 import { o as PUBLIC_UPLOADER_SCHEMA } from "./ProjectConfiguration-Ck7NwgDH.js";
+import { l as AssetMetadata } from "./Asset-B2dJBipy.js";
 import { t as Folder } from "./Folder-D1CVstEY.js";
 import { t as Author } from "./Author-D33uNJ24.js";
 import { t as CursorPage } from "./Page-CZEyV_4-.js";
@@ -4721,7 +4722,13 @@ declare const PATCH_ASSET_BODY_SCHEMA: zod.ZodObject<{
     public: "public";
   }>>>>;
   name: zod.ZodOptional<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>;
-  metadata: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodRecord<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>, zod.ZodJSONSchema>>>>;
+  metadata: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<readonly [zod.ZodRecord<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>, zod.ZodJSONSchema>, zod.ZodPipe<zod.ZodArray<zod.ZodObject<{
+    id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
+    value: zod.ZodJSONSchema;
+  }, zod.core.$strip>>, zod.ZodTransform<AssetMetadata, {
+    id: string;
+    value: zod.JSONType;
+  }[]>>]>>>>;
   tags: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>>>;
 }, zod.core.$strict>;
 type PatchAssetBody = zod.infer<typeof PATCH_ASSET_BODY_SCHEMA>;

@@ -86,6 +86,7 @@ module CalmLens
       CONTEXT_MAX_ITEM_CHARACTERS = 2_000
       MAX_SEARCH_PAGE_SIZE = 20
       MAX_SEARCH_QUERY_LENGTH = 200
+      MAX_METADATA_BYTES = 16_384
       # Every API cursor list returns this many items unless `pageSize` says otherwise.
       DEFAULT_PAGE_SIZE = 50
       MAX_PAGE_SIZE = 100
@@ -879,24 +880,53 @@ module CalmLens
         invalid!('validation/invalid-value', 'name', trimmed, variant: 'slash') if trimmed.include?('/')
       end
 
-      # Like the API's schema (ASSET_METADATA_MAP_SCHEMA): metadata is nil or a `{ fieldId => value }`
-      # Hash of at most 100 entries.
+      def metadata_entries_hash(metadata)
+        return metadata.dup if metadata.is_a?(Hash)
+        return {} unless metadata.is_a?(Array)
+
+        metadata.each_with_object({}) do |item, result|
+          result[item['id']] = item['value'] if item.is_a?(Hash) && item['id'].is_a?(String)
+        end
+      end
+
+      def check_metadata_item(item, index)
+        invalid!('validation/invalid-type', "metadata.#{index}", item) unless item.is_a?(Hash)
+        item_id = MockValidation.at(item, 'id')
+        invalid!('validation/invalid-type', "metadata.#{index}.id", item_id) unless item_id.is_a?(String)
+        invalid!('validation/invalid-value', "metadata.#{index}.id", item_id) if item_id.empty? || item_id.length >= 200
+        invalid!('validation/invalid-value', "metadata.#{index}.value", MockValidation::ABSENT) unless item.key?('value')
+      end
+
+      # Like the API's schema (ASSET_METADATA_MAP_SCHEMA): metadata is nil, a `{ fieldId => value }` Hash,
+      # or a legacy `[{ id, value }]` Array of at most 100 entries and 16 KiB as JSON.
       def check_metadata(metadata)
         return if metadata.nil?
 
-        invalid!('validation/invalid-type', 'metadata', metadata) unless metadata.is_a?(Hash)
-        invalid!('validation/too-big', 'metadata', metadata) if metadata.size > 100
+        if metadata.is_a?(Array)
+          metadata.each_with_index { |item, index| check_metadata_item(item, index) }
+          check_metadata_size(metadata)
+          return
+        end
+
+        invalid!('validation/invalid-value', 'metadata', metadata) unless metadata.is_a?(Hash)
+        check_metadata_size(metadata)
+      end
+
+      def check_metadata_size(metadata)
+        return unless metadata.size > 100 || JSON.generate(metadata).bytesize > MAX_METADATA_BYTES
+
+        invalid!('validation/too-big', 'metadata', metadata)
       end
 
       def clean_metadata(metadata)
-        return {} unless metadata.is_a?(Hash)
+        return {} unless metadata.is_a?(Hash) || metadata.is_a?(Array)
 
-        metadata.each_with_object({}) { |(key, value), kept| kept[key] = deep_copy(value) unless value.nil? }
+        metadata_entries_hash(metadata).each_with_object({}) { |(key, value), kept| kept[key] = deep_copy(value) unless value.nil? }
       end
 
       def assert_valid_metadata(metadata)
         check_metadata(metadata)
-        return unless metadata.is_a?(Hash) && !@metadata_fields.empty?
+        return unless (metadata.is_a?(Hash) || metadata.is_a?(Array)) && !@metadata_fields.empty?
 
         by_id = @metadata_fields.to_h { |field| [field['id'], field] }
         issues = clean_metadata(metadata).filter_map { |key, value| metadata_issue(key, value, by_id[key]) }
@@ -1296,9 +1326,9 @@ module CalmLens
         return unless json.key?('metadata')
 
         metadata = json['metadata']
-        invalid!('validation/invalid-type', 'metadata', metadata) if metadata.nil?
+        invalid!('validation/invalid-value', 'metadata', metadata) if metadata.nil?
         check_metadata(metadata)
-        invalid!('validation/too-small', 'metadata', metadata) if metadata.empty?
+        invalid!('validation/too-small', 'metadata', metadata) if metadata_entries_hash(metadata).empty?
       end
 
       def check_batch_tags(tags)
@@ -1328,7 +1358,9 @@ module CalmLens
           item['visibility'] == json['visibility'] ? nil : { 'visibility' => json['visibility'] }
         when 'update-metadata'
           next_meta = (item['metadata'] || {}).dup
-          json['metadata'].each { |key, value| value.nil? ? next_meta.delete(key) : next_meta[key] = deep_copy(value) }
+          metadata_entries_hash(json['metadata']).each do |key, value|
+            value.nil? ? next_meta.delete(key) : next_meta[key] = deep_copy(value)
+          end
           { 'metadata' => next_meta }
         end
       end

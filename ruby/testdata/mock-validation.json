@@ -105,16 +105,16 @@
     {
       "operation": "assets.update",
       "path": "metadata",
-      "code": "validation/invalid-type",
+      "code": "validation/invalid-value",
       "value": "x",
-      "message": "Invalid input: expected record, received string"
+      "message": "Invalid input"
     },
     {
       "operation": "assets.update",
-      "path": "metadata",
+      "path": "metadata.0",
       "code": "validation/invalid-type",
-      "value": [],
-      "message": "Invalid input: expected record, received array"
+      "value": "x",
+      "message": "Invalid input: expected object, received string"
     },
     {
       "operation": "assets.batch",

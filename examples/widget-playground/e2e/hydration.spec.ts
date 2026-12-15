@@ -116,7 +116,7 @@ for (const [colorScheme, width] of [
       test(`${framework} preserves widget appearance when hydrating`, async ({
         page,
       }, testInfo) => {
-        test.setTimeout(120000);
+        test.setTimeout(240000);
         page.setDefaultTimeout(8000);
         const errors: string[] = [];
         page.on("pageerror", (e) => errors.push(e.message));

@@ -952,22 +952,57 @@ const assertNoUploadOptionsInQuery = (query: URLSearchParams) => {
   if (fields.length) throw fail(API_ERROR_CODES.UPLOAD_OPTIONS_IN_QUERY, { details: { fields } });
 };
 
+/** Normalizes an input metadata object or legacy `{ id, value }[]` array into a plain record. */
+const metadataEntriesRecord = (metadata: unknown): Record<string, unknown> => {
+  if (isPlainObject(metadata)) return metadata as Record<string, unknown>;
+  if (!Array.isArray(metadata)) return {};
+  const result: Record<string, unknown> = {};
+  for (const item of metadata) {
+    if (isPlainObject(item) && typeof item.id === "string") {
+      result[item.id] = item.value;
+    }
+  }
+  return result;
+};
+
 /**
- * Refuses `metadata` the API's schema refuses (ASSET_METADATA_MAP_SCHEMA): `null` or a plain
- * `{ [fieldId]: value }` object of at most 100 keys.
+ * Refuses `metadata` the API's schema refuses (ASSET_METADATA_MAP_SCHEMA): `null`, a plain
+ * `{ [fieldId]: value }` object, or a legacy `[{ id, value }]` array of at most 100 entries.
  */
 const checkMetadata = (metadata: unknown) => {
   if (metadata === undefined || metadata === null) return;
-  if (!isPlainObject(metadata)) throw invalidField("validation/invalid-type", "metadata", metadata);
+  if (Array.isArray(metadata)) {
+    for (let index = 0; index < metadata.length; index++) {
+      const item = metadata[index];
+      if (!isPlainObject(item)) {
+        throw invalidField("validation/invalid-type", `metadata.${index}`, item);
+      }
+      if (typeof item.id !== "string") {
+        throw invalidField("validation/invalid-type", `metadata.${index}.id`, item.id);
+      }
+      if (!item.id.length || item.id.length >= SANE_NAME_LIMIT) {
+        throw invalidField("validation/invalid-value", `metadata.${index}.id`, item.id);
+      }
+      if (item.value === undefined) {
+        throw invalidField("validation/invalid-value", `metadata.${index}.value`, item.value);
+      }
+    }
+    if (metadata.length > 100) throw invalidField("validation/too-big", "metadata", metadata);
+    return;
+  }
+  if (!isPlainObject(metadata))
+    throw invalidField("validation/invalid-value", "metadata", metadata);
   const keys = Object.keys(metadata);
   if (keys.length > 100) throw invalidField("validation/too-big", "metadata", metadata);
 };
 
-/** Normalizes input metadata map into stored public metadata (`null`/`undefined` entries omitted). */
+/** Normalizes input metadata map or legacy item list into stored public metadata (`null`/`undefined` entries omitted). */
 const cleanMetadata = (metadata: unknown): AssetMetadata => {
-  if (!isPlainObject(metadata)) return {};
+  if (!isPlainObject(metadata) && !Array.isArray(metadata)) return {};
   return Object.fromEntries(
-    Object.entries(metadata).filter(([, value]) => value !== undefined && value !== null),
+    Object.entries(metadataEntriesRecord(metadata)).filter(
+      ([, value]) => value !== undefined && value !== null,
+    ),
   ) as AssetMetadata;
 };
 
@@ -1014,9 +1049,9 @@ const checkBatchArguments = ({
     throw invalidField("validation/invalid-value", "visibility", visibility);
   }
   if (metadata !== undefined) {
-    if (metadata === null) throw invalidField("validation/invalid-type", "metadata", metadata);
+    if (metadata === null) throw invalidField("validation/invalid-value", "metadata", metadata);
     checkMetadata(metadata);
-    const keys = Object.keys(metadata as Record<string, unknown>);
+    const keys = Object.keys(metadataEntriesRecord(metadata));
     if (keys.length === 0) throw invalidField("validation/too-small", "metadata", metadata);
   }
 };
@@ -1055,7 +1090,7 @@ const batchEditedValues = (
       return asset.visibility === data.visibility ? undefined : { visibility: data.visibility };
     case "update-metadata": {
       const next: AssetMetadata = { ...(asset.metadata ?? {}) };
-      for (const [key, value] of Object.entries(data.metadata ?? {})) {
+      for (const [key, value] of Object.entries(metadataEntriesRecord(data.metadata))) {
         if (value === null || value === undefined) delete next[key];
         else next[key] = value as AssetMetadata[string];
       }
@@ -4707,7 +4742,7 @@ export class MockCalmLensApi {
 
   private assertValidMetadata(metadata: unknown) {
     checkMetadata(metadata);
-    if (!isPlainObject(metadata)) return;
+    if (!isPlainObject(metadata) && !Array.isArray(metadata)) return;
     const cleaned = cleanMetadata(metadata);
     const issues = validateAssetMetadataAgainstFields(
       cleaned,

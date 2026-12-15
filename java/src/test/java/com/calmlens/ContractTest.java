@@ -1458,7 +1458,9 @@ class ContractTest {
       "projects.updateSettings options settings.remoteUrlRule.mode: not a Patch",
       REQUIRED_AFTER_MERGE + " (a rule needs its mode; clearRemoteUrlRule removes the whole rule)",
       "projects.updateSettings options settings.remoteUrlRule.domains: not a Patch",
-      REQUIRED_AFTER_MERGE + " (a rule needs its domains; clearRemoteUrlRule removes the whole rule)");
+      REQUIRED_AFTER_MERGE + " (a rule needs its domains; clearRemoteUrlRule removes the whole rule)",
+      "* options $.metadata: declared Map<String, Object>, the API allows any of [array, object]",
+      "The deprecated legacy [{ id, value }] array form is accepted by the API for backwards compatibility; the Java SDK keeps the canonical Map<String, Object> option type");
 
   private static final String CATEGORY_KEYS = "Maps keyed by moderation category keep String keys: an EnumMap can't hold"
       + " two categories this SDK version doesn't know, which would both be UNKNOWN; ModerationCategory.fromValue reads a key";

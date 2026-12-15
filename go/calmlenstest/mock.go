@@ -2017,33 +2017,86 @@ func parseISODate(raw string) bool {
 	return false
 }
 
-// checkMetadata refuses metadata the API's schema refuses: null or a JSON object of up to 100
-// entries taking up to 16 KiB as JSON.
+func hasASCIIControl(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < 0x20 || s[i] == 0x7f {
+			return true
+		}
+	}
+	return false
+}
+
+// normalizeMetadata converts a { [fieldId]: value } map or legacy [{ id, value }] array into a
+// plain map, leaving other values nil.
+func normalizeMetadata(metadata any) map[string]any {
+	if obj, ok := metadata.(map[string]any); ok {
+		return obj
+	}
+	items, ok := metadata.([]any)
+	if !ok {
+		return nil
+	}
+	out := make(map[string]any, len(items))
+	for _, raw := range items {
+		item, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		if id, ok := item["id"].(string); ok {
+			out[id] = item["value"]
+		}
+	}
+	return out
+}
+
+// checkMetadata refuses metadata the API's schema refuses: null, a JSON object, or a legacy
+// [{ id, value }] array of up to 100 entries taking up to 16 KiB as JSON.
 func checkMetadata(metadata any) error {
 	if metadata == nil {
 		return nil
 	}
-	obj, ok := metadata.(map[string]any)
-	if !ok {
-		return validation("validation/invalid-type", "metadata", metadata)
+	switch v := metadata.(type) {
+	case []any:
+		for i, raw := range v {
+			item, ok := raw.(map[string]any)
+			if !ok {
+				return validation("validation/invalid-type", fmt.Sprintf("metadata.%d", i), raw)
+			}
+			id, isStr := item["id"].(string)
+			if !isStr {
+				return validation("validation/invalid-type", fmt.Sprintf("metadata.%d.id", i), field(item, "id"))
+			}
+			if id == "" || len(utf16.Encode([]rune(id))) >= 256 || hasASCIIControl(id) {
+				return validation("validation/invalid-value", fmt.Sprintf("metadata.%d.id", i), id)
+			}
+			if _, hasValue := item["value"]; !hasValue {
+				return validation("validation/invalid-value", fmt.Sprintf("metadata.%d.value", i), absent)
+			}
+		}
+		if len(v) > maxAssetMetadataItems {
+			return validation("validation/too-big", "metadata", metadata)
+		}
+		if encoded, err := json.Marshal(v); err != nil || len(encoded) > maxMetadataBytes {
+			return validation("validation/too-big", "metadata", metadata)
+		}
+		return nil
+	case map[string]any:
+		if len(v) > maxAssetMetadataItems {
+			return validation("validation/too-big", "metadata", metadata)
+		}
+		if encoded, err := json.Marshal(v); err != nil || len(encoded) > maxMetadataBytes {
+			return validation("validation/too-big", "metadata", metadata)
+		}
+		return nil
+	default:
+		return validation("validation/invalid-value", "metadata", metadata)
 	}
-	if len(obj) > maxAssetMetadataItems {
-		return validation("validation/too-big", "metadata", metadata)
-	}
-	if encoded, err := json.Marshal(obj); err != nil || len(encoded) > maxMetadataBytes {
-		return validation("validation/too-big", "metadata", metadata)
-	}
-	return nil
 }
 
-// cleanMetadata drops null entries and returns a fresh metadata map.
+// cleanMetadata normalizes metadata and drops null entries, returning a fresh metadata map.
 func cleanMetadata(metadata any) calmlens.JSON {
 	cleaned := calmlens.JSON{}
-	obj, ok := metadata.(map[string]any)
-	if !ok {
-		return cleaned
-	}
-	for k, v := range obj {
+	for k, v := range normalizeMetadata(metadata) {
 		if v != nil {
 			cleaned[k] = v
 		}
@@ -2056,8 +2109,8 @@ func (m *MockServerClient) assertValidMetadata(metadata any) error {
 	if err := checkMetadata(metadata); err != nil {
 		return err
 	}
-	obj, ok := metadata.(map[string]any)
-	if !ok || len(m.config.fields) == 0 {
+	obj := normalizeMetadata(metadata)
+	if obj == nil || len(m.config.fields) == 0 {
 		return nil
 	}
 	fieldsByID := map[string]calmlens.JSON{}
@@ -4001,13 +4054,12 @@ func checkBatchArguments(body calmlens.JSON) error {
 	}
 	if raw, sent := body["metadata"]; sent {
 		if raw == nil {
-			return validation("validation/invalid-type", "metadata", raw)
+			return validation("validation/invalid-value", "metadata", raw)
 		}
 		if err := checkMetadata(raw); err != nil {
 			return err
 		}
-		items := raw.(map[string]any)
-		if len(items) == 0 {
+		if len(normalizeMetadata(raw)) == 0 {
 			return validation("validation/too-small", "metadata", raw)
 		}
 	}
@@ -4181,7 +4233,7 @@ func batchEdit(a calmlens.JSON, operation calmlens.AssetBatchOperation, body cal
 		for k, v := range existing {
 			updated[k] = v
 		}
-		for k, v := range body["metadata"].(map[string]any) {
+		for k, v := range normalizeMetadata(body["metadata"]) {
 			if v == nil {
 				delete(updated, k)
 			} else {

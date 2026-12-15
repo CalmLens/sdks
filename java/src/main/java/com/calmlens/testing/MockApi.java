@@ -775,22 +775,69 @@ final class MockApi {
   private static JsonElement nullable(String value) { return value == null ? JsonNull.INSTANCE : new JsonPrimitive(value); }
 
   private static final int MAX_METADATA_KEYS = 100;
+  private static final int MAX_METADATA_BYTES = 16_384;
   private static final int MAX_ALT_TEXT_LENGTH = 500;
   private static final Pattern ISO_DATE_VALUE = Pattern.compile(
       "^(\\d{4}-\\d{2}-\\d{2})(?:[T ](\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?)(Z|[+-]\\d{2}:?\\d{2})?)?$",
       Pattern.CASE_INSENSITIVE);
 
-  /** Validates an asset's {@code metadata} map, its keys, values and any declared field types, returning a copy with nulls removed. */
+  /** Normalizes a {@code metadata} map or legacy {@code [{ id, value }]} array into a {@link JsonObject}. */
+  private static JsonObject normalizeMetadata(JsonElement metadata) {
+    if (metadata == null || metadata.isJsonNull()) return new JsonObject();
+    if (metadata.isJsonObject()) return metadata.getAsJsonObject();
+    if (!metadata.isJsonArray()) return new JsonObject();
+    JsonObject normalized = new JsonObject();
+    for (JsonElement element : metadata.getAsJsonArray()) {
+      if (element.isJsonObject() && isString(element.getAsJsonObject().get("id"))) {
+        JsonObject item = element.getAsJsonObject();
+        JsonElement value = item.get("value");
+        normalized.add(item.get("id").getAsString(), value == null ? JsonNull.INSTANCE : value.deepCopy());
+      }
+    }
+    return normalized;
+  }
+
+  /**
+   * Validates an asset's {@code metadata} map or legacy {@code [{ id, value }]} array, its keys,
+   * values and any declared field types, returning a normalized copy with nulls removed.
+   */
   private JsonObject checkMetadata(JsonElement metadata) throws Failure {
     if (metadata == null || metadata.isJsonNull()) return new JsonObject();
-    if (!metadata.isJsonObject()) throw Failure.validation("validation/invalid-type", "metadata", metadata);
-    JsonObject map = metadata.getAsJsonObject();
-    if (map.size() > MAX_METADATA_KEYS) throw Failure.validation("validation/too-big", "metadata", map);
+    boolean fromArray = metadata.isJsonArray();
+    JsonObject map;
+    if (fromArray) {
+      JsonArray items = metadata.getAsJsonArray();
+      map = new JsonObject();
+      for (int index = 0; index < items.size(); index++) {
+        JsonElement element = items.get(index);
+        if (!element.isJsonObject()) throw Failure.validation("validation/invalid-type", "metadata." + index, element);
+        JsonObject item = element.getAsJsonObject();
+        JsonElement id = item.get("id");
+        if (!isString(id)) throw Failure.validation("validation/invalid-type", "metadata." + index + ".id", id);
+        String idText = id.getAsString();
+        if (idText.isEmpty() || idText.length() >= 256)
+          throw Failure.validation("validation/invalid-value", "metadata." + index + ".id", id);
+        if (!item.has("value"))
+          throw Failure.validation("validation/invalid-value", "metadata." + index + ".value", null);
+        JsonElement value = item.get("value");
+        map.add(idText, value == null ? JsonNull.INSTANCE : value.deepCopy());
+      }
+      if (items.size() > MAX_METADATA_KEYS || Json.write(metadata).getBytes(StandardCharsets.UTF_8).length > MAX_METADATA_BYTES)
+        throw Failure.validation("validation/too-big", "metadata", metadata);
+    } else if (metadata.isJsonObject()) {
+      map = metadata.getAsJsonObject();
+      if (map.size() > MAX_METADATA_KEYS || Json.write(metadata).getBytes(StandardCharsets.UTF_8).length > MAX_METADATA_BYTES)
+        throw Failure.validation("validation/too-big", "metadata", map);
+    } else {
+      throw Failure.validation("validation/invalid-value", "metadata", metadata);
+    }
     JsonObject cleaned = new JsonObject();
     for (Map.Entry<String, JsonElement> entry : map.entrySet()) {
       String key = entry.getKey();
-      if (key.isEmpty()) throw Failure.validation("validation/too-small", "metadata", metadata);
-      if (key.length() > 128) throw Failure.validation("validation/too-big", "metadata." + key, metadata);
+      if (!fromArray) {
+        if (key.isEmpty()) throw Failure.validation("validation/too-small", "metadata", metadata);
+        if (key.length() > 128) throw Failure.validation("validation/too-big", "metadata." + key, metadata);
+      }
       JsonElement value = entry.getValue();
       if (value == null || value.isJsonNull()) continue;
       if (!value.isJsonPrimitive()) throw Failure.validation("validation/invalid-type", "metadata." + key, value);
@@ -2589,9 +2636,9 @@ final class MockApi {
       if (!FOLDER_ID_PATTERN.matcher(folderId.getAsString()).matches()) throw Failure.validation("validation/invalid-format", "folderId", folderId);
     }
     if (metadata != null) {
-      if (metadata.isJsonNull()) throw Failure.validation("validation/invalid-type", "metadata", metadata);
+      if (metadata.isJsonNull()) throw Failure.validation("validation/invalid-value", "metadata", metadata);
       checkMetadata(metadata);
-      if (metadata.getAsJsonObject().size() == 0) throw Failure.validation("validation/too-small", "metadata", metadata);
+      if (normalizeMetadata(metadata).size() == 0) throw Failure.validation("validation/too-small", "metadata", metadata);
     }
     if (visibility != null) checkEnum(visibility, "visibility", List.of("public", "private"));
     String needed = BATCH_ARGUMENTS.get(operation);
@@ -2673,7 +2720,7 @@ final class MockApi {
       }
       case "update-metadata": {
         JsonObject items = asset.get("metadata") instanceof JsonObject existing ? existing.deepCopy() : new JsonObject();
-        for (Map.Entry<String, JsonElement> entry : metadata.getAsJsonObject().entrySet()) {
+        for (Map.Entry<String, JsonElement> entry : normalizeMetadata(metadata).entrySet()) {
           if (entry.getValue().isJsonNull()) items.remove(entry.getKey());
           else items.add(entry.getKey(), entry.getValue().deepCopy());
         }

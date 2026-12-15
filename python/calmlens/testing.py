@@ -1517,21 +1517,56 @@ def _decode_search_cursor(token: str, query: str, mode: str, uploader_id: str | 
     return offset
 
 
+_MAX_METADATA_BYTES = 16_384
+
+
+def _metadata_entries_dict(metadata: Any) -> dict[str, Any]:
+    """Normalize an input metadata dict or legacy ``[{ id, value }]`` list into a plain dict."""
+    if isinstance(metadata, dict):
+        return dict(metadata)
+    if not isinstance(metadata, list):
+        return {}
+    result: dict[str, Any] = {}
+    for item in metadata:
+        if isinstance(item, dict) and isinstance(item.get("id"), str):
+            result[item["id"]] = item.get("value")
+    return result
+
+
+def _metadata_json_bytes(metadata: Any) -> int:
+    return len(json.dumps(metadata, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+
+
 def _check_metadata(metadata: Any) -> None:
-    """Refuse ``metadata`` the API's schema refuses: ``None`` or a plain dict of at most 100 keys."""
+    """Refuse ``metadata`` the API's schema refuses: ``None``, a plain dict, or a legacy
+    ``[{ id, value }]`` list of at most 100 entries and 16 KiB as JSON."""
     if metadata is None:
         return
+    if isinstance(metadata, list):
+        for index, item in enumerate(metadata):
+            if not isinstance(item, dict):
+                raise _invalid_field("validation/invalid-type", f"metadata.{index}", item)
+            item_id = item.get("id", _ABSENT)
+            if not isinstance(item_id, str):
+                raise _invalid_field("validation/invalid-type", f"metadata.{index}.id", item_id)
+            if not item_id or len(item_id) >= 200:
+                raise _invalid_field("validation/invalid-value", f"metadata.{index}.id", item_id)
+            if "value" not in item:
+                raise _invalid_field("validation/invalid-value", f"metadata.{index}.value", _ABSENT)
+        if len(metadata) > 100 or _metadata_json_bytes(metadata) > _MAX_METADATA_BYTES:
+            raise _invalid_field("validation/too-big", "metadata", metadata)
+        return
     if not isinstance(metadata, dict):
-        raise _invalid_field("validation/invalid-type", "metadata", metadata)
-    if len(metadata) > 100:
+        raise _invalid_field("validation/invalid-value", "metadata", metadata)
+    if len(metadata) > 100 or _metadata_json_bytes(metadata) > _MAX_METADATA_BYTES:
         raise _invalid_field("validation/too-big", "metadata", metadata)
 
 
 def _clean_metadata(metadata: Any) -> dict[str, Any]:
-    """Normalize input metadata map into stored public metadata (``None`` entries omitted)."""
-    if not isinstance(metadata, dict):
+    """Normalize input metadata map or legacy item list into stored public metadata (``None`` entries omitted)."""
+    if not isinstance(metadata, (dict, list)):
         return {}
-    return {k: v for k, v in metadata.items() if v is not None}
+    return {k: copy.deepcopy(v) for k, v in _metadata_entries_dict(metadata).items() if v is not None}
 
 
 #: The operations ``assets.batch`` takes (ASSET_BATCH_OPERATIONS).
@@ -1571,10 +1606,10 @@ def _check_batch_arguments(body: Mapping[str, Any]) -> None:
         raise _invalid_field("validation/invalid-value", "visibility", body["visibility"])
     if "metadata" in body:
         metadata = body["metadata"]
-        if metadata is None or not isinstance(metadata, dict):
-            raise _invalid_field("validation/invalid-type", "metadata", metadata)
+        if metadata is None:
+            raise _invalid_field("validation/invalid-value", "metadata", metadata)
         _check_metadata(metadata)
-        if not metadata:
+        if not _metadata_entries_dict(metadata):
             raise _invalid_field("validation/too-small", "metadata", metadata)
 
 
@@ -1594,11 +1629,11 @@ def _batch_edited_values(asset: Mapping[str, Any], operation: str, body: Mapping
         return None if asset.get("visibility") == body["visibility"] else {"visibility": body["visibility"]}
     if operation == "update-metadata":
         next_meta = dict(asset.get("metadata") or {})
-        for key, value in body["metadata"].items():
+        for key, value in _metadata_entries_dict(body["metadata"]).items():
             if value is None:
                 next_meta.pop(key, None)
             else:
-                next_meta[key] = value
+                next_meta[key] = copy.deepcopy(value)
         return {"metadata": next_meta}
     return None
 
@@ -3365,13 +3400,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
 
     def _assert_valid_metadata(self, metadata: Any) -> None:
         _check_metadata(metadata)
-        if not isinstance(metadata, dict) or not self._metadata_field_list:
+        if not isinstance(metadata, (dict, list)) or not self._metadata_field_list:
             return
         fields_by_id = {field["id"]: field for field in self._metadata_field_list}
         issues: list[dict[str, str]] = []
-        for key, value in metadata.items():
-            if value is None:
-                continue
+        for key, value in _clean_metadata(metadata).items():
             field = fields_by_id.get(key)
             if field is None:
                 continue

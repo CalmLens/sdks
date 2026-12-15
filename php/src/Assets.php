@@ -23,7 +23,7 @@ use Psr\Http\Message\StreamInterface;
 /**
  * @phpstan-type CreateAssetOptions array{
  *     type?: 'bundle', externalUrl?: ?string, name: string, visibility?: 'public'|'private'|null,
- *     metadata?: array<string, MetadataValue>|null, tags?: list<string>|null, altText?: ?string,
+ *     metadata?: MetadataInput|null, tags?: list<string>|null, altText?: ?string,
  *     externalId?: ?string, overwrite?: bool|string|null, parentId?: ?string, folderId?: ?string, authorId?: ?string,
  *     context?: ?AssetContextParams,
  *     uploaderId?: ?string,
@@ -40,13 +40,14 @@ use Psr\Http\Message\StreamInterface;
  *     content?: UploadContent, part?: UploadPart, url?: string, sizeInBytes?: int, totalSizeInBytes?: int,
  * }
  * @phpstan-type BundleSubAssetOptions array{
- *     name: string, externalUrl?: ?string, metadata?: array<string, MetadataValue>|null,
+ *     name: string, externalUrl?: ?string, metadata?: MetadataInput|null,
  *     tags?: list<string>|null, altText?: ?string, authorId?: ?string, context?: ?AssetContextParams,
  *     processingOptions?: array<string, mixed>|null, content?: UploadContent, url?: string,
  * }
  *
  * @phpstan-import-type AssetContextParams from Types
  * @phpstan-import-type Category from Types
+ * @phpstan-import-type MetadataInput from Types
  * @phpstan-import-type MetadataValue from Types
  * @phpstan-import-type RequestOptions from Types
  * @phpstan-import-type UploadContent from Types
@@ -307,7 +308,7 @@ final class Assets extends Resource
     /**
      * @param array{
      *     assetId: string, name?: string, externalId?: ?string, externalUrl?: ?string,
-     *     metadata?: array<string, MetadataValue>|null, tags?: list<string>|null,
+     *     metadata?: MetadataInput|null, tags?: list<string>|null,
      *     autoTags?: list<string>|null, altText?: ?string, visibility?: 'public'|'private'|null,
      * } $params
      * @param RequestOptions $requestOptions
@@ -483,7 +484,7 @@ final class Assets extends Resource
      *     assetIds: list<string>,
      *     operation: 'delete'|'delete-permanently'|'restore'|'remove-content'|'add-tags'|'remove-tags'|'move'|'update-metadata'|'set-visibility'|'auto-tag',
      *     tags?: list<string>, folderId?: ?string, visibility?: 'public'|'private',
-     *     metadata?: array<string, MetadataValue>,
+     *     metadata?: MetadataInput,
      * } $params
      * @param RequestOptions $requestOptions
      * @return AssetBatch
@@ -565,7 +566,7 @@ final class Assets extends Resource
      *
      * @param array{
      *     name: string, visibility?: 'public'|'private'|null,
-     *     metadata?: array<string, MetadataValue>|null, tags?: list<string>|null, altText?: ?string,
+     *     metadata?: MetadataInput|null, tags?: list<string>|null, altText?: ?string,
      *     externalId?: ?string, externalUrl?: ?string, folderId?: ?string, authorId?: ?string,
      *     context?: ?AssetContextParams, uploaderId?: ?string,
      *     processingOptions?: array<string, mixed>|null, subAssets: list<BundleSubAssetOptions>,

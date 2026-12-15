@@ -321,13 +321,35 @@
                 {
                   "anyOf": [
                     {
-                      "type": "object",
-                      "propertyNames": {
-                        "type": "string"
-                      },
-                      "additionalProperties": {
-                        "$ref": "#/definitions/assets.create.metadata.0.__schema0"
-                      }
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "$ref": "#/definitions/assets.create.metadata.0.__schema0"
+                          }
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "$ref": "#/definitions/assets.create.metadata.0.__schema1"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "value"
+                            ]
+                          }
+                        }
+                      ]
                     },
                     {
                       "type": "null"
@@ -337,13 +359,35 @@
                 {
                   "anyOf": [
                     {
-                      "type": "object",
-                      "propertyNames": {
-                        "type": "string"
-                      },
-                      "additionalProperties": {
-                        "$ref": "#/definitions/assets.create.metadata.1.__schema0"
-                      }
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "$ref": "#/definitions/assets.create.metadata.1.__schema0"
+                          }
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "$ref": "#/definitions/assets.create.metadata.1.__schema1"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "value"
+                            ]
+                          }
+                        }
+                      ]
                     },
                     {
                       "type": "null"
@@ -353,13 +397,35 @@
                 {
                   "anyOf": [
                     {
-                      "type": "object",
-                      "propertyNames": {
-                        "type": "string"
-                      },
-                      "additionalProperties": {
-                        "$ref": "#/definitions/assets.create.metadata.2.__schema0"
-                      }
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "$ref": "#/definitions/assets.create.metadata.2.__schema0"
+                          }
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "$ref": "#/definitions/assets.create.metadata.2.__schema1"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "value"
+                            ]
+                          }
+                        }
+                      ]
                     },
                     {
                       "type": "null"
@@ -369,13 +435,35 @@
                 {
                   "anyOf": [
                     {
-                      "type": "object",
-                      "propertyNames": {
-                        "type": "string"
-                      },
-                      "additionalProperties": {
-                        "$ref": "#/definitions/assets.create.metadata.3.__schema0"
-                      }
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "$ref": "#/definitions/assets.create.metadata.3.__schema0"
+                          }
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "$ref": "#/definitions/assets.create.metadata.3.__schema1"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "value"
+                            ]
+                          }
+                        }
+                      ]
                     },
                     {
                       "type": "null"
@@ -3430,13 +3518,35 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {
-                    "$ref": "#/definitions/assets.update.metadata.0.__schema0"
-                  }
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "$ref": "#/definitions/assets.update.metadata.0.__schema0"
+                      }
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "$ref": "#/definitions/assets.update.metadata.0.__schema1"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "value"
+                        ]
+                      }
+                    }
+                  ]
                 },
                 {
                   "type": "null"
@@ -6923,13 +7033,35 @@
           "metadata": {
             "location": "body",
             "schema": {
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {
-                "$ref": "#/definitions/assets.batch.metadata.0.__schema0"
-              }
+              "anyOf": [
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/definitions/assets.batch.metadata.0.__schema0"
+                  }
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "$ref": "#/definitions/assets.batch.metadata.0.__schema1"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "value"
+                    ]
+                  }
+                }
+              ]
             }
           },
           "visibility": {
@@ -21759,6 +21891,37 @@
         }
       ]
     },
+    "assets.create.metadata.0.__schema1": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/assets.create.metadata.0.__schema1"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/assets.create.metadata.0.__schema1"
+          }
+        }
+      ]
+    },
     "assets.create.metadata.1.__schema0": {
       "anyOf": [
         {
@@ -21786,6 +21949,37 @@
           },
           "additionalProperties": {
             "$ref": "#/definitions/assets.create.metadata.1.__schema0"
+          }
+        }
+      ]
+    },
+    "assets.create.metadata.1.__schema1": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/assets.create.metadata.1.__schema1"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/assets.create.metadata.1.__schema1"
           }
         }
       ]
@@ -21821,6 +22015,37 @@
         }
       ]
     },
+    "assets.create.metadata.2.__schema1": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/assets.create.metadata.2.__schema1"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/assets.create.metadata.2.__schema1"
+          }
+        }
+      ]
+    },
     "assets.create.metadata.3.__schema0": {
       "anyOf": [
         {
@@ -21848,6 +22073,37 @@
           },
           "additionalProperties": {
             "$ref": "#/definitions/assets.create.metadata.3.__schema0"
+          }
+        }
+      ]
+    },
+    "assets.create.metadata.3.__schema1": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/assets.create.metadata.3.__schema1"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/assets.create.metadata.3.__schema1"
           }
         }
       ]
@@ -22127,6 +22383,37 @@
           },
           "additionalProperties": {
             "$ref": "#/definitions/assets.update.metadata.0.__schema0"
+          }
+        }
+      ]
+    },
+    "assets.update.metadata.0.__schema1": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/assets.update.metadata.0.__schema1"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/assets.update.metadata.0.__schema1"
           }
         }
       ]
@@ -22499,6 +22786,37 @@
           },
           "additionalProperties": {
             "$ref": "#/definitions/assets.batch.metadata.0.__schema0"
+          }
+        }
+      ]
+    },
+    "assets.batch.metadata.0.__schema1": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/assets.batch.metadata.0.__schema1"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/assets.batch.metadata.0.__schema1"
           }
         }
       ]

@@ -18929,13 +18929,13 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
-              "message": "metadata: Invalid input: expected record, received string",
+              "message": "metadata: Invalid input",
               "details": {
                 "issues": [
                   {
                     "path": "metadata",
-                    "message": "Invalid input: expected record, received string",
-                    "code": "validation/invalid-type"
+                    "message": "Invalid input",
+                    "code": "validation/invalid-value"
                   }
                 ]
               },
@@ -18957,13 +18957,13 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
-              "message": "metadata: Invalid input: expected record, received string",
+              "message": "metadata: Invalid input",
               "details": {
                 "issues": [
                   {
                     "path": "metadata",
-                    "message": "Invalid input: expected record, received string",
-                    "code": "validation/invalid-type"
+                    "message": "Invalid input",
+                    "code": "validation/invalid-value"
                   }
                 ]
               },
@@ -18987,45 +18987,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
-              "message": "metadata: Invalid input: expected record, received array",
+              "message": "metadata.0: Invalid input: expected object, received string",
               "details": {
                 "issues": [
                   {
-                    "path": "metadata",
-                    "message": "Invalid input: expected record, received array",
-                    "code": "validation/invalid-type"
-                  }
-                ]
-              },
-              "kind": "bad-request"
-            }
-          }
-        },
-        {
-          "operation": "assets.create",
-          "args": {
-            "name": "note.txt",
-            "content": {
-              "plainText": "hello",
-              "type": "text/plain"
-            },
-            "metadata": [
-              {
-                "id": "source",
-                "value": "app"
-              }
-            ]
-          },
-          "expect": {
-            "error": {
-              "code": "validation/invalid-request",
-              "status": 400,
-              "message": "metadata: Invalid input: expected record, received array",
-              "details": {
-                "issues": [
-                  {
-                    "path": "metadata",
-                    "message": "Invalid input: expected record, received array",
+                    "path": "metadata.0",
+                    "message": "Invalid input: expected object, received string",
                     "code": "validation/invalid-type"
                   }
                 ]
@@ -19100,22 +19067,19 @@
               "$ref": "note.id"
             },
             "metadata": [
-              {
-                "id": "source",
-                "value": "app"
-              }
+              "source"
             ]
           },
           "expect": {
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
-              "message": "metadata: Invalid input: expected record, received array",
+              "message": "metadata.0: Invalid input: expected object, received string",
               "details": {
                 "issues": [
                   {
-                    "path": "metadata",
-                    "message": "Invalid input: expected record, received array",
+                    "path": "metadata.0",
+                    "message": "Invalid input: expected object, received string",
                     "code": "validation/invalid-type"
                   }
                 ]

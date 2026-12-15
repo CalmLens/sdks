@@ -51,8 +51,10 @@ module CalmLens
   # FLAGGED_CONTENT_ACTION_SCHEMA in PolicyRule.ts.
   type flagged_content_action = "allow" | "limit" | "age-restrict" | "block" | "purge"
 
-  # Custom metadata values by field ID. Keys inside `metadata` are sent unchanged.
-  type metadata_input = Hash[String | Symbol, json_input]
+  # Legacy `{ id, value }` metadata item.
+  type metadata_item_input = { id: String, value: json_input }
+  # Custom metadata values by field ID (or legacy `{ id, value }` items). Keys inside `metadata` are sent unchanged.
+  type metadata_input = Hash[String | Symbol, json_input] | Array[metadata_item_input]
   # An earlier post in the conversation, as the API returns it: a reference to its asset.
   type moderation_context_item = { "assetId" => String }
   # An earlier post to send: a reference to its asset in the same project.

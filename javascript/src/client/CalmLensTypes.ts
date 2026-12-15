@@ -968,13 +968,18 @@ export interface BatchAssetsOptions {
   /** `set-visibility` only: visibility to apply (`"public"` or `"private"`). */
   visibility?: AssetVisibility;
   /** `update-metadata` only: metadata entries by field ID, 1 to 100. A `null` value removes that key. */
-  metadata?: AssetMetadata;
+  metadata?: AssetMetadata | { id: string; value: AssetMetadata[string] }[];
 }
 
 /** `assets.batch` resolves once the operation is queued: `{ batchId, status: "queued", assetCount }`. */
 export type BatchAssetsResponse = PostAssetBatchOperationResponse;
 
-export type UpdateAssetOptions = PatchAssetBody & { assetId: string };
+export type AssetMetadataInput = AssetMetadata | { id: string; value: AssetMetadata[string] }[];
+
+export type UpdateAssetOptions = Omit<PatchAssetBody, "metadata"> & {
+  assetId: string;
+  metadata?: AssetMetadataInput | null;
+};
 
 export type CreateFolderOptions = PostFolderBody;
 export type UpdateFolderOptions = PatchFolderBody & { folderId: string };
@@ -1238,7 +1243,7 @@ export interface SubmitAssetCommonOptions extends IdempotencyOptions {
   name: string;
   processingOptions?: SharedProcessingOptions;
   visibility?: "public" | "private";
-  metadata?: PatchAssetBody["metadata"];
+  metadata?: AssetMetadataInput | null;
   /** Tags for the asset, such as `["catalogue", "backpacks"]`. */
   tags?: SharedAsset["tags"];
   /** Short description for accessibility. */

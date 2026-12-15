@@ -807,27 +807,97 @@ fn coerced_count(path: &str, sent: Option<&Value>) -> Outcome<Option<u64>> {
     }
     Ok(Some(number as u64))
 }
-/// Refuses `metadata` the API's schema refuses: it is `null` or a JSON object of at most 100
-/// entries.
+const MAX_ASSET_METADATA_ITEMS: usize = 100;
+const MAX_METADATA_BYTES: usize = 16_384;
+
+/// Normalizes a `{ [fieldId]: value }` object or legacy `[{ id, value }]` array into a plain map.
+fn normalize_metadata(metadata: &Value) -> Map<String, Value> {
+    match metadata {
+        Value::Object(entries) => entries.clone(),
+        Value::Array(items) => {
+            let mut out = Map::new();
+            for item in items {
+                if let Some(obj) = item.as_object() {
+                    if let Some(id) = obj.get("id").and_then(Value::as_str) {
+                        let value = obj.get("value").cloned().unwrap_or(Value::Null);
+                        out.insert(id.to_owned(), value);
+                    }
+                }
+            }
+            out
+        }
+        _ => Map::new(),
+    }
+}
+
+/// Refuses `metadata` the API's schema refuses: `null`, a JSON object, or a legacy
+/// `[{ id, value }]` array of up to 100 entries taking up to 16 KiB as JSON.
 fn check_metadata(metadata: Option<&Value>) -> Outcome<()> {
     let Some(metadata) = metadata.filter(|metadata| !metadata.is_null()) else {
         return Ok(());
     };
-    let entries = metadata
-        .as_object()
-        .ok_or_else(|| validation(IssueCode::InvalidType, "metadata", Some(metadata)))?;
-    if entries.len() > 100 {
-        return Err(validation(IssueCode::TooBig, "metadata", Some(metadata)));
+    let exceeds_bytes =
+        || !serde_json::to_vec(metadata).is_ok_and(|bytes| bytes.len() <= MAX_METADATA_BYTES);
+    match metadata {
+        Value::Array(items) => {
+            for (index, item) in items.iter().enumerate() {
+                let Some(obj) = item.as_object() else {
+                    return Err(validation(
+                        IssueCode::InvalidType,
+                        &format!("metadata.{index}"),
+                        Some(item),
+                    ));
+                };
+                let id_value = obj.get("id");
+                let Some(id) = id_value.and_then(Value::as_str) else {
+                    return Err(validation(
+                        IssueCode::InvalidType,
+                        &format!("metadata.{index}.id"),
+                        id_value,
+                    ));
+                };
+                if id.is_empty()
+                    || id.encode_utf16().count() >= 256
+                    || id.bytes().any(|b| b < 0x20 || b == 0x7f)
+                {
+                    return Err(validation(
+                        IssueCode::InvalidValue,
+                        &format!("metadata.{index}.id"),
+                        id_value,
+                    ));
+                }
+                if !obj.contains_key("value") {
+                    return Err(validation(
+                        IssueCode::InvalidValue,
+                        &format!("metadata.{index}.value"),
+                        None,
+                    ));
+                }
+            }
+            if items.len() > MAX_ASSET_METADATA_ITEMS || exceeds_bytes() {
+                return Err(validation(IssueCode::TooBig, "metadata", Some(metadata)));
+            }
+            Ok(())
+        }
+        Value::Object(entries) => {
+            if entries.len() > MAX_ASSET_METADATA_ITEMS || exceeds_bytes() {
+                return Err(validation(IssueCode::TooBig, "metadata", Some(metadata)));
+            }
+            Ok(())
+        }
+        _ => Err(validation(
+            IssueCode::InvalidValue,
+            "metadata",
+            Some(metadata),
+        )),
     }
-    Ok(())
 }
 
-/// Normalizes input metadata map into stored public metadata (`null` entries omitted).
-fn clean_metadata(metadata: &Map<String, Value>) -> Value {
-    let cleaned: Map<String, Value> = metadata
-        .iter()
+/// Normalizes input metadata into stored public metadata (`null` entries omitted).
+fn clean_metadata(metadata: &Value) -> Value {
+    let cleaned: Map<String, Value> = normalize_metadata(metadata)
+        .into_iter()
         .filter(|(_, value)| !value.is_null())
-        .map(|(key, value)| (key.clone(), value.clone()))
         .collect();
     Value::Object(cleaned)
 }
@@ -2848,18 +2918,21 @@ impl Backend {
         };
         let metadata = match body.get("metadata") {
             None => None,
-            Some(sent @ Value::Object(entries)) => {
+            Some(sent @ Value::Null) => {
+                return Err(validation(IssueCode::InvalidValue, "metadata", Some(sent)));
+            }
+            Some(sent) => {
                 self.assert_valid_metadata(Some(sent))?;
-                if entries.is_empty() {
+                let normalized = normalize_metadata(sent);
+                if normalized.is_empty() {
                     return Err(validation(
                         IssueCode::TooSmall,
                         "metadata",
                         body.get("metadata"),
                     ));
                 }
-                Some(entries.clone())
+                Some(normalized)
             }
-            sent => return Err(validation(IssueCode::InvalidType, "metadata", sent)),
         };
         // Like the API's schema, each operation takes the one argument it needs and no other.
         let needed = match operation.as_str() {
@@ -4952,14 +5025,15 @@ impl Backend {
 
     fn assert_valid_metadata(&self, metadata: Option<&Value>) -> Outcome<()> {
         check_metadata(metadata)?;
-        let Some(entries) = metadata.and_then(Value::as_object) else {
+        let Some(metadata) = metadata.filter(|value| value.is_object() || value.is_array()) else {
             return Ok(());
         };
+        let entries = normalize_metadata(metadata);
         let fields = self.metadata_fields();
         if fields.is_empty() {
             return Ok(());
         }
-        for (key, value) in entries {
+        for (key, value) in &entries {
             if value.is_null() {
                 continue;
             }
@@ -5344,8 +5418,8 @@ impl Backend {
                 asset[key] = value.clone();
             }
         }
-        if let Some(entries) = options.get("metadata").and_then(Value::as_object) {
-            asset["metadata"] = clean_metadata(entries);
+        if let Some(metadata) = options.get("metadata") {
+            asset["metadata"] = clean_metadata(metadata);
         }
         if let Some(alt_text) = alt_text {
             asset["altText"] = alt_text;
@@ -5733,10 +5807,7 @@ impl Backend {
                 }
                 for (key, value) in body {
                     if key == "metadata" {
-                        asset["metadata"] = match value.as_object() {
-                            Some(entries) => clean_metadata(entries),
-                            None => json!({}),
-                        };
+                        asset["metadata"] = clean_metadata(&value);
                     } else if key == "altText" {
                         if let Some(trimmed) = trim_alt_text(Some(&value))? {
                             asset["altText"] = trimmed;
@@ -7592,5 +7663,221 @@ mod tests {
             (409, Some("idempotency/key-reused"))
         );
         assert_eq!(backend.storage.assets.len(), 1);
+    }
+
+    #[test]
+    fn legacy_metadata_arrays_and_non_map_metadata_follow_the_api_schema() {
+        use serde_json::json;
+        let mut backend = Backend::new(MockOptions::new());
+        if let Err(err) = backend.create_metadata_field(
+            json!({ "id": "views", "title": "Views", "type": "number" })
+                .as_object()
+                .unwrap(),
+        ) {
+            panic!(
+                "create_metadata_field failed: {}: {}",
+                err.code, err.message
+            );
+        }
+
+        let request = |backend: &mut Backend, method: Method, path: &str, body: &Value| {
+            let url =
+                reqwest::Url::parse(&format!("{}{path}", backend.options.api_base_url)).unwrap();
+            let mut headers = HeaderMap::new();
+            headers.insert("x-api-key", backend.options.api_key.parse().unwrap());
+            headers.insert("content-type", "application/json".parse().unwrap());
+            let response = backend
+                .handle(&method, &url, &headers, &serde_json::to_vec(body).unwrap())
+                .unwrap();
+            let parsed: Value = serde_json::from_slice(&response.body).unwrap();
+            (response.status, parsed)
+        };
+
+        // Non-object / non-array values fail with validation/invalid-value at "metadata".
+        for bad in [json!("x"), json!(5), json!(true)] {
+            let (status, body) = request(
+                &mut backend,
+                Method::POST,
+                "/projects/project-1/assets?wait=true",
+                &json!({ "name": "x", "url": "https://example.com", "metadata": bad }),
+            );
+            assert_eq!(status, 400);
+            assert_eq!(body["details"]["issues"][0]["path"], "metadata");
+            assert_eq!(
+                body["details"]["issues"][0]["code"],
+                "validation/invalid-value"
+            );
+        }
+
+        // Invalid legacy array items report per-item/per-field paths and codes.
+        let long_id = "a".repeat(256);
+        let item_cases = vec![
+            (json!([123]), "metadata.0", "validation/invalid-type"),
+            (json!([{}]), "metadata.0.id", "validation/invalid-type"),
+            (
+                json!([{"id": 123, "value": "x"}]),
+                "metadata.0.id",
+                "validation/invalid-type",
+            ),
+            (
+                json!([{"id": "", "value": "x"}]),
+                "metadata.0.id",
+                "validation/invalid-value",
+            ),
+            (
+                json!([{"id": long_id, "value": "x"}]),
+                "metadata.0.id",
+                "validation/invalid-value",
+            ),
+            (
+                json!([{"id": "a\nb", "value": "x"}]),
+                "metadata.0.id",
+                "validation/invalid-value",
+            ),
+            (
+                json!([{"id": "a"}]),
+                "metadata.0.value",
+                "validation/invalid-value",
+            ),
+        ];
+        for (meta, want_path, want_code) in item_cases {
+            let (status, body) = request(
+                &mut backend,
+                Method::POST,
+                "/projects/project-1/assets?wait=true",
+                &json!({ "name": "x", "url": "https://example.com", "metadata": meta }),
+            );
+            assert_eq!(status, 400, "{meta}");
+            assert_eq!(body["details"]["issues"][0]["path"], want_path, "{meta}");
+            assert_eq!(body["details"]["issues"][0]["code"], want_code, "{meta}");
+        }
+
+        // > 100 entries or > 16384 JSON bytes fail with validation/too-big.
+        let too_many: Vec<Value> = (0..101)
+            .map(|i| json!({ "id": format!("k{i}"), "value": i }))
+            .collect();
+        let (status, body) = request(
+            &mut backend,
+            Method::POST,
+            "/projects/project-1/assets?wait=true",
+            &json!({ "name": "x", "url": "https://example.com", "metadata": too_many }),
+        );
+        assert_eq!(status, 400);
+        assert_eq!(body["details"]["issues"][0]["path"], "metadata");
+        assert_eq!(body["details"]["issues"][0]["code"], "validation/too-big");
+
+        let too_large = json!([{ "id": "big", "value": "x".repeat(16_385) }]);
+        let (status, body) = request(
+            &mut backend,
+            Method::POST,
+            "/projects/project-1/assets?wait=true",
+            &json!({ "name": "x", "url": "https://example.com", "metadata": too_large }),
+        );
+        assert_eq!(status, 400);
+        assert_eq!(body["details"]["issues"][0]["path"], "metadata");
+        assert_eq!(body["details"]["issues"][0]["code"], "validation/too-big");
+
+        // Declared metadata field types are validated after normalizing [{ id, value }].
+        let (status, body) = request(
+            &mut backend,
+            Method::POST,
+            "/projects/project-1/assets?wait=true",
+            &json!({ "name": "bad", "url": "https://example.com", "metadata": [{ "id": "views", "value": "nope" }] }),
+        );
+        assert_eq!(status, 400);
+        assert_eq!(body["details"]["issues"][0]["path"], "metadata.views");
+
+        // JSON create normalizes legacy array and omits null values.
+        let (status, created) = request(
+            &mut backend,
+            Method::POST,
+            "/projects/project-1/assets?wait=true",
+            &json!({
+                "name": "one",
+                "url": "https://example.com",
+                "metadata": [{ "id": "views", "value": 12 }, { "id": "drop", "value": null }]
+            }),
+        );
+        assert_eq!(status, 200, "{created}");
+        assert_eq!(created["metadata"], json!({ "views": 12 }));
+        let asset_id = created["id"].as_str().unwrap().to_owned();
+
+        // Raw/multipart upload normalizes legacy array too.
+        let (status, raw_created, _) = upload(
+            &mut backend,
+            "wait=false&contentType=image%2Fpng&sizeInBytes=3",
+            &[
+                ("content-type", "multipart/form-data; boundary=b"),
+                ("x-calmlens-upload", "content"),
+            ],
+            &form(
+                "b",
+                r#"{"name":"raw.png","metadata":[{"id":"views","value":7},{"id":"drop","value":null}]}"#,
+                b"png",
+            ),
+        );
+        assert_eq!(status, 200, "{raw_created}");
+        assert_eq!(raw_created["metadata"], json!({ "views": 7 }));
+
+        // PATCH replaces metadata and omits null values.
+        let (status, updated) = request(
+            &mut backend,
+            Method::PATCH,
+            &format!("/assets/{asset_id}"),
+            &json!({
+                "metadata": [
+                    { "id": "views", "value": 20 },
+                    { "id": "author", "value": "Ada" },
+                    { "id": "gone", "value": null }
+                ]
+            }),
+        );
+        assert_eq!(status, 200, "{updated}");
+        assert_eq!(updated["metadata"], json!({ "views": 20, "author": "Ada" }));
+
+        // Batch update-metadata rejects null with invalid-value and [] / {} with too-small.
+        let (status, body) = request(
+            &mut backend,
+            Method::POST,
+            "/projects/project-1/assets/batch",
+            &json!({ "assetIds": [asset_id], "operation": "update-metadata", "metadata": null }),
+        );
+        assert_eq!(status, 400);
+        assert_eq!(body["details"]["issues"][0]["path"], "metadata");
+        assert_eq!(
+            body["details"]["issues"][0]["code"],
+            "validation/invalid-value"
+        );
+        for empty in [json!([]), json!({})] {
+            let (status, body) = request(
+                &mut backend,
+                Method::POST,
+                "/projects/project-1/assets/batch",
+                &json!({ "assetIds": [asset_id], "operation": "update-metadata", "metadata": empty }),
+            );
+            assert_eq!(status, 400, "{empty}");
+            assert_eq!(body["details"]["issues"][0]["path"], "metadata");
+            assert_eq!(body["details"]["issues"][0]["code"], "validation/too-small");
+        }
+
+        // Batch update-metadata with legacy array merges and deletes keys with value: null.
+        let (status, batch_resp) = request(
+            &mut backend,
+            Method::POST,
+            "/projects/project-1/assets/batch",
+            &json!({
+                "assetIds": [asset_id],
+                "operation": "update-metadata",
+                "metadata": [
+                    { "id": "views", "value": 99 },
+                    { "id": "author", "value": null }
+                ]
+            }),
+        );
+        assert_eq!(status, 202, "{batch_resp}");
+        assert_eq!(
+            backend.storage.assets[&asset_id]["metadata"],
+            json!({ "views": 99 })
+        );
     }
 }

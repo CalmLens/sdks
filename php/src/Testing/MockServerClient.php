@@ -1396,37 +1396,74 @@ final class MockServerClient
         return is_int($number) || (is_finite($number) && floor($number) === $number) ? $number : $value;
     }
 
+    /** Normalizes a metadata map or legacy `[{ id, value }]` array into a `[fieldId => value]` map. */
+    private static function normalizeMetadata(mixed $metadata): array
+    {
+        if (is_array($metadata) && array_is_list($metadata)) {
+            $result = [];
+            foreach ($metadata as $item) {
+                if (self::isObject($item) && is_string($item['id'] ?? null)) {
+                    $result[$item['id']] = $item['value'] ?? null;
+                }
+            }
+            return $result;
+        }
+        return self::isObject($metadata) ? $metadata : [];
+    }
+
     /**
-     * Refuses `metadata` the API's schema refuses: it is null or a plain `{ [fieldId]: value }` map
-     * with at most 100 entries.
+     * Refuses `metadata` the API's schema refuses: it is null, a plain `{ [fieldId]: value }` map,
+     * or a legacy `[{ id, value }]` array with at most 100 entries and 16 KiB as JSON.
      */
     private static function checkMetadata(mixed $metadata): void
     {
         if ($metadata === null) {
             return;
         }
-        if (!self::isObject($metadata)) {
-            self::invalid('validation/invalid-type', 'metadata', $metadata);
+        if (is_array($metadata) && array_is_list($metadata)) {
+            foreach ($metadata as $index => $item) {
+                if (!self::isObject($item)) {
+                    self::invalid('validation/invalid-type', "metadata.$index", $item);
+                }
+                if (!array_key_exists('id', $item)) {
+                    self::invalid('validation/invalid-type', "metadata.$index.id");
+                }
+                if (!is_string($item['id'])) {
+                    self::invalid('validation/invalid-type', "metadata.$index.id", $item['id']);
+                }
+                if ($item['id'] === '' || mb_strlen($item['id']) >= 256) {
+                    self::invalid('validation/invalid-value', "metadata.$index.id", $item['id']);
+                }
+                if (!array_key_exists('value', $item)) {
+                    self::invalid('validation/invalid-value', "metadata.$index.value");
+                }
+            }
+            $encoded = json_encode($metadata, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            if (count($metadata) > 100 || ($encoded !== false && strlen($encoded) > 16384)) {
+                self::invalid('validation/too-big', 'metadata', $metadata);
+            }
+            return;
         }
-        if (count($metadata) > 100) {
+        if (!self::isObject($metadata)) {
+            self::invalid('validation/invalid-value', 'metadata', $metadata);
+        }
+        $encoded = json_encode($metadata, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if (count($metadata) > 100 || ($encoded !== false && strlen($encoded) > 16384)) {
             self::invalid('validation/too-big', 'metadata', $metadata);
         }
     }
 
-    /** Removes null entries from an input metadata map, returning a stored map. */
+    /** Removes null entries from an input metadata map or legacy array, returning a stored map. */
     private static function cleanMetadata(mixed $metadata): array
     {
-        if (!self::isObject($metadata)) {
-            return [];
-        }
-        return array_filter($metadata, static fn (mixed $value): bool => $value !== null);
+        return array_filter(self::normalizeMetadata($metadata), static fn (mixed $value): bool => $value !== null);
     }
 
     /** Validates asset metadata structure and enforces declared field types (`string`, `number`, `boolean`, `date`, `url`). */
     private function assertValidMetadata(mixed $metadata): void
     {
         self::checkMetadata($metadata);
-        if (!self::isObject($metadata) || $this->metadataFieldList === []) {
+        if (!is_array($metadata) || $this->metadataFieldList === []) {
             return;
         }
         $byId = [];
@@ -3257,10 +3294,10 @@ final class MockServerClient
         if (array_key_exists('metadata', $json)) {
             $metadata = $json['metadata'];
             if ($metadata === null) {
-                self::invalid('validation/invalid-type', 'metadata', null);
+                self::invalid('validation/invalid-value', 'metadata', null);
             }
             self::checkMetadata($metadata);
-            if ($metadata === []) {
+            if (self::normalizeMetadata($metadata) === []) {
                 self::invalid('validation/too-small', 'metadata', $metadata);
             }
         }
@@ -3286,7 +3323,7 @@ final class MockServerClient
                 return ($asset['visibility'] ?? null) === $json['visibility'] ? null : ['visibility' => $json['visibility']];
             default:
                 $items = $asset['metadata'] ?? [];
-                foreach ($json['metadata'] as $key => $value) {
+                foreach (self::normalizeMetadata($json['metadata']) as $key => $value) {
                     if ($value === null) {
                         unset($items[(string) $key]);
                     } else {

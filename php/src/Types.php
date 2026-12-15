@@ -98,6 +98,7 @@ namespace CalmLens;
  *     |'criminal-activity-discussion'|'criminal-activity-fictional'|'criminal-activity-support-prevention'
  * @phpstan-type PolicyAction 'allow'|'limit'|'age-restrict'|'block'|'purge'
  * @phpstan-type MetadataValue string|int|float|bool|null|list<mixed>|array<string, mixed>
+ * @phpstan-type MetadataInput array<string, MetadataValue>|list<array{id: string, value: MetadataValue}>
  * @phpstan-type RequestOptions array{
  *     idempotencyKey?: string, timeout?: int|float, connectTimeout?: int|float, uploadTimeout?: int|float,
  *     deadlineMs?: positive-int, maxRetries?: int, maxResponseBytes?: int,

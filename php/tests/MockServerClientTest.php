@@ -1894,7 +1894,7 @@ final class MockServerClientTest extends TestCase
         self::assertSame(['metadata.score', 'metadata.publishedAt', 'metadata.sourceUrl', 'metadata.verified'],
             array_column($badCreate->details['issues'], 'path'));
 
-        // Empty metadata map serializes as `{}` on both request and response, while non-empty lists fail validation.
+        // Empty metadata map serializes as `{}` on both request and response, while non-empty lists fail validation unless formatted as legacy [{id, value}] items.
         $emptyMetaAsset = $client->assets->create(['name' => 'empty-meta', 'content' => ['plainText' => 'hello'], 'metadata' => [], 'altText' => '  A greeting  ']);
         self::assertSame([], $emptyMetaAsset->metadata);
         self::assertSame('A greeting', $emptyMetaAsset->altText);
@@ -1902,7 +1902,43 @@ final class MockServerClientTest extends TestCase
         self::assertStringContainsString('"metadata":{}', (string) $lastReq->request->getBody());
         self::assertStringContainsString('"metadata":{}', json_encode($emptyMetaAsset, JSON_THROW_ON_ERROR));
         /** @phpstan-ignore argument.type */
-        self::assertSame(ErrorCodes::VALIDATION_INVALID_REQUEST, self::code(fn () => $client->assets->update(['assetId' => $emptyMetaAsset->id, 'metadata' => ['bad-list']])));
+        $badList = self::error(fn () => $client->assets->update(['assetId' => $emptyMetaAsset->id, 'metadata' => ['bad-list']]));
+        self::assertSame(ErrorCodes::VALIDATION_INVALID_REQUEST, $badList->errorCode);
+        self::assertSame([['path' => 'metadata.0', 'code' => 'validation/invalid-type']], array_map(fn (array $i) => ['path' => $i['path'], 'code' => $i['code']], $badList->details['issues']));
+
+        // Legacy [{id, value}] array metadata is accepted and normalized on create, multipart upload, update, and batch, and checked against declared field types.
+        $legacyCreated = $client->assets->create([
+            'name' => 'legacy-file',
+            'content' => ['type' => 'image/png', 'data' => 'PNG'],
+            'metadata' => [['id' => 'score', 'value' => 10], ['id' => 'ignored', 'value' => null]],
+        ]);
+        self::assertSame(['score' => 10], $legacyCreated->metadata);
+        $client->assets->update(['assetId' => $legacyCreated->id, 'metadata' => [['id' => 'score', 'value' => 11], ['id' => 'verified', 'value' => true]]]);
+        self::assertSame(['score' => 11, 'verified' => true], $client->assets->retrieve(['assetId' => $legacyCreated->id])->metadata);
+        $client->assets->batch(['assetIds' => [$legacyCreated->id], 'operation' => Assets::BATCH_UPDATE_METADATA, 'metadata' => [['id' => 'score', 'value' => null], ['id' => 'sourceUrl', 'value' => 'https://example.com']]]);
+        self::assertSame(['verified' => true, 'sourceUrl' => 'https://example.com'], $client->assets->retrieve(['assetId' => $legacyCreated->id])->metadata);
+
+        $badLegacyType = self::error(fn () => $client->assets->create(['name' => 'bad-legacy', 'content' => ['plainText' => 'hi'], 'metadata' => [['id' => 'score', 'value' => 'nan']]]));
+        self::assertSame([['path' => 'metadata.score', 'code' => 'validation/invalid-type']], array_map(fn (array $i) => ['path' => $i['path'], 'code' => $i['code']], $badLegacyType->details['issues']));
+
+        /** @phpstan-ignore argument.type */
+        $badScalarMeta = self::error(fn () => $client->assets->update(['assetId' => $emptyMetaAsset->id, 'metadata' => 5]));
+        self::assertSame([['path' => 'metadata', 'code' => 'validation/invalid-value']], array_map(fn (array $i) => ['path' => $i['path'], 'code' => $i['code']], $badScalarMeta->details['issues']));
+
+        /** @phpstan-ignore argument.type */
+        $badBatchNull = self::error(fn () => $client->assets->batch(['assetIds' => [$emptyMetaAsset->id], 'operation' => Assets::BATCH_UPDATE_METADATA, 'metadata' => null]));
+        self::assertSame([['path' => 'metadata', 'code' => 'validation/invalid-value']], array_map(fn (array $i) => ['path' => $i['path'], 'code' => $i['code']], $badBatchNull->details['issues']));
+
+        $badBatchEmpty = self::error(fn () => $client->assets->batch(['assetIds' => [$emptyMetaAsset->id], 'operation' => Assets::BATCH_UPDATE_METADATA, 'metadata' => []]));
+        self::assertSame([['path' => 'metadata', 'code' => 'validation/too-small']], array_map(fn (array $i) => ['path' => $i['path'], 'code' => $i['code']], $badBatchEmpty->details['issues']));
+
+        /** @phpstan-ignore argument.type */
+        $badItemId = self::error(fn () => $client->assets->create(['name' => 'bad-id', 'content' => ['plainText' => 'hi'], 'metadata' => [['id' => '', 'value' => 1]]]));
+        self::assertSame([['path' => 'metadata.0.id', 'code' => 'validation/invalid-value']], array_map(fn (array $i) => ['path' => $i['path'], 'code' => $i['code']], $badItemId->details['issues']));
+
+        /** @phpstan-ignore argument.type */
+        $missingItemVal = self::error(fn () => $client->assets->create(['name' => 'no-val', 'content' => ['plainText' => 'hi'], 'metadata' => [['id' => 'a']]]));
+        self::assertSame([['path' => 'metadata.0.value', 'code' => 'validation/invalid-value']], array_map(fn (array $i) => ['path' => $i['path'], 'code' => $i['code']], $missingItemVal->details['issues']));
 
         // Update sets keys, clears keys with null, and rejects wrong types.
         $client->assets->update(['assetId' => $emptyMetaAsset->id, 'metadata' => ['score' => 42, 'verified' => true, 'extra' => null]]);
