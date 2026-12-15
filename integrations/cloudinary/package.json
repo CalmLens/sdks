@@ -1,6 +1,6 @@
 {
   "name": "@calmlens/cloudinary",
-  "version": "0.55.0",
+  "version": "0.56.0",
   "description": "CalmLens moderation for Cloudinary: checks uploaded media against your policy, updates moderation status and tags, and applies reviewers' later decisions.",
   "license": "MIT",
   "homepage": "https://calmlens.com/docs/integrations/cloudinary",

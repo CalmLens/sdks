@@ -1,6 +1,6 @@
 {
   "name": "@calmlens/sanity",
-  "version": "0.55.0",
+  "version": "0.56.0",
   "description": "CalmLens moderation for Sanity: unpublishes documents the policy doesn't allow, applies reviewers' later decisions, and shows held documents in Sanity Studio.",
   "license": "MIT",
   "homepage": "https://calmlens.com/docs/integrations/sanity",
