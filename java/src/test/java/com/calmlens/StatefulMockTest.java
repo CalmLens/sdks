@@ -747,7 +747,7 @@ class StatefulMockTest {
     Asset uploaded = mock.client().assets().classify(AssetCreateParams.builder().setName("song.wav")
         .setContent(Content.bytes("wav".getBytes(java.nio.charset.StandardCharsets.UTF_8), "audio/wav"))
         .setProcessingOptions(ProcessingOptionsParams.builder().setRetainContent(true)
-            .setFeatures(ProcessingFeaturesParams.builder().setStreaming(FeatureOptionsParams.of(true)).build()).build())
+            .setFeatures(ProcessingFeaturesParams.builder().setStreaming(StreamingFeatureOptionsParams.of(true)).build()).build())
         .setVisibility(Visibility.PUBLIC).build());
     // Audio is moderated in the background; once allowed, the CDN may deliver it.
     Asset audio = mock.completeProcessing(uploaded.getId());
@@ -759,19 +759,19 @@ class StatefulMockTest {
         .setProcessingOptions(ProcessingOptionsParams.builder().setRetainContent(true).build()).setVisibility(Visibility.PUBLIC).build());
     for (Asset asset : List.of(audio, note)) {
       try (CdnResponse embed = mock.client().cdn().serve(CdnRequestParams.builder().setAssetId(asset.getId()).setResource(CdnResource.EMBED).build())) {
-        assertEquals(200, embed.status(), asset.getName());
-        assertEquals("text/html; charset=utf-8", embed.header("Content-Type"));
+        assertEquals(200, embed.getStatus(), asset.getName());
+        assertEquals("text/html; charset=utf-8", embed.getHeader("Content-Type"));
         assertTrue(new String(embed.readAllBytes(1 << 16), java.nio.charset.StandardCharsets.UTF_8).startsWith("<!doctype html>"));
       }
     }
     try (CdnResponse hls = mock.client().cdn().serve(CdnRequestParams.builder().setAssetId(audio.getId()).setResource(CdnResource.HLS).build())) {
-      assertEquals(404, hls.status());
+      assertEquals(404, hls.getStatus());
       assertEquals(ErrorCodes.ASSET_NO_RENDERED_VERSION, JsonParser.parseString(new String(hls.readAllBytes(1 << 16), java.nio.charset.StandardCharsets.UTF_8))
           .getAsJsonObject().get("code").getAsString());
     }
     // The mock transcribes nothing, so it serves no captions.
     try (CdnResponse captions = mock.client().cdn().serve(CdnRequestParams.builder().setAssetId(audio.getId()).setResource(CdnResource.CAPTIONS).build())) {
-      assertEquals(404, captions.status());
+      assertEquals(404, captions.getStatus());
       assertEquals(ErrorCodes.ASSET_NO_RENDERED_VERSION, JsonParser.parseString(new String(captions.readAllBytes(1 << 16), java.nio.charset.StandardCharsets.UTF_8))
           .getAsJsonObject().get("code").getAsString());
     }
@@ -784,7 +784,7 @@ class StatefulMockTest {
     }
     mock.decide(note.getId(), Outcome.BLOCKED);
     try (CdnResponse blocked = mock.client().cdn().serve(CdnRequestParams.builder().setAssetId(note.getId()).setResource(CdnResource.EMBED).build())) {
-      assertEquals(403, blocked.status());
+      assertEquals(403, blocked.getStatus());
     }
   }
 
@@ -795,11 +795,11 @@ class StatefulMockTest {
     SignedAssetUrl original = mock.client().cdn().signAssetUrl(CdnSignAssetUrlParams.builder().setAssetId(asset.getId()).setResource(CdnResource.ORIGINAL).build());
     assertTrue(original.getUrl().endsWith("/original"));
     try (CdnResponse served = mock.fetchCdn(original.getUrl())) {
-      assertEquals(200, served.status());
+      assertEquals(200, served.getStatus());
     }
     SignedAssetUrl rendered = mock.client().cdn().signAssetUrl(CdnSignAssetUrlParams.builder().setAssetId(asset.getId()).setResource(CdnResource.RENDERED).build());
     try (CdnResponse refused = mock.fetchCdn(rendered.getUrl().replaceFirst("/rendered$", "/original"))) {
-      assertEquals(403, refused.status());
+      assertEquals(403, refused.getStatus());
     }
     assertEquals(asset.getId(), mock.client().cdn().getAssetInfo(original.getUrl()).getId());
   }
@@ -810,7 +810,7 @@ class StatefulMockTest {
     Asset asset = mock.client().assets().classify(kept("private.png").setVisibility(Visibility.PRIVATE).build());
     SignedAssetUrl signed = mock.client().cdn().signAssetUrl(CdnSignAssetUrlParams.builder().setAssetId(asset.getId()).setExpiresIn(1).build());
     try (CdnResponse expired = mock.fetchCdn(signed.getUrl())) {
-      assertEquals(403, expired.status());
+      assertEquals(403, expired.getStatus());
       assertEquals(ErrorCodes.SIGNED_URL_EXPIRED, JsonParser.parseString(new String(expired.readAllBytes(1 << 16), java.nio.charset.StandardCharsets.UTF_8))
           .getAsJsonObject().get("code").getAsString());
     }
@@ -849,7 +849,7 @@ class StatefulMockTest {
     });
     for (CdnResource resource : List.of(CdnResource.ORIGINAL, CdnResource.RENDERED, CdnResource.PREVIEW, CdnResource.HLS, CdnResource.EMBED, CdnResource.PLACEHOLDER)) {
       try (CdnResponse served = mock.client().cdn().serve(CdnRequestParams.builder().setAssetId(asset.getId()).setResource(resource).build())) {
-        assertEquals(403, served.status(), resource.getValue());
+        assertEquals(403, served.getStatus(), resource.getValue());
         assertEquals("asset/not-available", JsonParser.parseString(new String(served.readAllBytes(1 << 16), java.nio.charset.StandardCharsets.UTF_8))
             .getAsJsonObject().get("code").getAsString(), resource.getValue());
       }
@@ -860,7 +860,7 @@ class StatefulMockTest {
     assertEquals(java.util.Map.of("hold", "safety"), held.getDetails());
     // A URL the client signs is refused like every other while the hold lasts.
     try (CdnResponse signed = mock.fetchCdn(mock.client().cdn().signAssetUrl(CdnSignAssetUrlParams.builder().setAssetId(asset.getId()).build()).getUrl())) {
-      assertEquals(403, signed.status());
+      assertEquals(403, signed.getStatus());
       assertEquals("asset/not-available", JsonParser.parseString(new String(signed.readAllBytes(1 << 16), java.nio.charset.StandardCharsets.UTF_8))
           .getAsJsonObject().get("code").getAsString());
     }

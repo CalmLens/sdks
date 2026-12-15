@@ -201,8 +201,8 @@ extension FakeAPI {
   func showProjectSettings() -> J {
     let settings: J = [
       "retainContent": true, "blockUnmoderatedAssets": true, "trashRetentionDays": 30,
-      "storeSensitiveMetadata": false, "streamingEnabled": false, "autoTaggingEnabled": false,
-      "aiMediaSearchEnabled": false, "remoteUrlRule": .null,
+      "storeSensitiveMetadata": false, "streamingEnabled": false, "streamingMaxResolution": "2160p",
+      "autoTaggingEnabled": false, "aiMediaSearchEnabled": false, "remoteUrlRule": .null,
       "origins": J.array(), "defaultFolderId": .null, "humanCheck": "invisible", "nativeApps": false,
     ]
     settings.merge(projectSettings.copy())
@@ -269,6 +269,9 @@ extension FakeAPI {
     if settings.has("humanCheck") {
       try checkEnum(settings["humanCheck"], "settings.humanCheck", FakeAPI.humanCheckModes)
     }
+    if settings.has("streamingMaxResolution") {
+      try checkEnum(settings["streamingMaxResolution"], "settings.streamingMaxResolution", FakeAPI.streamMaxResolutions)
+    }
     if settings.has("nativeApps") {
       try checkNativeApps(settings["nativeApps"], "settings.nativeApps")
     }
@@ -306,6 +309,9 @@ extension FakeAPI {
     if settings.has("humanCheck") && !settings["humanCheck"].isNull {
       try checkEnum(settings["humanCheck"], "settings.humanCheck", FakeAPI.humanCheckModes)
     }
+    if settings.has("streamingMaxResolution") && !settings["streamingMaxResolution"].isNull {
+      try checkEnum(settings["streamingMaxResolution"], "settings.streamingMaxResolution", FakeAPI.streamMaxResolutions)
+    }
     if settings.has("nativeApps") && !settings["nativeApps"].isNull {
       try checkNativeApps(settings["nativeApps"], "settings.nativeApps")
     }
@@ -318,6 +324,57 @@ extension FakeAPI {
 
     let merged = normalizePatchedProjectSettings(mergePatch(showProjectSettings()["settings"], settings))
     return try replaceProjectSettings(json.merging([("settings", merged)]))
+  }
+
+  func showProjectUsage(_ query: J) throws -> J {
+    try rejectUnknownKeys(query, "", ["period"])
+    let periodKind: String
+    if query.has("period") {
+      try checkEnum(query["period"], "period", FakeAPI.usagePeriods)
+      periodKind = query["period"].string!
+    } else {
+      periodKind = "month"
+    }
+    let nowMs = now()
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+    let currentDate = Date(timeIntervalSince1970: Double(nowMs) / 1000.0)
+    let components = calendar.dateComponents([.year, .month, .day], from: currentDate)
+    let year = components.year!
+    let month = components.month!
+    let day = components.day!
+    let startDate: Date
+    let endMs: Int
+    if periodKind == "year" {
+      let prevYear = year - 1
+      let maxDay = calendar.range(of: .day, in: .month, for: calendar.date(from: DateComponents(year: prevYear, month: month, day: 1))!)!.count
+      startDate = calendar.date(from: DateComponents(year: prevYear, month: month, day: min(day, maxDay)))!
+      endMs = nowMs
+    } else {
+      startDate = calendar.date(from: DateComponents(year: year, month: month, day: 1))!
+      let nextMonthStart = calendar.date(byAdding: .month, value: 1, to: startDate)!
+      endMs = Int(nextMonthStart.timeIntervalSince1970 * 1000.0) - 1
+    }
+    let startMs = Int(startDate.timeIntervalSince1970 * 1000.0)
+    let today = String(format: "%04d-%02d-%02d", year, month, day)
+    let assets = projectAssets()
+    let imageCount = assets.filter { $0["type"].string == "image" }.count
+    let textCount = assets.filter { $0["type"].string == "plaintext-document" }.count
+    let meterNames = [
+      "asset_search", "asset_media_search_indexing", "asset_storage_mb_hours", "asset_read", "image_transformed",
+      "website_ingestion", "text_classification_tokens", "image_classification", "ocr_classification", "stream_encoding_minutes",
+    ]
+    let meters = J(meterNames.map { name in
+      let quantity = name == "image_classification" ? imageCount : name == "text_classification_tokens" ? textCount : 0
+      let daily: J = quantity > 0 ? J([J([("date", J(today)), ("quantity", J(quantity))])]) : J.array()
+      return J([("meter", J(name)), ("quantity", J(quantity)), ("daily", daily)])
+    })
+    return [
+      "projectId": J(projectId),
+      "period": ["kind": J(periodKind), "start": J(startMs), "end": J(endMs)],
+      "updatedAt": J(nowMs),
+      "meters": meters,
+    ]
   }
 
   /// `patch` applied to `target` as a JSON Merge Patch (RFC 7396): objects merge member by member

@@ -160,7 +160,13 @@ public struct CalmLensComposer: View {
         .textFieldStyle(.plain)
         .accessibilityIdentifier("composer.input")
       if let errorMessage {
-        Text(errorMessage).font(.footnote).foregroundStyle(style.danger).accessibilityIdentifier("composer.error")
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+          Image(systemName: "exclamationmark.circle")
+            .font(.footnote)
+            .foregroundStyle(style.danger)
+            .accessibilityHidden(true)
+          Text(errorMessage).font(.footnote).foregroundStyle(style.danger).accessibilityIdentifier("composer.error")
+        }
       }
       HStack(spacing: 8) {
         if attachmentsEnabled {
@@ -201,7 +207,7 @@ public struct CalmLensComposer: View {
     }
     .padding(10)
     .background(style.surface, in: RoundedRectangle(cornerRadius: style.radius))
-    .overlay(RoundedRectangle(cornerRadius: style.radius).strokeBorder(style.border).allowsHitTesting(false))
+    .overlay(RoundedRectangle(cornerRadius: style.radius).strokeBorder(errorMessage != nil ? style.dangerBorder : style.border).allowsHitTesting(false))
     .fileSources(
       $pickingSource,
       multiple: multiple,

@@ -281,8 +281,13 @@ const TRANSFORM_OPTION_NAME = /^[a-z][a-zA-Z0-9]*$/;
 const TRANSFORM_COLOUR_KEYS = new Set([
   "background",
   "border.color",
+  "tint",
+  "duotone.dark",
+  "duotone.light",
+  "shadow.color",
   "trim.border.color",
   "overlays.*.color",
+  "overlays.*.strokeColor",
   "overlays.*.background",
 ]);
 // </generated: image-transform-colours>
@@ -429,9 +434,12 @@ const DRAWABLE_COLOUR = /^(?:transparent|#?(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6
 const codePointRange = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, index) => String.fromCodePoint(from + index));
 /** The characters every overlay font draws (packages/shared/src/OverlayText.ts). */
+const LATIN_EXT_A_CHARACTERS = "ĀāĂăĄąĆćČčĎďĒēĘęĚěĞğĪīİıŁłŃńŇňŌōŐőŒœŘřŚśŞşŠšŤťŪūŮůŰűŹźŻżŽž";
 const OVERLAY_CHARACTERS: ReadonlySet<string> = new Set([
+  "\n",
   ...codePointRange(0x20, 0x7e),
   ...codePointRange(0xa0, 0xff).filter((character) => character !== "\u00ad"),
+  ...LATIN_EXT_A_CHARACTERS,
   ..."‘’‚“”„–—…•€™‹›",
 ]);
 

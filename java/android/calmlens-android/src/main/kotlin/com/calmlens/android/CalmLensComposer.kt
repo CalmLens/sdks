@@ -136,7 +136,7 @@ public fun CalmLensComposer(
   }
 
   Surface(
-    modifier = modifier.fillMaxWidth().border(1.dp, style.borderColor(), shape),
+    modifier = modifier.fillMaxWidth().border(1.dp, if (errorMessage != null) style.dangerBorderColor() else style.borderColor(), shape),
     shape = shape,
     color = style.surface ?: MaterialTheme.colorScheme.surfaceVariant,
   ) {
@@ -173,10 +173,14 @@ public fun CalmLensComposer(
         modifier = Modifier.fillMaxWidth().testTag("composer.input"),
         placeholder = { Text(placeholder ?: messages["placeholder"]) },
         readOnly = busy,
+        isError = errorMessage != null,
         minLines = 2,
       )
       errorMessage?.let {
-        Text(it, Modifier.testTag("composer.error"), color = style.dangerColor(), style = MaterialTheme.typography.bodySmall)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          Icon(CalmLensVectors.AlertCircle, contentDescription = null, modifier = Modifier.size(14.dp), tint = style.dangerColor())
+          Text(it, Modifier.testTag("composer.error"), color = style.dangerColor(), style = MaterialTheme.typography.bodySmall)
+        }
       }
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (attachments && availableSources.isNotEmpty()) {

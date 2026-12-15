@@ -2,6 +2,7 @@ package com.calmlens.android
 
 import android.content.ActivityNotFoundException
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -173,7 +174,7 @@ public fun CalmLensComments(
       if (humanCheck == null) HumanCheckHost(webCheck)
       when {
         state.loadFailed -> {
-          Text(messages["loadFailed"], Modifier.testTag("comments.load-failed"))
+          Text(messages["loadFailed"], Modifier.testTag("comments.load-failed"), color = style.dangerColor())
           TextButton(onClick = { scope.launch { state.load(token, getToken, tokenUrl, transport, resolvedProjectId) } }, Modifier.testTag("comments.retry")) {
             Text(messages["retry"])
           }
@@ -275,7 +276,12 @@ private fun Composer(state: CommentsState, messages: CalmLensMessages, scope: Co
   }
 
   val text = if (parent == null) state.draft else state.replyDraft
-  Surface(shape = RoundedCornerShape(style.cornerRadius()), color = style.surface ?: MaterialTheme.colorScheme.surfaceVariant) {
+  val shape = RoundedCornerShape(style.cornerRadius())
+  Surface(
+    modifier = Modifier.fillMaxWidth().border(1.dp, style.borderColor(), shape),
+    shape = shape,
+    color = style.surface ?: MaterialTheme.colorScheme.surfaceVariant,
+  ) {
     Column(Modifier.fillMaxWidth().padding(8.dp)) {
       OutlinedTextField(
         value = text,

@@ -231,6 +231,7 @@ fn invoke_operation<'a>(
         "uploaders.ensure" => call!(client.uploaders().ensure(input(options)?)),
         "uploaders.delete" => call!(client.uploaders().delete(input(options)?)),
         "projects.retrieveSettings" => call!(client.projects().retrieve_settings()),
+        "projects.retrieveUsage" => call!(client.projects().retrieve_usage(input(options)?)),
         "projects.replaceSettings" => call!(client.projects().replace_settings(input(options)?)),
         "projects.updateSettings" => call!(client.projects().update_settings(input(options)?)),
         "metadataFields.list" => call!(client.metadata_fields().list()),

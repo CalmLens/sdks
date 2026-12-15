@@ -191,6 +191,7 @@ fn declared(client: &ServerClient, name: &str) -> Option<Declared> {
         "uploaders().ensure" => op(|o| async move { c.uploaders().ensure(o).await }),
         "uploaders().delete" => op(|o| async move { c.uploaders().delete(o).await }),
         "projects().retrieve_settings" => op0(|| async move { c.projects().retrieve_settings().await }),
+        "projects().retrieve_usage" => op(|o| async move { c.projects().retrieve_usage(o).await }),
         "projects().replace_settings" => op(|o| async move { c.projects().replace_settings(o).await }),
         "projects().update_settings" => op(|o| async move { c.projects().update_settings(o).await }),
         "metadata_fields().list" => op0(|| async move { c.metadata_fields().list().await }),

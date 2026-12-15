@@ -122,6 +122,7 @@ import type {
   PolicyIdOptions,
   PolicyPage,
   ProjectSettingsResource,
+  ProjectUsage,
   RemoveAssetContentOptions,
   ReplaceProjectSettingsOptions,
   RequestAssetReviewOptions,
@@ -130,6 +131,7 @@ import type {
   RestoreAssetOptions,
   RetrieveAssetByExternalIdOptions,
   RetrieveAssetOptions,
+  RetrieveProjectUsageOptions,
   RetryAssetOptions,
   RollbackAssetOptions,
   SetPolicyAutomaticUpdatesOptions,
@@ -1301,6 +1303,24 @@ export default class CalmLensServerClient {
           "GET",
           `${this.#projectPath}/settings`,
         ),
+
+      /**
+       * Gets the project's usage totals and daily counts for the current billing period (`month`,
+       * default) or the past year (`year`).
+       */
+      retrieveUsage: async (
+        options: RetrieveProjectUsageOptions = {},
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<ProjectUsage>> => {
+        const query = checked("projects.retrieveUsage", options);
+        return this.#send(
+          "projects.retrieveUsage",
+          requestOptions,
+          "GET",
+          `${this.#projectPath}/usage`,
+          { query },
+        );
+      },
 
       replaceSettings: async (
         options: ReplaceProjectSettingsOptions,

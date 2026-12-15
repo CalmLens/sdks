@@ -1261,6 +1261,50 @@ class MockProjectConfigurationTests(unittest.TestCase):
         self.assertEqual(self.client.requests[-1].body, {"settings": {"aiMediaSearchEnabled": True},
                                                          "searchIndexingBudgetUnits": 12})
 
+    def test_retrieve_usage_returns_period_totals_validates_period_and_records_requests(self) -> None:
+        clock = [1_760_000_000_000]  # 2025-10-09T08:53:20Z
+        mock = MockCalmLensServerClient(mock_options={"now": lambda: clock[0]})
+        mock.assets.classify(name="pic.png", content={"data": b"png", "type": "image/png"})
+
+        month = mock.projects.retrieve_usage()
+        self.assertEqual(month.project_id, mock.project_id)
+        self.assertEqual(month.period.kind, "month")
+        self.assertEqual(month.updated_at, clock[0])
+        by_meter = {m.meter: m for m in month.meters}
+        self.assertEqual(by_meter["image_classification"].quantity, 1)
+        self.assertEqual(by_meter["image_classification"].daily[0].date, "2025-10-09")
+        self.assertEqual(by_meter["image_classification"].daily[0].quantity, 1)
+
+        year = mock.projects.retrieve_usage(period="year")
+        self.assertEqual((year.period.kind, year.period.end), ("year", clock[0]))
+        self.assertLess(year.period.start, month.period.start)
+        self.assertEqual(mock.requests[-1].path, f"/projects/{mock.project_id}/usage")
+        self.assertEqual(mock.requests[-1].query, {"period": "year"})
+
+        with self.assertRaises(CalmLensAPIError) as invalid:
+            mock.projects.retrieve_usage(period="week")  # type: ignore[arg-type]
+        self.assertEqual(invalid.exception.code, error_codes.VALIDATION_INVALID_REQUEST)
+        self.assertEqual([(i["path"], i["code"]) for i in invalid.exception.details["issues"]],
+                         [("period", "validation/invalid-value")])
+
+        with self.assertRaises(CalmLensAPIError) as unknown:
+            mock.projects.retrieve_usage(options={"extra_query": {"extra": "1"}})
+        self.assertEqual(unknown.exception.code, error_codes.VALIDATION_INVALID_REQUEST)
+        self.assertEqual([(i["path"], i["code"]) for i in unknown.exception.details["issues"]],
+                         [("", "validation/unknown-field")])
+
+        mock.fail_next_request("transport-error", operation="projects.retrieveUsage")
+        with self.assertRaises(CalmLensConnectionError) as failed:
+            mock.projects.retrieve_usage()
+        self.assertEqual(failed.exception.code, error_codes.SDK_TRANSPORT_ERROR)
+
+    def test_overlay_text_allows_latin_extended_a_and_newlines(self) -> None:
+        url = self.client.cdn.get_asset_url(
+            asset_id="ast_1",
+            transform={"overlays": [{"text": "Łódź\nLine 2"}]},
+        )
+        self.assertIn("overlays.0.text=", url)
+
     def test_ensuring_fields_replaces_by_id_and_keeps_the_others_in_order(self) -> None:
         fields = self.client.metadata_fields
         user = {"id": "userId", "title": "User", "type": "string", "icon": "user", "color": "#2563eb"}

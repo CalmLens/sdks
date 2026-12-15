@@ -667,7 +667,7 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	ASSET_VERSION_NOT_RESTORABLE: new ErrorCode({
 		id: "asset/version-not-restorable",
-		defaultMessage: "This asset can't be made the current version: details.reason is `not-a-version` (it never replaced or was replaced by another), `not-approved` (its decision doesn't deliver it to everyone) or `content-removed`.",
+		defaultMessage: "This asset version can't be restored because it isn't part of a version history, isn't approved for delivery, or has had its content removed.",
 		status: 409
 	}),
 	ASSET_EXTERNAL_ID_TAKEN: new ErrorCode({

@@ -90,8 +90,13 @@ const output = (dir, format) => ({
         priority: 15,
       },
       {
+        name: "media-styles",
+        test: codeChunk(/\/src\/ui\/MediaStyles\.ts$/),
+        priority: 15,
+      },
+      {
         name: "widget-styles",
-        test: codeChunk(/\/src\/ui\/(?:WidgetStyles|MediaStyles|Theme|Button)\.ts$/),
+        test: codeChunk(/\/src\/ui\/(?:WidgetStyles|Theme|Button)\.ts$/),
         priority: 15,
       },
       {

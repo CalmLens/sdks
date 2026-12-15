@@ -3,6 +3,7 @@ package com.calmlens.params;
 import com.calmlens.internal.Patch;
 import com.calmlens.internal.Required;
 import com.calmlens.models.ProjectHumanCheck;
+import com.calmlens.models.StreamMaxResolution;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -13,6 +14,7 @@ public final class ProjectSettingsParams extends ApiParams {
   private final @Nullable Integer trashRetentionDays;
   private final @Nullable Boolean storeSensitiveMetadata;
   private final @Nullable Boolean streamingEnabled;
+  private final @Nullable StreamMaxResolution streamingMaxResolution;
   private final @Nullable Boolean autoTaggingEnabled;
   private final @Nullable Boolean aiMediaSearchEnabled;
   private final @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
@@ -33,6 +35,7 @@ public final class ProjectSettingsParams extends ApiParams {
     this.trashRetentionDays = builder.trashRetentionDays;
     this.storeSensitiveMetadata = builder.storeSensitiveMetadata;
     this.streamingEnabled = builder.streamingEnabled;
+    this.streamingMaxResolution = builder.streamingMaxResolution;
     this.autoTaggingEnabled = builder.autoTaggingEnabled;
     this.aiMediaSearchEnabled = builder.aiMediaSearchEnabled;
     this.remoteUrlRule = builder.remoteUrlRule;
@@ -64,6 +67,9 @@ public final class ProjectSettingsParams extends ApiParams {
 
   /** @return whether adaptive streams are made; empty when unset */
   public java.util.Optional<Boolean> getStreamingEnabled() { return java.util.Optional.ofNullable(streamingEnabled); }
+
+  /** @return maximum resolution rung for adaptive streams; empty when unset */
+  public java.util.Optional<StreamMaxResolution> getStreamingMaxResolution() { return java.util.Optional.ofNullable(streamingMaxResolution); }
 
   /** @return (preview) whether uploads get automatic tags and alt text; empty when unset */
   public java.util.Optional<Boolean> getAutoTaggingEnabled() { return java.util.Optional.ofNullable(autoTaggingEnabled); }
@@ -117,6 +123,7 @@ public final class ProjectSettingsParams extends ApiParams {
     private @Nullable Integer trashRetentionDays;
     private @Nullable Boolean storeSensitiveMetadata;
     private @Nullable Boolean streamingEnabled;
+    private @Nullable StreamMaxResolution streamingMaxResolution;
     private @Nullable Boolean autoTaggingEnabled;
     private @Nullable Boolean aiMediaSearchEnabled;
     private @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
@@ -161,6 +168,12 @@ public final class ProjectSettingsParams extends ApiParams {
      * @return this builder
      */
     public Builder setStreamingEnabled(@Nullable Boolean value) { this.streamingEnabled = value; return this; }
+
+    /**
+     * @param value maximum resolution rung for adaptive streams; null unsets it
+     * @return this builder
+     */
+    public Builder setStreamingMaxResolution(@Nullable StreamMaxResolution value) { this.streamingMaxResolution = value; return this; }
 
     /**
      * @param value (preview) whether uploads get automatic tags and alt text; null unsets it

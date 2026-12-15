@@ -32,10 +32,11 @@ namespace CalmLens;
  * @phpstan-type ProcessingOptionsParams array{
  *     retainContent?: ?bool, storeSensitiveMetadata?: ?bool, features?: ?ProcessingFeaturesParams,
  * }
+ * @phpstan-type StreamMaxResolution '1080p'|'1440p'|'2160p'
  * @phpstan-type ProcessingFeaturesParams array{
  *     ocr?: array{enabled: bool}|null, personDetection?: array{enabled: bool}|null,
  *     faceDetection?: array{enabled: bool, ageEstimation?: bool}|null,
- *     linkDetection?: array{enabled: bool}|null, streaming?: array{enabled: bool}|null,
+ *     linkDetection?: array{enabled: bool}|null, streaming?: array{enabled: bool, maxResolution?: StreamMaxResolution}|null,
  *     autoTagging?: array{enabled: bool}|null,
  * }
  * @phpstan-type LensType 'image'|'video'|'audio'|'document'|'website'
@@ -114,7 +115,7 @@ namespace CalmLens;
  *     bytes?: string|open-resource|\Psr\Http\Message\StreamInterface, type?: string, sizeInBytes?: int,
  *     partNumber?: int, isFinal?: bool,
  * }
- * @phpstan-type CdnResource 'original'|'rendered'|'preview'|'placeholder'|'hls'|'clip'|'captions'|'embed'|'info'
+ * @phpstan-type CdnResource 'original'|'rendered'|'preview'|'placeholder'|'hls'|'dash'|'captions'|'embed'|'info'
  * @phpstan-type ViewerClaims array{region?: string, ageConfirmed?: bool}
  * @phpstan-type DiscussionPremoderation 'off'|'new-authors'|'all'
  * @phpstan-type PostStatus 'published'|'limited'|'pending'|'removed'|'deleted'

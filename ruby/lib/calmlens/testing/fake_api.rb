@@ -133,6 +133,8 @@ module CalmLens
       DISCUSSION_PREMODERATIONS = %w[off new-authors all].freeze
       # How a project checks visitors are people (HumanCheck.ts); `invisible` when a new project leaves it out.
       HUMAN_CHECK_MODES = %w[off invisible always].freeze
+      STREAM_MAX_RESOLUTIONS = %w[1080p 1440p 2160p].freeze
+      USAGE_PERIODS = %w[month year].freeze
       DISCUSSION_SORTS = %w[newest oldest top].freeze
       DISCUSSION_SETTING_BOOLEANS = %w[enabled reactions replyEmails avatarUploads attachments branding].freeze
       # A theme palette's colours, one palette per colour scheme (SITE_THEME_PALETTE_SCHEMA).
@@ -1213,6 +1215,7 @@ module CalmLens
         in ['GET', ['settings']] then show_project_settings
         in ['PUT', ['settings']] then replace_project_settings(json)
         in ['PATCH', ['settings']] then update_project_settings(json)
+        in ['GET', ['usage']] then show_project_usage(query)
         in ['GET', ['metadata-fields']] then show_metadata_fields
         in ['POST', ['metadata-fields']] then create_metadata_field(json)
         in ['PUT', ['metadata-fields']] then ensure_metadata_fields(json)
@@ -1854,9 +1857,9 @@ module CalmLens
       def show_project_settings
         settings = {
           'retainContent' => true, 'blockUnmoderatedAssets' => true, 'trashRetentionDays' => 30,
-          'storeSensitiveMetadata' => false, 'streamingEnabled' => false, 'autoTaggingEnabled' => false,
-          'aiMediaSearchEnabled' => false, 'remoteUrlRule' => nil, 'origins' => [], 'defaultFolderId' => nil,
-          'humanCheck' => 'invisible', 'nativeApps' => false
+          'storeSensitiveMetadata' => false, 'streamingEnabled' => false, 'streamingMaxResolution' => '2160p',
+          'autoTaggingEnabled' => false, 'aiMediaSearchEnabled' => false, 'remoteUrlRule' => nil, 'origins' => [],
+          'defaultFolderId' => nil, 'humanCheck' => 'invisible', 'nativeApps' => false
         }.merge(@project_settings)
         settings['discussions'] = resolve_discussion_settings(@project_settings['discussions'])
         settings['theme'] = resolve_site_theme(@project_settings['theme'])
@@ -1867,6 +1870,47 @@ module CalmLens
         settings['authorSignals'] = merge_patch(DEFAULT_AUTHOR_SIGNALS, @project_settings['authorSignals'] || {})
         { 'projectId' => @project_id, 'revision' => @settings_revision, 'avatarUploaderId' => nil,
           'attachmentUploaderId' => nil, 'settings' => settings }
+      end
+
+      def show_project_usage(query)
+        reject_unknown_keys(query, '', %w[period])
+        period_kind = query['period'] || 'month'
+        check_enum(period_kind, 'period', USAGE_PERIODS) if query.key?('period')
+        now_ms = @now.call
+        current = Time.at(0, now_ms, :millisecond).utc
+        start_ms, end_ms = usage_period_bounds(period_kind, current, now_ms)
+        today = current.strftime('%Y-%m-%d')
+        counts = usage_counts
+        meters = %w[
+          asset_search asset_media_search_indexing asset_storage_mb_hours asset_read image_transformed
+          website_ingestion text_classification_tokens image_classification ocr_classification stream_encoding_minutes
+        ].map { |name| usage_meter(name, counts.fetch(name, 0), today) }
+        { 'projectId' => @project_id, 'period' => { 'kind' => period_kind, 'start' => start_ms, 'end' => end_ms },
+          'updatedAt' => now_ms, 'meters' => meters }
+      end
+
+      def usage_period_bounds(period_kind, current, now_ms)
+        if period_kind == 'year'
+          prev_year = current.year - 1
+          day = [current.day, Date.new(prev_year, current.month, -1).day].min
+          return [Time.utc(prev_year, current.month, day).to_i * 1000, now_ms]
+        end
+
+        next_year, next_month = current.month == 12 ? [current.year + 1, 1] : [current.year, current.month + 1]
+        [Time.utc(current.year, current.month, 1).to_i * 1000, (Time.utc(next_year, next_month, 1).to_i * 1000) - 1]
+      end
+
+      def usage_counts
+        assets = project_assets
+        {
+          'image_classification' => assets.count { |item| item['type'] == 'image' },
+          'text_classification_tokens' => assets.count { |item| item['type'] == 'plaintext-document' }
+        }
+      end
+
+      def usage_meter(name, quantity, today)
+        { 'meter' => name, 'quantity' => quantity,
+          'daily' => quantity.positive? ? [{ 'date' => today, 'quantity' => quantity }] : [] }
       end
 
       # A revision to check, from a body or the query; none refuses nothing.
@@ -1892,6 +1936,9 @@ module CalmLens
         origins = settings.key?('origins') ? check_site_origins(settings['origins'], 'settings.origins') : nil
         check_project_folder_id(settings['defaultFolderId'], 'settings.defaultFolderId') if settings.key?('defaultFolderId')
         check_enum(settings['humanCheck'], 'settings.humanCheck', HUMAN_CHECK_MODES) if settings.key?('humanCheck')
+        if settings.key?('streamingMaxResolution')
+          check_enum(settings['streamingMaxResolution'], 'settings.streamingMaxResolution', STREAM_MAX_RESOLUTIONS)
+        end
         check_native_apps(settings['nativeApps'], 'settings.nativeApps') if settings.key?('nativeApps')
         discussions = settings.key?('discussions') ? check_discussion_settings(settings['discussions'], 'settings.discussions') : nil
         theme = settings.key?('theme') ? check_site_theme(settings['theme'], 'settings.theme') : nil
@@ -1918,6 +1965,9 @@ module CalmLens
         check_site_origins(settings['origins'], 'settings.origins') unless settings['origins'].nil?
         check_project_folder_id(settings['defaultFolderId'], 'settings.defaultFolderId') if settings.key?('defaultFolderId')
         check_enum(settings['humanCheck'], 'settings.humanCheck', HUMAN_CHECK_MODES) unless settings['humanCheck'].nil?
+        unless settings['streamingMaxResolution'].nil?
+          check_enum(settings['streamingMaxResolution'], 'settings.streamingMaxResolution', STREAM_MAX_RESOLUTIONS)
+        end
         check_native_apps(settings['nativeApps'], 'settings.nativeApps') unless settings['nativeApps'].nil?
         check_discussion_settings(settings['discussions'], 'settings.discussions') unless settings['discussions'].nil?
         check_site_theme(settings['theme'], 'settings.theme') unless settings['theme'].nil?

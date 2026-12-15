@@ -779,7 +779,7 @@ public final class Calmmarket {
       if (demo()) {
         // The demo CDN answers with the bytes kept for this photo.
         try (CdnResponse served = client.cdn().serve(CdnRequestParams.builder().setAssetId(photo.assetId).setLens(CARD_LENS).build())) {
-          if (served.status() != 200) return text(502, "Preview unavailable");
+          if (served.getStatus() != 200) return text(502, "Preview unavailable");
           Map<String, String> headers = securityHeaders();
           headers.put("content-type", photo.mime);
           return new Response(200, headers, served.readAllBytes(MAX_PHOTO_BYTES));

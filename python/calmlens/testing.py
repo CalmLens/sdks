@@ -31,7 +31,7 @@ import uuid
 import zlib
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Literal, Optional, TypedDict, Union, cast
 from urllib.parse import parse_qsl, quote, unquote, urlsplit
 
@@ -976,6 +976,7 @@ _SITE_ORIGIN = re.compile(
     r"https?://(?:[a-z0-9.-]+(?::[0-9]{1,5})?|(?:localhost|127\.0\.0\.1):\*)|(?:capacitor|ionic|tauri)://[a-z0-9.-]+")
 #: How a project checks visitors are people (HumanCheck.ts); ``invisible`` when a new project leaves it out.
 _HUMAN_CHECK_MODES = ("off", "invisible", "always")
+_STREAM_MAX_RESOLUTIONS = ("1080p", "1440p", "2160p")
 #: The most custom domains a project can have (CustomDomain.ts, CUSTOM_DOMAINS_MAX_PER_PROJECT).
 _CUSTOM_DOMAINS_MAX_PER_PROJECT = 10
 _DOMAIN_CREATE_KEYS = ("hostname", "cloudinaryPaths")
@@ -1055,6 +1056,7 @@ _OPERATIONS = frozenset({
     "lenses.retrieve", "lenses.update", "lenses.delete", "lenses.ensure", "uploaders.list",
     "uploaders.iterate", "uploaders.retrieve", "uploaders.create", "uploaders.update", "uploaders.ensure",
     "uploaders.delete", "projects.retrieveSettings", "projects.replaceSettings", "projects.updateSettings",
+    "projects.retrieveUsage",
     "metadataFields.list", "metadataFields.retrieve", "metadataFields.create", "metadataFields.update",
     "metadataFields.ensure", "metadataFields.delete"})
 
@@ -2878,6 +2880,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if route == "settings":
                 return {"GET": ["projects.retrieveSettings"], "PATCH": ["projects.updateSettings"]}.get(
                     method, ["projects.replaceSettings"])
+            if route == "usage":
+                return ["projects.retrieveUsage"] if method == "GET" else []
             if route == "metadata-fields":
                 return {"GET": ["metadataFields.list"], "POST": ["metadataFields.create"]}.get(
                     method, ["metadataFields.ensure"])
@@ -3183,6 +3187,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if method == "PATCH":
                 return self._update_project_settings(body)
             return self._project_settings_view() if method == "GET" else self._replace_project_settings(body)
+        if resource == "usage":
+            if method != "GET" or len(parts) > 1:
+                raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
+            return self._project_usage_view(query, now)
         if resource == "metadata-fields":
             if len(parts) > 1:
                 if len(parts) > 2 or method not in ("GET", "PATCH", "DELETE"):
@@ -5457,7 +5465,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             "avatarUploaderId": None, "attachmentUploaderId": None,
             "settings": {
                 "retainContent": True, "blockUnmoderatedAssets": True, "storeSensitiveMetadata": False,
-                "streamingEnabled": False, "autoTaggingEnabled": False, "aiMediaSearchEnabled": False,
+                "streamingEnabled": False, "streamingMaxResolution": "2160p",
+                "autoTaggingEnabled": False, "aiMediaSearchEnabled": False,
                 "remoteUrlRule": None, "trashRetentionDays": 30,
                 "origins": [], "defaultFolderId": None, "humanCheck": "invisible", "nativeApps": False,
                 **stored,
@@ -5484,6 +5493,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             self._site_folder_id(settings["defaultFolderId"], "settings.defaultFolderId")
         if "humanCheck" in settings:
             _check_enum(settings["humanCheck"], "settings.humanCheck", _HUMAN_CHECK_MODES)
+        if "streamingMaxResolution" in settings:
+            _check_enum(settings["streamingMaxResolution"], "settings.streamingMaxResolution", _STREAM_MAX_RESOLUTIONS)
         if "nativeApps" in settings and not isinstance(settings["nativeApps"], bool):
             raise _invalid_field("validation/invalid-type", "settings.nativeApps", settings["nativeApps"])
         checked_discussions = _check_discussion_settings(settings.get("discussions", _ABSENT), "settings.discussions")
@@ -5516,6 +5527,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             self._site_folder_id(settings["defaultFolderId"], "settings.defaultFolderId")
         if settings.get("humanCheck") is not None:
             _check_enum(settings["humanCheck"], "settings.humanCheck", _HUMAN_CHECK_MODES)
+        if settings.get("streamingMaxResolution") is not None:
+            _check_enum(settings["streamingMaxResolution"], "settings.streamingMaxResolution", _STREAM_MAX_RESOLUTIONS)
         if settings.get("nativeApps") is not None and not isinstance(settings["nativeApps"], bool):
             raise _invalid_field("validation/invalid-type", "settings.nativeApps", settings["nativeApps"])
         if "discussions" in settings:
@@ -5525,6 +5538,55 @@ class MockCalmLensServerClient(CalmLensServerClient):
         current = self._project_settings_view()["settings"]
         merged = _normalize_patched_project_settings(_merge_patch(current, settings))
         return self._replace_project_settings({**body, "settings": merged})
+
+    def _project_usage_view(self, query: Mapping[str, Any], now: int) -> dict[str, Any]:
+        _reject_unknown_keys(query, "", ("period",))
+        raw_period = query.get("period", _ABSENT)
+        period_kind = "month" if raw_period is _ABSENT else raw_period
+        if raw_period is not _ABSENT:
+            _check_enum(raw_period, "period", ("month", "year"))
+        current = datetime.fromtimestamp(now / 1000, tz=timezone.utc)
+        if period_kind == "year":
+            try:
+                start_dt = datetime(current.year - 1, current.month, current.day, tzinfo=timezone.utc)
+            except ValueError:
+                start_dt = datetime(current.year - 1, 3, 1, tzinfo=timezone.utc)
+            end = now
+        else:
+            start_dt = datetime(current.year, current.month, 1, tzinfo=timezone.utc)
+            next_month = datetime(current.year + 1, 1, 1, tzinfo=timezone.utc) if current.month == 12 \
+                else datetime(current.year, current.month + 1, 1, tzinfo=timezone.utc)
+            end = int(next_month.timestamp() * 1000) - 1
+        start = int(start_dt.timestamp() * 1000)
+        today = current.strftime("%Y-%m-%d")
+        assets = self._project_assets()
+        image_count = sum(1 for asset in assets if asset["type"] == "image")
+        text_count = sum(1 for asset in assets if asset["type"] == "text")
+
+        def meter(name: str, quantity: int) -> dict[str, Any]:
+            return {
+                "meter": name,
+                "quantity": quantity,
+                "daily": [{"date": today, "quantity": quantity}] if quantity > 0 else [],
+            }
+
+        return {
+            "projectId": self.project_id,
+            "period": {"kind": period_kind, "start": start, "end": end},
+            "updatedAt": now,
+            "meters": [
+                meter("asset_search", 0),
+                meter("asset_media_search_indexing", 0),
+                meter("asset_storage_mb_hours", 0),
+                meter("asset_read", 0),
+                meter("image_transformed", 0),
+                meter("website_ingestion", 0),
+                meter("text_classification_tokens", text_count),
+                meter("image_classification", image_count),
+                meter("ocr_classification", 0),
+                meter("stream_encoding_minutes", 0),
+            ],
+        }
 
     @staticmethod
     def _normalize_metadata_field(raw: Any, path: str = "") -> dict[str, Any]:

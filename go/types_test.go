@@ -219,6 +219,14 @@ func TestImageTransformOptionsSerialize(t *testing.T) {
 			"anim=false,dpr=1.5,quality=low"},
 		{ImageTransformOptions{Quality: &ImageQuality{Value: 80}, Background: "#FFAA00"},
 			"background=ffaa00,quality=80"},
+		{ImageTransformOptions{Sprite: &ImageSprite{Enabled: Ptr(true)}, Duotone: &ImageDuotone{Dark: "#112233", Light: "#AABBCC"}, Shadow: &ImageDropShadow{Blur: Ptr(8.5), X: Ptr(4), Y: Ptr(-2), Color: "#00000080"}},
+			"duotone.dark=112233,duotone.light=aabbcc,shadow.blur=8.5,shadow.color=00000080,shadow.x=4,shadow.y=-2,sprite=true"},
+		{ImageTransformOptions{Sprite: &ImageSprite{Columns: Ptr(4), Rows: Ptr(5), Width: Ptr(160), Interval: Ptr(2.5)}},
+			"sprite.columns=4,sprite.interval=2.5,sprite.rows=5,sprite.width=160"},
+		{ImageTransformOptions{Overlays: []ImageOverlay{{Text: "Hi", Align: ImageOverlayTextAlignCenter, StrokeColor: "#123456", StrokeWidth: Ptr(1.5), Radius: &ImageRadius{Pixels: Ptr(8)}, Rotate: Ptr(-15), Tile: Ptr(true), Gap: Ptr(12)}}},
+			"overlays.0.align=center,overlays.0.gap=12,overlays.0.radius=8,overlays.0.rotate=-15,overlays.0.strokeColor=123456,overlays.0.strokeWidth=1.5,overlays.0.text=Hi,overlays.0.tile=true"},
+		{ImageTransformOptions{Overlays: []ImageOverlay{{Asset: "logo", Radius: &ImageRadius{Mode: ImageOverlayRadiusModeMax}}}},
+			"overlays.0.asset=logo,overlays.0.radius=max"},
 	}
 	for _, c := range cases {
 		got, err := serializeTransform(c.options)
@@ -242,6 +250,29 @@ func TestImageTransformOptionsDecode(t *testing.T) {
 	err = json.Unmarshal([]byte(`{"trim":{"border":{"tolerance":0.3}}}`), &options)
 	if err != nil || *options.Trim.Border.Tolerance != 0.3 {
 		t.Fatalf("%+v %v", options, err)
+	}
+	err = json.Unmarshal([]byte(`{"sprite":true,"duotone":{"dark":"#111","light":"#eee"},"shadow":{"blur":4,"x":2,"y":3,"color":"#000"},"overlays":[{"align":"right","strokeColor":"#fff","strokeWidth":2,"radius":12,"rotate":90,"gap":6}]}`), &options)
+	if err != nil || options.Sprite == nil || options.Sprite.Enabled == nil || !*options.Sprite.Enabled ||
+		options.Duotone == nil || options.Duotone.Dark != "#111" || options.Duotone.Light != "#eee" ||
+		options.Shadow == nil || *options.Shadow.Blur != 4 || *options.Shadow.X != 2 || *options.Shadow.Y != 3 || options.Shadow.Color != "#000" ||
+		len(options.Overlays) != 1 || options.Overlays[0].Align != ImageOverlayTextAlignRight ||
+		options.Overlays[0].StrokeColor != "#fff" || *options.Overlays[0].StrokeWidth != 2 ||
+		options.Overlays[0].Radius == nil || *options.Overlays[0].Radius.Pixels != 12 ||
+		*options.Overlays[0].Rotate != 90 || *options.Overlays[0].Gap != 6 {
+		t.Fatalf("%+v %v", options, err)
+	}
+	err = json.Unmarshal([]byte(`{"sprite":{"columns":3,"rows":4,"width":120,"interval":1.5},"overlays":[{"radius":"max"}]}`), &options)
+	if err != nil || options.Sprite.Enabled != nil || *options.Sprite.Columns != 3 || *options.Sprite.Rows != 4 || *options.Sprite.Width != 120 || *options.Sprite.Interval != 1.5 ||
+		options.Overlays[0].Radius == nil || options.Overlays[0].Radius.Mode != ImageOverlayRadiusModeMax || options.Overlays[0].Radius.Pixels != nil {
+		t.Fatalf("%+v %v", options, err)
+	}
+	var badSprite ImageSprite
+	if err := json.Unmarshal([]byte(`123`), &badSprite); err == nil {
+		t.Fatal("expected error decoding number into ImageSprite")
+	}
+	var badRadius ImageRadius
+	if err := json.Unmarshal([]byte(`1.5`), &badRadius); err == nil {
+		t.Fatal("expected error decoding float into ImageRadius")
 	}
 }
 

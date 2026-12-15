@@ -129,7 +129,7 @@ struct CommentsContent: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       if model.loadFailed {
-        Text(messages["loadFailed"]).accessibilityIdentifier("comments.load-failed")
+        Text(messages["loadFailed"]).foregroundStyle(style.danger).accessibilityIdentifier("comments.load-failed")
         Button(messages["retry"]) { Task { await model.load(model.authorToken) } }.accessibilityIdentifier("comments.retry")
       } else if let thread = model.thread {
         loaded(thread)
@@ -138,7 +138,6 @@ struct CommentsContent: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding()
     .background(style.background)
   }
 
@@ -506,7 +505,7 @@ private struct CommentBox<Content: View>: View {
     .disabled(model.busy)
     .padding(10)
     .background(style.surface, in: RoundedRectangle(cornerRadius: style.radius))
-    .overlay(RoundedRectangle(cornerRadius: style.radius).stroke(style.border).allowsHitTesting(false))
+    .overlay(RoundedRectangle(cornerRadius: style.radius).strokeBorder(style.border).allowsHitTesting(false))
   }
 }
 

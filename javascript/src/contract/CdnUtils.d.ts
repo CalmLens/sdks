@@ -1,6 +1,7 @@
 /**
  * Where each resource is served beneath an asset's URL. The HLS stream's master playlist is
- * `hls/index.m3u8`; its media playlists and segments are the other files beneath `hls/`.
+ * `hls/index.m3u8` and the MPEG-DASH manifest is `dash/manifest.mpd`; media segments are the
+ * other files beneath `hls/` and `dash/`.
  */
 declare const ASSET_RESOURCE_PATHS: {
   readonly original: "original";
@@ -8,7 +9,7 @@ declare const ASSET_RESOURCE_PATHS: {
   readonly preview: "preview";
   readonly placeholder: "placeholder";
   readonly hls: "hls/index.m3u8";
-  readonly clip: "clip";
+  readonly dash: "dash/manifest.mpd";
   readonly captions: "captions.vtt";
   readonly embed: "embed";
   readonly info: "info";

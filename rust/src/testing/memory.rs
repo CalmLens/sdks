@@ -164,7 +164,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `lenses.ensure`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 109] = [
+pub(super) const OPERATIONS: [&str; 110] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -260,6 +260,7 @@ pub(super) const OPERATIONS: [&str; 109] = [
     "uploaders.ensure",
     "uploaders.delete",
     "projects.retrieveSettings",
+    "projects.retrieveUsage",
     "projects.replaceSettings",
     "projects.updateSettings",
     "metadataFields.list",
@@ -3343,6 +3344,7 @@ impl Backend {
                     ("POST", "uploaders") => self.create_uploader(&body, now),
                     ("PUT", "uploaders") => self.ensure_uploaders(&body, now),
                     ("GET", "settings") => Ok(self.project_settings_json()),
+                    ("GET", "usage") => self.retrieve_project_usage(q, now),
                     ("PUT", "settings") => self.update_project_settings(&body),
                     ("PATCH", "settings") => self.patch_project_settings(&body),
                     ("GET", "metadata-fields") => Ok(self.metadata_fields_json()),
@@ -6793,6 +6795,7 @@ impl Backend {
             ("PATCH", ["uploaders", _]) => "uploaders.update",
             ("DELETE", ["uploaders", _]) => "uploaders.delete",
             ("GET", ["projects", _, "settings"]) => "projects.retrieveSettings",
+            ("GET", ["projects", _, "usage"]) => "projects.retrieveUsage",
             ("PUT", ["projects", _, "settings"]) => "projects.replaceSettings",
             ("PATCH", ["projects", _, "settings"]) => "projects.updateSettings",
             ("GET", ["projects", _, "metadata-fields"]) => "metadataFields.list",

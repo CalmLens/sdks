@@ -1214,6 +1214,46 @@ async fn ensuring_metadata_fields_replaces_by_id_and_keeps_the_others_in_order()
     assert_eq!(fields.list().await.unwrap().fields.len(), 3);
 }
 
+#[tokio::test]
+async fn project_usage_counts_and_validates_period() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    mock.text()
+        .classify(ClassifyText::new("hello"))
+        .await
+        .unwrap();
+
+    let month = mock
+        .projects()
+        .retrieve_usage(RetrieveProjectUsage::new())
+        .await
+        .unwrap();
+    assert_eq!(month.period.kind, ProjectUsagePeriodKind::Month);
+    assert!(month.period.start < month.period.end);
+    let text_meter = month
+        .meters
+        .iter()
+        .find(|m| m.meter == UsageMeter::TextClassificationTokens)
+        .unwrap();
+    assert_eq!(text_meter.quantity, 1.0);
+    assert_eq!(text_meter.daily.len(), 1);
+    assert_eq!(text_meter.daily[0].quantity, 1.0);
+
+    let year = mock
+        .projects()
+        .retrieve_usage(RetrieveProjectUsage::new().period(ProjectUsagePeriodKind::Year))
+        .await
+        .unwrap();
+    assert_eq!(year.period.kind, ProjectUsagePeriodKind::Year);
+    assert!(year.period.start <= year.period.end);
+
+    let invalid = mock
+        .projects()
+        .retrieve_usage(RetrieveProjectUsage::new().period(ProjectUsagePeriodKind::from("week")))
+        .await
+        .unwrap_err();
+    assert_eq!(invalid.code(), &ErrorCode::ValidationInvalidRequest);
+}
+
 /// Every asset the mock returns, from a request or a helper, carries the `resource.sequence` of
 /// its latest event as `sequence`, though the stored asset never holds it.
 #[tokio::test]

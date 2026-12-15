@@ -4,6 +4,8 @@ namespace CalmLens\WordPress\Tests;
 
 use CalmLens\WordPress\Admin;
 use CalmLens\WordPress\Api;
+use CalmLens\WordPress\Settings;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/FakeWordPress.php';
@@ -63,5 +65,52 @@ final class AdminTest extends TestCase
         self::assertFalse($result['ok']);
         self::assertSame('project/origin-not-allowed', $result['code']);
         self::assertStringContainsString('https://blog.example.com', $result['message']);
+    }
+
+    public function testUsesStoredApiKeyAndEditableInputWhenConstantUndefined(): void
+    {
+        FakeWordPress::reset();
+        FakeWordPress::$options[Settings::API_KEY] = 'clsk_stored';
+
+        self::assertFalse(Settings::apiKeyFromConstant());
+        self::assertSame('clsk_stored', Settings::apiKey());
+
+        Admin::settings();
+        self::assertCount(2, FakeWordPress::$registeredSettings);
+
+        ob_start();
+        Admin::page();
+        $html = (string) ob_get_clean();
+
+        self::assertStringContainsString('id="calmlens-api-key"', $html);
+        self::assertStringNotContainsString('CALMLENS_COMMENTS_API_KEY', $html);
+        self::assertStringContainsString('calmlens_comments_remove_key', $html);
+    }
+
+    #[RunInSeparateProcess]
+    public function testConstantOverridesStoredApiKeyAndDisablesAdminInput(): void
+    {
+        FakeWordPress::reset();
+        FakeWordPress::$options[Settings::API_KEY] = 'clsk_stored';
+        define('CALMLENS_COMMENTS_API_KEY', 'clsk_from_wp_config');
+
+        self::assertTrue(Settings::apiKeyFromConstant());
+        self::assertSame('clsk_from_wp_config', Settings::apiKey());
+        // Sanitizing an empty submission must keep the stored option rather than copying the constant into DB.
+        self::assertSame('clsk_stored', Admin::sanitizeApiKey(''));
+
+        Admin::settings();
+        self::assertCount(1, FakeWordPress::$registeredSettings);
+        self::assertSame(Settings::PROJECT_ID, FakeWordPress::$registeredSettings[0]['option']);
+
+        ob_start();
+        Admin::page();
+        $html = (string) ob_get_clean();
+
+        self::assertMatchesRegularExpression('/<input[^>]*id="calmlens-api-key"[^>]*disabled="disabled"/', $html);
+        self::assertStringContainsString('CALMLENS_COMMENTS_API_KEY', $html);
+        self::assertStringNotContainsString('calmlens_comments_remove_key', $html);
+        self::assertMatchesRegularExpression('/<button[^>]*id="calmlens-test"[^>]*>\s*Test connection/', $html);
+        self::assertStringNotContainsString('<button type="button" class="button" id="calmlens-test"  disabled="disabled"', $html);
     }
 }

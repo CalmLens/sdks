@@ -747,6 +747,14 @@
                                         "boolean",
                                         "string"
                                       ]
+                                    },
+                                    "maxResolution": {
+                                      "type": "string",
+                                      "enum": [
+                                        "1080p",
+                                        "1440p",
+                                        "2160p"
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -20830,6 +20838,14 @@
                 "streamingEnabled": {
                   "type": "boolean"
                 },
+                "streamingMaxResolution": {
+                  "type": "string",
+                  "enum": [
+                    "1080p",
+                    "1440p",
+                    "2160p"
+                  ]
+                },
                 "autoTaggingEnabled": {
                   "type": "boolean"
                 },
@@ -21000,6 +21016,21 @@
                   "type": [
                     "boolean",
                     "null"
+                  ]
+                },
+                "streamingMaxResolution": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "1080p",
+                        "1440p",
+                        "2160p"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "autoTaggingEnabled": {
@@ -21661,6 +21692,133 @@
       }
     },
     {
+      "id": "projects.retrieveUsage",
+      "method": "GET",
+      "names": {
+        "javascript": "projects.retrieveUsage",
+        "python": "projects.retrieve_usage",
+        "go": "Projects.RetrieveUsage",
+        "rust": "projects().retrieve_usage",
+        "java": "projects().retrieveUsage",
+        "ruby": "projects.retrieve_usage",
+        "php": "projects->retrieveUsage",
+        "swift": "projects.retrieveUsage"
+      },
+      "options": {
+        "properties": {
+          "period": {
+            "location": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "month",
+                "year"
+              ]
+            }
+          }
+        },
+        "required": [],
+        "clientOptions": []
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string"
+          },
+          "period": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "month",
+                  "year"
+                ]
+              },
+              "start": {
+                "type": "number"
+              },
+              "end": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "kind",
+              "start",
+              "end"
+            ],
+            "additionalProperties": false
+          },
+          "updatedAt": {
+            "type": "number"
+          },
+          "meters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "meter": {
+                  "type": "string",
+                  "enum": [
+                    "website_ingestion",
+                    "link_check",
+                    "text_classification_tokens",
+                    "image_classification",
+                    "asset_search",
+                    "asset_media_search_indexing",
+                    "asset_read",
+                    "asset_storage_mb_hours",
+                    "image_transformed",
+                    "ocr_classification",
+                    "person_detection",
+                    "face_detection",
+                    "stream_encoding_minutes",
+                    "comment_thread_load"
+                  ]
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "daily": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "quantity"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "meter",
+                "quantity",
+                "daily"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "projectId",
+          "period",
+          "updatedAt",
+          "meters"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "metadataFields.list",
       "method": "GET",
       "names": {
@@ -22047,7 +22205,7 @@
                 "preview",
                 "placeholder",
                 "hls",
-                "clip",
+                "dash",
                 "captions",
                 "embed",
                 "info"
@@ -27296,6 +27454,14 @@
               "properties": {
                 "enabled": {
                   "type": "boolean"
+                },
+                "maxResolution": {
+                  "type": "string",
+                  "enum": [
+                    "1080p",
+                    "1440p",
+                    "2160p"
+                  ]
                 }
               },
               "required": [
@@ -27811,6 +27977,14 @@
         "streamingEnabled": {
           "type": "boolean"
         },
+        "streamingMaxResolution": {
+          "type": "string",
+          "enum": [
+            "1080p",
+            "1440p",
+            "2160p"
+          ]
+        },
         "autoTaggingEnabled": {
           "type": "boolean"
         },
@@ -27896,6 +28070,7 @@
         "trashRetentionDays",
         "storeSensitiveMetadata",
         "streamingEnabled",
+        "streamingMaxResolution",
         "autoTaggingEnabled",
         "aiMediaSearchEnabled",
         "remoteUrlRule",

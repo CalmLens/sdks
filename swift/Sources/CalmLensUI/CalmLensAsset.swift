@@ -172,7 +172,7 @@ struct AssetContent: View {
           .background(style.surface)
           .accessibilityIdentifier("asset.unavailable")
       case "age-restricted":
-        RemoteImage(url: view.placeholderURL, loader: imageLoader).blur(radius: 24)
+        RemoteImage(url: view.placeholderURL, loader: imageLoader, fills: true).blur(radius: 24, opaque: true)
         notice {
           Text(messages["sensitiveTitle"]).font(.headline).accessibilityIdentifier("asset.age-gate")
           Text(messages["sensitiveBody"])
@@ -180,7 +180,7 @@ struct AssetContent: View {
             .accessibilityIdentifier("asset.reveal")
         }
       case "image", "website":
-        RemoteImage(url: view.placeholderURL, loader: imageLoader).blur(radius: 12)
+        RemoteImage(url: view.placeholderURL, loader: imageLoader).blur(radius: 12, opaque: true)
         responsiveImage(view, description)
         if let link = view.link, let url = URL(string: link) {
           Button(messages.format("openWebsite", ["host": url.host ?? link])) { open(url) }

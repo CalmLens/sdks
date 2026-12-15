@@ -1037,6 +1037,7 @@ final class MockServerClientTest extends TestCase
         yield ['uploaders.ensure', fn ($client) => $client->uploaders->ensure(['uploaders' => [['key' => 'a', 'name' => 'A']]])];
         yield ['uploaders.delete', fn ($client) => $client->uploaders->delete(['uploaderId' => 'upl_1'])];
         yield ['projects.retrieveSettings', fn ($client) => $client->projects->retrieveSettings()];
+        yield ['projects.retrieveUsage', fn ($client) => $client->projects->retrieveUsage()];
         yield ['projects.replaceSettings', fn ($client) => $client->projects->replaceSettings(['settings' => []])];
         yield ['projects.updateSettings', fn ($client) => $client->projects->updateSettings(['settings' => []])];
         yield ['metadataFields.list', fn ($client) => $client->metadataFields->list()];
@@ -1976,5 +1977,57 @@ final class MockServerClientTest extends TestCase
         self::assertFalse($page2->hasMore);
         self::assertNull($page2->nextCursor);
         self::assertSame(ErrorCodes::CURSOR_INVALID, self::code(fn () => $client->assets->search(['query' => 'other', 'cursor' => $page1->nextCursor])));
+    }
+
+    public function testRetrieveUsageReturnsPeriodTotalsValidatesPeriodAndRecordsRequests(): void
+    {
+        $clock = 1_760_000_000_000; // 2025-10-09T08:53:20Z
+        $mock = new MockServerClient(now: static fn (): int => $clock);
+        $client = $mock->client();
+        $client->assets->classify(['name' => 'pic.png', 'content' => ['data' => 'png', 'type' => 'image/png']]);
+
+        $month = $client->projects->retrieveUsage();
+        self::assertSame($mock->projectId, $month->projectId);
+        self::assertSame('month', $month->period->kind);
+        self::assertSame($clock, $month->updatedAt);
+        $byMeter = [];
+        foreach ($month->meters as $meter) {
+            $byMeter[$meter->meter] = $meter;
+        }
+        self::assertSame(1, $byMeter['image_classification']->quantity);
+        self::assertSame('2025-10-09', $byMeter['image_classification']->daily[0]->date);
+        self::assertSame(1, $byMeter['image_classification']->daily[0]->quantity);
+
+        $year = $client->projects->retrieveUsage(['period' => 'year']);
+        self::assertSame(['year', $clock], [$year->period->kind, $year->period->end]);
+        self::assertLessThan($month->period->start, $year->period->start);
+        $last = $mock->requests()[array_key_last($mock->requests())];
+        self::assertSame('/v1/projects/' . $mock->projectId . '/usage', $last->request->getUri()->getPath());
+        self::assertSame(['period' => 'year'], $last->query);
+
+        /** @phpstan-ignore argument.type */
+        $invalid = self::error(fn () => $client->projects->retrieveUsage(['period' => 'week']));
+        self::assertSame(ErrorCodes::VALIDATION_INVALID_REQUEST, $invalid->errorCode);
+        self::assertSame([['path' => 'period', 'code' => 'validation/invalid-value']], array_map(
+            fn (array $i): array => ['path' => $i['path'], 'code' => $i['code']],
+            $invalid->details['issues'],
+        ));
+
+        $unknown = self::error(fn () => $client->projects->retrieveUsage([], ['extraQuery' => ['extra' => '1']]));
+        self::assertSame(ErrorCodes::VALIDATION_INVALID_REQUEST, $unknown->errorCode);
+        self::assertSame([['path' => '', 'code' => 'validation/unknown-field']], array_map(
+            fn (array $i): array => ['path' => $i['path'], 'code' => $i['code']],
+            $unknown->details['issues'],
+        ));
+    }
+
+    public function testOverlayTextAllowsLatinExtendedAAndNewlines(): void
+    {
+        $mock = new MockServerClient();
+        $url = $mock->client()->cdn->getAssetUrl([
+            'assetId' => 'ast_1',
+            'transform' => ['overlays' => [['text' => "Łódź\nLine 2"]]],
+        ]);
+        self::assertStringContainsString('overlays.0.text=', $url);
     }
 }

@@ -1,7 +1,12 @@
 <script lang="ts">
   import { ICON_ATTRIBUTES, type IconName, iconPath, type WidgetIcons } from "../ui.js";
 
-  let { name, icons }: { name: IconName; icons?: WidgetIcons } = $props();
+  let { name, icons, size, part }: { name: IconName; icons?: WidgetIcons; size?: number; part?: string } = $props();
 </script>
 
-<svg {...ICON_ATTRIBUTES}><path d={iconPath(name, icons)} /></svg>
+<svg
+  {...ICON_ATTRIBUTES}
+  width={size ?? ICON_ATTRIBUTES.width}
+  height={size ?? ICON_ATTRIBUTES.height}
+  data-cl-part={part}
+><path d={iconPath(name, icons)} /></svg>

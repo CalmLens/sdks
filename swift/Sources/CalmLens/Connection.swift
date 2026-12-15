@@ -30,7 +30,8 @@ struct Connection: Sendable {
     return trimmed
   }
 
-  func json(_ method: String, _ path: String, body: JSONValue? = nil, headers: [String: String] = [:], retryable: Bool)
+  func json(_ method: String, _ path: String, body: JSONValue? = nil, headers: [String: String] = [:], retryable: Bool,
+    onUploadProgress: (@Sendable (_ bytesSent: Int64, _ totalBytesExpected: Int64) -> Void)? = nil)
     async throws -> [String: JSONValue]
   {
     var sent = headers
@@ -39,10 +40,11 @@ struct Connection: Sendable {
       sent["Content-Type"] = "application/json"
       data = body.jsonData
     }
-    return try await send(method, baseURL + path, headers: sent, body: data, retryable: retryable)
+    return try await send(method, baseURL + path, headers: sent, body: data, retryable: retryable, onUploadProgress: onUploadProgress)
   }
 
-  func send(_ method: String, _ url: String, headers: [String: String], body: Data?, retryable: Bool, timeout: TimeInterval? = nil)
+  func send(_ method: String, _ url: String, headers: [String: String], body: Data?, retryable: Bool, timeout: TimeInterval? = nil,
+    onUploadProgress: (@Sendable (_ bytesSent: Int64, _ totalBytesExpected: Int64) -> Void)? = nil)
     async throws -> [String: JSONValue]
   {
     guard let target = URL(string: url) else { throw CalmLensError.argument("Invalid URL: \(url)") }
@@ -51,10 +53,32 @@ struct Connection: Sendable {
     sent["User-Agent"] = Connection.userAgent
     var attempt = 0
     while true {
+      let bodyLength = Int64(body?.count ?? 0)
+      let attemptTracker: AttemptUploadTracker?
+      let progressHandler: (@Sendable (Int64, Int64) -> Void)?
+      if let onUploadProgress {
+        onUploadProgress(0, bodyLength)
+        let tracker = AttemptUploadTracker(expected: bodyLength, callback: onUploadProgress)
+        attemptTracker = tracker
+        progressHandler = { bytesSent, totalExpected in
+          tracker.report(bytesSent: bytesSent, totalExpected: totalExpected)
+        }
+      } else {
+        attemptTracker = nil
+        progressHandler = nil
+      }
+      let request = HTTPRequest(
+        method: method,
+        url: target,
+        headers: sent,
+        body: body,
+        timeout: timeout ?? self.timeout,
+        onUploadProgress: progressHandler
+      )
       let response: HTTPResponse
       do {
         try Task.checkCancellation()
-        response = try await transport.send(HTTPRequest(method: method, url: target, headers: sent, body: body, timeout: timeout ?? self.timeout))
+        response = try await transport.send(request)
       } catch is CancellationError {
         throw CalmLensError(code: CalmLensError.cancelled, message: "The request was cancelled")
       } catch let error as CalmLensError {
@@ -73,7 +97,10 @@ struct Connection: Sendable {
       if response.body.count > Connection.maxResponseBytes {
         throw CalmLensError(code: CalmLensError.transportError, message: "The response is too large", status: response.status)
       }
-      if (200..<300).contains(response.status) { return try Connection.parseObject(response) }
+      if (200..<300).contains(response.status) {
+        attemptTracker?.completeIfNeeded()
+        return try Connection.parseObject(response)
+      }
       let retryAfter = response.header("Retry-After").flatMap(TimeInterval.init)
       if retryable && attempt < maxRetries && (response.status == 429 || response.status >= 500) {
         try await pause(attempt, retryAfter: retryAfter)
@@ -113,4 +140,37 @@ struct Connection: Sendable {
   }
 
   static func newIdempotencyKey() -> String { UUID().uuidString.lowercased() }
+}
+
+private final class AttemptUploadTracker: @unchecked Sendable {
+  private let lock = NSLock()
+  private let fallbackExpected: Int64
+  private let callback: @Sendable (Int64, Int64) -> Void
+  private var reported = false
+  private var lastSent: Int64 = 0
+  private var lastExpected: Int64
+
+  init(expected: Int64, callback: @escaping @Sendable (Int64, Int64) -> Void) {
+    self.fallbackExpected = expected
+    self.lastExpected = expected
+    self.callback = callback
+  }
+
+  func report(bytesSent: Int64, totalExpected: Int64) {
+    let expected = totalExpected > 0 ? totalExpected : fallbackExpected
+    let clampedSent = max(0, expected > 0 ? min(bytesSent, expected) : bytesSent)
+    lock.withLock {
+      reported = true
+      lastSent = clampedSent
+      lastExpected = expected
+    }
+    callback(clampedSent, expected)
+  }
+
+  func completeIfNeeded() {
+    let shouldEmit = lock.withLock { !reported || lastSent < lastExpected }
+    if shouldEmit {
+      callback(fallbackExpected, fallbackExpected)
+    }
+  }
 }

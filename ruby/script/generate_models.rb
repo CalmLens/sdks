@@ -39,7 +39,8 @@ module CalmLens
       'hashLists.listEntries' => 'HashListEntryPage', 'hashLists.addEntry' => 'HashListEntry',
       'policies.list' => 'PolicyPage', 'policies.retrieve' => 'Policy',
       'uploaders.list' => 'UploaderPage', 'uploaders.ensure' => 'UploadersEnsured',
-      'projects.retrieveSettings' => 'ProjectSettingsResource', 'metadataFields.list' => 'MetadataFieldsResource'
+      'projects.retrieveSettings' => 'ProjectSettingsResource', 'projects.retrieveUsage' => 'ProjectUsage',
+      'metadataFields.list' => 'MetadataFieldsResource'
     }.freeze
 
     # Class names for fields whose derived name (parent class + field) would mislead:
@@ -76,7 +77,8 @@ module CalmLens
       'sexual-pornographic-media' => 'moderation_qualifier',
       'asset.uploaded' => 'event_type',
       'asset-name' => 'event_fact_key',
-      'sexual' => 'event_fact_list_item'
+      'sexual' => 'event_fact_list_item',
+      'website_ingestion' => 'usage_meter'
     }.freeze
     LONG_ENUM = 10
 

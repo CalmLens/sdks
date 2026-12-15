@@ -39,8 +39,8 @@ require 'vendor/autoload.php';
 use CalmLens\Model\Moderation;
 
 $client = new CalmLens\ServerClient(
-    apiKey: getenv('CALMLENS_API_KEY'),
-    projectId: getenv('CALMLENS_PROJECT_ID'),
+    apiKey: (string) getenv('CALMLENS_API_KEY'),
+    projectId: (string) getenv('CALMLENS_PROJECT_ID'),
 );
 $asset = $client->text->classify(['text' => 'Hello world']);
 // null until decided, then allowed, limited, age-restricted, blocked or purged. Treat any other value as not ready.

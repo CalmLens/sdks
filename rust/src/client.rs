@@ -2637,6 +2637,21 @@ impl ProjectsClient<'_> {
             )
             .await
     }
+    /// The project's usage totals and daily counts for the current billing period (`month`) or the
+    /// past year (`year`).
+    pub async fn retrieve_usage(&self, options: RetrieveProjectUsage) -> Result<ProjectUsage> {
+        let path = self.0.project_path("usage")?;
+        let mut query = Vec::new();
+        if let Some(period) = &options.period {
+            query.push(("period".to_owned(), period.as_str().to_owned()));
+        }
+        self.0
+            .call(
+                self.0
+                    .prepare_for("projects.retrieveUsage", Method::GET, &path, &query)?,
+            )
+            .await
+    }
     /// Replaces the project's settings: settings left out return to their defaults. Unchanged
     /// settings keep their revision. Send the `revision` you read to refuse a change made since.
     pub async fn replace_settings(
@@ -3982,7 +3997,7 @@ const CDN_RESOURCE_PATHS: [(&str, &str); 9] = [
     ("preview", "preview"),
     ("placeholder", "placeholder"),
     ("hls", "hls/index.m3u8"),
-    ("clip", "clip"),
+    ("dash", "dash/manifest.mpd"),
     ("captions", "captions.vtt"),
     ("embed", "embed"),
     ("info", "info"),
@@ -4098,8 +4113,8 @@ impl CdnClient<'_> {
     /// ([`CdnResource::Rendered`] unless one is set) beneath the asset URL, with its lens or
     /// transform and the viewer claims, ready to fetch. Use it for public assets; private ones need
     /// [`sign_asset_url`](Self::sign_asset_url). `Rendered` and `Preview` take a lens or
-    /// transform (for images; the CDN refuses them on rendered PDFs, video and audio with
-    /// `transform/invalid`), and `Clip` takes a clip transform, which always requires signing with
+    /// transform (the CDN refuses them on rendered audio with `transform/invalid`). Transforms
+    /// beyond the project's unsigned options require signing with
     /// [`sign_transform_url`](Self::sign_transform_url). Viewer claims are assertions from your
     /// app; CalmLens doesn't verify them.
     pub fn get_asset_url(&self, options: &CdnRequest) -> Result<String> {

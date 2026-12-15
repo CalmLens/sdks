@@ -66,8 +66,9 @@ export const COMPOSER_RULES = `
 }
 [data-cl-part="composer-thumbnail"] { display: grid; place-items: center; position: relative; border-radius: 50%; }
 [data-cl-part="composer-attachment"] [data-cl-part="composer-thumbnail"] {
-  inline-size: 40px; block-size: 40px; overflow: hidden;
+  inline-size: 40px; block-size: 40px; overflow: hidden; overflow: clip; isolation: isolate;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  border: 1px solid var(--calmlens-border);
   border-radius: calc(var(--calmlens-control-radius) / 2);
   color: var(--calmlens-muted); background: color-mix(in srgb, currentColor 5%, var(--calmlens-surface));
 }
@@ -85,8 +86,21 @@ export const COMPOSER_RULES = `
 [data-cl-part="composer-attachment-actions"] { grid-area: 1 / 3; display: inline-flex; align-items: center; gap: 2px; }
 [data-cl-part="composer-attachment"] [data-cl-part="composer-action"] { padding: 6px; }
 [data-cl-part="composer-attachment"] [data-cl-part="composer-error"] { grid-column: 1 / -1; overflow-wrap: anywhere; }
-[data-cl-part="composer-attachment"][data-cl-stage="failed"] { border-color: var(--calmlens-danger); }
-[data-cl-part="composer-box"]:has(> [data-cl-part="composer-input"][aria-invalid="true"]) { border-color: var(--calmlens-danger); }
+[data-cl-part="composer-attachment"][data-cl-stage="failed"] {
+  border-color: var(--calmlens-danger-border);
+  background: linear-gradient(color-mix(in srgb, var(--calmlens-danger) 4%, transparent) 0 0), var(--calmlens-surface);
+}
+[data-cl-part="composer-attachment"][data-cl-stage="failed"] [data-cl-part="composer-error"] {
+  display: flex; align-items: flex-start; gap: 6px;
+}
+[data-cl-part="composer-attachment"][data-cl-stage="failed"] [data-cl-part="status-icon"] {
+  flex: none; width: 14px; height: 14px; margin-top: 0.16em; color: var(--calmlens-danger);
+}
+[data-cl-part="composer-attachment"][data-cl-stage="failed"] [data-cl-part="composer-thumbnail"] > img {
+  position: absolute; inset: -14px; inline-size: calc(100% + 28px); block-size: calc(100% + 28px);
+  max-inline-size: none; max-block-size: none; border-radius: 0; filter: blur(6px);
+}
+[data-cl-part="composer-box"]:has(> [data-cl-part="composer-input"][aria-invalid="true"]) { border-color: var(--calmlens-danger-border); }
 [data-cl-part="composer-error"] { margin: 0; font-size: 0.875em; color: var(--calmlens-danger); }
 [data-cl-part="composer-error"]:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) {

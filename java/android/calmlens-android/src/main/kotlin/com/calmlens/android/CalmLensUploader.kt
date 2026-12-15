@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -37,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -229,25 +229,35 @@ internal fun UploadRow(
   val tag = "uploader.file.${item.key}"
   val style = LocalCalmLensStyle.current
   val radius = style.cornerRadius()
-  val dot = when {
-    item.stage == Stage.FAILED -> style.dangerColor()
+  val statusIndicator: Pair<ImageVector, Color>? = when {
+    item.stage == Stage.FAILED -> CalmLensVectors.AlertCircle to style.dangerColor()
     item.stage != Stage.COMPLETE || !item.revealed || item.decision == null -> null
-    item.decision == "blocked" || item.decision == "purged" -> style.dangerColor()
-    item.decision == "age-restricted" || item.decision == "limited" -> style.warningColor()
-    else -> style.successColor()
+    item.decision == "blocked" || item.decision == "purged" -> CalmLensVectors.AlertCircle to style.dangerColor()
+    item.decision == "age-restricted" || item.decision == "limited" -> CalmLensVectors.AlertTriangle to style.warningColor()
+    else -> CalmLensVectors.CheckCircle to style.successColor()
   }
+  val isRejected = item.stage == Stage.FAILED || (item.stage == Stage.COMPLETE && item.revealed && (item.decision == "blocked" || item.decision == "purged"))
   Column(
     Modifier.fillMaxWidth()
-      .background(style.background ?: Color.Transparent, RoundedCornerShape(radius))
-      .border(1.dp, style.borderColor(), RoundedCornerShape(radius))
+      .background(if (isRejected) style.dangerSurfaceColor() else (style.background ?: Color.Transparent), RoundedCornerShape(radius))
+      .border(1.dp, if (isRejected) style.dangerBorderColor() else style.borderColor(), RoundedCornerShape(radius))
       .padding(10.dp)
       .testTag(tag),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      if (dot != null) Box(Modifier.size(8.dp).background(dot, CircleShape))
       Column(Modifier.weight(1f)) {
         Text(item.file.name, Modifier.testTag("$tag.name"), color = style.textColor(), style = MaterialTheme.typography.bodyMedium)
-        Text(item.message(messages), Modifier.testTag("$tag.status"), color = style.mutedColor(), style = MaterialTheme.typography.bodySmall)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          if (statusIndicator != null) {
+            Icon(statusIndicator.first, contentDescription = null, modifier = Modifier.size(14.dp), tint = statusIndicator.second)
+          }
+          Text(
+            item.message(messages),
+            Modifier.testTag("$tag.status"),
+            color = if (isRejected) style.dangerColor() else style.mutedColor(),
+            style = MaterialTheme.typography.bodySmall,
+          )
+        }
       }
       if (item.stage == Stage.FAILED) {
         TextButton(onClick = { state.retry(item, scope, onUploaded, onRejected, onFailed) }, Modifier.testTag("$tag.retry")) {
@@ -262,7 +272,12 @@ internal fun UploadRow(
       ) { Icon(CalmLensVectors.Close, contentDescription = null, modifier = Modifier.size(18.dp), tint = style.textColor()) }
     }
     if (item.stage == Stage.UPLOADING) {
-      LinearProgressIndicator(Modifier.fillMaxWidth(), color = style.accentColor(), trackColor = style.borderColor())
+      val progress = item.progress
+      if (progress != null) {
+        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = style.accentColor(), trackColor = style.borderColor())
+      } else {
+        LinearProgressIndicator(Modifier.fillMaxWidth(), color = style.accentColor(), trackColor = style.borderColor())
+      }
     }
   }
 }
@@ -271,6 +286,7 @@ internal enum class Stage { UPLOADING, CHECKING, COMPLETE, FAILED }
 
 internal class UploadItem(val key: Int, val file: PickedFile) {
   var stage by mutableStateOf(Stage.UPLOADING)
+  var progress by mutableStateOf<Float?>(null)
   var decision by mutableStateOf<String?>(null)
   var revealed by mutableStateOf(false)
   var errorCode by mutableStateOf<String?>(null)
@@ -315,6 +331,7 @@ internal class UploaderState(private val client: CalmLensAppClient) {
     onFailed: (UploadFailure) -> Unit = {},
   ) {
     item.stage = Stage.UPLOADING
+    item.progress = null
     item.errorCode = null
     item.job = scope.launch { upload(item, onUploaded, onRejected, onFailed) }
   }
@@ -342,8 +359,11 @@ internal class UploaderState(private val client: CalmLensAppClient) {
   ) {
     try {
       val file = item.file
+      item.progress = null
       var asset = withContext(Dispatchers.IO) {
-        client.create(AppUpload.ofReopenable(file.name, file.contentType, file.size) { file.open() })
+        client.create(AppUpload.ofReopenable(file.name, file.contentType, file.size) { file.open() }) { sent, total ->
+          item.progress = if (total > 0) (sent.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
+        }
       }
       item.stage = Stage.CHECKING
       val deadline = System.currentTimeMillis() + DECISION_TIMEOUT_MS

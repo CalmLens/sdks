@@ -8166,6 +8166,7 @@
           "fontFamily": null
         },
         "trashRetentionDays": 0,
+        "streamingMaxResolution": "1080p",
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -8191,6 +8192,72 @@
           }
         }
       }
+    }
+  },
+  {
+    "operation": "projects.retrieveUsage",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/usage",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "projectId": "project-1",
+      "period": {
+        "kind": "month",
+        "start": 1759276800000,
+        "end": 1761955200000
+      },
+      "updatedAt": 1760000000000,
+      "meters": [
+        {
+          "meter": "image_classification",
+          "quantity": 42,
+          "daily": [
+            {
+              "date": "2026-10-10",
+              "quantity": 42
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "operation": "projects.retrieveUsage",
+    "options": {
+      "period": "year"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/usage",
+      "query": {
+        "period": "year"
+      },
+      "body": null
+    },
+    "response": {
+      "projectId": "project-1",
+      "period": {
+        "kind": "month",
+        "start": 1759276800000,
+        "end": 1761955200000
+      },
+      "updatedAt": 1760000000000,
+      "meters": [
+        {
+          "meter": "image_classification",
+          "quantity": 42,
+          "daily": [
+            {
+              "date": "2026-10-10",
+              "quantity": 42
+            }
+          ]
+        }
+      ]
     }
   },
   {
@@ -8271,6 +8338,7 @@
           "fontFamily": null
         },
         "trashRetentionDays": 0,
+        "streamingMaxResolution": "1080p",
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -8372,6 +8440,7 @@
           "fontFamily": null
         },
         "trashRetentionDays": 0,
+        "streamingMaxResolution": "1080p",
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -8495,6 +8564,7 @@
           "fontFamily": null
         },
         "trashRetentionDays": 0,
+        "streamingMaxResolution": "1080p",
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -9073,7 +9143,8 @@
             "enabled": true
           },
           "streaming": {
-            "enabled": true
+            "enabled": true,
+            "maxResolution": "1080p"
           },
           "autoTagging": {
             "enabled": true
@@ -9105,7 +9176,8 @@
               "enabled": true
             },
             "streaming": {
-              "enabled": true
+              "enabled": true,
+              "maxResolution": "1080p"
             },
             "autoTagging": {
               "enabled": true
@@ -166195,7 +166267,8 @@
                 "enabled": true
               },
               "streaming": {
-                "enabled": true
+                "enabled": true,
+                "maxResolution": "1080p"
               },
               "autoTagging": {
                 "enabled": true
@@ -166259,7 +166332,73 @@
                 "enabled": true
               },
               "streaming": {
+                "enabled": true,
+                "maxResolution": "1440p"
+              },
+              "autoTagging": {
                 "enabled": true
+              }
+            }
+          },
+          "revealDecision": true,
+          "allowOverwrite": true,
+          "dailyUploadLimit": 1,
+          "createdAt": 1767225600000,
+          "updatedAt": 1767225900000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "uploaders.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/uploaders",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "createdByUserId": "user_4Rk9Xm2Lq7Vt3Wb8Np6C",
+          "key": "example",
+          "revision": 1,
+          "name": "example",
+          "access": "token",
+          "enabled": true,
+          "allowedContentTypes": [
+            "image/png"
+          ],
+          "maxSizeInBytes": 1,
+          "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+          "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+          "visibility": "public",
+          "processingOptions": {
+            "retainContent": true,
+            "storeSensitiveMetadata": true,
+            "features": {
+              "ocr": {
+                "enabled": true
+              },
+              "personDetection": {
+                "enabled": true
+              },
+              "faceDetection": {
+                "enabled": true,
+                "ageEstimation": true
+              },
+              "linkDetection": {
+                "enabled": true
+              },
+              "streaming": {
+                "enabled": true,
+                "maxResolution": "2160p"
               },
               "autoTagging": {
                 "enabled": true
@@ -166323,7 +166462,8 @@
             "enabled": true
           },
           "streaming": {
-            "enabled": true
+            "enabled": true,
+            "maxResolution": "1080p"
           },
           "autoTagging": {
             "enabled": true
@@ -166383,7 +166523,69 @@
             "enabled": true
           },
           "streaming": {
+            "enabled": true,
+            "maxResolution": "1440p"
+          },
+          "autoTagging": {
             "enabled": true
+          }
+        }
+      },
+      "revealDecision": true,
+      "allowOverwrite": true,
+      "dailyUploadLimit": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "uploaders.retrieve",
+    "options": {
+      "uploaderId": "uploader-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/uploaders/uploader-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdByUserId": "user_4Rk9Xm2Lq7Vt3Wb8Np6C",
+      "key": "example",
+      "revision": 1,
+      "name": "example",
+      "access": "token",
+      "enabled": true,
+      "allowedContentTypes": [
+        "image/png"
+      ],
+      "maxSizeInBytes": 1,
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+      "visibility": "public",
+      "processingOptions": {
+        "retainContent": true,
+        "storeSensitiveMetadata": true,
+        "features": {
+          "ocr": {
+            "enabled": true
+          },
+          "personDetection": {
+            "enabled": true
+          },
+          "faceDetection": {
+            "enabled": true,
+            "ageEstimation": true
+          },
+          "linkDetection": {
+            "enabled": true
+          },
+          "streaming": {
+            "enabled": true,
+            "maxResolution": "2160p"
           },
           "autoTagging": {
             "enabled": true
@@ -166453,7 +166655,8 @@
             "enabled": true
           },
           "streaming": {
-            "enabled": true
+            "enabled": true,
+            "maxResolution": "1080p"
           },
           "autoTagging": {
             "enabled": true
@@ -166523,7 +166726,79 @@
             "enabled": true
           },
           "streaming": {
+            "enabled": true,
+            "maxResolution": "1440p"
+          },
+          "autoTagging": {
             "enabled": true
+          }
+        }
+      },
+      "revealDecision": true,
+      "allowOverwrite": true,
+      "dailyUploadLimit": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "uploaders.create",
+    "options": {
+      "key": "avatars",
+      "name": "Avatars",
+      "allowedContentTypes": [
+        "image/*"
+      ]
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/uploaders",
+      "query": {},
+      "body": {
+        "key": "avatars",
+        "name": "Avatars",
+        "allowedContentTypes": [
+          "image/*"
+        ]
+      }
+    },
+    "response": {
+      "id": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdByUserId": "user_4Rk9Xm2Lq7Vt3Wb8Np6C",
+      "key": "example",
+      "revision": 1,
+      "name": "example",
+      "access": "token",
+      "enabled": true,
+      "allowedContentTypes": [
+        "image/png"
+      ],
+      "maxSizeInBytes": 1,
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+      "visibility": "public",
+      "processingOptions": {
+        "retainContent": true,
+        "storeSensitiveMetadata": true,
+        "features": {
+          "ocr": {
+            "enabled": true
+          },
+          "personDetection": {
+            "enabled": true
+          },
+          "faceDetection": {
+            "enabled": true,
+            "ageEstimation": true
+          },
+          "linkDetection": {
+            "enabled": true
+          },
+          "streaming": {
+            "enabled": true,
+            "maxResolution": "2160p"
           },
           "autoTagging": {
             "enabled": true
@@ -166590,7 +166865,8 @@
             "enabled": true
           },
           "streaming": {
-            "enabled": true
+            "enabled": true,
+            "maxResolution": "1080p"
           },
           "autoTagging": {
             "enabled": true
@@ -166657,7 +166933,76 @@
             "enabled": true
           },
           "streaming": {
+            "enabled": true,
+            "maxResolution": "1440p"
+          },
+          "autoTagging": {
             "enabled": true
+          }
+        }
+      },
+      "revealDecision": true,
+      "allowOverwrite": true,
+      "dailyUploadLimit": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "uploaders.update",
+    "options": {
+      "uploaderId": "uploader-1",
+      "revision": 1,
+      "name": "Profile pictures",
+      "enabled": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/uploaders/uploader-1",
+      "query": {},
+      "body": {
+        "revision": 1,
+        "name": "Profile pictures",
+        "enabled": false
+      }
+    },
+    "response": {
+      "id": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdByUserId": "user_4Rk9Xm2Lq7Vt3Wb8Np6C",
+      "key": "example",
+      "revision": 1,
+      "name": "example",
+      "access": "token",
+      "enabled": true,
+      "allowedContentTypes": [
+        "image/png"
+      ],
+      "maxSizeInBytes": 1,
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+      "visibility": "public",
+      "processingOptions": {
+        "retainContent": true,
+        "storeSensitiveMetadata": true,
+        "features": {
+          "ocr": {
+            "enabled": true
+          },
+          "personDetection": {
+            "enabled": true
+          },
+          "faceDetection": {
+            "enabled": true,
+            "ageEstimation": true
+          },
+          "linkDetection": {
+            "enabled": true
+          },
+          "streaming": {
+            "enabled": true,
+            "maxResolution": "2160p"
           },
           "autoTagging": {
             "enabled": true
@@ -166755,7 +167100,8 @@
                 "enabled": true
               },
               "streaming": {
-                "enabled": true
+                "enabled": true,
+                "maxResolution": "1080p"
               },
               "autoTagging": {
                 "enabled": true
@@ -166855,7 +167201,109 @@
                 "enabled": true
               },
               "streaming": {
+                "enabled": true,
+                "maxResolution": "1440p"
+              },
+              "autoTagging": {
                 "enabled": true
+              }
+            }
+          },
+          "revealDecision": true,
+          "allowOverwrite": true,
+          "dailyUploadLimit": 1,
+          "createdAt": 1767225600000,
+          "updatedAt": 1767225900000
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "uploaders.ensure",
+    "options": {
+      "uploaders": [
+        {
+          "key": "avatars",
+          "revision": 0,
+          "name": "Avatars",
+          "allowedContentTypes": [
+            "image/*"
+          ]
+        },
+        {
+          "key": "open-form",
+          "revision": 2,
+          "name": "Open form",
+          "access": "anyone",
+          "dailyUploadLimit": 20,
+          "folderId": null
+        }
+      ]
+    },
+    "request": {
+      "method": "PUT",
+      "path": "/v1/projects/project-1/uploaders",
+      "query": {},
+      "body": {
+        "uploaders": [
+          {
+            "key": "avatars",
+            "revision": 0,
+            "name": "Avatars",
+            "allowedContentTypes": [
+              "image/*"
+            ]
+          },
+          {
+            "key": "open-form",
+            "revision": 2,
+            "name": "Open form",
+            "access": "anyone",
+            "dailyUploadLimit": 20,
+            "folderId": null
+          }
+        ]
+      }
+    },
+    "response": {
+      "uploaders": [
+        {
+          "id": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "createdByUserId": "user_4Rk9Xm2Lq7Vt3Wb8Np6C",
+          "key": "example",
+          "revision": 1,
+          "name": "example",
+          "access": "token",
+          "enabled": true,
+          "allowedContentTypes": [
+            "image/png"
+          ],
+          "maxSizeInBytes": 1,
+          "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+          "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+          "visibility": "public",
+          "processingOptions": {
+            "retainContent": true,
+            "storeSensitiveMetadata": true,
+            "features": {
+              "ocr": {
+                "enabled": true
+              },
+              "personDetection": {
+                "enabled": true
+              },
+              "faceDetection": {
+                "enabled": true,
+                "ageEstimation": true
+              },
+              "linkDetection": {
+                "enabled": true
+              },
+              "streaming": {
+                "enabled": true,
+                "maxResolution": "2160p"
               },
               "autoTagging": {
                 "enabled": true
@@ -166891,6 +167339,7 @@
         "trashRetentionDays": 1,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
+        "streamingMaxResolution": "1080p",
         "autoTaggingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -166987,6 +167436,7 @@
         "trashRetentionDays": 1,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
+        "streamingMaxResolution": "1440p",
         "autoTaggingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -167083,6 +167533,7 @@
         "trashRetentionDays": 1,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
+        "streamingMaxResolution": "2160p",
         "autoTaggingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -167161,6 +167612,454 @@
     "fullModel": true
   },
   {
+    "operation": "projects.retrieveUsage",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/usage",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "period": {
+        "kind": "month",
+        "start": 1.5,
+        "end": 1.5
+      },
+      "updatedAt": 1.5,
+      "meters": [
+        {
+          "meter": "website_ingestion",
+          "quantity": 1.5,
+          "daily": [
+            {
+              "date": "example",
+              "quantity": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "projects.retrieveUsage",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/usage",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "period": {
+        "kind": "year",
+        "start": 1.5,
+        "end": 1.5
+      },
+      "updatedAt": 1.5,
+      "meters": [
+        {
+          "meter": "link_check",
+          "quantity": 1.5,
+          "daily": [
+            {
+              "date": "example",
+              "quantity": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "projects.retrieveUsage",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/usage",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "period": {
+        "kind": "month",
+        "start": 1.5,
+        "end": 1.5
+      },
+      "updatedAt": 1.5,
+      "meters": [
+        {
+          "meter": "text_classification_tokens",
+          "quantity": 1.5,
+          "daily": [
+            {
+              "date": "example",
+              "quantity": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "projects.retrieveUsage",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/usage",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "period": {
+        "kind": "year",
+        "start": 1.5,
+        "end": 1.5
+      },
+      "updatedAt": 1.5,
+      "meters": [
+        {
+          "meter": "image_classification",
+          "quantity": 1.5,
+          "daily": [
+            {
+              "date": "example",
+              "quantity": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "projects.retrieveUsage",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/usage",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "period": {
+        "kind": "month",
+        "start": 1.5,
+        "end": 1.5
+      },
+      "updatedAt": 1.5,
+      "meters": [
+        {
+          "meter": "asset_search",
+          "quantity": 1.5,
+          "daily": [
+            {
+              "date": "example",
+              "quantity": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "projects.retrieveUsage",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/usage",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "period": {
+        "kind": "year",
+        "start": 1.5,
+        "end": 1.5
+      },
+      "updatedAt": 1.5,
+      "meters": [
+        {
+          "meter": "asset_media_search_indexing",
+          "quantity": 1.5,
+          "daily": [
+            {
+              "date": "example",
+              "quantity": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "projects.retrieveUsage",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/usage",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "period": {
+        "kind": "month",
+        "start": 1.5,
+        "end": 1.5
+      },
+      "updatedAt": 1.5,
+      "meters": [
+        {
+          "meter": "asset_read",
+          "quantity": 1.5,
+          "daily": [
+            {
+              "date": "example",
+              "quantity": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "projects.retrieveUsage",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/usage",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "period": {
+        "kind": "year",
+        "start": 1.5,
+        "end": 1.5
+      },
+      "updatedAt": 1.5,
+      "meters": [
+        {
+          "meter": "asset_storage_mb_hours",
+          "quantity": 1.5,
+          "daily": [
+            {
+              "date": "example",
+              "quantity": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "projects.retrieveUsage",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/usage",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "period": {
+        "kind": "month",
+        "start": 1.5,
+        "end": 1.5
+      },
+      "updatedAt": 1.5,
+      "meters": [
+        {
+          "meter": "image_transformed",
+          "quantity": 1.5,
+          "daily": [
+            {
+              "date": "example",
+              "quantity": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "projects.retrieveUsage",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/usage",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "period": {
+        "kind": "year",
+        "start": 1.5,
+        "end": 1.5
+      },
+      "updatedAt": 1.5,
+      "meters": [
+        {
+          "meter": "ocr_classification",
+          "quantity": 1.5,
+          "daily": [
+            {
+              "date": "example",
+              "quantity": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "projects.retrieveUsage",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/usage",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "period": {
+        "kind": "month",
+        "start": 1.5,
+        "end": 1.5
+      },
+      "updatedAt": 1.5,
+      "meters": [
+        {
+          "meter": "person_detection",
+          "quantity": 1.5,
+          "daily": [
+            {
+              "date": "example",
+              "quantity": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "projects.retrieveUsage",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/usage",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "period": {
+        "kind": "year",
+        "start": 1.5,
+        "end": 1.5
+      },
+      "updatedAt": 1.5,
+      "meters": [
+        {
+          "meter": "face_detection",
+          "quantity": 1.5,
+          "daily": [
+            {
+              "date": "example",
+              "quantity": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "projects.retrieveUsage",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/usage",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "period": {
+        "kind": "month",
+        "start": 1.5,
+        "end": 1.5
+      },
+      "updatedAt": 1.5,
+      "meters": [
+        {
+          "meter": "stream_encoding_minutes",
+          "quantity": 1.5,
+          "daily": [
+            {
+              "date": "example",
+              "quantity": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "projects.retrieveUsage",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/usage",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "period": {
+        "kind": "year",
+        "start": 1.5,
+        "end": 1.5
+      },
+      "updatedAt": 1.5,
+      "meters": [
+        {
+          "meter": "comment_thread_load",
+          "quantity": 1.5,
+          "daily": [
+            {
+              "date": "example",
+              "quantity": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
     "operation": "projects.replaceSettings",
     "options": {
       "revision": 4,
@@ -167194,6 +168093,7 @@
         "trashRetentionDays": 1,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
+        "streamingMaxResolution": "1080p",
         "autoTaggingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -167305,6 +168205,7 @@
         "trashRetentionDays": 1,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
+        "streamingMaxResolution": "1440p",
         "autoTaggingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -167416,6 +168317,7 @@
         "trashRetentionDays": 1,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
+        "streamingMaxResolution": "2160p",
         "autoTaggingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -167545,6 +168447,7 @@
         "trashRetentionDays": 1,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
+        "streamingMaxResolution": "1080p",
         "autoTaggingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -167674,6 +168577,7 @@
         "trashRetentionDays": 1,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
+        "streamingMaxResolution": "1440p",
         "autoTaggingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -167803,6 +168707,7 @@
         "trashRetentionDays": 1,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
+        "streamingMaxResolution": "2160p",
         "autoTaggingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -174167,7 +175072,8 @@
             "enabled": true
           },
           "streaming": {
-            "enabled": true
+            "enabled": true,
+            "maxResolution": "1080p"
           },
           "autoTagging": {
             "enabled": true
@@ -174201,7 +175107,306 @@
               "enabled": true
             },
             "streaming": {
+              "enabled": true,
+              "maxResolution": "1080p"
+            },
+            "autoTagging": {
               "enabled": true
+            }
+          }
+        },
+        "metadata": {
+          "source": "comment"
+        },
+        "content": {
+          "plainText": "héllo 🌍",
+          "type": "text/plain"
+        }
+      }
+    },
+    "response": {
+      "id": "asset-1",
+      "content": {
+        "status": "removed",
+        "removalReason": "retention",
+        "updatedAt": null,
+        "safetyHold": null,
+        "format": null,
+        "extension": null,
+        "sizeInBytes": null,
+        "checksums": null,
+        "width": null,
+        "height": null,
+        "durationSeconds": null,
+        "pageCount": null,
+        "perceptualHash": null,
+        "perceptualHashQuality": null,
+        "metadata": null,
+        "extractedText": null,
+        "rendered": null,
+        "hls": null,
+        "captions": null,
+        "preview": null
+      },
+      "upload": {
+        "status": "completed",
+        "updatedAt": null,
+        "partsReceived": null
+      },
+      "classification": {
+        "status": "completed",
+        "moderation": {
+          "decision": "allowed",
+          "flaggedCategories": [],
+          "regions": [],
+          "history": [],
+          "decidedBy": null,
+          "automated": null,
+          "review": null,
+          "pendingReview": null,
+          "raw": null,
+          "timeline": null
+        },
+        "failureReason": null,
+        "updatedAt": null,
+        "completedAt": null,
+        "progress": null,
+        "testInput": false,
+        "ocr": null,
+        "personDetection": null,
+        "faceDetection": null,
+        "linkDetection": null
+      },
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdAt": 0,
+      "type": "image",
+      "name": "example",
+      "parentPages": [],
+      "metadata": {},
+      "tags": [],
+      "autoTags": [],
+      "altText": null,
+      "autoTaggingStatus": null,
+      "visibility": "public",
+      "bundle": null,
+      "sequence": 0
+    },
+    "inputContract": {
+      "field": "processingOptions",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "text.classify",
+    "options": {
+      "text": "héllo 🌍",
+      "metadata": {
+        "source": "comment"
+      },
+      "processingOptions": {
+        "retainContent": true,
+        "storeSensitiveMetadata": true,
+        "features": {
+          "ocr": {
+            "enabled": true
+          },
+          "personDetection": {
+            "enabled": true
+          },
+          "faceDetection": {
+            "enabled": true,
+            "ageEstimation": true
+          },
+          "linkDetection": {
+            "enabled": true
+          },
+          "streaming": {
+            "enabled": true,
+            "maxResolution": "1440p"
+          },
+          "autoTagging": {
+            "enabled": true
+          }
+        }
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/assets",
+      "query": {
+        "wait": "true"
+      },
+      "body": {
+        "name": "text",
+        "processingOptions": {
+          "retainContent": true,
+          "storeSensitiveMetadata": true,
+          "features": {
+            "ocr": {
+              "enabled": true
+            },
+            "personDetection": {
+              "enabled": true
+            },
+            "faceDetection": {
+              "enabled": true,
+              "ageEstimation": true
+            },
+            "linkDetection": {
+              "enabled": true
+            },
+            "streaming": {
+              "enabled": true,
+              "maxResolution": "1440p"
+            },
+            "autoTagging": {
+              "enabled": true
+            }
+          }
+        },
+        "metadata": {
+          "source": "comment"
+        },
+        "content": {
+          "plainText": "héllo 🌍",
+          "type": "text/plain"
+        }
+      }
+    },
+    "response": {
+      "id": "asset-1",
+      "content": {
+        "status": "removed",
+        "removalReason": "retention",
+        "updatedAt": null,
+        "safetyHold": null,
+        "format": null,
+        "extension": null,
+        "sizeInBytes": null,
+        "checksums": null,
+        "width": null,
+        "height": null,
+        "durationSeconds": null,
+        "pageCount": null,
+        "perceptualHash": null,
+        "perceptualHashQuality": null,
+        "metadata": null,
+        "extractedText": null,
+        "rendered": null,
+        "hls": null,
+        "captions": null,
+        "preview": null
+      },
+      "upload": {
+        "status": "completed",
+        "updatedAt": null,
+        "partsReceived": null
+      },
+      "classification": {
+        "status": "completed",
+        "moderation": {
+          "decision": "allowed",
+          "flaggedCategories": [],
+          "regions": [],
+          "history": [],
+          "decidedBy": null,
+          "automated": null,
+          "review": null,
+          "pendingReview": null,
+          "raw": null,
+          "timeline": null
+        },
+        "failureReason": null,
+        "updatedAt": null,
+        "completedAt": null,
+        "progress": null,
+        "testInput": false,
+        "ocr": null,
+        "personDetection": null,
+        "faceDetection": null,
+        "linkDetection": null
+      },
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdAt": 0,
+      "type": "image",
+      "name": "example",
+      "parentPages": [],
+      "metadata": {},
+      "tags": [],
+      "autoTags": [],
+      "altText": null,
+      "autoTaggingStatus": null,
+      "visibility": "public",
+      "bundle": null,
+      "sequence": 0
+    },
+    "inputContract": {
+      "field": "processingOptions",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "text.classify",
+    "options": {
+      "text": "héllo 🌍",
+      "metadata": {
+        "source": "comment"
+      },
+      "processingOptions": {
+        "retainContent": true,
+        "storeSensitiveMetadata": true,
+        "features": {
+          "ocr": {
+            "enabled": true
+          },
+          "personDetection": {
+            "enabled": true
+          },
+          "faceDetection": {
+            "enabled": true,
+            "ageEstimation": true
+          },
+          "linkDetection": {
+            "enabled": true
+          },
+          "streaming": {
+            "enabled": true,
+            "maxResolution": "2160p"
+          },
+          "autoTagging": {
+            "enabled": true
+          }
+        }
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/assets",
+      "query": {
+        "wait": "true"
+      },
+      "body": {
+        "name": "text",
+        "processingOptions": {
+          "retainContent": true,
+          "storeSensitiveMetadata": true,
+          "features": {
+            "ocr": {
+              "enabled": true
+            },
+            "personDetection": {
+              "enabled": true
+            },
+            "faceDetection": {
+              "enabled": true,
+              "ageEstimation": true
+            },
+            "linkDetection": {
+              "enabled": true
+            },
+            "streaming": {
+              "enabled": true,
+              "maxResolution": "2160p"
             },
             "autoTagging": {
               "enabled": true
@@ -176035,7 +177240,8 @@
             "enabled": true
           },
           "streaming": {
-            "enabled": true
+            "enabled": true,
+            "maxResolution": "1080p"
           },
           "autoTagging": {
             "enabled": true
@@ -176069,7 +177275,338 @@
               "enabled": true
             },
             "streaming": {
+              "enabled": true,
+              "maxResolution": "1080p"
+            },
+            "autoTagging": {
               "enabled": true
+            }
+          }
+        },
+        "altText": "Reply attachment",
+        "authorId": "ünï/9",
+        "context": {
+          "items": [
+            {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4"
+            }
+          ]
+        },
+        "content": {
+          "plainText": "Same to you",
+          "type": "text/plain"
+        }
+      }
+    },
+    "response": {
+      "id": "asset-1",
+      "content": {
+        "status": "removed",
+        "removalReason": "retention",
+        "updatedAt": null,
+        "safetyHold": null,
+        "format": null,
+        "extension": null,
+        "sizeInBytes": null,
+        "checksums": null,
+        "width": null,
+        "height": null,
+        "durationSeconds": null,
+        "pageCount": null,
+        "perceptualHash": null,
+        "perceptualHashQuality": null,
+        "metadata": null,
+        "extractedText": null,
+        "rendered": null,
+        "hls": null,
+        "captions": null,
+        "preview": null
+      },
+      "upload": {
+        "status": "completed",
+        "updatedAt": null,
+        "partsReceived": null
+      },
+      "classification": {
+        "status": "completed",
+        "moderation": {
+          "decision": "allowed",
+          "flaggedCategories": [],
+          "regions": [],
+          "history": [],
+          "decidedBy": null,
+          "automated": null,
+          "review": null,
+          "pendingReview": null,
+          "raw": null,
+          "timeline": null
+        },
+        "failureReason": null,
+        "updatedAt": null,
+        "completedAt": null,
+        "progress": null,
+        "testInput": false,
+        "ocr": null,
+        "personDetection": null,
+        "faceDetection": null,
+        "linkDetection": null
+      },
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdAt": 0,
+      "type": "image",
+      "name": "example",
+      "parentPages": [],
+      "metadata": {},
+      "tags": [],
+      "autoTags": [],
+      "altText": null,
+      "autoTaggingStatus": null,
+      "visibility": "public",
+      "bundle": null,
+      "sequence": 0
+    },
+    "inputContract": {
+      "field": "processingOptions",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "assets.classify",
+    "options": {
+      "name": "reply.txt",
+      "content": {
+        "plainText": "Same to you",
+        "type": "text/plain"
+      },
+      "authorId": "ünï/9",
+      "altText": "Reply attachment",
+      "context": {
+        "items": [
+          {
+            "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4"
+          }
+        ]
+      },
+      "processingOptions": {
+        "retainContent": true,
+        "storeSensitiveMetadata": true,
+        "features": {
+          "ocr": {
+            "enabled": true
+          },
+          "personDetection": {
+            "enabled": true
+          },
+          "faceDetection": {
+            "enabled": true,
+            "ageEstimation": true
+          },
+          "linkDetection": {
+            "enabled": true
+          },
+          "streaming": {
+            "enabled": true,
+            "maxResolution": "1440p"
+          },
+          "autoTagging": {
+            "enabled": true
+          }
+        }
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/assets",
+      "query": {
+        "wait": "true"
+      },
+      "body": {
+        "name": "reply.txt",
+        "processingOptions": {
+          "retainContent": true,
+          "storeSensitiveMetadata": true,
+          "features": {
+            "ocr": {
+              "enabled": true
+            },
+            "personDetection": {
+              "enabled": true
+            },
+            "faceDetection": {
+              "enabled": true,
+              "ageEstimation": true
+            },
+            "linkDetection": {
+              "enabled": true
+            },
+            "streaming": {
+              "enabled": true,
+              "maxResolution": "1440p"
+            },
+            "autoTagging": {
+              "enabled": true
+            }
+          }
+        },
+        "altText": "Reply attachment",
+        "authorId": "ünï/9",
+        "context": {
+          "items": [
+            {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4"
+            }
+          ]
+        },
+        "content": {
+          "plainText": "Same to you",
+          "type": "text/plain"
+        }
+      }
+    },
+    "response": {
+      "id": "asset-1",
+      "content": {
+        "status": "removed",
+        "removalReason": "retention",
+        "updatedAt": null,
+        "safetyHold": null,
+        "format": null,
+        "extension": null,
+        "sizeInBytes": null,
+        "checksums": null,
+        "width": null,
+        "height": null,
+        "durationSeconds": null,
+        "pageCount": null,
+        "perceptualHash": null,
+        "perceptualHashQuality": null,
+        "metadata": null,
+        "extractedText": null,
+        "rendered": null,
+        "hls": null,
+        "captions": null,
+        "preview": null
+      },
+      "upload": {
+        "status": "completed",
+        "updatedAt": null,
+        "partsReceived": null
+      },
+      "classification": {
+        "status": "completed",
+        "moderation": {
+          "decision": "allowed",
+          "flaggedCategories": [],
+          "regions": [],
+          "history": [],
+          "decidedBy": null,
+          "automated": null,
+          "review": null,
+          "pendingReview": null,
+          "raw": null,
+          "timeline": null
+        },
+        "failureReason": null,
+        "updatedAt": null,
+        "completedAt": null,
+        "progress": null,
+        "testInput": false,
+        "ocr": null,
+        "personDetection": null,
+        "faceDetection": null,
+        "linkDetection": null
+      },
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdAt": 0,
+      "type": "image",
+      "name": "example",
+      "parentPages": [],
+      "metadata": {},
+      "tags": [],
+      "autoTags": [],
+      "altText": null,
+      "autoTaggingStatus": null,
+      "visibility": "public",
+      "bundle": null,
+      "sequence": 0
+    },
+    "inputContract": {
+      "field": "processingOptions",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "assets.classify",
+    "options": {
+      "name": "reply.txt",
+      "content": {
+        "plainText": "Same to you",
+        "type": "text/plain"
+      },
+      "authorId": "ünï/9",
+      "altText": "Reply attachment",
+      "context": {
+        "items": [
+          {
+            "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4"
+          }
+        ]
+      },
+      "processingOptions": {
+        "retainContent": true,
+        "storeSensitiveMetadata": true,
+        "features": {
+          "ocr": {
+            "enabled": true
+          },
+          "personDetection": {
+            "enabled": true
+          },
+          "faceDetection": {
+            "enabled": true,
+            "ageEstimation": true
+          },
+          "linkDetection": {
+            "enabled": true
+          },
+          "streaming": {
+            "enabled": true,
+            "maxResolution": "2160p"
+          },
+          "autoTagging": {
+            "enabled": true
+          }
+        }
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/assets",
+      "query": {
+        "wait": "true"
+      },
+      "body": {
+        "name": "reply.txt",
+        "processingOptions": {
+          "retainContent": true,
+          "storeSensitiveMetadata": true,
+          "features": {
+            "ocr": {
+              "enabled": true
+            },
+            "personDetection": {
+              "enabled": true
+            },
+            "faceDetection": {
+              "enabled": true,
+              "ageEstimation": true
+            },
+            "linkDetection": {
+              "enabled": true
+            },
+            "streaming": {
+              "enabled": true,
+              "maxResolution": "2160p"
             },
             "autoTagging": {
               "enabled": true
@@ -178302,7 +179839,8 @@
             "enabled": true
           },
           "streaming": {
-            "enabled": true
+            "enabled": true,
+            "maxResolution": "1080p"
           },
           "autoTagging": {
             "enabled": true
@@ -178364,7 +179902,398 @@
               "enabled": true
             },
             "streaming": {
+              "enabled": true,
+              "maxResolution": "1080p"
+            },
+            "autoTagging": {
               "enabled": true
+            }
+          }
+        }
+      }
+    },
+    "response": {
+      "id": "asset-1",
+      "content": {
+        "status": "removed",
+        "removalReason": "retention",
+        "updatedAt": null,
+        "safetyHold": null,
+        "format": null,
+        "extension": null,
+        "sizeInBytes": null,
+        "checksums": null,
+        "width": null,
+        "height": null,
+        "durationSeconds": null,
+        "pageCount": null,
+        "perceptualHash": null,
+        "perceptualHashQuality": null,
+        "metadata": null,
+        "extractedText": null,
+        "rendered": null,
+        "hls": null,
+        "captions": null,
+        "preview": null
+      },
+      "upload": {
+        "status": "completed",
+        "updatedAt": null,
+        "partsReceived": null
+      },
+      "classification": {
+        "status": "completed",
+        "moderation": {
+          "decision": "allowed",
+          "flaggedCategories": [],
+          "regions": [],
+          "history": [],
+          "decidedBy": null,
+          "automated": null,
+          "review": null,
+          "pendingReview": null,
+          "raw": null,
+          "timeline": null
+        },
+        "failureReason": null,
+        "updatedAt": null,
+        "completedAt": null,
+        "progress": null,
+        "testInput": false,
+        "ocr": null,
+        "personDetection": null,
+        "faceDetection": null,
+        "linkDetection": null
+      },
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdAt": 0,
+      "type": "image",
+      "name": "example",
+      "parentPages": [],
+      "metadata": {},
+      "tags": [],
+      "autoTags": [],
+      "altText": null,
+      "autoTaggingStatus": null,
+      "visibility": "public",
+      "bundle": null,
+      "sequence": 0
+    },
+    "inputContract": {
+      "field": "processingOptions",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "assets.create",
+    "options": {
+      "name": "reply",
+      "url": "https://example.com/posts/9",
+      "authorId": "user-9",
+      "altText": "Link preview",
+      "context": {
+        "items": [
+          {
+            "assetId": "asset_11111111111111111111"
+          },
+          {
+            "assetId": "asset_22222222222222222222"
+          },
+          {
+            "assetId": "asset_33333333333333333333"
+          },
+          {
+            "assetId": "asset_44444444444444444444"
+          },
+          {
+            "assetId": "asset_55555555555555555555"
+          },
+          {
+            "assetId": "asset_66666666666666666666"
+          },
+          {
+            "assetId": "asset_77777777777777777777"
+          }
+        ]
+      },
+      "processingOptions": {
+        "retainContent": true,
+        "storeSensitiveMetadata": true,
+        "features": {
+          "ocr": {
+            "enabled": true
+          },
+          "personDetection": {
+            "enabled": true
+          },
+          "faceDetection": {
+            "enabled": true,
+            "ageEstimation": true
+          },
+          "linkDetection": {
+            "enabled": true
+          },
+          "streaming": {
+            "enabled": true,
+            "maxResolution": "1440p"
+          },
+          "autoTagging": {
+            "enabled": true
+          }
+        }
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/assets",
+      "query": {
+        "wait": "false"
+      },
+      "body": {
+        "name": "reply",
+        "url": "https://example.com/posts/9",
+        "authorId": "user-9",
+        "altText": "Link preview",
+        "context": {
+          "items": [
+            {
+              "assetId": "asset_11111111111111111111"
+            },
+            {
+              "assetId": "asset_22222222222222222222"
+            },
+            {
+              "assetId": "asset_33333333333333333333"
+            },
+            {
+              "assetId": "asset_44444444444444444444"
+            },
+            {
+              "assetId": "asset_55555555555555555555"
+            },
+            {
+              "assetId": "asset_66666666666666666666"
+            },
+            {
+              "assetId": "asset_77777777777777777777"
+            }
+          ]
+        },
+        "processingOptions": {
+          "retainContent": true,
+          "storeSensitiveMetadata": true,
+          "features": {
+            "ocr": {
+              "enabled": true
+            },
+            "personDetection": {
+              "enabled": true
+            },
+            "faceDetection": {
+              "enabled": true,
+              "ageEstimation": true
+            },
+            "linkDetection": {
+              "enabled": true
+            },
+            "streaming": {
+              "enabled": true,
+              "maxResolution": "1440p"
+            },
+            "autoTagging": {
+              "enabled": true
+            }
+          }
+        }
+      }
+    },
+    "response": {
+      "id": "asset-1",
+      "content": {
+        "status": "removed",
+        "removalReason": "retention",
+        "updatedAt": null,
+        "safetyHold": null,
+        "format": null,
+        "extension": null,
+        "sizeInBytes": null,
+        "checksums": null,
+        "width": null,
+        "height": null,
+        "durationSeconds": null,
+        "pageCount": null,
+        "perceptualHash": null,
+        "perceptualHashQuality": null,
+        "metadata": null,
+        "extractedText": null,
+        "rendered": null,
+        "hls": null,
+        "captions": null,
+        "preview": null
+      },
+      "upload": {
+        "status": "completed",
+        "updatedAt": null,
+        "partsReceived": null
+      },
+      "classification": {
+        "status": "completed",
+        "moderation": {
+          "decision": "allowed",
+          "flaggedCategories": [],
+          "regions": [],
+          "history": [],
+          "decidedBy": null,
+          "automated": null,
+          "review": null,
+          "pendingReview": null,
+          "raw": null,
+          "timeline": null
+        },
+        "failureReason": null,
+        "updatedAt": null,
+        "completedAt": null,
+        "progress": null,
+        "testInput": false,
+        "ocr": null,
+        "personDetection": null,
+        "faceDetection": null,
+        "linkDetection": null
+      },
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdAt": 0,
+      "type": "image",
+      "name": "example",
+      "parentPages": [],
+      "metadata": {},
+      "tags": [],
+      "autoTags": [],
+      "altText": null,
+      "autoTaggingStatus": null,
+      "visibility": "public",
+      "bundle": null,
+      "sequence": 0
+    },
+    "inputContract": {
+      "field": "processingOptions",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "assets.create",
+    "options": {
+      "name": "reply",
+      "url": "https://example.com/posts/9",
+      "authorId": "user-9",
+      "altText": "Link preview",
+      "context": {
+        "items": [
+          {
+            "assetId": "asset_11111111111111111111"
+          },
+          {
+            "assetId": "asset_22222222222222222222"
+          },
+          {
+            "assetId": "asset_33333333333333333333"
+          },
+          {
+            "assetId": "asset_44444444444444444444"
+          },
+          {
+            "assetId": "asset_55555555555555555555"
+          },
+          {
+            "assetId": "asset_66666666666666666666"
+          },
+          {
+            "assetId": "asset_77777777777777777777"
+          }
+        ]
+      },
+      "processingOptions": {
+        "retainContent": true,
+        "storeSensitiveMetadata": true,
+        "features": {
+          "ocr": {
+            "enabled": true
+          },
+          "personDetection": {
+            "enabled": true
+          },
+          "faceDetection": {
+            "enabled": true,
+            "ageEstimation": true
+          },
+          "linkDetection": {
+            "enabled": true
+          },
+          "streaming": {
+            "enabled": true,
+            "maxResolution": "2160p"
+          },
+          "autoTagging": {
+            "enabled": true
+          }
+        }
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/assets",
+      "query": {
+        "wait": "false"
+      },
+      "body": {
+        "name": "reply",
+        "url": "https://example.com/posts/9",
+        "authorId": "user-9",
+        "altText": "Link preview",
+        "context": {
+          "items": [
+            {
+              "assetId": "asset_11111111111111111111"
+            },
+            {
+              "assetId": "asset_22222222222222222222"
+            },
+            {
+              "assetId": "asset_33333333333333333333"
+            },
+            {
+              "assetId": "asset_44444444444444444444"
+            },
+            {
+              "assetId": "asset_55555555555555555555"
+            },
+            {
+              "assetId": "asset_66666666666666666666"
+            },
+            {
+              "assetId": "asset_77777777777777777777"
+            }
+          ]
+        },
+        "processingOptions": {
+          "retainContent": true,
+          "storeSensitiveMetadata": true,
+          "features": {
+            "ocr": {
+              "enabled": true
+            },
+            "personDetection": {
+              "enabled": true
+            },
+            "faceDetection": {
+              "enabled": true,
+              "ageEstimation": true
+            },
+            "linkDetection": {
+              "enabled": true
+            },
+            "streaming": {
+              "enabled": true,
+              "maxResolution": "2160p"
             },
             "autoTagging": {
               "enabled": true
@@ -197535,7 +199464,8 @@
             "enabled": true
           },
           "streaming": {
-            "enabled": true
+            "enabled": true,
+            "maxResolution": "1080p"
           },
           "autoTagging": {
             "enabled": true
@@ -197571,7 +199501,210 @@
               "enabled": true
             },
             "streaming": {
+              "enabled": true,
+              "maxResolution": "1080p"
+            },
+            "autoTagging": {
               "enabled": true
+            }
+          }
+        }
+      }
+    },
+    "response": {
+      "id": "uploader-1",
+      "projectId": "project-1",
+      "createdByUserId": null,
+      "key": "avatars",
+      "revision": 1,
+      "name": "Avatars",
+      "access": "token",
+      "enabled": true,
+      "allowedContentTypes": [
+        "image/*"
+      ],
+      "maxSizeInBytes": null,
+      "folderId": null,
+      "policyId": null,
+      "visibility": "private",
+      "processingOptions": null,
+      "revealDecision": false,
+      "allowOverwrite": false,
+      "dailyUploadLimit": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000000
+    },
+    "inputContract": {
+      "field": "processingOptions",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "uploaders.create",
+    "options": {
+      "key": "avatars",
+      "name": "Avatars",
+      "allowedContentTypes": [
+        "image/*"
+      ],
+      "processingOptions": {
+        "retainContent": true,
+        "storeSensitiveMetadata": true,
+        "features": {
+          "ocr": {
+            "enabled": true
+          },
+          "personDetection": {
+            "enabled": true
+          },
+          "faceDetection": {
+            "enabled": true,
+            "ageEstimation": true
+          },
+          "linkDetection": {
+            "enabled": true
+          },
+          "streaming": {
+            "enabled": true,
+            "maxResolution": "1440p"
+          },
+          "autoTagging": {
+            "enabled": true
+          }
+        }
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/uploaders",
+      "query": {},
+      "body": {
+        "key": "avatars",
+        "name": "Avatars",
+        "allowedContentTypes": [
+          "image/*"
+        ],
+        "processingOptions": {
+          "retainContent": true,
+          "storeSensitiveMetadata": true,
+          "features": {
+            "ocr": {
+              "enabled": true
+            },
+            "personDetection": {
+              "enabled": true
+            },
+            "faceDetection": {
+              "enabled": true,
+              "ageEstimation": true
+            },
+            "linkDetection": {
+              "enabled": true
+            },
+            "streaming": {
+              "enabled": true,
+              "maxResolution": "1440p"
+            },
+            "autoTagging": {
+              "enabled": true
+            }
+          }
+        }
+      }
+    },
+    "response": {
+      "id": "uploader-1",
+      "projectId": "project-1",
+      "createdByUserId": null,
+      "key": "avatars",
+      "revision": 1,
+      "name": "Avatars",
+      "access": "token",
+      "enabled": true,
+      "allowedContentTypes": [
+        "image/*"
+      ],
+      "maxSizeInBytes": null,
+      "folderId": null,
+      "policyId": null,
+      "visibility": "private",
+      "processingOptions": null,
+      "revealDecision": false,
+      "allowOverwrite": false,
+      "dailyUploadLimit": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000000
+    },
+    "inputContract": {
+      "field": "processingOptions",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "uploaders.create",
+    "options": {
+      "key": "avatars",
+      "name": "Avatars",
+      "allowedContentTypes": [
+        "image/*"
+      ],
+      "processingOptions": {
+        "retainContent": true,
+        "storeSensitiveMetadata": true,
+        "features": {
+          "ocr": {
+            "enabled": true
+          },
+          "personDetection": {
+            "enabled": true
+          },
+          "faceDetection": {
+            "enabled": true,
+            "ageEstimation": true
+          },
+          "linkDetection": {
+            "enabled": true
+          },
+          "streaming": {
+            "enabled": true,
+            "maxResolution": "2160p"
+          },
+          "autoTagging": {
+            "enabled": true
+          }
+        }
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/uploaders",
+      "query": {},
+      "body": {
+        "key": "avatars",
+        "name": "Avatars",
+        "allowedContentTypes": [
+          "image/*"
+        ],
+        "processingOptions": {
+          "retainContent": true,
+          "storeSensitiveMetadata": true,
+          "features": {
+            "ocr": {
+              "enabled": true
+            },
+            "personDetection": {
+              "enabled": true
+            },
+            "faceDetection": {
+              "enabled": true,
+              "ageEstimation": true
+            },
+            "linkDetection": {
+              "enabled": true
+            },
+            "streaming": {
+              "enabled": true,
+              "maxResolution": "2160p"
             },
             "autoTagging": {
               "enabled": true
@@ -198399,7 +200532,8 @@
             "enabled": true
           },
           "streaming": {
-            "enabled": true
+            "enabled": true,
+            "maxResolution": "1080p"
           },
           "autoTagging": {
             "enabled": true
@@ -198433,7 +200567,204 @@
               "enabled": true
             },
             "streaming": {
+              "enabled": true,
+              "maxResolution": "1080p"
+            },
+            "autoTagging": {
               "enabled": true
+            }
+          }
+        }
+      }
+    },
+    "response": {
+      "id": "uploader-1",
+      "projectId": "project-1",
+      "createdByUserId": null,
+      "key": "avatars",
+      "revision": 1,
+      "name": "Avatars",
+      "access": "token",
+      "enabled": true,
+      "allowedContentTypes": [
+        "image/*"
+      ],
+      "maxSizeInBytes": null,
+      "folderId": null,
+      "policyId": null,
+      "visibility": "private",
+      "processingOptions": null,
+      "revealDecision": false,
+      "allowOverwrite": false,
+      "dailyUploadLimit": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000000
+    },
+    "inputContract": {
+      "field": "processingOptions",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "uploaders.update",
+    "options": {
+      "uploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "revision": 1,
+      "name": "Profile pictures",
+      "enabled": false,
+      "processingOptions": {
+        "retainContent": true,
+        "storeSensitiveMetadata": true,
+        "features": {
+          "ocr": {
+            "enabled": true
+          },
+          "personDetection": {
+            "enabled": true
+          },
+          "faceDetection": {
+            "enabled": true,
+            "ageEstimation": true
+          },
+          "linkDetection": {
+            "enabled": true
+          },
+          "streaming": {
+            "enabled": true,
+            "maxResolution": "1440p"
+          },
+          "autoTagging": {
+            "enabled": true
+          }
+        }
+      }
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/uploaders/upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "query": {},
+      "body": {
+        "revision": 1,
+        "name": "Profile pictures",
+        "enabled": false,
+        "processingOptions": {
+          "retainContent": true,
+          "storeSensitiveMetadata": true,
+          "features": {
+            "ocr": {
+              "enabled": true
+            },
+            "personDetection": {
+              "enabled": true
+            },
+            "faceDetection": {
+              "enabled": true,
+              "ageEstimation": true
+            },
+            "linkDetection": {
+              "enabled": true
+            },
+            "streaming": {
+              "enabled": true,
+              "maxResolution": "1440p"
+            },
+            "autoTagging": {
+              "enabled": true
+            }
+          }
+        }
+      }
+    },
+    "response": {
+      "id": "uploader-1",
+      "projectId": "project-1",
+      "createdByUserId": null,
+      "key": "avatars",
+      "revision": 1,
+      "name": "Avatars",
+      "access": "token",
+      "enabled": true,
+      "allowedContentTypes": [
+        "image/*"
+      ],
+      "maxSizeInBytes": null,
+      "folderId": null,
+      "policyId": null,
+      "visibility": "private",
+      "processingOptions": null,
+      "revealDecision": false,
+      "allowOverwrite": false,
+      "dailyUploadLimit": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000000
+    },
+    "inputContract": {
+      "field": "processingOptions",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "uploaders.update",
+    "options": {
+      "uploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "revision": 1,
+      "name": "Profile pictures",
+      "enabled": false,
+      "processingOptions": {
+        "retainContent": true,
+        "storeSensitiveMetadata": true,
+        "features": {
+          "ocr": {
+            "enabled": true
+          },
+          "personDetection": {
+            "enabled": true
+          },
+          "faceDetection": {
+            "enabled": true,
+            "ageEstimation": true
+          },
+          "linkDetection": {
+            "enabled": true
+          },
+          "streaming": {
+            "enabled": true,
+            "maxResolution": "2160p"
+          },
+          "autoTagging": {
+            "enabled": true
+          }
+        }
+      }
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/uploaders/upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "query": {},
+      "body": {
+        "revision": 1,
+        "name": "Profile pictures",
+        "enabled": false,
+        "processingOptions": {
+          "retainContent": true,
+          "storeSensitiveMetadata": true,
+          "features": {
+            "ocr": {
+              "enabled": true
+            },
+            "personDetection": {
+              "enabled": true
+            },
+            "faceDetection": {
+              "enabled": true,
+              "ageEstimation": true
+            },
+            "linkDetection": {
+              "enabled": true
+            },
+            "streaming": {
+              "enabled": true,
+              "maxResolution": "2160p"
             },
             "autoTagging": {
               "enabled": true
@@ -198753,7 +201084,8 @@
                 "enabled": true
               },
               "streaming": {
-                "enabled": true
+                "enabled": true,
+                "maxResolution": "1080p"
               },
               "autoTagging": {
                 "enabled": true
@@ -198803,7 +201135,8 @@
                   "enabled": true
                 },
                 "streaming": {
-                  "enabled": true
+                  "enabled": true,
+                  "maxResolution": "1080p"
                 },
                 "autoTagging": {
                   "enabled": true
@@ -198907,7 +201240,8 @@
                 "enabled": true
               },
               "streaming": {
-                "enabled": true
+                "enabled": true,
+                "maxResolution": "1440p"
               },
               "autoTagging": {
                 "enabled": true
@@ -198957,7 +201291,164 @@
                   "enabled": true
                 },
                 "streaming": {
+                  "enabled": true,
+                  "maxResolution": "1440p"
+                },
+                "autoTagging": {
                   "enabled": true
+                }
+              }
+            },
+            "revealDecision": true,
+            "allowOverwrite": true,
+            "dailyUploadLimit": 1
+          }
+        ]
+      }
+    },
+    "response": {
+      "uploaders": [
+        {
+          "id": "uploader-1",
+          "projectId": "project-1",
+          "createdByUserId": null,
+          "key": "avatars",
+          "revision": 1,
+          "name": "Avatars",
+          "access": "token",
+          "enabled": true,
+          "allowedContentTypes": [
+            "image/*"
+          ],
+          "maxSizeInBytes": null,
+          "folderId": null,
+          "policyId": null,
+          "visibility": "private",
+          "processingOptions": null,
+          "revealDecision": false,
+          "allowOverwrite": false,
+          "dailyUploadLimit": null,
+          "createdAt": 1760000000000,
+          "updatedAt": 1760000000000
+        },
+        {
+          "id": "uploader-2",
+          "projectId": "project-1",
+          "createdByUserId": null,
+          "key": "open-form",
+          "revision": 1,
+          "name": "Avatars",
+          "access": "token",
+          "enabled": true,
+          "allowedContentTypes": [
+            "image/*"
+          ],
+          "maxSizeInBytes": null,
+          "folderId": null,
+          "policyId": null,
+          "visibility": "private",
+          "processingOptions": null,
+          "revealDecision": false,
+          "allowOverwrite": false,
+          "dailyUploadLimit": null,
+          "createdAt": 1760000000000,
+          "updatedAt": 1760000000000
+        }
+      ]
+    },
+    "inputContract": {
+      "field": "uploaders",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "uploaders.ensure",
+    "options": {
+      "uploaders": [
+        {
+          "key": "example",
+          "revision": 1,
+          "name": "example",
+          "access": "token",
+          "enabled": true,
+          "allowedContentTypes": [
+            "image/png"
+          ],
+          "maxSizeInBytes": 1,
+          "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+          "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+          "visibility": "public",
+          "processingOptions": {
+            "retainContent": true,
+            "storeSensitiveMetadata": true,
+            "features": {
+              "ocr": {
+                "enabled": true
+              },
+              "personDetection": {
+                "enabled": true
+              },
+              "faceDetection": {
+                "enabled": true,
+                "ageEstimation": true
+              },
+              "linkDetection": {
+                "enabled": true
+              },
+              "streaming": {
+                "enabled": true,
+                "maxResolution": "2160p"
+              },
+              "autoTagging": {
+                "enabled": true
+              }
+            }
+          },
+          "revealDecision": true,
+          "allowOverwrite": true,
+          "dailyUploadLimit": 1
+        }
+      ]
+    },
+    "request": {
+      "method": "PUT",
+      "path": "/v1/projects/project-1/uploaders",
+      "query": {},
+      "body": {
+        "uploaders": [
+          {
+            "key": "example",
+            "revision": 1,
+            "name": "example",
+            "access": "token",
+            "enabled": true,
+            "allowedContentTypes": [
+              "image/png"
+            ],
+            "maxSizeInBytes": 1,
+            "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+            "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+            "visibility": "public",
+            "processingOptions": {
+              "retainContent": true,
+              "storeSensitiveMetadata": true,
+              "features": {
+                "ocr": {
+                  "enabled": true
+                },
+                "personDetection": {
+                  "enabled": true
+                },
+                "faceDetection": {
+                  "enabled": true,
+                  "ageEstimation": true
+                },
+                "linkDetection": {
+                  "enabled": true
+                },
+                "streaming": {
+                  "enabled": true,
+                  "maxResolution": "2160p"
                 },
                 "autoTagging": {
                   "enabled": true
@@ -199126,6 +201617,7 @@
           "fontFamily": null
         },
         "trashRetentionDays": 0,
+        "streamingMaxResolution": "1080p",
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -199155,6 +201647,119 @@
     "inputContract": {
       "minimal": true,
       "requiredKeys": []
+    }
+  },
+  {
+    "operation": "projects.retrieveUsage",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/usage",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "projectId": "project-1",
+      "period": {
+        "kind": "month",
+        "start": 1759276800000,
+        "end": 1761955200000
+      },
+      "updatedAt": 1760000000000,
+      "meters": [
+        {
+          "meter": "image_classification",
+          "quantity": 42,
+          "daily": [
+            {
+              "date": "2026-10-10",
+              "quantity": 42
+            }
+          ]
+        }
+      ]
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": []
+    }
+  },
+  {
+    "operation": "projects.retrieveUsage",
+    "options": {
+      "period": "month"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/usage",
+      "query": {
+        "period": "month"
+      },
+      "body": null
+    },
+    "response": {
+      "projectId": "project-1",
+      "period": {
+        "kind": "month",
+        "start": 1759276800000,
+        "end": 1761955200000
+      },
+      "updatedAt": 1760000000000,
+      "meters": [
+        {
+          "meter": "image_classification",
+          "quantity": 42,
+          "daily": [
+            {
+              "date": "2026-10-10",
+              "quantity": 42
+            }
+          ]
+        }
+      ]
+    },
+    "inputContract": {
+      "field": "period",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "projects.retrieveUsage",
+    "options": {
+      "period": "year"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/usage",
+      "query": {
+        "period": "year"
+      },
+      "body": null
+    },
+    "response": {
+      "projectId": "project-1",
+      "period": {
+        "kind": "month",
+        "start": 1759276800000,
+        "end": 1761955200000
+      },
+      "updatedAt": 1760000000000,
+      "meters": [
+        {
+          "meter": "image_classification",
+          "quantity": 42,
+          "daily": [
+            {
+              "date": "2026-10-10",
+              "quantity": 42
+            }
+          ]
+        }
+      ]
+    },
+    "inputContract": {
+      "field": "period",
+      "location": "query"
     }
   },
   {
@@ -199233,6 +201838,7 @@
           "fontFamily": null
         },
         "trashRetentionDays": 0,
+        "streamingMaxResolution": "1080p",
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -199344,6 +201950,7 @@
           "fontFamily": null
         },
         "trashRetentionDays": 0,
+        "streamingMaxResolution": "1080p",
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -199385,6 +201992,7 @@
         "trashRetentionDays": 1,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
+        "streamingMaxResolution": "1080p",
         "autoTaggingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -199472,6 +202080,7 @@
           "trashRetentionDays": 1,
           "storeSensitiveMetadata": true,
           "streamingEnabled": true,
+          "streamingMaxResolution": "1080p",
           "autoTaggingEnabled": true,
           "aiMediaSearchEnabled": true,
           "remoteUrlRule": {
@@ -199603,6 +202212,7 @@
           "fontFamily": null
         },
         "trashRetentionDays": 0,
+        "streamingMaxResolution": "1080p",
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -199644,6 +202254,7 @@
         "trashRetentionDays": 1,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
+        "streamingMaxResolution": "1440p",
         "autoTaggingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -199731,6 +202342,7 @@
           "trashRetentionDays": 1,
           "storeSensitiveMetadata": true,
           "streamingEnabled": true,
+          "streamingMaxResolution": "1440p",
           "autoTaggingEnabled": true,
           "aiMediaSearchEnabled": true,
           "remoteUrlRule": {
@@ -199862,6 +202474,7 @@
           "fontFamily": null
         },
         "trashRetentionDays": 0,
+        "streamingMaxResolution": "1080p",
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -199903,6 +202516,7 @@
         "trashRetentionDays": 1,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
+        "streamingMaxResolution": "2160p",
         "autoTaggingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -199990,6 +202604,7 @@
           "trashRetentionDays": 1,
           "storeSensitiveMetadata": true,
           "streamingEnabled": true,
+          "streamingMaxResolution": "2160p",
           "autoTaggingEnabled": true,
           "aiMediaSearchEnabled": true,
           "remoteUrlRule": {
@@ -200121,6 +202736,7 @@
           "fontFamily": null
         },
         "trashRetentionDays": 0,
+        "streamingMaxResolution": "1080p",
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -200232,6 +202848,7 @@
           "fontFamily": null
         },
         "trashRetentionDays": 0,
+        "streamingMaxResolution": "1080p",
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -200357,6 +202974,7 @@
           "fontFamily": null
         },
         "trashRetentionDays": 0,
+        "streamingMaxResolution": "1080p",
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -200486,6 +203104,7 @@
           "fontFamily": null
         },
         "trashRetentionDays": 0,
+        "streamingMaxResolution": "1080p",
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -200527,6 +203146,7 @@
         "trashRetentionDays": 1,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
+        "streamingMaxResolution": "1080p",
         "autoTaggingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -200614,6 +203234,7 @@
           "trashRetentionDays": 1,
           "storeSensitiveMetadata": true,
           "streamingEnabled": true,
+          "streamingMaxResolution": "1080p",
           "autoTaggingEnabled": true,
           "aiMediaSearchEnabled": true,
           "remoteUrlRule": {
@@ -200745,6 +203366,7 @@
           "fontFamily": null
         },
         "trashRetentionDays": 0,
+        "streamingMaxResolution": "1080p",
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -200786,6 +203408,7 @@
         "trashRetentionDays": 1,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
+        "streamingMaxResolution": "1440p",
         "autoTaggingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -200873,6 +203496,7 @@
           "trashRetentionDays": 1,
           "storeSensitiveMetadata": true,
           "streamingEnabled": true,
+          "streamingMaxResolution": "1440p",
           "autoTaggingEnabled": true,
           "aiMediaSearchEnabled": true,
           "remoteUrlRule": {
@@ -201004,6 +203628,7 @@
           "fontFamily": null
         },
         "trashRetentionDays": 0,
+        "streamingMaxResolution": "1080p",
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -201045,6 +203670,7 @@
         "trashRetentionDays": 1,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
+        "streamingMaxResolution": "2160p",
         "autoTaggingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -201132,6 +203758,7 @@
           "trashRetentionDays": 1,
           "storeSensitiveMetadata": true,
           "streamingEnabled": true,
+          "streamingMaxResolution": "2160p",
           "autoTaggingEnabled": true,
           "aiMediaSearchEnabled": true,
           "remoteUrlRule": {
@@ -201263,6 +203890,7 @@
           "fontFamily": null
         },
         "trashRetentionDays": 0,
+        "streamingMaxResolution": "1080p",
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -201392,6 +204020,7 @@
           "fontFamily": null
         },
         "trashRetentionDays": 0,
+        "streamingMaxResolution": "1080p",
         "authorRules": {
           "enabled": false,
           "strikes": 1,

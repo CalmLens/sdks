@@ -14995,7 +14995,7 @@
             "transform": {
               "overlays": [
                 {
-                  "text": "Łódź"
+                  "text": "Привет"
                 }
               ]
             }
@@ -21651,6 +21651,13 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
+            "operation": "projects.retrieveUsage"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
             "operation": "metadataFields.list"
           }
         },
@@ -22517,6 +22524,21 @@
             },
             "resource": "rendered",
             "transform": "overlays.0.text=Łódź"
+          },
+          "expect": {
+            "cdn": {
+              "status": 200
+            }
+          }
+        },
+        {
+          "operation": "cdn.serve",
+          "args": {
+            "assetId": {
+              "$ref": "public.id"
+            },
+            "resource": "rendered",
+            "transform": "overlays.0.text=Привет"
           },
           "expect": {
             "cdn": {

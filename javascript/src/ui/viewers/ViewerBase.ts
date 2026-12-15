@@ -9,6 +9,8 @@ export const viewerId = (name: string): string => `calmlens-${name}-${++ids}`;
 
 /** A viewer mounted into an element, which it owns the children of. */
 export interface AssetViewer<O extends ViewerOptions = ViewerOptions> {
+  /** The last error that caused the viewer to enter the `error` state, if any. */
+  readonly error?: Error;
   /** Shows new options, loading again only when what is shown changed. */
   update(options: O): void;
   /** Stops loading and empties the element. */
@@ -32,6 +34,17 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
   #key?: string;
   #refs?: readonly unknown[];
   #abort?: AbortController;
+  #error?: Error;
+
+  /** The last error recorded before entering the `error` state. */
+  get error(): Error | undefined {
+    return this.#error;
+  }
+
+  protected recordError(error: unknown): void {
+    this.#error =
+      error instanceof Error ? error : new Error(error ? String(error) : "Viewer failed to load");
+  }
 
   /** Call `update` with the first options once constructed. */
   constructor(root: HTMLElement, kind: string) {
@@ -80,12 +93,16 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
     this.#abort = abort;
     this.messages = resolveViewerMessages(messages);
     this.urls = new ViewerUrls(options);
+    this.#error = undefined;
     this.state = "loading";
     void (async () => {
       try {
         await this.load(abort.signal);
-      } catch {
-        if (!abort.signal.aborted) this.fail();
+      } catch (error) {
+        if (!abort.signal.aborted) {
+          this.recordError(error);
+          this.fail();
+        }
       }
     })();
   }

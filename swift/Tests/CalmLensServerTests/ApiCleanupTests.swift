@@ -429,4 +429,27 @@ struct ApiCleanupTests {
     #expect(unfeaturedEvents.count == 1)
     #expect(unfeaturedEvents.first?.type == .postUnfeatured)
   }
+
+  @Test func projectUsageReturnsMonthlyAndYearlyTotals() async throws {
+    // 2026-10-15T12:00:00Z
+    let nowMs = 1_792_065_600_000
+    let mock = try MockServerClient(now: { nowMs })
+    _ = try await mock.text.classify("hi", .init(name: "note.txt"))
+
+    let month = try await mock.projects.retrieveUsage()
+    #expect(month.period.kind == .month)
+    #expect(month.period.start == 1_790_812_800_000)
+    #expect(month.period.end == 1_793_491_199_999)
+    #expect(month.updatedAt == Double(nowMs))
+    let textMeter = try #require(month.meters.first { $0.meter == .textClassificationTokens })
+    #expect(textMeter.quantity == 1)
+    #expect(textMeter.daily.count == 1)
+    #expect(textMeter.daily.first?.date == "2026-10-15")
+    #expect(textMeter.daily.first?.quantity == 1)
+
+    let year = try await mock.projects.retrieveUsage(.init(period: .year))
+    #expect(year.period.kind == .year)
+    #expect(year.period.start == 1_760_486_400_000)
+    #expect(year.period.end == Double(nowMs))
+  }
 }

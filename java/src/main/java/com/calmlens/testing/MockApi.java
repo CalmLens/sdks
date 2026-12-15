@@ -315,7 +315,7 @@ final class MockApi {
       "lenses.list", "lenses.iterate", "lenses.create", "lenses.retrieve", "lenses.update", "lenses.delete",
       "lenses.ensure",
       "uploaders.list", "uploaders.iterate", "uploaders.retrieve", "uploaders.create", "uploaders.update", "uploaders.ensure", "uploaders.delete",
-      "projects.retrieveSettings", "projects.replaceSettings", "projects.updateSettings",
+      "projects.retrieveSettings", "projects.retrieveUsage", "projects.replaceSettings", "projects.updateSettings",
       "metadataFields.list", "metadataFields.retrieve", "metadataFields.create", "metadataFields.update", "metadataFields.ensure", "metadataFields.delete");
 
   /** A request URL's path after the API or CDN base URL, with its segments decoded. */
@@ -393,6 +393,7 @@ final class MockApi {
         case "POST uploaders" -> Set.of("uploaders.create");
         case "PUT uploaders" -> Set.of("uploaders.ensure");
         case "GET settings" -> Set.of("projects.retrieveSettings");
+        case "GET usage" -> Set.of("projects.retrieveUsage");
         case "PUT settings" -> Set.of("projects.replaceSettings");
         case "PATCH settings" -> Set.of("projects.updateSettings");
         case "GET metadata-fields" -> Set.of("metadataFields.list");
@@ -709,12 +710,16 @@ final class MockApi {
   private static final Pattern TRANSFORM_COLOUR = Pattern.compile("^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$");
   /** The colour options' keys, in a fixed order, with {@code *} for a list's items. */
   private static final List<String> TRANSFORM_COLOUR_KEYS = com.calmlens.internal.CdnUrls.TRANSFORM_COLOUR_KEYS.stream().sorted().toList();
-  /** The punctuation beyond Latin-1 that every overlay font draws. */
+  /** The Latin Extended-A and punctuation characters beyond Latin-1 that every overlay font draws. */
+  private static final String LATIN_EXT_A_CHARACTERS = "ĀāĂăĄąĆćČčĎďĒēĘęĚěĞğĪīİıŁłŃńŇňŌōŐőŒœŘřŚśŞşŠšŤťŪūŮůŰűŹźŻżŽž";
   private static final String OVERLAY_PUNCTUATION = "‘’‚“”„–—…•€™‹›";
 
-  /** Whether every overlay font draws a character: printable ASCII, Latin-1 less the soft hyphen, and common punctuation. */
+  /** Whether every overlay font draws a character: printable ASCII, Latin-1 less the soft hyphen, European Latin Extended-A, common punctuation, and newline. */
   private static boolean isOverlayCharacter(int character) {
-    return character >= 0x20 && character <= 0x7e || character >= 0xa0 && character <= 0xff && character != 0xad
+    return character == '\n'
+        || character >= 0x20 && character <= 0x7e
+        || character >= 0xa0 && character <= 0xff && character != 0xad
+        || LATIN_EXT_A_CHARACTERS.indexOf(character) >= 0
         || OVERLAY_PUNCTUATION.indexOf(character) >= 0;
   }
 
@@ -919,6 +924,7 @@ final class MockApi {
         case "POST uploaders": created = true; return createUploader(body, now);
         case "PUT uploaders": return ensureUploaders(body, now);
         case "GET settings": return toProjectSettings();
+        case "GET usage": return toProjectUsage(q);
         case "PUT settings": return replaceProjectSettings(body);
         case "PATCH settings": return patchProjectSettings(body);
         case "GET metadata-fields": return toMetadataFields();
@@ -4455,6 +4461,8 @@ final class MockApi {
   private static final Pattern EMAIL = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
   /** How a project checks visitors are people (ProjectConfiguration.ts, HUMAN_CHECK_MODES). */
   private static final List<String> HUMAN_CHECK_MODES = List.of("off", "invisible", "always");
+  private static final List<String> STREAM_MAX_RESOLUTIONS = List.of("1080p", "1440p", "2160p");
+  private static final List<String> USAGE_PERIODS = List.of("month", "year");
   private static final List<String> DISCUSSION_PREMODERATIONS = List.of("off", "new-authors", "all");
   private static final List<String> DISCUSSION_SORTS = List.of("newest", "oldest", "top");
   private static final List<String> POST_STATUSES = List.of("published", "limited", "pending", "removed", "deleted");
@@ -5388,6 +5396,7 @@ final class MockApi {
     settings.addProperty("trashRetentionDays", 30);
     settings.addProperty("storeSensitiveMetadata", false);
     settings.addProperty("streamingEnabled", false);
+    settings.addProperty("streamingMaxResolution", "2160p");
     settings.addProperty("autoTaggingEnabled", false);
     settings.addProperty("aiMediaSearchEnabled", false);
     settings.add("remoteUrlRule", JsonNull.INSTANCE);
@@ -5437,6 +5446,10 @@ final class MockApi {
       JsonElement hc = settings.get("humanCheck");
       if (!(allowMergePatchNulls && hc.isJsonNull())) checkEnum(hc, "settings.humanCheck", HUMAN_CHECK_MODES);
     }
+    if (settings.has("streamingMaxResolution")) {
+      JsonElement mr = settings.get("streamingMaxResolution");
+      if (!(allowMergePatchNulls && mr.isJsonNull())) checkEnum(mr, "settings.streamingMaxResolution", STREAM_MAX_RESOLUTIONS);
+    }
     if (settings.has("nativeApps")) {
       JsonElement na = settings.get("nativeApps");
       if (!(allowMergePatchNulls && na.isJsonNull()) && !(na instanceof JsonPrimitive p && p.isBoolean()))
@@ -5480,6 +5493,65 @@ final class MockApi {
     if (canonical(toProjectSettings().get("settings")).equals(before)) projectSettingsValues = previous;
     else settingsRevision += 1;
     return toProjectSettings();
+  }
+
+  private JsonObject toProjectUsage(JsonObject q) throws Failure {
+    rejectUnknownKeys(q, "", List.of("period"));
+    String periodKind = "month";
+    if (q.has("period")) {
+      checkEnum(q.get("period"), "period", USAGE_PERIODS);
+      periodKind = q.get("period").getAsString();
+    }
+    long now = now();
+    java.time.ZonedDateTime current = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneOffset.UTC);
+    long startMs;
+    long endMs;
+    if ("year".equals(periodKind)) {
+      int prevYear = current.getYear() - 1;
+      int day = Math.min(current.getDayOfMonth(), java.time.YearMonth.of(prevYear, current.getMonth()).lengthOfMonth());
+      startMs = java.time.ZonedDateTime.of(prevYear, current.getMonthValue(), day, 0, 0, 0, 0, java.time.ZoneOffset.UTC).toInstant().toEpochMilli();
+      endMs = now;
+    } else {
+      java.time.ZonedDateTime monthStart = current.withDayOfMonth(1).truncatedTo(java.time.temporal.ChronoUnit.DAYS);
+      startMs = monthStart.toInstant().toEpochMilli();
+      endMs = monthStart.plusMonths(1).toInstant().toEpochMilli() - 1;
+    }
+    String today = current.toLocalDate().toString();
+    long imageCount = 0;
+    long textCount = 0;
+    for (JsonObject asset : projectAssets()) {
+      String type = str(asset, "type");
+      if ("image".equals(type)) imageCount++;
+      else if ("plaintext-document".equals(type)) textCount++;
+    }
+    JsonArray meters = new JsonArray();
+    for (String name : List.of("asset_search", "asset_media_search_indexing", "asset_storage_mb_hours", "asset_read",
+        "image_transformed", "website_ingestion", "text_classification_tokens", "image_classification",
+        "ocr_classification", "stream_encoding_minutes")) {
+      long quantity = "image_classification".equals(name) ? imageCount : "text_classification_tokens".equals(name) ? textCount : 0;
+      JsonObject m = new JsonObject();
+      m.addProperty("meter", name);
+      m.addProperty("quantity", quantity);
+      JsonArray daily = new JsonArray();
+      if (quantity > 0) {
+        JsonObject point = new JsonObject();
+        point.addProperty("date", today);
+        point.addProperty("quantity", quantity);
+        daily.add(point);
+      }
+      m.add("daily", daily);
+      meters.add(m);
+    }
+    JsonObject period = new JsonObject();
+    period.addProperty("kind", periodKind);
+    period.addProperty("start", startMs);
+    period.addProperty("end", endMs);
+    JsonObject usage = new JsonObject();
+    usage.addProperty("projectId", projectId);
+    usage.add("period", period);
+    usage.addProperty("updatedAt", now);
+    usage.add("meters", meters);
+    return usage;
   }
 
   /**

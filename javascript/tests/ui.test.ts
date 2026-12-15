@@ -418,7 +418,7 @@ describe("resolveTheme", () => {
     expect(resolveTheme({ text: "#fff" })).toMatchObject({
       text: "#fff",
       muted: "rgba(255, 255, 255, 0.72)",
-      border: "rgba(255, 255, 255, 0.12)",
+      border: "rgba(255, 255, 255, 0.16)",
       surface: "rgba(255, 255, 255, 0.04)",
     });
   });

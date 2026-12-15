@@ -449,7 +449,10 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
       // Pages load as they are shown, so a URL that expired since the document opened fails
       // here: open the document again from a fresh URL, at the same page.
       const fresh = this.#recovering ? undefined : this.urls.refresh("rendered");
-      if (!fresh) return this.fail();
+      if (!fresh) {
+        this.recordError(error);
+        return this.fail();
+      }
       this.#recovering = true;
       try {
         const url = await fresh;
@@ -465,8 +468,11 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
         void this.#document?.loadingTask.destroy();
         this.#document = reopened;
         await this.#render(signal);
-      } catch {
-        if (!signal?.aborted && render === this.#renders) this.fail();
+      } catch (retryError) {
+        if (!signal?.aborted && render === this.#renders) {
+          this.recordError(retryError);
+          this.fail();
+        }
       }
     } finally {
       pdfPage?.cleanup?.();

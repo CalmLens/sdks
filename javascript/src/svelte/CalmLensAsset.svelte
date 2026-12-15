@@ -113,6 +113,7 @@
   const loadKey = $derived(getAssetViewKey(view));
   const ratio = $derived(getAssetAspectRatio(view, sessionState.info, aspectRatio));
   let load: "loading" | "loaded" | "error" = $state("loading");
+  let loadError: Error | undefined = $state();
   let instant = $state(false);
   let loadStartedAt = 0;
   let played = $state(0);
@@ -126,7 +127,10 @@
   });
   const streams = new MediaStreamPlayer((element) => {
     if (!onExpired) return false;
-    session.mediaFailed(failedAt(element));
+    session.mediaFailed(
+      failedAt(element),
+      new Error(element.error?.message || "Failed to load media stream"),
+    );
     return true;
   });
   const viewers = new AssetViewerMount();
@@ -147,8 +151,11 @@
     const viewerKind = isMountedViewerKind(view.kind) ? view.kind : undefined;
     const viewerOptions = getMountedViewerOptions(options, session);
     untrack(() =>
-      viewers.update(rootEl, viewerKind, viewerOptions, (viewerState) => {
-        if (viewerState !== "loading") load = viewerState;
+      viewers.update(rootEl, viewerKind, viewerOptions, (viewerState, error) => {
+        if (viewerState !== "loading") {
+          loadError = error;
+          load = viewerState;
+        }
       }),
     );
   });
@@ -164,6 +171,7 @@
   $effect.pre(() => {
     void loadKey;
     load = "loading";
+    loadError = undefined;
     instant = false;
     played = 0;
   });
@@ -180,11 +188,15 @@
   });
   $effect(() => {
     if (load === "loaded") untrack(() => onLoad?.());
-    if (load === "error") untrack(() => onError?.());
+    if (load === "error")
+      untrack(() =>
+        onError?.(loadError ?? sessionState.error ?? new Error("Failed to load asset")),
+      );
   });
   // What was shown of an available asset failed to load: a load error.
   $effect(() => {
-    if (sessionState.failed) untrack(() => onError?.());
+    if (sessionState.failed)
+      untrack(() => onError?.(sessionState.error ?? new Error("Failed to load asset")));
   });
   const availability = $derived(
     view.kind === "unavailable"
@@ -215,7 +227,12 @@
 
   const onMediaError = (event: Event) => {
     const element = event.currentTarget as HTMLMediaElement;
-    if (!streams.recover(element)) session.mediaFailed(failedAt(element));
+    if (!streams.recover(element)) {
+      session.mediaFailed(
+        failedAt(element),
+        new Error(element.error?.message || "Failed to load media"),
+      );
+    }
   };
   const onLoadedMetadata = (event: Event) => {
     session.mediaLoaded(event.currentTarget as HTMLMediaElement);
@@ -260,7 +277,7 @@
       decoding="async"
       fetchpriority={fetchPriority}
       onload={onImageLoad}
-      onerror={() => session.failed()}
+      onerror={() => session.failed(new Error("Failed to load image"))}
     />
   {/key}
 {/snippet}

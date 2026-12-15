@@ -10,11 +10,14 @@ module CalmLens
 
     # A colour: hex RGB or RGBA (3, 4, 6 or 8 digits), the `#` optional, or `transparent`.
     COLOUR = /\A#?(?:\h{3}|\h{4}|\h{6}|\h{8})\z/
+    LATIN_EXT_A_CHARACTERS = 'ĀāĂăĄąĆćČčĎďĒēĘęĚěĞğĪīİıŁłŃńŇňŌōŐőŒœŘřŚśŞşŠšŤťŪūŮůŰűŹźŻżŽž'
     # The characters overlay text may use, which every overlay font draws: printable ASCII,
-    # Latin-1 less the soft hyphen, and common punctuation.
+    # Latin-1 less the soft hyphen, common Central/Eastern European Latin Extended-A letters, and
+    # common punctuation.
     OVERLAY_CHARACTERS = Set.new(
       (0x20..0x7e).map { |code| code.chr(Encoding::UTF_8) } +
       (0xa0..0xff).reject { |code| code == 0xad }.map { |code| code.chr(Encoding::UTF_8) } +
+      LATIN_EXT_A_CHARACTERS.chars +
       '‘’‚“”„–—…•€™‹›'.chars
     ).freeze
     COLOUR_MESSAGE = 'Use a hex colour, such as `ff0000`, `ff000080` with alpha, or `transparent`.'
@@ -28,7 +31,11 @@ module CalmLens
       overlays = option(options, 'overlays')
       (overlays.is_a?(Array) ? overlays : []).each_with_index do |overlay, index|
         text = overlay.is_a?(Hash) ? option(overlay, 'text') : nil
-        unsupported = text.is_a?(String) ? text.chars.uniq.reject { |character| OVERLAY_CHARACTERS.include?(character) } : []
+        unsupported = if text.is_a?(String)
+                        text.chars.uniq.reject { |character| character == "\n" || OVERLAY_CHARACTERS.include?(character) }
+                      else
+                        []
+                      end
         next if unsupported.empty?
 
         characters = unsupported.map { |character| JSON.generate(character) }.join(', ')

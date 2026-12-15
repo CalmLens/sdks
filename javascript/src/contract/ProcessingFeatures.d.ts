@@ -29,6 +29,11 @@ declare const PROCESSING_FEATURES_SCHEMA: zod.ZodObject<{
   }, zod.core.$strict>>>;
   streaming: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
     enabled: zod.ZodBoolean;
+    maxResolution: zod.ZodOptional<zod.ZodEnum<{
+      "1080p": "1080p";
+      "1440p": "1440p";
+      "2160p": "2160p";
+    }>>;
   }, zod.core.$strict>>>;
   autoTagging: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
     enabled: zod.ZodBoolean;

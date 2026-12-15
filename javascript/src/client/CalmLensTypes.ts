@@ -105,6 +105,8 @@ import type {
   GetHashListsResponse,
   GetLensesQuery,
   GetPostsResponse,
+  GetProjectUsageQuery,
+  GetProjectUsageResponse,
   GetThreadsResponse,
   GetUploadersQuery,
   GetUploadersResponse,
@@ -278,7 +280,38 @@ export type SearchAssetsOptions = Partial<AssetSearchQuery> & { query: string };
 /** Image transform options, applied in one pass. */
 export interface ImageTransformOptions {
   /** The output format. `auto`, or leaving it out, serves the best format the browser accepts. */
-  format?: "auto" | "jpg" | "png" | "webp" | "avif" | "gif";
+  format?: "auto" | "jpg" | "png" | "webp" | "avif" | "gif" | "pdf" | "mp4";
+  /** Start time or frame position in seconds on a video, 0 or more. */
+  time?: number;
+  /** Length of a video clip or animated GIF in seconds, 0.1 to 30. */
+  duration?: number;
+  /** Whether a video clip keeps its soundtrack (`false` mutes it). */
+  audio?: boolean;
+  /** Frames per second for a video clip or animated GIF, 1 to 60. */
+  fps?: number;
+  /** Playback speed multiplier for a video clip or animated GIF, 0.25 to 4. */
+  speed?: number;
+  /** Seconds to fade in video and audio from black or silence, 0 to 10. */
+  fadeIn?: number;
+  /** Seconds to fade out video and audio to black or silence, 0 to 10. */
+  fadeOut?: number;
+  /** Generates a contact-sheet thumbnail sprite PNG of a video preview: `true` for a 5x5 grid or an object setting grid layout and tile width. */
+  sprite?:
+    | boolean
+    | {
+        /** Number of thumbnail columns in the sprite grid, 1 to 20. */
+        columns?: number;
+        /** Number of thumbnail rows in the sprite grid, 1 to 20. */
+        rows?: number;
+        /** Width of each thumbnail tile in pixels, 32 to 640. */
+        width?: number;
+        /** Seconds between sprite thumbnails, 0.5 to 300. */
+        interval?: number;
+      };
+  /** Draws one page of a PDF or rendered document (1-based) as an image. */
+  page?: number;
+  /** Selects PDF pages to extract into a PDF, such as `1-3` or `1-3,5` (1-based, up to 200 pages). */
+  pages?: string;
   /** Width in pixels, 1 to 10,000 after `dpr`, or `auto` to choose a width from browser hints. */
   width?: number | "auto";
   /** The height in pixels, 1 to 10,000 after `dpr`. */
@@ -333,6 +366,34 @@ export interface ImageTransformOptions {
   flip?: "h" | "v" | "hv";
   /** The gamma. */
   gamma?: number;
+  /** Corner radius in pixels, 1 to 10,000 after `dpr`, or `max` for a circular or pill mask. */
+  radius?: number | "max";
+  /** Converts the image to grayscale. */
+  grayscale?: boolean;
+  /** Applies a warm sepia tone. */
+  sepia?: boolean;
+  /** Inverts image colours. */
+  invert?: boolean;
+  /** Tints the image towards this hex colour. */
+  tint?: string;
+  /** Maps luminance from `dark` (shadows) to `light` (highlights). */
+  duotone?: {
+    /** Shadow colour. */
+    dark: string;
+    /** Highlight colour. */
+    light: string;
+  };
+  /** Draws a drop shadow behind the image. */
+  shadow?: {
+    /** Shadow blur radius in pixels, 0 to 200, before `dpr`. */
+    blur?: number;
+    /** Horizontal shadow offset in pixels, before `dpr`. */
+    x?: number;
+    /** Vertical shadow offset in pixels, before `dpr`. */
+    y?: number;
+    /** Shadow colour: `#00000080` if unset. */
+    color?: string;
+  };
   /** `foreground` removes the background. */
   segment?: "foreground";
   /** Where to keep when cropping: a side, `face`, `auto`, or a point. */
@@ -391,18 +452,28 @@ export interface ImageTransformOptions {
   overlays?: Array<{
     /** The ID of an image asset of the same project to draw, such as a logo. It must be public and allowed by moderation. Give `asset` or `text`. */
     asset?: string;
-    /** Text to draw, on one line, up to 100 characters: Latin letters, digits, spaces and common punctuation and symbols. */
+    /** Text to draw, up to 100 characters and 10 lines (`\n`): European Latin letters, digits, spaces and common punctuation and symbols. */
     text?: string;
     /** The text's font: `sans` if unset. */
     font?: "sans" | "serif" | "mono";
     /** Draws the text in bold. */
     bold?: boolean;
+    /** Alignment for multi-line text overlays: `left` if unset. */
+    align?: "left" | "center" | "right";
     /** The text's size in pixels, 4 to 400, before `dpr`: 32 if unset. */
     size?: number;
     /** The text colour: white if unset. */
     color?: string;
+    /** Outline colour around overlay text. */
+    strokeColor?: string;
+    /** Outline width in pixels around overlay text, before `dpr`. */
+    strokeWidth?: number;
     /** Draws a box of this colour behind the text. */
     background?: string;
+    /** Corner radius in pixels for an image layer or text background box, before `dpr`, or `max` for a circular or pill mask. */
+    radius?: number | "max";
+    /** Clockwise rotation angle in degrees around the layer's centre. */
+    rotate?: number;
     /** Where the layer is placed: `center` if unset. */
     gravity?:
       | "center"
@@ -424,6 +495,8 @@ export interface ImageTransformOptions {
     opacity?: number;
     /** Repeats the layer across the whole image, from its position. */
     tile?: boolean;
+    /** Pixels of space between repeated tiles, before `dpr`: 0 if unset. Applies when `tile` is `true`. */
+    gap?: number;
   }>;
 }
 // </generated: image-transform-options>
@@ -1135,6 +1208,14 @@ export type { MetadataFieldsResource };
 /** A project's settings, with defaults filled in. */
 export type PublicProjectSettings = SharedPublicProjectSettings;
 export type { ProjectSettingsResource };
+/** Options for `projects.retrieveUsage`. */
+export type RetrieveProjectUsageOptions = GetProjectUsageQuery;
+/** A project's usage totals and daily counts for the requested period. */
+export type ProjectUsage = GetProjectUsageResponse;
+/** Total and daily counts for one usage meter. */
+export type ProjectUsageMeter = ProjectUsage["meters"][number];
+/** Usage recorded on a single UTC day (`YYYY-MM-DD`). */
+export type ProjectUsageDailyPoint = ProjectUsageMeter["daily"][number];
 /** Send the `revision` you read to refuse settings changed since. Settings left out return to their defaults. */
 export type ReplaceProjectSettingsOptions = Omit<PutProjectSettingsBody, "settings"> & {
   /** The complete settings. Settings left out return to their defaults. */

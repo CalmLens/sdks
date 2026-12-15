@@ -106,6 +106,7 @@ module CalmLens
       'posts.update' => %w[featured postId revision status].freeze,
       'projects.replaceSettings' => %w[revision searchIndexingBudgetUnits settings].freeze,
       'projects.retrieveSettings' => %w[].freeze,
+      'projects.retrieveUsage' => %w[period].freeze,
       'projects.updateSettings' => %w[revision searchIndexingBudgetUnits settings].freeze,
       'text.classify' => %w[
         altText authorId context externalId externalUrl folderId metadata name overwrite parentId

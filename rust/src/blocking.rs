@@ -417,6 +417,8 @@ pub struct ProjectsClient<'a>(&'a ServerClient);
 blocking_methods!(ProjectsClient => projects {
     /// See [`crate::ProjectsClient::retrieve_settings`].
     fn retrieve_settings() -> Result<ProjectSettingsResource>;
+    /// See [`crate::ProjectsClient::retrieve_usage`].
+    fn retrieve_usage(options: RetrieveProjectUsage) -> Result<ProjectUsage>;
     /// See [`crate::ProjectsClient::replace_settings`].
     fn replace_settings(options: ReplaceProjectSettings) -> Result<ProjectSettingsResource>;
     /// See [`crate::ProjectsClient::update_settings`].

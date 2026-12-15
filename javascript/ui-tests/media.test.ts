@@ -203,17 +203,21 @@ describe("CalmLensVideo with hls.js", () => {
   });
 
   it("plays the stream through the hls.js the app registers", async () => {
-    const loaded: { stream: string; media: HTMLMediaElement }[] = [];
+    const loaded: { stream: string; media: HTMLMediaElement; config: unknown }[] = [];
     class FakeHls {
       static Events = { ERROR: "hlsError" };
       static isSupported = () => true;
       #stream = "";
+      #config: unknown;
+      constructor(config?: unknown) {
+        this.#config = config;
+      }
       on() {}
       loadSource(stream: string) {
         this.#stream = stream;
       }
       attachMedia(media: HTMLMediaElement) {
-        loaded.push({ stream: this.#stream, media });
+        loaded.push({ stream: this.#stream, media, config: this.#config });
       }
       stopLoad() {}
       destroy() {}
@@ -226,8 +230,22 @@ describe("CalmLensVideo with hls.js", () => {
       // Compared as plain values: Bun on Linux runs out of memory formatting a happy-dom element
       // into the failure message each retry builds before hls.js has loaded.
       await waitFor(() =>
-        expect(loaded.map(({ stream, media }) => ({ stream, video: media === video }))).toEqual([
-          { stream: `${ASSET}/hls/index.m3u8`, video: true },
+        expect(
+          loaded.map(({ stream, media, config }) => ({
+            stream,
+            video: media === video,
+            config,
+          })),
+        ).toEqual([
+          {
+            stream: `${ASSET}/hls/index.m3u8`,
+            video: true,
+            config: {
+              capLevelToPlayerSize: true,
+              startLevel: 0,
+              abrEwmaDefaultEstimate: 250_000,
+            },
+          },
         ]),
       );
       expect(video.hasAttribute("src")).toBe(false);

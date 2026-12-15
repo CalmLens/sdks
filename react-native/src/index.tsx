@@ -6,6 +6,7 @@
 export * from "./hooks";
 import { requireNativeModule, requireNativeView } from "expo";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { nextMeasuredHeight, resolveAutoSizeStyle } from "./autoSize";
 import {
   type NativeSyntheticEvent,
   Platform,
@@ -424,16 +425,16 @@ export function CalmLensMediaPicker({
 
 const useAutoSizeStyle = (style: StyleProp<ViewStyle>) => {
   const [measuredHeight, setMeasuredHeight] = useState<number>();
-  const flat = StyleSheet.flatten(style);
-  const hasExplicitHeight = flat?.height !== undefined;
+  const { resolvedStyle, autoSize } = resolveAutoSizeStyle(
+    style,
+    measuredHeight,
+    StyleSheet.flatten,
+  );
   return {
-    resolvedStyle:
-      !hasExplicitHeight && measuredHeight !== undefined && measuredHeight > 0
-        ? ([style, { height: measuredHeight }] as StyleProp<ViewStyle>)
-        : style,
+    resolvedStyle,
+    autoSize,
     onAutoSize: (event: Event<{ height: number }>) => {
-      const next = event.nativeEvent?.height;
-      if (typeof next === "number" && next > 0) setMeasuredHeight(next);
+      setMeasuredHeight((prev) => nextMeasuredHeight(prev, event.nativeEvent?.height));
     },
   };
 };
@@ -466,6 +467,7 @@ export function CalmLensComments({
       theme={themeProp(theme)}
       token={resolvedToken}
       onCommentPosted={(event: Event<PostedComment>) => onCommentPosted?.(event.nativeEvent)}
+      autoSize={Platform.OS === "ios" ? autoSize.autoSize : undefined}
       onAutoSize={autoSize.onAutoSize}
       style={autoSize.resolvedStyle}
     />
@@ -581,6 +583,7 @@ export function CalmLensUploader({
       onUploaded={(event: Event<UploadedFile>) => onUploaded?.(event.nativeEvent)}
       onRejected={(event: Event<UploadedFile>) => onRejected?.(event.nativeEvent)}
       onFailed={(event: Event<UploadFailure>) => onFailed?.(event.nativeEvent)}
+      autoSize={Platform.OS === "ios" ? autoSize.autoSize : undefined}
       onAutoSize={autoSize.onAutoSize}
       style={autoSize.resolvedStyle}
     />
@@ -674,6 +677,7 @@ export function CalmLensTextViewer({ text, theme, style }: CalmLensTextViewerPro
       kind="text"
       text={text}
       theme={themeProp(theme)}
+      autoSize={Platform.OS === "ios" ? autoSize.autoSize : undefined}
       onAutoSize={autoSize.onAutoSize}
       style={autoSize.resolvedStyle}
     />
@@ -695,6 +699,7 @@ export function CalmLensSpreadsheetViewer({
       pageSize={pageSize}
       messages={messages}
       theme={themeProp(theme)}
+      autoSize={Platform.OS === "ios" ? autoSize.autoSize : undefined}
       onAutoSize={autoSize.onAutoSize}
       style={autoSize.resolvedStyle}
     />
@@ -716,6 +721,7 @@ export function CalmLensDocumentViewer({
       initialPage={initialPage}
       messages={messages}
       theme={themeProp(theme)}
+      autoSize={Platform.OS === "ios" ? autoSize.autoSize : undefined}
       onAutoSize={autoSize.onAutoSize}
       style={autoSize.resolvedStyle}
     />
@@ -846,6 +852,7 @@ export function CalmLensComposer({
       cancellable={onCancel !== undefined}
       onSubmit={(event: Event<ComposerSubmission>) => onSubmit(event.nativeEvent)}
       onCancel={() => onCancel?.()}
+      autoSize={Platform.OS === "ios" ? autoSize.autoSize : undefined}
       onAutoSize={autoSize.onAutoSize}
       style={autoSize.resolvedStyle}
     />

@@ -94,6 +94,26 @@ export class ViewerUrls {
 
 export const DEFAULT_MAX_TEXT_BYTES = 2 * 1024 * 1024;
 
+/** Failed resource load with its HTTP status and CDN error code, if any. */
+export class ViewerResourceError extends Error {
+  readonly status: number | undefined;
+  readonly code: string | undefined;
+  constructor(message: string, status?: number, code?: string) {
+    super(message);
+    this.name = "ViewerResourceError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export interface FetchViewerTextOptions {
+  /**
+   * When true for a response's HTTP status and CDN error code, stops without refreshing `onExpired`
+   * and throws `ViewerResourceError` so the caller can fall back to another resource.
+   */
+  fallbackOn?: (status: number, code?: string) => boolean;
+}
+
 const readResponseWithLimit = async (
   response: Response,
   maxBytes: number,
@@ -145,6 +165,7 @@ export const fetchViewerTextWithLimit = async (
   resource: ViewerResource,
   signal: AbortSignal,
   maxBytes = DEFAULT_MAX_TEXT_BYTES,
+  options: FetchViewerTextOptions = {},
 ): Promise<{ text: string; truncated: boolean }> => {
   let url = await urls.get(resource);
   for (;;) {
@@ -158,12 +179,30 @@ export const fetchViewerTextWithLimit = async (
       urls.loaded(resource);
       return await readResponseWithLimit(response, maxBytes, signal);
     }
-    if (response && (await responseCode(response)) === "asset/not-available") {
+    const code = response ? await responseCode(response) : undefined;
+    if (code === "asset/not-available") {
       urls.unavailable();
-      throw new Error(`The ${resource} resource is not available`);
+      throw new ViewerResourceError(
+        `The ${resource} resource is not available`,
+        response?.status,
+        code,
+      );
+    }
+    if (response && options.fallbackOn?.(response.status, code)) {
+      throw new ViewerResourceError(
+        `Could not load the ${resource} resource`,
+        response.status,
+        code,
+      );
     }
     const fresh = urls.refresh(resource);
-    if (!fresh) throw new Error(`Could not load the ${resource} resource`);
+    if (!fresh) {
+      throw new ViewerResourceError(
+        `Could not load the ${resource} resource`,
+        response?.status,
+        code,
+      );
+    }
     url = await fresh;
   }
 };

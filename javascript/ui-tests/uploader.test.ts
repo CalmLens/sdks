@@ -133,6 +133,50 @@ for (const binding of BINDINGS) {
   });
 
   describe(`${binding.name} uploader`, () => {
+    it("uses a custom fetch on POST /assets instead of XHR uploadFetch when provided", async () => {
+      const requests: { url: string; method: string }[] = [];
+      const customFetch = mock(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url =
+          typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        const { pathname } = new URL(url);
+        const method = init?.method ?? "GET";
+        requests.push({ url: pathname, method });
+        if (pathname.endsWith("/theme")) {
+          return Response.json({ theme: null, humanCheck: "off" });
+        }
+        if (method === "POST" && pathname.endsWith("/assets")) {
+          return Response.json(
+            {
+              id: "asset_custom_fetch",
+              type: "image",
+              upload: { status: "completed" },
+              classification: { status: "completed", moderation: { decision: "allowed" } },
+            },
+            { status: 201 },
+          );
+        }
+        return Response.json({}, { status: 404 });
+      }) as unknown as typeof fetch;
+
+      const uploaded: CalmLensUpload[] = [];
+      mounted = binding.mountUploader({
+        uploaderId: PRESET_ID,
+        projectId: "proj_custom_fetch",
+        token: mockPreset("allowed").token,
+        baseUrl: "https://api.custom-fetch.test/v1",
+        fetch: customFetch,
+        messages,
+        onUploaded: (upload) => uploaded.push(upload),
+      });
+      binding.pick(mounted, [photo("custom.png")]);
+
+      await waitFor(() => expect(statuses(mounted!.container)).toEqual(["msg:allowed"]));
+      expect(uploaded.map((entry) => entry.assetId)).toEqual(["asset_custom_fetch"]);
+      expect(requests.some((req) => req.method === "POST" && req.url.endsWith("/assets"))).toBe(
+        true,
+      );
+    });
+
     it("uploads a picked file through the uploader and reports the decision", async () => {
       const uploaded: CalmLensUpload[] = [];
       mounted = binding.mountUploader({

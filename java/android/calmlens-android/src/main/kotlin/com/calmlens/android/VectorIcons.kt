@@ -203,4 +203,44 @@ internal object CalmLensVectors {
       }
     }
   }
+
+  val CheckCircle: ImageVector by lazy {
+    strokeIcon("CalmLensCheckCircle") {
+      moveTo(21f, 12f)
+      arcToRelative(9f, 9f, 0f, true, true, -18f, 0f)
+      arcToRelative(9f, 9f, 0f, true, true, 18f, 0f)
+      moveTo(9f, 12f)
+      lineTo(11f, 14f)
+      lineTo(15f, 10f)
+    }
+  }
+
+  val AlertTriangle: ImageVector by lazy {
+    strokeIcon("CalmLensAlertTriangle") {
+      moveTo(10.3f, 3.9f)
+      lineTo(1.8f, 18f)
+      arcToRelative(2f, 2f, 0f, false, false, 1.7f, 3f)
+      lineTo(20.5f, 21f)
+      arcToRelative(2f, 2f, 0f, false, false, 1.7f, -3f)
+      lineTo(13.7f, 3.9f)
+      arcToRelative(2f, 2f, 0f, false, false, -3.4f, 0f)
+      close()
+      moveTo(12f, 9f)
+      lineTo(12f, 13f)
+      moveTo(12f, 17f)
+      lineTo(12.01f, 17f)
+    }
+  }
+
+  val AlertCircle: ImageVector by lazy {
+    strokeIcon("CalmLensAlertCircle") {
+      moveTo(21f, 12f)
+      arcToRelative(9f, 9f, 0f, true, true, -18f, 0f)
+      arcToRelative(9f, 9f, 0f, true, true, 18f, 0f)
+      moveTo(12f, 8f)
+      lineTo(12f, 12f)
+      moveTo(12f, 16f)
+      lineTo(12.01f, 16f)
+    }
+  }
 }

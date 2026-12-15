@@ -34,6 +34,7 @@ enum MockValidation {
     ("PATCH uploaders/*", "uploaders.update"),
     ("DELETE uploaders/*", "uploaders.delete"),
     ("GET projects/*/settings", "projects.retrieveSettings"),
+    ("GET projects/*/usage", "projects.retrieveUsage"),
     ("PUT projects/*/settings", "projects.replaceSettings"),
     ("PATCH projects/*/settings", "projects.updateSettings"),
     ("GET projects/*/metadata-fields", "metadataFields.list"),

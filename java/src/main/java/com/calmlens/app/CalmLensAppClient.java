@@ -137,7 +137,16 @@ public final class CalmLensAppClient {
    * @param upload the file
    * @return the upload, usually still processing
    */
-  public UploadedAsset create(AppUpload upload) { return submit(upload, false); }
+  public UploadedAsset create(AppUpload upload) { return create(upload, null); }
+
+  /**
+   * Uploads a file and returns without waiting for its moderation decision.
+   *
+   * @param upload the file
+   * @param onProgress receives byte-level upload progress, or {@code null}
+   * @return the upload, usually still processing
+   */
+  public UploadedAsset create(AppUpload upload, UploadProgressListener onProgress) { return submit(upload, false, onProgress); }
 
   /**
    * Uploads a file and waits for its moderation decision.
@@ -145,7 +154,16 @@ public final class CalmLensAppClient {
    * @param upload the file
    * @return the upload, processed
    */
-  public UploadedAsset classify(AppUpload upload) { return submit(upload, true); }
+  public UploadedAsset classify(AppUpload upload) { return classify(upload, null); }
+
+  /**
+   * Uploads a file and waits for its moderation decision.
+   *
+   * @param upload the file
+   * @param onProgress receives byte-level upload progress, or {@code null}
+   * @return the upload, processed
+   */
+  public UploadedAsset classify(AppUpload upload, UploadProgressListener onProgress) { return submit(upload, true, onProgress); }
 
   /**
    * Checks an upload this client made. {@link UploadedAsset#decision()} is set when the uploader
@@ -252,7 +270,7 @@ public final class CalmLensAppClient {
     return HumanPass.from(connection.json("POST", path, body, sent, false));
   }
 
-  private UploadedAsset submit(AppUpload upload, boolean wait) {
+  private UploadedAsset submit(AppUpload upload, boolean wait, UploadProgressListener onProgress) {
     Objects.requireNonNull(upload, "upload");
     String token = newToken();
     // A start the human check refused is sent again as a new request, with a new key, unless the
@@ -261,8 +279,11 @@ public final class CalmLensAppClient {
     Map<String, String> auth = authHeaders(token);
     JsonObject fields = new JsonObject();
     fields.addProperty("name", upload.name());
+    long total = upload.size();
+    ProgressReporter reporter = onProgress == null ? null : new ProgressReporter(total, onProgress);
     UploadedAsset uploaded;
     if (upload.text() != null) {
+      if (reporter != null) reporter.emit(0);
       JsonObject body = fields.deepCopy();
       JsonObject content = new JsonObject();
       content.addProperty("plainText", upload.text());
@@ -274,11 +295,13 @@ public final class CalmLensAppClient {
         headers.put("Idempotency-Key", newKey.get());
         return connection.json("POST", uploadsPath() + "?wait=" + wait, body, headers, true);
       }));
+      if (reporter != null) reporter.emit(total);
     } else if (upload.body().length() > partSizeBytes) {
-      uploaded = submitInParts(upload, fields, wait, newKey, auth, token);
+      uploaded = submitInParts(upload, fields, wait, newKey, auth, token, reporter);
     } else {
       String query = "?wait=" + wait + "&contentType=" + CdnUrls.encodeComponent(upload.contentType()) + "&sizeInBytes=" + upload.size();
-      uploaded = UploadedAsset.from(withHumanPass(pass -> sendForm(uploadsPath() + query, fields, upload.contentType(), upload.body(),
+      Transport.Body body = reporter == null ? upload.body() : reporter.track(upload.body(), 0, total);
+      uploaded = UploadedAsset.from(withHumanPass(pass -> sendForm(uploadsPath() + query, fields, upload.contentType(), body,
           "content", newKey.get(), merge(auth, pass))));
     }
     if (token != null) uploadTokens.put(uploaded.id(), token);
@@ -315,7 +338,7 @@ public final class CalmLensAppClient {
    * to the upload's part path, each with its own idempotency key ({@code <key>:part-<n>}).
    */
   private UploadedAsset submitInParts(AppUpload upload, JsonObject fields, boolean wait, java.util.function.Supplier<String> newKey,
-      Map<String, String> auth, String token) {
+      Map<String, String> auth, String token, ProgressReporter reporter) {
     Transport.Body body = upload.body();
     if (!body.replayable()) throw AppConnection.argument("Files larger than the part size need a byte, file or reopenable upload");
     long total = body.length();
@@ -324,14 +347,20 @@ public final class CalmLensAppClient {
     String query = "?wait=" + wait + "&contentType=" + CdnUrls.encodeComponent(upload.contentType()) + "&sizeInBytes=" + firstSize
         + "&partNumber=1&isFinal=false&totalSizeInBytes=" + total;
     String[] key = new String[1];
+    Transport.Body firstBody = body.slice(0, firstSize);
+    if (reporter != null) firstBody = reporter.track(firstBody, 0, firstSize);
+    Transport.Body trackedFirst = firstBody;
     UploadedAsset first = UploadedAsset.from(withHumanPass(pass -> {
       key[0] = newKey.get();
-      return sendForm(uploadsPath() + query, fields, upload.contentType(), body.slice(0, firstSize), "part", key[0], merge(auth, pass));
+      return sendForm(uploadsPath() + query, fields, upload.contentType(), trackedFirst, "part", key[0], merge(auth, pass));
     }));
     if (token != null) uploadTokens.put(first.id(), token);
     // The API replays part 1 of an upload it has seen with this key, with the parts it has: a
     // resumed upload carries on after them instead of sending every part again.
-    if ("completed".equals(first.uploadStatus())) return first;
+    if ("completed".equals(first.uploadStatus())) {
+      if (reporter != null) reporter.emit(total);
+      return first;
+    }
     Long received = first.partsReceived();
     String partPath = uploadsPath() + "/" + CdnUrls.id(first.id()) + "/parts";
     UploadedAsset result = first;
@@ -343,10 +372,12 @@ public final class CalmLensAppClient {
       headers.put("X-CalmLens-Upload", "part");
       headers.put("Content-Type", "application/octet-stream");
       headers.put("Idempotency-Key", key[0] + ":part-" + part);
+      Transport.Body partBody = body.slice(offset, size);
+      if (reporter != null) partBody = reporter.track(partBody, offset, size);
       try {
         // The wait the upload started with applies when its final part arrives.
         result = UploadedAsset.from(uploadConnection().send("POST", connection.baseUrl + partPath + "?partNumber=" + part + "&isFinal=" + isFinal
-            + "&sizeInBytes=" + size, headers, body.slice(offset, size), true));
+            + "&sizeInBytes=" + size, headers, partBody, true));
         part++;
       } catch (CalmLensException e) {
         Object expected = e.getDetails().get("expectedPartNumber");
@@ -356,11 +387,42 @@ public final class CalmLensAppClient {
           continue;
         }
         // The final part already arrived and completed the upload.
-        if (isFinal && "upload/not-open".equals(e.getCode())) return retrieve(first.id());
+        if (isFinal && "upload/not-open".equals(e.getCode())) {
+          if (reporter != null) reporter.emit(total);
+          return retrieve(first.id());
+        }
         throw e;
       }
     }
     return result;
+  }
+
+  /** Tracks cumulative payload bytes across single-request, multi-part, and retried attempts. */
+  private static final class ProgressReporter {
+    private final long totalBytes;
+    private final UploadProgressListener listener;
+    private long lastSent = -1L;
+
+    ProgressReporter(long totalBytes, UploadProgressListener listener) {
+      this.totalBytes = Math.max(0L, totalBytes);
+      this.listener = listener;
+    }
+
+    Transport.Body track(Transport.Body body, long baseOffset, long partPayloadBytes) {
+      return Transport.Body.observed(body, readInAttempt -> {
+        long partRead = Math.min(Math.max(0L, readInAttempt), partPayloadBytes);
+        emit(baseOffset + partRead);
+      });
+    }
+
+    void emit(long bytesSent) {
+      long clamped = Math.min(totalBytes, Math.max(0L, bytesSent));
+      synchronized (this) {
+        if (clamped == lastSent) return;
+        lastSent = clamped;
+      }
+      listener.onProgress(clamped, totalBytes);
+    }
   }
 
   /** Builds a {@link CalmLensAppClient}. */

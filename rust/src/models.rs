@@ -808,8 +808,7 @@ string_enum! {
 
 string_enum! {
     /// A CDN resource beneath an asset URL. `Rendered` and `Preview` take a lens or transform
-    /// (for images; the CDN refuses them on rendered PDFs, video and audio with
-    /// `transform/invalid`), and `Clip` takes a clip transform.
+    /// (the CDN refuses them on rendered audio with `transform/invalid`).
     CdnResource {
         /// The asset's original file, exactly as uploaded. Beneath a signed asset URL only one
         /// signed for it.
@@ -825,11 +824,9 @@ string_enum! {
         /// `hls/index.m3u8`, with its playlists and segments beneath `hls/`), once `content.hls`
         /// is set.
         Hls = "hls",
-        /// A short MP4 excerpt of a video: transform `time` and `duration` in seconds (from 0, for
-        /// 5 seconds, up to 30), `height`, silent unless it has `audio`. Clip transforms always
-        /// require signing with
-        /// [`CdnClient::sign_transform_url`](crate::CdnClient::sign_transform_url).
-        Clip = "clip",
+        /// Preview. The adaptive MPEG-DASH stream of audio or video, its manifest (served at
+        /// `dash/manifest.mpd`, with its segments beneath `dash/`), once `content.hls` is set.
+        Dash = "dash",
         /// WebVTT captions of the speech in audio or video, served at `captions.vtt`, once
         /// `content.captions` is set.
         Captions = "captions",
@@ -928,13 +925,13 @@ pub struct ProcessingFeatures {
     /// AI-edited. Results are informational and never change the moderation decision.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ai_generated_detection: Option<FeatureOptions>,
-    /// Preview. Prepare an adaptive stream (HLS) of audio or video once it is decided and made
-    /// browser-safe, served at [`CdnResource::Hls`] and played by [`CdnResource::Embed`].
-    /// Needs `retain_content`, and is billed per started minute of media. Left
-    /// out, the project's streaming setting decides; `enabled: false` turns it off for an upload
+    /// Preview. Prepare an adaptive stream (HLS and MPEG-DASH) of audio or video once it is decided
+    /// and made browser-safe, served at [`CdnResource::Hls`] and [`CdnResource::Dash`] and played by
+    /// [`CdnResource::Embed`]. Needs `retain_content`, and is billed per started minute of media.
+    /// Left out, the project's streaming setting decides; `enabled: false` turns it off for an upload
     /// in a project that streams by default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub streaming: Option<FeatureOptions>,
+    pub streaming: Option<StreamingOptions>,
     /// Preview. Once the asset is allowed, limited or age-restricted, describe it with up to 10
     /// [`Asset::auto_tags`] and a short [`Asset::alt_text`] caption. Needs `retain_content`, and
     /// never changes the moderation decision. Left out, the project's automatic tagging setting
@@ -980,12 +977,12 @@ impl ProcessingFeatures {
         self.ai_generated_detection = Some(value.into());
         self
     }
-    /// Preview. Prepare an adaptive stream (HLS) of audio or video once it is decided and made
-    /// browser-safe, served at [`CdnResource::Hls`] and played by [`CdnResource::Embed`].
-    /// Needs `retain_content`, and is billed per started minute of media. Left
-    /// out, the project's streaming setting decides; `enabled: false` turns it off for an upload
+    /// Preview. Prepare an adaptive stream (HLS and MPEG-DASH) of audio or video once it is decided
+    /// and made browser-safe, served at [`CdnResource::Hls`] and [`CdnResource::Dash`] and played by
+    /// [`CdnResource::Embed`]. Needs `retain_content`, and is billed per started minute of media.
+    /// Left out, the project's streaming setting decides; `enabled: false` turns it off for an upload
     /// in a project that streams by default.
-    pub fn streaming(mut self, value: impl Into<FeatureOptions>) -> Self {
+    pub fn streaming(mut self, value: impl Into<StreamingOptions>) -> Self {
         self.streaming = Some(value.into());
         self
     }
@@ -1092,9 +1089,9 @@ pub struct ProcessingFeaturesPatch {
     /// Find QR codes and web links in images, and moderate QR code text with the image.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub link_detection: Patch<FeatureOptions>,
-    /// Preview. Prepare an adaptive stream (HLS) of audio or video once it is decided.
+    /// Preview. Prepare an adaptive stream (HLS and MPEG-DASH) of audio or video once it is decided.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
-    pub streaming: Patch<FeatureOptions>,
+    pub streaming: Patch<StreamingOptions>,
     /// Preview. Describe the asset with automatic tags and alt text once allowed.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub auto_tagging: Patch<FeatureOptions>,
@@ -1144,8 +1141,8 @@ impl ProcessingFeaturesPatch {
         self.link_detection = Patch::Null;
         self
     }
-    /// Preview. Prepare an adaptive stream (HLS) of audio or video.
-    pub fn streaming(mut self, value: impl Into<FeatureOptions>) -> Self {
+    /// Preview. Prepare an adaptive stream (HLS and MPEG-DASH) of audio or video.
+    pub fn streaming(mut self, value: impl Into<StreamingOptions>) -> Self {
         self.streaming = Patch::Value(value.into());
         self
     }
@@ -1274,6 +1271,82 @@ impl FaceDetectionOptions {
         Self {
             enabled: true,
             ..Self::blank()
+        }
+    }
+}
+
+string_enum! {
+    /// Maximum resolution rung for adaptive video streams.
+    StreamMaxResolution {
+        /// Caps adaptive video streams at 1080p.
+        R1080p = "1080p",
+        /// Caps adaptive video streams at 1440p.
+        R1440p = "1440p",
+        /// Caps adaptive video streams at 2160p.
+        R2160p = "2160p",
+    }
+}
+
+/// Adaptive video streaming options.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct StreamingOptions {
+    /// Whether to prepare an adaptive stream.
+    pub enabled: bool,
+    /// Maximum resolution rung (`1080p`, `1440p`, or `2160p`). Left out, the project's
+    /// `streaming_max_resolution` setting decides (default `2160p`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_resolution: Option<StreamMaxResolution>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<StreamingOptions, _>")]
+    pub extra: HashMap<String, Value>,
+}
+impl StreamingOptions {
+    /// Every field empty, for the constructors to fill in.
+    #[allow(dead_code)]
+    pub(crate) fn blank() -> Self {
+        Self {
+            enabled: Default::default(),
+            max_resolution: Default::default(),
+            extra: Default::default(),
+        }
+    }
+}
+impl StreamingOptions {
+    /// Options with `enabled`; set the rest with the methods below.
+    pub fn new(enabled: bool) -> Self {
+        Self {
+            enabled,
+            max_resolution: Default::default(),
+            extra: HashMap::new(),
+        }
+    }
+    /// Maximum resolution rung (`1080p`, `1440p`, or `2160p`).
+    pub fn max_resolution(mut self, value: impl Into<StreamMaxResolution>) -> Self {
+        self.max_resolution = Some(value.into());
+        self
+    }
+}
+impl StreamingOptions {
+    /// Options that turn streaming on with the project's default maximum resolution.
+    pub fn enabled() -> Self {
+        Self {
+            enabled: true,
+            ..Self::blank()
+        }
+    }
+}
+impl From<FeatureOptions> for StreamingOptions {
+    fn from(options: FeatureOptions) -> Self {
+        Self {
+            enabled: options.enabled,
+            max_resolution: None,
+            extra: options.extra,
         }
     }
 }
@@ -6937,8 +7010,13 @@ fn transform_error(message: &str) -> crate::Error {
 const TRANSFORM_COLOUR_KEYS: &[&str] = &[
     "background",
     "border.color",
+    "tint",
+    "duotone.dark",
+    "duotone.light",
+    "shadow.color",
     "trim.border.color",
     "overlays.*.color",
+    "overlays.*.strokeColor",
     "overlays.*.background",
 ];
 // </generated: image-transform-colours>
@@ -7249,15 +7327,30 @@ pub struct ImageOverlay {
     /// Draws the text in bold.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bold: Option<bool>,
+    /// Alignment for multi-line text overlays: `left` if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub align: Option<ImageOverlayTextAlign>,
     /// The text's size in pixels, 4 to 400, before `dpr`: 32 if unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<u32>,
     /// The text colour, such as `#ffffff`: white if unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    /// Outline colour around overlay text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stroke_color: Option<String>,
+    /// Outline width in pixels around overlay text, before `dpr`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stroke_width: Option<f64>,
     /// Draws a box of this colour, such as `#00000080`, behind the text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<String>,
+    /// Corner radius in pixels for an image layer or text background box, before `dpr`, or `max`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radius: Option<ImageOverlayRadius>,
+    /// Clockwise rotation angle in degrees around the layer's centre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotate: Option<i32>,
     /// Where the layer is placed: `center` if unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gravity: Option<ImageOverlayGravity>,
@@ -7278,6 +7371,9 @@ pub struct ImageOverlay {
     /// Repeats the layer across the whole image, from its position.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tile: Option<bool>,
+    /// Pixels of space between repeated tiles, before `dpr`: 0 if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gap: Option<u32>,
 }
 impl ImageOverlay {
     /// A layer with nothing set; give `asset` or `text`, then the rest, with the methods below.
@@ -7352,6 +7448,230 @@ impl ImageOverlay {
     pub fn tile(mut self, value: bool) -> Self {
         self.tile = Some(value);
         self
+    }
+    /// Alignment for multi-line text overlays: `left` if unset.
+    pub fn align(mut self, value: impl Into<ImageOverlayTextAlign>) -> Self {
+        self.align = Some(value.into());
+        self
+    }
+    /// Outline colour around overlay text.
+    pub fn stroke_color(mut self, value: impl Into<String>) -> Self {
+        self.stroke_color = Some(value.into());
+        self
+    }
+    /// Outline width in pixels around overlay text, before `dpr`.
+    pub fn stroke_width(mut self, value: f64) -> Self {
+        self.stroke_width = Some(value);
+        self
+    }
+    /// Corner radius in pixels for an image layer or text background box, before `dpr`, or `max`.
+    pub fn radius(mut self, value: impl Into<ImageOverlayRadius>) -> Self {
+        self.radius = Some(value.into());
+        self
+    }
+    /// Clockwise rotation angle in degrees around the layer's centre.
+    pub fn rotate(mut self, value: i32) -> Self {
+        self.rotate = Some(value);
+        self
+    }
+    /// Pixels of space between repeated tiles, before `dpr`: 0 if unset.
+    pub fn gap(mut self, value: u32) -> Self {
+        self.gap = Some(value);
+        self
+    }
+}
+
+/// Corner radius in pixels or a named mask mode.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ImageRadius {
+    /// A radius in pixels.
+    Pixels(u32),
+    /// A named mask mode, such as `Max`.
+    Mode(ImageRadiusMode),
+}
+impl From<u32> for ImageRadius {
+    fn from(value: u32) -> Self {
+        Self::Pixels(value)
+    }
+}
+impl From<ImageRadiusMode> for ImageRadius {
+    fn from(value: ImageRadiusMode) -> Self {
+        Self::Mode(value)
+    }
+}
+
+/// Corner radius in pixels for an overlay image or text background box, or a named mask mode.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ImageOverlayRadius {
+    /// A radius in pixels.
+    Pixels(u32),
+    /// A named mask mode, such as `Max`.
+    Mode(ImageOverlayRadiusMode),
+}
+impl From<u32> for ImageOverlayRadius {
+    fn from(value: u32) -> Self {
+        Self::Pixels(value)
+    }
+}
+impl From<ImageOverlayRadiusMode> for ImageOverlayRadius {
+    fn from(value: ImageOverlayRadiusMode) -> Self {
+        Self::Mode(value)
+    }
+}
+
+/// Maps luminance from `dark` (shadows) to `light` (highlights).
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ImageDuotone {
+    /// Shadow colour.
+    pub dark: String,
+    /// Highlight colour.
+    pub light: String,
+}
+impl ImageDuotone {
+    /// Duotone colours from shadows (`dark`) to highlights (`light`).
+    pub fn new(dark: impl Into<String>, light: impl Into<String>) -> Self {
+        Self {
+            dark: dark.into(),
+            light: light.into(),
+        }
+    }
+}
+
+/// Draws a drop shadow behind the image.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ImageDropShadow {
+    /// Shadow blur radius in pixels, 0 to 200, before `dpr`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blur: Option<f64>,
+    /// Horizontal shadow offset in pixels, before `dpr`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<i32>,
+    /// Vertical shadow offset in pixels, before `dpr`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y: Option<i32>,
+    /// Shadow colour: `#00000080` if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+}
+impl ImageDropShadow {
+    /// Options with nothing set; set them with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Shadow blur radius in pixels, 0 to 200, before `dpr`.
+    pub fn blur(mut self, value: f64) -> Self {
+        self.blur = Some(value);
+        self
+    }
+    /// Horizontal shadow offset in pixels, before `dpr`.
+    pub fn x(mut self, value: i32) -> Self {
+        self.x = Some(value);
+        self
+    }
+    /// Vertical shadow offset in pixels, before `dpr`.
+    pub fn y(mut self, value: i32) -> Self {
+        self.y = Some(value);
+        self
+    }
+    /// Shadow colour: `#00000080` if unset.
+    pub fn color(mut self, value: impl Into<String>) -> Self {
+        self.color = Some(value.into());
+        self
+    }
+}
+
+/// Contact-sheet thumbnail sprite PNG grid options for a video preview.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ImageSpriteOptions {
+    /// Number of thumbnail columns in the sprite grid, 1 to 20.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub columns: Option<u32>,
+    /// Number of thumbnail rows in the sprite grid, 1 to 20.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rows: Option<u32>,
+    /// Width of each thumbnail tile in pixels, 32 to 640.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<u32>,
+    /// Seconds between sprite thumbnails, 0.5 to 300.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interval: Option<f64>,
+}
+impl ImageSpriteOptions {
+    /// Options with nothing set; set them with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Number of thumbnail columns in the sprite grid, 1 to 20.
+    pub fn columns(mut self, value: u32) -> Self {
+        self.columns = Some(value);
+        self
+    }
+    /// Number of thumbnail rows in the sprite grid, 1 to 20.
+    pub fn rows(mut self, value: u32) -> Self {
+        self.rows = Some(value);
+        self
+    }
+    /// Width of each thumbnail tile in pixels, 32 to 640.
+    pub fn width(mut self, value: u32) -> Self {
+        self.width = Some(value);
+        self
+    }
+    /// Seconds between sprite thumbnails, 0.5 to 300.
+    pub fn interval(mut self, value: f64) -> Self {
+        self.interval = Some(value);
+        self
+    }
+}
+
+/// Generates a contact-sheet thumbnail sprite PNG of a video preview.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ImageSprite {
+    /// `true` for a default 5x5 grid or `false` to disable.
+    Enabled(bool),
+    /// Grid layout and tile width settings.
+    Options(ImageSpriteOptions),
+}
+impl From<bool> for ImageSprite {
+    fn from(value: bool) -> Self {
+        Self::Enabled(value)
+    }
+}
+impl From<ImageSpriteOptions> for ImageSprite {
+    fn from(value: ImageSpriteOptions) -> Self {
+        Self::Options(value)
     }
 }
 
@@ -7545,8 +7865,12 @@ string_enum! {
         Webp = "webp",
         /// AVIF.
         Avif = "avif",
-        /// GIF.
+        /// GIF (or animated GIF for video).
         Gif = "gif",
+        /// PDF document (documents only).
+        Pdf = "pdf",
+        /// MP4 video (video only).
+        Mp4 = "mp4",
     }
 }
 
@@ -7626,6 +7950,13 @@ string_enum! {
 }
 
 string_enum! {
+    ImageRadiusMode {
+        /// Circular or pill mask using half the shorter side.
+        Max = "max",
+    }
+}
+
+string_enum! {
     /// `foreground` removes the background.
     ImageSegment {
         /// Keep the foreground and remove the background.
@@ -7678,6 +8009,25 @@ string_enum! {
 }
 
 string_enum! {
+    /// Alignment for multi-line text overlays: `left` if unset.
+    ImageOverlayTextAlign {
+        /// Left-aligned.
+        Left = "left",
+        /// Centred.
+        Center = "center",
+        /// Right-aligned.
+        Right = "right",
+    }
+}
+
+string_enum! {
+    ImageOverlayRadiusMode {
+        /// Circular or pill mask using half the shorter side.
+        Max = "max",
+    }
+}
+
+string_enum! {
     /// Where the layer is placed: `center` if unset.
     ImageOverlayGravity {
         /// The centre.
@@ -7709,6 +8059,36 @@ pub struct ImageTransformOptions {
     /// The output format. `auto`, or leaving it out, serves the best format the browser accepts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<ImageFormat>,
+    /// Start time or frame position in seconds on a video, 0 or more.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time: Option<f64>,
+    /// Length of a video clip or animated GIF in seconds, 0.1 to 30.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration: Option<f64>,
+    /// Whether a video clip keeps its soundtrack (`false` mutes it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio: Option<bool>,
+    /// Frames per second for a video clip or animated GIF, 1 to 60.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fps: Option<f64>,
+    /// Playback speed multiplier for a video clip or animated GIF, 0.25 to 4.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speed: Option<f64>,
+    /// Seconds to fade in video and audio from black or silence, 0 to 10.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fade_in: Option<f64>,
+    /// Seconds to fade out video and audio to black or silence, 0 to 10.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fade_out: Option<f64>,
+    /// Generates a contact-sheet thumbnail sprite PNG of a video preview: `true` for a 5x5 grid or an object setting grid layout and tile width.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sprite: Option<ImageSprite>,
+    /// Draws one page of a PDF or rendered document (1-based) as an image.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<u32>,
+    /// Selects PDF pages to extract into a PDF, such as `1-3` or `1-3,5` (1-based, up to 200 pages).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pages: Option<String>,
     /// Width in pixels, 1 to 10,000 after `dpr`, or `auto` to choose a width from browser hints.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub width: Option<ImageWidth>,
@@ -7760,6 +8140,27 @@ pub struct ImageTransformOptions {
     /// The gamma.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gamma: Option<f64>,
+    /// Corner radius in pixels, 1 to 10,000 after `dpr`, or `max` for a circular or pill mask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radius: Option<ImageRadius>,
+    /// Converts the image to grayscale.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grayscale: Option<bool>,
+    /// Applies a warm sepia tone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sepia: Option<bool>,
+    /// Inverts image colours.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub invert: Option<bool>,
+    /// Tints the image towards this hex colour.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tint: Option<String>,
+    /// Maps luminance from `dark` (shadows) to `light` (highlights).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duotone: Option<ImageDuotone>,
+    /// Draws a drop shadow behind the image.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shadow: Option<ImageDropShadow>,
     /// `foreground` removes the background.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub segment: Option<ImageSegment>,
@@ -7795,6 +8196,56 @@ impl ImageTransformOptions {
     /// The output format. `auto`, or leaving it out, serves the best format the browser accepts.
     pub fn format(mut self, value: impl Into<ImageFormat>) -> Self {
         self.format = Some(value.into());
+        self
+    }
+    /// Start time or frame position in seconds on a video, 0 or more.
+    pub fn time(mut self, value: f64) -> Self {
+        self.time = Some(value);
+        self
+    }
+    /// Length of a video clip or animated GIF in seconds, 0.1 to 30.
+    pub fn duration(mut self, value: f64) -> Self {
+        self.duration = Some(value);
+        self
+    }
+    /// Whether a video clip keeps its soundtrack (`false` mutes it).
+    pub fn audio(mut self, value: bool) -> Self {
+        self.audio = Some(value);
+        self
+    }
+    /// Frames per second for a video clip or animated GIF, 1 to 60.
+    pub fn fps(mut self, value: f64) -> Self {
+        self.fps = Some(value);
+        self
+    }
+    /// Playback speed multiplier for a video clip or animated GIF, 0.25 to 4.
+    pub fn speed(mut self, value: f64) -> Self {
+        self.speed = Some(value);
+        self
+    }
+    /// Seconds to fade in video and audio from black or silence, 0 to 10.
+    pub fn fade_in(mut self, value: f64) -> Self {
+        self.fade_in = Some(value);
+        self
+    }
+    /// Seconds to fade out video and audio to black or silence, 0 to 10.
+    pub fn fade_out(mut self, value: f64) -> Self {
+        self.fade_out = Some(value);
+        self
+    }
+    /// Generates a contact-sheet thumbnail sprite PNG of a video preview: `true` for a 5x5 grid or an object setting grid layout and tile width.
+    pub fn sprite(mut self, value: impl Into<ImageSprite>) -> Self {
+        self.sprite = Some(value.into());
+        self
+    }
+    /// Draws one page of a PDF or rendered document (1-based) as an image.
+    pub fn page(mut self, value: u32) -> Self {
+        self.page = Some(value);
+        self
+    }
+    /// Selects PDF pages to extract into a PDF, such as `1-3` or `1-3,5` (1-based, up to 200 pages).
+    pub fn pages(mut self, value: impl Into<String>) -> Self {
+        self.pages = Some(value.into());
         self
     }
     /// Width in pixels, 1 to 10,000 after `dpr`, or `auto` to choose a width from browser hints.
@@ -7880,6 +8331,41 @@ impl ImageTransformOptions {
     /// The gamma.
     pub fn gamma(mut self, value: f64) -> Self {
         self.gamma = Some(value);
+        self
+    }
+    /// Corner radius in pixels, 1 to 10,000 after `dpr`, or `max` for a circular or pill mask.
+    pub fn radius(mut self, value: impl Into<ImageRadius>) -> Self {
+        self.radius = Some(value.into());
+        self
+    }
+    /// Converts the image to grayscale.
+    pub fn grayscale(mut self, value: bool) -> Self {
+        self.grayscale = Some(value);
+        self
+    }
+    /// Applies a warm sepia tone.
+    pub fn sepia(mut self, value: bool) -> Self {
+        self.sepia = Some(value);
+        self
+    }
+    /// Inverts image colours.
+    pub fn invert(mut self, value: bool) -> Self {
+        self.invert = Some(value);
+        self
+    }
+    /// Tints the image towards this hex colour.
+    pub fn tint(mut self, value: impl Into<String>) -> Self {
+        self.tint = Some(value.into());
+        self
+    }
+    /// Maps luminance from `dark` (shadows) to `light` (highlights).
+    pub fn duotone(mut self, value: impl Into<ImageDuotone>) -> Self {
+        self.duotone = Some(value.into());
+        self
+    }
+    /// Draws a drop shadow behind the image.
+    pub fn shadow(mut self, value: impl Into<ImageDropShadow>) -> Self {
+        self.shadow = Some(value.into());
         self
     }
     /// `foreground` removes the background.
@@ -13328,8 +13814,11 @@ pub struct ProjectSettings {
     /// Whether uploaded images keep their embedded metadata (EXIF, XMP and IPTC).
     pub store_sensitive_metadata: bool,
     /// Preview. Whether every audio and video upload that keeps its content gets an adaptive
-    /// stream (HLS).
+    /// stream (HLS and MPEG-DASH).
     pub streaming_enabled: bool,
+    /// Preview. Maximum resolution rung (`1080p`, `1440p`, or `2160p`) for new adaptive video
+    /// streams.
+    pub streaming_max_resolution: StreamMaxResolution,
     /// Preview. Whether every upload that keeps its content is tagged and described once it is
     /// allowed, limited or age-restricted, unless the upload's `processing_options` say otherwise.
     pub auto_tagging_enabled: bool,
@@ -13440,10 +13929,14 @@ pub struct ProjectSettingsDefinition {
     /// `false`. An upload's `processing_options.store_sensitive_metadata` overrides it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub store_sensitive_metadata: Option<bool>,
-    /// Preview. Prepare an adaptive stream (HLS) of every audio and video upload that keeps its
-    /// content. Billed per started minute of media. Defaults to `false`.
+    /// Preview. Prepare an adaptive stream (HLS and MPEG-DASH) of every audio and video upload that
+    /// keeps its content. Billed per started minute of media. Defaults to `false`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub streaming_enabled: Option<bool>,
+    /// Preview. Maximum resolution rung (`1080p`, `1440p`, or `2160p`) for new adaptive video
+    /// streams. Defaults to `2160p`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub streaming_max_resolution: Option<StreamMaxResolution>,
     /// Preview. Tag and describe every upload that keeps its content once it is allowed, limited
     /// or age-restricted, unless the upload's `processing_options` say otherwise. Defaults to
     /// `false`.
@@ -13521,10 +14014,16 @@ impl ProjectSettingsDefinition {
         self.store_sensitive_metadata = Some(value);
         self
     }
-    /// Preview. Prepare an adaptive stream (HLS) of every audio and video upload that keeps its
-    /// content. Billed per started minute of media. Defaults to `false`.
+    /// Preview. Prepare an adaptive stream (HLS and MPEG-DASH) of every audio and video upload that
+    /// keeps its content. Billed per started minute of media. Defaults to `false`.
     pub fn streaming_enabled(mut self, value: bool) -> Self {
         self.streaming_enabled = Some(value);
+        self
+    }
+    /// Preview. Maximum resolution rung (`1080p`, `1440p`, or `2160p`) for new adaptive video
+    /// streams. Defaults to `2160p`.
+    pub fn streaming_max_resolution(mut self, value: impl Into<StreamMaxResolution>) -> Self {
+        self.streaming_max_resolution = Some(value.into());
         self
     }
     /// Preview. Tag and describe every upload that keeps its content once it is allowed, limited
@@ -13617,6 +14116,7 @@ impl From<ProjectSettings> for ProjectSettingsDefinition {
             trash_retention_days: Some(settings.trash_retention_days),
             store_sensitive_metadata: Some(settings.store_sensitive_metadata),
             streaming_enabled: Some(settings.streaming_enabled),
+            streaming_max_resolution: Some(settings.streaming_max_resolution),
             auto_tagging_enabled: Some(settings.auto_tagging_enabled),
             ai_media_search_enabled: Some(settings.ai_media_search_enabled),
             remote_url_rule: settings.remote_url_rule.map_or(Patch::Null, Patch::Value),
@@ -13658,10 +14158,14 @@ pub struct ProjectSettingsPatch {
     /// Whether uploaded images keep their embedded metadata (EXIF, XMP and IPTC).
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub store_sensitive_metadata: Patch<bool>,
-    /// Preview. Prepare an adaptive stream (HLS) of every audio and video upload that keeps its
-    /// content. Billed per started minute of media.
+    /// Preview. Prepare an adaptive stream (HLS and MPEG-DASH) of every audio and video upload that
+    /// keeps its content. Billed per started minute of media.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub streaming_enabled: Patch<bool>,
+    /// Preview. Maximum resolution rung (`1080p`, `1440p`, or `2160p`) for new adaptive video
+    /// streams; [`Patch::Null`] returns it to `2160p`.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub streaming_max_resolution: Patch<StreamMaxResolution>,
     /// Preview. Tag and describe every upload that keeps its content once it is allowed, limited
     /// or age-restricted.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
@@ -13736,6 +14240,16 @@ impl ProjectSettingsPatch {
     /// Preview. Whether audio and video uploads that keep their content get an adaptive stream.
     pub fn streaming_enabled(mut self, value: bool) -> Self {
         self.streaming_enabled = Patch::Value(value);
+        self
+    }
+    /// Preview. Maximum resolution rung for new adaptive video streams.
+    pub fn streaming_max_resolution(mut self, value: impl Into<StreamMaxResolution>) -> Self {
+        self.streaming_max_resolution = Patch::Value(value.into());
+        self
+    }
+    /// Clears `streaming_max_resolution` (sends `null`), returning it to `2160p`.
+    pub fn clear_streaming_max_resolution(mut self) -> Self {
+        self.streaming_max_resolution = Patch::Null;
         self
     }
     /// Preview. Whether uploads that keep their content are tagged and described.
@@ -14843,5 +15357,177 @@ impl DeleteMetadataField {
             field_id: field_id.into(),
             revision: None,
         }
+    }
+}
+
+string_enum! {
+    /// Time period a project usage summary covers.
+    ProjectUsagePeriodKind {
+        /// Current billing period.
+        Month = "month",
+        /// Past year.
+        Year = "year",
+    }
+}
+
+string_enum! {
+    /// A metered product dimension in [`ProjectUsage`].
+    UsageMeter {
+        /// Pages ingested from submitted websites.
+        WebsiteIngestion = "website_ingestion",
+        /// Links checked across content.
+        LinkCheck = "link_check",
+        /// Text classification tokens.
+        TextClassificationTokens = "text_classification_tokens",
+        /// Images classified.
+        ImageClassification = "image_classification",
+        /// Asset searches run.
+        AssetSearch = "asset_search",
+        /// Media indexed for AI search.
+        AssetMediaSearchIndexing = "asset_media_search_indexing",
+        /// Asset reads served.
+        AssetRead = "asset_read",
+        /// Asset storage in megabyte-hours.
+        AssetStorageMbHours = "asset_storage_mb_hours",
+        /// Images transformed via CDN.
+        ImageTransformed = "image_transformed",
+        /// Images processed with OCR.
+        OcrClassification = "ocr_classification",
+        /// Images processed with person detection.
+        PersonDetection = "person_detection",
+        /// Images processed with face detection.
+        FaceDetection = "face_detection",
+        /// Adaptive streaming encoding minutes.
+        StreamEncodingMinutes = "stream_encoding_minutes",
+        /// Hosted comment thread loads.
+        CommentThreadLoad = "comment_thread_load",
+    }
+}
+
+/// Options for [`ProjectsClient::retrieve_usage`](crate::ProjectsClient::retrieve_usage).
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct RetrieveProjectUsage {
+    /// Time period to summarise: `month` for the current billing period (default), or `year` for
+    /// the past year.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub period: Option<ProjectUsagePeriodKind>,
+}
+impl RetrieveProjectUsage {
+    /// Options with nothing set; set them with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Time period to summarise: `month` for the current billing period, or `year` for the past
+    /// year.
+    pub fn period(mut self, value: impl Into<ProjectUsagePeriodKind>) -> Self {
+        self.period = Some(value.into());
+        self
+    }
+}
+
+/// One UTC day's usage for a meter in [`ProjectUsageMeter`].
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ProjectUsageDailyPoint {
+    /// UTC day in `YYYY-MM-DD` format.
+    pub date: String,
+    /// Usage recorded on this UTC day.
+    pub quantity: f64,
+    /// Fields this SDK version does not know.
+    #[serde(
+        flatten,
+        deserialize_with = "extra_fields::<ProjectUsageDailyPoint, _>"
+    )]
+    pub extra: HashMap<String, Value>,
+}
+
+/// One meter's total and daily usage over the requested period.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ProjectUsageMeter {
+    /// The usage meter.
+    pub meter: UsageMeter,
+    /// Total usage for this meter over the period.
+    pub quantity: f64,
+    /// Daily usage totals over the period.
+    #[serde(default)]
+    pub daily: Vec<ProjectUsageDailyPoint>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<ProjectUsageMeter, _>")]
+    pub extra: HashMap<String, Value>,
+}
+
+/// The window a [`ProjectUsage`] summary covers, in milliseconds since the Unix epoch.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ProjectUsagePeriod {
+    /// Period kind: `month` or `year`.
+    pub kind: ProjectUsagePeriodKind,
+    /// Start of the period, in milliseconds since the Unix epoch.
+    pub start: f64,
+    /// End of the period, in milliseconds since the Unix epoch.
+    pub end: f64,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<ProjectUsagePeriod, _>")]
+    pub extra: HashMap<String, Value>,
+}
+
+/// A project's usage totals and daily counts over the requested period.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ProjectUsage {
+    /// The project.
+    pub project_id: String,
+    /// The window covered by this summary.
+    pub period: ProjectUsagePeriod,
+    /// When the totals were read, in milliseconds since the Unix epoch. Usage is committed in
+    /// one-minute batches.
+    pub updated_at: f64,
+    /// Metered usage totals and daily counts.
+    #[serde(default)]
+    pub meters: Vec<ProjectUsageMeter>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<ProjectUsage, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+impl ProjectUsage {
+    /// The HTTP response this result came from (status, request ID and headers), or `None`
+    /// for one decoded or built by hand.
+    pub fn last_response(&self) -> Option<&LastResponse> {
+        self.last_response.0.as_deref()
+    }
+}
+impl Responded for ProjectUsage {
+    fn set_last_response(&mut self, response: LastResponse) {
+        self.last_response = ResponseSlot(Some(std::sync::Arc::new(response)));
     }
 }

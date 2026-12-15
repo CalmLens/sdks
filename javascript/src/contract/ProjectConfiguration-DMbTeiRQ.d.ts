@@ -1,4 +1,4 @@
-import { u as AssetMetadataValue } from "./Asset-B2dJBipy.js";
+import { u as AssetMetadataValue } from "./Asset-DUI6m5lf.js";
 import * as zod from "zod";
 declare const METADATA_FIELD_DEFINITION_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
@@ -65,6 +65,11 @@ declare const PUBLIC_UPLOADER_SCHEMA: zod.ZodObject<{
       }, zod.core.$strict>>>;
       streaming: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
+        maxResolution: zod.ZodOptional<zod.ZodEnum<{
+          "1080p": "1080p";
+          "1440p": "1440p";
+          "2160p": "2160p";
+        }>>;
       }, zod.core.$strict>>>;
       autoTagging: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
@@ -120,6 +125,11 @@ declare const ENSURE_UPLOADER_SCHEMA: zod.ZodObject<{
       }, zod.core.$strict>>>;
       streaming: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
+        maxResolution: zod.ZodOptional<zod.ZodEnum<{
+          "1080p": "1080p";
+          "1440p": "1440p";
+          "2160p": "2160p";
+        }>>;
       }, zod.core.$strict>>>;
       autoTagging: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
@@ -169,6 +179,11 @@ declare const CREATE_UPLOADER_BODY_SCHEMA: zod.ZodObject<{
       }, zod.core.$strict>>>;
       streaming: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
+        maxResolution: zod.ZodOptional<zod.ZodEnum<{
+          "1080p": "1080p";
+          "1440p": "1440p";
+          "2160p": "2160p";
+        }>>;
       }, zod.core.$strict>>>;
       autoTagging: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
@@ -218,6 +233,11 @@ declare const UPDATE_UPLOADER_BODY_SCHEMA: zod.ZodObject<{
       }, zod.core.$strict>>>;
       streaming: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
+        maxResolution: zod.ZodOptional<zod.ZodEnum<{
+          "1080p": "1080p";
+          "1440p": "1440p";
+          "2160p": "2160p";
+        }>>;
       }, zod.core.$strict>>>;
       autoTagging: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
@@ -239,6 +259,11 @@ declare const PUBLIC_PROJECT_SETTINGS_SCHEMA: zod.ZodObject<{
   trashRetentionDays: zod.ZodDefault<zod.ZodNumber>;
   storeSensitiveMetadata: zod.ZodDefault<zod.ZodBoolean>;
   streamingEnabled: zod.ZodDefault<zod.ZodBoolean>;
+  streamingMaxResolution: zod.ZodDefault<zod.ZodEnum<{
+    "1080p": "1080p";
+    "1440p": "1440p";
+    "2160p": "2160p";
+  }>>;
   autoTaggingEnabled: zod.ZodDefault<zod.ZodBoolean>;
   aiMediaSearchEnabled: zod.ZodDefault<zod.ZodBoolean>;
   remoteUrlRule: zod.ZodDefault<zod.ZodNullable<zod.ZodObject<{
@@ -349,6 +374,11 @@ declare const PROJECT_SETTINGS_RESOURCE_SCHEMA: zod.ZodObject<{
     trashRetentionDays: zod.ZodDefault<zod.ZodNumber>;
     storeSensitiveMetadata: zod.ZodDefault<zod.ZodBoolean>;
     streamingEnabled: zod.ZodDefault<zod.ZodBoolean>;
+    streamingMaxResolution: zod.ZodDefault<zod.ZodEnum<{
+      "1080p": "1080p";
+      "1440p": "1440p";
+      "2160p": "2160p";
+    }>>;
     autoTaggingEnabled: zod.ZodDefault<zod.ZodBoolean>;
     aiMediaSearchEnabled: zod.ZodDefault<zod.ZodBoolean>;
     remoteUrlRule: zod.ZodDefault<zod.ZodNullable<zod.ZodObject<{
@@ -457,6 +487,11 @@ declare const PUT_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
     trashRetentionDays: zod.ZodDefault<zod.ZodNumber>;
     storeSensitiveMetadata: zod.ZodDefault<zod.ZodBoolean>;
     streamingEnabled: zod.ZodDefault<zod.ZodBoolean>;
+    streamingMaxResolution: zod.ZodDefault<zod.ZodEnum<{
+      "1080p": "1080p";
+      "1440p": "1440p";
+      "2160p": "2160p";
+    }>>;
     autoTaggingEnabled: zod.ZodDefault<zod.ZodBoolean>;
     aiMediaSearchEnabled: zod.ZodDefault<zod.ZodBoolean>;
     remoteUrlRule: zod.ZodDefault<zod.ZodNullable<zod.ZodObject<{
@@ -567,6 +602,7 @@ declare const PATCH_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
     trashRetentionDays?: number | null | undefined;
     storeSensitiveMetadata?: boolean | null | undefined;
     streamingEnabled?: boolean | null | undefined;
+    streamingMaxResolution?: "1080p" | "1440p" | "2160p" | null | undefined;
     autoTaggingEnabled?: boolean | null | undefined;
     aiMediaSearchEnabled?: boolean | null | undefined;
     remoteUrlRule?: {
@@ -642,6 +678,7 @@ declare const PATCH_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
     trashRetentionDays?: number | null | undefined;
     storeSensitiveMetadata?: boolean | null | undefined;
     streamingEnabled?: boolean | null | undefined;
+    streamingMaxResolution?: "1080p" | "1440p" | "2160p" | null | undefined;
     autoTaggingEnabled?: boolean | null | undefined;
     aiMediaSearchEnabled?: boolean | null | undefined;
     remoteUrlRule?: {

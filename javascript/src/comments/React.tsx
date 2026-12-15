@@ -19,8 +19,9 @@ import {
   createCommentsWidget,
 } from "../ui/comments/Widget";
 import { mergeIcons } from "../ui/Icons";
-import { commentSheets, WidgetStyles } from "../ui/ReactStyles";
-import { useCalmLensContext } from "../ui/ReactUpload";
+import { useCalmLensContext } from "../ui/ReactContext";
+import { commentSheets } from "../ui/ReactStyleSheets";
+import { WidgetStyles } from "../ui/ReactStyles";
 import type { CommentsInitialPage } from "../ui/ServerPreview";
 import { CalmLensCommentsPreview, type CalmLensCommentsPreviewProps } from "./Preview";
 

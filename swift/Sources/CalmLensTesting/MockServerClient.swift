@@ -372,7 +372,7 @@ public final class MockServerClient: @unchecked Sendable {
       ],
       "folders": ["list", "retrieve", "create", "update", "delete", "move"],
       "authors": ["list", "retrieve", "update", "delete", "listSignals", "export", "deleteAvatar", "updateProfile", "endSessions"],
-      "projects": ["retrieveSettings", "replaceSettings", "updateSettings"],
+      "projects": ["retrieveSettings", "retrieveUsage", "replaceSettings", "updateSettings"],
       "discussions": ["import"],
       "domains": ["list", "create", "retrieve", "update", "delete"],
       "threads": ["list", "retrieve", "update"],

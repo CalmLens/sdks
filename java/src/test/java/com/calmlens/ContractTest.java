@@ -925,14 +925,14 @@ class ContractTest {
       byte[] bytes = response.readAllBytes(100_000_000);
       String body = new String(bytes, StandardCharsets.UTF_8);
       JsonObject result = new JsonObject();
-      result.addProperty("status", response.status());
-      String type = response.header("content-type");
+      result.addProperty("status", response.getStatus());
+      String type = response.getHeader("content-type");
       result.add("code", type != null && type.startsWith("application/json") ? JsonParser.parseString(body).getAsJsonObject().get("code") : JsonNull.INSTANCE);
       result.addProperty("body", body);
       result.addProperty("bodyBase64", java.util.Base64.getEncoder().encodeToString(bytes));
       // Header names are case-insensitive: keep them lowercase.
       JsonObject headers = new JsonObject();
-      response.headers().forEach((key, values) -> headers.addProperty(key.toLowerCase(java.util.Locale.ROOT), String.join(", ", values)));
+      response.getHeaders().forEach((key, values) -> headers.addProperty(key.toLowerCase(java.util.Locale.ROOT), String.join(", ", values)));
       result.add("headers", headers);
       return result;
     }

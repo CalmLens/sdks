@@ -45,15 +45,15 @@ export class AssetViewerMount {
   #kind?: MountedViewerKind;
   #viewer?: AssetViewer<never>;
   #observer?: MutationObserver;
-  #onState?: (state: ViewerState) => void;
+  #onState?: (state: ViewerState, error?: Error) => void;
 
   update(
     root: HTMLElement | null | undefined,
     kind: MountedViewerKind | undefined,
     options: ViewerOptions & Record<string, unknown>,
-    onState?: (state: ViewerState) => void,
+    onState?: (state: ViewerState, error?: Error) => void,
   ): void {
-    this.#onState = onState;
+    if (onState !== undefined) this.#onState = onState;
     if (!root || !kind) {
       this.destroy();
       return;
@@ -65,7 +65,14 @@ export class AssetViewerMount {
       if (typeof MutationObserver !== "undefined") {
         this.#observer = new MutationObserver(() => {
           const state = root.dataset.clState as ViewerState | undefined;
-          if (state) this.#onState?.(state);
+          if (state) {
+            this.#onState?.(
+              state,
+              state === "error"
+                ? (this.#viewer?.error ?? new Error("Viewer failed to load"))
+                : undefined,
+            );
+          }
         });
         this.#observer.observe(root, { attributes: true, attributeFilter: ["data-cl-state"] });
       }

@@ -645,10 +645,10 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
         resource: "preview",
         transform: "time=1,width=480",
       });
-      urls.clip = cdn.getAssetUrl({ assetId, resource: "clip" });
+      urls.clip = cdn.getAssetUrl({ assetId, resource: "rendered", transform: "duration=5" });
       urls.clipSigned = await cdn.signTransformUrl({
         assetId,
-        resource: "clip",
+        resource: "rendered",
         transform: "duration=2,time=1",
       });
     }

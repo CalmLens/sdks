@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -50,11 +50,35 @@ async function ensureBuiltEsmPackage(): Promise<{
   }
   await cp(join(SDK_DIR, "src", "svelte"), join(tempPkg, "esm", "svelte"), { recursive: true });
   await mkdir(join(tempPkg, "esm"), { recursive: true });
+  await writeFile(
+    join(tempPkg, "esm", "package.json"),
+    JSON.stringify({ type: "module", sideEffects: ["*.css", "./elements.js"] }, null, 2),
+  );
   return {
     esmDir: join(tempPkg, "esm"),
     esmReactPath: join(tempPkg, "esm", "react.js"),
     packageDir: tempPkg,
   };
+}
+
+async function bundleWithRolldown(
+  packageDir: string,
+  code: string,
+  external: string[],
+): Promise<string> {
+  const workDir = await mkdtemp(join(tmpdir(), "calmlens-treeshake-rl-"));
+  tempDirs.push(workDir);
+  const entry = join(workDir, "entry.js");
+  await mkdir(join(workDir, "node_modules"), { recursive: true });
+  await symlink(packageDir, join(workDir, "node_modules", "calmlens"));
+  await writeFile(entry, code);
+  const bundle = await rolldown({ input: entry, external });
+  try {
+    const out = await bundle.generate({ format: "esm" });
+    return out.output[0]!.code;
+  } finally {
+    await bundle.close();
+  }
 }
 
 async function bundleEntryImport(
@@ -101,8 +125,8 @@ async function bundleEntryImport(
 }
 
 describe("SDK tree-shaking", () => {
-  test("importing CalmLensImage from calmlens/react excludes Discussions, comments, picker, @floating-ui, Uploader, and lit-html", async () => {
-    const { esmReactPath } = await ensureBuiltEsmPackage();
+  test("importing CalmLensImage from calmlens/react excludes Discussions, comments, picker, @floating-ui, Uploader, lit-html, and WIDGET_STYLES", async () => {
+    const { esmReactPath, packageDir } = await ensureBuiltEsmPackage();
     const external = ["react", "react/jsx-runtime", "@floating-ui/dom"];
 
     const imageOnlyMin = await bundleEntryImport(
@@ -117,6 +141,11 @@ describe("SDK tree-shaking", () => {
       'import { CalmLensImage } from "calmlens/react"; console.log(CalmLensImage);',
       { minify: false, external },
     );
+    const imageOnlyRolldown = await bundleWithRolldown(
+      packageDir,
+      'import { CalmLensImage } from "calmlens/react"; console.log(CalmLensImage);',
+      external,
+    );
     const fullEntryMin = await bundleEntryImport(
       esmReactPath,
       "calmlens/react",
@@ -126,7 +155,8 @@ describe("SDK tree-shaking", () => {
 
     expect(imageOnlyReadable.text).toContain("CalmLensImage");
     expect(imageOnlyMin.text).toContain('"data-cl-widget":"image"');
-    for (const bundleText of [imageOnlyMin.text, imageOnlyReadable.text]) {
+    expect(imageOnlyRolldown).toContain("CalmLensImage");
+    for (const bundleText of [imageOnlyMin.text, imageOnlyReadable.text, imageOnlyRolldown]) {
       expect(bundleText).not.toContain("Comments by CalmLens");
       expect(bundleText).not.toContain("CalmLensComments");
       expect(bundleText).not.toContain("CalmLensSpreadsheetViewer");
@@ -136,11 +166,16 @@ describe("SDK tree-shaking", () => {
       expect(bundleText).not.toContain("AssetSession");
       expect(bundleText).not.toContain("CalmLensMediaPicker");
       expect(bundleText).not.toContain("litHtmlVersions");
+      expect(bundleText).not.toContain("lit$");
+      expect(bundleText).not.toContain("--calmlens-accent");
+      expect(bundleText).not.toContain("calmlens-spin");
+      expect(bundleText).not.toContain("[data-cl-button]");
       expect(bundleText).not.toContain("@floating-ui");
     }
 
     expect(fullEntryMin.text).toContain("Comments by CalmLens");
     expect(fullEntryMin.text).toContain("viewer-sheet");
+    expect(fullEntryMin.text).toContain("--calmlens-accent");
     expect(imageOnlyMin.size).toBeLessThan(fullEntryMin.size / 4);
   });
 

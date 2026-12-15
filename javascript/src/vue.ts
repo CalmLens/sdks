@@ -55,7 +55,14 @@ import {
 } from "./ui/BrowserUpload";
 import { widgetButtons } from "./ui/Button";
 import { renderFileIconSvg } from "./ui/FileIcons";
-import { ICON_ATTRIBUTES, type IconName, iconPath, mergeIcons, type WidgetIcons } from "./ui/Icons";
+import {
+  ICON_ATTRIBUTES,
+  type IconName,
+  iconPath,
+  mergeIcons,
+  OUTCOME_ICONS,
+  type WidgetIcons,
+} from "./ui/Icons";
 import { MediaStreamPlayer } from "./ui/MediaStream";
 import {
   type CalmLensMessages,
@@ -106,8 +113,16 @@ export { provideCalmLens } from "./ui/VueContext";
 export * from "./ui/viewers";
 export * from "./viewers/Vue";
 
-const icon = (name: IconName, icons?: WidgetIcons) =>
-  h("svg", ICON_ATTRIBUTES, [h("path", { d: iconPath(name, icons) })]);
+const icon = (name: IconName, icons?: WidgetIcons, size?: number, part?: string) =>
+  h(
+    "svg",
+    {
+      ...ICON_ATTRIBUTES,
+      ...(size === undefined ? {} : { width: String(size), height: String(size) }),
+      ...(part ? { "data-cl-part": part } : {}),
+    },
+    [h("path", { d: iconPath(name, icons) })],
+  );
 
 export interface UseCalmLensUploadResult<F extends UploadFile = File> {
   snapshot: Readonly<ShallowRef<UploadSnapshot<F>>>;
@@ -200,6 +215,7 @@ export const CalmLensUploader = /* @__PURE__ */ defineComponent({
     concurrency: /* @__PURE__ */ optional(Number),
     decisionTimeoutMs: /* @__PURE__ */ optional(Number),
     baseUrl: /* @__PURE__ */ optional(String),
+    fetch: /* @__PURE__ */ optional(Function as PropType<UploadControllerOptions["fetch"]>),
     cdnBaseUrl: /* @__PURE__ */ optional(String),
     disabled: { type: Boolean, default: false },
     capture: /* @__PURE__ */ optional(String as PropType<"user" | "environment">),
@@ -243,6 +259,7 @@ export const CalmLensUploader = /* @__PURE__ */ defineComponent({
         concurrency: props.concurrency,
         decisionTimeoutMs: props.decisionTimeoutMs,
         baseUrl: props.baseUrl,
+        fetch: props.fetch,
         cdnBaseUrl: props.cdnBaseUrl,
         // The site's human check shows below the uploader, in the colour scheme the theme applied.
         element: () => root.value,
@@ -443,7 +460,9 @@ export const CalmLensUploader = /* @__PURE__ */ defineComponent({
                 },
                 [
                   item.previewUrl
-                    ? h("img", { "data-cl-part": "upload-thumb", src: item.previewUrl, alt: "" })
+                    ? h("span", { "data-cl-part": "upload-thumb" }, [
+                        h("img", { src: item.previewUrl, alt: "" }),
+                      ])
                     : h("span", {
                         "data-cl-part": "upload-thumb",
                         "data-cl-kind": "file",
@@ -461,11 +480,17 @@ export const CalmLensUploader = /* @__PURE__ */ defineComponent({
                         value: itemView.progressPercent,
                       }),
                     itemView.message &&
-                      h(
-                        "p",
-                        { "data-cl-part": "upload-message", role: "status" },
-                        itemView.message,
-                      ),
+                      h("p", { "data-cl-part": "upload-message", role: "status" }, [
+                        itemView.outcome
+                          ? icon(
+                              OUTCOME_ICONS[itemView.outcome],
+                              effectiveIcons.value,
+                              14,
+                              "status-icon",
+                            )
+                          : null,
+                        h("span", itemView.message),
+                      ]),
                   ]),
                   h("div", { "data-cl-part": "upload-actions" }, [
                     !view.showDropzone &&
@@ -594,7 +619,7 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
   }>,
   emits: {
     load: () => true,
-    error: () => true,
+    error: (_error: Error) => true,
     "availability-change": (_availability: AssetAvailability) => true,
     "age-confirm-request": () => true,
     play: () => true,
@@ -652,6 +677,7 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
     const view = computed(() => getAssetView(options.value, state.value));
     const loadKey = computed(() => getAssetViewKey(view.value));
     const load = ref<LoadState>("loading");
+    const loadError = ref<Error>();
     const instant = ref(false);
     let loadStartedAt = 0;
     const waveformProgress = ref<HTMLElement>();
@@ -665,7 +691,10 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
     });
     const streams = new MediaStreamPlayer((element) => {
       if (!props.onExpired) return false;
-      session.mediaFailed(failedAt(element));
+      session.mediaFailed(
+        failedAt(element),
+        new Error(element.error?.message || "Failed to load media stream"),
+      );
       return true;
     });
     const viewers = new AssetViewerMount();
@@ -684,8 +713,11 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
           viewerRoot.value,
           isMountedViewerKind(kind) ? kind : undefined,
           getMountedViewerOptions(options.value, session),
-          (viewerState) => {
-            if (viewerState !== "loading") load.value = viewerState;
+          (viewerState, error) => {
+            if (viewerState !== "loading") {
+              loadError.value = error;
+              load.value = viewerState;
+            }
           },
         );
       },
@@ -697,6 +729,7 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
     });
     watch(loadKey, () => {
       load.value = "loading";
+      loadError.value = undefined;
       instant.value = false;
       waveformProgress.value?.style.setProperty("--calmlens-played", "0%");
     });
@@ -714,13 +747,14 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
     );
     watch(load, (value) => {
       if (value === "loaded") emit("load");
-      if (value === "error") emit("error");
+      if (value === "error")
+        emit("error", loadError.value ?? state.value.error ?? new Error("Failed to load asset"));
     });
     // What was shown of an available asset failed to load: a load error.
     watch(
       () => state.value.failed,
       (failed) => {
-        if (failed) emit("error");
+        if (failed) emit("error", state.value.error ?? new Error("Failed to load asset"));
       },
     );
     const availability = computed(() =>
@@ -757,7 +791,11 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
     });
     const onMediaError = (event: Event) => {
       const element = event.target as HTMLMediaElement;
-      if (!streams.recover(element)) session.mediaFailed(failedAt(element));
+      if (!streams.recover(element))
+        session.mediaFailed(
+          failedAt(element),
+          new Error(element.error?.message || "Failed to load media"),
+        );
     };
     const playerEvents = {
       onLoadedmetadata: (event: Event) => {
@@ -813,7 +851,7 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
             instant.value = performance.now() - loadStartedAt < INSTANT_LOAD_MS;
             load.value = "loaded";
           },
-          onError: () => session.failed(),
+          onError: () => session.failed(new Error("Failed to load image")),
         });
       const viewerShown = isMountedViewerKind(current.kind) && mounted.value;
       const confirm = hasVueListener(instance?.vnode.props, "onAgeConfirmRequest")

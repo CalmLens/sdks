@@ -269,7 +269,11 @@ internal fun CalmLensMediaPickerContent(
       items(state.items, key = { it.id() }) { asset -> Tile(asset, state, imageLoader) }
       if (status != null) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-          Text(status, Modifier.fillMaxWidth().padding(16.dp).testTag("picker.status"), color = style.mutedColor())
+          Text(
+            status,
+            Modifier.fillMaxWidth().padding(16.dp).testTag("picker.status"),
+            color = if (state.errorCode != null && !state.loading) style.dangerColor() else style.mutedColor(),
+          )
         }
       }
       if (state.errorCode != null && !state.loading) {

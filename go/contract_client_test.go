@@ -616,6 +616,8 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return fixtureCall{}, c.Uploaders.Delete(ctx, into[UploaderIDOptions](t, args))
 	case "projects.retrieveSettings":
 		return one(c.Projects.RetrieveSettings(ctx, RetrieveProjectSettingsOptions{}))
+	case "projects.retrieveUsage":
+		return one(c.Projects.RetrieveUsage(ctx, into[RetrieveProjectUsageOptions](t, args)))
 	case "projects.replaceSettings":
 		return one(c.Projects.ReplaceSettings(ctx, into[ReplaceProjectSettingsOptions](t, args)))
 	case "projects.updateSettings":

@@ -25,8 +25,10 @@ Create an API key and copy your project ID in the CalmLens portal, and keep both
 ```ruby
 require 'calmlens'
 
-# Reads CALMLENS_API_KEY and CALMLENS_PROJECT_ID from the environment.
-client = CalmLens::ServerClient.new
+client = CalmLens::ServerClient.new(
+  api_key: ENV.fetch('CALMLENS_API_KEY'),
+  project_id: ENV.fetch('CALMLENS_PROJECT_ID')
+)
 
 # Classify text and wait for the decision.
 asset = client.text.classify(text: 'Great photo!', external_id: 'comment-42')

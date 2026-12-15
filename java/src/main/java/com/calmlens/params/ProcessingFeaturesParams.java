@@ -10,7 +10,7 @@ public final class ProcessingFeaturesParams extends ApiParams {
   private final @Nullable Patch<FeatureOptionsParams> personDetection;
   private final @Nullable Patch<FaceDetectionOptionsParams> faceDetection;
   private final @Nullable Patch<FeatureOptionsParams> linkDetection;
-  private final @Nullable Patch<FeatureOptionsParams> streaming;
+  private final @Nullable Patch<StreamingFeatureOptionsParams> streaming;
   private final @Nullable Patch<FeatureOptionsParams> aiGeneratedDetection;
   private final @Nullable Patch<FeatureOptionsParams> autoTagging;
 
@@ -41,7 +41,7 @@ public final class ProcessingFeaturesParams extends ApiParams {
   public java.util.Optional<FeatureOptionsParams> getLinkDetection() { return java.util.Optional.ofNullable(linkDetection == null ? null : linkDetection.get()); }
 
   /** @return adaptive streaming: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
-  public java.util.Optional<FeatureOptionsParams> getStreaming() { return java.util.Optional.ofNullable(streaming == null ? null : streaming.get()); }
+  public java.util.Optional<StreamingFeatureOptionsParams> getStreaming() { return java.util.Optional.ofNullable(streaming == null ? null : streaming.get()); }
 
   /** @return (preview) generated-content detection: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<FeatureOptionsParams> getAiGeneratedDetection() { return java.util.Optional.ofNullable(aiGeneratedDetection == null ? null : aiGeneratedDetection.get()); }
@@ -61,7 +61,7 @@ public final class ProcessingFeaturesParams extends ApiParams {
     private @Nullable Patch<FeatureOptionsParams> personDetection;
     private @Nullable Patch<FaceDetectionOptionsParams> faceDetection;
     private @Nullable Patch<FeatureOptionsParams> linkDetection;
-    private @Nullable Patch<FeatureOptionsParams> streaming;
+    private @Nullable Patch<StreamingFeatureOptionsParams> streaming;
     private @Nullable Patch<FeatureOptionsParams> aiGeneratedDetection;
     private @Nullable Patch<FeatureOptionsParams> autoTagging;
 
@@ -123,7 +123,19 @@ public final class ProcessingFeaturesParams extends ApiParams {
      * @param value adaptive streaming; null unsets it
      * @return this builder
      */
-    public Builder setStreaming(@Nullable FeatureOptionsParams value) { this.streaming = value == null ? null : Patch.value(value); return this; }
+    public Builder setStreaming(@Nullable StreamingFeatureOptionsParams value) { this.streaming = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * @param value adaptive streaming; null unsets it
+     * @return this builder
+     * @deprecated Use {@link #setStreaming(StreamingFeatureOptionsParams)}.
+     */
+    @Deprecated
+    public Builder setStreaming(@Nullable FeatureOptionsParams value) {
+      if (value == null) { this.streaming = null; return this; }
+      Boolean enabled = value.getEnabled().orElse(null);
+      return setStreaming(enabled == null ? null : StreamingFeatureOptionsParams.of(enabled));
+    }
 
     /**
      * Sends null for streaming, clearing it.

@@ -278,8 +278,8 @@ class RobustnessTest {
       assertEquals("HEAD", transport.requests.get(0).method());
       assertEquals("bytes=0-3", transport.requests.get(0).headers().get("Range"));
       assertEquals("key", transport.requests.get(0).headers().get("X-Api-Key"));
-      assertEquals(206, response.status());
-      assertEquals("video/mp4", response.header("content-type"));
+      assertEquals(206, response.getStatus());
+      assertEquals("video/mp4", response.getHeader("content-type"));
       assertEquals('x', response.body().read());
       assertThrows(HttpTimeoutException.class, () -> response.body().read());
     } finally {

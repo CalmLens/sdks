@@ -54,11 +54,11 @@ final class Cdn extends Resource
      * files beneath `hls/`.
      */
     private const RESOURCE_PATHS = ['original' => 'original', 'rendered' => 'rendered', 'preview' => 'preview',
-        'placeholder' => 'placeholder', 'hls' => 'hls/index.m3u8', 'clip' => 'clip', 'captions' => 'captions.vtt',
+        'placeholder' => 'placeholder', 'hls' => 'hls/index.m3u8', 'dash' => 'dash/manifest.mpd', 'captions' => 'captions.vtt',
         'embed' => 'embed', 'info' => 'info'];
 
     /** Every resource beneath an asset URL. */
-    public const RESOURCES = ['original', 'rendered', 'preview', 'placeholder', 'hls', 'clip', 'captions', 'embed', 'info'];
+    public const RESOURCES = ['original', 'rendered', 'preview', 'placeholder', 'hls', 'dash', 'captions', 'embed', 'info'];
 
     /**
      * The asset URL of a path: an asset URL (`…/assets/{projectId}/{asset}`) as it is, and a

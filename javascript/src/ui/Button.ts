@@ -58,7 +58,7 @@ export const BUTTON_STYLES = `
   filter: none; background: var(--calmlens-button-hover, color-mix(in srgb, var(--calmlens-accent) 8%, transparent));
 }
 [data-cl-button="outline"]:hover:not(:disabled) {
-  border-color: var(--calmlens-accent);
+  border-color: var(--calmlens-hover-border);
 }
 [data-cl-button="icon"]:hover:not(:disabled) { border-color: var(--calmlens-border); }
 [data-cl-button]:disabled:not([aria-busy="true"]) {

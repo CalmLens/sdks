@@ -2,7 +2,6 @@
 // The web uploader and custom React screens share this headless upload queue and provider defaults.
 
 import {
-  createContext,
   createElement,
   type ReactNode,
   useContext,
@@ -13,11 +12,10 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { ViewerClaims } from "../client/CalmLensTypes";
 import { createUploadController } from "./BrowserUpload";
-import { mergeIcons, type WidgetIcons } from "./Icons";
+import { mergeIcons } from "./Icons";
 import type { CalmLensMessages } from "./Messages";
-import type { SiteTheme } from "./SiteTheme";
+import { CalmLensContext, type CalmLensContextValue, useCalmLensContext } from "./ReactContext";
 import {
   type CalmLensProvidedOptions,
   type UploadController,
@@ -27,34 +25,13 @@ import {
   withProvidedOptions,
 } from "./UploadController";
 
+export { type CalmLensContextValue, useCalmLensContext };
+
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
-
-export interface CalmLensContextValue<F extends UploadFile = File>
-  extends CalmLensProvidedOptions<F> {
-  /** Viewer claims shared across asset, image, video, and viewer components. */
-  viewerClaims?: ViewerClaims;
-  /** Default site theme for uploaders, composer, and media picker. Pass `null` to disable. */
-  theme?: SiteTheme | null;
-  /** Default UI messages for uploaders, assets, and viewers. */
-  messages?: Partial<CalmLensMessages>;
-  /** Custom icon paths merged across widgets. */
-  icons?: WidgetIcons;
-  /** CSP nonce applied to hoisted `<style>` tags injected by widgets. */
-  styleNonce?: string;
-}
-
-const CalmLensContext = /* @__PURE__ */ createContext<CalmLensContextValue<any> | undefined>(
-  undefined,
-);
 
 export type CalmLensProviderProps<F extends UploadFile = File> = CalmLensContextValue<F> & {
   children?: ReactNode;
 };
-
-/** Reads all defaults provided by the nearest `CalmLensProvider`. */
-export const useCalmLensContext = <F extends UploadFile = File>():
-  | CalmLensContextValue<F>
-  | undefined => useContext(CalmLensContext) as CalmLensContextValue<F> | undefined;
 
 /**
  * Gives every CalmLens widget and `useCalmLensUpload` beneath it these defaults (`uploaderId`,

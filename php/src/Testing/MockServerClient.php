@@ -190,7 +190,7 @@ final class MockServerClient
         'policies.retrieveAssigned', 'policies.assign', 'lenses.list', 'lenses.each', 'lenses.create', 'lenses.retrieve',
         'lenses.update', 'lenses.delete', 'lenses.ensure', 'uploaders.list', 'uploaders.each',
         'uploaders.retrieve', 'uploaders.create', 'uploaders.update', 'uploaders.ensure', 'uploaders.delete',
-        'projects.retrieveSettings', 'projects.replaceSettings', 'projects.updateSettings',
+        'projects.retrieveSettings', 'projects.replaceSettings', 'projects.updateSettings', 'projects.retrieveUsage',
         'metadataFields.list', 'metadataFields.retrieve', 'metadataFields.create', 'metadataFields.update', 'metadataFields.ensure', 'metadataFields.delete'];
     private const ACTIVE_CONTENT_TYPES = ['image/svg+xml', 'application/xhtml+xml', 'text/html', 'application/xml', 'text/xml'];
     /** Content types a URL upload stores nothing for: the URL is a web page, a `website` asset. */
@@ -1078,6 +1078,7 @@ final class MockServerClient
                 'GET settings' => ['projects.retrieveSettings'],
                 'PUT settings' => ['projects.replaceSettings'],
                 'PATCH settings' => ['projects.updateSettings'],
+                'GET usage' => ['projects.retrieveUsage'],
                 'GET metadata-fields' => ['metadataFields.list'],
                 'POST metadata-fields' => ['metadataFields.create'],
                 'PUT metadata-fields' => ['metadataFields.ensure'],
@@ -1608,6 +1609,7 @@ final class MockServerClient
                 $route === 'GET settings' => $this->toProjectSettings(),
                 $route === 'PUT settings' => $this->replaceProjectSettings($json),
                 $route === 'PATCH settings' => $this->updateProjectSettings($json),
+                $route === 'GET usage' => $this->toProjectUsage($query),
                 $route === 'GET metadata-fields' => $this->toMetadataFields(),
                 $route === 'POST metadata-fields' => $this->createMetadataField($json),
                 $route === 'PUT metadata-fields' => $this->ensureMetadataFields($json),
@@ -4593,6 +4595,7 @@ final class MockServerClient
     private const DISCUSSION_SORTS = ['newest', 'oldest', 'top'];
     /** How a site checks its visitors are people, like the API's. */
     private const HUMAN_CHECK_MODES = ['off', 'invisible', 'always'];
+    private const STREAM_MAX_RESOLUTIONS = ['1080p', '1440p', '2160p'];
     private const DISCUSSION_SETTING_BOOLEANS = ['enabled', 'reactions', 'replyEmails', 'avatarUploads', 'attachments', 'branding'];
     private const SITE_THEME_COLORS = ['primary', 'surface'];
     /** A new site's discussions settings, like the API's. */
@@ -5903,7 +5906,7 @@ final class MockServerClient
 
     /** The API's defaults for the project settings. */
     private const DEFAULT_PROJECT_SETTINGS = ['retainContent' => true, 'blockUnmoderatedAssets' => true, 'storeSensitiveMetadata' => false,
-        'streamingEnabled' => false, 'autoTaggingEnabled' => false, 'aiMediaSearchEnabled' => false,
+        'streamingEnabled' => false, 'streamingMaxResolution' => '2160p', 'autoTaggingEnabled' => false, 'aiMediaSearchEnabled' => false,
         'origins' => [], 'defaultFolderId' => null, 'remoteUrlRule' => null, 'trashRetentionDays' => 30,
         'humanCheck' => 'invisible', 'nativeApps' => false,
         'discussions' => self::DEFAULT_DISCUSSION_SETTINGS, 'theme' => self::DEFAULT_SITE_THEME];
@@ -6077,6 +6080,64 @@ final class MockServerClient
         ];
     }
 
+    /** Usage totals and daily counts for the current billing period (`month`) or past year (`year`). */
+    private function toProjectUsage(array $query): array
+    {
+        self::rejectUnknownKeys($query, '', ['period']);
+        $periodKind = array_key_exists('period', $query)
+            ? self::checkEnum($query['period'], 'period', ['month', 'year'])
+            : 'month';
+        $now = ($this->now)();
+        $utc = new \DateTimeZone('UTC');
+        $current = (new \DateTimeImmutable('@' . (int) floor($now / 1000)))->setTimezone($utc);
+        $year = (int) $current->format('Y');
+        $month = (int) $current->format('m');
+        $day = (int) $current->format('d');
+        if ($periodKind === 'year') {
+            $startDt = (new \DateTimeImmutable('1970-01-01 00:00:00', $utc))->setDate($year - 1, $month, $day);
+            $end = $now;
+        } else {
+            $startDt = (new \DateTimeImmutable('1970-01-01 00:00:00', $utc))->setDate($year, $month, 1);
+            $nextMonth = $month === 12
+                ? (new \DateTimeImmutable('1970-01-01 00:00:00', $utc))->setDate($year + 1, 1, 1)
+                : (new \DateTimeImmutable('1970-01-01 00:00:00', $utc))->setDate($year, $month + 1, 1);
+            $end = ($nextMonth->getTimestamp() * 1000) - 1;
+        }
+        $start = $startDt->getTimestamp() * 1000;
+        $today = $current->format('Y-m-d');
+        $imageCount = 0;
+        $textCount = 0;
+        foreach ($this->assets as $asset) {
+            if (($asset['type'] ?? null) === 'image') {
+                $imageCount++;
+            } elseif (($asset['type'] ?? null) === 'text') {
+                $textCount++;
+            }
+        }
+        $meter = static fn (string $name, int $quantity): array => [
+            'meter' => $name,
+            'quantity' => $quantity,
+            'daily' => $quantity > 0 ? [['date' => $today, 'quantity' => $quantity]] : [],
+        ];
+        return [
+            'projectId' => $this->projectId,
+            'period' => ['kind' => $periodKind, 'start' => $start, 'end' => $end],
+            'updatedAt' => $now,
+            'meters' => [
+                $meter('asset_search', 0),
+                $meter('asset_media_search_indexing', 0),
+                $meter('asset_storage_mb_hours', 0),
+                $meter('asset_read', 0),
+                $meter('image_transformed', 0),
+                $meter('website_ingestion', 0),
+                $meter('text_classification_tokens', $textCount),
+                $meter('image_classification', $imageCount),
+                $meter('ocr_classification', 0),
+                $meter('stream_encoding_minutes', 0),
+            ],
+        ];
+    }
+
     /** Refuses a stale `revision` with `project-settings/revision-conflict`; none skips the check. */
     private function checkSettingsRevision(mixed $revision): void
     {
@@ -6131,6 +6192,9 @@ final class MockServerClient
         if (array_key_exists('humanCheck', $settings)) {
             self::checkEnum($settings['humanCheck'], 'settings.humanCheck', self::HUMAN_CHECK_MODES);
         }
+        if (array_key_exists('streamingMaxResolution', $settings)) {
+            self::checkEnum($settings['streamingMaxResolution'], 'settings.streamingMaxResolution', self::STREAM_MAX_RESOLUTIONS);
+        }
         if (array_key_exists('nativeApps', $settings) && !is_bool($settings['nativeApps'])) {
             self::invalid('validation/invalid-type', 'settings.nativeApps', $settings['nativeApps']);
         }
@@ -6167,6 +6231,9 @@ final class MockServerClient
         }
         if (array_key_exists('humanCheck', $settings) && $settings['humanCheck'] !== null) {
             self::checkEnum($settings['humanCheck'], 'settings.humanCheck', self::HUMAN_CHECK_MODES);
+        }
+        if (array_key_exists('streamingMaxResolution', $settings) && $settings['streamingMaxResolution'] !== null) {
+            self::checkEnum($settings['streamingMaxResolution'], 'settings.streamingMaxResolution', self::STREAM_MAX_RESOLUTIONS);
         }
         if (array_key_exists('nativeApps', $settings) && $settings['nativeApps'] !== null && !is_bool($settings['nativeApps'])) {
             self::invalid('validation/invalid-type', 'settings.nativeApps', $settings['nativeApps']);

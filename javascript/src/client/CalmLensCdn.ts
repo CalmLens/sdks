@@ -29,7 +29,7 @@ export const ASSET_RESOURCE_PATHS = {
   preview: "preview",
   placeholder: "placeholder",
   hls: "hls/index.m3u8",
-  clip: "clip",
+  dash: "dash/manifest.mpd",
   captions: "captions.vtt",
   embed: "embed",
   info: "info",

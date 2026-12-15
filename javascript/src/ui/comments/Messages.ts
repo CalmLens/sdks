@@ -248,6 +248,7 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   "author-avatar/uploads-disabled": "This site doesn't let you upload a picture.",
   "post-attachments/disabled": "This site doesn't let you add pictures or videos.",
   "post-attachments/too-many": "A comment can have up to 4 pictures or videos.",
+  "usage/free-uploads-exhausted": "Uploads are currently unavailable. Please try again later.",
   "turnstile/failed": "We couldn't check you're human. Please try again.",
 };
 

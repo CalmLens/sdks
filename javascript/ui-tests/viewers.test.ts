@@ -158,7 +158,7 @@ describe.each(VIEWER_BINDINGS)("$name asset viewers", (binding) => {
       expect(region.tabIndex).toBe(0);
     });
 
-    it("reads a text asset's original file, refreshing an expired signed URL", async () => {
+    it("reads a text asset's rendered file, refreshing an expired signed URL", async () => {
       const onExpired = refresher();
       const fetched = serve((url) =>
         url.includes("/sig_0/")
@@ -185,12 +185,48 @@ describe.each(VIEWER_BINDINGS)("$name asset viewers", (binding) => {
       expect(region.querySelector("i")).toBeNull();
       expect(onExpired).toHaveBeenCalledTimes(1);
       expect(fetched).toEqual([
-        "https://signed.example/sig_0/original",
-        "https://signed.example/sig_1/original",
+        "https://signed.example/sig_0/rendered",
+        "https://signed.example/sig_1/rendered",
       ]);
     });
 
-    it("reads the original beneath the asset URL of a resource URL", async () => {
+    it("falls back to original when rendered is not granted (403) or missing (404)", async () => {
+      for (const failure of [
+        () => Response.json({ code: "signed-url/not-granted" }, { status: 403 }),
+        () => new Response("not found", { status: 404 }),
+      ]) {
+        const onExpired = refresher();
+        const fetched = serve((url) =>
+          url.endsWith("/rendered") ? failure() : new Response("Original text"),
+        );
+        mounted = binding.mount("text", {
+          asset: asset({
+            type: "plaintext-document",
+            content: {
+              rendered: null,
+              preview: null,
+              extractedText: { type: "document", id: "doc_1" },
+            },
+          }),
+          src: SIGNED,
+          onExpired,
+          label: "Notes",
+        });
+        const region = await waitFor(() =>
+          within(mounted!.container).getByRole("region", { name: "Notes" }),
+        );
+        expect(region.textContent).toBe("Original text");
+        expect(onExpired).not.toHaveBeenCalled();
+        expect(fetched).toEqual([
+          "https://signed.example/sig_0/rendered",
+          "https://signed.example/sig_0/original",
+        ]);
+        mounted.unmount();
+        mounted = undefined;
+      }
+    });
+
+    it("reads rendered beneath the asset URL of a resource URL", async () => {
       const fetched = serve(() => new Response("Hello"));
       mounted = binding.mount("text", {
         asset: asset({
@@ -201,7 +237,7 @@ describe.each(VIEWER_BINDINGS)("$name asset viewers", (binding) => {
             extractedText: { type: "document", id: "doc_1" },
           },
         }),
-        src: publicUrl("rendered"),
+        src: publicUrl("original"),
         label: "Notes",
       });
       await waitFor(() =>
@@ -209,7 +245,7 @@ describe.each(VIEWER_BINDINGS)("$name asset viewers", (binding) => {
           "Hello",
         ),
       );
-      expect(fetched).toEqual([publicUrl("original")]);
+      expect(fetched).toEqual([publicUrl("rendered")]);
     });
 
     it("shows the failure notice when no text can be read", async () => {

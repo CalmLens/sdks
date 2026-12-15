@@ -13,6 +13,7 @@ public final class ProjectSettings extends CalmLensObject {
   @Required private Integer trashRetentionDays;
   @Required private Boolean storeSensitiveMetadata;
   @Required private Boolean streamingEnabled;
+  @Required private StreamMaxResolution streamingMaxResolution;
   @Required private Boolean autoTaggingEnabled;
   @Required private Boolean aiMediaSearchEnabled;
   private RemoteUrlRule remoteUrlRule;
@@ -42,6 +43,9 @@ public final class ProjectSettings extends CalmLensObject {
 
   /** @return whether audio and video uploads that keep their content get an adaptive stream */
   public boolean getStreamingEnabled() { return required(streamingEnabled, "streamingEnabled"); }
+
+  /** @return maximum resolution rung for adaptive streams ({@code 1080p}, {@code 1440p}, or {@code 2160p}) */
+  public StreamMaxResolution getStreamingMaxResolution() { return required(streamingMaxResolution, "streamingMaxResolution"); }
 
   /** @return (preview) whether uploads that keep their content get automatic tags and alt text */
   public boolean getAutoTaggingEnabled() { return required(autoTaggingEnabled, "autoTaggingEnabled"); }

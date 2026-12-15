@@ -43,7 +43,14 @@ import type {
 } from "./ui/BrowserUpload";
 import { widgetButtons } from "./ui/Button";
 import { renderFileIconSvg } from "./ui/FileIcons";
-import { ICON_ATTRIBUTES, type IconName, iconPath, mergeIcons, type WidgetIcons } from "./ui/Icons";
+import {
+  ICON_ATTRIBUTES,
+  type IconName,
+  iconPath,
+  mergeIcons,
+  OUTCOME_ICONS,
+  type WidgetIcons,
+} from "./ui/Icons";
 import { MediaStreamPlayer } from "./ui/MediaStream";
 import {
   describeUploader,
@@ -53,9 +60,10 @@ import {
   resolveMessages,
 } from "./ui/Messages";
 import { ASSET_FILE_ICON_SIZE, type AssetProps } from "./ui/Props";
-import { assetSheets, uploaderSheets, WidgetStyles } from "./ui/ReactStyles";
+import { useCalmLensContext } from "./ui/ReactContext";
+import { assetSheets, uploaderSheets } from "./ui/ReactStyleSheets";
+import { WidgetStyles } from "./ui/ReactStyles";
 import {
-  useCalmLensContext,
   useOwnController,
   useCalmLensUpload as useSharedCalmLensUpload,
   useUploadSnapshot,
@@ -115,7 +123,17 @@ export const useCalmLensUpload = <F extends UploadFile = File>(
   options: UploadControllerOptions<F>,
 ): UseCalmLensUploadResult<F> => useSharedCalmLensUpload(options);
 
-const Icon = ({ name, icons }: { name: IconName; icons?: WidgetIcons }) => {
+const Icon = ({
+  name,
+  icons,
+  size,
+  part,
+}: {
+  name: IconName;
+  icons?: WidgetIcons;
+  size?: number;
+  part?: string;
+}) => {
   const {
     "stroke-width": strokeWidth,
     "stroke-linecap": strokeLinecap,
@@ -126,6 +144,9 @@ const Icon = ({ name, icons }: { name: IconName; icons?: WidgetIcons }) => {
   return (
     <svg
       {...rest}
+      width={size ?? rest.width}
+      height={size ?? rest.height}
+      data-cl-part={part}
       strokeWidth={strokeWidth}
       strokeLinecap={strokeLinecap}
       strokeLinejoin={strokeLinejoin}
@@ -176,6 +197,7 @@ const UPLOADER_CONTROLLER_OPTION_NAMES = /* @__PURE__ */ new Set<string>([
   "concurrency",
   "decisionTimeoutMs",
   "baseUrl",
+  "fetch",
   "humanCheck",
   "cdnBaseUrl",
   "element",
@@ -393,7 +415,9 @@ export const CalmLensUploader = /* @__PURE__ */ forwardRef<
                 data-cl-outcome={itemView.outcome}
               >
                 {item.previewUrl ? (
-                  <img data-cl-part="upload-thumb" src={item.previewUrl} alt="" />
+                  <span data-cl-part="upload-thumb">
+                    <img src={item.previewUrl} alt="" />
+                  </span>
                 ) : (
                   <span
                     data-cl-part="upload-thumb"
@@ -415,7 +439,15 @@ export const CalmLensUploader = /* @__PURE__ */ forwardRef<
                   )}
                   {itemView.message && (
                     <p data-cl-part="upload-message" role="status">
-                      {itemView.message}
+                      {itemView.outcome && (
+                        <Icon
+                          name={OUTCOME_ICONS[itemView.outcome]}
+                          icons={icons}
+                          size={14}
+                          part="status-icon"
+                        />
+                      )}
+                      <span>{itemView.message}</span>
                     </p>
                   )}
                 </div>
@@ -609,10 +641,13 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
       () =>
         new MediaStreamPlayer((mediaEl) => {
           if (!callbacks.current.onExpired) return false;
-          session.mediaFailed({
-            position: mediaEl.currentTime || 0,
-            playing: !mediaEl.paused && !mediaEl.ended,
-          });
+          session.mediaFailed(
+            {
+              position: mediaEl.currentTime || 0,
+              playing: !mediaEl.paused && !mediaEl.ended,
+            },
+            new Error(mediaEl.error?.message || "Failed to load media stream"),
+          );
           return true;
         }),
     );
@@ -623,7 +658,12 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
     const alt = assetAlt(altProp, state.info);
     const view = getAssetView(options, state);
     const loadKey = getAssetViewKey(view);
-    const [load, setLoad] = useState<{ key: string; state: LoadState; instant: boolean }>({
+    const [load, setLoad] = useState<{
+      key: string;
+      state: LoadState;
+      instant: boolean;
+      error?: Error;
+    }>({
       key: loadKey,
       state: "loading",
       instant: false,
@@ -677,11 +717,16 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
     }, [loadKey]);
     useEffect(() => {
       if (current.state === "loaded") callbacks.current.onLoad?.();
-      if (current.state === "error") callbacks.current.onError?.();
+      if (current.state === "error") {
+        callbacks.current.onError?.(
+          current.error ?? state.error ?? new Error("Failed to load asset"),
+        );
+      }
     }, [current.key, current.state]);
     // What was shown of an available asset failed to load: a load error.
     useEffect(() => {
-      if (state.failed) callbacks.current.onError?.();
+      if (state.failed)
+        callbacks.current.onError?.(state.error ?? new Error("Failed to load asset"));
     }, [state.failed]);
     const availability =
       view.kind === "unavailable"
@@ -706,9 +751,9 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
         viewerRoot.current,
         viewerKind,
         getMountedViewerOptions(options, session),
-        (viewerState) => {
+        (viewerState, error) => {
           if (viewerState !== "loading")
-            setLoad({ key: loadKey, state: viewerState, instant: false });
+            setLoad({ key: loadKey, state: viewerState, instant: false, error });
         },
       );
     });
@@ -727,10 +772,13 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
         : undefined;
     const onMediaError = (element: HTMLMediaElement) => {
       if (streams.recover(element)) return;
-      session.mediaFailed({
-        position: element.currentTime || 0,
-        playing: !element.paused && !element.ended,
-      });
+      session.mediaFailed(
+        {
+          position: element.currentTime || 0,
+          playing: !element.paused && !element.ended,
+        },
+        new Error(element.error?.message || "Failed to load media"),
+      );
     };
     const playerEvents = {
       onLoadedMetadata: (event: SyntheticEvent<HTMLMediaElement>) => {
@@ -775,7 +823,7 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
                 },
           );
         }}
-        onError={() => session.failed()}
+        onError={() => session.failed(new Error("Failed to load image"))}
       />
     );
 

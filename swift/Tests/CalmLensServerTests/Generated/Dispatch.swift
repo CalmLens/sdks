@@ -424,6 +424,10 @@ func dispatchGenerated(
       let rest = args
       let options = try decodeOptions(ProjectsUpdateSettingsOptions.self, rest)
       return returned(try await client.projects.updateSettings(options, requestOptions: requestOptions))
+    case "projects.retrieveUsage":
+      let rest = args
+      let options = try decodeOptions(ProjectsRetrieveUsageOptions.self, rest)
+      return returned(try await client.projects.retrieveUsage(options, requestOptions: requestOptions))
     case "metadataFields.list":
       let rest = args
       try noOptions(rest)

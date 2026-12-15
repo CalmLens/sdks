@@ -58,7 +58,9 @@ struct ResolvedStyle {
   var accentText: Color { style.accentText ?? .white }
   var text: Color { style.text ?? .primary }
   var muted: Color { style.muted ?? .secondary }
-  var border: Color { style.border ?? Color.primary.opacity(0.18) }
+  var border: Color { style.border ?? Color.primary.opacity(0.16) }
+  var dangerBorder: Color { danger.opacity(0.55) }
+  var dangerTint: Color { danger.opacity(0.06) }
   var surface: Color { style.surface ?? Color.primary.opacity(0.04) }
   var background: Color { style.background ?? .clear }
   var success: Color { style.success ?? .green }

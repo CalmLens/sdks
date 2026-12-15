@@ -195,6 +195,8 @@ final class FakeAPI: @unchecked Sendable {
   static let postStatuses = ["published", "limited", "pending", "removed", "deleted"]
   static let discussionPremoderations = ["off", "new-authors", "all"]
   static let humanCheckModes = ["off", "invisible", "always"]
+  static let streamMaxResolutions = ["1080p", "1440p", "2160p"]
+  static let usagePeriods = ["month", "year"]
   static let discussionSorts = ["newest", "oldest", "top"]
   static let discussionSettingBooleans = ["enabled", "reactions", "replyEmails", "avatarUploads", "attachments", "branding"]
   static let siteThemeColors = ["primary", "surface"]
@@ -1310,6 +1312,7 @@ final class FakeAPI: @unchecked Sendable {
     if method == "POST" && route(rest, ["uploaders"]) { return respond(201, try createUploader(json)) }
     if method == "PUT" && route(rest, ["uploaders"]) { return reply(try ensureUploaders(json)) }
     if method == "GET" && route(rest, ["settings"]) { return reply(showProjectSettings()) }
+    if method == "GET" && route(rest, ["usage"]) { return reply(try showProjectUsage(query)) }
     if method == "PUT" && route(rest, ["settings"]) { return reply(try replaceProjectSettings(json)) }
     if method == "PATCH" && route(rest, ["settings"]) { return reply(try updateProjectSettings(json)) }
     if method == "GET" && route(rest, ["metadata-fields"]) { return reply(showMetadataFields()) }

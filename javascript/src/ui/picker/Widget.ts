@@ -565,7 +565,7 @@ class Picker implements MediaPicker {
           )}
         </div>
         <div data-cl-part="picker-more">
-          <p data-cl-part="picker-status" role="status" ?hidden=${!statusText}>${statusText}</p>
+          <p data-cl-part="picker-status" role="status" data-cl-state=${error ? "error" : nothing} ?hidden=${!statusText}>${statusText}</p>
           ${
             !statusText && this.#announcement
               ? html`<span data-cl-part="sr" aria-live="polite">${this.#announcement}</span>`

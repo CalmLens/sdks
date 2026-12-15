@@ -196,10 +196,15 @@ fn is_overlay_text_key(key: &str) -> bool {
     matches!(parts.as_slice(), ["overlays", index, "text"] if is_transform_index(index))
 }
 
-/// Whether every overlay font draws `character`: printable ASCII, Latin-1 less the soft hyphen,
-/// and common punctuation (`OVERLAY_CHARACTERS`).
+/// Central/Eastern European Latin Extended-A letters every overlay font draws (`OVERLAY_CHARACTERS`).
+const LATIN_EXT_A_CHARACTERS: &str = "ĀāĂăĄąĆćČčĎďĒēĘęĚěĞğĪīİıŁłŃńŇňŌōŐőŒœŘřŚśŞşŠšŤťŪūŮůŰűŹźŻżŽž";
+
+/// Whether every overlay font draws `character`: line breaks, printable ASCII, Latin-1 less the
+/// soft hyphen, Latin Extended-A, and common punctuation (`OVERLAY_CHARACTERS`).
 fn is_overlay_character(character: char) -> bool {
-    matches!(character, '\u{20}'..='\u{7e}' | '\u{a0}'..='\u{ff}') && character != '\u{ad}'
+    character == '\n'
+        || matches!(character, '\u{20}'..='\u{7e}' | '\u{a0}'..='\u{ff}') && character != '\u{ad}'
+        || LATIN_EXT_A_CHARACTERS.contains(character)
         || "‘’‚“”„–—…•€™‹›".contains(character)
 }
 

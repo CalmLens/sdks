@@ -862,6 +862,34 @@ public final class CalmLensServerClientAsync {
     public CompletableFuture<ProjectSettingsResource> retrieveSettings(@Nullable RequestOptions requestOptions) { return run(() -> sync.projects().retrieveSettings(requestOptions)); }
 
     /**
+     * {@link CalmLensServerClient.ProjectService#retrieveUsage()}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<ProjectUsage> retrieveUsage() { return run(() -> sync.projects().retrieveUsage()); }
+
+    /**
+     * {@link CalmLensServerClient.ProjectService#retrieveUsage(RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<ProjectUsage> retrieveUsage(@Nullable RequestOptions requestOptions) { return run(() -> sync.projects().retrieveUsage(requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.ProjectService#retrieveUsage(RetrieveProjectUsageOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<ProjectUsage> retrieveUsage(@Nullable RetrieveProjectUsageOptions options) { return run(() -> sync.projects().retrieveUsage(options)); }
+
+    /**
+     * {@link CalmLensServerClient.ProjectService#retrieveUsage(RetrieveProjectUsageOptions, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<ProjectUsage> retrieveUsage(@Nullable RetrieveProjectUsageOptions options, @Nullable RequestOptions requestOptions) { return run(() -> sync.projects().retrieveUsage(options, requestOptions)); }
+
+    /**
      * {@link CalmLensServerClient.ProjectService#replaceSettings(ProjectSettingsReplaceParams)}, run on the async executor.
      *
      * @return the result, or the exception the call throws

@@ -257,13 +257,13 @@ const SensitivePlaceholder = (props: {
   settingsHref: string | null;
 }) => (
   <figure
-    class="relative m-0 aspect-square w-full overflow-hidden bg-subtle"
+    class="relative isolate m-0 aspect-square w-full overflow-hidden overflow-clip bg-subtle"
     aria-label="Sensitive content"
   >
     <img
       src={props.placeholderUrl}
       alt=""
-      class="absolute inset-0 size-full scale-110 object-cover blur-md"
+      class="absolute -inset-7 size-[calc(100%+3.5rem)] max-w-none object-cover blur-md"
     />
     <figcaption
       class={cx(

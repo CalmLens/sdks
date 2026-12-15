@@ -134,7 +134,13 @@ const play = (
     loadHls().then((HlsPlayer) => {
       if (stopped || !playback.streaming) return;
       if (!HlsPlayer?.isSupported()) return playback.fallBack();
-      const player = new HlsPlayer({ capLevelToPlayerSize: true });
+      const player = new HlsPlayer({
+        capLevelToPlayerSize: true,
+        // Start from the lowest rendition with a conservative bandwidth estimate so slow links
+        // begin playing without stalling while ABR steps up as segments arrive.
+        startLevel: 0,
+        abrEwmaDefaultEstimate: 250_000,
+      });
       hls = player;
       let refreshing = false;
       let retriedNetwork = false;

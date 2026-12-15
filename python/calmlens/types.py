@@ -47,9 +47,9 @@ __all__ = [
     "EvaluatedFaceDetectionResult", "EvaluatedPersonDetectionResult", "EvaluatedQualifierResult", "Event", "EventFact", "EventResource", "EventResourceKind", "EventFactKey", "EventFactValue",
     "EventSeverity", "EventType", "KnownEventType", "KnownPolicyPresetId", "ModerationSource", "EventsPage",
     "ExtractedText", "FaceDetectionFeatureOptions", "FaceDetectionResult", "FileMetadata", "FileMetadataLocation", "Folder",
-    "FolderPage", "AssetRendered", "AssetRenderedKind", "AssetHls", "AssetHlsRendition", "AssetCaptions", "StreamingFeatureOptions",
+    "FolderPage", "AssetRendered", "AssetRenderedKind", "AssetHls", "AssetHlsRendition", "AssetCaptions", "StreamMaxResolution", "StreamingFeatureOptions",
     "AssetPreview", "AssetModerationTimeline", "AssetInfo", "AssetInfoContent", "AssetAvailability", "ImageTransformBorder",
-    "ImageTransformGravityPoint", "ImageTransformOptions", "ImageTransformOverlay", "ImageTransformTrim", "ImageTransformTrimBorder", "InlineExtractedText", "Lens",
+    "ImageTransformDropShadow", "ImageTransformDuotone", "ImageTransformGravityPoint", "ImageTransformOptions", "ImageTransformOverlay", "ImageTransformSpriteOptions", "ImageTransformTrim", "ImageTransformTrimBorder", "InlineExtractedText", "Lens",
     "LensDefinition", "LensType", "Likelihood", "MediaClassificationSegment", "MediaSegmentSource",
     "ModerationAction", "NotEvaluatedCategoryResult", "FeatureNotEvaluatedReason", "NotEvaluatedFeatureResult", "NotEvaluatedQualifierResult", "NotEvaluatedReason",
     "OcrFeatureOptions", "PartContent", "PartialCategoryResult", "PersonDetectionFeatureOptions", "PersonDetectionResult", "ProcessingFeatures",
@@ -65,7 +65,9 @@ __all__ = [
     "PublicProjectSettingsPatch",
     "OcrResult", "Uploader", "UploaderAccess", "UploaderPage", "UploaderDefinition", "EnsureUploadersResponse",
     "RemoteUrlRule", "AuthorRuleStatus", "AuthorSignalEffect", "AuthorRules", "AuthorRulesParams", "AuthorRulesPatch", "VelocitySignalRule", "RepetitionSignalRule", "AuthorSignalRules", "VelocitySignalRuleParams", "RepetitionSignalRuleParams", "AuthorSignalRulesParams", "VelocitySignalRulePatch", "RepetitionSignalRulePatch", "AuthorSignalRulesPatch", "HumanReviewSettings", "HumanReviewSettingsInput", "PublicProjectSettings", "PublicProjectSettingsInput",
-    "ProjectSettingsResource", "MetadataFieldType", "MetadataFieldIcon", "MetadataField", "MetadataFieldDefinition", "MetadataFieldsResource",
+    "ProjectSettingsResource", "ProjectUsage", "ProjectUsageDailyPoint", "ProjectUsageMeter", "ProjectUsagePeriod",
+    "RetrieveProjectUsageOptions", "UsageMeterName", "UsagePeriod",
+    "MetadataFieldType", "MetadataFieldIcon", "MetadataField", "MetadataFieldDefinition", "MetadataFieldsResource",
     "MetadataItemParams", "MetadataInput",
     "AiGeneratedDetectionFeatureParams", "CategoryPolicySettingsParams", "CategorySettingsParams", "FaceDetectionFeatureParams", "LinkDetectionFeatureParams",
     "ModerationContextItemParams", "ModerationContextParams", "OcrFeatureParams", "PersonDetectionFeatureParams",
@@ -140,15 +142,14 @@ LensType = Literal["image", "video", "audio", "document", "website"]
 #: public asset's whatever its decision, a private asset's with a signed URL or download permission,
 #: and ``asset/not-available`` until the preview is made, shortly after upload), ``hls`` (the HLS
 #: master playlist of audio or video at ``hls/index.m3u8``, once ``content.hls.status`` is ``ready``; its
-#: playlists and segments are the other files beneath ``hls/``), ``clip`` (a short MP4 excerpt
-#: of a video: ``time`` and ``duration`` in seconds, silent unless ``audio``), ``captions`` (WebVTT
+#: playlists and segments are the other files beneath ``hls/``), ``dash`` (the adaptive MPEG-DASH
+#: manifest of audio or video at ``dash/manifest.mpd``; its segments are beneath ``dash/``), ``captions`` (WebVTT
 #: captions of the speech in audio or video at ``captions.vtt``, once ``content.captions`` is set),
 #: ``embed`` (an HTML page that shows
 #: the asset, for an iframe) or ``info`` (the asset's display info, see :class:`AssetInfo`). Lenses
-#: and transforms apply to ``preview``, and to ``rendered`` when it is an image; the CDN refuses them
-#: on rendered PDFs, video and audio with ``transform/invalid``, and the SDK refuses them on every
-#: other resource.
-CdnResource = Literal["original", "rendered", "preview", "placeholder", "hls", "clip", "captions", "embed", "info"]
+#: and transforms apply to ``preview`` and ``rendered``; the CDN refuses them on rendered audio
+#: with ``transform/invalid``, and the SDK refuses them on every other resource.
+CdnResource = Literal["original", "rendered", "preview", "placeholder", "hls", "dash", "captions", "embed", "info"]
 #: How ``assets.search`` matches.
 SearchMode = Literal["keyword", "semantic", "hybrid"]
 #: Fields a search result matched on. New fields may be added.
@@ -378,6 +379,9 @@ class AiGeneratedDetectionFeatureParams(TypedDict):
     enabled: bool
 
 
+StreamMaxResolution = Literal["1080p", "1440p", "2160p"]
+
+
 class StreamingFeatureOptions(CalmLensObject):
     """Preview. Prepare an adaptive stream (HLS) of audio or video once it is decided and made
     browser-safe, served at the ``hls`` resource and played by the ``embed`` resource. Needs
@@ -385,15 +389,23 @@ class StreamingFeatureOptions(CalmLensObject):
     off for an upload in a project that streams by default."""
     #: Whether to prepare the stream. Left out, the project's streaming setting decides.
     enabled: bool
+    #: Highest resolution rung to encode: ``1080p``, ``1440p`` or ``2160p``. Left out, the project's
+    #: ``streamingMaxResolution`` setting decides (default ``2160p``).
+    max_resolution: Optional[Union[StreamMaxResolution, str]]
 
 
-class StreamingFeatureParams(TypedDict):
+class _StreamingFeatureParamsRequired(TypedDict):
+    enabled: bool
+
+
+class StreamingFeatureParams(_StreamingFeatureParamsRequired, total=False):
     """Preview. Prepare an adaptive stream (HLS) of audio or video once it is decided and made
     browser-safe, served at the ``hls`` resource and played by the ``embed`` resource. Needs
     ``retainContent``. Billed per started minute of media; ``enabled: False`` turns it
     off for an upload in a project that streams by default."""
-    #: Whether to prepare the stream. Left out, the project's streaming setting decides.
-    enabled: bool
+    #: Highest resolution rung to encode: ``1080p``, ``1440p`` or ``2160p``. Left out, the project's
+    #: ``streamingMaxResolution`` setting decides (default ``2160p``).
+    max_resolution: StreamMaxResolution
 
 
 class AutoTaggingFeatureOptions(CalmLensObject):
@@ -1514,6 +1526,17 @@ class PolicyPage(ListObject[Policy]):
 # <generated: image-transform-options>
 # Generated by packages/sdk-contract/generate.ts from IMAGE_TRANSFORM_OPTIONS_SCHEMA; do not edit.
 
+class ImageTransformSpriteOptions(TypedDict, total=False):
+    #: Number of thumbnail columns in the sprite grid, 1 to 20.
+    columns: int
+    #: Number of thumbnail rows in the sprite grid, 1 to 20.
+    rows: int
+    #: Width of each thumbnail tile in pixels, 32 to 640.
+    width: int
+    #: Seconds between sprite thumbnails, 0.5 to 300.
+    interval: float
+
+
 class ImageTransformRedaction(TypedDict, total=False):
     """Blurs regions found when the image was processed, before any other option applies. Text needs OCR and faces need face detection. Missing results are rejected. Detection can miss regions."""
     #: Blurs every text line OCR found.
@@ -1530,6 +1553,30 @@ class ImageTransformBorder(TypedDict, total=False):
     color: str
     #: The border width in pixels.
     width: float
+
+
+class _ImageTransformDuotoneRequired(TypedDict):
+    #: Shadow colour.
+    dark: str
+    #: Highlight colour.
+    light: str
+
+
+class ImageTransformDuotone(_ImageTransformDuotoneRequired, total=False):
+    """Maps luminance from `dark` (shadows) to `light` (highlights)."""
+    pass
+
+
+class ImageTransformDropShadow(TypedDict, total=False):
+    """Draws a drop shadow behind the image."""
+    #: Shadow blur radius in pixels, 0 to 200, before `dpr`.
+    blur: float
+    #: Horizontal shadow offset in pixels, before `dpr`.
+    x: int
+    #: Vertical shadow offset in pixels, before `dpr`.
+    y: int
+    #: Shadow colour: `#00000080` if unset.
+    color: str
 
 
 class _ImageTransformGravityPointRequired(TypedDict):
@@ -1574,18 +1621,28 @@ class ImageTransformOverlay(TypedDict, total=False):
     """A layer drawn over the image: an image asset (`asset`) or text (`text`)."""
     #: The ID of an image asset of the same project to draw, such as a logo. It must be public and allowed by moderation. Give `asset` or `text`.
     asset: str
-    #: Text to draw, on one line, up to 100 characters: Latin letters, digits, spaces and common punctuation and symbols.
+    #: Text to draw, up to 100 characters and 10 lines (`\n`): European Latin letters, digits, spaces and common punctuation and symbols.
     text: str
     #: The text's font: `sans` if unset.
     font: Literal["sans", "serif", "mono"]
     #: Draws the text in bold.
     bold: bool
+    #: Alignment for multi-line text overlays: `left` if unset.
+    align: Literal["left", "center", "right"]
     #: The text's size in pixels, 4 to 400, before `dpr`: 32 if unset.
     size: int
     #: The text colour: white if unset.
     color: str
+    #: Outline colour around overlay text.
+    strokeColor: str
+    #: Outline width in pixels around overlay text, before `dpr`.
+    strokeWidth: float
     #: Draws a box of this colour behind the text.
     background: str
+    #: Corner radius in pixels for an image layer or text background box, before `dpr`, or `max` for a circular or pill mask.
+    radius: Union[int, Literal["max"]]
+    #: Clockwise rotation angle in degrees around the layer's centre.
+    rotate: int
     #: Where the layer is placed: `center` if unset.
     gravity: Literal["center", "top", "bottom", "left", "right", "top-left", "top-right", "bottom-left", "bottom-right"]
     #: Pixels to move the layer from its edge towards the middle, before `dpr`; from the centre, to the right.
@@ -1598,12 +1655,34 @@ class ImageTransformOverlay(TypedDict, total=False):
     opacity: float
     #: Repeats the layer across the whole image, from its position.
     tile: bool
+    #: Pixels of space between repeated tiles, before `dpr`: 0 if unset. Applies when `tile` is `true`.
+    gap: int
 
 
 class ImageTransformOptions(TypedDict, total=False):
     """Image transform options, applied in one pass."""
     #: The output format. `auto`, or leaving it out, serves the best format the browser accepts.
-    format: Literal["auto", "jpg", "png", "webp", "avif", "gif"]
+    format: Literal["auto", "jpg", "png", "webp", "avif", "gif", "pdf", "mp4"]
+    #: Start time or frame position in seconds on a video, 0 or more.
+    time: float
+    #: Length of a video clip or animated GIF in seconds, 0.1 to 30.
+    duration: float
+    #: Whether a video clip keeps its soundtrack (`false` mutes it).
+    audio: bool
+    #: Frames per second for a video clip or animated GIF, 1 to 60.
+    fps: float
+    #: Playback speed multiplier for a video clip or animated GIF, 0.25 to 4.
+    speed: float
+    #: Seconds to fade in video and audio from black or silence, 0 to 10.
+    fadeIn: float
+    #: Seconds to fade out video and audio to black or silence, 0 to 10.
+    fadeOut: float
+    #: Generates a contact-sheet thumbnail sprite PNG of a video preview: `true` for a 5x5 grid or an object setting grid layout and tile width.
+    sprite: Union[bool, ImageTransformSpriteOptions]
+    #: Draws one page of a PDF or rendered document (1-based) as an image.
+    page: int
+    #: Selects PDF pages to extract into a PDF, such as `1-3` or `1-3,5` (1-based, up to 200 pages).
+    pages: str
     #: Width in pixels, 1 to 10,000 after `dpr`, or `auto` to choose a width from browser hints.
     width: Union[int, Literal["auto"]]
     #: The height in pixels, 1 to 10,000 after `dpr`.
@@ -1638,6 +1717,20 @@ class ImageTransformOptions(TypedDict, total=False):
     flip: Literal["h", "v", "hv"]
     #: The gamma.
     gamma: float
+    #: Corner radius in pixels, 1 to 10,000 after `dpr`, or `max` for a circular or pill mask.
+    radius: Union[int, Literal["max"]]
+    #: Converts the image to grayscale.
+    grayscale: bool
+    #: Applies a warm sepia tone.
+    sepia: bool
+    #: Inverts image colours.
+    invert: bool
+    #: Tints the image towards this hex colour.
+    tint: str
+    #: Maps luminance from `dark` (shadows) to `light` (highlights).
+    duotone: ImageTransformDuotone
+    #: Draws a drop shadow behind the image.
+    shadow: ImageTransformDropShadow
     #: `foreground` removes the background.
     segment: Literal["foreground"]
     #: Where to keep when cropping: a side, `face`, `auto`, or a point.
@@ -1655,7 +1748,7 @@ class ImageTransformOptions(TypedDict, total=False):
 
 
 #: Options that hold colours, written as hex without ``#`` in a selector.
-IMAGE_TRANSFORM_COLOUR_KEYS = frozenset({"background", "border.color", "trim.border.color", "overlays.*.color", "overlays.*.background"})
+IMAGE_TRANSFORM_COLOUR_KEYS = frozenset({"background", "border.color", "tint", "duotone.dark", "duotone.light", "shadow.color", "trim.border.color", "overlays.*.color", "overlays.*.strokeColor", "overlays.*.background"})
 # </generated: image-transform-options>
 
 
@@ -2556,6 +2649,8 @@ class PublicProjectSettings(CalmLensObject):
     #: Preview. Prepare an adaptive stream (HLS) of every audio and video upload that keeps its
     #: content. Billed per started minute of media.
     streaming_enabled: bool
+    #: Preview. Highest resolution rung new adaptive video streams encode: ``1080p``, ``1440p`` or ``2160p``.
+    streaming_max_resolution: Union[StreamMaxResolution, str]
     #: Preview. Give every upload that keeps its content automatic tags and alt text once it is
     #: allowed. An upload's ``processingOptions.features.autoTagging`` overrides it.
     auto_tagging_enabled: bool
@@ -2594,6 +2689,7 @@ class PublicProjectSettingsInput(TypedDict, total=False):
     block_unmoderated_assets: bool
     store_sensitive_metadata: bool
     streaming_enabled: bool
+    streaming_max_resolution: StreamMaxResolution
     auto_tagging_enabled: bool
     ai_media_search_enabled: bool
     remote_url_rule: Optional[RemoteUrlRuleParams]
@@ -2627,6 +2723,7 @@ class PublicProjectSettingsPatch(TypedDict, total=False):
     block_unmoderated_assets: Optional[bool]
     store_sensitive_metadata: Optional[bool]
     streaming_enabled: Optional[bool]
+    streaming_max_resolution: Optional[StreamMaxResolution]
     auto_tagging_enabled: Optional[bool]
     ai_media_search_enabled: Optional[bool]
     remote_url_rule: Optional[RemoteUrlRulePatch]
@@ -2655,6 +2752,62 @@ class ProjectSettingsResource(CalmLensObject):
     #: enabled. Configure it in ``discussions``.
     attachment_uploader_id: Optional[str]
     settings: PublicProjectSettings
+
+
+UsagePeriod = Literal["month", "year"]
+UsageMeterName = Union[
+    Literal[
+        "website_ingestion",
+        "link_check",
+        "text_classification_tokens",
+        "image_classification",
+        "asset_search",
+        "asset_media_search_indexing",
+        "asset_read",
+        "asset_storage_mb_hours",
+        "image_transformed",
+        "ocr_classification",
+        "person_detection",
+        "face_detection",
+        "stream_encoding_minutes",
+        "comment_thread_load",
+    ],
+    str,
+]
+
+
+class RetrieveProjectUsageOptions(TypedDict, total=False):
+    """Options for ``projects.retrieve_usage``."""
+    #: Period kind: ``month`` (default) or ``year``.
+    period: UsagePeriod
+
+
+class ProjectUsagePeriod(CalmLensObject):
+    """The billing period or year covered by a usage summary."""
+    kind: Union[UsagePeriod, str]
+    start: float
+    end: float
+
+
+class ProjectUsageDailyPoint(CalmLensObject):
+    """One UTC day's usage for a meter."""
+    date: str
+    quantity: float
+
+
+class ProjectUsageMeter(CalmLensObject):
+    """Totals and daily breakdown for one usage meter."""
+    meter: UsageMeterName
+    quantity: float
+    daily: List[ProjectUsageDailyPoint]
+
+
+class ProjectUsage(CalmLensObject):
+    """Project usage totals and daily counts over the requested period."""
+    project_id: str
+    period: ProjectUsagePeriod
+    updated_at: float
+    meters: List[ProjectUsageMeter]
 
 
 MetadataFieldType = Literal["string", "number", "boolean", "date", "url"]

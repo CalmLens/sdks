@@ -12,14 +12,14 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * A streamed CDN response from {@code cdn.serve}. Any status is returned (check {@link #status()}:
+ * A streamed CDN response from {@code cdn.serve}. Any status is returned (check {@link #getStatus()}:
  * 200, 206 for ranges, 403 for blocked content, 404, ...). Close it to release the connection; a
  * read that receives no data for the idle timeout fails with {@link
  * java.net.http.HttpTimeoutException}.
  *
  * <pre>{@code
  * try (CdnResponse response = client.cdn().serve(CdnRequestParams.builder().setAssetId(assetId).build())) {
- *   if (response.status() == 200) response.transferTo(output);
+ *   if (response.getStatus() == 200) response.transferTo(output);
  * }
  * }</pre>
  */
@@ -37,20 +37,20 @@ public final class CdnResponse implements Closeable {
   }
 
   /** @return the HTTP status */
-  public int status() { return response.status(); }
+  public int getStatus() { return response.status(); }
 
   /** @return the response headers, with case-insensitive names */
-  public Map<String, List<String>> headers() { return response.headers(); }
+  public Map<String, List<String>> getHeaders() { return response.headers(); }
 
   /**
    * @param name header name, matched case-insensitively
    * @return the first value, or null
    */
-  public String header(String name) { return response.header(name); }
+  public String getHeader(String name) { return response.header(name); }
 
   /** @return served image dimensions, or null if missing or invalid. The body stays unread. */
   public ServedAssetInfo getAssetInfo() {
-    var values = headers().get("x-calmlens-asset-info");
+    var values = getHeaders().get("x-calmlens-asset-info");
     if (values == null) return null;
     String header = String.join(",", values) + ",";
     var delimiters = ASSET_INFO_DELIMITER.matcher(header);
@@ -111,7 +111,7 @@ public final class CdnResponse implements Closeable {
     try {
       byte[] bytes = body.readNBytes((int) Math.min(Integer.MAX_VALUE - 8, maxBytes + 1));
       if (bytes.length > maxBytes)
-        throw CalmLensException.of(ErrorCodes.SDK_RESPONSE_TOO_LARGE, "CDN response is larger than " + maxBytes + " bytes", null, status(), headers(), null, null, null);
+        throw CalmLensException.of(ErrorCodes.SDK_RESPONSE_TOO_LARGE, "CDN response is larger than " + maxBytes + " bytes", null, getStatus(), getHeaders(), null, null, null);
       return bytes;
     } catch (IOException failure) {
       throw failed(failure);
@@ -131,6 +131,6 @@ public final class CdnResponse implements Closeable {
   }
 
   @Override public String toString() {
-    return "CdnResponse[status=" + status() + ", contentType=" + header("content-type") + ", contentLength=" + header("content-length") + "]";
+    return "CdnResponse[status=" + getStatus() + ", contentType=" + getHeader("content-type") + ", contentLength=" + getHeader("content-length") + "]";
   }
 }

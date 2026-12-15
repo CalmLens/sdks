@@ -24,7 +24,17 @@ export const ICONS = {
     "M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
   check: "M5 12.5l4.5 4.5L19 7.5",
   more: "M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M18 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0",
+  success: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9 12l2 2 4-4",
+  warning:
+    "M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0ZM12 9v4M12 17h.01",
+  error: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 8v4M12 16h.01",
 } as const;
+
+export const OUTCOME_ICONS = {
+  accepted: "success",
+  restricted: "warning",
+  rejected: "error",
+} as const satisfies Record<"accepted" | "restricted" | "rejected", IconName>;
 
 export type IconName = keyof typeof ICONS;
 

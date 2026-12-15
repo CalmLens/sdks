@@ -218,4 +218,30 @@ class ContractWebhooksTest < Minitest::Test
     assert_equal entry['decodesAndVerifies'], verified, entry['name']
   end
   each_case('client_token_verification', CLIENT_TOKENS['verification']) { |entry| entry['name'] }
+
+  def test_parse_error_names_the_missing_or_invalid_field
+    secret = 'secret-key'
+    now = 1_700_000_000
+    base = { 'id' => 'evt-1', 'projectId' => 'proj-1', 'type' => 'asset.allowed', 'createdAt' => now * 1000 }
+    cases = {
+      'projectId' => base.except('projectId'),
+      'createdAt' => base.merge('createdAt' => 'not-a-number'),
+      'severity' => base.merge('severity' => 42),
+      'actor.type' => base.merge('actor' => { 'id' => 'u-1' }),
+      'actor.id' => base.merge('actor' => { 'type' => 'user', 'id' => 123 }),
+      'resource.sequence' => base.merge('resource' => { 'kind' => 'asset', 'id' => 'a-1', 'sequence' => '3' }),
+      'facts[0].key' => base.merge('facts' => [{ 'value' => true }]),
+      'facts[0].value' => base.merge('facts' => [{ 'key' => 'test' }]),
+      'facts[0].url' => base.merge('facts' => [{ 'key' => 'k', 'value' => 1, 'url' => 99 }])
+    }
+    cases.each do |field, body|
+      payload = JSON.generate(body)
+      sig = CalmLens.create_webhook_signature_header(payload: payload, timestamp: now, secret: secret)
+      error = assert_raises(CalmLens::WebhookVerificationError) do
+        CalmLens.parse_webhook_event(payload: payload, signature: sig, timestamp: now, secret: secret, now: now)
+      end
+      assert_equal CalmLens::SdkErrorCodes::INVALID_WEBHOOK_PAYLOAD, error.code
+      assert_includes error.message, field
+    end
+  end
 end

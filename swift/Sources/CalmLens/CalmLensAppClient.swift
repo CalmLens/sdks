@@ -74,10 +74,18 @@ public actor CalmLensAppClient {
   }
 
   /// Uploads a file and returns without waiting for its moderation decision.
-  public func create(_ upload: AppUpload) async throws -> UploadedAsset { try await submit(upload, wait: false) }
+  public func create(_ upload: AppUpload, onProgress: (@Sendable (_ bytesSent: Int64, _ totalBytes: Int64) -> Void)? = nil)
+    async throws -> UploadedAsset
+  {
+    try await submit(upload, wait: false, onProgress: onProgress)
+  }
 
   /// Uploads a file and waits for its moderation decision.
-  public func classify(_ upload: AppUpload) async throws -> UploadedAsset { try await submit(upload, wait: true) }
+  public func classify(_ upload: AppUpload, onProgress: (@Sendable (_ bytesSent: Int64, _ totalBytes: Int64) -> Void)? = nil)
+    async throws -> UploadedAsset
+  {
+    try await submit(upload, wait: true, onProgress: onProgress)
+  }
 
   /// Checks an upload this client made. `decision` is set when the uploader reveals decisions.
   public func retrieve(_ assetId: String) async throws -> UploadedAsset {
@@ -146,12 +154,16 @@ public actor CalmLensAppClient {
     }
   }
 
-  private func submit(_ upload: AppUpload, wait: Bool) async throws -> UploadedAsset {
+  private func submit(_ upload: AppUpload, wait: Bool, onProgress: (@Sendable (_ bytesSent: Int64, _ totalBytes: Int64) -> Void)?)
+    async throws -> UploadedAsset
+  {
     let token = try await newToken(for: upload)
     // A start the human check refused is sent again as a new request, with a new key, unless the
     // caller chose the key.
     let newKey = { upload.idempotencyKey ?? Connection.newIdempotencyKey() }
     let auth = auth(token)
+    let totalBytes = Int64(upload.size)
+    let reporter = onProgress.map { UploadProgressReporter(totalBytes: totalBytes, onProgress: $0) }
     let uploaded: UploadedAsset
     if case .text(let text) = upload.content {
       let body: JSONValue = ["name": .string(upload.name), "content": ["plainText": .string(text), "type": "text/plain"]]
@@ -159,16 +171,18 @@ public actor CalmLensAppClient {
         try await withHumanPass { pass in
           var headers = auth.merging(pass) { $1 }
           headers["Idempotency-Key"] = newKey()
-          return try await connection.json("POST", uploadsPath + "?wait=\(wait)", body: body, headers: headers, retryable: true)
+          return try await connection.json("POST", uploadsPath + "?wait=\(wait)", body: body, headers: headers, retryable: true,
+            onUploadProgress: reporter?.partHandler(baseOffset: 0, partPayloadBytes: totalBytes))
         })
     } else if upload.size > partSizeBytes {
-      uploaded = try await submitInParts(upload, wait: wait, newKey: newKey, auth: auth, token: token)
+      uploaded = try await submitInParts(upload, wait: wait, newKey: newKey, auth: auth, token: token, reporter: reporter)
     } else {
       let query = "?wait=\(wait)&contentType=\(CdnUrls.encodeComponent(upload.contentType))&sizeInBytes=\(upload.size)"
       let bytes = try upload.bytes(offset: 0, length: upload.size)
       uploaded = try UploadedAsset(
         try await withHumanPass { pass in
-          try await sendForm(uploadsPath + query, upload: upload, file: bytes, kind: "content", key: newKey(), headers: auth.merging(pass) { $1 })
+          try await sendForm(uploadsPath + query, upload: upload, file: bytes, kind: "content", key: newKey(), headers: auth.merging(pass) { $1 },
+            onUploadProgress: reporter?.partHandler(baseOffset: 0, partPayloadBytes: Int64(bytes.count)))
         })
     }
     if let token { uploadTokens[uploaded.id] = token }
@@ -176,7 +190,8 @@ public actor CalmLensAppClient {
   }
 
   /// An upload form: the asset's fields as the JSON `options` part, then the bytes as the `file` part.
-  private func sendForm(_ path: String, upload: AppUpload, file: Data, kind: String, key: String, headers: [String: String])
+  private func sendForm(_ path: String, upload: AppUpload, file: Data, kind: String, key: String, headers: [String: String],
+    onUploadProgress: (@Sendable (_ bytesSent: Int64, _ totalBytesExpected: Int64) -> Void)? = nil)
     async throws -> [String: JSONValue]
   {
     let boundary = "calmlens-" + Connection.newIdempotencyKey()
@@ -190,15 +205,18 @@ public actor CalmLensAppClient {
     sent["Content-Type"] = "multipart/form-data; boundary=\(boundary)"
     sent["X-CalmLens-Upload"] = kind
     sent["Idempotency-Key"] = key
-    return try await connection.send("POST", connection.baseURL + path, headers: sent, body: body, retryable: true, timeout: uploadTimeout)
+    return try await connection.send("POST", connection.baseURL + path, headers: sent, body: body, retryable: true, timeout: uploadTimeout,
+      onUploadProgress: onUploadProgress)
   }
 
   /// Sends a file larger than the part size in parts: the first with the upload's fields, the rest
   /// to the upload's part path, each with its own idempotency key (`<key>:part-<n>`).
-  private func submitInParts(_ upload: AppUpload, wait: Bool, newKey: () -> String, auth: [String: String], token: String?)
+  private func submitInParts(_ upload: AppUpload, wait: Bool, newKey: () -> String, auth: [String: String], token: String?,
+    reporter: UploadProgressReporter?)
     async throws -> UploadedAsset
   {
     let total = upload.size
+    let totalBytes = Int64(total)
     let count = (total + partSizeBytes - 1) / partSizeBytes
     let firstSize = min(partSizeBytes, total)
     let query = "?wait=\(wait)&contentType=\(CdnUrls.encodeComponent(upload.contentType))&sizeInBytes=\(firstSize)"
@@ -208,12 +226,16 @@ public actor CalmLensAppClient {
     let first = try UploadedAsset(
       try await withHumanPass { pass in
         key = newKey()
-        return try await sendForm(uploadsPath + query, upload: upload, file: firstBytes, kind: "part", key: key, headers: auth.merging(pass) { $1 })
+        return try await sendForm(uploadsPath + query, upload: upload, file: firstBytes, kind: "part", key: key, headers: auth.merging(pass) { $1 },
+          onUploadProgress: reporter?.partHandler(baseOffset: 0, partPayloadBytes: Int64(firstBytes.count)))
       })
     if let token { uploadTokens[first.id] = token }
     // The API replays part 1 of an upload it has seen with this key, with the parts it has: a
     // resumed upload carries on after them instead of sending every part again.
-    if first.uploadStatus == "completed" { return first }
+    if first.uploadStatus == "completed" {
+      reporter?.emit(totalBytes)
+      return first
+    }
     let partPath = uploadsPath + "/" + (try CdnUrls.id(first.id)) + "/parts"
     var result = first
     var part = 2
@@ -230,7 +252,8 @@ public actor CalmLensAppClient {
         // The wait the upload started with applies when its final part arrives.
         result = try UploadedAsset(
           try await connection.send("POST", connection.baseURL + partPath + "?partNumber=\(part)&isFinal=\(isFinal)&sizeInBytes=\(size)",
-            headers: headers, body: try upload.bytes(offset: offset, length: size), retryable: true, timeout: uploadTimeout))
+            headers: headers, body: try upload.bytes(offset: offset, length: size), retryable: true, timeout: uploadTimeout,
+            onUploadProgress: reporter?.partHandler(baseOffset: Int64(offset), partPayloadBytes: Int64(size))))
         part += 1
       } catch let error as CalmLensError {
         // The API already has the parts before `expected`: their responses were lost.
@@ -239,11 +262,52 @@ public actor CalmLensAppClient {
           continue
         }
         // The final part already arrived and completed the upload.
-        if isFinal && error.code == "upload/not-open" { return try await retrieve(first.id) }
+        if isFinal && error.code == "upload/not-open" {
+          reporter?.emit(totalBytes)
+          return try await retrieve(first.id)
+        }
         throw error
       }
     }
     return result
+  }
+}
+
+private final class UploadProgressReporter: @unchecked Sendable {
+  private let lock = NSLock()
+  private let totalBytes: Int64
+  private let onProgress: @Sendable (Int64, Int64) -> Void
+  private var lastSent: Int64?
+
+  init(totalBytes: Int64, onProgress: @escaping @Sendable (Int64, Int64) -> Void) {
+    self.totalBytes = max(0, totalBytes)
+    self.onProgress = onProgress
+  }
+
+  func emit(_ bytesSent: Int64) {
+    let clamped = min(totalBytes, max(0, bytesSent))
+    let shouldSend = lock.withLock {
+      if lastSent == clamped { return false }
+      lastSent = clamped
+      return true
+    }
+    if shouldSend {
+      onProgress(clamped, totalBytes)
+    }
+  }
+
+  func partHandler(baseOffset: Int64, partPayloadBytes: Int64) -> @Sendable (Int64, Int64) -> Void {
+    { [self] sent, expected in
+      let mappedPart: Int64
+      if sent <= 0 {
+        mappedPart = 0
+      } else if expected <= 0 || sent >= expected {
+        mappedPart = partPayloadBytes
+      } else {
+        mappedPart = Int64((Double(sent) / Double(expected)) * Double(partPayloadBytes))
+      }
+      self.emit(baseOffset + min(partPayloadBytes, max(0, mappedPart)))
+    }
   }
 }
 

@@ -50,7 +50,7 @@ export const SCHEME_COLORS = {
     background: WHITE,
     surface: WHITE,
     text: "#1f2328",
-    danger: "#e5484d",
+    danger: "#cf222e",
   },
   dark: {
     primary: "#8f88ff",
@@ -204,18 +204,15 @@ export const resolveThemeColors = (theme: ThemeInput, scheme: ColorScheme): Them
   }
   const grounds = [background, surface];
   const primary = pick(palette.primary, defaults.primary);
+  const border = ensureContrast(mixColors(text, background, 0.16), grounds, BORDER_CONTRAST);
   return {
     scheme,
     background,
     surface,
     text,
     muted: ensureContrast(mixColors(text, background, 0.72), grounds, WCAG_TEXT_CONTRAST),
-    border: ensureContrast(mixColors(text, background, 0.12), grounds, BORDER_CONTRAST),
-    controlBorder: ensureContrast(
-      mixColors(text, background, 0.48),
-      grounds,
-      WCAG_NON_TEXT_CONTRAST,
-    ),
+    border,
+    controlBorder: border,
     primary,
     primaryText: textOnColor(primary),
     link: ensureContrast(primary, grounds, WCAG_TEXT_CONTRAST),

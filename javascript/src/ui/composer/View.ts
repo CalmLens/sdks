@@ -61,11 +61,16 @@ export interface ComposerViewProps {
   onPasteFiles?: (files: File[]) => void;
 }
 
-const iconTemplate = (name: IconName, icons?: WidgetIcons, part?: string): TemplateResult => html`
+const iconTemplate = (
+  name: IconName,
+  icons?: WidgetIcons,
+  part?: string,
+  size = 18,
+): TemplateResult => html`
   <svg
     data-cl-part=${part ?? nothing}
-    width="18"
-    height="18"
+    width=${size}
+    height=${size}
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -134,7 +139,15 @@ const attachmentTemplate = (
           `
           : removeButton
       }
-      ${item.error ? html`<span data-cl-part="composer-error">${item.error}</span>` : nothing}
+      ${
+        item.error
+          ? html`<span data-cl-part="composer-error">${
+              item.stage === "failed"
+                ? iconTemplate("error", props.icons, "status-icon", 14)
+                : nothing
+            }<span>${item.error}</span></span>`
+          : nothing
+      }
     </li>
   `;
 };

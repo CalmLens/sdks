@@ -81,7 +81,7 @@ public struct CalmLensImage: View {
     let loader = imageLoader ?? envImageLoader
     GeometryReader { proxy in
       ZStack {
-        if !loaded { RemoteImage(url: placeholderURL, loader: loader, fills: contentMode == .fill).blur(radius: 12) }
+        if !loaded { RemoteImage(url: placeholderURL, loader: loader, fills: contentMode == .fill).blur(radius: 12, opaque: true) }
         RemoteImage(
           url: candidateURL(widthPoints: max(proxy.size.width, 320)),
           loader: loader,

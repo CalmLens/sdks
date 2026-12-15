@@ -234,8 +234,8 @@ export const floatHumanCheckFrame = (
           background: options.theme === "dark" ? "#1c1d21" : "#ffffff",
           border:
             options.theme === "dark"
-              ? "1px solid rgb(255 255 255 / 0.14)"
-              : "1px solid rgb(0 0 0 / 0.12)",
+              ? "1px solid var(--calmlens-border, rgb(255 255 255 / 0.16))"
+              : "1px solid var(--calmlens-border, rgb(0 0 0 / 0.16))",
           borderRadius: "8px",
           padding: "10px 12px",
           boxShadow:

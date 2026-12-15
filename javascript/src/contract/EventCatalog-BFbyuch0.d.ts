@@ -2736,7 +2736,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: undefined;
+    resource?: "author" | undefined;
     fields: {
       authorId: EventFieldDefinition<zod.ZodString>;
       signal: EventFieldDefinition<zod.ZodEnum<{

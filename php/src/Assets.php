@@ -33,7 +33,7 @@ use Psr\Http\Message\StreamInterface;
  *             ocr?: array{enabled: bool|string}|null, personDetection?: array{enabled: bool|string}|null,
  *             faceDetection?: array{enabled: bool|string, ageEstimation?: bool|string}|null,
  *             linkDetection?: array{enabled: bool|string}|null,
- *             streaming?: array{enabled: bool|string}|null,
+ *             streaming?: array{enabled: bool|string, maxResolution?: StreamMaxResolution}|null,
  *             autoTagging?: array{enabled: bool|string}|null,
  *         }|null,
  *     }|null,
@@ -50,6 +50,7 @@ use Psr\Http\Message\StreamInterface;
  * @phpstan-import-type MetadataInput from Types
  * @phpstan-import-type MetadataValue from Types
  * @phpstan-import-type RequestOptions from Types
+ * @phpstan-import-type StreamMaxResolution from Types
  * @phpstan-import-type UploadContent from Types
  * @phpstan-import-type UploadPart from Types
  */

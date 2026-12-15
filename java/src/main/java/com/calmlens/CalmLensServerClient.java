@@ -98,11 +98,11 @@ public final class CalmLensServerClient implements AutoCloseable {
    * a PDF, or browser-safe video or audio), the {@code preview}, a still image that stands for the
    * asset, the blurred {@code placeholder}, the {@code hls} stream of audio or video (its adaptive
    * HLS master playlist; its media playlists and segments are relative paths beneath {@code hls/}),
-   * a short MP4 {@code clip} of a video, the WebVTT {@code captions} of audio or video (at
+   * the MPEG-DASH {@code dash} manifest of audio or video (at {@code dash/manifest.mpd}), the WebVTT {@code captions} of audio or video (at
    * {@code captions.vtt}), the {@code embed} page, which shows the asset in an iframe, and the {@code info} display JSON
    * ({@link CdnService#getAssetInfo(String)}).
    */
-  public static final List<String> CDN_RESOURCES = List.of("original", "rendered", "preview", "placeholder", "hls", "clip", "captions", "embed", "info");
+  public static final List<String> CDN_RESOURCES = List.of("original", "rendered", "preview", "placeholder", "hls", "dash", "captions", "embed", "info");
   // CDN URL building lives in CdnUrls, which CalmLensAppClient shares.
   private static String id(String value) { return CdnUrls.id(value); }
   static String encodeComponent(String value) { return CdnUrls.encodeComponent(value); }
@@ -3349,6 +3349,31 @@ public final class CalmLensServerClient implements AutoCloseable {
     public ProjectSettingsResource retrieveSettings(@Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "projects.retrieveSettings");
       return c.decode(c.json("GET", project("settings"), null, null), ProjectSettingsResource.class);
+    }
+
+    /** @return the project's usage totals and daily counts for the current billing period */
+    public ProjectUsage retrieveUsage() { return retrieveUsage((RetrieveProjectUsageOptions) null, null); }
+
+    /**
+     * @param requestOptions deadlines, retries and headers for this call
+     * @return the project's usage totals and daily counts for the current billing period
+     */
+    public ProjectUsage retrieveUsage(@Nullable RequestOptions requestOptions) { return retrieveUsage((RetrieveProjectUsageOptions) null, requestOptions); }
+
+    /**
+     * @param options period filter ({@code month} or {@code year}), or null
+     * @return the project's usage totals and daily counts for the requested period
+     */
+    public ProjectUsage retrieveUsage(@Nullable RetrieveProjectUsageOptions options) { return retrieveUsage(options, null); }
+
+    /**
+     * @param options period filter ({@code month} or {@code year}), or null
+     * @param requestOptions deadlines, retries and headers for this call
+     * @return the project's usage totals and daily counts for the requested period
+     */
+    public ProjectUsage retrieveUsage(@Nullable RetrieveProjectUsageOptions options, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "projects.retrieveUsage");
+      return c.decode(c.json("GET", project("usage"), encode(options), null), ProjectUsage.class);
     }
 
     /** @param params the complete settings and, optionally, the revision you read @return the saved settings */

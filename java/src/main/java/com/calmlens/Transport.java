@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.function.LongConsumer;
 import java.util.function.Supplier;
 
 /**
@@ -171,6 +172,56 @@ public interface Transport {
         try {
           return new java.io.SequenceInputStream(java.util.Collections.enumeration(List.of(
               new ByteArrayInputStream(head), body.open(), new ByteArrayInputStream(tail))));
+        } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+      }, body.replayable());
+    }
+
+    /**
+     * Streams {@code body} while reporting cumulative bytes read from each opened stream. Each call
+     * to {@link #open()} emits {@code 0} and reports cumulative bytes read from that stream,
+     * resetting to {@code 0} if the request is retried.
+     *
+     * @param body the body to observe
+     * @param onBytesRead receives cumulative bytes read for the current attempt
+     * @return a body with the same length and replayability
+     */
+    public static Body observed(Body body, LongConsumer onBytesRead) {
+      Objects.requireNonNull(body, "body");
+      Objects.requireNonNull(onBytesRead, "onBytesRead");
+      return new Body(body.length(), null, null, () -> {
+        try {
+          InputStream inner = body.open();
+          onBytesRead.accept(0);
+          return new java.io.FilterInputStream(inner) {
+            private long readTotal;
+
+            @Override public int read() throws IOException {
+              int b = super.read();
+              if (b >= 0) {
+                readTotal++;
+                onBytesRead.accept(readTotal);
+              }
+              return b;
+            }
+
+            @Override public int read(byte[] buffer, int offset, int count) throws IOException {
+              int n = super.read(buffer, offset, count);
+              if (n > 0) {
+                readTotal += n;
+                onBytesRead.accept(readTotal);
+              }
+              return n;
+            }
+
+            @Override public long skip(long count) throws IOException {
+              long skipped = super.skip(count);
+              if (skipped > 0) {
+                readTotal += skipped;
+                onBytesRead.accept(readTotal);
+              }
+              return skipped;
+            }
+          };
         } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
       }, body.replayable());
     }

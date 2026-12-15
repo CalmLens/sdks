@@ -280,10 +280,10 @@ class ClientCasesTest {
           JsonObject cdn = expect.getAsJsonObject("cdn");
           try (CdnResponse response = (CdnResponse) result) {
             JsonObject actual = new JsonObject();
-            actual.addProperty("status", response.status());
+            actual.addProperty("status", response.getStatus());
             JsonObject headers = new JsonObject();
             for (String header : cdn.getAsJsonObject("headers").keySet()) {
-              String value = response.header(header);
+              String value = response.getHeader(header);
               headers.add(header, value == null ? JsonNull.INSTANCE : new JsonPrimitive(value));
             }
             actual.add("headers", headers);

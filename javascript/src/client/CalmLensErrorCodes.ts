@@ -492,7 +492,7 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "asset/version-not-restorable": {
     status: 409,
-    message: "This asset can't be made the current version: details.reason is `not-a-version` (it never replaced or was replaced by another), `not-approved` (its decision doesn't deliver it to everyone) or `content-removed`.",
+    message: "This asset version can't be restored because it isn't part of a version history, isn't approved for delivery, or has had its content removed.",
   },
   "asset/external-id-taken": {
     status: 409,

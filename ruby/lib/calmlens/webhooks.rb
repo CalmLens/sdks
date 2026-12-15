@@ -165,41 +165,12 @@ module CalmLens
 
     def decode_event(payload)
       body = JSON.parse(payload.dup.force_encoding(Encoding::UTF_8))
-      raise WebhookVerificationError.new(SdkErrorCodes::INVALID_WEBHOOK_PAYLOAD, 'Webhook body is not a CalmLens event') unless event?(body)
+      reason = WebhookEventValidator.invalid_reason(body)
+      raise WebhookVerificationError.new(SdkErrorCodes::INVALID_WEBHOOK_PAYLOAD, reason) if reason
 
       Event.new(body)
     rescue JSON::ParserError, EncodingError => e
       raise WebhookVerificationError.new(SdkErrorCodes::INVALID_WEBHOOK_PAYLOAD, 'Webhook body is not JSON'), cause: e
-    end
-
-    # The API's rules for a received body: the fields CalmLens always sends, and the types of the
-    # other known fields when present. Unknown fields are accepted.
-    def event?(body)
-      return false unless body.is_a?(Hash) && body['id'].is_a?(String) && body['type'].is_a?(String) &&
-                          body['projectId'].is_a?(String) && body['createdAt'].is_a?(Numeric)
-
-      optional = ->(key, *types) { !body.key?(key) || types.any? { |type| type.nil? ? body[key].nil? : body[key].is_a?(type) } }
-      optional.call('severity', String) && optional.call('title', String) && optional.call('description', String, nil) &&
-        nested?(body)
-    end
-
-    # The nested fields, when present: `actor` is `{type, id}` with a String type and a String or null
-    # ID, `resource` is null or `{kind, id, sequence}` with any String kind, and `facts` lists
-    # `{key, value, url?}` entries.
-    def nested?(body)
-      actor = body.fetch('actor', { 'type' => '' })
-      actor.is_a?(Hash) && actor['type'].is_a?(String) && (actor['id'].nil? || actor['id'].is_a?(String)) &&
-        resource?(body['resource']) &&
-        (!body.key?('facts') || (body['facts'].is_a?(Array) && body['facts'].all? { |fact| fact?(fact) }))
-    end
-
-    def resource?(resource)
-      resource.nil? ||
-        (resource.is_a?(Hash) && resource['kind'].is_a?(String) && resource['id'].is_a?(String) && resource['sequence'].is_a?(Numeric))
-    end
-
-    def fact?(fact)
-      fact.is_a?(Hash) && fact['key'].is_a?(String) && fact.key?('value') && (!fact.key?('url') || fact['url'].is_a?(String))
     end
 
     # A header's value, found case-insensitively; repeated values are joined with `,`.
@@ -220,8 +191,68 @@ module CalmLens
       raise Internal.invalid("Webhook payload must be the raw body String, not a #{payload.class}. " \
                              'Read request.raw_post (Rails) or request.body.read (Rack, Sinatra) before parsing.')
     end
-    private_class_method :decode_event, :event?, :nested?, :resource?, :fact?, :header, :raw_body
+    private_class_method :decode_event, :header, :raw_body
   end
+
+  # Validates received webhook payloads and names the specific missing or invalid field.
+  # @api private
+  module WebhookEventValidator
+    module_function
+
+    def invalid_reason(body)
+      return 'Webhook body is not a CalmLens event object' unless body.is_a?(Hash)
+
+      { 'id' => String, 'type' => String, 'projectId' => String, 'createdAt' => Numeric }.each do |field, type|
+        return missing_or_invalid(body, field) unless body[field].is_a?(type)
+      end
+      { 'severity' => [String], 'title' => [String], 'description' => [String, nil] }.each do |field, types|
+        next unless body.key?(field)
+        unless types.any? { |type| type.nil? ? body[field].nil? : body[field].is_a?(type) }
+          return "Webhook event has invalid field '#{field}'"
+        end
+      end
+      invalid_nested_reason(body)
+    end
+
+    def invalid_nested_reason(body)
+      if body.key?('actor')
+        actor = body['actor']
+        return "Webhook event has invalid field 'actor'" unless actor.is_a?(Hash)
+        return missing_or_invalid(actor, 'type', 'actor.type') unless actor['type'].is_a?(String)
+        return "Webhook event has invalid field 'actor.id'" unless actor['id'].nil? || actor['id'].is_a?(String)
+      end
+      invalid_resource_reason(body['resource']) || invalid_facts_reason(body)
+    end
+
+    def invalid_resource_reason(resource)
+      return nil if resource.nil?
+      return "Webhook event has invalid field 'resource'" unless resource.is_a?(Hash)
+
+      { 'kind' => String, 'id' => String, 'sequence' => Numeric }.each do |field, type|
+        return missing_or_invalid(resource, field, "resource.#{field}") unless resource[field].is_a?(type)
+      end
+      nil
+    end
+
+    def invalid_facts_reason(body)
+      return nil unless body.key?('facts')
+      return "Webhook event has invalid field 'facts'" unless body['facts'].is_a?(Array)
+
+      body['facts'].each_with_index do |fact, index|
+        path = "facts[#{index}]"
+        return "Webhook event has invalid field '#{path}'" unless fact.is_a?(Hash)
+        return missing_or_invalid(fact, 'key', "#{path}.key") unless fact['key'].is_a?(String)
+        return "Webhook event is missing required field '#{path}.value'" unless fact.key?('value')
+        return "Webhook event has invalid field '#{path}.url'" if fact.key?('url') && !fact['url'].is_a?(String)
+      end
+      nil
+    end
+
+    def missing_or_invalid(container, key, label = key)
+      container.key?(key) ? "Webhook event has invalid field '#{label}'" : "Webhook event is missing required field '#{label}'"
+    end
+  end
+  private_constant :WebhookEventValidator
 
   # @see Webhooks.signature_header
   def self.create_webhook_signature_header(...) = Webhooks.signature_header(...)

@@ -9,11 +9,20 @@ import type {
 } from "./ViewerAsset";
 import { type AssetViewer, ViewerBase, viewerId } from "./ViewerBase";
 import { formatViewerMessage } from "./ViewerMessages";
-import { DEFAULT_MAX_TEXT_BYTES, fetchViewerTextWithLimit, type ViewerUrls } from "./ViewerUrls";
+import {
+  DEFAULT_MAX_TEXT_BYTES,
+  fetchViewerTextWithLimit,
+  ViewerResourceError,
+  type ViewerUrls,
+} from "./ViewerUrls";
+
+const shouldFallbackToOriginal = (status: number, code?: string) =>
+  status === 404 || (status === 403 && code === "signed-url/not-granted");
 
 /**
  * The text to show: `text`, then `getText`, then the inline `content.extractedText`, then a text
- * asset's `original` file (capped at 2 MiB via streaming read).
+ * asset's `rendered` file (falling back to `original` when `rendered` is not granted or missing,
+ * capped at 2 MiB via streaming read).
  */
 const readText = async (
   { asset, text, getText }: ViewerOptions & ViewerTextOptions,
@@ -26,8 +35,22 @@ const readText = async (
   if (getText) return { text: await getText(), truncated: false };
   const extracted = asset.content?.extractedText;
   if (extracted?.type === "string") return { text: extracted.content, truncated: false };
-  if (asset.type === "plaintext-document")
-    return await fetchViewerTextWithLimit(urls, "original", signal, DEFAULT_MAX_TEXT_BYTES);
+  if (asset.type === "plaintext-document") {
+    try {
+      return await fetchViewerTextWithLimit(urls, "rendered", signal, DEFAULT_MAX_TEXT_BYTES, {
+        fallbackOn: shouldFallbackToOriginal,
+      });
+    } catch (error) {
+      if (
+        error instanceof ViewerResourceError &&
+        error.status !== undefined &&
+        shouldFallbackToOriginal(error.status, error.code)
+      ) {
+        return await fetchViewerTextWithLimit(urls, "original", signal, DEFAULT_MAX_TEXT_BYTES);
+      }
+      throw error;
+    }
+  }
   throw new Error("The asset has no text to show");
 };
 

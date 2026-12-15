@@ -82,6 +82,7 @@ export const COMMENT_RULES = `
 [data-cl-part="comments-notice"], [data-cl-part="comments-empty"] { margin: 0; color: var(--calmlens-muted); }
 [data-cl-part="comments-notice"] { display: grid; gap: 8px; justify-items: start; }
 [data-cl-part="comments-notice"] p { margin: 0; }
+[data-cl-part="comments-notice"][role="alert"] > p { color: var(--calmlens-danger); }
 [data-cl-part="comments-account"] { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 [data-cl-part="comments-header"] [data-cl-part="comments-account"] { gap: 8px; font-size: 0.875em; }
 [data-cl-part="comments-header"] [data-cl-part="comments-account-menu"] { margin-inline-start: 0; }
@@ -125,7 +126,6 @@ export const COMMENT_RULES = `
 [data-cl-part="comments-avatar-settings"] > [data-cl-part="comments-avatar"] { inline-size: 44px; block-size: 44px; font-size: 1.125rem; }
 [data-cl-part="comments-avatar-controls"] { display: grid; gap: 4px; min-inline-size: 0; }
 [data-cl-part="comments-avatar-controls"] [data-cl-part="comments-buttons"] { gap: 4px; }
-[data-cl-part="comments-avatar-controls"] [data-cl-part="comments-buttons"] > :first-child { border-color: var(--calmlens-border); }
 [data-cl-part="comments-avatar-note"] { margin: 0; font-size: 0.8125em; color: var(--calmlens-muted); }
 [data-cl-part="comments-separator"] { margin: 4px -8px; border: 0; border-block-start: 1px solid var(--calmlens-border); }
 [data-cl-part="comments-account-option"] {
@@ -153,6 +153,8 @@ export const COMMENT_RULES = `
 [data-cl-part="comments-note"] { margin: 0; font-size: 0.875em; color: var(--calmlens-muted); }
 [data-cl-part="comments-error"] { margin: 0; font-size: 0.875em; color: var(--calmlens-danger); }
 [data-cl-part="comments-error"]:focus { outline: none; }
+[data-cl-part="comments-input"][aria-invalid="true"],
+[data-cl-part="comments-field"] input[aria-invalid="true"] { border-color: var(--calmlens-danger-border); }
 [data-cl-part="comments-list"] { list-style: none; margin: 0; padding: 0; min-inline-size: 0; }
 [data-cl-part="comments-list"] > li + li { border-block-start: 1px solid var(--calmlens-border); }
 [data-cl-part="comments-list"] [data-cl-part="comments-list"] { padding-inline-start: min(3rem, 12%); }

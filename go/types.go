@@ -843,10 +843,26 @@ type AutoTaggingFeatureOptions struct {
 	Enabled bool `json:"enabled"`
 }
 
+// StreamMaxResolution is the highest resolution rung an adaptive video stream encodes.
+type StreamMaxResolution string
+
+// Values of StreamMaxResolution.
+const (
+	// StreamMaxResolution1080p caps adaptive video streams at 1080p.
+	StreamMaxResolution1080p StreamMaxResolution = "1080p"
+	// StreamMaxResolution1440p caps adaptive video streams at 1440p.
+	StreamMaxResolution1440p StreamMaxResolution = "1440p"
+	// StreamMaxResolution2160p caps adaptive video streams at 2160p.
+	StreamMaxResolution2160p StreamMaxResolution = "2160p"
+)
+
 // StreamingFeatureOptions configures streaming (preview).
 type StreamingFeatureOptions struct {
 	responseJSON
 	Enabled bool `json:"enabled"`
+	// MaxResolution caps the adaptive video stream at 1080p, 1440p or 2160p. Left empty,
+	// the project's StreamingMaxResolution setting decides (default 2160p).
+	MaxResolution StreamMaxResolution `json:"maxResolution,omitempty"`
 }
 
 // OCRFeatureOptions configures OCR.
@@ -1725,10 +1741,10 @@ const (
 	// hls/index.m3u8, once Content.HLS.Status is ready; beneath a signed asset URL, its grant covers every
 	// playlist and segment beneath hls/. It takes no Lens, Transform or TransformOptions.
 	ResourceHLS CDNResource = "hls"
-	// ResourceClip is a short MP4 excerpt of a video: Transform "time" and "duration" in seconds
-	// (from 0, for 5 seconds, up to 30), silent unless it has "audio". Options beyond the project's
-	// unsigned transforms need CDN.SignTransformURL.
-	ResourceClip CDNResource = "clip"
+	// ResourceDASH (preview) is the adaptive MPEG-DASH stream of audio or video, its manifest at
+	// dash/manifest.mpd, once Content.HLS.Status is ready; beneath a signed asset URL, its grant
+	// covers every segment beneath dash/. It takes no Lens, Transform or TransformOptions.
+	ResourceDASH CDNResource = "dash"
 	// ResourceCaptions is WebVTT captions of the speech in audio or video, at captions.vtt, once
 	// Content.Captions is set. It takes no Lens, Transform or TransformOptions.
 	ResourceCaptions CDNResource = "captions"

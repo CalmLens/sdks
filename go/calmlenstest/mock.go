@@ -21,6 +21,7 @@ import (
 	"math"
 	"math/bits"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"runtime"
@@ -640,7 +641,14 @@ func (m *MockServerClient) CompleteProcessing(assetID string, decision *Decision
 		return nil, &calmlens.Error{Code: calmlens.CodeSDKInvalidArgument, Message: "Asset " + assetID + " isn't processing"}
 	}
 	if decision == nil {
-		if decision, err = m.decisionFor(a, TriggerComplete, true, nil); err != nil {
+		if text(a["type"]) == string(calmlens.AssetTypeBundle) {
+			if err = m.completeBundleChildren(a); err != nil {
+				return nil, err
+			}
+			if decision, err = m.bundleDecision(a, TriggerComplete); err != nil {
+				return nil, err
+			}
+		} else if decision, err = m.decisionFor(a, TriggerComplete, true, nil); err != nil {
 			return nil, err
 		}
 	} else if err = decision.Err(); err != nil {
@@ -651,8 +659,8 @@ func (m *MockServerClient) CompleteProcessing(assetID string, decision *Decision
 }
 
 // completeQueued finishes processing every uploaded asset still processing, as
-// CompleteProcessing would with no decision, for Options.CompleteProcessing. It decides them in
-// the order they were created.
+// CompleteProcessing would with no decision, for Options.CompleteProcessing. It decides child
+// assets before parent bundles so bundles aggregate their children's settled decisions.
 func (m *MockServerClient) completeQueued() error {
 	queued := []calmlens.JSON{}
 	for _, a := range m.DatabaseStorage.Assets {
@@ -663,7 +671,11 @@ func (m *MockServerClient) completeQueued() error {
 		}
 	}
 	slices.SortFunc(queued, func(x, y calmlens.JSON) int {
-		return cmp.Or(cmp.Compare(number(x["createdAt"]), number(y["createdAt"])), cmp.Compare(text(x["id"]), text(y["id"])))
+		return cmp.Or(
+			cmp.Compare(boolOrder(text(x["type"]) == string(calmlens.AssetTypeBundle)), boolOrder(text(y["type"]) == string(calmlens.AssetTypeBundle))),
+			cmp.Compare(number(x["createdAt"]), number(y["createdAt"])),
+			cmp.Compare(text(x["id"]), text(y["id"])),
+		)
 	})
 	for _, a := range queued {
 		if err := m.moderateStored(a, TriggerComplete); err != nil {
@@ -1671,6 +1683,8 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"uploaders.ensure"}
 		case route == "settings" && method == "GET":
 			return []string{"projects.retrieveSettings"}
+		case route == "usage" && method == "GET":
+			return []string{"projects.retrieveUsage"}
 		case route == "settings" && method == "PATCH":
 			return []string{"projects.updateSettings"}
 		case route == "settings":
@@ -1854,7 +1868,7 @@ var mockOperations = []string{
 	"policies.assign", "lenses.list", "lenses.iterate", "lenses.create", "lenses.retrieve",
 	"lenses.update", "lenses.delete", "lenses.ensure", "uploaders.list",
 	"uploaders.iterate", "uploaders.retrieve", "uploaders.create", "uploaders.update", "uploaders.ensure", "uploaders.delete",
-	"projects.retrieveSettings", "projects.replaceSettings", "projects.updateSettings",
+	"projects.retrieveSettings", "projects.retrieveUsage", "projects.replaceSettings", "projects.updateSettings",
 	"metadataFields.list", "metadataFields.retrieve", "metadataFields.create", "metadataFields.update", "metadataFields.ensure",
 	"metadataFields.delete",
 }
@@ -2310,6 +2324,8 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 			return m.ensureUploaders(body, now)
 		case route == "settings" && method == "GET":
 			return m.projectSettings(), nil
+		case route == "usage" && method == "GET":
+			return m.retrieveProjectUsage(q, now)
 		case route == "settings" && method == "PUT":
 			return m.updateProjectSettings(body)
 		case route == "settings" && method == "PATCH":
@@ -2523,13 +2539,14 @@ var lensFields = []string{"name", "description", "type", "active", "transform"}
 // digits with an optional "#" (HEX_COLOUR).
 var transformHexColour = regexp.MustCompile(`^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
 
-// overlayPunctuation are the characters beyond Latin-1 that every overlay font draws (OVERLAY_CHARACTERS).
-const overlayPunctuation = "‘’‚“”„–—…•€™‹›"
+// overlayExtraCharacters are the Latin Extended-A letters and punctuation beyond Latin-1 that
+// every overlay font draws (OVERLAY_CHARACTERS).
+const overlayExtraCharacters = "ĀāĂăĄąĆćČčĎďĒēĘęĚěĞğĪīİıŁłŃńŇňŌōŐőŒœŘřŚśŞşŠšŤťŪūŮůŰűŹźŻżŽž‘’‚“”„–—…•€™‹›"
 
-// drawableOverlayRune reports whether overlay text may use r: printable ASCII, Latin-1 less the
-// soft hyphen, and overlayPunctuation.
+// drawableOverlayRune reports whether overlay text may use r: line breaks, printable ASCII,
+// Latin-1 less the soft hyphen, and overlayExtraCharacters.
 func drawableOverlayRune(r rune) bool {
-	return r >= 0x20 && r <= 0x7e || r >= 0xa0 && r <= 0xff && r != 0xad || strings.ContainsRune(overlayPunctuation, r)
+	return r == '\n' || r >= 0x20 && r <= 0x7e || r >= 0xa0 && r <= 0xff && r != 0xad || strings.ContainsRune(overlayExtraCharacters, r)
 }
 
 // refusedTransformValues returns, in key order, the dotted keys of transform options whose values
@@ -2880,7 +2897,14 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	// type, as an upload of those bytes would be; an HTML page is a website, as any other URL.
 	served, isServed := servedURL{}, false
 	if options["url"] != nil {
-		served, isServed = m.servedContent(text(options["url"]))
+		rawURL, isStr := options["url"].(string)
+		if !isStr {
+			return nil, validation("validation/invalid-type", "url", options["url"])
+		}
+		if err := validateRemoteURL(rawURL); err != nil {
+			return nil, err
+		}
+		served, isServed = m.servedContent(rawURL)
 	}
 	fetched := isServed && contentAssetType(served.contentType) != string(calmlens.AssetTypeWebsite)
 	if fetched {
@@ -3654,13 +3678,209 @@ func (m *MockServerClient) settle(a calmlens.JSON, decision *Decision) {
 }
 
 // moderateStored asks Options.Moderate how to decide a queued, processing asset and settles it.
+// Bundles aggregate their children's decisions instead of moderating the empty bundle record.
 func (m *MockServerClient) moderateStored(a calmlens.JSON, trigger string) error {
-	decision, err := m.decisionFor(a, trigger, true, nil)
+	var (
+		decision *Decision
+		err      error
+	)
+	if text(a["type"]) == string(calmlens.AssetTypeBundle) {
+		decision, err = m.bundleDecision(a, trigger)
+	} else {
+		decision, err = m.decisionFor(a, trigger, true, nil)
+	}
 	if err != nil {
 		return err
 	}
 	m.settle(a, decision)
 	return nil
+}
+
+func (m *MockServerClient) bundleChildren(bundleID string) []calmlens.JSON {
+	children := []calmlens.JSON{}
+	for _, a := range m.DatabaseStorage.Assets {
+		if a["projectId"] == m.options.ProjectID && text(a["parentId"]) == bundleID {
+			children = append(children, a)
+		}
+	}
+	slices.SortFunc(children, func(x, y calmlens.JSON) int {
+		return cmp.Or(cmp.Compare(number(x["createdAt"]), number(y["createdAt"])), cmp.Compare(text(x["id"]), text(y["id"])))
+	})
+	return children
+}
+
+func (m *MockServerClient) completeBundleChildren(bundle calmlens.JSON) error {
+	for _, child := range m.bundleChildren(text(bundle["id"])) {
+		if text(section(child, "classification")["status"]) == string(calmlens.ClassificationStatusProcessing) &&
+			text(section(child, "upload")["status"]) == string(calmlens.UploadStatusCompleted) {
+			if err := m.moderateStored(child, TriggerComplete); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func bundleOutcomeRank(status string) int {
+	switch status {
+	case OutcomePurged:
+		return 6
+	case OutcomeBlocked:
+		return 5
+	case OutcomeFailed:
+		return 4
+	case OutcomePending:
+		return 3
+	case OutcomeAgeRestricted:
+		return 2
+	case OutcomeLimited:
+		return 1
+	default:
+		return 0
+	}
+}
+
+func (m *MockServerClient) bundleDecision(bundle calmlens.JSON, trigger string) (*Decision, error) {
+	children := m.bundleChildren(text(bundle["id"]))
+	if len(children) == 0 {
+		return m.decisionFor(bundle, trigger, true, nil)
+	}
+	winning := OutcomeAllowed
+	childOutcomes := make([]string, len(children))
+	for i, child := range children {
+		cls := section(child, "classification")
+		clsStatus := text(cls["status"])
+		childOutcome := text(section(cls, "moderation")["decision"])
+		effective := OutcomePending
+		switch {
+		case childOutcome == OutcomePurged:
+			effective = OutcomePurged
+		case childOutcome == OutcomeBlocked:
+			effective = OutcomeBlocked
+		case clsStatus == string(calmlens.ClassificationStatusFailed):
+			effective = OutcomeFailed
+		case clsStatus == string(calmlens.ClassificationStatusCompleted) && childOutcome != "" && childOutcome != OutcomePending:
+			effective = childOutcome
+		}
+		childOutcomes[i] = effective
+		if bundleOutcomeRank(effective) > bundleOutcomeRank(winning) {
+			winning = effective
+		}
+	}
+	if winning == OutcomePending || winning == OutcomeFailed {
+		return NewDecision(winning), nil
+	}
+	decision := NewDecision(winning)
+	if winning != OutcomeAllowed {
+		flagScores := map[string]float64{}
+		for i, child := range children {
+			if childOutcomes[i] != winning {
+				continue
+			}
+			mod := section(section(child, "classification"), "moderation")
+			rawCats := asJSON(asJSON(mod["raw"])["categories"])
+			if flagged, ok := mod["flaggedCategories"].([]any); ok {
+				for _, rawCat := range flagged {
+					cat := text(rawCat)
+					score, ok := asNumber(asJSON(rawCats[cat])["score"])
+					if !ok || score < 0.5 {
+						score = 1.0
+					}
+					if score > flagScores[cat] {
+						flagScores[cat] = score
+					}
+				}
+			}
+		}
+		for _, cat := range mockCategories {
+			if score, ok := flagScores[cat]; ok {
+				decision.Flag(cat, score, nil)
+			}
+		}
+	}
+	bestRegions := map[string]calmlens.JSON{}
+	for _, child := range children {
+		regions, ok := section(section(child, "classification"), "moderation")["regions"].([]any)
+		if !ok {
+			continue
+		}
+		for _, rawRegion := range regions {
+			entry := asJSON(rawRegion)
+			reg := text(entry["region"])
+			regStatus := text(entry["status"])
+			if reg == "" || bundleOutcomeRank(regStatus) <= bundleOutcomeRank(winning) {
+				continue
+			}
+			prev := bestRegions[reg]
+			if prev == nil || bundleOutcomeRank(regStatus) > bundleOutcomeRank(text(prev["status"])) {
+				bestRegions[reg] = entry
+			}
+		}
+	}
+	regionNames := slices.Sorted(maps.Keys(bestRegions))
+	for _, reg := range regionNames {
+		entry := bestRegions[reg]
+		if cat := text(entry["category"]); cat != "" {
+			decision.Region(reg, text(entry["status"]), text(entry["rule"]), cat)
+		} else {
+			decision.Region(reg, text(entry["status"]), text(entry["rule"]))
+		}
+	}
+	return decision, decision.Err()
+}
+
+// validateRemoteURL rejects non-HTTP(S) URLs, embedded credentials, localhost names, and
+// loopback, link-local, or private network IPs with 400 remote-url/invalid.
+func validateRemoteURL(rawURL string) error {
+	parsed, err := url.Parse(rawURL)
+	if err != nil || !parsed.IsAbs() {
+		return remoteURLInvalid()
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return remoteURLInvalid()
+	}
+	if parsed.User != nil {
+		return remoteURLInvalid()
+	}
+	host := strings.ToLower(strings.TrimSuffix(parsed.Hostname(), "."))
+	if host == "" || host == "localhost" || host == "localhost.localdomain" || strings.HasSuffix(host, ".localhost") {
+		return remoteURLInvalid()
+	}
+	if addr, err := netip.ParseAddr(host); err == nil && isDisallowedRemoteAddr(addr) {
+		return remoteURLInvalid()
+	}
+	return nil
+}
+
+func remoteURLInvalid() error {
+	return &apiError{
+		code:    calmlens.CodeRemoteURLInvalid,
+		status:  http.StatusBadRequest,
+		message: "Remote URLs must use HTTP or HTTPS and cannot target private networks, localhost names or URL credentials.",
+	}
+}
+
+func isDisallowedRemoteAddr(addr netip.Addr) bool {
+	addr = addr.Unmap()
+	if addr.IsLoopback() || addr.IsLinkLocalUnicast() || addr.IsLinkLocalMulticast() ||
+		addr.IsPrivate() || addr.IsUnspecified() || addr.IsMulticast() {
+		return true
+	}
+	if addr.Is4() {
+		b := addr.As4()
+		switch {
+		case b[0] == 0:
+			return true
+		case b[0] == 100 && b[1] >= 64 && b[1] <= 127:
+			return true
+		case b[0] == 192 && b[1] == 0:
+			return true
+		case b[0] == 198 && (b[1] == 18 || b[1] == 19):
+			return true
+		}
+	}
+	return false
 }
 
 // recordUploaded records asset.uploaded as the API does when an upload completes.

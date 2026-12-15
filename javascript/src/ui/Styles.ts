@@ -1,6 +1,7 @@
 import { COMMENT_RULES } from "./comments/Styles";
 import { COMPOSER_RULES } from "./composer/Styles";
-import { MEDIA_STYLES, PICKER_STYLES } from "./MediaStyles";
+import { MEDIA_STYLES } from "./MediaStyles";
+import { PICKER_STYLES } from "./picker/Styles";
 import { VIEWER_RULES } from "./viewers/ViewerStyles";
 import { WIDGET_STYLES } from "./WidgetStyles";
 
@@ -20,7 +21,7 @@ export const UPLOADER_STYLES = `
 /* Hover and drag tint the surface rather than replace it, so the dropzone keeps its fill (a dark
    theme's surface on a light page, say) instead of showing the page through. */
 [data-cl-part="dropzone"]:hover, [data-cl-part="dropzone"]:focus-within {
-  border-color: color-mix(in srgb, var(--calmlens-accent) 30%, transparent);
+  border-color: var(--calmlens-hover-border);
   background: linear-gradient(color-mix(in srgb, var(--calmlens-accent) 4%, transparent) 0 0), var(--calmlens-surface);
 }
 [data-cl-part="dropzone"][data-cl-dragging] {
@@ -47,22 +48,34 @@ export const UPLOADER_STYLES = `
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px;
   border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-radius); background: var(--calmlens-surface);
 }
-/* A finished file's outcome is a dot in its status colour before the message. */
-[data-cl-part="upload"][data-cl-outcome] [data-cl-part="upload-message"]::before {
-  content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 8px; border-radius: 50%;
-  vertical-align: 0.05em;
+/* Finished files show a status icon before their message; rejected files share the danger card treatment. */
+[data-cl-part="upload"][data-cl-outcome="rejected"] {
+  border-color: var(--calmlens-danger-border);
+  background: linear-gradient(color-mix(in srgb, var(--calmlens-danger) 4%, transparent) 0 0), var(--calmlens-surface);
 }
-[data-cl-part="upload"][data-cl-outcome="accepted"] [data-cl-part="upload-message"]::before { background: var(--calmlens-success); }
-[data-cl-part="upload"][data-cl-outcome="restricted"] [data-cl-part="upload-message"]::before { background: var(--calmlens-warning); }
-[data-cl-part="upload"][data-cl-outcome="rejected"] [data-cl-part="upload-message"]::before { background: var(--calmlens-danger); }
+[data-cl-part="upload"][data-cl-outcome="rejected"] [data-cl-part="upload-message"] { color: var(--calmlens-danger); }
+[data-cl-part="upload"][data-cl-outcome] [data-cl-part="upload-message"] { display: flex; align-items: flex-start; gap: 6px; }
+[data-cl-part="status-icon"] { flex: none; width: 14px; height: 14px; margin-top: 0.16em; }
+[data-cl-part="upload"][data-cl-outcome="accepted"] [data-cl-part="status-icon"] { color: var(--calmlens-success); }
+[data-cl-part="upload"][data-cl-outcome="restricted"] [data-cl-part="status-icon"] { color: var(--calmlens-warning); }
+[data-cl-part="upload"][data-cl-outcome="rejected"] [data-cl-part="status-icon"] { color: var(--calmlens-danger); }
 [data-cl-part="upload-notice"] { margin: 0; font-size: 0.875em; color: var(--calmlens-danger); }
 [data-cl-part="upload-thumb"] {
-  width: 40px; height: 40px; border-radius: 8px; object-fit: cover; display: grid; place-items: center;
+  position: relative; flex: none;
+  width: 40px; height: 40px; border-radius: 8px; object-fit: cover;
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center;
   background: var(--calmlens-surface); border: 1px solid var(--calmlens-border);
-  font-size: 0.6875em; font-weight: 700; text-transform: uppercase; overflow: hidden;
+  font-size: 0.6875em; font-weight: 700; text-transform: uppercase;
+  overflow: hidden; overflow: clip; isolation: isolate;
+}
+[data-cl-part="upload-thumb"] > img {
+  display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: cover;
 }
 [data-cl-part="upload-thumb"][data-cl-kind="file"] { background: none; border: none; }
-[data-cl-part="upload"][data-cl-outcome="rejected"] img[data-cl-part="upload-thumb"] { filter: blur(6px); }
+[data-cl-part="upload"][data-cl-outcome="rejected"] [data-cl-part="upload-thumb"] > img {
+  position: absolute; inset: -14px; width: calc(100% + 28px); height: calc(100% + 28px);
+  max-width: none; max-height: none; filter: blur(6px);
+}
 /* Keep the thumbnail and details together. Wrap actions before they squeeze the message. */
 [data-cl-part="upload-body"] { flex: 1 1 min(12em, 100% - 52px); min-width: 0; display: grid; gap: 4px; }
 [data-cl-part="upload-name"] { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -105,9 +118,6 @@ export const UPLOADER_STYLES = `
   [data-cl-part="dropzone"] { border-color: CanvasText; }
   [data-cl-part="dropzone"][data-cl-dragging] { border-color: Highlight; }
   [data-cl-part="upload"] { border-color: CanvasText; }
-  [data-cl-part="upload"][data-cl-outcome] [data-cl-part="upload-message"]::before {
-    background: CanvasText; border: 1px solid CanvasText; forced-color-adjust: none;
-  }
   [data-cl-part="upload-progress"] { border: 1px solid CanvasText; background: Canvas; }
   [data-cl-part="upload-progress"]::-webkit-progress-value { background: Highlight; }
   [data-cl-part="upload-progress"]::-moz-progress-bar { background: Highlight; }
@@ -117,7 +127,7 @@ export const UPLOADER_STYLES = `
 
 export const ASSET_STYLES = `
 [data-cl-widget="asset"] {
-  position: relative; display: block; overflow: hidden; margin: 0; border-radius: var(--calmlens-media-radius, 0);
+  position: relative; display: block; overflow: hidden; overflow: clip; isolation: isolate; margin: 0; border-radius: var(--calmlens-media-radius, 0);
   background: var(--calmlens-surface);
 }
 /* The average colour stands in while the content loads; transparent content and notices show the surface. */
@@ -129,7 +139,10 @@ export const ASSET_STYLES = `
 [data-cl-widget="asset"]:not([data-cl-sized]) [data-cl-part="asset-content"] { position: relative; height: auto; }
 [data-cl-widget="asset"]:not([data-cl-sized])[data-cl-kind="age-restricted"], [data-cl-widget="asset"]:not([data-cl-sized])[data-cl-kind="unavailable"],
 [data-cl-widget="asset"]:not([data-cl-sized])[data-cl-state="error"] { min-height: 160px; }
-[data-cl-part="asset-placeholder"] { transform: scale(1.1); filter: blur(12px); opacity: 1; pointer-events: none; }
+[data-cl-part="asset-placeholder"] {
+  inset: -28px; width: calc(100% + 56px); height: calc(100% + 56px);
+  max-width: none; max-height: none; filter: blur(12px); opacity: 1; pointer-events: none;
+}
 [data-cl-part="asset-content"] { opacity: 0; }
 [data-cl-widget="asset"][data-cl-state="loaded"] [data-cl-part="asset-content"] { opacity: 1; }
 [data-cl-widget="asset"][data-cl-state="loaded"]:not([data-cl-kind="age-restricted"]) [data-cl-part="asset-placeholder"] { opacity: 0; visibility: hidden; }

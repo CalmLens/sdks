@@ -14,7 +14,7 @@ function writeModuleTypeMarkers() {
   ]) {
     fs.writeFileSync(
       path.join(__dirname, "..", targetDir, "package.json"),
-      `${JSON.stringify({ type }, null, 2)}\n`,
+      `${JSON.stringify({ type, sideEffects: ["*.css", "./elements.js"] }, null, 2)}\n`,
     );
   }
 }

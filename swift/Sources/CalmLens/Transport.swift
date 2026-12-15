@@ -10,13 +10,17 @@ public struct HTTPRequest: Sendable {
   public var headers: [String: String]
   public var body: Data?
   public var timeout: TimeInterval
+  public var onUploadProgress: (@Sendable (_ bytesSent: Int64, _ totalBytesExpected: Int64) -> Void)?
 
-  public init(method: String, url: URL, headers: [String: String], body: Data?, timeout: TimeInterval) {
+  public init(method: String, url: URL, headers: [String: String], body: Data?, timeout: TimeInterval,
+    onUploadProgress: (@Sendable (_ bytesSent: Int64, _ totalBytesExpected: Int64) -> Void)? = nil)
+  {
     self.method = method
     self.url = url
     self.headers = headers
     self.body = body
     self.timeout = timeout
+    self.onUploadProgress = onUploadProgress
   }
 
   /// A header's value, by case-insensitive name.
@@ -63,14 +67,16 @@ public struct URLSessionTransport: CalmLensTransport {
     urlRequest.httpMethod = request.method
     for (name, value) in request.headers { urlRequest.setValue(value, forHTTPHeaderField: name) }
     urlRequest.httpBody = request.body
-    let (data, response) = try await data(for: urlRequest)
+    let (data, response) = try await data(for: urlRequest, body: request.body, onUploadProgress: request.onUploadProgress)
     guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
     var headers: [String: String] = [:]
     for (name, value) in http.allHeaderFields { if let name = name as? String { headers[name] = "\(value)" } }
     return HTTPResponse(status: http.statusCode, headers: headers, body: data)
   }
 
-  private func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+  private func data(for request: URLRequest, body: Data?, onUploadProgress: (@Sendable (Int64, Int64) -> Void)?)
+    async throws -> (Data, URLResponse)
+  {
     #if canImport(FoundationNetworking)
       let box = TaskBox()
       return try await withTaskCancellationHandler {
@@ -91,6 +97,15 @@ public struct URLSessionTransport: CalmLensTransport {
         box.cancel()
       }
     #else
+      if let onUploadProgress {
+        let delegate = UploadProgressDelegate(onUploadProgress: onUploadProgress)
+        if let body {
+          var uploadRequest = request
+          uploadRequest.httpBody = nil
+          return try await session.upload(for: uploadRequest, from: body, delegate: delegate)
+        }
+        return try await session.data(for: request, delegate: delegate)
+      }
       return try await session.data(for: request, delegate: NoRedirects.shared)
     #endif
   }
@@ -134,6 +149,26 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate, Sendable {
     { nil }
   #endif
 }
+
+#if !canImport(FoundationNetworking)
+  private final class UploadProgressDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    private let onUploadProgress: @Sendable (Int64, Int64) -> Void
+
+    init(onUploadProgress: @escaping @Sendable (Int64, Int64) -> Void) {
+      self.onUploadProgress = onUploadProgress
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
+      totalBytesSent: Int64, totalBytesExpectedToSend: Int64)
+    {
+      onUploadProgress(totalBytesSent, totalBytesExpectedToSend)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+      newRequest request: URLRequest) async -> URLRequest?
+    { nil }
+  }
+#endif
 
 /// Opens a thread's live connection, a WebSocket. The default is ``URLSessionLiveTransport``;
 /// supply your own to route it through your app's networking or to test.

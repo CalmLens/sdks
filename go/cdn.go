@@ -61,7 +61,7 @@ var cdnResourcePaths = map[CDNResource]string{
 	ResourcePreview:     "preview",
 	ResourcePlaceholder: "placeholder",
 	ResourceHLS:         "hls/index.m3u8",
-	ResourceClip:        "clip",
+	ResourceDASH:        "dash/manifest.mpd",
 	ResourceCaptions:    "captions.vtt",
 	ResourceEmbed:       "embed",
 	ResourceInfo:        "info",

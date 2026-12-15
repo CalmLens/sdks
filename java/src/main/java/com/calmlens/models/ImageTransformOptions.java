@@ -20,6 +20,16 @@ import java.util.Objects;
 /** Image transform options; set only what you need. */
 public final class ImageTransformOptions {
   private String format;
+  private Double time;
+  private Double duration;
+  private Boolean audio;
+  private Double fps;
+  private Double speed;
+  private Double fadeIn;
+  private Double fadeOut;
+  private Sprite sprite;
+  private Integer page;
+  private String pages;
   private ImageWidth width;
   private Integer height;
   private Double dpr;
@@ -37,6 +47,13 @@ public final class ImageTransformOptions {
   private String compression;
   private String flip;
   private Double gamma;
+  private ImageRadius radius;
+  private Boolean grayscale;
+  private Boolean sepia;
+  private Boolean invert;
+  private String tint;
+  private Duotone duotone;
+  private DropShadow shadow;
   private String segment;
   private Gravity gravity;
   private Integer rotate;
@@ -55,6 +72,46 @@ public final class ImageTransformOptions {
   public ImageTransformOptions format(String value) { format = value; return this; }
   /** @return The output format. auto, or leaving it out, serves the best format the browser accepts. */
   public String format() { return format; }
+  /** @param value Start time or frame position in seconds on a video, 0 or more. @return these options */
+  public ImageTransformOptions time(Double value) { time = value; return this; }
+  /** @return Start time or frame position in seconds on a video, 0 or more. */
+  public Double time() { return time; }
+  /** @param value Length of a video clip or animated GIF in seconds, 0.1 to 30. @return these options */
+  public ImageTransformOptions duration(Double value) { duration = value; return this; }
+  /** @return Length of a video clip or animated GIF in seconds, 0.1 to 30. */
+  public Double duration() { return duration; }
+  /** @param value Whether a video clip keeps its soundtrack (false mutes it). @return these options */
+  public ImageTransformOptions audio(Boolean value) { audio = value; return this; }
+  /** @return Whether a video clip keeps its soundtrack (false mutes it). */
+  public Boolean audio() { return audio; }
+  /** @param value Frames per second for a video clip or animated GIF, 1 to 60. @return these options */
+  public ImageTransformOptions fps(Double value) { fps = value; return this; }
+  /** @return Frames per second for a video clip or animated GIF, 1 to 60. */
+  public Double fps() { return fps; }
+  /** @param value Playback speed multiplier for a video clip or animated GIF, 0.25 to 4. @return these options */
+  public ImageTransformOptions speed(Double value) { speed = value; return this; }
+  /** @return Playback speed multiplier for a video clip or animated GIF, 0.25 to 4. */
+  public Double speed() { return speed; }
+  /** @param value Seconds to fade in video and audio from black or silence, 0 to 10. @return these options */
+  public ImageTransformOptions fadeIn(Double value) { fadeIn = value; return this; }
+  /** @return Seconds to fade in video and audio from black or silence, 0 to 10. */
+  public Double fadeIn() { return fadeIn; }
+  /** @param value Seconds to fade out video and audio to black or silence, 0 to 10. @return these options */
+  public ImageTransformOptions fadeOut(Double value) { fadeOut = value; return this; }
+  /** @return Seconds to fade out video and audio to black or silence, 0 to 10. */
+  public Double fadeOut() { return fadeOut; }
+  /** @param value Generates a contact-sheet thumbnail sprite PNG of a video preview: true for a 5x5 grid or an object setting grid layout and tile width. @return these options */
+  public ImageTransformOptions sprite(Sprite value) { sprite = value; return this; }
+  /** @return Generates a contact-sheet thumbnail sprite PNG of a video preview: true for a 5x5 grid or an object setting grid layout and tile width. */
+  public Sprite sprite() { return sprite; }
+  /** @param value Draws one page of a PDF or rendered document (1-based) as an image. @return these options */
+  public ImageTransformOptions page(Integer value) { page = value; return this; }
+  /** @return Draws one page of a PDF or rendered document (1-based) as an image. */
+  public Integer page() { return page; }
+  /** @param value Selects PDF pages to extract into a PDF, such as 1-3 or 1-3,5 (1-based, up to 200 pages). @return these options */
+  public ImageTransformOptions pages(String value) { pages = value; return this; }
+  /** @return Selects PDF pages to extract into a PDF, such as 1-3 or 1-3,5 (1-based, up to 200 pages). */
+  public String pages() { return pages; }
   /** @param value Width in pixels, 1 to 10,000 after dpr, or auto to choose a width from browser hints. @return these options */
   public ImageTransformOptions width(ImageWidth value) { width = value; return this; }
   /** @return Width in pixels, 1 to 10,000 after dpr, or auto to choose a width from browser hints. */
@@ -123,6 +180,34 @@ public final class ImageTransformOptions {
   public ImageTransformOptions gamma(Double value) { gamma = value; return this; }
   /** @return The gamma. */
   public Double gamma() { return gamma; }
+  /** @param value Corner radius in pixels, 1 to 10,000 after dpr, or max for a circular or pill mask. @return these options */
+  public ImageTransformOptions radius(ImageRadius value) { radius = value; return this; }
+  /** @return Corner radius in pixels, 1 to 10,000 after dpr, or max for a circular or pill mask. */
+  public ImageRadius radius() { return radius; }
+  /** @param value Converts the image to grayscale. @return these options */
+  public ImageTransformOptions grayscale(Boolean value) { grayscale = value; return this; }
+  /** @return Converts the image to grayscale. */
+  public Boolean grayscale() { return grayscale; }
+  /** @param value Applies a warm sepia tone. @return these options */
+  public ImageTransformOptions sepia(Boolean value) { sepia = value; return this; }
+  /** @return Applies a warm sepia tone. */
+  public Boolean sepia() { return sepia; }
+  /** @param value Inverts image colours. @return these options */
+  public ImageTransformOptions invert(Boolean value) { invert = value; return this; }
+  /** @return Inverts image colours. */
+  public Boolean invert() { return invert; }
+  /** @param value Tints the image towards this hex colour. @return these options */
+  public ImageTransformOptions tint(String value) { tint = value; return this; }
+  /** @return Tints the image towards this hex colour. */
+  public String tint() { return tint; }
+  /** @param value Maps luminance from dark (shadows) to light (highlights). @return these options */
+  public ImageTransformOptions duotone(Duotone value) { duotone = value; return this; }
+  /** @return Maps luminance from dark (shadows) to light (highlights). */
+  public Duotone duotone() { return duotone; }
+  /** @param value Draws a drop shadow behind the image. @return these options */
+  public ImageTransformOptions shadow(DropShadow value) { shadow = value; return this; }
+  /** @return Draws a drop shadow behind the image. */
+  public DropShadow shadow() { return shadow; }
   /** @param value foreground removes the background. @return these options */
   public ImageTransformOptions segment(String value) { segment = value; return this; }
   /** @return foreground removes the background. */

@@ -25,8 +25,82 @@ final class TransformSchema
                 "png",
                 "webp",
                 "avif",
-                "gif"
+                "gif",
+                "pdf",
+                "mp4"
               ]
+            },
+            "time": {
+              "type": "number",
+              "minimum": 0
+            },
+            "duration": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 30
+            },
+            "audio": {
+              "type": "boolean"
+            },
+            "fps": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 60
+            },
+            "speed": {
+              "type": "number",
+              "minimum": 0.25,
+              "maximum": 4
+            },
+            "fadeIn": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "fadeOut": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "sprite": {
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "columns": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 20
+                    },
+                    "rows": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 20
+                    },
+                    "width": {
+                      "type": "integer",
+                      "minimum": 32,
+                      "maximum": 640
+                    },
+                    "interval": {
+                      "type": "number",
+                      "minimum": 0.5,
+                      "maximum": 300
+                    }
+                  }
+                }
+              ]
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "pages": {
+              "type": "string"
             },
             "width": {
               "oneOf": [
@@ -153,6 +227,71 @@ final class TransformSchema
             },
             "gamma": {
               "type": "number"
+            },
+            "radius": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "max"
+                  ]
+                }
+              ]
+            },
+            "grayscale": {
+              "type": "boolean"
+            },
+            "sepia": {
+              "type": "boolean"
+            },
+            "invert": {
+              "type": "boolean"
+            },
+            "tint": {
+              "type": "string"
+            },
+            "duotone": {
+              "type": "object",
+              "properties": {
+                "dark": {
+                  "type": "string"
+                },
+                "light": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "dark",
+                "light"
+              ]
+            },
+            "shadow": {
+              "type": "object",
+              "properties": {
+                "blur": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 200
+                },
+                "x": {
+                  "type": "integer",
+                  "minimum": -500,
+                  "maximum": 500
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": -500,
+                  "maximum": 500
+                },
+                "color": {
+                  "type": "string"
+                }
+              }
             },
             "segment": {
               "type": "string",
@@ -289,6 +428,14 @@ final class TransformSchema
                   "bold": {
                     "type": "boolean"
                   },
+                  "align": {
+                    "type": "string",
+                    "enum": [
+                      "left",
+                      "center",
+                      "right"
+                    ]
+                  },
                   "size": {
                     "type": "integer",
                     "minimum": 4,
@@ -297,8 +444,36 @@ final class TransformSchema
                   "color": {
                     "type": "string"
                   },
+                  "strokeColor": {
+                    "type": "string"
+                  },
+                  "strokeWidth": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 50
+                  },
                   "background": {
                     "type": "string"
+                  },
+                  "radius": {
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "max"
+                        ]
+                      }
+                    ]
+                  },
+                  "rotate": {
+                    "type": "integer",
+                    "minimum": -360,
+                    "maximum": 360
                   },
                   "gravity": {
                     "type": "string",
@@ -336,6 +511,11 @@ final class TransformSchema
                   },
                   "tile": {
                     "type": "boolean"
+                  },
+                  "gap": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000
                   }
                 }
               },

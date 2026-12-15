@@ -230,16 +230,16 @@ struct UploadRow: View {
 
   var body: some View { row(item) }
 
-  /// The status dot's colour for a finished, refused or failed file.
-  private func statusColor(_ item: UploadItem) -> Color? {
+  /// The status icon and colour for a finished, refused or failed file.
+  private func statusIndicator(_ item: UploadItem) -> (symbol: String, color: Color, rejected: Bool)? {
     switch item.stage {
-    case .failed: style.danger
+    case .failed: ("exclamationmark.circle", style.danger, true)
     case .complete where item.revealed:
       switch item.decision {
-      case "blocked", "purged": style.danger
-      case "age-restricted", "limited": style.warning
+      case "blocked", "purged": ("exclamationmark.circle", style.danger, true)
+      case "age-restricted", "limited": ("exclamationmark.triangle", style.warning, false)
       case nil: nil
-      default: style.success
+      default: ("checkmark.circle", style.success, false)
       }
     default: nil
     }
@@ -248,12 +248,24 @@ struct UploadRow: View {
   private func row(_ item: UploadItem) -> some View {
     let tag = "uploader.file.\(item.id)"
     let busy = item.stage == .uploading || item.stage == .checking
+    let status = statusIndicator(item)
+    let isRejected = status?.rejected ?? false
     return VStack(alignment: .leading) {
       HStack(spacing: 8) {
-        if let color = statusColor(item) { Circle().fill(color).frame(width: 8, height: 8).accessibilityHidden(true) }
-        VStack(alignment: .leading) {
+        VStack(alignment: .leading, spacing: 2) {
           Text(item.file.name).fontWeight(.medium).foregroundStyle(style.text).accessibilityIdentifier("\(tag).name")
-          Text(item.message(messages)).font(.footnote).foregroundStyle(style.muted).accessibilityIdentifier("\(tag).status")
+          HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if let status {
+              Image(systemName: status.symbol)
+                .font(.footnote)
+                .foregroundStyle(status.color)
+                .accessibilityHidden(true)
+            }
+            Text(item.message(messages))
+              .font(.footnote)
+              .foregroundStyle(isRejected ? style.danger : style.muted)
+              .accessibilityIdentifier("\(tag).status")
+          }
         }
         Spacer()
         if item.stage == .failed {
@@ -265,11 +277,17 @@ struct UploadRow: View {
           .accessibilityLabel(messages.format(busy ? "cancel" : "remove", ["name": item.file.name]))
           .accessibilityIdentifier(busy ? "\(tag).cancel" : "\(tag).remove")
       }
-      if item.stage == .uploading { ProgressView().progressViewStyle(.linear).tint(style.accent) }
+      if item.stage == .uploading {
+        if let progress = item.progress {
+          ProgressView(value: progress).progressViewStyle(.linear).tint(style.accent)
+        } else {
+          ProgressView().progressViewStyle(.linear).tint(style.accent)
+        }
+      }
     }
     .padding(10)
-    .background(style.background, in: RoundedRectangle(cornerRadius: style.radius))
-    .overlay(RoundedRectangle(cornerRadius: style.radius).strokeBorder(style.border))
+    .background(isRejected ? style.dangerTint : style.background, in: RoundedRectangle(cornerRadius: style.radius))
+    .overlay(RoundedRectangle(cornerRadius: style.radius).strokeBorder(isRejected ? style.dangerBorder : style.border))
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier(tag)
   }
@@ -281,6 +299,7 @@ struct UploadItem: Identifiable {
   let id: Int
   let file: PickedFile
   var stage = Stage.uploading
+  var progress: Double?
   var decision: String?
   var revealed = false
   var errorCode: String?
@@ -356,6 +375,7 @@ final class UploaderModel: ObservableObject {
   func retry(_ key: Int) {
     update(key) {
       $0.stage = .uploading
+      $0.progress = nil
       $0.errorCode = nil
     }
     tasks[key] = Task { await upload(key) }
@@ -385,7 +405,17 @@ final class UploaderModel: ObservableObject {
     guard let file = items.first(where: { $0.id == key })?.file else { return }
     do {
       guard let client else { throw CalmLensError(code: CalmLensError.invalidConfig, message: "The uploader isn't configured") }
-      var asset = try await file.withUpload { try await client.create($0) }
+      update(key) { $0.progress = nil }
+      var asset = try await file.withUpload {
+        try await client.create($0) { [weak self] bytesSent, totalBytes in
+          let fraction: Double? = totalBytes > 0 ? min(1, max(0, Double(bytesSent) / Double(totalBytes))) : nil
+          Task { @MainActor [weak self] in
+            self?.update(key) {
+              if $0.stage == .uploading { $0.progress = fraction }
+            }
+          }
+        }
+      }
       update(key) { $0.stage = .checking }
       let deadline = Date().addingTimeInterval(Self.decisionTimeout)
       var delay = Self.firstCheckDelay

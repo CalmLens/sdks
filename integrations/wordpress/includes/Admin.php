@@ -48,12 +48,14 @@ final class Admin
             'show_in_rest' => false,
             'sanitize_callback' => [self::class, 'sanitizeProjectId'],
         ]);
-        register_setting(self::GROUP, Settings::API_KEY, [
-            'type' => 'string',
-            'default' => '',
-            'show_in_rest' => false,
-            'sanitize_callback' => [self::class, 'sanitizeApiKey'],
-        ]);
+        if (!Settings::apiKeyFromConstant()) {
+            register_setting(self::GROUP, Settings::API_KEY, [
+                'type' => 'string',
+                'default' => '',
+                'show_in_rest' => false,
+                'sanitize_callback' => [self::class, 'sanitizeApiKey'],
+            ]);
+        }
     }
 
     public static function sanitizeProjectId(mixed $value): string
@@ -69,6 +71,9 @@ final class Admin
     /** The key field is left empty on the page, so an empty value keeps the saved key. */
     public static function sanitizeApiKey(mixed $value): string
     {
+        if (Settings::apiKeyFromConstant()) {
+            return (string) get_option(Settings::API_KEY, '');
+        }
         $value = trim((string) $value);
         if (!empty($_POST['calmlens_comments_remove_key'])) {
             return '';
@@ -110,6 +115,7 @@ final class Admin
         if (!current_user_can('manage_options')) {
             return;
         }
+        $keyFromConstant = Settings::apiKeyFromConstant();
         $hasKey = Settings::apiKey() !== '';
         $state = Importer::summary(Plugin::importer()->state());
         ?>
@@ -126,9 +132,11 @@ final class Admin
                     <tr>
                         <th scope="row"><label for="calmlens-api-key"><?php esc_html_e('API key', 'calmlens-comments'); ?></label></th>
                         <td>
-                            <input id="calmlens-api-key" type="password" class="regular-text code" name="<?php echo esc_attr(Settings::API_KEY); ?>" value="" autocomplete="new-password" placeholder="<?php echo $hasKey ? esc_attr__('Saved: leave empty to keep it', 'calmlens-comments') : 'clsk_…'; ?>" />
+                            <input id="calmlens-api-key" type="password" class="regular-text code" name="<?php echo esc_attr(Settings::API_KEY); ?>" value="" autocomplete="new-password" placeholder="<?php echo $keyFromConstant ? esc_attr__('Defined in wp-config.php (CALMLENS_COMMENTS_API_KEY)', 'calmlens-comments') : ($hasKey ? esc_attr__('Saved: leave empty to keep it', 'calmlens-comments') : 'clsk_…'); ?>" <?php disabled($keyFromConstant); ?> />
                             <p class="description"><?php esc_html_e('Signs your signed-in users in to the comments and imports comments. It stays on your server.', 'calmlens-comments'); ?></p>
-                            <?php if ($hasKey) : ?>
+                            <?php if ($keyFromConstant) : ?>
+                                <p class="description"><?php esc_html_e('Set via CALMLENS_COMMENTS_API_KEY in wp-config.php. Change or remove that constant to edit it here.', 'calmlens-comments'); ?></p>
+                            <?php elseif ($hasKey) : ?>
                                 <label><input type="checkbox" name="calmlens_comments_remove_key" value="1" /> <?php esc_html_e('Remove the saved key', 'calmlens-comments'); ?></label>
                             <?php endif; ?>
                         </td>

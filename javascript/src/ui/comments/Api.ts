@@ -411,10 +411,16 @@ export class CommentsApi {
   }
 
   /** Signs the reader out on the server, ending every session they hold. */
-  endSession(session = this.session): Promise<void> {
-    return this.#request("DELETE", this.paths.currentSession, {
-      headers: session ? { authorization: `Bearer ${session}` } : {},
-    });
+  async endSession(session = this.session): Promise<void> {
+    try {
+      await this.#request("DELETE", this.paths.currentSession, {
+        headers: session ? { authorization: `Bearer ${session}` } : {},
+      });
+    } catch (error) {
+      // Already revoked or expired: the session is already ended.
+      if (error instanceof CommentsApiError && error.status === 401) return;
+      throw error;
+    }
   }
 
   getMe(options: { signal?: AbortSignal } = {}): Promise<WidgetAuthor> {

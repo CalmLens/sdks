@@ -1454,6 +1454,43 @@ describe("<calmlens-comments>", () => {
       expect(localStorage.getItem(`calmlens-comments:${PROJECT}`)).not.toBeNull();
     });
 
+    it("ignores already-revoked 401 responses on DELETE /sessions/current during coordinated logout", async () => {
+      const api = serve({
+        "GET /posts": () => page([]),
+        "DELETE /sessions/current": () => refuse("author/session-invalid", 401),
+      });
+      // Direct endSession resolves quietly when the server answers 401.
+      const client = new CommentsApi({ projectId: PROJECT, fetch: api.fetch });
+      await expect(client.endSession("clas_revoked")).resolves.toBeUndefined();
+
+      // Coordinated logout via getToken returning null handles 401 quietly without an error banner.
+      localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session("Grace")));
+      const getToken = mock(async () => null);
+      const element = mountElement(api, {}, { getToken });
+      await within(element).findByRole("button", { name: "msg:sign-in" });
+      await waitFor(() => expect(api.find("DELETE /sessions/current")).toHaveLength(2));
+      expect(within(element).queryByRole("alert")).toBeNull();
+      expect(localStorage.getItem(`calmlens-comments:${PROJECT}`)).toBeNull();
+    });
+
+    it("maps usage/free-uploads-exhausted to a clear user-facing error instead of failed", async () => {
+      const api = serve({
+        "GET /posts": () => page([], null, [{}, { attachmentUploaderId: "upl_attach" }]),
+        "POST /sessions/sso": () => session(),
+        "POST /post-attachments": () => refuse("usage/free-uploads-exhausted", 403),
+      });
+      const element = mountElement(api, { token: token("user-1") }, { messages: undefined });
+      await within(element).findByRole("textbox");
+      const attachInput = element.querySelector<HTMLInputElement>('input[type="file"]')!;
+      const image = new File([new Uint8Array(4)], "photo.png", { type: "image/png" });
+      Object.defineProperty(attachInput, "files", { value: [image], configurable: true });
+      fireEvent.change(attachInput);
+      await waitFor(() => expect(api.find("POST /post-attachments")).toHaveLength(1));
+      const alert = await within(element).findByRole("alert");
+      expect(alert.textContent).not.toContain("Something went wrong");
+      expect(alert.textContent).toContain("unavailable");
+    });
+
     it("loads the thread signed out when the saved session has ended, signing in again from the page's token", async () => {
       const api = serve({
         "GET /posts": (sent) =>

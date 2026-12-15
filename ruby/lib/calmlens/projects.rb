@@ -16,6 +16,16 @@ module CalmLens
       end
     end
 
+    # Gets the project's usage totals and daily counts for the current billing period (`month`,
+    # default) or the past year (`year`).
+    # @option options [String] :period `'month'` or `'year'`
+    # @return [ProjectUsage] `project_id`, `period`, `updated_at` and `meters`.
+    def retrieve_usage(**options)
+      call(options, __method__) do |api, request|
+        build(ProjectUsage, request('GET', project('usage'), query: api, request_options: request))
+      end
+    end
+
     # Replaces the project's settings; unchanged settings keep their revision. The project's policy
     # and metadata fields have their own methods.
     # @option options [Integer] :revision the revision you read

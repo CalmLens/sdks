@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"calmlens.com/go/calmlens"
 )
@@ -389,11 +390,73 @@ func (m *MockServerClient) uploaderRoute(method, id, suffix string, body calmlen
 	}
 }
 
+// retrieveProjectUsage returns the project's usage totals and daily counts for the period.
+func (m *MockServerClient) retrieveProjectUsage(q url.Values, now int64) (any, error) {
+	for _, key := range slices.Sorted(maps.Keys(q)) {
+		if key != "period" {
+			return nil, unknownField("", key)
+		}
+	}
+	periodKind := "month"
+	if q.Has("period") {
+		periodKind = q.Get("period")
+		if err := checkEnum(periodKind, "period", []string{"month", "year"}); err != nil {
+			return nil, err
+		}
+	}
+	current := time.UnixMilli(now).UTC()
+	var start, end int64
+	if periodKind == "year" {
+		start = time.Date(current.Year()-1, current.Month(), current.Day(), 0, 0, 0, 0, time.UTC).UnixMilli()
+		end = now
+	} else {
+		start = time.Date(current.Year(), current.Month(), 1, 0, 0, 0, 0, time.UTC).UnixMilli()
+		end = time.Date(current.Year(), current.Month()+1, 1, 0, 0, 0, 0, time.UTC).UnixMilli() - 1
+	}
+	today := current.Format("2006-01-02")
+	var imageCount, textCount float64
+	for _, asset := range m.DatabaseStorage.Assets {
+		if asset["projectId"] != m.options.ProjectID {
+			continue
+		}
+		switch text(asset["type"]) {
+		case string(calmlens.AssetTypeImage):
+			imageCount++
+		case string(calmlens.AssetTypePlaintextDocument):
+			textCount++
+		}
+	}
+	meter := func(name string, quantity float64) calmlens.JSON {
+		daily := []calmlens.JSON{}
+		if quantity > 0 {
+			daily = append(daily, calmlens.JSON{"date": today, "quantity": quantity})
+		}
+		return calmlens.JSON{"meter": name, "quantity": quantity, "daily": daily}
+	}
+	return calmlens.JSON{
+		"projectId": m.options.ProjectID,
+		"period":    calmlens.JSON{"kind": periodKind, "start": start, "end": end},
+		"updatedAt": now,
+		"meters": []calmlens.JSON{
+			meter("asset_search", 0),
+			meter("asset_media_search_indexing", 0),
+			meter("asset_storage_mb_hours", 0),
+			meter("asset_read", 0),
+			meter("image_transformed", 0),
+			meter("website_ingestion", 0),
+			meter("text_classification_tokens", textCount),
+			meter("image_classification", imageCount),
+			meter("ocr_classification", 0),
+			meter("stream_encoding_minutes", 0),
+		},
+	}, nil
+}
+
 // projectSettings is the settings resource, with defaults filled in.
 func (m *MockServerClient) projectSettings() calmlens.JSON {
 	settings := calmlens.JSON{
 		"retainContent": true, "blockUnmoderatedAssets": true, "storeSensitiveMetadata": false,
-		"streamingEnabled": false, "autoTaggingEnabled": false, "aiMediaSearchEnabled": false, "remoteUrlRule": nil,
+		"streamingEnabled": false, "streamingMaxResolution": "2160p", "autoTaggingEnabled": false, "aiMediaSearchEnabled": false, "remoteUrlRule": nil,
 		"trashRetentionDays": 30,
 		"origins":            []any{}, "defaultFolderId": nil, "humanCheck": "invisible", "nativeApps": false,
 	}
@@ -507,6 +570,11 @@ func (m *MockServerClient) validateSettingsFields(settings calmlens.JSON, mergeP
 	}
 	if humanCheck, ok := settings["humanCheck"]; ok && !(mergePatchMode && humanCheck == nil) {
 		if err := checkEnum(humanCheck, "settings.humanCheck", siteHumanChecks); err != nil {
+			return nil, err
+		}
+	}
+	if maxResolution, ok := settings["streamingMaxResolution"]; ok && !(mergePatchMode && maxResolution == nil) {
+		if err := checkEnum(maxResolution, "settings.streamingMaxResolution", []string{"1080p", "1440p", "2160p"}); err != nil {
 			return nil, err
 		}
 	}

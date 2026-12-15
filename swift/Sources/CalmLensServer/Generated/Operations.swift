@@ -780,6 +780,15 @@ extension CalmLensServerClient.Projects {
       options: options, query: [], body: true,
       requestOptions: requestOptions)
   }
+
+  /// Get the project's usage totals and daily counts for the current billing period (`month`) or the past year (`year`).
+  /// `GET /usage`
+  public func retrieveUsage(_ options: ProjectsRetrieveUsageOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> ProjectUsage {
+    try await client.send(
+      "projects.retrieveUsage", method: "GET", path: "/projects/\(try client.projectSegment())/usage",
+      options: options, query: ["period"], body: false,
+      requestOptions: requestOptions)
+  }
 }
 
 extension CalmLensServerClient.Threads {

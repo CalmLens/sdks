@@ -200,7 +200,10 @@ for (const binding of BINDINGS) {
     });
 
     it("reports a load error when the image fails though the CDN says the asset is available", async () => {
-      const onError = mock(() => {});
+      const errors: unknown[] = [];
+      const onError = mock((error: Error) => {
+        errors.push(error);
+      });
       mounted = binding.mountAsset({
         src: SRC,
         info: IMAGE,
@@ -211,9 +214,28 @@ for (const binding of BINDINGS) {
       await binding.settleImage(await view().findByRole("img", { name: ALT }), "error");
 
       await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+      expect(errors[0]).toBeInstanceOf(Error);
       expect(infoRequests()).toEqual([`${SRC}/info`]);
       await settled();
       expect(onError).toHaveBeenCalledTimes(1);
+    });
+
+    it("passes an Error to onError when a mounted viewer fails", async () => {
+      textFor = () => new Response("server error", { status: 500 });
+      const errors: unknown[] = [];
+      const onError = mock((error: Error) => {
+        errors.push(error);
+      });
+      mounted = binding.mountAsset({
+        src: SRC,
+        info: info("plaintext-document", {}),
+        alt: ALT,
+        messages,
+        onError,
+      });
+
+      await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+      expect(errors[0]).toBeInstanceOf(Error);
     });
 
     it("loads beneath a fresh asset URL from onExpired when the image fails", async () => {
@@ -397,7 +419,7 @@ for (const binding of BINDINGS) {
       expect(link.getAttribute("href")).toBe("https://example.com/post");
     });
 
-    it("shows a text asset's text, escaped, read from its original file", async () => {
+    it("shows a text asset's text, escaped, read from its rendered file", async () => {
       mounted = binding.mountAsset({
         src: SRC,
         info: info("plaintext-document", {}),
@@ -408,7 +430,7 @@ for (const binding of BINDINGS) {
       expect((await view().findByText("hello <b>world</b>")).textContent).toBe(
         "hello <b>world</b>",
       );
-      expect(requests).toEqual([`${SRC}/original`]);
+      expect(requests).toEqual([`${SRC}/rendered`]);
     });
 
     it("shows the notice when the CDN refuses a text asset's file", async () => {

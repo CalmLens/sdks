@@ -11,6 +11,7 @@ use CalmLens\CalmLensObject;
  * @property-read bool $blockUnmoderatedAssets
  * @property-read bool $storeSensitiveMetadata
  * @property-read bool $streamingEnabled
+ * @property-read self::STREAMING_MAX_RESOLUTION_* $streamingMaxResolution
  * @property-read bool $autoTaggingEnabled
  * @property-read bool $aiMediaSearchEnabled
  * @property-read int $trashRetentionDays days a deleted asset stays in the trash, where it can be
@@ -33,6 +34,10 @@ final class ProjectSettingsValues extends CalmLensObject
     public const HUMAN_CHECK_OFF = 'off';
     public const HUMAN_CHECK_INVISIBLE = 'invisible';
     public const HUMAN_CHECK_ALWAYS = 'always';
+
+    public const STREAMING_MAX_RESOLUTION_1080P = '1080p';
+    public const STREAMING_MAX_RESOLUTION_1440P = '1440p';
+    public const STREAMING_MAX_RESOLUTION_2160P = '2160p';
 
     protected const FIELDS = [
         'remoteUrlRule' => RemoteUrlRule::class,

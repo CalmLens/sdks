@@ -423,9 +423,14 @@ export interface AssetSessionState {
    * its error callback. It shows the unavailable notice too.
    */
   failed: boolean;
+  /** The underlying error when the asset failed or was refused, if known. */
+  error?: Error;
 }
 
 const codeOf = (error: unknown) => (CalmLensError.isCalmLensError(error) ? error.code : undefined);
+
+const toError = (error: unknown, fallback: string): Error =>
+  error instanceof Error ? error : new Error(error ? String(error) : fallback);
 
 /**
  * One `CalmLensAsset`'s connection to the CDN. Each render calls `update` with the options and
@@ -448,6 +453,7 @@ export class AssetSession {
   #override?: AssetAvailability;
   #unavailable = false;
   #failed = false;
+  #error?: Error;
   #refreshing = false;
   #resume?: MediaPlayback;
   #generation = 0;
@@ -469,6 +475,7 @@ export class AssetSession {
       this.#override = undefined;
       this.#unavailable = false;
       this.#failed = false;
+      this.#error = undefined;
       this.#refreshing = false;
       this.#resume = undefined;
     }
@@ -490,6 +497,7 @@ export class AssetSession {
       info: info && this.#override ? { ...info, availability: this.#override } : info,
       unavailable: this.#unavailable,
       failed: this.#failed,
+      error: this.#error,
     };
   }
 
@@ -519,7 +527,7 @@ export class AssetSession {
    * For a resource that failed to load, such as an image's `error`: retries once beneath a fresh
    * asset URL, or asks the CDN whether the viewer may still see the asset.
    */
-  failed(): void {
+  failed(error?: unknown): void {
     if (this.#unavailable || this.#failed) return;
     if (this.#options.onExpired && !this.#refreshing) {
       // A fresh URL can be the same one (locally signed URLs are stable within a second), which
@@ -527,7 +535,7 @@ export class AssetSession {
       const previous = this.#src;
       void this.refresh()
         .then((src) => {
-          if (src === previous) this.failed();
+          if (src === previous) this.failed(error);
         })
         .catch(() => {});
       return;
@@ -538,14 +546,18 @@ export class AssetSession {
         if (generation !== this.#generation) return;
         if (info.availability === "available") {
           this.#failed = true;
+          this.#error = toError(error, "Failed to load asset content");
           this.#warnCustomWidths();
         } else {
           this.#override = info.availability;
+          if (info.availability === "unavailable") {
+            this.#error = toError(error, "Asset is not available");
+          }
         }
         this.#onChange();
       },
-      (error) => {
-        if (generation === this.#generation) this.#refused(error);
+      (readError) => {
+        if (generation === this.#generation) this.#refused(readError);
       },
     );
   }
@@ -572,8 +584,9 @@ export class AssetSession {
   }
 
   /** For a refusal the component read itself: `asset/not-available` shows the unavailable notice. */
-  unavailable(): void {
+  unavailable(error?: unknown): void {
     this.#override = "unavailable";
+    this.#error = toError(error, "Asset is not available");
     this.#onChange();
   }
 
@@ -585,9 +598,11 @@ export class AssetSession {
     const { onExpired } = this.#options;
     const generation = this.#generation;
     if (!onExpired) {
+      const error = new Error("No onExpired to refresh the asset URL");
       this.#unavailable = true;
+      this.#error = error;
       this.#onChange();
-      throw new Error("No onExpired to refresh the asset URL");
+      throw error;
     }
     this.#refreshing = true;
     try {
@@ -601,6 +616,7 @@ export class AssetSession {
     } catch (error) {
       if (generation === this.#generation) {
         this.#unavailable = true;
+        this.#error = toError(error, "Failed to refresh asset URL");
         this.#onChange();
       }
       throw error;
@@ -608,9 +624,9 @@ export class AssetSession {
   }
 
   /** For a video or audio element's `error`: where it was, so it resumes beneath a fresh URL. */
-  mediaFailed(playback: MediaPlayback): void {
+  mediaFailed(playback: MediaPlayback, error?: unknown): void {
     this.#resume = playback;
-    this.failed();
+    this.failed(error);
   }
 
   /** The browser may already have dispatched error on the server-rendered image. */
@@ -664,8 +680,12 @@ export class AssetSession {
       void this.refresh().catch(() => {});
       return;
     }
-    if (code === "viewer/age-confirmation-required") this.#override = "age-restricted";
-    else this.#unavailable = true;
+    if (code === "viewer/age-confirmation-required") {
+      this.#override = "age-restricted";
+    } else {
+      this.#unavailable = true;
+      this.#error = toError(error, "Asset is not available");
+    }
     this.#onChange();
   }
 }

@@ -89,7 +89,7 @@ class AssetUrlSigningTest {
         .setContent(com.calmlens.params.Content.bytes("hello".getBytes(java.nio.charset.StandardCharsets.UTF_8), "text/plain")).build()).getId();
     String url = mock.client().cdn().signAssetUrl(CdnSignAssetUrlParams.builder().setAssetId(assetId).setResource(CdnResource.INFO).build()).getUrl();
     assertEquals(0, mock.requests().stream().filter(request -> request.url().contains("signed-asset-urls")).count());
-    assertEquals(200, mock.fetchCdn(url).status());
+    assertEquals(200, mock.fetchCdn(url).getStatus());
     // A grant signed with another key is refused like the CDN refuses it.
     String other = CalmLensServerClient.builder().apiKey("another-key").projectId(MockCalmLensServerClient.MOCK_PROJECT_ID)
         .cdnBaseUrl(mock.client().getCdnBaseUrl()).build().cdn()
@@ -107,14 +107,14 @@ class AssetUrlSigningTest {
     String signed = mock.client().cdn().signAssetUrl(CdnSignAssetUrlParams.builder()
         .setAssetId(asset.getId()).setTransform("width=640,overlays.0.text=Sample").build()).getUrl();
     try (CdnResponse ok = mock.fetchCdn(signed)) {
-      assertEquals(200, ok.status());
+      assertEquals(200, ok.getStatus());
     }
     String base = signed.substring(0, signed.indexOf("/rendered/"));
     for (String allowed : List.of(
         base + "/rendered/width=640,overlays.0.text=Sample,format=webp,dpr=2",
         base + "/info")) {
       try (CdnResponse response = mock.fetchCdn(allowed)) {
-        assertEquals(200, response.status(), allowed);
+        assertEquals(200, response.getStatus(), allowed);
       }
     }
     for (String denied : List.of(
@@ -124,7 +124,7 @@ class AssetUrlSigningTest {
         base + "/original",
         base + "/preview/width=640,overlays.0.text=Sample")) {
       try (CdnResponse response = mock.fetchCdn(denied)) {
-        assertEquals(403, response.status(), denied);
+        assertEquals(403, response.getStatus(), denied);
         String code = JsonParser.parseString(new String(response.readAllBytes(1 << 16), StandardCharsets.UTF_8))
             .getAsJsonObject().get("code").getAsString();
         assertEquals(ErrorCodes.SIGNED_URL_NOT_GRANTED, code, denied);

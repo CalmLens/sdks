@@ -29,8 +29,12 @@ const (
 	ImageFormatWebP = "webp"
 	// ImageFormatAVIF: AVIF.
 	ImageFormatAVIF = "avif"
-	// ImageFormatGIF: GIF.
+	// ImageFormatGIF: GIF (or animated GIF for video).
 	ImageFormatGIF = "gif"
+	// ImageFormatPDF: PDF document (documents only).
+	ImageFormatPDF = "pdf"
+	// ImageFormatMP4: MP4 video (video only).
+	ImageFormatMP4 = "mp4"
 )
 
 // ImageWidthMode values: untyped string constants for ImageTransformOptions.
@@ -97,6 +101,12 @@ const (
 	ImageFlipHV = "hv"
 )
 
+// ImageRadiusMode values: untyped string constants for ImageTransformOptions.
+const (
+	// ImageRadiusModeMax: Circular or pill mask using half the shorter side.
+	ImageRadiusModeMax = "max"
+)
+
 // ImageSegment values: untyped string constants for ImageTransformOptions.
 const (
 	// ImageSegmentForeground: Keep the foreground and remove the background.
@@ -141,6 +151,22 @@ const (
 	ImageOverlayFontMono = "mono"
 )
 
+// ImageOverlayTextAlign values: untyped string constants for ImageTransformOptions.
+const (
+	// ImageOverlayTextAlignLeft: Left-aligned.
+	ImageOverlayTextAlignLeft = "left"
+	// ImageOverlayTextAlignCenter: Centred.
+	ImageOverlayTextAlignCenter = "center"
+	// ImageOverlayTextAlignRight: Right-aligned.
+	ImageOverlayTextAlignRight = "right"
+)
+
+// ImageOverlayRadiusMode values: untyped string constants for ImageTransformOptions.
+const (
+	// ImageOverlayRadiusModeMax: Circular or pill mask using half the shorter side.
+	ImageOverlayRadiusModeMax = "max"
+)
+
 // ImageOverlayGravity values: untyped string constants for ImageTransformOptions.
 const (
 	// ImageOverlayGravityCenter: The centre.
@@ -168,6 +194,26 @@ const (
 type ImageTransformOptions struct {
 	// Format: The output format. auto, or leaving it out, serves the best format the browser accepts.
 	Format string `json:"format,omitempty"`
+	// Time: Start time or frame position in seconds on a video, 0 or more.
+	Time *float64 `json:"time,omitempty"`
+	// Duration: Length of a video clip or animated GIF in seconds, 0.1 to 30.
+	Duration *float64 `json:"duration,omitempty"`
+	// Audio: Whether a video clip keeps its soundtrack (false mutes it).
+	Audio *bool `json:"audio,omitempty"`
+	// Fps: Frames per second for a video clip or animated GIF, 1 to 60.
+	Fps *float64 `json:"fps,omitempty"`
+	// Speed: Playback speed multiplier for a video clip or animated GIF, 0.25 to 4.
+	Speed *float64 `json:"speed,omitempty"`
+	// FadeIn: Seconds to fade in video and audio from black or silence, 0 to 10.
+	FadeIn *float64 `json:"fadeIn,omitempty"`
+	// FadeOut: Seconds to fade out video and audio to black or silence, 0 to 10.
+	FadeOut *float64 `json:"fadeOut,omitempty"`
+	// Sprite: Generates a contact-sheet thumbnail sprite PNG of a video preview: true for a 5x5 grid or an object setting grid layout and tile width.
+	Sprite *ImageSprite `json:"sprite,omitempty"`
+	// Page: Draws one page of a PDF or rendered document (1-based) as an image.
+	Page *int `json:"page,omitempty"`
+	// Pages: Selects PDF pages to extract into a PDF, such as 1-3 or 1-3,5 (1-based, up to 200 pages).
+	Pages string `json:"pages,omitempty"`
 	// Width: Width in pixels, 1 to 10,000 after dpr, or auto to choose a width from browser hints.
 	Width any `json:"width,omitempty"`
 	// Height: The height in pixels, 1 to 10,000 after dpr.
@@ -202,6 +248,20 @@ type ImageTransformOptions struct {
 	Flip string `json:"flip,omitempty"`
 	// Gamma: The gamma.
 	Gamma *float64 `json:"gamma,omitempty"`
+	// Radius: Corner radius in pixels, 1 to 10,000 after dpr, or max for a circular or pill mask.
+	Radius any `json:"radius,omitempty"`
+	// Grayscale: Converts the image to grayscale.
+	Grayscale *bool `json:"grayscale,omitempty"`
+	// Sepia: Applies a warm sepia tone.
+	Sepia *bool `json:"sepia,omitempty"`
+	// Invert: Inverts image colours.
+	Invert *bool `json:"invert,omitempty"`
+	// Tint: Tints the image towards this hex colour.
+	Tint string `json:"tint,omitempty"`
+	// Duotone: Maps luminance from dark (shadows) to light (highlights).
+	Duotone *ImageDuotone `json:"duotone,omitempty"`
+	// Shadow: Draws a drop shadow behind the image.
+	Shadow *ImageDropShadow `json:"shadow,omitempty"`
 	// Segment: foreground removes the background.
 	Segment string `json:"segment,omitempty"`
 	// Gravity: Where to keep when cropping: a side, face, auto, or a point.
@@ -219,7 +279,7 @@ type ImageTransformOptions struct {
 }
 
 // transformColourKeys are the options that hold colours, written as hex without "#".
-var transformColourKeys = map[string]bool{"background": true, "border.color": true, "trim.border.color": true, "overlays.*.color": true, "overlays.*.background": true}
+var transformColourKeys = map[string]bool{"background": true, "border.color": true, "tint": true, "duotone.dark": true, "duotone.light": true, "shadow.color": true, "trim.border.color": true, "overlays.*.color": true, "overlays.*.strokeColor": true, "overlays.*.background": true}
 
 // </generated: image-transform-options>
 
@@ -255,22 +315,115 @@ type ImageBorder struct {
 
 // ImageOverlay is one layer drawn over an image: an image of the same project (Asset), such as a
 // watermark, or Text. Gravity places it (ImageOverlayGravity* values), X and Y offset it in pixels,
-// Scale sizes an image against the base image's width, and Tile repeats it across the image. Text
-// takes Font (ImageOverlayFont* values), Bold, Size in pixels, Color and Background.
+// Scale sizes an image against the base image's width, and Tile repeats it across the image (with
+// Gap pixels between tiles). Text takes Font (ImageOverlayFont* values), Bold, Align
+// (ImageOverlayTextAlign* values), Size in pixels, Color, StrokeColor, StrokeWidth and Background.
+// Radius rounds corners of an image layer or text background box, and Rotate rotates the layer.
 type ImageOverlay struct {
-	Asset      string   `json:"asset,omitempty"`
-	Text       string   `json:"text,omitempty"`
-	Font       string   `json:"font,omitempty"`
-	Bold       *bool    `json:"bold,omitempty"`
-	Size       *int     `json:"size,omitempty"`
-	Color      string   `json:"color,omitempty"`
-	Background string   `json:"background,omitempty"`
-	Gravity    string   `json:"gravity,omitempty"`
-	X          *int     `json:"x,omitempty"`
-	Y          *int     `json:"y,omitempty"`
-	Scale      *float64 `json:"scale,omitempty"`
-	Opacity    *float64 `json:"opacity,omitempty"`
-	Tile       *bool    `json:"tile,omitempty"`
+	Asset       string       `json:"asset,omitempty"`
+	Text        string       `json:"text,omitempty"`
+	Font        string       `json:"font,omitempty"`
+	Bold        *bool        `json:"bold,omitempty"`
+	Align       string       `json:"align,omitempty"`
+	Size        *int         `json:"size,omitempty"`
+	Color       string       `json:"color,omitempty"`
+	StrokeColor string       `json:"strokeColor,omitempty"`
+	StrokeWidth *float64     `json:"strokeWidth,omitempty"`
+	Background  string       `json:"background,omitempty"`
+	Radius      *ImageRadius `json:"radius,omitempty"`
+	Rotate      *int         `json:"rotate,omitempty"`
+	Gravity     string       `json:"gravity,omitempty"`
+	X           *int         `json:"x,omitempty"`
+	Y           *int         `json:"y,omitempty"`
+	Scale       *float64     `json:"scale,omitempty"`
+	Opacity     *float64     `json:"opacity,omitempty"`
+	Tile        *bool        `json:"tile,omitempty"`
+	Gap         *int         `json:"gap,omitempty"`
+}
+
+// ImageRadius sets corner rounding: Pixels (1 to 10,000), or Mode (ImageRadiusModeMax or
+// ImageOverlayRadiusModeMax).
+type ImageRadius struct {
+	Pixels *int
+	Mode   string
+}
+
+// MarshalJSON encodes Mode as a string, or Pixels as an integer.
+func (r ImageRadius) MarshalJSON() ([]byte, error) {
+	if r.Mode != "" {
+		return json.Marshal(r.Mode)
+	}
+	return json.Marshal(r.Pixels)
+}
+
+// UnmarshalJSON decodes the mode string or integer pixel value.
+func (r *ImageRadius) UnmarshalJSON(data []byte) error {
+	*r = ImageRadius{}
+	if len(data) > 0 && data[0] == '"' {
+		return json.Unmarshal(data, &r.Mode)
+	}
+	return json.Unmarshal(data, &r.Pixels)
+}
+
+// ImageDuotone maps luminance from Dark (shadows) to Light (highlights).
+type ImageDuotone struct {
+	Dark  string `json:"dark"`
+	Light string `json:"light"`
+}
+
+// ImageDropShadow draws a drop shadow behind the image.
+type ImageDropShadow struct {
+	Blur  *float64 `json:"blur,omitempty"`
+	X     *int     `json:"x,omitempty"`
+	Y     *int     `json:"y,omitempty"`
+	Color string   `json:"color,omitempty"`
+}
+
+// ImageSprite generates a contact-sheet thumbnail sprite PNG of a video preview. Set Enabled to
+// encode a boolean (true for a default 5x5 grid), or set layout fields (Columns, Rows, Width,
+// Interval) to encode an object.
+type ImageSprite struct {
+	Enabled  *bool
+	Columns  *int
+	Rows     *int
+	Width    *int
+	Interval *float64
+}
+
+type imageSpriteObject struct {
+	Columns  *int     `json:"columns,omitempty"`
+	Rows     *int     `json:"rows,omitempty"`
+	Width    *int     `json:"width,omitempty"`
+	Interval *float64 `json:"interval,omitempty"`
+}
+
+// MarshalJSON encodes Enabled as a boolean when Enabled is non-nil and no object fields are set,
+// and an object otherwise.
+func (s ImageSprite) MarshalJSON() ([]byte, error) {
+	if s.Enabled != nil && s.Columns == nil && s.Rows == nil && s.Width == nil && s.Interval == nil {
+		return json.Marshal(*s.Enabled)
+	}
+	return json.Marshal(imageSpriteObject{Columns: s.Columns, Rows: s.Rows, Width: s.Width, Interval: s.Interval})
+}
+
+// UnmarshalJSON decodes a boolean or object sprite configuration.
+func (s *ImageSprite) UnmarshalJSON(data []byte) error {
+	*s = ImageSprite{}
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) > 0 && (trimmed[0] == 't' || trimmed[0] == 'f') {
+		var enabled bool
+		if err := json.Unmarshal(trimmed, &enabled); err != nil {
+			return err
+		}
+		s.Enabled = &enabled
+		return nil
+	}
+	var object imageSpriteObject
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	s.Columns, s.Rows, s.Width, s.Interval = object.Columns, object.Rows, object.Width, object.Interval
+	return nil
 }
 
 // ImageGravity chooses the focal point when cropping. Set Side for a named position ("face",

@@ -6,6 +6,7 @@
     describeUploadItem,
     isUploadItemBusy,
     mergeIcons,
+    OUTCOME_ICONS,
     resolveMessages,
     syncUploaderTheme,
     type UploadController,
@@ -33,6 +34,7 @@
     "concurrency",
     "decisionTimeoutMs",
     "baseUrl",
+    "fetch",
     "humanCheck",
     "cdnBaseUrl",
     "element",
@@ -244,7 +246,7 @@
         {@const itemView = describeUploadItem(item, messages, effectiveIcons)}
         <li data-cl-part="upload" data-cl-stage={item.stage} data-cl-outcome={itemView.outcome}>
           {#if item.previewUrl}
-            <img data-cl-part="upload-thumb" src={item.previewUrl} alt="" />
+            <span data-cl-part="upload-thumb"><img src={item.previewUrl} alt="" /></span>
           {:else}
             <span data-cl-part="upload-thumb" data-cl-kind="file" aria-hidden="true"
               >{@html itemView.fileIcon}</span
@@ -267,7 +269,14 @@
               {/if}
             {/if}
             {#if itemView.message}
-              <p data-cl-part="upload-message" role="status">{itemView.message}</p>
+              <p data-cl-part="upload-message" role="status"
+                >{#if itemView.outcome}<Icon
+                    name={OUTCOME_ICONS[itemView.outcome]}
+                    icons={effectiveIcons}
+                    size={14}
+                    part="status-icon"
+                  />{/if}<span>{itemView.message}</span></p
+              >
             {/if}
           </div>
           <div data-cl-part="upload-actions">

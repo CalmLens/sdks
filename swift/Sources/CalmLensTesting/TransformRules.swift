@@ -4,7 +4,7 @@ import Foundation
 /// The selector rules every SDK writes transforms by (Ruby `Transforms`), as the mock CDN reads them.
 private enum MockTransforms {
   // Options that hold colours, written as hex without `#` in a selector.
-  static let colourKeys = ["background", "border.color", "trim.border.color", "overlays.*.color", "overlays.*.background"]
+  static let colourKeys = ["background", "border.color", "tint", "duotone.dark", "duotone.light", "shadow.color", "trim.border.color", "overlays.*.color", "overlays.*.strokeColor", "overlays.*.background"]
   static let optionName = #"\A[a-z][a-zA-Z0-9]*\z"#
   static let hexColour = #"\A#((?:[0-9A-Fa-f]{3}){1,2}|(?:[0-9A-Fa-f]{4}){1,2})\z"#
   /// A list item's index in a selector key (`overlays.0.asset`): no leading zeros.
@@ -41,11 +41,14 @@ enum TransformDrawing {
   /// A colour: hex RGB or RGBA (3, 4, 6 or 8 digits), the `#` optional, or `transparent`.
   static let colour = #"\A#?(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})\z"#
   /// The characters overlay text may use, which every overlay font draws: printable ASCII, Latin-1
-  /// less the soft hyphen, and common punctuation.
+  /// less the soft hyphen, common Central/Eastern European Latin Extended-A letters, common
+  /// punctuation, and newline.
+  static let latinExtACharacters = "ĀāĂăĄąĆćČčĎďĒēĘęĚěĞğĪīİıŁłŃńŇňŌōŐőŒœŘřŚśŞşŠšŤťŪūŮůŰűŹźŻżŽž"
   static let overlayCharacters: Set<Unicode.Scalar> = {
     var characters = Set((0x20...0x7e).compactMap { Unicode.Scalar(UInt32($0)) })
     characters.formUnion((0xa0...0xff).filter { $0 != 0xad }.compactMap { Unicode.Scalar(UInt32($0)) })
-    characters.formUnion("‘’‚“”„–—…•€™‹›".unicodeScalars)
+    characters.formUnion(latinExtACharacters.unicodeScalars)
+    characters.formUnion("‘’‚“”„–—…•€™‹›\n".unicodeScalars)
     return characters
   }()
   static let colourMessage = "Use a hex colour, such as `ff0000`, `ff000080` with alpha, or `transparent`."

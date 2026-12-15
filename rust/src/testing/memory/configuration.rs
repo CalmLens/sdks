@@ -10,8 +10,8 @@ use super::discussions::{
 };
 use super::Backend;
 use super::{
-    bounded, check_sane_name, cursor_ordering, fail, keyset_page, merge_patch, text, validation,
-    IssueCode, Outcome,
+    bounded, check_sane_name, cursor_ordering, fail, keyset_page, merge_patch, query_validation,
+    text, unknown_field, validation, IssueCode, Outcome,
 };
 use crate::error::ErrorCode;
 use regex_lite::Regex;
@@ -619,6 +619,7 @@ impl Backend {
             "trashRetentionDays": 30,
             "storeSensitiveMetadata": false,
             "streamingEnabled": false,
+            "streamingMaxResolution": "2160p",
             "autoTaggingEnabled": false,
             "aiMediaSearchEnabled": false,
             "remoteUrlRule": null,
@@ -724,6 +725,13 @@ impl Backend {
                 settings.insert("humanCheck".into(), checked);
             }
         }
+        if let Some(max_resolution) = settings.get("streamingMaxResolution") {
+            check_enum(
+                Some(max_resolution),
+                "settings.streamingMaxResolution",
+                &["1080p", "1440p", "2160p"],
+            )?;
+        }
         if let Some(native_apps) = settings.get("nativeApps") {
             if let Some(checked) = check_native_apps(Some(native_apps), "settings.nativeApps")? {
                 settings.insert("nativeApps".into(), checked.into());
@@ -774,6 +782,13 @@ impl Backend {
         if let Some(human_check) = patch.get("humanCheck").filter(|v| !v.is_null()) {
             check_human_check(Some(human_check), "settings.humanCheck")?;
         }
+        if let Some(max_resolution) = patch.get("streamingMaxResolution").filter(|v| !v.is_null()) {
+            check_enum(
+                Some(max_resolution),
+                "settings.streamingMaxResolution",
+                &["1080p", "1440p", "2160p"],
+            )?;
+        }
         if let Some(native_apps) = patch.get("nativeApps").filter(|v| !v.is_null()) {
             check_native_apps(Some(native_apps), "settings.nativeApps")?;
         }
@@ -814,6 +829,83 @@ impl Backend {
             self.configuration.revision += 1;
         }
         Ok(self.project_settings_json())
+    }
+
+    pub(super) fn retrieve_project_usage(
+        &self,
+        q: &HashMap<String, String>,
+        now: u64,
+    ) -> Outcome<Value> {
+        if let Some(unknown) = q.keys().filter(|key| key.as_str() != "period").min() {
+            return Err(unknown_field("", unknown));
+        }
+        let period_kind = match q.get("period") {
+            None => "month",
+            Some(value) if value == "month" || value == "year" => value.as_str(),
+            Some(value) => {
+                return Err(query_validation(
+                    IssueCode::InvalidValue,
+                    "period",
+                    Some(value),
+                ));
+            }
+        };
+        let days = (now / 86_400_000) as i64;
+        let (year, month, day) = civil_from_days(days);
+        let (start, end) = if period_kind == "year" {
+            (
+                days_from_civil(year - 1, month, day) * 86_400_000,
+                now as i64,
+            )
+        } else {
+            let (next_year, next_month) = if month == 12 {
+                (year + 1, 1)
+            } else {
+                (year, month + 1)
+            };
+            (
+                days_from_civil(year, month, 1) * 86_400_000,
+                days_from_civil(next_year, next_month, 1) * 86_400_000 - 1,
+            )
+        };
+        let today = format!("{year:04}-{month:02}-{day:02}");
+        let mut image_count = 0usize;
+        let mut text_count = 0usize;
+        for asset in self.storage.assets.values() {
+            if asset["projectId"] != self.options.project_id {
+                continue;
+            }
+            match asset["type"].as_str() {
+                Some("image") => image_count += 1,
+                Some("plaintext-document") => text_count += 1,
+                _ => {}
+            }
+        }
+        let meter = |name: &str, quantity: usize| -> Value {
+            let daily = if quantity > 0 {
+                json!([{ "date": today, "quantity": quantity }])
+            } else {
+                json!([])
+            };
+            json!({ "meter": name, "quantity": quantity, "daily": daily })
+        };
+        Ok(json!({
+            "projectId": self.options.project_id,
+            "period": { "kind": period_kind, "start": start, "end": end },
+            "updatedAt": now,
+            "meters": [
+                meter("asset_search", 0),
+                meter("asset_media_search_indexing", 0),
+                meter("asset_storage_mb_hours", 0),
+                meter("asset_read", 0),
+                meter("image_transformed", 0),
+                meter("website_ingestion", 0),
+                meter("text_classification_tokens", text_count),
+                meter("image_classification", image_count),
+                meter("ocr_classification", 0),
+                meter("stream_encoding_minutes", 0),
+            ],
+        }))
     }
 
     pub(super) fn metadata_fields(&self) -> &[Value] {
@@ -1002,6 +1094,30 @@ fn read_client_token(token: &str, api_key: &str) -> Option<Value> {
         .decode(body)
         .ok()?;
     serde_json::from_slice(&claims).ok()
+}
+
+fn civil_from_days(days_since_epoch: i64) -> (i64, u32, u32) {
+    let z = days_since_epoch + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (y + i64::from(m <= 2), m as u32, d as u32)
+}
+
+fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
+    let y = year - i64::from(month <= 2);
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let m = i64::from(month);
+    let d = i64::from(day);
+    let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
 }
 
 fn normalize_patched_project_settings(value: &mut Value) {

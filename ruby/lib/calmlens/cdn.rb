@@ -19,7 +19,7 @@ module CalmLens
     # playlist; its media playlists and segments are the other files beneath `hls/`.
     RESOURCE_PATHS = {
       'original' => 'original', 'rendered' => 'rendered', 'preview' => 'preview',
-      'hls' => 'hls/index.m3u8', 'clip' => 'clip', 'captions' => 'captions.vtt', 'embed' => 'embed',
+      'hls' => 'hls/index.m3u8', 'dash' => 'dash/manifest.mpd', 'captions' => 'captions.vtt', 'embed' => 'embed',
       'placeholder' => 'placeholder', 'info' => 'info'
     }.freeze
     private_constant :RESOURCE_PATHS

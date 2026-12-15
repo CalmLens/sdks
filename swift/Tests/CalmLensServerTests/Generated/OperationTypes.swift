@@ -86,6 +86,7 @@ let operationSignatures: [String: (params: [String], options: Any.Type?, result:
   "projects.retrieveSettings": ([], nil, ProjectSettingsResource.self),
   "projects.replaceSettings": ([], ProjectsReplaceSettingsOptions.self, ProjectSettingsResource.self),
   "projects.updateSettings": ([], ProjectsUpdateSettingsOptions.self, ProjectSettingsResource.self),
+  "projects.retrieveUsage": ([], ProjectsRetrieveUsageOptions.self, ProjectUsage.self),
   "metadataFields.list": ([], nil, MetadataFieldsResource.self),
   "metadataFields.retrieve": (["fieldId"], nil, MetadataFieldsResource.Field.self),
   "metadataFields.create": ([], MetadataFieldsCreateOptions.self, MetadataFieldsResource.Field.self),

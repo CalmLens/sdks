@@ -18,10 +18,13 @@ Create an API key and copy your project ID as described in
 [Authentication](https://calmlens.com/docs/guides/authentication). Keep both on your server.
 
 ```python
+import os
 from calmlens import CalmLensServerClient
 
-# Reads CALMLENS_API_KEY and CALMLENS_PROJECT_ID from the environment when not passed.
-client = CalmLensServerClient()
+client = CalmLensServerClient(
+    api_key=os.environ["CALMLENS_API_KEY"],
+    project_id=os.environ["CALMLENS_PROJECT_ID"],
+)
 
 asset = client.text.classify(text="Great photo!", external_id="comment-42")
 if asset.classification.moderation.decision == "allowed":

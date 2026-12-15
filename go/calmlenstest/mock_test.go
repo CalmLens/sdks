@@ -2468,6 +2468,55 @@ func TestMockUnifiedProjectSettingsReplaceAndUpdate(t *testing.T) {
 	}
 }
 
+func TestMockProjectUsage(t *testing.T) {
+	now := int64(1760000000000)
+	c, err := NewServerClient(Options{Now: func() int64 { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+
+	if _, err = c.Text.Classify(ctx, calmlens.ClassifyTextOptions{Text: "hello"}); err != nil {
+		t.Fatal(err)
+	}
+
+	monthUsage, err := c.Projects.RetrieveUsage(ctx, calmlens.RetrieveProjectUsageOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if monthUsage.ProjectID != DefaultProjectID || monthUsage.Period.Kind != calmlens.ProjectUsagePeriodMonth ||
+		monthUsage.Period.Start >= monthUsage.Period.End || monthUsage.UpdatedAt != float64(now) {
+		t.Fatalf("unexpected month usage: %+v", monthUsage)
+	}
+	var textMeter *calmlens.ProjectUsageMeter
+	for i := range monthUsage.Meters {
+		if monthUsage.Meters[i].Meter == calmlens.UsageMeterTextClassificationTokens {
+			textMeter = &monthUsage.Meters[i]
+			break
+		}
+	}
+	if textMeter == nil || textMeter.Quantity != 1 || len(textMeter.Daily) != 1 || textMeter.Daily[0].Quantity != 1 {
+		t.Fatalf("expected text_classification_tokens meter count 1, got %+v", textMeter)
+	}
+
+	yearUsage, err := c.Projects.RetrieveUsage(ctx, calmlens.RetrieveProjectUsageOptions{Period: calmlens.ProjectUsagePeriodYear})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if yearUsage.Period.Kind != calmlens.ProjectUsagePeriodYear || yearUsage.Period.End != float64(now) {
+		t.Fatalf("unexpected year usage: %+v", yearUsage)
+	}
+
+	if _, err = c.Projects.RetrieveUsage(ctx, calmlens.RetrieveProjectUsageOptions{Period: "week"}); calmlens.CodeOf(err) != calmlens.CodeValidationInvalidRequest {
+		t.Fatalf("expected validation error for invalid period, got %v", err)
+	}
+	if _, err = c.Projects.RetrieveUsage(ctx, calmlens.RetrieveProjectUsageOptions{
+		Params: calmlens.Params{ExtraQuery: url.Values{"unknown": {"1"}}},
+	}); calmlens.CodeOf(err) != calmlens.CodeValidationInvalidRequest {
+		t.Fatalf("expected validation error for unknown query param, got %v", err)
+	}
+}
+
 func TestMockUploadersCRUDAndConflicts(t *testing.T) {
 	c, err := NewServerClient(Options{})
 	if err != nil {
@@ -2854,5 +2903,157 @@ func TestMockTimelineRouteSearchCursorAndSignalsLimit(t *testing.T) {
 	}
 	if _, err = c.Assets.Search(ctx, calmlens.SearchAssetsOptions{Query: "alpha", PageSize: 2, Mode: calmlens.SearchModeHybrid, Cursor: *page1.NextCursor}); calmlens.CodeOf(err) != calmlens.CodeCursorInvalid {
 		t.Fatalf("mismatched search cursor: %v", err)
+	}
+}
+
+func TestMockBundleAggregatesChildDecisionsInPrecedenceOrder(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		name     string
+		outcomes []string
+		want     calmlens.ModerationDecision
+		wantFlag string
+	}{
+		{"purged beats blocked", []string{OutcomeBlocked, OutcomePurged, OutcomeAllowed}, calmlens.ModerationDecisionPurged, "violence"},
+		{"blocked beats age-restricted", []string{OutcomeAgeRestricted, OutcomeBlocked, OutcomeLimited}, calmlens.ModerationDecisionBlocked, "hate"},
+		{"age-restricted beats limited", []string{OutcomeLimited, OutcomeAgeRestricted, OutcomeAllowed}, calmlens.ModerationDecisionAgeRestricted, "sexual"},
+		{"limited beats allowed", []string{OutcomeAllowed, OutcomeLimited}, calmlens.ModerationDecisionLimited, "harassment"},
+		{"all allowed", []string{OutcomeAllowed, OutcomeAllowed}, calmlens.ModerationDecisionAllowed, ""},
+	}
+	flagFor := map[string]string{
+		OutcomePurged:        "violence",
+		OutcomeBlocked:       "hate",
+		OutcomeAgeRestricted: "sexual",
+		OutcomeLimited:       "harassment",
+	}
+	for _, tc := range cases {
+		t.Run(tc.name+"/complete_processing_option", func(t *testing.T) {
+			c, err := NewServerClient(Options{
+				CompleteProcessing: true,
+				Moderate: func(in ModerationInput) *Decision {
+					if in.Asset.Type == calmlens.AssetTypeBundle {
+						return NewDecision(OutcomeAllowed)
+					}
+					for i, outcome := range tc.outcomes {
+						if in.Asset.Name == fmt.Sprintf("item-%d.txt", i) {
+							d := NewDecision(outcome)
+							if cat, ok := flagFor[outcome]; ok {
+								d.Flag(cat, 0.9, nil)
+							}
+							return d
+						}
+					}
+					return NewDecision(OutcomeAllowed)
+				},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			subs := make([]calmlens.BundleSubAsset, len(tc.outcomes))
+			for i := range tc.outcomes {
+				subs[i] = calmlens.BundleSubAsset{
+					Name:    fmt.Sprintf("item-%d.txt", i),
+					Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("body")},
+				}
+			}
+			bundle, err := c.Assets.CreateBundle(ctx, calmlens.CreateBundleOptions{Name: "Post", SubAssets: subs})
+			if err != nil {
+				t.Fatal(err)
+			}
+			settled, err := c.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: bundle.ID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if settled.Classification.Status != calmlens.ClassificationStatusCompleted {
+				t.Fatalf("classification status = %s, want completed", settled.Classification.Status)
+			}
+			if settled.Classification.Moderation.Decision == nil || *settled.Classification.Moderation.Decision != tc.want {
+				t.Fatalf("bundle decision = %v, want %s", settled.Classification.Moderation.Decision, tc.want)
+			}
+			if tc.wantFlag != "" && !slices.Contains(settled.Classification.Moderation.FlaggedCategories, calmlens.Category(tc.wantFlag)) {
+				t.Fatalf("flagged categories = %v, want %s", settled.Classification.Moderation.FlaggedCategories, tc.wantFlag)
+			}
+		})
+	}
+
+	// CompleteProcessing(bundleID, nil) also completes processing children and aggregates their decisions.
+	c, err := NewServerClient(Options{
+		Moderate: func(in ModerationInput) *Decision {
+			if in.Queued && in.Trigger != TriggerComplete {
+				return NewDecision(OutcomePending)
+			}
+			if in.Asset.Name == "bad.txt" {
+				return NewDecision(OutcomeBlocked).Flag("violence", 0.95, nil)
+			}
+			return NewDecision(OutcomeAllowed)
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := c.Assets.CreateBundle(ctx, calmlens.CreateBundleOptions{
+		Name: "Post",
+		SubAssets: []calmlens.BundleSubAsset{
+			{Name: "good.txt", Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("ok")}},
+			{Name: "bad.txt", Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("bad")}},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	settled, err := c.CompleteProcessing(bundle.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settled.Classification.Moderation.Decision == nil || *settled.Classification.Moderation.Decision != calmlens.ModerationDecisionBlocked {
+		t.Fatalf("CompleteProcessing bundle decision = %v, want blocked", settled.Classification.Moderation.Decision)
+	}
+	if !slices.Contains(settled.Classification.Moderation.FlaggedCategories, calmlens.CategoryViolence) {
+		t.Fatalf("CompleteProcessing flagged = %v, want violence", settled.Classification.Moderation.FlaggedCategories)
+	}
+}
+
+func TestMockRejectsInvalidOrPrivateRemoteURLs(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	rejected := []struct {
+		name string
+		url  string
+	}{
+		{"ftp scheme", "ftp://example.com/file.png"},
+		{"file scheme", "file:///etc/passwd"},
+		{"javascript scheme", "javascript:alert(1)"},
+		{"embedded credentials", "https://user:pass@example.com/file.png"},
+		{"embedded username", "https://user@example.com/file.png"},
+		{"localhost", "http://localhost/file.png"},
+		{"subdomain localhost", "http://app.localhost/file.png"},
+		{"ipv4 loopback", "http://127.0.0.1/file.png"},
+		{"ipv4 loopback range", "http://127.1.2.3:8080/file.png"},
+		{"ipv6 loopback", "http://[::1]/file.png"},
+		{"ipv4-mapped ipv6 loopback", "http://[::ffff:127.0.0.1]/file.png"},
+		{"ipv4 link-local", "http://169.254.169.254/latest/meta-data"},
+		{"ipv6 link-local", "http://[fe80::1]/file.png"},
+		{"rfc1918 10/8", "http://10.0.0.1/file.png"},
+		{"rfc1918 172.16/12", "http://172.16.0.1/file.png"},
+		{"rfc1918 192.168/16", "http://192.168.1.1/file.png"},
+		{"ipv6 ula fc00", "http://[fc00::1]/file.png"},
+		{"ipv6 ula fd00", "http://[fd12:3456::1]/file.png"},
+	}
+	for _, tc := range rejected {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: "remote", URL: tc.url})
+			var apiErr *calmlens.Error
+			if !errors.As(err, &apiErr) || apiErr.Status != http.StatusBadRequest || apiErr.Code != calmlens.CodeRemoteURLInvalid {
+				t.Fatalf("%s (%s): got %v, want 400 %s", tc.name, tc.url, err, calmlens.CodeRemoteURLInvalid)
+			}
+		})
+	}
+	for _, okURL := range []string{"https://example.com/photo.png", "http://1.1.1.1/photo.png"} {
+		if _, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: "ok", URL: okURL}); err != nil {
+			t.Fatalf("public URL %s rejected: %v", okURL, err)
+		}
 	}
 }

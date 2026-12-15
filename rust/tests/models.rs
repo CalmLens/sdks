@@ -434,7 +434,8 @@ fn lens_transform_decodes_typed_image_options() {
             "border": { "color": "#000", "width": 2 },
             "gravity": { "mode": "box-center", "x": 0.5 },
             "trim": { "top": 4, "border": { "tolerance": 0.2 } },
-            "fps": 12
+            "fps": 12,
+            "customUnknownOption": 12
         }
     })))
     .unwrap();
@@ -465,8 +466,9 @@ fn lens_transform_decodes_typed_image_options() {
         edges.border,
         Some(TrimBorder::Options(TrimBorderOptions::new().tolerance(0.2)))
     );
+    assert_eq!(options.fps, Some(12.0));
     // An option this SDK version does not know is kept as received.
-    assert_eq!(options.extra.get("fps"), Some(&json!(12)));
+    assert_eq!(options.extra.get("customUnknownOption"), Some(&json!(12)));
 
     let modes: ImageTransformOptions =
         serde_json::from_value(json!({ "gravity": "face", "trim": "border" })).unwrap();
@@ -628,6 +630,7 @@ fn settings_read_convert_to_a_definition_holding_every_setting() {
         "trashRetentionDays": 7,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
+        "streamingMaxResolution": "1440p",
         "autoTaggingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": null,

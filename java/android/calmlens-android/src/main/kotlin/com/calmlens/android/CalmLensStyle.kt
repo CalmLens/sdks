@@ -62,11 +62,17 @@ public data class CalmLensStyle(
 
   @Composable internal fun surfaceColor(): Color = surface ?: MaterialTheme.colorScheme.surfaceVariant
 
-  @Composable internal fun successColor(): Color = success ?: Color(0xFF12A26F)
+  @Composable internal fun successColor(): Color =
+    success ?: if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF3FB950) else Color(0xFF1A7F37)
 
-  @Composable internal fun warningColor(): Color = warning ?: Color(0xFFE8A317)
+  @Composable internal fun warningColor(): Color =
+    warning ?: if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFFF0B429) else Color(0xFF9A6700)
 
   @Composable internal fun dangerColor(): Color = danger ?: MaterialTheme.colorScheme.error
+
+  @Composable internal fun dangerBorderColor(): Color = dangerColor().copy(alpha = 0.55f)
+
+  @Composable internal fun dangerSurfaceColor(): Color = dangerColor().copy(alpha = 0.06f)
 
   @Composable internal fun buttonColors(): ButtonColors =
     ButtonDefaults.buttonColors(containerColor = accentColor(), contentColor = accentTextColor())

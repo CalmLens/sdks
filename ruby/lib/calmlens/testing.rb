@@ -91,7 +91,7 @@ module CalmLens
                               wait_for_decision remove_content delete restore rollback batch],
                    folders: %i[list retrieve create update delete move],
                    authors: %i[list retrieve update delete list_signals export delete_avatar update_profile end_sessions],
-                   projects: %i[retrieve_settings replace_settings update_settings],
+                   projects: %i[retrieve_settings retrieve_usage replace_settings update_settings],
                    discussions: %i[import],
                    domains: %i[list create retrieve update delete],
                    threads: %i[list retrieve update],

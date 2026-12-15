@@ -43,7 +43,7 @@ import {
   upgradeProperties,
 } from "./ui/ElementUtils";
 import { renderFileIconSvg } from "./ui/FileIcons";
-import { createIcon, type WidgetIcons } from "./ui/Icons";
+import { createIcon, OUTCOME_ICONS, type WidgetIcons } from "./ui/Icons";
 import { MediaStreamPlayer } from "./ui/MediaStream";
 import {
   type CalmLensMessages,
@@ -120,6 +120,9 @@ interface UploadRow {
   element: HTMLLIElement;
   progress: HTMLProgressElement;
   status: HTMLParagraphElement;
+  statusText: HTMLSpanElement;
+  statusIcon?: SVGSVGElement;
+  outcome?: "accepted" | "restricted" | "rejected";
   chooseAnother: HTMLButtonElement;
   retry: HTMLButtonElement;
   remove: HTMLButtonElement;
@@ -146,6 +149,7 @@ const UPLOADER_PROPERTIES = [
   "checkStatus",
   "checkUpload",
   "createClient",
+  "fetch",
   "icons",
   "messages",
   "theme",
@@ -191,6 +195,7 @@ export class CalmLensUploaderElement extends BaseElement {
   #checkStatus?: UploadControllerOptions["checkStatus"];
   #checkUpload?: UploadControllerOptions["checkUpload"];
   #createClient?: UploadControllerOptions["createClient"];
+  #fetch?: UploadControllerOptions["fetch"];
   #icons?: WidgetIcons;
   #messages?: Partial<CalmLensMessages>;
   #theme?: SiteTheme | null;
@@ -362,6 +367,15 @@ export class CalmLensUploaderElement extends BaseElement {
     this.#updateOptions();
   }
 
+  /** Custom `fetch` for uploader requests, replacing the default XHR progress upload. */
+  get fetch(): UploadControllerOptions["fetch"] {
+    return this.#fetch;
+  }
+  set fetch(value: UploadControllerOptions["fetch"]) {
+    this.#fetch = value;
+    this.#updateOptions();
+  }
+
   get messages(): Partial<CalmLensMessages> | undefined {
     return this.#messages;
   }
@@ -477,6 +491,7 @@ export class CalmLensUploaderElement extends BaseElement {
       checkStatus: this.checkStatus,
       checkUpload: this.checkUpload,
       createClient: this.createClient,
+      fetch: this.fetch,
       token: this.token,
       getToken: this.getToken,
       tokenUrl: this.getAttribute("token-url") ?? undefined,
@@ -631,10 +646,13 @@ export class CalmLensUploaderElement extends BaseElement {
 
   #createRow(item: UploadItem<File>, view: ReturnType<typeof describeUploadItem>): UploadRow {
     const thumbnail = item.previewUrl
-      ? el("img", { "data-cl-part": "upload-thumb", src: item.previewUrl, alt: "" })
+      ? el("span", { "data-cl-part": "upload-thumb" }, [
+          el("img", { src: item.previewUrl, alt: "" }),
+        ])
       : fileThumbnail(view.fileIcon);
     const progress = el("progress", { "data-cl-part": "upload-progress", max: 100 });
-    const status = el("p", { "data-cl-part": "upload-message", role: "status" });
+    const statusText = el("span");
+    const status = el("p", { "data-cl-part": "upload-message", role: "status" }, [statusText]);
     const chooseAnother = el("button", widgetButtons.chooseAnother);
     chooseAnother.addEventListener("click", () => this.#openPicker());
     const retry = el("button", widgetButtons.retry, [createIcon("retry", this.#icons)]);
@@ -655,7 +673,7 @@ export class CalmLensUploaderElement extends BaseElement {
       ]),
       el("div", { "data-cl-part": "upload-actions" }, [chooseAnother, retry, remove]),
     ]);
-    return { element, progress, status, chooseAnother, retry, remove };
+    return { element, progress, status, statusText, chooseAnother, retry, remove };
   }
 
   #renderItems() {
@@ -697,7 +715,22 @@ export class CalmLensUploaderElement extends BaseElement {
       if (itemView.progressPercent === undefined) row.progress.removeAttribute("value");
       else row.progress.value = itemView.progressPercent;
       row.status.hidden = !itemView.message;
-      if (row.status.textContent !== itemView.message) row.status.textContent = itemView.message;
+      if (row.outcome !== itemView.outcome) {
+        row.statusIcon?.remove();
+        row.statusIcon = undefined;
+        row.outcome = itemView.outcome;
+        if (itemView.outcome) {
+          const icon = createIcon(OUTCOME_ICONS[itemView.outcome], this.#icons);
+          icon.setAttribute("data-cl-part", "status-icon");
+          icon.setAttribute("width", "14");
+          icon.setAttribute("height", "14");
+          row.status.prepend(icon);
+          row.statusIcon = icon;
+        }
+      }
+      if (row.statusText.textContent !== itemView.message) {
+        row.statusText.textContent = itemView.message;
+      }
       row.chooseAnother.hidden = view.showDropzone;
       row.chooseAnother.disabled = disabled;
       if (row.chooseAnother.textContent !== messages.chooseAnother)
@@ -773,10 +806,13 @@ export class CalmLensAssetElement extends BaseElement {
   #session = new AssetSession(() => this.#render());
   #streams = new MediaStreamPlayer((media) => {
     if (!this.#onExpired) return false;
-    this.#session.mediaFailed({
-      position: media.currentTime || 0,
-      playing: !media.paused && !media.ended,
-    });
+    this.#session.mediaFailed(
+      {
+        position: media.currentTime || 0,
+        playing: !media.paused && !media.ended,
+      },
+      new Error(media.error?.message || "Failed to load media stream"),
+    );
     return true;
   });
   #viewers = new AssetViewerMount();
@@ -1218,10 +1254,13 @@ export class CalmLensAssetElement extends BaseElement {
       });
       media.addEventListener("error", () => {
         if (this.#streams.recover(media)) return;
-        this.#session.mediaFailed({
-          position: media.currentTime || 0,
-          playing: !media.paused && !media.ended,
-        });
+        this.#session.mediaFailed(
+          {
+            position: media.currentTime || 0,
+            playing: !media.paused && !media.ended,
+          },
+          new Error(media.error?.message || "Failed to load media"),
+        );
       });
       media.addEventListener("play", () => this.#emit("calmlens-play"));
       media.addEventListener("ended", () => this.#emit("calmlens-ended"));
@@ -1249,7 +1288,9 @@ export class CalmLensAssetElement extends BaseElement {
       content.addEventListener("load", () =>
         loaded(performance.now() - startedAt < INSTANT_LOAD_MS),
       );
-      content.addEventListener("error", () => this.#session.failed());
+      content.addEventListener("error", () =>
+        this.#session.failed(new Error("Failed to load image")),
+      );
       return content;
     };
     const present = (...nodes: (Node | undefined)[]) =>
@@ -1257,7 +1298,7 @@ export class CalmLensAssetElement extends BaseElement {
 
     if (view.kind === "unavailable") {
       this.dataset.clState = "error";
-      this.#emit("calmlens-error");
+      this.#emit("calmlens-error", state.error ?? new Error("Asset is not available"));
       present(
         this.#renderUnavailable?.() ??
           notice([
@@ -1417,10 +1458,13 @@ export class CalmLensAssetElement extends BaseElement {
     } else if (isMountedViewerKind(view.kind)) {
       const root = el("div", { "data-cl-part": "asset-viewer" });
       present(root);
-      this.#viewers.update(root, view.kind, viewerOptions, (viewerState) => {
+      this.#viewers.update(root, view.kind, viewerOptions, (viewerState, error) => {
         if (viewerState === "loading") return;
         this.dataset.clState = viewerState;
-        this.#emit(viewerState === "loaded" ? "calmlens-load" : "calmlens-error");
+        this.#emit(
+          viewerState === "loaded" ? "calmlens-load" : "calmlens-error",
+          viewerState === "error" ? (error ?? new Error("Viewer failed to load")) : undefined,
+        );
       });
     } else if (view.kind === "file") {
       const file = el("span", {
@@ -1490,7 +1534,7 @@ declare global {
     "calmlens-removed": CustomEvent<UploadItem>;
     "calmlens-change": CustomEvent<UploadSnapshot>;
     "calmlens-load": CustomEvent<undefined>;
-    "calmlens-error": CustomEvent<undefined>;
+    "calmlens-error": CustomEvent<Error>;
     "calmlens-availability-change": CustomEvent<AssetAvailability>;
     "calmlens-age-confirm-request": CustomEvent<undefined>;
     "calmlens-play": CustomEvent<undefined>;

@@ -30,6 +30,7 @@ import type {
   Policy,
   PolicyPage,
   ProjectSettingsResource,
+  ProjectUsage,
   UploadedAsset,
   Uploader,
   UploaderDefinition,
@@ -244,6 +245,7 @@ const MOCK_OPERATIONS = [
   "uploaders.ensure",
   "uploaders.delete",
   "projects.retrieveSettings",
+  "projects.retrieveUsage",
   "projects.replaceSettings",
   "projects.updateSettings",
   "metadataFields.list",
@@ -1640,6 +1642,8 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
           : method === "PATCH"
             ? ["projects.updateSettings"]
             : ["projects.replaceSettings"];
+      case "usage":
+        return method === "GET" ? ["projects.retrieveUsage"] : [];
       case "metadata-fields":
         return method === "GET"
           ? ["metadataFields.list"]
@@ -2841,6 +2845,8 @@ export class MockCalmLensApi {
           return [200, await this.replaceProjectSettings(this.json(request))];
         case "PATCH settings":
           return [200, await this.updateProjectSettings(this.json(request))];
+        case "GET usage":
+          return [200, await this.toProjectUsage(request.query)];
         case "GET metadata-fields":
           return [200, this.toMetadataFields()];
         case "POST metadata-fields":
@@ -7200,6 +7206,7 @@ export class MockCalmLensApi {
         blockUnmoderatedAssets: true,
         storeSensitiveMetadata: false,
         streamingEnabled: false,
+        streamingMaxResolution: "2160p",
         autoTaggingEnabled: false,
         aiMediaSearchEnabled: false,
         remoteUrlRule: null,
@@ -7316,6 +7323,54 @@ export class MockCalmLensApi {
       ...body,
       settings: merged,
     });
+  }
+
+  private async toProjectUsage(query: URLSearchParams): Promise<ProjectUsage> {
+    const rawPeriod = query.get("period");
+    const periodKind: "month" | "year" =
+      rawPeriod === null ? "month" : (rawPeriod as "month" | "year");
+    if (rawPeriod !== null) {
+      checkEnum(rawPeriod, "period", ["month", "year"]);
+    }
+    const now = this.now();
+    const current = new Date(now);
+    const start =
+      periodKind === "year"
+        ? Date.UTC(current.getUTCFullYear() - 1, current.getUTCMonth(), current.getUTCDate())
+        : Date.UTC(current.getUTCFullYear(), current.getUTCMonth(), 1);
+    const end =
+      periodKind === "month"
+        ? Date.UTC(current.getUTCFullYear(), current.getUTCMonth() + 1, 1) - 1
+        : now;
+    const today = current.toISOString().slice(0, 10);
+    const assets = await this.databaseStorage.listAssets(this.projectId);
+    const imageCount = assets.filter((asset) => asset.type === "image").length;
+    const textCount = assets.filter((asset) => asset.type === "text").length;
+    const meter = (
+      name: ProjectUsage["meters"][number]["meter"],
+      quantity: number,
+    ): ProjectUsage["meters"][number] => ({
+      meter: name,
+      quantity,
+      daily: quantity > 0 ? [{ date: today, quantity }] : [],
+    });
+    return {
+      projectId: this.projectId,
+      period: { kind: periodKind, start, end },
+      updatedAt: now,
+      meters: [
+        meter("asset_search", 0),
+        meter("asset_media_search_indexing", 0),
+        meter("asset_storage_mb_hours", 0),
+        meter("asset_read", 0),
+        meter("image_transformed", 0),
+        meter("website_ingestion", 0),
+        meter("text_classification_tokens", textCount),
+        meter("image_classification", imageCount),
+        meter("ocr_classification", 0),
+        meter("stream_encoding_minutes", 0),
+      ],
+    };
   }
 
   private normalizeMetadataField(

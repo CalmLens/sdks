@@ -607,6 +607,41 @@ class RetryTests(ClientTestCase):
         self.assertEqual(raised.exception.code, error_codes.SDK_TIMEOUT)
         self.assertTrue(raised.exception.is_retryable)
 
+    def test_upload_timeout_respects_client_timeout_unless_set_explicitly(self):
+        timeouts: list[float] = []
+
+        def recording_transport(request, timeout):
+            timeouts.append(timeout)
+            return Response(ASSET)
+
+        default_client = CalmLensServerClient(api_key="key", project_id="p", transport=recording_transport)
+        default_client.assets.create(name="a.png", content={"data": b"png", "type": "image/png"})
+        self.assertEqual(timeouts, [calmlens.DEFAULT_TIMEOUT])
+
+        timeouts.clear()
+        short_client = CalmLensServerClient(api_key="key", project_id="p", timeout=5.0, part_size_bytes=5 * MIB,
+                                            transport=recording_transport)
+        short_client.assets.create(name="a.png", content={"data": b"png", "type": "image/png"})
+        short_client.assets.create(name="big.mp4", content={"data": b"x" * (5 * MIB + 1), "type": "video/mp4"})
+        asyncio.run(calmlens.AsyncCalmLensServerClient(
+            api_key="key", project_id="p", timeout=5.0, transport=recording_transport
+        ).assets.create(name="async.png", content={"data": b"png", "type": "image/png"}))
+        self.assertEqual(timeouts, [5.0, 5.0, 5.0, 5.0])
+
+        timeouts.clear()
+        short_client.with_options(timeout=15.0).assets.create(
+            name="b.png", content={"data": b"png", "type": "image/png"})
+        self.assertEqual(timeouts, [15.0])
+
+        timeouts.clear()
+        split_timeout_client = CalmLensServerClient(api_key="key", project_id="p", timeout=5.0,
+                                                    upload_timeout=30.0, transport=recording_transport)
+        split_timeout_client.assets.retrieve(asset_id="a")
+        split_timeout_client.assets.create(name="c.png", content={"data": b"png", "type": "image/png"})
+        split_timeout_client.assets.create(name="d.png", content={"data": b"png", "type": "image/png"},
+                                           options={"timeout": 7.0})
+        self.assertEqual(timeouts, [5.0, 30.0, 7.0])
+
 
 MIB = 1024 * 1024
 
@@ -902,6 +937,22 @@ class FindSimilarTests(ClientTestCase):
         self.client.projects.replace_settings(settings={"retainContent": False}, revision=1)
         self.assertEqual((self.calls[-1].method, urlsplit(self.calls[-1].url).path, self.json_body()),
                          ("PUT", "/v1/projects/p%20%2F%3F/settings", {"settings": {"retainContent": False}, "revision": 1}))
+
+        # Project usage retrieval with and without period.
+        self.result = {
+            "projectId": "p",
+            "period": {"kind": "month", "start": 1759276800000, "end": 1761955200000},
+            "updatedAt": 1760000000000,
+            "meters": [{"meter": "image_classification", "quantity": 42, "daily": [{"date": "2026-10-10", "quantity": 42}]}],
+        }
+        usage = self.client.projects.retrieve_usage()
+        self.assertEqual((self.calls[-1].method, urlsplit(self.calls[-1].url).path, self.query()),
+                         ("GET", "/v1/projects/p%20%2F%3F/usage", {}))
+        self.assertEqual((usage.project_id, usage.period.kind, usage.meters[0].meter, usage.meters[0].daily[0].quantity),
+                         ("p", "month", "image_classification", 42))
+        self.client.projects.retrieve_usage(period="year")
+        self.assertEqual((self.calls[-1].method, urlsplit(self.calls[-1].url).path, self.query()),
+                         ("GET", "/v1/projects/p%20%2F%3F/usage", {"period": ["year"]}))
 
         # Multipart upload keeps altText in options JSON part.
         self.result = {**ASSET, "id": "a1"}

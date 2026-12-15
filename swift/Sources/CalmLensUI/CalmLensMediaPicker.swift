@@ -353,7 +353,7 @@ struct PickerContent: View {
         }
         if let status {
           Text(status)
-            .foregroundStyle(style.muted)
+            .foregroundStyle(model.errorCode != nil && !model.loading ? style.danger : style.muted)
             .frame(maxWidth: .infinity)
             .padding()
             .accessibilityIdentifier("picker.status")

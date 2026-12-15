@@ -1,12 +1,12 @@
 import { n as HashListEntry, t as HashList } from "./HashList-B-tYWgXP.js";
-import { o as PUBLIC_UPLOADER_SCHEMA } from "./ProjectConfiguration-Ck7NwgDH.js";
-import { l as AssetMetadata } from "./Asset-B2dJBipy.js";
+import { o as PUBLIC_UPLOADER_SCHEMA } from "./ProjectConfiguration-DMbTeiRQ.js";
+import { l as AssetMetadata } from "./Asset-DUI6m5lf.js";
 import { t as Folder } from "./Folder-D1CVstEY.js";
 import { t as Author } from "./Author-DAQ4RgWp.js";
 import { t as CursorPage } from "./Page-CZEyV_4-.js";
 import { f as DiscussionThread, l as DiscussionPost } from "./Discussions-BfCczX-N.js";
-import { s as EventType } from "./EventCatalog-2aTvEZWt.js";
-import { r as TypedEvent } from "./Event-BVE574RB.js";
+import { s as EventType } from "./EventCatalog-BFbyuch0.js";
+import { r as TypedEvent } from "./Event-DWbMz7om.js";
 import * as zod from "zod";
 declare const GET_FOLDERS_QUERY_SCHEMA: zod.ZodObject<{
   parentId: zod.ZodOptional<zod.ZodString>;
@@ -4967,4 +4967,47 @@ declare const GET_UPLOADERS_QUERY_SCHEMA: zod.ZodObject<{
 }, zod.core.$strict>;
 type GetUploadersQuery = zod.input<typeof GET_UPLOADERS_QUERY_SCHEMA>;
 type GetUploadersResponse = CursorPage<zod.infer<typeof PUBLIC_UPLOADER_SCHEMA>>;
-export type { AssetReviewRequest, AssetTimelineSegment, GetAssetChildrenQuery, GetAssetTimelineQuery, GetAssetsPageQuery, GetAuthorSignalsResponse, GetAuthorsQuery, GetAuthorsResponse, GetEventsQuery, GetEventsResponse, GetFoldersQuery, GetFoldersResponse, GetHashListEntriesQuery, GetHashListEntriesResponse, GetHashListsQuery, GetHashListsResponse, GetLensesQuery, GetPostsResponse, GetThreadsResponse, GetUploadersQuery, GetUploadersResponse, ListAssetVersionsQuery, PatchAssetBody, PatchAuthorProfileBody, PatchFolderBody, PatchHashListBody, PatchLensBody, PostAssetBatchOperationResponse, PostAssetDecisionBody, PostAssetReviewRequestBody, PostFolderBody, PostHashListBody, PostHashListEntryBody };
+declare const GET_PROJECT_USAGE_QUERY_SCHEMA: zod.ZodObject<{
+  period: zod.ZodOptional<zod.ZodEnum<{
+    month: "month";
+    year: "year";
+  }>>;
+}, zod.core.$strict>;
+declare const GET_PROJECT_USAGE_RESPONSE_SCHEMA: zod.ZodObject<{
+  projectId: zod.ZodString;
+  period: zod.ZodObject<{
+    kind: zod.ZodEnum<{
+      month: "month";
+      year: "year";
+    }>;
+    start: zod.ZodNumber;
+    end: zod.ZodNumber;
+  }, zod.core.$strip>;
+  updatedAt: zod.ZodNumber;
+  meters: zod.ZodArray<zod.ZodObject<{
+    meter: zod.ZodEnum<{
+      asset_media_search_indexing: "asset_media_search_indexing";
+      asset_read: "asset_read";
+      asset_search: "asset_search";
+      asset_storage_mb_hours: "asset_storage_mb_hours";
+      comment_thread_load: "comment_thread_load";
+      face_detection: "face_detection";
+      image_classification: "image_classification";
+      image_transformed: "image_transformed";
+      link_check: "link_check";
+      ocr_classification: "ocr_classification";
+      person_detection: "person_detection";
+      stream_encoding_minutes: "stream_encoding_minutes";
+      text_classification_tokens: "text_classification_tokens";
+      website_ingestion: "website_ingestion";
+    }>;
+    quantity: zod.ZodNumber;
+    daily: zod.ZodArray<zod.ZodObject<{
+      date: zod.ZodString;
+      quantity: zod.ZodNumber;
+    }, zod.core.$strip>>;
+  }, zod.core.$strip>>;
+}, zod.core.$strip>;
+type GetProjectUsageQuery = zod.input<typeof GET_PROJECT_USAGE_QUERY_SCHEMA>;
+type GetProjectUsageResponse = zod.infer<typeof GET_PROJECT_USAGE_RESPONSE_SCHEMA>;
+export type { AssetReviewRequest, AssetTimelineSegment, GetAssetChildrenQuery, GetAssetTimelineQuery, GetAssetsPageQuery, GetAuthorSignalsResponse, GetAuthorsQuery, GetAuthorsResponse, GetEventsQuery, GetEventsResponse, GetFoldersQuery, GetFoldersResponse, GetHashListEntriesQuery, GetHashListEntriesResponse, GetHashListsQuery, GetHashListsResponse, GetLensesQuery, GetPostsResponse, GetProjectUsageQuery, GetProjectUsageResponse, GetThreadsResponse, GetUploadersQuery, GetUploadersResponse, ListAssetVersionsQuery, PatchAssetBody, PatchAuthorProfileBody, PatchFolderBody, PatchHashListBody, PatchLensBody, PostAssetBatchOperationResponse, PostAssetDecisionBody, PostAssetReviewRequestBody, PostFolderBody, PostHashListBody, PostHashListEntryBody };

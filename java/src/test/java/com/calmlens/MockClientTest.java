@@ -270,9 +270,9 @@ class MockClientTest {
     assertSame(EventType.ASSET_BLOCKED, page.getItems().get(0).getType());
     assertEquals("Ada.png", page.getItems().get(0).getFacts().get(0).getValue());
     try (CdnResponse response = mock.client().cdn().serve(CdnRequestParams.builder().setAssetId("asset-1").setLens("card").build())) {
-      assertEquals(200, response.status());
-      assertEquals("image/webp", response.header("Content-Type"));
-      assertEquals("3", response.header("content-length"));
+      assertEquals(200, response.getStatus());
+      assertEquals("image/webp", response.getHeader("Content-Type"));
+      assertEquals("3", response.getHeader("content-length"));
       assertArrayEquals(new byte[] {1, 2, 3}, response.readAllBytes(10));
     }
     assertEquals("/assets/project-1/asset-1/rendered/@card", mock.requests().get(1).path());

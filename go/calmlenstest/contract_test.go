@@ -86,7 +86,7 @@ var surfaceConstants = map[string]string{
 	"ResourcePlaceholder":            string(calmlens.ResourcePlaceholder),
 	"ResourcePreview":                string(calmlens.ResourcePreview),
 	"ResourceHLS":                    string(calmlens.ResourceHLS),
-	"ResourceClip":                   string(calmlens.ResourceClip),
+	"ResourceDASH":                   string(calmlens.ResourceDASH),
 	"ResourceCaptions":               string(calmlens.ResourceCaptions),
 	"ResourceEmbed":                  string(calmlens.ResourceEmbed),
 	"ResourceInfo":                   string(calmlens.ResourceInfo),
@@ -1104,6 +1104,8 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		err = m.Uploaders.Delete(ctx, decode[calmlens.UploaderIDOptions](t, args))
 	case "projects.retrieveSettings":
 		result, err = m.Projects.RetrieveSettings(ctx, calmlens.RetrieveProjectSettingsOptions{})
+	case "projects.retrieveUsage":
+		result, err = m.Projects.RetrieveUsage(ctx, decode[calmlens.RetrieveProjectUsageOptions](t, args))
 	case "projects.replaceSettings":
 		result, err = m.Projects.ReplaceSettings(ctx, decode[calmlens.ReplaceProjectSettingsOptions](t, args))
 	case "projects.updateSettings":

@@ -383,6 +383,10 @@ class AsyncProjects:
         """Like :meth:`calmlens.client.Projects.retrieve_settings`, awaitable."""
         return await _run(lambda: self._sync.retrieve_settings(options=options))
 
+    async def retrieve_usage(self, *, period: UsagePeriod = _UNSET, options: RequestOptions | None = None) -> ProjectUsage:
+        """Like :meth:`calmlens.client.Projects.retrieve_usage`, awaitable."""
+        return await _run(lambda: self._sync.retrieve_usage(period=period, options=options))
+
     async def replace_settings(self, *, settings: PublicProjectSettingsInput, revision: int = _UNSET, search_indexing_budget_units: float = _UNSET, options: RequestOptions | None = None) -> ProjectSettingsResource:
         """Like :meth:`calmlens.client.Projects.replace_settings`, awaitable."""
         return await _run(lambda: self._sync.replace_settings(settings=settings, revision=revision, search_indexing_budget_units=search_indexing_budget_units, options=options))

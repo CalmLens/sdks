@@ -411,6 +411,8 @@ type ProjectSettings struct {
 	// StreamingEnabled (preview) prepares an adaptive stream of audio and video uploads that keep
 	// their content.
 	StreamingEnabled bool `json:"streamingEnabled"`
+	// StreamingMaxResolution (preview) caps new adaptive video streams at 1080p, 1440p or 2160p.
+	StreamingMaxResolution StreamMaxResolution `json:"streamingMaxResolution"`
 	// AutoTaggingEnabled (preview) tags and describes every upload that keeps its content once
 	// it is allowed, limited or age-restricted, unless the upload's ProcessingFeatures.AutoTagging
 	// says otherwise.
@@ -633,6 +635,8 @@ type ProjectSettingsInput struct {
 	StoreSensitiveMetadata *bool `json:"storeSensitiveMetadata"`
 	// StreamingEnabled defaults to false.
 	StreamingEnabled *bool `json:"streamingEnabled"`
+	// StreamingMaxResolution defaults to 2160p.
+	StreamingMaxResolution StreamMaxResolution `json:"streamingMaxResolution"`
 	// AutoTaggingEnabled defaults to false.
 	AutoTaggingEnabled *bool `json:"autoTaggingEnabled"`
 	// AIMediaSearchEnabled defaults to false. Turning it on needs
@@ -672,6 +676,9 @@ func (s ProjectSettingsInput) MarshalJSON() ([]byte, error) {
 	}
 	if s.StreamingEnabled != nil {
 		body["streamingEnabled"] = *s.StreamingEnabled
+	}
+	if s.StreamingMaxResolution != "" {
+		body["streamingMaxResolution"] = s.StreamingMaxResolution
 	}
 	if s.AutoTaggingEnabled != nil {
 		body["autoTaggingEnabled"] = *s.AutoTaggingEnabled
@@ -742,6 +749,7 @@ type ProjectSettingsPatch struct {
 	BlockUnmoderatedAssets Patch[bool]
 	StoreSensitiveMetadata Patch[bool]
 	StreamingEnabled       Patch[bool]
+	StreamingMaxResolution Patch[StreamMaxResolution]
 	AutoTaggingEnabled     Patch[bool]
 	// AIMediaSearchEnabled needs UpdateProjectSettingsOptions.SearchIndexingBudgetUnits to turn on.
 	AIMediaSearchEnabled Patch[bool]
@@ -770,6 +778,7 @@ func (p ProjectSettingsPatch) MarshalJSON() ([]byte, error) {
 	p.BlockUnmoderatedAssets.put(body, "blockUnmoderatedAssets")
 	p.StoreSensitiveMetadata.put(body, "storeSensitiveMetadata")
 	p.StreamingEnabled.put(body, "streamingEnabled")
+	p.StreamingMaxResolution.put(body, "streamingMaxResolution")
 	p.AutoTaggingEnabled.put(body, "autoTaggingEnabled")
 	p.AIMediaSearchEnabled.put(body, "aiMediaSearchEnabled")
 	p.RemoteURLRule.put(body, "remoteUrlRule")
@@ -836,6 +845,97 @@ func (s *ProjectsService) RetrieveSettings(ctx context.Context, options Retrieve
 	}
 	var result ProjectSettingsResource
 	if err := s.c.request(ctx, "GET", s.c.project("settings"), nil, nil, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// RetrieveProjectUsageOptions chooses the period for ProjectsService.RetrieveUsage.
+type RetrieveProjectUsageOptions struct {
+	// Period is ProjectUsagePeriodMonth (current billing period, default) or
+	// ProjectUsagePeriodYear (past year).
+	Period ProjectUsagePeriodKind `json:"period,omitempty"`
+	Params `json:"-"`
+}
+
+// ProjectUsagePeriodKind is the window a ProjectUsage summary covers.
+type ProjectUsagePeriodKind string
+
+// Values of ProjectUsagePeriodKind.
+const (
+	// ProjectUsagePeriodMonth is the current billing period.
+	ProjectUsagePeriodMonth ProjectUsagePeriodKind = "month"
+	// ProjectUsagePeriodYear is the past year.
+	ProjectUsagePeriodYear ProjectUsagePeriodKind = "year"
+)
+
+// UsageMeter identifies a metered product dimension in ProjectUsage.
+type UsageMeter string
+
+// Values of UsageMeter.
+const (
+	UsageMeterWebsiteIngestion         UsageMeter = "website_ingestion"
+	UsageMeterLinkCheck                UsageMeter = "link_check"
+	UsageMeterTextClassificationTokens UsageMeter = "text_classification_tokens"
+	UsageMeterImageClassification      UsageMeter = "image_classification"
+	UsageMeterAssetSearch              UsageMeter = "asset_search"
+	UsageMeterAssetMediaSearchIndexing UsageMeter = "asset_media_search_indexing"
+	UsageMeterAssetRead                UsageMeter = "asset_read"
+	UsageMeterAssetStorageMBHours      UsageMeter = "asset_storage_mb_hours"
+	UsageMeterImageTransformed         UsageMeter = "image_transformed"
+	UsageMeterOCRClassification        UsageMeter = "ocr_classification"
+	UsageMeterPersonDetection          UsageMeter = "person_detection"
+	UsageMeterFaceDetection            UsageMeter = "face_detection"
+	UsageMeterStreamEncodingMinutes    UsageMeter = "stream_encoding_minutes"
+	UsageMeterCommentThreadLoad        UsageMeter = "comment_thread_load"
+)
+
+// ProjectUsageDailyPoint is one UTC day's usage for a meter.
+type ProjectUsageDailyPoint struct {
+	responseJSON
+	Date     string  `json:"date"`
+	Quantity float64 `json:"quantity"`
+}
+
+// ProjectUsageMeter is one meter's total and daily usage over the requested period.
+type ProjectUsageMeter struct {
+	responseJSON
+	Meter    UsageMeter               `json:"meter"`
+	Quantity float64                  `json:"quantity"`
+	Daily    []ProjectUsageDailyPoint `json:"daily"`
+}
+
+// ProjectUsagePeriod is the window a ProjectUsage summary covers, in Unix milliseconds.
+type ProjectUsagePeriod struct {
+	responseJSON
+	Kind  ProjectUsagePeriodKind `json:"kind"`
+	Start float64                `json:"start"`
+	End   float64                `json:"end"`
+}
+
+// ProjectUsage is a project's usage totals and daily counts over a period.
+type ProjectUsage struct {
+	responseJSON
+	ProjectID string              `json:"projectId"`
+	Period    ProjectUsagePeriod  `json:"period"`
+	UpdatedAt float64             `json:"updatedAt"`
+	Meters    []ProjectUsageMeter `json:"meters"`
+	APIResource
+}
+
+// RetrieveUsage returns the project's usage totals and daily counts for the current billing
+// period ("month") or the past year ("year").
+func (s *ProjectsService) RetrieveUsage(ctx context.Context, options RetrieveProjectUsageOptions) (*ProjectUsage, error) {
+	ctx, paramsErr := withCall(ctx, "projects.retrieveUsage", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	params, err := query(options)
+	if err != nil {
+		return nil, err
+	}
+	var result ProjectUsage
+	if err := s.c.request(ctx, "GET", s.c.project("usage"), params, nil, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil

@@ -11,15 +11,21 @@ public final class Overlay {
   private String text;
   private String font;
   private Boolean bold;
+  private String align;
   private Integer size;
   private String color;
+  private String strokeColor;
+  private Double strokeWidth;
   private String background;
+  private ImageRadius radius;
+  private Integer rotate;
   private String gravity;
   private Integer x;
   private Integer y;
   private Double scale;
   private Double opacity;
   private Boolean tile;
+  private Integer gap;
 
   /** A layer with nothing set; give an asset or text, then the rest. */
   public Overlay() {}
@@ -76,6 +82,32 @@ public final class Overlay {
   public Overlay tile(Boolean value) { tile = value; return this; }
   /** @return Repeats the layer across the whole image, from its position. */
   public Boolean tile() { return tile; }
+  /** @param value Alignment for multi-line text overlays: {@code left}, {@code center} or {@code right}; {@code left} if unset. @return this layer */
+  public Overlay align(String value) { align = value; return this; }
+  /** @return Alignment for multi-line text overlays. */
+  public String align() { return align; }
+  /** @param value Outline colour around overlay text. @return this layer */
+  public Overlay strokeColor(String value) { strokeColor = value; return this; }
+  /** @return Outline colour around overlay text. */
+  public String strokeColor() { return strokeColor; }
+  /** @param value Outline width in pixels around overlay text, before {@code dpr}. @return this layer */
+  public Overlay strokeWidth(Double value) { strokeWidth = value; return this; }
+  /** @return Outline width in pixels around overlay text, before {@code dpr}. */
+  public Double strokeWidth() { return strokeWidth; }
+  /** @param value Corner radius in pixels for an image layer or text background box, before {@code dpr}, or {@code max}. @return this layer */
+  public Overlay radius(ImageRadius value) { radius = value; return this; }
+  /** @param pixels corner radius in pixels @return this layer */
+  public Overlay radius(int pixels) { return radius(ImageRadius.of(pixels)); }
+  /** @return Corner radius for an image layer or text background box. */
+  public ImageRadius radius() { return radius; }
+  /** @param value Clockwise rotation angle in degrees around the layer's centre. @return this layer */
+  public Overlay rotate(Integer value) { rotate = value; return this; }
+  /** @return Clockwise rotation angle in degrees around the layer's centre. */
+  public Integer rotate() { return rotate; }
+  /** @param value Pixels of space between repeated tiles, before {@code dpr}: 0 if unset. @return this layer */
+  public Overlay gap(Integer value) { gap = value; return this; }
+  /** @return Pixels of space between repeated tiles, before {@code dpr}. */
+  public Integer gap() { return gap; }
 
   @Override public boolean equals(Object other) {
     return other instanceof Overlay o && Json.GSON.toJsonTree(o).equals(Json.GSON.toJsonTree(this));

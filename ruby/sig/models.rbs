@@ -4,6 +4,7 @@ module CalmLens
   type event_type = "asset.uploaded" | "asset.classified" | "asset.region-restricted" | "asset.allowed" | "asset.limited" | "asset.age-restricted" | "asset.blocked" | "asset.purged" | "asset.failed" | "asset.progress-updated" | "asset.media-ready" | "asset.tagged" | "asset.deleted" | "asset.content-removed" | "asset.trashed" | "asset.restored" | "asset.replaced" | "asset.retried" | "asset.review-requested" | "asset.reported" | "asset.review-completed" | "asset.hash-matched" | "usage.free-uploads-exhausted" | "usage.uploads-paused" | "uploader.daily-limit-reached" | "author.status-changed" | "author.signal-detected" | "author.profile-changed" | "author.deleted" | "post.created" | "post.published" | "post.deleted" | "post.removed" | "post.restored" | "post.featured" | "post.unfeatured" | "thread.closed" | "thread.reopened" | "discussion.import-completed" | "project.member-joined" | "project.member-removed" | "project.member-left" | "project.member-role-changed" | "project.invitation-sent" | "project.transferred" | "api-key.created" | "api-key.revoked" | "api-key.deleted" | "connector.disabled" | "connection.connected" | "connection.disconnected" | "connection.action-taken"
   type event_fact_key = "asset-name" | "asset-type" | "file-format" | "test" | "parent-asset" | "flagged-categories" | "moderation-status" | "automated-status" | "region" | "rule" | "status" | "reviewer-name" | "reviewer-categories" | "note" | "child-asset" | "child-status" | "previous-status" | "failure-reason" | "completed-sections" | "total-sections" | "batch-id" | "replaced-by-asset-id" | "external-id" | "review-id" | "review-reason" | "uncertain-categories" | "reporter-id" | "decision" | "applied-to-asset" | "hash-list-id" | "hash-list-name" | "distance" | "match-action" | "limit" | "used" | "organisation-id" | "reason" | "resumes-at" | "uploader-id" | "uploader-name" | "daily-limit" | "author-id" | "status-until" | "strikes" | "revision" | "signal" | "outcome" | "asset-id" | "changes" | "source" | "name" | "avatar-url" | "reply-emails" | "deleted-by" | "thread-id" | "thread-key" | "thread-namespace" | "post-id" | "parent-id" | "post-count" | "attachment-count" | "removed-by" | "imported" | "skipped" | "failed" | "member-user-id" | "member-name" | "role" | "previous-role" | "invitee-email" | "previous-organisation-id" | "previous-organisation-name" | "organisation-name" | "method" | "api-keys-revoked" | "connectors-paused" | "key-id" | "key-name" | "created-by-name" | "revoked-by-name" | "deleted-by-name" | "connector-id" | "connector-name" | "connector-type" | "consecutive-failures" | "last-error" | "connection-id" | "platform" | "connection-name" | "actions" | "channel-id" | "message-url" | "timed-out-until"
   type event_fact_list_item = "sexual" | "violence" | "self-harm" | "harassment" | "hate" | "criminal-activity" | "personal-information" | "profanity" | "spam" | "name" | "avatar" | "reply-emails" | "message-deleted" | "member-timed-out" | "content-held" | "content-released"
+  type usage_meter = "website_ingestion" | "link_check" | "text_classification_tokens" | "image_classification" | "asset_search" | "asset_media_search_indexing" | "asset_read" | "asset_storage_mb_hours" | "image_transformed" | "ocr_classification" | "person_detection" | "face_detection" | "stream_encoding_minutes" | "comment_thread_load"
   class Asset < Model
     def id: () -> String
     def project_id: () -> String
@@ -389,6 +390,12 @@ module CalmLens
     def attachment_uploader_id: () -> String?
     def settings: () -> ProjectSettingsResource::Settings
   end
+  class ProjectUsage < Model
+    def project_id: () -> String
+    def period: () -> ProjectUsage::Period
+    def updated_at: () -> number
+    def meters: () -> Array[ProjectUsage::Meter]
+  end
   class QualifierResult < Model
     def status: () -> ("evaluated" | "not-evaluated")
     def some_score: () -> number?
@@ -635,6 +642,7 @@ module CalmLens
     def trash_retention_days: () -> Integer
     def store_sensitive_metadata: () -> bool
     def streaming_enabled: () -> bool
+    def streaming_max_resolution: () -> stream_max_resolution
     def auto_tagging_enabled: () -> bool
     def ai_media_search_enabled: () -> bool
     def remote_url_rule: () -> ProjectSettingsResource::Settings::RemoteUrlRule?
@@ -647,6 +655,16 @@ module CalmLens
     def native_apps: () -> bool
     def discussions: () -> DiscussionSettings
     def theme: () -> ProjectSettingsResource::Settings::Theme
+  end
+  class ProjectUsage::Meter < Model
+    def meter: () -> usage_meter
+    def quantity: () -> number
+    def daily: () -> Array[ProjectUsage::Meter::Daily]
+  end
+  class ProjectUsage::Period < Model
+    def kind: () -> usage_period
+    def start: () -> number
+    def end: () -> number
   end
   class Uploader::ProcessingOptions < Model
     def retain_content: () -> bool?
@@ -772,6 +790,10 @@ module CalmLens
     def radius: () -> Integer?
     def font_family: () -> String?
   end
+  class ProjectUsage::Meter::Daily < Model
+    def date: () -> String
+    def quantity: () -> number
+  end
   class Uploader::ProcessingOptions::Feature < Model
     def enabled: () -> bool
   end
@@ -780,7 +802,7 @@ module CalmLens
     def person_detection: () -> Uploader::ProcessingOptions::Feature?
     def face_detection: () -> Uploader::ProcessingOptions::Features::FaceDetection?
     def link_detection: () -> Uploader::ProcessingOptions::Feature?
-    def streaming: () -> Uploader::ProcessingOptions::Feature?
+    def streaming: () -> Uploader::ProcessingOptions::Features::Streaming?
     def auto_tagging: () -> Uploader::ProcessingOptions::Feature?
   end
   class Asset::Content::FileMetadata::Location < Model
@@ -830,5 +852,9 @@ module CalmLens
   class Uploader::ProcessingOptions::Features::FaceDetection < Model
     def enabled: () -> bool
     def age_estimation: () -> bool?
+  end
+  class Uploader::ProcessingOptions::Features::Streaming < Model
+    def enabled: () -> bool
+    def max_resolution: () -> stream_max_resolution?
   end
 end

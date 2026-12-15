@@ -114,7 +114,7 @@ public struct CdnAssetLocation: Sendable {
   public var externalId: String?
   /// Another project's asset; the client's project by default.
   public var projectId: String?
-  /// `original`, `rendered` (the default), `preview`, `hls`, `clip`, `captions`, `embed`, `placeholder` or `info`.
+  /// `original`, `rendered` (the default), `preview`, `hls`, `dash`, `captions`, `embed`, `placeholder` or `info`.
   public var resource: String
   /// A lens's identifier, applied before the transform.
   public var lens: String?
@@ -161,7 +161,7 @@ extension CalmLensServerClient {
     let client: ClientCore
     /// Seconds a signed URL lasts by default (15 minutes).
     public static let defaultSignedUrlExpiresIn = 15 * 60
-    static let resources = ["original", "rendered", "preview", "hls", "clip", "captions", "embed", "placeholder", "info"]
+    static let resources = ["original", "rendered", "preview", "hls", "dash", "captions", "embed", "placeholder", "info"]
   }
 }
 

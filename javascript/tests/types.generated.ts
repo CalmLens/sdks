@@ -1292,7 +1292,7 @@ type T_shared_78 = {
   personDetection?: { enabled: boolean } | null;
   faceDetection?: { enabled: boolean; ageEstimation?: boolean } | null;
   linkDetection?: { enabled: boolean } | null;
-  streaming?: { enabled: boolean } | null;
+  streaming?: { enabled: boolean; maxResolution?: "1080p" | "1440p" | "2160p" } | null;
   autoTagging?: { enabled: boolean } | null;
 };
 type T_shared_77 = {
@@ -1377,6 +1377,7 @@ type T_shared_80 = {
   trashRetentionDays: number;
   storeSensitiveMetadata: boolean;
   streamingEnabled: boolean;
+  streamingMaxResolution: "1080p" | "1440p" | "2160p";
   autoTaggingEnabled: boolean;
   aiMediaSearchEnabled: boolean;
   remoteUrlRule: { mode: "allow" | "deny"; domains: string[] } | null;
@@ -1548,7 +1549,10 @@ export function checkTypes(): void {
             personDetection?: { enabled: boolean | string } | null;
             faceDetection?: { enabled: boolean | string; ageEstimation?: boolean | string } | null;
             linkDetection?: { enabled: boolean | string } | null;
-            streaming?: { enabled: boolean | string } | null;
+            streaming?: {
+              enabled: boolean | string;
+              maxResolution?: "1080p" | "1440p" | "2160p";
+            } | null;
             autoTagging?: { enabled: boolean | string } | null;
           } | null;
         } | null;
@@ -4805,6 +4809,7 @@ export function checkTypes(): void {
           trashRetentionDays?: number;
           storeSensitiveMetadata?: boolean;
           streamingEnabled?: boolean;
+          streamingMaxResolution?: "1080p" | "1440p" | "2160p";
           autoTaggingEnabled?: boolean;
           aiMediaSearchEnabled?: boolean;
           remoteUrlRule?: { mode: "allow" | "deny"; domains: string[] } | null;
@@ -4846,6 +4851,7 @@ export function checkTypes(): void {
           trashRetentionDays?: number | null;
           storeSensitiveMetadata?: boolean | null;
           streamingEnabled?: boolean | null;
+          streamingMaxResolution?: ("1080p" | "1440p" | "2160p") | null;
           autoTaggingEnabled?: boolean | null;
           aiMediaSearchEnabled?: boolean | null;
           remoteUrlRule?: { mode?: ("allow" | "deny") | null; domains?: string[] | null } | null;
@@ -4914,6 +4920,43 @@ export function checkTypes(): void {
       Result<CalmLensServerClient["projects"]["updateSettings"]>,
       T_shared_79,
       "projects.updateSettings result $"
+    >
+  >();
+  noMismatches<
+    InputDifferences<
+      Options<CalmLensServerClient["projects"]["retrieveUsage"]>,
+      { period?: "month" | "year" },
+      "projects.retrieveUsage options $"
+    >
+  >();
+  noMismatches<
+    Differences<
+      Result<CalmLensServerClient["projects"]["retrieveUsage"]>,
+      {
+        projectId: string;
+        period: { kind: "month" | "year"; start: number; end: number };
+        updatedAt: number;
+        meters: {
+          meter:
+            | "website_ingestion"
+            | "link_check"
+            | "text_classification_tokens"
+            | "image_classification"
+            | "asset_search"
+            | "asset_media_search_indexing"
+            | "asset_read"
+            | "asset_storage_mb_hours"
+            | "image_transformed"
+            | "ocr_classification"
+            | "person_detection"
+            | "face_detection"
+            | "stream_encoding_minutes"
+            | "comment_thread_load";
+          quantity: number;
+          daily: { date: string; quantity: number }[];
+        }[];
+      },
+      "projects.retrieveUsage result $"
     >
   >();
   noMismatches<
@@ -5025,7 +5068,7 @@ export function checkTypes(): void {
           | "preview"
           | "placeholder"
           | "hls"
-          | "clip"
+          | "dash"
           | "captions"
           | "embed"
           | "info";

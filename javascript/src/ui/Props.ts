@@ -65,7 +65,7 @@ export interface AssetEventHandlers {
   /** The content shown loaded: an image, a player's metadata, or a viewer's content. */
   onLoad?: () => void;
   /** The content couldn't be shown, after any refresh of the asset URL. */
-  onError?: () => void;
+  onError?: (error: Error) => void;
   /** The viewer's availability became known or changed, from the info or the CDN's refusal. */
   onAvailabilityChange?: (availability: AssetAvailability) => void;
   /**

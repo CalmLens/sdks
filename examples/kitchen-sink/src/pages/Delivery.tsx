@@ -151,13 +151,13 @@ function Video({ delivery }: { delivery: Delivery }) {
       {urls.clip ? (
         <figure className="tile">
           <video src={urls.clip} muted loop autoPlay playsInline />
-          <figcaption>/clip (first five seconds)</figcaption>
+          <figcaption>/rendered/duration=5</figcaption>
         </figure>
       ) : null}
       {urls.clipSigned ? (
         <figure className="tile">
           <video src={urls.clipSigned} muted loop autoPlay playsInline />
-          <figcaption>/clip/duration=2,time=1 (signed)</figcaption>
+          <figcaption>/rendered/duration=2,time=1 (signed)</figcaption>
         </figure>
       ) : null}
     </div>

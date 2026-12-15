@@ -136,6 +136,7 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   "uploader/origin-not-allowed": "Uploads aren't accepted from this page.",
   "upload/unsupported-type": "This type of file isn't accepted.",
   "uploader/daily-limit-reached": "You've reached today's upload limit. Try again tomorrow.",
+  "usage/free-uploads-exhausted": "Uploads are currently unavailable. Please try again later.",
   "client-token/expired": "Your upload expired. Please try again.",
   "client-token/invalid": "This token can't be used here. Please try again.",
   "client-token/used": "This upload token has already been used. Please try again.",

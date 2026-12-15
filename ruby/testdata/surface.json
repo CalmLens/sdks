@@ -1256,6 +1256,21 @@
       }
     },
     {
+      "id": "projects.retrieveUsage",
+      "kind": "method",
+      "description": "Get the project's usage totals and daily counts for the current billing period (`month`) or the past year (`year`).",
+      "names": {
+        "javascript": "projects.retrieveUsage",
+        "python": "projects.retrieve_usage",
+        "go": "Projects.RetrieveUsage",
+        "rust": "projects().retrieve_usage",
+        "java": "projects().retrieveUsage",
+        "ruby": "projects.retrieve_usage",
+        "php": "projects->retrieveUsage",
+        "swift": "projects.retrieveUsage"
+      }
+    },
+    {
       "id": "metadataFields.list",
       "kind": "method",
       "description": "List the project's metadata fields in display order, with the revision to send back with a change.",
@@ -2139,20 +2154,20 @@
       }
     },
     {
-      "id": "cdn.resource.clip",
+      "id": "cdn.resource.dash",
       "kind": "cdn-resource",
-      "description": "The CDN's clip resource.",
-      "value": "clip",
-      "path": "clip",
+      "description": "The CDN's dash resource.",
+      "value": "dash",
+      "path": "dash/manifest.mpd",
       "names": {
-        "javascript": "clip",
-        "python": "clip",
-        "go": "ResourceClip",
-        "rust": "CdnResource::Clip",
-        "java": "CdnResource.CLIP",
-        "ruby": "clip",
-        "php": "clip",
-        "swift": "clip"
+        "javascript": "dash",
+        "python": "dash",
+        "go": "ResourceDASH",
+        "rust": "CdnResource::Dash",
+        "java": "CdnResource.DASH",
+        "ruby": "dash",
+        "php": "dash",
+        "swift": "dash"
       }
     },
     {

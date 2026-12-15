@@ -231,6 +231,8 @@ client.uploaders.list(page_size: 10, sort: '-createdAt').map(&:key)
 client.uploaders.list.auto_paging_each.map(&:revision)
 client.uploaders.delete(avatars&.id || 'upl_1')
 project_settings = client.projects.retrieve_settings
+usage = client.projects.retrieve_usage(period: 'year')
+[usage.project_id, usage.period.kind, usage.meters.first&.meter, usage.meters.first&.daily&.first]
 client.projects.replace_settings(revision: project_settings.revision, settings: { block_unmoderated_assets: false, remote_url_rule: nil })
 client.projects.replace_settings(settings: { ai_media_search_enabled: true }, search_indexing_budget_units: 120)
 author_settings = client.projects.update_settings(

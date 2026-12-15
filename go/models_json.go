@@ -547,6 +547,26 @@ func (m *ProjectSettingsResource) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *ProjectUsage) UnmarshalJSON(data []byte) error {
+	type plain ProjectUsage
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *ProjectUsageDailyPoint) UnmarshalJSON(data []byte) error {
+	type plain ProjectUsageDailyPoint
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *ProjectUsageMeter) UnmarshalJSON(data []byte) error {
+	type plain ProjectUsageMeter
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *ProjectUsagePeriod) UnmarshalJSON(data []byte) error {
+	type plain ProjectUsagePeriod
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *ProvenanceSignal) UnmarshalJSON(data []byte) error {
 	type plain ProvenanceSignal
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -851,6 +871,14 @@ func (m ProcessingOptions) String() string { return showModel(m) }
 func (m ProjectSettings) String() string { return showModel(m) }
 
 func (m ProjectSettingsResource) String() string { return showModel(m) }
+
+func (m ProjectUsage) String() string { return showModel(m) }
+
+func (m ProjectUsageDailyPoint) String() string { return showModel(m) }
+
+func (m ProjectUsageMeter) String() string { return showModel(m) }
+
+func (m ProjectUsagePeriod) String() string { return showModel(m) }
 
 func (m ProvenanceSignal) String() string { return showModel(m) }
 

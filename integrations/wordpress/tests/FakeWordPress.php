@@ -21,6 +21,8 @@ namespace CalmLens\WordPress\Tests {
         public static ?string $avatarUrl = null;
         /** @var ?array<string, mixed> */
         public static ?array $avatarArgs = null;
+        /** @var list<array{group: string, option: string, args: array<string, mixed>}> */
+        public static array $registeredSettings = [];
 
         public static function reset(): void
         {
@@ -31,6 +33,7 @@ namespace CalmLens\WordPress\Tests {
             self::$userId = 0;
             self::$avatarUrl = null;
             self::$avatarArgs = null;
+            self::$registeredSettings = [];
         }
 
         public static function post(int $id, string $status = 'publish', string $password = '', string $commentStatus = 'open'): \WP_Post
@@ -212,5 +215,48 @@ namespace {
     function wp_parse_url(string $url, int $component = -1): mixed
     {
         return parse_url($url, $component);
+    }
+
+    function current_user_can(string $capability): bool
+    {
+        return true;
+    }
+
+    /** @param array<string, mixed> $args */
+    function register_setting(string $optionGroup, string $optionName, array $args = []): void
+    {
+        FakeWordPress::$registeredSettings[] = ['group' => $optionGroup, 'option' => $optionName, 'args' => $args];
+    }
+
+    function settings_fields(string $optionGroup): void
+    {
+    }
+
+    function esc_html_e(string $text, string $domain = 'default'): void
+    {
+        echo htmlspecialchars($text, ENT_QUOTES);
+    }
+
+    function esc_attr__(string $text, string $domain = 'default'): string
+    {
+        return htmlspecialchars($text, ENT_QUOTES);
+    }
+
+    function esc_html(string $text): string
+    {
+        return htmlspecialchars($text, ENT_QUOTES);
+    }
+
+    function disabled(mixed $disabled, mixed $current = true, bool $display = true): string
+    {
+        $result = (string) $disabled === (string) $current ? ' disabled="disabled"' : '';
+        if ($display) {
+            echo $result;
+        }
+        return $result;
+    }
+
+    function submit_button(): void
+    {
     }
 }

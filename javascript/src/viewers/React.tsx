@@ -15,8 +15,9 @@ import {
   useState,
 } from "react";
 import { mergeIcons } from "../ui/Icons";
-import { viewerSheets, WidgetStyles } from "../ui/ReactStyles";
-import { useCalmLensContext } from "../ui/ReactUpload";
+import { useCalmLensContext } from "../ui/ReactContext";
+import { viewerSheets } from "../ui/ReactStyleSheets";
+import { WidgetStyles } from "../ui/ReactStyles";
 import { renderViewerPreview } from "../ui/ServerPreview";
 import {
   ASSET_VIEWERS,

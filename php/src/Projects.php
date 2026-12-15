@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CalmLens;
 
 use CalmLens\Model\ProjectSettingsResource;
+use CalmLens\Model\ProjectUsage;
 
 /**
  * The project's settings, with defaults filled in. `replaceSettings` replaces them: settings left
@@ -17,6 +18,7 @@ use CalmLens\Model\ProjectSettingsResource;
  * @phpstan-import-type RequestOptions from Types
  * @phpstan-import-type SiteThemeParams from Types
  * @phpstan-import-type SiteThemePatchParams from Types
+ * @phpstan-import-type StreamMaxResolution from Types
  */
 final class Projects extends Resource
 {
@@ -36,6 +38,20 @@ final class Projects extends Resource
     }
 
     /**
+     * Get the project's usage totals and daily counts for the current billing period (`month`) or
+     * the past year (`year`).
+     *
+     * @param array{period?: 'month'|'year'} $params
+     * @param RequestOptions $requestOptions
+     * @return ProjectUsage
+     */
+    public function retrieveUsage(array $params = [], array $requestOptions = []): ProjectUsage
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        return $this->model(ProjectUsage::class, $this->session->request('GET', $this->session->project('usage'), query: $api, options: $request));
+    }
+
+    /**
      * Replaces the project's `settings`, optionally at a `revision`. Switching on AI media search
      * takes the `searchIndexingBudgetUnits` you agree to spend indexing existing assets.
      *
@@ -43,7 +59,8 @@ final class Projects extends Resource
      *     revision?: int,
      *     settings: array{
      *         retainContent?: bool, blockUnmoderatedAssets?: bool,
-     *         storeSensitiveMetadata?: bool, streamingEnabled?: bool, autoTaggingEnabled?: bool,
+     *         storeSensitiveMetadata?: bool, streamingEnabled?: bool,
+     *         streamingMaxResolution?: StreamMaxResolution, autoTaggingEnabled?: bool,
      *         aiMediaSearchEnabled?: bool, trashRetentionDays?: int,
      *         origins?: list<string>, defaultFolderId?: ?string,
      *         remoteUrlRule?: array{mode: 'allow'|'deny', domains: list<string>}|null,
@@ -93,7 +110,8 @@ final class Projects extends Resource
      *     revision?: int,
      *     settings: array{
      *         retainContent?: ?bool, blockUnmoderatedAssets?: ?bool,
-     *         storeSensitiveMetadata?: ?bool, streamingEnabled?: ?bool, autoTaggingEnabled?: ?bool,
+     *         storeSensitiveMetadata?: ?bool, streamingEnabled?: ?bool,
+     *         streamingMaxResolution?: ?StreamMaxResolution, autoTaggingEnabled?: ?bool,
      *         aiMediaSearchEnabled?: ?bool, trashRetentionDays?: ?int,
      *         origins?: list<string>|null, defaultFolderId?: ?string,
      *         remoteUrlRule?: array{mode?: 'allow'|'deny'|null, domains?: list<string>|null}|null,

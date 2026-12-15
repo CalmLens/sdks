@@ -26,7 +26,7 @@ export {
 } from "./Asset";
 export { createUploadController } from "./BrowserUpload";
 export type { IconName, WidgetIcons } from "./Icons";
-export { ICON_ATTRIBUTES, ICONS, iconPath, mergeIcons } from "./Icons";
+export { ICON_ATTRIBUTES, ICONS, iconPath, mergeIcons, OUTCOME_ICONS } from "./Icons";
 export type { ImageOptions, ImageView } from "./Image";
 export { getImageView, IMAGE_PLACEHOLDER_PROPERTY, placeholderCssValue } from "./Image";
 export type { CalmLensMessages, UploaderView, UploadItemView } from "./Messages";

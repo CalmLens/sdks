@@ -179,6 +179,7 @@ final class CalmLensCommentsProps: ExpoSwiftUI.ViewProps {
   @Field var messages: [String: String] = [:]
   /// The theme, as JSON.
   @Field var theme: String?
+  @Field var autoSize: Bool = true
   var onCommentPosted = EventDispatcher()
   var onAutoSize = EventDispatcher()
 }
@@ -195,30 +196,52 @@ private struct ReportedHeightKey: PreferenceKey {
 private struct VerticalAutoSizing<Content: View>: View {
   let shadowNodeProxy: ExpoSwiftUI.ShadowNodeProxy
   let onAutoSize: EventDispatcher
+  var autoSize: Bool = true
   @ViewBuilder let content: () -> Content
   @State private var measuredHeight: CGFloat = 0
 
   var body: some View {
-    Color.clear
-      .frame(maxWidth: .infinity, minHeight: measuredHeight > 0 ? measuredHeight : nil, maxHeight: .infinity, alignment: .topLeading)
-      .overlay(alignment: .topLeading) {
-        content()
-          .frame(maxWidth: .infinity, alignment: .topLeading)
-          .fixedSize(horizontal: false, vertical: true)
-          .background {
-            GeometryReader { proxy in
-              Color.clear.preference(key: ReportedHeightKey.self, value: proxy.size.height)
-            }
-          }
-      }
-      .onPreferenceChange(ReportedHeightKey.self) { height in
-        guard height > 0 else { return }
-        if measuredHeight != height {
-          measuredHeight = height
-          onAutoSize(["height": Double(height)])
+    if !autoSize {
+      content()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onAppear { resetMeasuredHeightIfNeeded() }
+    } else if #available(iOS 16.0, *) {
+      content()
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGSize.self, of: { proxy in proxy.size }) { size in
+          report(size: size)
         }
-        shadowNodeProxy.setStyleSize?(nil, NSNumber(value: Double(height)))
-      }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    } else {
+      content()
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .fixedSize(horizontal: false, vertical: true)
+        .background {
+          GeometryReader { proxy in
+            Color.clear.preference(key: ReportedHeightKey.self, value: proxy.size.height)
+          }
+        }
+        .onPreferenceChange(ReportedHeightKey.self) { height in
+          report(size: CGSize(width: 1, height: height))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+  }
+
+  private func report(size: CGSize) {
+    guard autoSize, size.width > 0, size.height > 0 else { return }
+    let height = size.height
+    guard abs(measuredHeight - height) > 0.5 else { return }
+    measuredHeight = height
+    onAutoSize(["height": Double(height)])
+    shadowNodeProxy.setStyleSize?(nil, NSNumber(value: Double(height)))
+  }
+
+  private func resetMeasuredHeightIfNeeded() {
+    guard measuredHeight > 0 else { return }
+    measuredHeight = 0
+    shadowNodeProxy.setStyleSize?(nil, nil)
   }
 }
 
@@ -226,7 +249,7 @@ struct CalmLensCommentsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   @ObservedObject var props: CalmLensCommentsProps
 
   var body: some View {
-    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize) {
+    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize, autoSize: props.autoSize) {
       CalmLensComments(
         projectId: props.projectId, thread: props.thread, namespace: props.namespace,
         url: props.url, title: props.title,
@@ -255,6 +278,7 @@ final class CalmLensUploaderProps: ExpoSwiftUI.ViewProps {
   @Field var cdnBaseUrl: String?
   @Field var messages: [String: String] = [:]
   @Field var theme: String?
+  @Field var autoSize: Bool = true
   var onUploaded = EventDispatcher()
   var onRejected = EventDispatcher()
   var onFailed = EventDispatcher()
@@ -270,7 +294,7 @@ struct CalmLensUploaderView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
     let types = utTypes(for: props.accept)
     let request = SendableEventDispatcher(dispatch: props.onTokenRequest)
     let pick = SendableEventDispatcher(dispatch: props.onPickRequest)
-    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize) {
+    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize, autoSize: props.autoSize) {
       CalmLensUploader(
         uploaderId: props.uploaderId, token: props.requestsTokens ? nil : props.token,
         getToken: props.requestsTokens ? { @Sendable in try await TextRequests.shared.ask { request($0) } } : nil,
@@ -299,6 +323,7 @@ final class CalmLensViewerProps: ExpoSwiftUI.ViewProps {
   @Field var src: String = ""
   @Field var theme: String?
   @Field var messages: [String: String] = [:]
+  @Field var autoSize: Bool = true
   var onAutoSize = EventDispatcher()
 }
 
@@ -306,7 +331,7 @@ struct CalmLensViewerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   @ObservedObject var props: CalmLensViewerProps
 
   var body: some View {
-    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize) {
+    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize, autoSize: props.autoSize) {
       Group {
         switch props.kind {
         case "text":
@@ -566,6 +591,7 @@ final class CalmLensComposerProps: ExpoSwiftUI.ViewProps {
   @Field var cdnBaseUrl: String?
   @Field var messages: [String: String] = [:]
   @Field var theme: String?
+  @Field var autoSize: Bool = true
   var onSubmit = EventDispatcher()
   var onCancel = EventDispatcher()
   var onTokenRequest = EventDispatcher()
@@ -580,7 +606,7 @@ struct CalmLensComposerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
     let submit = SendableEventDispatcher(dispatch: props.onSubmit)
     let cancel = props.onCancel
     let acceptValue = props.accept.isEmpty ? nil : props.accept.joined(separator: ",")
-    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize) {
+    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize, autoSize: props.autoSize) {
       CalmLensComposer(
         defaultValue: props.defaultValue,
         placeholder: props.placeholder,

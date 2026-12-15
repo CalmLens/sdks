@@ -409,4 +409,27 @@ class ConfigurationTest {
     assertEquals("#2563eb", updatedField.getColor());
     assertEquals(3, mock.client().projects().retrieveSettings().getRevision());
   }
+
+  @Test void retrieveUsageReturnsMonthlyAndYearlyTotals() throws Exception {
+    long nowMs = java.time.Instant.parse("2026-10-15T12:00:00Z").toEpochMilli();
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(new MockCalmLensServerClient.Options().now(() -> nowMs));
+    mock.client().text().classify(TextClassifyParams.builder().setText("hi").setName("note.txt").build());
+
+    ProjectUsage month = mock.client().projects().retrieveUsage();
+    assertSame(ProjectUsagePeriodKind.MONTH, month.getPeriod().getKind());
+    assertEquals(java.time.Instant.parse("2026-10-01T00:00:00Z").toEpochMilli(), month.getPeriod().getStart());
+    assertEquals(java.time.Instant.parse("2026-11-01T00:00:00Z").toEpochMilli() - 1, month.getPeriod().getEnd());
+    assertEquals(nowMs, month.getUpdatedAt());
+    ProjectUsageMeter textMeter = month.getMeters().stream()
+        .filter(m -> m.getMeter() == UsageMeter.TEXT_CLASSIFICATION_TOKENS).findFirst().orElseThrow();
+    assertEquals(1.0, textMeter.getQuantity());
+    assertEquals("2026-10-15", textMeter.getDaily().get(0).getDate());
+    assertEquals(1.0, textMeter.getDaily().get(0).getQuantity());
+
+    ProjectUsage year = mock.client().projects().retrieveUsage(
+        RetrieveProjectUsageOptions.builder().setPeriod(ProjectUsagePeriodKind.YEAR).build());
+    assertSame(ProjectUsagePeriodKind.YEAR, year.getPeriod().getKind());
+    assertEquals(java.time.Instant.parse("2025-10-15T00:00:00Z").toEpochMilli(), year.getPeriod().getStart());
+    assertEquals(nowMs, year.getPeriod().getEnd());
+  }
 }

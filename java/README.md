@@ -67,7 +67,9 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 
-try (var client = CalmLensServerClient.fromEnv()) {
+try (var client = new CalmLensServerClient(
+    System.getenv("CALMLENS_API_KEY"),
+    System.getenv("CALMLENS_PROJECT_ID"))) {
   Asset asset = client.text().classify("Hello world");
   if (asset.getClassification().getModeration().getDecision().orElse(null) == AssetModerationDecision.ALLOWED)
     System.out.println(asset.getId());

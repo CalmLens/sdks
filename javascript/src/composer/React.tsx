@@ -19,8 +19,9 @@ import {
   createComposer,
 } from "../ui/composer/Widget";
 import { mergeIcons } from "../ui/Icons";
-import { composerSheets, WidgetStyles } from "../ui/ReactStyles";
-import { useCalmLensContext } from "../ui/ReactUpload";
+import { useCalmLensContext } from "../ui/ReactContext";
+import { composerSheets } from "../ui/ReactStyleSheets";
+import { WidgetStyles } from "../ui/ReactStyles";
 import { renderComposerPreview } from "../ui/ServerPreview";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;

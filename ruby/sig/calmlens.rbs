@@ -319,6 +319,7 @@ module CalmLens
 
   class Projects < Resource
     def retrieve_settings: (?request_options: request_options) -> ProjectSettingsResource
+    def retrieve_usage: (?period: usage_period, ?request_options: request_options) -> ProjectUsage
     def replace_settings: (?revision: Integer, settings: project_settings_input, ?search_indexing_budget_units: number, ?request_options: request_options) -> ProjectSettingsResource
     def update_settings: (?revision: Integer, settings: project_settings_patch, ?search_indexing_budget_units: number, ?request_options: request_options) -> ProjectSettingsResource
   end

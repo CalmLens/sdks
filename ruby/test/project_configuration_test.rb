@@ -113,4 +113,20 @@ class ProjectConfigurationTest < Minitest::Test
     updated_field = mock.metadata_fields.update('score', title: 'Rating', color: '#2563eb', revision: 2)
     assert_equal ['Rating', '#2563eb', 3], [updated_field.title, updated_field.color, mock.metadata_fields.list.revision]
   end
+
+  def test_retrieve_usage_returns_monthly_and_yearly_totals
+    now_ms = Time.utc(2026, 10, 15, 12, 0, 0).to_i * 1000
+    mock = CalmLens::MockServerClient.new(now: -> { now_ms })
+    mock.assets.classify(name: 'note.txt', content: { plain_text: 'hi', type: 'text/plain' })
+
+    month = mock.projects.retrieve_usage
+    assert_equal ['month', Time.utc(2026, 10, 1).to_i * 1000, (Time.utc(2026, 11, 1).to_i * 1000) - 1, now_ms],
+                 [month.period.kind, month.period.start, month.period.end, month.updated_at]
+    text_meter = month.meters.find { |item| item.meter == 'text_classification_tokens' }
+    assert_equal [1, [{ 'date' => '2026-10-15', 'quantity' => 1 }]], [text_meter.quantity, text_meter.daily.map(&:to_h)]
+
+    year = mock.projects.retrieve_usage(period: 'year')
+    assert_equal ['year', Time.utc(2025, 10, 15).to_i * 1000, now_ms],
+                 [year.period.kind, year.period.start, year.period.end]
+  end
 end

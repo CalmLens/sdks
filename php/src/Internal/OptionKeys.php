@@ -106,6 +106,7 @@ final class OptionKeys
         'posts.update' => ['featured', 'postId', 'revision', 'status'],
         'projects.replaceSettings' => ['revision', 'searchIndexingBudgetUnits', 'settings'],
         'projects.retrieveSettings' => [],
+        'projects.retrieveUsage' => ['period'],
         'projects.updateSettings' => ['revision', 'searchIndexingBudgetUnits', 'settings'],
         'text.classify' => ['altText', 'authorId', 'context', 'externalId', 'externalUrl', 'folderId', 'metadata', 'name', 'overwrite', 'parentId', 'processingOptions', 'tags', 'text', 'uploaderId', 'visibility'],
         'threads.list' => ['cursor', 'key', 'namespace', 'pageSize', 'status'],

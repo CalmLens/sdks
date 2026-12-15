@@ -3,6 +3,7 @@ package com.calmlens.params;
 import com.calmlens.internal.Patch;
 import com.calmlens.internal.Required;
 import com.calmlens.models.ProjectHumanCheck;
+import com.calmlens.models.StreamMaxResolution;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -13,6 +14,7 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
   private final @Nullable Patch<Integer> trashRetentionDays;
   private final @Nullable Patch<Boolean> storeSensitiveMetadata;
   private final @Nullable Patch<Boolean> streamingEnabled;
+  private final @Nullable Patch<StreamMaxResolution> streamingMaxResolution;
   private final @Nullable Patch<Boolean> autoTaggingEnabled;
   private final @Nullable Patch<Boolean> aiMediaSearchEnabled;
   private final @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
@@ -33,6 +35,7 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
     this.trashRetentionDays = builder.trashRetentionDays;
     this.storeSensitiveMetadata = builder.storeSensitiveMetadata;
     this.streamingEnabled = builder.streamingEnabled;
+    this.streamingMaxResolution = builder.streamingMaxResolution;
     this.autoTaggingEnabled = builder.autoTaggingEnabled;
     this.aiMediaSearchEnabled = builder.aiMediaSearchEnabled;
     this.remoteUrlRule = builder.remoteUrlRule;
@@ -64,6 +67,9 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
 
   /** @return whether adaptive streams are made: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<Boolean> getStreamingEnabled() { return java.util.Optional.ofNullable(streamingEnabled == null ? null : streamingEnabled.get()); }
+
+  /** @return maximum resolution rung for adaptive streams: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<StreamMaxResolution> getStreamingMaxResolution() { return java.util.Optional.ofNullable(streamingMaxResolution == null ? null : streamingMaxResolution.get()); }
 
   /** @return (preview) whether uploads get automatic tags and alt text: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<Boolean> getAutoTaggingEnabled() { return java.util.Optional.ofNullable(autoTaggingEnabled == null ? null : autoTaggingEnabled.get()); }
@@ -105,7 +111,7 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
    */
-  public boolean isCleared(String name) { return name.equals("retainContent") && retainContent != null && retainContent.isClear() || name.equals("blockUnmoderatedAssets") && blockUnmoderatedAssets != null && blockUnmoderatedAssets.isClear() || name.equals("trashRetentionDays") && trashRetentionDays != null && trashRetentionDays.isClear() || name.equals("storeSensitiveMetadata") && storeSensitiveMetadata != null && storeSensitiveMetadata.isClear() || name.equals("streamingEnabled") && streamingEnabled != null && streamingEnabled.isClear() || name.equals("autoTaggingEnabled") && autoTaggingEnabled != null && autoTaggingEnabled.isClear() || name.equals("aiMediaSearchEnabled") && aiMediaSearchEnabled != null && aiMediaSearchEnabled.isClear() || name.equals("remoteUrlRule") && remoteUrlRule != null && remoteUrlRule.isClear() || name.equals("humanReview") && humanReview != null && humanReview.isClear() || name.equals("authorRules") && authorRules != null && authorRules.isClear() || name.equals("authorSignals") && authorSignals != null && authorSignals.isClear() || name.equals("origins") && origins != null && origins.isClear() || name.equals("defaultFolderId") && defaultFolderId != null && defaultFolderId.isClear() || name.equals("humanCheck") && humanCheck != null && humanCheck.isClear() || name.equals("nativeApps") && nativeApps != null && nativeApps.isClear() || name.equals("discussions") && discussions != null && discussions.isClear() || name.equals("theme") && theme != null && theme.isClear(); }
+  public boolean isCleared(String name) { return name.equals("retainContent") && retainContent != null && retainContent.isClear() || name.equals("blockUnmoderatedAssets") && blockUnmoderatedAssets != null && blockUnmoderatedAssets.isClear() || name.equals("trashRetentionDays") && trashRetentionDays != null && trashRetentionDays.isClear() || name.equals("storeSensitiveMetadata") && storeSensitiveMetadata != null && storeSensitiveMetadata.isClear() || name.equals("streamingEnabled") && streamingEnabled != null && streamingEnabled.isClear() || name.equals("streamingMaxResolution") && streamingMaxResolution != null && streamingMaxResolution.isClear() || name.equals("autoTaggingEnabled") && autoTaggingEnabled != null && autoTaggingEnabled.isClear() || name.equals("aiMediaSearchEnabled") && aiMediaSearchEnabled != null && aiMediaSearchEnabled.isClear() || name.equals("remoteUrlRule") && remoteUrlRule != null && remoteUrlRule.isClear() || name.equals("humanReview") && humanReview != null && humanReview.isClear() || name.equals("authorRules") && authorRules != null && authorRules.isClear() || name.equals("authorSignals") && authorSignals != null && authorSignals.isClear() || name.equals("origins") && origins != null && origins.isClear() || name.equals("defaultFolderId") && defaultFolderId != null && defaultFolderId.isClear() || name.equals("humanCheck") && humanCheck != null && humanCheck.isClear() || name.equals("nativeApps") && nativeApps != null && nativeApps.isClear() || name.equals("discussions") && discussions != null && discussions.isClear() || name.equals("theme") && theme != null && theme.isClear(); }
 
   /** Builds {@link ProjectSettingsValuesPatchParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
@@ -114,6 +120,7 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
     private @Nullable Patch<Integer> trashRetentionDays;
     private @Nullable Patch<Boolean> storeSensitiveMetadata;
     private @Nullable Patch<Boolean> streamingEnabled;
+    private @Nullable Patch<StreamMaxResolution> streamingMaxResolution;
     private @Nullable Patch<Boolean> autoTaggingEnabled;
     private @Nullable Patch<Boolean> aiMediaSearchEnabled;
     private @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
@@ -193,6 +200,19 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
      * @return this builder
      */
     public Builder clearStreamingEnabled() { this.streamingEnabled = Patch.clear(); return this; }
+
+    /**
+     * @param value maximum resolution rung for adaptive streams; null unsets it
+     * @return this builder
+     */
+    public Builder setStreamingMaxResolution(@Nullable StreamMaxResolution value) { this.streamingMaxResolution = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for streamingMaxResolution, returning it to its default.
+     *
+     * @return this builder
+     */
+    public Builder clearStreamingMaxResolution() { this.streamingMaxResolution = Patch.clear(); return this; }
 
     /**
      * @param value (preview) whether uploads get automatic tags and alt text; null unsets it

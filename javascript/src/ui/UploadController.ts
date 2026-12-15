@@ -168,6 +168,8 @@ export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
   decisionTimeoutMs?: number;
   /** The CalmLens API base URL, for local development. */
   baseUrl?: string;
+  /** The `fetch` used for uploader requests. When set, replaces the default XHR progress fetch. */
+  fetch?: typeof fetch;
   /**
    * Runs the human check when the uploader's site asks visitors for one, resolving with its token
    * (see `CalmLensAppClientOptions.humanCheck`). `<calmlens-uploader>` sets one that shows
@@ -370,11 +372,24 @@ export class UploadController<F extends UploadFile = UploadFile> {
   }
 
   async #readTheme(): Promise<ProjectTheme | undefined> {
-    const { upload, uploaderId, createClient, baseUrl } = this.#options;
+    const { upload, uploaderId, createClient, baseUrl, fetch: customFetch } = this.#options;
     const projectId = this.#resolvedProjectId();
     if (upload || !projectId) return undefined;
     if (createClient)
-      return createClient({ uploaderId: uploaderId ?? "", projectId, baseUrl }).getTheme?.();
+      return createClient({
+        uploaderId: uploaderId ?? "",
+        projectId,
+        baseUrl,
+        ...(customFetch ? { fetch: customFetch } : {}),
+      }).getTheme?.();
+    if (customFetch) {
+      return new CalmLensAppClient({
+        uploaderId: uploaderId ?? "",
+        projectId,
+        baseUrl,
+        fetch: customFetch,
+      }).getTheme();
+    }
     const key = `${baseUrl ?? ""} ${projectId}`;
     let request = themeRequests.get(key);
     if (!request) {
@@ -477,14 +492,20 @@ export class UploadController<F extends UploadFile = UploadFile> {
    */
   #prepareHumanCheck() {
     const mode = this.#siteHumanCheck;
-    const { upload, uploaderId, createClient, baseUrl } = this.#options;
+    const { upload, uploaderId, createClient, baseUrl, fetch: customFetch } = this.#options;
     const projectId = this.#resolvedProjectId();
     if (this.#humanCheckRun || !mode || mode === "off" || upload || !uploaderId) return;
     const abort = new AbortController();
     const humanCheck = this.#humanCheckRunner(abort.signal);
     if (!humanCheck) return;
     this.#humanCheckAbort = abort;
-    const options = { uploaderId, projectId, baseUrl, humanCheck };
+    const options: CalmLensAppClientOptions = {
+      uploaderId,
+      projectId,
+      baseUrl,
+      humanCheck,
+      ...(customFetch ? { fetch: customFetch } : {}),
+    };
     const client = createClient ? createClient(options) : new CalmLensAppClient(options);
     const run = Promise.resolve(
       client.passHumanCheck?.({ mode, action: "upload" }, { signal: abort.signal }),
@@ -744,7 +765,14 @@ export class UploadController<F extends UploadFile = UploadFile> {
     create: () => Promise<CheckedAsset>;
     retrieve?: (assetId: string, retrySignal: AbortSignal) => Promise<CheckedAsset>;
   }> {
-    const { upload, checkStatus, uploaderId, createClient, baseUrl } = this.#options;
+    const {
+      upload,
+      checkStatus,
+      uploaderId,
+      createClient,
+      baseUrl,
+      fetch: customFetch,
+    } = this.#options;
     if (upload) {
       return {
         create: async () => {
@@ -769,7 +797,11 @@ export class UploadController<F extends UploadFile = UploadFile> {
       baseUrl,
       humanCheck: this.#humanCheckRunner(signal),
       signal,
-      uploadFetch: createProgressFetch(onProgress, { totalBytes: file.size }) as typeof fetch,
+      ...(customFetch
+        ? { fetch: customFetch }
+        : {
+            uploadFetch: createProgressFetch(onProgress, { totalBytes: file.size }) as typeof fetch,
+          }),
     };
     const client = createClient
       ? createClient(clientOptions)
@@ -799,7 +831,8 @@ export class UploadController<F extends UploadFile = UploadFile> {
     if (typeof token === "function") return await token(file);
     if (token !== undefined) return token;
     if (!tokenUrl) return undefined;
-    const response = await fetch(tokenUrl, {
+    const fetchFn = this.#options.fetch ?? globalThis.fetch;
+    const response = await fetchFn(tokenUrl, {
       method: "POST",
       headers: tokenRequestHeaders(tokenUrl),
       body: JSON.stringify({ name: file.name, type: file.type, size: file.size }),

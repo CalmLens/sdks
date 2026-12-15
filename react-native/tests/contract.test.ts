@@ -50,6 +50,16 @@ describe("React Native widget contract", () => {
     expect(swiftModule).toContain("VerticalAutoSizing");
     expect(swiftModule).not.toContain(".clipped()");
     expect(swiftModule).toContain("onAutoSize");
+    expect(swiftModule).toContain("onGeometryChange(for: CGSize.self");
+    expect(swiftModule).toContain(".fixedSize(horizontal: false, vertical: true)");
+    expect(swiftModule).not.toMatch(/struct VerticalAutoSizing[\s\S]*?Color\.clear[\s\S]*?\.overlay/);
+    expect(swiftModule).toMatch(/struct VerticalAutoSizing[\s\S]*?size\.width > 0,\s*size\.height > 0/);
+    expect(swiftModule).toMatch(/struct VerticalAutoSizing[\s\S]*?abs\(measuredHeight - height\) > 0\.5/);
+    expect(swiftModule).toMatch(/struct VerticalAutoSizing[\s\S]*?shadowNodeProxy\.setStyleSize\?\(nil, NSNumber\(value: Double\(height\)\)\)/);
+    for (const view of ["CalmLensComments", "CalmLensUploader", "CalmLensViewer", "CalmLensComposer"]) {
+      expect(swiftModule).toMatch(new RegExp(`${view}Props[\\s\\S]*?@Field var autoSize: Bool = true`));
+      expect(swiftModule).toMatch(new RegExp(`${view}View[\\s\\S]*?autoSize: props\\.autoSize`));
+    }
     expect(nativeEntry).toContain("useAutoSizeStyle");
     expect(kotlinModule).toContain("AutoSizingComposable");
 

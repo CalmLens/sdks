@@ -12,13 +12,18 @@ export const WIDGET_STYLES = `
   --calmlens-radius: var(--calmlens-site-radius, ${CALMLENS_THEME.radius}px);
   /* Buttons and fields: two thirds of the radius, 8px with the default 12px. */
   --calmlens-control-radius: calc(var(--calmlens-radius) * 2 / 3);
-  --calmlens-border: var(--calmlens-site-border, color-mix(in srgb, currentColor 12%, transparent));
-  --calmlens-control-border: var(--calmlens-site-control-border, color-mix(in srgb, currentColor 48%, transparent));
+  --calmlens-border: var(--calmlens-site-border, color-mix(in srgb, currentColor 16%, transparent));
+  --calmlens-control-border: var(--calmlens-site-control-border, var(--calmlens-border));
   --calmlens-surface: var(--calmlens-site-surface, Canvas);
   --calmlens-muted: var(--calmlens-site-muted, color-mix(in srgb, currentColor 72%, transparent));
   --calmlens-success: ${CALMLENS_THEME.success};
+  --calmlens-success: light-dark(${CALMLENS_THEME.success}, #3fb950);
   --calmlens-warning: ${CALMLENS_THEME.warning};
+  --calmlens-warning: light-dark(${CALMLENS_THEME.warning}, #f0b429);
   --calmlens-danger: var(--calmlens-site-danger, ${CALMLENS_THEME.danger});
+  --calmlens-danger: var(--calmlens-site-danger, light-dark(${CALMLENS_THEME.danger}, #ff6369));
+  --calmlens-danger-border: color-mix(in srgb, var(--calmlens-danger) 55%, var(--calmlens-border));
+  --calmlens-hover-border: color-mix(in srgb, var(--calmlens-accent) 50%, var(--calmlens-border));
   --calmlens-focus-ring: var(--calmlens-site-focus, var(--calmlens-accent));
   --calmlens-focus-width: 2px;
   --calmlens-focus-offset: 2px;

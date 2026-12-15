@@ -2025,6 +2025,7 @@ fn references() -> BTreeSet<&'static str> {
         "uploaders().ensure" => ServerClient::uploaders, UploadersClient::ensure;
         "uploaders().delete" => ServerClient::uploaders, UploadersClient::delete;
         "projects().retrieve_settings" => ServerClient::projects, ProjectsClient::retrieve_settings;
+        "projects().retrieve_usage" => ServerClient::projects, ProjectsClient::retrieve_usage;
         "projects().replace_settings" => ServerClient::projects, ProjectsClient::replace_settings;
         "projects().update_settings" => ServerClient::projects, ProjectsClient::update_settings;
         "metadata_fields().list" => ServerClient::metadata_fields, MetadataFieldsClient::list;
@@ -2175,7 +2176,7 @@ fn values() -> BTreeMap<&'static str, String> {
             CdnResource::Preview.as_str().to_owned(),
         ),
         ("CdnResource::Hls", CdnResource::Hls.as_str().to_owned()),
-        ("CdnResource::Clip", CdnResource::Clip.as_str().to_owned()),
+        ("CdnResource::Dash", CdnResource::Dash.as_str().to_owned()),
         (
             "CdnResource::Captions",
             CdnResource::Captions.as_str().to_owned(),

@@ -2600,7 +2600,7 @@
       },
       "body": {
         "code": "asset/version-not-restorable",
-        "message": "This asset can't be made the current version: details.reason is `not-a-version` (it never replaced or was replaced by another), `not-approved` (its decision doesn't deliver it to everyone) or `content-removed`.",
+        "message": "This asset version can't be restored because it isn't part of a version history, isn't approved for delivery, or has had its content removed.",
         "traceId": "trace-error",
         "requestId": "req-asset-version-not-restorable",
         "details": {

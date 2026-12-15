@@ -2,12 +2,27 @@
   "colourKeys": [
     "background",
     "border.color",
+    "tint",
+    "duotone.dark",
+    "duotone.light",
+    "shadow.color",
     "trim.border.color",
     "overlays.*.color",
+    "overlays.*.strokeColor",
     "overlays.*.background"
   ],
   "options": [
     "format",
+    "time",
+    "duration",
+    "audio",
+    "fps",
+    "speed",
+    "fadeIn",
+    "fadeOut",
+    "sprite",
+    "page",
+    "pages",
     "width",
     "height",
     "dpr",
@@ -25,6 +40,13 @@
     "compression",
     "flip",
     "gamma",
+    "radius",
+    "grayscale",
+    "sepia",
+    "invert",
+    "tint",
+    "duotone",
+    "shadow",
     "segment",
     "gravity",
     "rotate",
@@ -37,6 +59,16 @@
     {
       "options": {
         "format": "auto",
+        "time": 0.5,
+        "duration": 0.6,
+        "audio": false,
+        "fps": 1.5,
+        "speed": 0.75,
+        "fadeIn": 0.5,
+        "fadeOut": 0.5,
+        "sprite": false,
+        "page": 2,
+        "pages": "value",
         "width": 2,
         "height": 2,
         "dpr": 1.5,
@@ -61,6 +93,21 @@
         "compression": "fast",
         "flip": "h",
         "gamma": 1.5,
+        "radius": 2,
+        "grayscale": false,
+        "sepia": false,
+        "invert": false,
+        "tint": "#FF0000",
+        "duotone": {
+          "dark": "#FF0000",
+          "light": "#FF0000"
+        },
+        "shadow": {
+          "blur": 0.5,
+          "x": -499,
+          "y": -499,
+          "color": "#FF0000"
+        },
         "segment": "foreground",
         "gravity": "face",
         "rotate": 0,
@@ -73,19 +120,25 @@
             "text": "value",
             "font": "sans",
             "bold": false,
+            "align": "left",
             "size": 5,
             "color": "#FF0000",
+            "strokeColor": "#FF0000",
+            "strokeWidth": 0.5,
             "background": "#FF0000",
+            "radius": 2,
+            "rotate": -359,
             "gravity": "center",
             "x": -9999,
             "y": -9999,
             "scale": 0.51,
             "opacity": 0.5,
-            "tile": false
+            "tile": false,
+            "gap": 1
           }
         ]
       },
-      "selector": "anim=false,background=ff0000,blur=1.5,border.color=ff0000,border.width=1.5,brightness=1.5,compression=fast,contrast=1.5,dpr=1.5,fit=scale-down,flip=h,format=auto,gamma=1.5,gravity=face,height=2,overlays.0.asset=value,overlays.0.background=ff0000,overlays.0.bold=false,overlays.0.color=ff0000,overlays.0.font=sans,overlays.0.gravity=center,overlays.0.opacity=0.5,overlays.0.scale=0.51,overlays.0.size=5,overlays.0.text=value,overlays.0.tile=false,overlays.0.x=-9999,overlays.0.y=-9999,quality=2,redact.faces=false,redact.personalInformation=false,redact.text=false,rotate=0,saturation=1.5,segment=foreground,sharpen=1.5,trim=border,upscale=interpolate,width=2,zoom=0.5"
+      "selector": "anim=false,audio=false,background=ff0000,blur=1.5,border.color=ff0000,border.width=1.5,brightness=1.5,compression=fast,contrast=1.5,dpr=1.5,duotone.dark=ff0000,duotone.light=ff0000,duration=0.6,fadeIn=0.5,fadeOut=0.5,fit=scale-down,flip=h,format=auto,fps=1.5,gamma=1.5,gravity=face,grayscale=false,height=2,invert=false,overlays.0.align=left,overlays.0.asset=value,overlays.0.background=ff0000,overlays.0.bold=false,overlays.0.color=ff0000,overlays.0.font=sans,overlays.0.gap=1,overlays.0.gravity=center,overlays.0.opacity=0.5,overlays.0.radius=2,overlays.0.rotate=-359,overlays.0.scale=0.51,overlays.0.size=5,overlays.0.strokeColor=ff0000,overlays.0.strokeWidth=0.5,overlays.0.text=value,overlays.0.tile=false,overlays.0.x=-9999,overlays.0.y=-9999,page=2,pages=value,quality=2,radius=2,redact.faces=false,redact.personalInformation=false,redact.text=false,rotate=0,saturation=1.5,segment=foreground,sepia=false,shadow.blur=0.5,shadow.color=ff0000,shadow.x=-499,shadow.y=-499,sharpen=1.5,speed=0.75,sprite=false,time=0.5,tint=ff0000,trim=border,upscale=interpolate,width=2,zoom=0.5"
     },
     {
       "options": {
@@ -116,6 +169,29 @@
         "format": "gif"
       },
       "selector": "format=gif"
+    },
+    {
+      "options": {
+        "format": "pdf"
+      },
+      "selector": "format=pdf"
+    },
+    {
+      "options": {
+        "format": "mp4"
+      },
+      "selector": "format=mp4"
+    },
+    {
+      "options": {
+        "sprite": {
+          "columns": 2,
+          "rows": 2,
+          "width": 33,
+          "interval": 1
+        }
+      },
+      "selector": "sprite.columns=2,sprite.interval=1,sprite.rows=2,sprite.width=33"
     },
     {
       "options": {
@@ -215,6 +291,12 @@
     },
     {
       "options": {
+        "radius": "max"
+      },
+      "selector": "radius=max"
+    },
+    {
+      "options": {
         "gravity": {
           "mode": "remainder",
           "x": 1.5,
@@ -300,6 +382,34 @@
         }
       },
       "selector": "trim.border.color=ff0000,trim.border.keep=1.5,trim.border.tolerance=1.5,trim.bottom=1.5,trim.height=1.5,trim.left=1.5,trim.right=1.5,trim.top=1.5,trim.width=1.5"
+    },
+    {
+      "options": {
+        "overlays": [
+          {
+            "asset": "value",
+            "text": "value",
+            "font": "sans",
+            "bold": false,
+            "align": "left",
+            "size": 5,
+            "color": "#FF0000",
+            "strokeColor": "#FF0000",
+            "strokeWidth": 0.5,
+            "background": "#FF0000",
+            "radius": "max",
+            "rotate": -359,
+            "gravity": "center",
+            "x": -9999,
+            "y": -9999,
+            "scale": 0.51,
+            "opacity": 0.5,
+            "tile": false,
+            "gap": 1
+          }
+        ]
+      },
+      "selector": "overlays.0.align=left,overlays.0.asset=value,overlays.0.background=ff0000,overlays.0.bold=false,overlays.0.color=ff0000,overlays.0.font=sans,overlays.0.gap=1,overlays.0.gravity=center,overlays.0.opacity=0.5,overlays.0.radius=max,overlays.0.rotate=-359,overlays.0.scale=0.51,overlays.0.size=5,overlays.0.strokeColor=ff0000,overlays.0.strokeWidth=0.5,overlays.0.text=value,overlays.0.tile=false,overlays.0.x=-9999,overlays.0.y=-9999"
     },
     {
       "options": {

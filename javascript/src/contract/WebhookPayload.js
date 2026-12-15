@@ -1348,6 +1348,7 @@ const AUTHOR_SIGNAL_DETECTED = defineEventType({
 	notify: false,
 	permission: "authors:read",
 	enabled: true,
+	resource: "author",
 	fields: {
 		authorId: field(() => MODERATION_AUTHOR_ID_SCHEMA, {
 			label: msg("Author"),

@@ -58,7 +58,7 @@ from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, Bun
                     PolicySettings, LensPage, AssetTimelineSegment, EnsureUploadersResponse,
                     MetadataField, MetadataFieldDefinition, MetadataFieldIcon, MetadataFieldsResource, MetadataFieldType,
                     MetadataInput,
-                    ProjectSettingsResource,
+                    ProjectSettingsResource, ProjectUsage, UsagePeriod,
                     PublicProjectSettingsInput, Uploader, UploaderAccess, UploaderDefinition, UploaderPage,
                     ViewerClaims, Visibility, ModerationContextParams, PolicySettingsParams, PolicySettingsPatch,
                     PublicProjectSettingsPatch, ClassificationCategory, ModerationCategory,
@@ -638,11 +638,16 @@ def _check_transform_options(options: Mapping[str, Any]) -> tuple[list[str], lis
 #: optional, or ``transparent`` (``HEX_COLOUR`` and ``isColour`` in AssetTransform.ts).
 _TRANSFORM_COLOUR = re.compile(r"#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
 
+#: Polish, Czech/Slovak, Turkish, Hungarian, Romanian, Baltic, Croatian/Slovenian, and OE ligatures.
+_LATIN_EXT_A_CHARACTERS = "ĀāĂăĄąĆćČčĎďĒēĘęĚěĞğĪīİıŁłŃńŇňŌōŐőŒœŘřŚśŞşŠšŤťŪūŮůŰűŹźŻżŽž"
 #: The characters overlay text may use, which every overlay font draws (``OVERLAY_CHARACTERS`` in
-#: OverlayText.ts): printable ASCII, Latin-1 less the soft hyphen, and common punctuation.
+#: OverlayText.ts): printable ASCII, Latin-1 less the soft hyphen, Central/Eastern European
+#: Latin Extended-A letters, common punctuation, and ``\n`` line breaks.
 _OVERLAY_CHARACTERS = frozenset(
-    [chr(code) for code in range(0x20, 0x7F)]
+    ["\n"]
+    + [chr(code) for code in range(0x20, 0x7F)]
     + [chr(code) for code in range(0xA0, 0x100) if code != 0xAD]
+    + list(_LATIN_EXT_A_CHARACTERS)
     + list("‘’‚“”„–—…•€™‹›"))
 
 
@@ -2098,7 +2103,7 @@ MAX_SIGNED_URL_EXPIRES_IN = 86400
 #: playlist; its media playlists and segments are the other files beneath ``hls/``.
 _CDN_RESOURCE_PATHS: dict[CdnResource, str] = {
     "original": "original", "rendered": "rendered", "preview": "preview", "placeholder": "placeholder",
-    "hls": "hls/index.m3u8", "clip": "clip", "captions": "captions.vtt", "embed": "embed", "info": "info"}
+    "hls": "hls/index.m3u8", "dash": "dash/manifest.mpd", "captions": "captions.vtt", "embed": "embed", "info": "info"}
 def _asset_url_of(url: str) -> str:
     """The asset URL of ``url``, without its query: an asset URL (``…/assets/{projectId}/{asset}``)
     as it is, and a resource URL beneath one, such as a URL signed for ``original``, cut back to
@@ -2985,6 +2990,13 @@ class Projects:
         """The project's settings and the revision to send back with a change. It takes no options."""
         _merge("projects.retrieveSettings")
         return _load(ProjectSettingsResource, self._c._request("GET", self._c._project("settings")))
+
+    def retrieve_usage(self, *, period: UsagePeriod = _UNSET,
+                       options: RequestOptions | None = None) -> ProjectUsage:
+        """Get the project's usage totals and daily counts for the current billing period (``month``,
+        default) or the past year (``year``)."""
+        merged = _merge("projects.retrieveUsage", period=period)
+        return _load(ProjectUsage, self._c._request("GET", self._c._project("usage"), query=merged))
 
     def replace_settings(self, *,
                          settings: PublicProjectSettingsInput, revision: int = _UNSET,

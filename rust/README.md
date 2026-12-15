@@ -39,9 +39,11 @@ Create an API key and copy your project ID as described in [Authentication](http
 use calmlens::{models::*, ServerClient};
 
 #[tokio::main]
-async fn main() -> calmlens::Result<()> {
-    // Or ServerClient::from_env(), which reads CALMLENS_API_KEY and CALMLENS_PROJECT_ID.
-    let client = ServerClient::new("your-api-key", "proj_8fK2mQx7Lp4NvB3tRz9Y")?;
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let client = ServerClient::new(
+        std::env::var("CALMLENS_API_KEY")?,
+        std::env::var("CALMLENS_PROJECT_ID")?,
+    )?;
     let asset = client.assets().classify(SubmitAsset::text("Hello world")).await?;
     if asset.classification.moderation.decision == Some(AssetModerationDecision::Allowed) {
         println!("{}", asset.id);

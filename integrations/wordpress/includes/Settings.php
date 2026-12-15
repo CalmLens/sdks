@@ -14,9 +14,16 @@ final class Settings
         return (string) get_option(self::PROJECT_ID, '');
     }
 
+    /** Whether the API key comes from the `CALMLENS_COMMENTS_API_KEY` constant, such as in wp-config.php. */
+    public static function apiKeyFromConstant(): bool
+    {
+        return defined('CALMLENS_COMMENTS_API_KEY');
+    }
+
+    /** The API key: `CALMLENS_COMMENTS_API_KEY` when defined, such as in wp-config.php, else the stored option. */
     public static function apiKey(): string
     {
-        return (string) get_option(self::API_KEY, '');
+        return self::apiKeyFromConstant() ? (string) constant('CALMLENS_COMMENTS_API_KEY') : (string) get_option(self::API_KEY, '');
     }
 
     /** Whether a project ID is set, which is all the comment area needs. */

@@ -48,8 +48,8 @@ form { margin: 0; }
 .post .text { margin: 6px 0; white-space: normal; overflow-wrap: anywhere; }
 .post footer { display: flex; gap: 16px; font-size: .9rem; color: var(--muted); margin-top: 8px; }
 .media { display: block; width: 100%; border-radius: 10px; margin-top: 8px; }
-.sensitive { position: relative; margin: 8px 0 0; border-radius: 10px; overflow: hidden; }
-.sensitive img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; filter: blur(16px); transform: scale(1.1); }
+.sensitive { position: relative; margin: 8px 0 0; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; overflow: clip; isolation: isolate; }
+.sensitive img { position: absolute; inset: -38px; display: block; width: calc(100% + 76px); height: calc(100% + 76px); max-width: none; max-height: none; object-fit: cover; filter: blur(16px); }
 .sensitive figcaption { position: absolute; inset: auto 0 0 0; background: var(--surface); padding: 10px 12px; font-size: .9rem; }
 .sensitive figcaption strong { display: block; }
 .notice { background: var(--warn-bg); border-radius: 8px; padding: 8px 10px; font-size: .9rem; }

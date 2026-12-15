@@ -49,6 +49,7 @@ module CalmLens
   class PolicySettings < Model; end
   class PostAttachment < Model; end
   class ProjectSettingsResource < Model; end
+  class ProjectUsage < Model; end
   class QualifierResult < Model; end
   class SignedAssetUrl < Model; end
   class SimilarAsset < Model; end
@@ -87,6 +88,8 @@ module CalmLens
   class Moderation::Timeline < Model; end
   class Policy::Preset < Model; end
   class ProjectSettingsResource::Settings < Model; end
+  class ProjectUsage::Meter < Model; end
+  class ProjectUsage::Period < Model; end
   class Uploader::ProcessingOptions < Model; end
   class Asset::Content::Captions < Model; end
   class Asset::Content::Checksums < Model; end
@@ -110,6 +113,7 @@ module CalmLens
   class ProjectSettingsResource::Settings::HumanReview < Model; end
   class ProjectSettingsResource::Settings::RemoteUrlRule < Model; end
   class ProjectSettingsResource::Settings::Theme < Model; end
+  class ProjectUsage::Meter::Daily < Model; end
   class Uploader::ProcessingOptions::Feature < Model; end
   class Uploader::ProcessingOptions::Features < Model; end
   class Asset::Content::FileMetadata::Location < Model; end
@@ -121,6 +125,7 @@ module CalmLens
   class ProjectSettingsResource::Settings::AuthorSignals::Velocity < Model; end
   class ProjectSettingsResource::Settings::Theme::Palette < Model; end
   class Uploader::ProcessingOptions::Features::FaceDetection < Model; end
+  class Uploader::ProcessingOptions::Features::Streaming < Model; end
 
   Asset.declare(
     id: ["id", nil],
@@ -555,6 +560,13 @@ module CalmLens
     settings: ["settings", [:model, "CalmLens::ProjectSettingsResource::Settings"]]
   )
 
+  ProjectUsage.declare(
+    project_id: ["projectId", nil],
+    period: ["period", [:model, "CalmLens::ProjectUsage::Period"]],
+    updated_at: ["updatedAt", nil],
+    meters: ["meters", [:array, [:model, "CalmLens::ProjectUsage::Meter"]]]
+  )
+
   QualifierResult.declare(
     status: ["status", nil],
     some_score: ["someScore", nil],
@@ -838,6 +850,7 @@ module CalmLens
     trash_retention_days: ["trashRetentionDays", nil],
     store_sensitive_metadata: ["storeSensitiveMetadata", nil],
     streaming_enabled: ["streamingEnabled", nil],
+    streaming_max_resolution: ["streamingMaxResolution", nil],
     auto_tagging_enabled: ["autoTaggingEnabled", nil],
     ai_media_search_enabled: ["aiMediaSearchEnabled", nil],
     remote_url_rule: ["remoteUrlRule", [:model, "CalmLens::ProjectSettingsResource::Settings::RemoteUrlRule"]],
@@ -850,6 +863,18 @@ module CalmLens
     native_apps: ["nativeApps", nil],
     discussions: ["discussions", [:model, "CalmLens::DiscussionSettings"]],
     theme: ["theme", [:model, "CalmLens::ProjectSettingsResource::Settings::Theme"]]
+  )
+
+  ProjectUsage::Meter.declare(
+    meter: ["meter", nil],
+    quantity: ["quantity", nil],
+    daily: ["daily", [:array, [:model, "CalmLens::ProjectUsage::Meter::Daily"]]]
+  )
+
+  ProjectUsage::Period.declare(
+    kind: ["kind", nil],
+    start: ["start", nil],
+    end: ["end", nil]
   )
 
   Uploader::ProcessingOptions.declare(
@@ -999,6 +1024,11 @@ module CalmLens
     font_family: ["fontFamily", nil]
   )
 
+  ProjectUsage::Meter::Daily.declare(
+    date: ["date", nil],
+    quantity: ["quantity", nil]
+  )
+
   Uploader::ProcessingOptions::Feature.declare(
     enabled: ["enabled", nil]
   )
@@ -1008,7 +1038,7 @@ module CalmLens
     person_detection: ["personDetection", [:model, "CalmLens::Uploader::ProcessingOptions::Feature"]],
     face_detection: ["faceDetection", [:model, "CalmLens::Uploader::ProcessingOptions::Features::FaceDetection"]],
     link_detection: ["linkDetection", [:model, "CalmLens::Uploader::ProcessingOptions::Feature"]],
-    streaming: ["streaming", [:model, "CalmLens::Uploader::ProcessingOptions::Feature"]],
+    streaming: ["streaming", [:model, "CalmLens::Uploader::ProcessingOptions::Features::Streaming"]],
     auto_tagging: ["autoTagging", [:model, "CalmLens::Uploader::ProcessingOptions::Feature"]]
   )
 
@@ -1067,5 +1097,10 @@ module CalmLens
   Uploader::ProcessingOptions::Features::FaceDetection.declare(
     enabled: ["enabled", nil],
     age_estimation: ["ageEstimation", nil]
+  )
+
+  Uploader::ProcessingOptions::Features::Streaming.declare(
+    enabled: ["enabled", nil],
+    max_resolution: ["maxResolution", nil]
   )
 end
