@@ -176,7 +176,9 @@ jobs:
         run: |
           (cd ../../react-native && bun install --frozen-lockfile --ignore-scripts)
           bun install --frozen-lockfile --ignore-scripts
+          node scripts/sync-sdk.mjs
           node scripts/android-sdk.mjs
+          CI=1 bunx expo prebuild --platform android --no-install
           cd android && ./gradlew --no-daemon :calmlens-react-native:compileDebugKotlin
         working-directory: examples/native-app-expo
   # The Swift package (Package.swift, swift/): macOS tests, iOS client tests, and iOS UI tests run in parallel.

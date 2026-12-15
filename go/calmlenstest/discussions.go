@@ -1015,7 +1015,7 @@ func (m *MockServerClient) recordPostFeatureEvent(eventType calmlens.EventType, 
 	m.events = append(m.events, calmlens.JSON{
 		"id": m.options.CreateID("evt"), "projectId": m.options.ProjectID,
 		"actor": calmlens.JSON{"type": actor.Type, "id": actor.ID},
-		"type": string(eventType), "severity": string(calmlens.SeverityLow), "title": string(eventType),
+		"type":  string(eventType), "severity": string(calmlens.SeverityLow), "title": string(eventType),
 		"description": nil, "resource": nil, "createdAt": now,
 		"facts": []any{
 			calmlens.JSON{"key": string(calmlens.FactThreadNamespace), "value": threadNamespace},
