@@ -1120,8 +1120,7 @@ async fn bundle_aggregates_child_decisions_and_regions() {
 
 #[test]
 fn cdn_normalizes_leading_at_in_lens() {
-    let mock =
-        MockServerClient::in_memory(MockOptions::new().now(|| 1_700_000_000_000)).unwrap();
+    let mock = MockServerClient::in_memory(MockOptions::new().now(|| 1_700_000_000_000)).unwrap();
     let bare = mock
         .cdn()
         .get_asset_url(&CdnRequest::new().asset_id("ast_1").lens("thumb"))

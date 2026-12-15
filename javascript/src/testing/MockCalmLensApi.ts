@@ -5576,20 +5576,12 @@ export class MockCalmLensApi {
     const children = await this.bundleChildren(bundle.id);
     if (children.length === 0) throw fail(API_ERROR_CODES.BUNDLE_EMPTY);
     const now = this.now();
-    const completed = await this.databaseStorage.updateAsset({
+    return this.databaseStorage.updateAsset({
       ...bundle,
       updatedAt: now,
       bundle: { status: "completed", expiresAt: bundle.bundle!.expiresAt },
       classification: { ...bundle.classification, status: "processing", updatedAt: now },
     });
-    if (this.completesProcessing) {
-      await this.completeBundleChildren(completed);
-      return this.moderateStored(completed, "complete");
-    }
-    if (children.every((child) => child.classification.status !== "processing")) {
-      return this.moderateStored(completed, "complete");
-    }
-    return completed;
   }
 
   /**
@@ -6495,6 +6487,29 @@ export class MockCalmLensApi {
         entry.rule,
         entry.category as Category | undefined,
       );
+    }
+    const uncertainCategories = new Set<Category>();
+    let hasUncertain = false;
+    let hasSampled = false;
+    for (const child of children) {
+      const review = child.classification.moderation.pendingReview;
+      if (!review) continue;
+      if (review.reason === "uncertain") {
+        hasUncertain = true;
+        for (const cat of review.uncertainCategories ?? []) {
+          uncertainCategories.add(cat as Category);
+        }
+      } else if (review.reason === "sampled") {
+        hasSampled = true;
+      }
+    }
+    if (hasUncertain) {
+      decision.pendingReview(
+        "uncertain",
+        CLASSIFICATION_CATEGORIES.filter((cat) => uncertainCategories.has(cat)),
+      );
+    } else if (hasSampled) {
+      decision.pendingReview("sampled");
     }
     return decision;
   }

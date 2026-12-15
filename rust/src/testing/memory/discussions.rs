@@ -585,7 +585,11 @@ fn check_import_lines(value: Option<&Value>, now: i64) -> Outcome<Vec<ImportLine
         let thread_status = match thread.get("status") {
             None | Some(Value::Null) => None,
             Some(value) => {
-                check_enum(Some(value), &format!("{thread_path}.status"), &THREAD_STATUSES)?;
+                check_enum(
+                    Some(value),
+                    &format!("{thread_path}.status"),
+                    &THREAD_STATUSES,
+                )?;
                 value.as_str().map(str::to_owned)
             }
         };

@@ -374,9 +374,9 @@ func checkSiteTheme(value any, path string, mergePatch bool) (calmlens.JSON, err
 type importLine struct {
 	id, parentID, namespace, key, threadStatus, body, status string
 	url, title                                               any
-	authorID, name                             string // authorID is empty for an author with only an email
-	email                                      any
-	createdAt                                  int64
+	authorID, name                                           string // authorID is empty for an author with only an email
+	email                                                    any
+	createdAt                                                int64
 }
 
 func checkSourceID(value any, path string) (string, error) {

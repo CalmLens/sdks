@@ -4003,9 +4003,9 @@ impl Backend {
                 }
             }
             for (cat, score) in flag_scores {
-                decision = decision.flag(&cat, score, &[]).map_err(|err| {
-                    fail(ErrorCode::InvalidArgument, err.message())
-                })?;
+                decision = decision
+                    .flag(&cat, score, &[])
+                    .map_err(|err| fail(ErrorCode::InvalidArgument, err.message()))?;
             }
         }
         let mut best_regions: BTreeMap<String, (String, String, String, Option<String>)> =

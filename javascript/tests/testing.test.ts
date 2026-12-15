@@ -2254,16 +2254,23 @@ describe("MockCalmLensServerClient revisions, featured events, and asset ID vali
     expect(matched.items.map((thread) => thread.key).sort()).toEqual(["alpha", "gamma"]);
   });
 
-  it("propagates a hash-list blocked child and child flags/regions to the parent bundle decision", async () => {
+  it("propagates a hash-list blocked child and child flags/regions/pendingReview to the parent bundle decision", async () => {
     const blockedBytes = new Uint8Array([9, 8, 7, 6]);
     const cleanBytes = new Uint8Array([1, 2, 3, 4]);
     const client = createClient({
       createId: undefined,
+      completeProcessing: false,
       moderate: ({ asset }) => {
         if (asset.name === "flagged.png") {
           return mockDecision("age-restricted")
             .flag("sexual", 0.9)
             .region("DE", "blocked", "law", "sexual");
+        }
+        if (asset.name === "sampled.png") {
+          return mockDecision("allowed").pendingReview("sampled");
+        }
+        if (asset.name === "uncertain.png") {
+          return mockDecision("limited").pendingReview("uncertain", ["violence"]);
         }
         return "allowed";
       },
@@ -2276,16 +2283,18 @@ describe("MockCalmLensServerClient revisions, featured events, and asset ID vali
     });
     await client.hashLists.addEntry({ hashListId: list.id, assetId: seed.id });
 
-    // 1. Custom synchronous moderate settles children on upload -> completeBundle aggregates immediately.
-    const syncBundle = await client.assets.createBundle({
+    // 1. With completeProcessing: false, completeBundle stays processing even if children settled.
+    const pendingOnManualClient = await client.assets.createBundle({
       name: "Sync bundle",
       subAssets: [
         { name: "clean.png", content: { uint8Array: cleanBytes, type: "image/png" } },
         { name: "bad.png", content: { uint8Array: blockedBytes, type: "image/png" } },
       ],
     });
-    expect(syncBundle.classification.status).toBe("completed");
-    expect(syncBundle.classification.moderation.decision).toBe("blocked");
+    expect(pendingOnManualClient.classification.status).toBe("processing");
+    const settledManual = await client.completeProcessing(pendingOnManualClient.id);
+    expect(settledManual.classification.status).toBe("completed");
+    expect(settledManual.classification.moderation.decision).toBe("blocked");
 
     // 2. Async/queued children settle when completeProcessing runs on the bundle.
     const asyncClient = createClient({ createId: undefined });
@@ -2316,10 +2325,39 @@ describe("MockCalmLensServerClient revisions, featured events, and asset ID vali
         { name: "clean.png", content: { uint8Array: cleanBytes, type: "image/png" } },
       ],
     });
-    expect(regionBundle.classification.moderation.decision).toBe("age-restricted");
-    expect(regionBundle.classification.moderation.flaggedCategories).toEqual(["sexual"]);
-    expect(regionBundle.classification.moderation.regions).toEqual([
+    const completedRegions = await client.completeProcessing(regionBundle.id);
+    expect(completedRegions.classification.moderation.decision).toBe("age-restricted");
+    expect(completedRegions.classification.moderation.flaggedCategories).toEqual(["sexual"]);
+    expect(completedRegions.classification.moderation.regions).toEqual([
       { region: "DE", status: "blocked", rule: "law", category: "sexual" },
     ]);
+
+    // 4. Child pendingReview ("sampled" and "uncertain") propagates onto the bundle decision.
+    const sampledBundle = await client.assets.createBundle({
+      name: "Sampled bundle",
+      subAssets: [
+        { name: "sampled.png", content: { uint8Array: cleanBytes, type: "image/png" } },
+        { name: "clean.png", content: { uint8Array: cleanBytes, type: "image/png" } },
+      ],
+    });
+    const completedSampled = await client.completeProcessing(sampledBundle.id);
+    expect(completedSampled.classification.moderation.pendingReview).toMatchObject({
+      reason: "sampled",
+      uncertainCategories: [],
+    });
+
+    const uncertainBundle = await client.assets.createBundle({
+      name: "Uncertain bundle",
+      subAssets: [
+        { name: "sampled.png", content: { uint8Array: cleanBytes, type: "image/png" } },
+        { name: "uncertain.png", content: { uint8Array: cleanBytes, type: "image/png" } },
+      ],
+    });
+    const completedUncertain = await client.completeProcessing(uncertainBundle.id);
+    expect(completedUncertain.classification.moderation.decision).toBe("limited");
+    expect(completedUncertain.classification.moderation.pendingReview).toMatchObject({
+      reason: "uncertain",
+      uncertainCategories: ["violence"],
+    });
   });
 });
