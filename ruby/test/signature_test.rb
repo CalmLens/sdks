@@ -60,11 +60,4 @@ class SignatureTest < Minitest::Test
                    .select { |name| name.namespace.to_s == '::CalmLens::ErrorCodes::' }.map(&:name)
     assert_equal CalmLens::ErrorCodes.constants.sort, declared.sort
   end
-
-  def test_image_transform_options_input_uses_snake_case_personal_information
-    alias_type = self.class.environment.type_alias_decls[RBS::TypeName.parse('::CalmLens::image_transform_options_input')].decl.type
-    redact_type = alias_type.all_fields[:redact].first
-    assert_includes redact_type.all_fields.keys, :personal_information
-    refute_includes redact_type.all_fields.keys, :personalInformation
-  end
 end

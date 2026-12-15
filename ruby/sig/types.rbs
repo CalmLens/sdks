@@ -178,7 +178,7 @@ module CalmLens
     ?blur: number,
     ?redact: {
       ?text: bool,
-      ?personal_information: bool,
+      ?personalInformation: bool,
       ?faces: bool
     },
     ?border: {
