@@ -59,9 +59,11 @@ class ServerTimingTest < Minitest::Test
     end
     client = CalmLens::ServerClient.new(api_key: 'key', project_id: 'project', transport: slow, logger: Logger.new(log),
                                         on_request: ->(event) { events << event })
-    client.assets.retrieve('asset')
+    asset = client.assets.retrieve('asset')
     timing = events.first[:server_timing]
     assert_equal [0.5, { 'db' => 0.1, 'moderation' => 0.3 }, true], [timing.total_ms, timing.phases, timing.cold?]
+    assert_equal timing, asset.last_response.server_timing
+    assert_equal events.first[:client_overhead_ms], asset.last_response.client_overhead_ms
     assert_operator events.first[:client_overhead_ms], :>=, 4.5
     # Every duration is in milliseconds: the attempt took at least the transport's 5 ms.
     assert_operator events.first[:duration_ms], :>=, 5
@@ -85,20 +87,34 @@ class ServerTimingTest < Minitest::Test
     assert_equal [nil, nil], events.first.values_at(:server_timing, :client_overhead_ms)
   end
 
+  def test_last_response_timing_is_nil_without_server_timing_header_and_defaults_to_nil
+    client = scripted([200, OK, {}])
+    asset = client.assets.retrieve('asset')
+    assert_nil asset.last_response.server_timing
+    assert_nil asset.last_response.client_overhead_ms
+
+    compat = CalmLens::LastResponse.new(status: 200, headers: {}, request_id: 'r', idempotency_key: nil)
+    assert_nil compat.server_timing
+    assert_nil compat.client_overhead_ms
+  end
+
   def test_the_mock_reports_server_timing_as_live_requests_do
     events = []
     mock = CalmLens::MockServerClient.new(on_request: ->(event) { events << event })
+    page = mock.assets.list
+    refute_nil page.last_response.server_timing
+    refute_nil page.last_response.client_overhead_ms
     error = assert_raises(CalmLens::NotFoundError) { mock.assets.retrieve('asset_00000000000000000000') }
     mock.fail_next_request('transport-error')
     assert_raises(CalmLens::ConnectionError) { mock.assets.list }
-    [events.first, { server_timing: error.server_timing, client_overhead_ms: error.client_overhead_ms }].each do |timed|
+    [events[1], { server_timing: error.server_timing, client_overhead_ms: error.client_overhead_ms }].each do |timed|
       timing = timed[:server_timing]
       refute_nil timing
       assert_equal [{}, false], [timing.phases, timing.cold]
       assert_operator timing.total_ms, :>=, 0
       refute_nil timed[:client_overhead_ms]
     end
-    first = events.first
+    first = events[1]
     assert_operator first[:server_timing].total_ms, :<=, first[:duration_ms]
     assert_in_delta first[:duration_ms] - first[:server_timing].total_ms, first[:client_overhead_ms], 0.001
     # A simulated network failure gets no response, so no timing, as live.

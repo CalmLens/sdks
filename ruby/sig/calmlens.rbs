@@ -88,7 +88,10 @@ module CalmLens
     attr_reader headers: Hash[String, String]
     attr_reader request_id: String?
     attr_reader idempotency_key: String?
-    def initialize: (status: Integer, headers: Hash[String, String], request_id: String?, idempotency_key: String?) -> void
+    attr_reader server_timing: ServerTiming?
+    attr_reader client_overhead_ms: Float?
+    def initialize: (status: Integer, headers: Hash[String, String], request_id: String?,
+                     idempotency_key: String?, ?server_timing: ServerTiming?, ?client_overhead_ms: Float?) -> void
   end
 
   class Model

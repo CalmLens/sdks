@@ -118,6 +118,27 @@ describe("OpenWeb", () => {
     ]);
     expect(orphans).toBe(0);
   });
+  test("groups email-less OpenWeb guests by normalised name and shares one anonymous guest", () => {
+    const { lines } = convertOpenWeb(
+      [
+        "MessageID,PostID,DisplayName,Content,WrittenAt",
+        "o1,p1,Guest,First anonymous,1700000000",
+        "o2,p1,,Unnamed guest,1700000010",
+        "o3,p1,Anonymous,Third anonymous,1700000020",
+        "o4,p1,  Sam   Lee ,First Sam,1700000030",
+        "o5,p1,sam lee,Second Sam,1700000040",
+      ].join("\n"),
+    );
+    expect(lines.slice(0, 3).map((entry) => entry.author.id)).toEqual([
+      "openweb-guest:anonymous",
+      "openweb-guest:anonymous",
+      "openweb-guest:anonymous",
+    ]);
+    expect(lines.slice(3).map((entry) => entry.author.id)).toEqual([
+      "openweb-guest:sam lee",
+      "openweb-guest:sam lee",
+    ]);
+  });
 });
 
 describe("Disqus", () => {
@@ -154,31 +175,49 @@ describe("Disqus", () => {
     <isDeleted>true</isDeleted><isSpam>false</isSpam>
     <author><name>D</name><isAnonymous>true</isAnonymous></author><thread dsq:id="t2"/><parent dsq:id="gone"/>
   </post>
+  <post dsq:id="p5">
+    <message><![CDATA[Named without email]]></message><createdAt>2020-01-05T00:00:00Z</createdAt>
+    <isDeleted>false</isDeleted><isSpam>false</isSpam>
+    <author><name>NoEmail</name><isAnonymous>false</isAnonymous><username>noemail</username></author><thread dsq:id="t1"/>
+  </post>
 </disqus>`;
 
   test("converts posts with their threads, parents before replies", () => {
     const { lines, orphans } = convertDisqus(xml);
-    expect(ids(lines)).toEqual(["p1", "p2", "p3", "p4"]);
+    expect(ids(lines)).toEqual(["p1", "p2", "p3", "p4", "p5"]);
     expect(lines[0]).toEqual({
       id: "p1",
       parentId: null,
       thread: { key: "article-1842", url: "https://news.example/a/1842", title: "A & B" },
-      author: { id: "disqus-guest-p1", name: "Guest", email: null },
+      author: { id: "disqus-guest:anonymous", name: "Guest", email: null },
       body: "Top",
       createdAt: Date.UTC(2020, 0, 1, 12),
       status: "published",
     });
+    // A Disqus user with an email has no author.id so they can reclaim posts by email-code sign-in.
     expect(lines[1]).toMatchObject({
       parentId: "p1",
-      author: { id: "disqus:bo", email: "bo@example.com" },
+      author: { name: "Bo", email: "bo@example.com" },
       body: "Reply with bold\n\nSecond",
     });
+    expect(lines[1]?.author.id).toBeUndefined();
     // A guest with an email address has no ID: whoever signs in with that address is them.
     expect(
       convertDisqus(
         xml.replace("<name>Guest</name>", "<name>Guest</name><email>g@example.com</email>"),
       ).lines[0]?.author,
     ).toEqual({ name: "Guest", email: "g@example.com" });
+    // Email-less anonymous and repeated guest names are grouped rather than split per post.
+    const repeatGuests = convertDisqus(
+      xml.replace(
+        '<post dsq:id="p5">',
+        `<post dsq:id="p6"><message>Anon 2</message><createdAt>2020-01-06T00:00:00Z</createdAt><isDeleted>false</isDeleted><isSpam>false</isSpam><author><name>Anonymous</name><isAnonymous>true</isAnonymous></author><thread dsq:id="t1"/></post><post dsq:id="p7"><message>S 2</message><createdAt>2020-01-07T00:00:00Z</createdAt><isDeleted>false</isDeleted><isSpam>false</isSpam><author><name>  s </name><isAnonymous>true</isAnonymous></author><thread dsq:id="t2"/></post><post dsq:id="p5">`,
+      ),
+    ).lines;
+    expect(repeatGuests.find((entry) => entry.id === "p6")?.author.id).toBe(
+      "disqus-guest:anonymous",
+    );
+    expect(repeatGuests.find((entry) => entry.id === "p7")?.author.id).toBe("disqus-guest:s");
     // A thread without an identifier is keyed by its link.
     expect(lines[2]).toMatchObject({
       status: "removed",
@@ -186,6 +225,8 @@ describe("Disqus", () => {
     });
     // A reply to a post missing from the export becomes top-level.
     expect(lines[3]).toMatchObject({ status: "deleted", parentId: null });
+    // A registered Disqus user without an email keeps disqus:<username>.
+    expect(lines[4]?.author).toEqual({ id: "disqus:noemail", name: "NoEmail", email: null });
     expect(orphans).toBe(1);
   });
 });
@@ -520,7 +561,7 @@ describe("conversion checks", () => {
     expect(htmlToText(`<p>${code}</p>`)).toBe(code);
   });
 
-  test("gives Disqus and OpenWeb comments without an ID or email distinct per-comment author IDs", () => {
+  test("groups Disqus and OpenWeb comments without an ID or email by normalised guest name", () => {
     const disqusXml = `<?xml version="1.0" encoding="utf-8"?>
 <disqus xmlns="http://disqus.com" xmlns:dsq="http://disqus.com/disqus-internals">
   <thread dsq:id="t1"><id>thread-1</id></thread>
@@ -529,8 +570,8 @@ describe("conversion checks", () => {
 </disqus>`;
     const disqusLines = convertDisqus(disqusXml).lines;
     expect(disqusLines.map((entry) => entry.author.id)).toEqual([
-      "disqus-guest-p10",
-      "disqus-guest-p11",
+      "disqus-guest:deleted user",
+      "disqus-guest:deleted user",
     ]);
 
     const openWebLines = convertOpenWeb(
@@ -542,8 +583,8 @@ describe("conversion checks", () => {
       ].join("\n"),
     ).lines;
     expect(openWebLines.map((entry) => entry.author)).toEqual([
-      { id: "openweb-guest-m10", name: "Deleted User", email: null },
-      { id: "openweb-guest-m11", name: "Deleted User", email: null },
+      { id: "openweb-guest:deleted user", name: "Deleted User", email: null },
+      { id: "openweb-guest:deleted user", name: "Deleted User", email: null },
       { name: "Ada", email: "ada@example.com" },
     ]);
   });

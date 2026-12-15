@@ -313,6 +313,9 @@ module CalmLens
       timing = ServerTiming.parse(context[:server_timing]) unless error&.local?
       overhead = ServerTiming.client_overhead_ms(duration_ms, timing)
       error&.record_timing(timing, overhead)
+      if error.nil? && delay.nil? && context[:last_response]
+        Thread.current[@last_response_key] = context[:last_response].with(server_timing: timing, client_overhead_ms: overhead)
+      end
       return unless @on_request || @logger
 
       event = { operation: Thread.current[:calmlens_operation], method: request.method, delay_ms: delay && (delay * 1000).round,
@@ -364,8 +367,11 @@ module CalmLens
           end
           next [:error, http_error(response, context[:limit], request)] unless response.success? || context[:allow_http_errors]
 
+          previous_last = Thread.current[@last_response_key]
+          result = handler.call(response)
+          context[:last_response] = Thread.current[@last_response_key] unless Thread.current[@last_response_key].equal?(previous_last)
           delivered = true
-          [:ok, handler.call(response)]
+          [:ok, result]
         end
       end
     rescue Error => e

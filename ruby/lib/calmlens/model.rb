@@ -4,9 +4,15 @@ require 'json'
 
 module CalmLens
   # What the API answered to the request that returned a result: its HTTP status, its headers
-  # (lowercase names), its `X-Request-Id` and the `Idempotency-Key` the request carried (nil
-  # without one). Quote the request ID when contacting support.
-  LastResponse = Data.define(:status, :headers, :request_id, :idempotency_key)
+  # (lowercase names), its `X-Request-Id`, the `Idempotency-Key` the request carried (nil without
+  # one), its parsed `Server-Timing` header ({CalmLens::ServerTiming}, or nil) and the client-side
+  # overhead in milliseconds (`client_overhead_ms`, or nil without `server_timing`). Quote the
+  # request ID when contacting support.
+  LastResponse = Data.define(:status, :headers, :request_id, :idempotency_key, :server_timing, :client_overhead_ms) do
+    def initialize(status:, headers:, request_id:, idempotency_key:, server_timing: nil, client_overhead_ms: nil)
+      super
+    end
+  end
 
   # A read-only API object, such as an {Asset} or a {Folder}. Every result is one.
   #

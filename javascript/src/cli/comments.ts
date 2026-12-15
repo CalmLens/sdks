@@ -181,13 +181,17 @@ const line = (fields: {
 
 /**
  * An author ID for a guest without a user ID: none when their email address is known, so their
- * comments belong to whoever signs in with a code sent to it; else one per comment.
+ * comments belong to whoever signs in with a code sent to it; else grouped by normalised name
+ * (with unnamed or generic anonymous commenters sharing one author).
  */
-const guestAuthorId = (
-  source: "disqus" | "openweb",
-  commentId: string,
-  address: string | undefined,
-) => (email(address) ? null : `${source}-guest-${commentId}`);
+const guestAuthorId = (source: "disqus" | "openweb", name: string, address: string | undefined) => {
+  if (email(address)) return null;
+  const normalized = name.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!normalized || normalized === "anonymous" || normalized === "guest") {
+    return `${source}-guest:anonymous`;
+  }
+  return clip(`${source}-guest:${normalized}`, 256);
+};
 
 /**
  * Orders lines parents before replies (each thread's comments oldest first) and makes replies to
@@ -379,7 +383,7 @@ const readOpenWeb = (text: string): ExportLines => {
         threadKey,
         url: cell("url"),
         title: cell("title"),
-        authorId: cell("authorId") || guestAuthorId("openweb", id, cell("email")),
+        authorId: cell("authorId") || guestAuthorId("openweb", name, cell("email")),
         authorName: name,
         authorEmail: cell("email"),
         body: openWebBody(cell("body")),
@@ -491,6 +495,7 @@ const readDisqus = (xml: string): ExportLines => {
     const author = child(post, "author");
     const name = childText(author, "name");
     const username = childText(author, "username");
+    const address = childText(author, "email");
     const anonymous = childText(author, "isAnonymous") === "true";
     lines.push(
       line({
@@ -499,12 +504,13 @@ const readDisqus = (xml: string): ExportLines => {
         threadKey: thread.key,
         url: thread.url,
         title: thread.title,
-        authorId:
-          username && !anonymous
+        authorId: email(address)
+          ? null
+          : username && !anonymous
             ? `disqus:${username}`
-            : guestAuthorId("disqus", id, childText(author, "email")),
+            : guestAuthorId("disqus", name || username, address),
         authorName: name || username,
-        authorEmail: childText(author, "email"),
+        authorEmail: address,
         body: htmlToText(child(post, "message")?.text ?? ""),
         createdAt,
         status:
