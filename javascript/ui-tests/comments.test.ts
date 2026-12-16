@@ -2809,11 +2809,16 @@ describe("framework components", () => {
       JSON.stringify(session("Ada", "athr_ada")),
     );
     const restoredSessions: unknown[] = [];
-    const restoredEl = mountElement(serve({ "GET /posts": () => page([]) }));
-    restoredEl.addEventListener("calmlens-session-change", (event) =>
-      restoredSessions.push(event.detail?.name ?? null),
+    const restoredEl = mountElement(
+      serve({
+        "GET /posts": () => page([]),
+        "GET /me": () => ({ ...session("Ada", "athr_ada").author, publishedPosts: 3 }),
+      }),
     );
-    await waitFor(() => expect(restoredSessions).toEqual(["Ada"]));
+    restoredEl.addEventListener("calmlens-session-change", (event) =>
+      restoredSessions.push(event.detail?.publishedPosts),
+    );
+    await waitFor(() => expect(restoredSessions).toEqual([3]));
     restoredEl.remove();
     localStorage.clear();
 

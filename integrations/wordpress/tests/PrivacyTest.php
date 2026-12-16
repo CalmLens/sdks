@@ -47,6 +47,23 @@ final class PrivacyTest extends TestCase
         self::assertSame([], FakeWordPress::$remoteRequests);
     }
 
+    public function testFailedLookupOrExportStopsWordPressFromReportingAnEmptyExport(): void
+    {
+        FakeWordPress::$options[Settings::API_KEY] = 'clsk_test_secret';
+        $denied = ['response' => ['code' => 403], 'body' => '{"code":"permission/denied"}'];
+        FakeWordPress::$remoteHandler = static fn (): array => $denied;
+        $result = Privacy::exportPersonalData('ada@example.com');
+        self::assertInstanceOf(\WP_Error::class, $result);
+        self::assertSame('calmlens_author_lookup_failed', $result->get_error_code());
+
+        FakeWordPress::$remoteHandler = static fn (string $url): array => str_contains($url, '/authors?email=')
+            ? ['response' => ['code' => 200], 'body' => '{"items":[{"authorId":"athr_guest"}]}']
+            : $denied;
+        $result = Privacy::exportPersonalData('ada@example.com');
+        self::assertInstanceOf(\WP_Error::class, $result);
+        self::assertSame('calmlens_author_export_failed', $result->get_error_code());
+    }
+
     public function testExportsProfileCommentsAndLikesAcrossMatchedAuthors(): void
     {
         FakeWordPress::$options[Settings::API_KEY] = 'clsk_test_secret';

@@ -83,6 +83,16 @@ namespace CalmLens\WordPress\Tests {
 }
 
 namespace {
+    final class WP_Error
+    {
+        public function __construct(private string $code, private string $message) {}
+
+        public function get_error_code(): string
+        {
+            return $this->code;
+        }
+    }
+
     use CalmLens\WordPress\Tests\FakeWordPress;
 
     if (!defined('CALMLENS_COMMENTS_VERSION')) {
@@ -344,7 +354,7 @@ namespace {
 
     function is_wp_error(mixed $thing): bool
     {
-        return false;
+        return $thing instanceof WP_Error;
     }
 
     function wp_remote_retrieve_response_code(mixed $response): int

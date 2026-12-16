@@ -783,7 +783,12 @@ class CommentsWidgetView implements CommentsWidget {
       }
     } finally {
       if (sso && !this.#isStale(requestKey, abort.signal) && !this.#sessionReported) {
-        this.#notifySessionChange(this.#session?.author ?? null);
+        const saved = this.#session;
+        if (saved && this.#state === "loaded" && this.#options.onSessionChange) {
+          void this.#reportRestoredSession(saved, abort.signal);
+        } else {
+          this.#notifySessionChange(saved?.author ?? null);
+        }
       }
     }
     if (this.#isStale(requestKey, abort.signal)) return;
@@ -1197,6 +1202,18 @@ class CommentsWidgetView implements CommentsWidget {
       if (this.#isStale(requestKey)) return;
       this.#handleSessionError(error);
       this.#render();
+    }
+  }
+
+  // Refresh cached counts without holding up the thread or overwriting a newer session.
+  async #reportRestoredSession(saved: SavedAuthorSession, signal: AbortSignal) {
+    const author = await this.#api.getMe({ signal }).catch(() => undefined);
+    if (signal.aborted || this.#session !== saved || this.#sessionReported) return;
+    if (author && author.authorId === saved.author.authorId) {
+      this.#updateAuthor(author);
+      this.#render();
+    } else {
+      this.#notifySessionChange(saved.author);
     }
   }
 

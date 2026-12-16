@@ -34,9 +34,9 @@ final class Privacy
     }
 
     /**
-     * @return array{data: list<array<string, mixed>>, done: bool}
+     * @return array{data: list<array<string, mixed>>, done: bool}|\WP_Error
      */
-    public static function exportPersonalData(string $emailAddress, int $page = 1, ?Api $api = null, ?string $projectId = null): array
+    public static function exportPersonalData(string $emailAddress, int $page = 1, ?Api $api = null, ?string $projectId = null): array|\WP_Error
     {
         $projectId ??= Settings::projectId();
         $email = trim($emailAddress);
@@ -44,7 +44,10 @@ final class Privacy
             return ['data' => [], 'done' => true];
         }
         $api ??= Settings::api();
-        [$authorIds] = self::resolveAuthorIds($api, $projectId, $email);
+        [$authorIds, $lookupError] = self::resolveAuthorIds($api, $projectId, $email);
+        if ($lookupError !== null) {
+            return new \WP_Error('calmlens_author_lookup_failed', $lookupError);
+        }
         $data = [];
         foreach ($authorIds as $authorId) {
             try {
@@ -53,7 +56,7 @@ final class Privacy
                 if (self::isMissingAuthor($error)) {
                     continue;
                 }
-                continue;
+                return new \WP_Error('calmlens_author_export_failed', $error->getMessage());
             }
             array_push($data, ...self::formatExport($authorId, $export));
         }
