@@ -1,3 +1,10 @@
+## 0.61.1
+
+### Patch Changes
+
+- 8f67e62: The CLI warns about unreadable Disqus posts. Use `calmlens comments import --strict` to stop before sending if the export reader skips entries.
+- c466fd9: Offline mocks now report unknown processing options on uploads and uploader settings with the same guidance as the API.
+
 ## 0.61.0
 
 ### Minor Changes
