@@ -1,5 +1,11 @@
 # @calmlens/sdk-go
 
+## 0.61.1
+
+### Patch Changes
+
+- c466fd9: Offline mocks now report unknown processing options on uploads and uploader settings with the same guidance as the API.
+
 ## 0.61.0
 
 ### Minor Changes
