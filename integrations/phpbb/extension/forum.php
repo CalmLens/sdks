@@ -18,7 +18,7 @@ use CalmLens\ServerClient;
 class forum implements Board, PartsStore
 {
     public const PLATFORM = 'phpbb';
-    public const VERSION = '0.60.0';
+    public const VERSION = '0.60.1';
     /** The namespace the release build moves the bundled packages under, so they never meet phpBB's own. */
     public const VENDOR_PREFIX = 'CalmLensVendor';
 

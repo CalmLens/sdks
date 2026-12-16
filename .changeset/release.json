@@ -2,39 +2,39 @@
   "releases": [
     {
       "sdk": "javascript",
-      "version": "0.60.0"
+      "version": "0.60.1"
     },
     {
       "sdk": "python",
-      "version": "0.60.0"
+      "version": "0.60.1"
     },
     {
       "sdk": "ruby",
-      "version": "0.60.0"
+      "version": "0.60.1"
     },
     {
       "sdk": "rust",
-      "version": "0.60.0"
+      "version": "0.60.1"
     },
     {
       "sdk": "java",
-      "version": "0.60.0"
+      "version": "0.60.1"
     },
     {
       "sdk": "go",
-      "version": "0.60.0"
+      "version": "0.60.1"
     },
     {
       "sdk": "php",
-      "version": "0.60.0"
+      "version": "0.60.1"
     },
     {
       "sdk": "swift",
-      "version": "0.60.0"
+      "version": "0.60.1"
     },
     {
       "sdk": "react-native",
-      "version": "0.60.0"
+      "version": "0.60.1"
     }
   ]
 }
