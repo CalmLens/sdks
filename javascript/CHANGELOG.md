@@ -1,3 +1,9 @@
+## 0.60.1
+
+### Patch Changes
+
+- 854623f: Include Swift mock plaintext rendered parity and Rust formatting fixes in the release.
+
 ## 0.60.0
 
 ### Minor Changes
