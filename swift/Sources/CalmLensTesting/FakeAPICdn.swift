@@ -255,7 +255,10 @@ extension FakeAPI {
     // or transform: the preview always is, the rendered file only when it is an image.
     let rendered = item["content"]["rendered"]
     let preview = item["content"]["preview"]
-    if (resource == "rendered" && !rendered.truthy) || (resource == "preview" && !preview.truthy) { return noRenderedVersion() }
+    let plaintextRendered = resource == "rendered" && item["type"].string == "plaintext-document" && stored != nil
+    if (resource == "rendered" && !rendered.truthy && !plaintextRendered) || (resource == "preview" && !preview.truthy) {
+      return noRenderedVersion()
+    }
     // The mock prepares no stream and transcribes nothing, so it has no HLS files or captions.
     if ["hls", "captions"].contains(resource) { return noRenderedVersion() }
 
@@ -307,15 +310,22 @@ extension FakeAPI {
   /// upload is no longer stored.
   func resourceBody(_ item: J, _ resource: String, _ stored: StoredContent?) -> (Data, String)? {
     let rendered = item["content"]["rendered"]
+    let plaintextRendered = resource == "rendered" && item["type"].string == "plaintext-document"
     let servesUpload =
-      resource == "original" || (resource == "rendered" && rendered["kind"].string != "image") || item["type"].string == "image"
+      resource == "original" || plaintextRendered || (resource == "rendered" && rendered["kind"].string != "image")
+        || item["type"].string == "image"
     if !servesUpload {
       return (Placeholder.png(item.dig("content", "preview", "thumbhash").string ?? FakeAPI.thumbhash), "image/png")
     }
     guard let stored else { return nil }
 
-    let type =
-      if resource == "rendered" { rendered["format"].string ?? "application/octet-stream" }
+    let type: String =
+      if plaintextRendered {
+        {
+          let base = stored.type.split(separator: ";").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+          return "\(base.isEmpty ? "text/plain" : base); charset=utf-8"
+        }()
+      } else if resource == "rendered" { rendered["format"].string ?? "application/octet-stream" }
       else if stored.type.isEmpty { "application/octet-stream" }
       else { stored.type }
     return (stored.parts.sorted { $0.key < $1.key }.reduce(into: Data()) { $0.append($1.value) }, type)

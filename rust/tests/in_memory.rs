@@ -3083,7 +3083,10 @@ async fn plaintext_document_serves_rendered_utf8_without_model_rendered_field() 
         .classify(
             SubmitAsset::new(
                 "note.md",
-                Content::bytes(b"Hello, world!".as_slice(), "text/markdown; charset=iso-8859-1"),
+                Content::bytes(
+                    b"Hello, world!".as_slice(),
+                    "text/markdown; charset=iso-8859-1",
+                ),
             )
             .processing_options(ProcessingOptions::new().retain_content(true))
             .visibility(Visibility::Private),
@@ -3103,7 +3106,10 @@ async fn plaintext_document_serves_rendered_utf8_without_model_rendered_field() 
         .unwrap();
     let fetched = mock.fetch_cdn(&signed.url).await.unwrap();
     assert_eq!(fetched.status().as_u16(), 200);
-    assert_eq!(fetched.headers()["content-type"], "text/markdown; charset=utf-8");
+    assert_eq!(
+        fetched.headers()["content-type"],
+        "text/markdown; charset=utf-8"
+    );
     assert_eq!(fetched.bytes().await.unwrap().as_ref(), b"Hello, world!");
 
     let public_note = mock
@@ -3125,7 +3131,10 @@ async fn plaintext_document_serves_rendered_utf8_without_model_rendered_field() 
         .await
         .unwrap();
     assert_eq!(served.status().as_u16(), 200);
-    assert_eq!(served.headers()["content-type"], "text/plain; charset=utf-8");
+    assert_eq!(
+        served.headers()["content-type"],
+        "text/plain; charset=utf-8"
+    );
     assert_eq!(served.bytes().await.unwrap().as_ref(), b"Public note");
 
     let rejected = mock
