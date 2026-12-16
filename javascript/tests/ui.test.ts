@@ -20,6 +20,7 @@ import {
   type UploadItem,
   type ViewerAsset,
 } from "../src/ui";
+import { HumanCheckError } from "../src/ui/comments/HumanCheck";
 
 const PROJECT_ID = "proj_8fK2mQx7Lp4NvB3tRz9Y";
 const PRESET_ID = "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P";
@@ -1180,6 +1181,74 @@ describe("UploadController", () => {
 
     expect(passed).toBe(true);
     expect(uploadCalls).toBe(1);
+    expect(controller.getSnapshot().items[0]?.stage).toBe("complete");
+  });
+
+  it("does not mount human check a second time when #prepareHumanCheck fails with a terminal HumanCheckError", async () => {
+    const uniqueUploaderId = `upl_${Math.random().toString(36).slice(2, 12)}`;
+    const learnedProjectId = "proj_blocked_turnstile";
+    let humanCheckCalls = 0;
+    let uploadCalls = 0;
+    let shouldFail = true;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(typeof input === "string" ? input : input.toString());
+      if (url.pathname === `/v1/uploaders/${uniqueUploaderId}/theme`) {
+        return Response.json({
+          projectId: learnedProjectId,
+          theme: {},
+          font: null,
+          humanCheck: "invisible",
+        });
+      }
+      if (url.pathname === `/v1/projects/${learnedProjectId}/human-check`) {
+        return Response.json({ pass: "pass_recovered", expiresAt: Date.now() + 600_000 });
+      }
+      if (url.pathname === `/v1/uploaders/${uniqueUploaderId}/assets`) {
+        uploadCalls += 1;
+        if (new Headers(init?.headers).get("x-calmlens-human-pass") !== "pass_recovered") {
+          return Response.json(
+            {
+              code: "human-check/required",
+              message: "Human check required",
+              details: { mode: "invisible", action: "upload", projectId: learnedProjectId },
+            },
+            { status: 403 },
+          );
+        }
+        return Response.json(uploadedAsset("allowed"));
+      }
+      return Response.json({ code: "not-found" }, { status: 404 });
+    }) as typeof fetch;
+
+    const controller = createUploadController({
+      uploaderId: uniqueUploaderId,
+      humanCheck: async () => {
+        humanCheckCalls += 1;
+        if (shouldFail) {
+          throw new HumanCheckError("The human check frame didn't load");
+        }
+        return "turnstile_token_ok";
+      },
+    });
+    await controller.loadTheme();
+
+    controller.addFiles([photo()]);
+    await settle(controller);
+
+    expect(humanCheckCalls).toBe(1);
+    expect(uploadCalls).toBe(0);
+    expect(controller.getSnapshot().items[0]).toMatchObject({
+      stage: "failed",
+      errorCode: "human-check/required",
+    });
+
+    // Explicit retry after failure runs the human check again cleanly.
+    shouldFail = false;
+    controller.retry(controller.getSnapshot().items[0]!.key);
+    await settle(controller);
+
+    expect(humanCheckCalls).toBe(2);
+    expect(uploadCalls).toBe(2);
     expect(controller.getSnapshot().items[0]?.stage).toBe("complete");
   });
 });

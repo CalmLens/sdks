@@ -63,6 +63,338 @@ const LENS_IDENTIFIER = /^[a-z0-9-]{1,50}$/;
 
 const METADATA_FIELD_ICONS = ["tag", "hash", "user", "folder", "layers", "photo", "link"] as const;
 
+type ProjectSettings = ProjectSettingsResource["settings"];
+type ProcessingOptions = NonNullable<UploaderConfig["processingOptions"]>;
+type ProcessingFeatures = NonNullable<ProcessingOptions["features"]>;
+
+const POLICY_KEYS = Object.keys({
+  description: true,
+  presetId: true,
+  settings: true,
+} satisfies Record<keyof PolicyDefinition, true>);
+
+const UPLOADER_KEYS = Object.keys({
+  name: true,
+  access: true,
+  enabled: true,
+  allowedContentTypes: true,
+  maxSizeInBytes: true,
+  folderId: true,
+  policy: true,
+  visibility: true,
+  processingOptions: true,
+  revealDecision: true,
+  allowOverwrite: true,
+  dailyUploadLimit: true,
+} satisfies Record<keyof UploaderConfig, true>);
+
+const PROCESSING_OPTIONS_KEYS = Object.keys({
+  retainContent: true,
+  storeSensitiveMetadata: true,
+  features: true,
+} satisfies Record<keyof ProcessingOptions, true>);
+
+const PROCESSING_FEATURES_KEYS = Object.keys({
+  ocr: true,
+  personDetection: true,
+  faceDetection: true,
+  linkDetection: true,
+  aiGeneratedDetection: true,
+  streaming: true,
+  autoTagging: true,
+} satisfies Record<keyof ProcessingFeatures, true>);
+
+const PROCESSING_FEATURE_KEYS: Record<keyof ProcessingFeatures, readonly string[]> = {
+  ocr: Object.keys({ enabled: true } satisfies Record<
+    keyof NonNullable<ProcessingFeatures["ocr"]>,
+    true
+  >),
+  personDetection: Object.keys({ enabled: true } satisfies Record<
+    keyof NonNullable<ProcessingFeatures["personDetection"]>,
+    true
+  >),
+  faceDetection: Object.keys({ enabled: true, ageEstimation: true } satisfies Record<
+    keyof NonNullable<ProcessingFeatures["faceDetection"]>,
+    true
+  >),
+  linkDetection: Object.keys({ enabled: true } satisfies Record<
+    keyof NonNullable<ProcessingFeatures["linkDetection"]>,
+    true
+  >),
+  aiGeneratedDetection: Object.keys({ enabled: true } satisfies Record<
+    keyof NonNullable<ProcessingFeatures["aiGeneratedDetection"]>,
+    true
+  >),
+  streaming: Object.keys({ enabled: true, maxResolution: true } satisfies Record<
+    keyof NonNullable<ProcessingFeatures["streaming"]>,
+    true
+  >),
+  autoTagging: Object.keys({ enabled: true } satisfies Record<
+    keyof NonNullable<ProcessingFeatures["autoTagging"]>,
+    true
+  >),
+};
+
+const LENS_KEYS = Object.keys({
+  name: true,
+  description: true,
+  type: true,
+  active: true,
+  transform: true,
+} satisfies Record<keyof LensConfig, true>);
+
+const METADATA_FIELD_KEYS = Object.keys({
+  title: true,
+  description: true,
+  type: true,
+  icon: true,
+  color: true,
+} satisfies Record<keyof MetadataFieldConfig, true>);
+
+const SETTINGS_KEYS = Object.keys({
+  retainContent: true,
+  blockUnmoderatedAssets: true,
+  trashRetentionDays: true,
+  storeSensitiveMetadata: true,
+  streamingEnabled: true,
+  streamingMaxResolution: true,
+  autoTaggingEnabled: true,
+  aiMediaSearchEnabled: true,
+  remoteUrlRule: true,
+  humanReview: true,
+  authorRules: true,
+  authorSignals: true,
+  origins: true,
+  defaultFolderId: true,
+  humanCheck: true,
+  nativeApps: true,
+  discussions: true,
+  theme: true,
+} satisfies Record<keyof ProjectSettings, true>);
+
+const REMOTE_URL_RULE_KEYS = Object.keys({
+  mode: true,
+  domains: true,
+} satisfies Record<keyof NonNullable<ProjectSettings["remoteUrlRule"]>, true>);
+
+const HUMAN_REVIEW_KEYS = Object.keys({
+  allowedSamplePercent: true,
+  restrictedSamplePercent: true,
+  uncertaintyMarginPercent: true,
+  reviewMissingEvidence: true,
+} satisfies Record<keyof ProjectSettings["humanReview"], true>);
+
+const AUTHOR_RULES_KEYS = Object.keys({
+  enabled: true,
+  strikes: true,
+  windowDays: true,
+  status: true,
+  durationDays: true,
+} satisfies Record<keyof ProjectSettings["authorRules"], true>);
+
+const AUTHOR_SIGNALS_KEYS = Object.keys({
+  velocity: true,
+  repetition: true,
+} satisfies Record<keyof ProjectSettings["authorSignals"], true>);
+
+const AUTHOR_SIGNAL_VELOCITY_KEYS = Object.keys({
+  effect: true,
+  durationDays: true,
+  enabled: true,
+  uploads: true,
+  windowMinutes: true,
+} satisfies Record<keyof ProjectSettings["authorSignals"]["velocity"], true>);
+
+const AUTHOR_SIGNAL_REPETITION_KEYS = Object.keys({
+  effect: true,
+  durationDays: true,
+  enabled: true,
+  copies: true,
+  windowHours: true,
+  acrossAuthors: true,
+} satisfies Record<keyof ProjectSettings["authorSignals"]["repetition"], true>);
+
+const DISCUSSIONS_KEYS = Object.keys({
+  enabled: true,
+  signIn: true,
+  premoderation: true,
+  newAuthorPosts: true,
+  sort: true,
+  reactions: true,
+  replyEmails: true,
+  avatarUploads: true,
+  attachments: true,
+  closeAfterDays: true,
+  branding: true,
+} satisfies Record<keyof ProjectSettings["discussions"], true>);
+
+const DISCUSSIONS_SIGN_IN_KEYS = Object.keys({
+  sso: true,
+  email: true,
+} satisfies Record<keyof ProjectSettings["discussions"]["signIn"], true>);
+
+const THEME_KEYS = Object.keys({
+  colorScheme: true,
+  light: true,
+  dark: true,
+  radius: true,
+  fontFamily: true,
+} satisfies Record<keyof ProjectSettings["theme"], true>);
+
+const THEME_PALETTE_KEYS = Object.keys({
+  primary: true,
+  surface: true,
+} satisfies Record<keyof ProjectSettings["theme"]["light"], true>);
+
+const validateAllowedKeys = (
+  subject: string,
+  value: unknown,
+  allowed: readonly string[],
+  prefix = "",
+): void => {
+  if (!isObject(value)) return;
+  const allowedSet = new Set(allowed);
+  for (const key of Object.keys(value)) {
+    if (!allowedSet.has(key)) {
+      throw new ConfigurationError(
+        `${prefix}${subject} has an unknown property "${key}". Use ${allowed.join(", ")}.`,
+      );
+    }
+  }
+};
+
+const validateConfiguration = (config: ConfigurationFile, prefix = ""): void => {
+  for (const [name, policy] of Object.entries(config.policies ?? {})) {
+    validateAllowedKeys(`policy "${name}"`, policy, POLICY_KEYS, prefix);
+    if (!policy.presetId && !policy.settings)
+      throw new ConfigurationError(
+        `${prefix}policy "${name}" needs "presetId", "settings" or both.`,
+      );
+  }
+  for (const [name, uploader] of Object.entries(config.uploaders ?? {})) {
+    validateAllowedKeys(`uploader "${name}"`, uploader, UPLOADER_KEYS, prefix);
+    if (isObject(uploader.processingOptions)) {
+      validateAllowedKeys(
+        `uploader "${name}" processingOptions`,
+        uploader.processingOptions,
+        PROCESSING_OPTIONS_KEYS,
+        prefix,
+      );
+      if (isObject(uploader.processingOptions.features)) {
+        validateAllowedKeys(
+          `uploader "${name}" processingOptions.features`,
+          uploader.processingOptions.features,
+          PROCESSING_FEATURES_KEYS,
+          prefix,
+        );
+        for (const [feature, featureConfig] of Object.entries(
+          uploader.processingOptions.features,
+        )) {
+          const allowed = PROCESSING_FEATURE_KEYS[feature as keyof ProcessingFeatures];
+          if (allowed) {
+            validateAllowedKeys(
+              `uploader "${name}" processingOptions.features.${feature}`,
+              featureConfig,
+              allowed,
+              prefix,
+            );
+          }
+        }
+      }
+    }
+  }
+  for (const [name, lens] of Object.entries(config.lenses ?? {})) {
+    if (!LENS_IDENTIFIER.test(name))
+      throw new ConfigurationError(
+        `${prefix}lens "${name}" needs an identifier of lowercase letters, numbers and hyphens, at most 50 characters${/^[a-z0-9_-]{1,50}$/.test(name) ? `, such as "${name.replaceAll("_", "-")}"` : ""}.`,
+      );
+    validateAllowedKeys(`lens "${name}"`, lens, LENS_KEYS, prefix);
+  }
+  for (const [name, field] of Object.entries(config.metadataFields ?? {})) {
+    validateAllowedKeys(`metadata field "${name}"`, field, METADATA_FIELD_KEYS, prefix);
+    const missing = (["title", "type"] as const).filter((key) => {
+      const value = (field as Record<string, unknown>)[key];
+      return typeof value !== "string" || !value.trim();
+    });
+    if (missing.length) {
+      throw new ConfigurationError(
+        `${prefix}metadata field "${name}" is missing required ${missing.length === 1 ? "property" : "properties"}: ${missing.map((key) => `"${key}"`).join(", ")}.`,
+      );
+    }
+    validateMetadataFieldIcon(name, (field as Record<string, unknown>).icon, prefix);
+  }
+  if (config.settings) {
+    validateAllowedKeys("settings", config.settings, SETTINGS_KEYS, prefix);
+    validateAllowedKeys(
+      "settings.remoteUrlRule",
+      config.settings.remoteUrlRule,
+      REMOTE_URL_RULE_KEYS,
+      prefix,
+    );
+    validateAllowedKeys(
+      "settings.humanReview",
+      config.settings.humanReview,
+      HUMAN_REVIEW_KEYS,
+      prefix,
+    );
+    validateAllowedKeys(
+      "settings.authorRules",
+      config.settings.authorRules,
+      AUTHOR_RULES_KEYS,
+      prefix,
+    );
+    if (isObject(config.settings.authorSignals)) {
+      validateAllowedKeys(
+        "settings.authorSignals",
+        config.settings.authorSignals,
+        AUTHOR_SIGNALS_KEYS,
+        prefix,
+      );
+      validateAllowedKeys(
+        "settings.authorSignals.velocity",
+        config.settings.authorSignals.velocity,
+        AUTHOR_SIGNAL_VELOCITY_KEYS,
+        prefix,
+      );
+      validateAllowedKeys(
+        "settings.authorSignals.repetition",
+        config.settings.authorSignals.repetition,
+        AUTHOR_SIGNAL_REPETITION_KEYS,
+        prefix,
+      );
+    }
+    if (isObject(config.settings.discussions)) {
+      validateAllowedKeys(
+        "settings.discussions",
+        config.settings.discussions,
+        DISCUSSIONS_KEYS,
+        prefix,
+      );
+      validateAllowedKeys(
+        "settings.discussions.signIn",
+        config.settings.discussions.signIn,
+        DISCUSSIONS_SIGN_IN_KEYS,
+        prefix,
+      );
+    }
+    if (isObject(config.settings.theme)) {
+      validateAllowedKeys("settings.theme", config.settings.theme, THEME_KEYS, prefix);
+      validateAllowedKeys(
+        "settings.theme.light",
+        config.settings.theme.light,
+        THEME_PALETTE_KEYS,
+        prefix,
+      );
+      validateAllowedKeys(
+        "settings.theme.dark",
+        config.settings.theme.dark,
+        THEME_PALETTE_KEYS,
+        prefix,
+      );
+    }
+  }
+};
+
 const validateMetadataFieldIcon = (name: string, icon: unknown, prefix = ""): void => {
   if (icon === undefined) return;
   if (typeof icon !== "string" || !(METADATA_FIELD_ICONS as readonly string[]).includes(icon)) {
@@ -101,31 +433,10 @@ export const parseConfiguration = (
       if (!isObject(item))
         throw new ConfigurationError(`${source}: ${section} "${name}" must be an object.`);
   }
-  for (const name of Object.keys(isObject(value.lenses) ? value.lenses : {}))
-    if (!LENS_IDENTIFIER.test(name))
-      throw new ConfigurationError(
-        `${source}: lens "${name}" needs an identifier of lowercase letters, numbers and hyphens, at most 50 characters${/^[a-z0-9_-]{1,50}$/.test(name) ? `, such as "${name.replaceAll("_", "-")}"` : ""}.`,
-      );
   if (value.policy !== undefined && typeof value.policy !== "string")
     throw new ConfigurationError(`${source}: "policy" must be a policy name.`);
   const config = value as ConfigurationFile;
-  for (const [name, policy] of Object.entries(config.policies ?? {}))
-    if (!policy.presetId && !policy.settings)
-      throw new ConfigurationError(
-        `${source}: policy "${name}" needs "presetId", "settings" or both.`,
-      );
-  for (const [name, field] of Object.entries(config.metadataFields ?? {})) {
-    const missing = (["title", "type"] as const).filter((key) => {
-      const value = (field as Record<string, unknown>)[key];
-      return typeof value !== "string" || !value.trim();
-    });
-    if (missing.length) {
-      throw new ConfigurationError(
-        `${source}: metadata field "${name}" is missing required ${missing.length === 1 ? "property" : "properties"}: ${missing.map((key) => `"${key}"`).join(", ")}.`,
-      );
-    }
-    validateMetadataFieldIcon(name, (field as Record<string, unknown>).icon, `${source}: `);
-  }
+  validateConfiguration(config, `${source}: `);
   return config;
 };
 
@@ -271,6 +582,7 @@ export const planConfiguration = (
   state: ConfigurationState,
   options: { prune?: boolean } = {},
 ): ConfigurationPlan => {
+  validateConfiguration(config);
   const changes: Change[] = [];
   let unchanged = 0;
   const update = (kind: ChangeKind, name: string, fields: string[]) => {
@@ -313,7 +625,6 @@ export const planConfiguration = (
   if (config.metadataFields) {
     const current = new Map(state.metadataFields.map((field) => [field.id, field]));
     for (const [id, field] of Object.entries(config.metadataFields)) {
-      validateMetadataFieldIcon(id, field.icon);
       const existing = current.get(id);
       if (!existing) changes.push({ kind: "metadataField", action: "create", name: id });
       else update("metadataField", id, changedFields({ id, ...field }, existing));

@@ -77,8 +77,7 @@ public struct CalmLensMediaPicker: View {
       try? CalmLensAppClient(uploaderId: $0, token: token, getToken: getToken, tokenURL: tokenURL, projectId: projectId, baseURL: baseURL,
         cdnBaseURL: effectiveCDN, humanCheck: humanCheck ?? webCheck, transport: transport)
     }
-    // The system's pickers offer only what the device has; an app's own picker offers every source.
-    let offered = filePicker == nil ? AcceptedTypes(accept).available(sources) : sources
+    let offered = AcceptedTypes(accept).available(sources)
     _model = StateObject(wrappedValue: PickerModel(client: client, multiple: multiple, maxSelected: maxSelected, accept: accept,
       folderId: folderId, uploads: uploaderId != nil, uploader: uploader, sources: uploaderId == nil ? [] : offered, onSelect: onSelect,
       onCancel: onCancel,

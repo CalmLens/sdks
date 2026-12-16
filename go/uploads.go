@@ -70,10 +70,37 @@ func payload(content Content, multipart bool) (io.Reader, *int64, error) {
 		size = &actual
 		reader = bytes.NewReader(raw)
 	}
+	if size == nil {
+		size = inferReaderSize(reader)
+	}
 	if multipart && size == nil {
 		return nil, nil, invalid(CodeUploadPayloadInvalid, "Multipart streams require sizeInBytes")
 	}
 	return reader, size, nil
+}
+
+// inferReaderSize returns the remaining byte count of reader when it exposes Len() int or is an
+// io.ReadSeeker, restoring the reader's original offset after seeking.
+func inferReaderSize(reader io.Reader) *int64 {
+	if lener, ok := reader.(interface{ Len() int }); ok {
+		if length := lener.Len(); length >= 0 {
+			size := int64(length)
+			return &size
+		}
+	}
+	if seeker, ok := reader.(io.ReadSeeker); ok {
+		if current, err := seeker.Seek(0, io.SeekCurrent); err == nil {
+			if end, err := seeker.Seek(0, io.SeekEnd); err == nil {
+				if _, restoreErr := seeker.Seek(current, io.SeekStart); restoreErr == nil && end >= current {
+					size := end - current
+					return &size
+				}
+			} else {
+				_, _ = seeker.Seek(current, io.SeekStart)
+			}
+		}
+	}
+	return nil
 }
 
 // maxUnfinishedUploads is how many interrupted split uploads a client remembers, most recent first.

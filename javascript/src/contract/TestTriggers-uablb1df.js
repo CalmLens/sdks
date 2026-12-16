@@ -1,8 +1,8 @@
 import { t as lazySchema } from "./LazySchema-DaupBqqA.js";
 import { t as msg } from "./Messages-CAx0COI8.js";
+import { n as LEGAL_JURISDICTIONS, t as JURISDICTION_SCHEMA } from "./Jurisdiction-DkJIou_e.js";
 import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CRBcFHLU.js";
 import { r as timingSafeEqual, t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
-import { n as LEGAL_JURISDICTIONS, t as JURISDICTION_SCHEMA } from "./Jurisdiction-DkJIou_e.js";
 import * as z from "zod";
 // packages/shared/src/ModerationPolicyDimensions.ts
 const MODERATION_QUALIFIER_INFO = {
@@ -1056,6 +1056,24 @@ function isInputQualifier(qualifier) {
 	return MODERATION_QUALIFIER_INFO[qualifier].fromInput === true;
 }
 const getModerationQualifiers = (category) => MODERATION_QUALIFIERS_BY_CATEGORY[category] ?? [];
+// packages/shared/src/TestInputReview.ts
+/** The reasons a test input can give for joining the review queue, as routed reviews have. */
+const TEST_INPUT_REVIEW_REASONS = ["sampled", "uncertain"];
+/**
+* Puts the asset in the human review queue with `reason`, whatever its decision (a clean or
+* allowed one too), exactly as the random sample or uncertainty routing would.
+*/
+const TEST_INPUT_REVIEW_SCHEMA = /* @__PURE__ */ lazySchema(() => z.object({ reason: z.enum(TEST_INPUT_REVIEW_REASONS) }).strict());
+// packages/shared/src/TestRegionalActions.ts
+/** Authenticated test inputs can add regional delivery restrictions without inventing evidence. */
+const TEST_REGIONAL_ACTIONS_SCHEMA = /* @__PURE__ */ lazySchema(() => z.array(z.object({
+	region: JURISDICTION_SCHEMA.exclude(["global"]),
+	action: z.enum([
+		"limit",
+		"age-restrict",
+		"block"
+	])
+}).strict()).max(LEGAL_JURISDICTIONS.length - 1).refine((entries) => new Set(entries.map((entry) => entry.region)).size === entries.length, "Choose each region once"));
 // packages/shared/src/TestImageGrid.ts
 /**
 * The visual encoding of test images (shared by images and video frames), independent of what the
@@ -1462,24 +1480,6 @@ const ringMatches = (samples) => {
 		white
 	} : void 0;
 };
-// packages/shared/src/TestInputReview.ts
-/** The reasons a test input can give for joining the review queue, as routed reviews have. */
-const TEST_INPUT_REVIEW_REASONS = ["sampled", "uncertain"];
-/**
-* Puts the asset in the human review queue with `reason`, whatever its decision (a clean or
-* allowed one too), exactly as the random sample or uncertainty routing would.
-*/
-const TEST_INPUT_REVIEW_SCHEMA = /* @__PURE__ */ lazySchema(() => z.object({ reason: z.enum(TEST_INPUT_REVIEW_REASONS) }).strict());
-// packages/shared/src/TestRegionalActions.ts
-/** Authenticated test inputs can add regional delivery restrictions without inventing evidence. */
-const TEST_REGIONAL_ACTIONS_SCHEMA = /* @__PURE__ */ lazySchema(() => z.array(z.object({
-	region: JURISDICTION_SCHEMA.exclude(["global"]),
-	action: z.enum([
-		"limit",
-		"age-restrict",
-		"block"
-	])
-}).strict()).max(LEGAL_JURISDICTIONS.length - 1).refine((entries) => new Set(entries.map((entry) => entry.region)).size === entries.length, "Choose each region once"));
 // packages/shared/src/TestTriggers.ts
 /** A project's test input key: 32 hexadecimal characters only its members can see. */
 const TEST_INPUT_KEY_PATTERN = /^[a-f0-9]{32}$/;

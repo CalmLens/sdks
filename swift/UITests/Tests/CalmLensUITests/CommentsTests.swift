@@ -402,5 +402,73 @@ import ViewInspector
     #expect(await transport.ssoTokens == ["clct_initial", "clct_refreshed"])
     #expect(await transport.postAttempts == 2)
   }
+
+  @Test func restrictedAuthorCannotLikeCommentsAndSortAttachUseAccentTint() async throws {
+    struct LikeTransport: CalmLensTransport {
+      let restricted: Bool
+      func send(_ request: HTTPRequest) async throws -> HTTPResponse {
+        if request.url.lastPathComponent == "sso" {
+          let sso = #"{"session":"sess_1","expiresAt":1800000000000,"author":{"authorId":"athr_1","name":"Ada","avatarUrl":null}}"#
+          return HTTPResponse(status: 200, headers: ["content-type": "application/json"], body: Data(sso.utf8))
+        }
+        let restrictionJSON = restricted ? #"{"status":"suspended","until":4102444800000}"# : "null"
+        let page = """
+        {
+          "thread": {
+            "threadId": "thr_1",
+            "status": "open",
+            "postCount": 1,
+            "settings": {
+              "signIn": { "sso": true, "email": false },
+              "reactions": true,
+              "avatarUploaderId": null,
+              "attachmentUploaderId": "upl_attach",
+              "sort": "newest",
+              "theme": { "colorScheme": "light", "light": { "primary": "#5b4cf5", "surface": null } },
+              "branding": false
+            }
+          },
+          "posts": [
+            {
+              "id": "post_other",
+              "parentId": null,
+              "depth": 0,
+              "author": { "authorId": "athr_2", "name": "Grace", "avatarUrl": null },
+              "body": "Hello",
+              "attachments": [],
+              "status": "published",
+              "featured": false,
+              "likes": 2,
+              "liked": false,
+              "own": false,
+              "replyCount": 0,
+              "createdAt": 1765000000000,
+              "editedAt": null
+            }
+          ],
+          "nextCursor": null,
+          "restriction": \(restrictionJSON)
+        }
+        """
+        return HTTPResponse(status: 200, headers: ["content-type": "application/json"], body: Data(page.utf8))
+      }
+    }
+
+    let unrestrictedModel = CommentsModel(projectId: "proj_1", thread: "article-1", baseURL: "https://api.example/v1",
+      humanCheck: NoHumanCheck(), transport: LikeTransport(restricted: false))
+    await unrestrictedModel.load("clct_user")
+    let unrestrictedView = CommentsContent(model: unrestrictedModel, messages: .comments)
+    let enabledLike = try unrestrictedView.inspect().find(viewWithAccessibilityIdentifier: "comment.post_other.like")
+    #expect(!enabledLike.isDisabled())
+    _ = try unrestrictedView.inspect().find(viewWithAccessibilityIdentifier: "comments.sort")
+    _ = try unrestrictedView.inspect().find(viewWithAccessibilityIdentifier: "comments.attach")
+
+    let restrictedModel = CommentsModel(projectId: "proj_1", thread: "article-1", baseURL: "https://api.example/v1",
+      humanCheck: NoHumanCheck(), transport: LikeTransport(restricted: true))
+    await restrictedModel.load("clct_user")
+    let restrictedView = CommentsContent(model: restrictedModel, messages: .comments)
+    let disabledLike = try restrictedView.inspect().find(viewWithAccessibilityIdentifier: "comment.post_other.like")
+    #expect(disabledLike.isDisabled())
+  }
 }
 #endif

@@ -140,7 +140,7 @@ export interface ViewerTextOptions {
    * `text` or `getText`, the viewer shows `content.extractedText` when it is inline, and otherwise
    * reads a text asset's `original` file.
    */
-  getText?: () => Promise<string>;
+  getText?: (signal?: AbortSignal) => Promise<string>;
 }
 
 export type TextViewerOptions = ViewerOptions & ViewerTextOptions;

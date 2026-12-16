@@ -18,6 +18,8 @@ final class Plugin
         add_filter('get_comments_number', [self::class, 'commentsNumber'], 10, 2);
         add_filter('the_posts', [self::class, 'primeCounts'], 10, 2);
         add_action('pre_comment_on_post', [self::class, 'refuseNativeComment']);
+        add_filter('wp_privacy_personal_data_exporters', [Privacy::class, 'registerExporters']);
+        add_filter('wp_privacy_personal_data_erasers', [Privacy::class, 'registerErasers']);
     }
 
     /** The author ID of a WordPress user, in sign-in tokens and imported comments alike. */

@@ -59,6 +59,28 @@ final class Api
         return $this->request('GET', '/projects/' . rawurlencode($projectId) . '/settings');
     }
 
+    /** `GET /projects/:projectId/authors?email=...`: finds authors whose profile carries this email address. */
+    public function listAuthorsByEmail(string $projectId, string $email, ?string $cursor = null): array
+    {
+        $query = 'email=' . rawurlencode(strtolower(trim($email)));
+        if ($cursor !== null && $cursor !== '') {
+            $query .= '&cursor=' . rawurlencode($cursor);
+        }
+        return $this->request('GET', '/projects/' . rawurlencode($projectId) . '/authors?' . $query);
+    }
+
+    /** `GET /projects/:projectId/authors/:authorId/export`: everything CalmLens holds about the author. */
+    public function exportAuthor(string $projectId, string $authorId): array
+    {
+        return $this->request('GET', '/projects/' . rawurlencode($projectId) . '/authors/' . rawurlencode($authorId) . '/export');
+    }
+
+    /** `DELETE /projects/:projectId/authors/:authorId`: erases the author's profile, likes and post text. */
+    public function deleteAuthor(string $projectId, string $authorId): array
+    {
+        return $this->request('DELETE', '/projects/' . rawurlencode($projectId) . '/authors/' . rawurlencode($authorId));
+    }
+
     /**
      * `POST /projects/:projectId/discussion-imports`: imports up to 1,000 posts, parents first. Posts
      * imported before are skipped, or with `$update` take their text and status from the lines.

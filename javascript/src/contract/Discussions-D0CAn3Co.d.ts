@@ -1,3 +1,4 @@
+import { n as ClassificationCategory } from "./Classification-CcGWmptb.js";
 import * as zod from "zod";
 /**
  * CalmLens Discussions: hosted threads and posts for a project's pages (comments, forums, Q&A).
@@ -173,6 +174,7 @@ interface WidgetPost {
   replyCount: number;
   createdAt: number;
   editedAt: number | null;
+  removedCategories?: ClassificationCategory[];
   replies?: WidgetPost[];
 }
 /** What the widget needs about the thread and the project to render. */

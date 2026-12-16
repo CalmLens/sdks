@@ -2053,6 +2053,34 @@ final class MockServerClientTest extends TestCase
         self::assertStringContainsString('overlays.0.text=', $url);
     }
 
+    public function testSignAssetUrlValidatesOverlayTextCharactersAndLength(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+
+        $valid = $client->cdn->signAssetUrl([
+            'assetId' => 'ast_1',
+            'transform' => ['overlays' => [['text' => str_repeat('a', 100)]]],
+        ]);
+        self::assertStringContainsString('overlays.0.text=', $valid->url);
+
+        foreach ([
+            ['overlays' => [['text' => 'Hi 👋']]],
+            ['overlays' => [['text' => '']]],
+            ['overlays' => [['text' => str_repeat('a', 101)]]],
+            'width=640,overlays.0.text=Hi 👋',
+            'width=640,overlays.0.text=' . str_repeat('a', 101),
+        ] as $invalidTransform) {
+            self::assertSame(
+                SdkErrorCodes::INVALID_ARGUMENT,
+                self::code(fn () => $client->cdn->signAssetUrl([
+                    'assetId' => 'ast_1',
+                    'transform' => $invalidTransform,
+                ])),
+            );
+        }
+    }
+
     public function testBundleAggregatesChildDecisionsAndRegions(): void
     {
         $childDecision = static fn (string $name): MockDecision => match ($name) {

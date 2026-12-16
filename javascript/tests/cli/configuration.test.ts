@@ -202,6 +202,61 @@ test("parseConfiguration and planConfiguration validate metadata field icon agai
   expect(() => planConfiguration(file, state)).toThrow(ConfigurationError);
 });
 
+test("parseConfiguration and planConfiguration reject unknown keys in uploaders, lenses, metadataFields, policies, and settings", async () => {
+  expect(() =>
+    parseConfiguration(
+      JSON.stringify({
+        uploaders: { avatars: { name: "Avatars", maxFileSizeBytes: 1024 } },
+      }),
+    ),
+  ).toThrow(/uploader "avatars".*"maxFileSizeBytes"/);
+
+  expect(() =>
+    parseConfiguration(
+      JSON.stringify({
+        uploaders: {
+          avatars: {
+            name: "Avatars",
+            processingOptions: { features: { ocr: { enabled: true, extra: 1 } } },
+          },
+        },
+      }),
+    ),
+  ).toThrow(/processingOptions\.features\.ocr.*"extra"/);
+
+  expect(() =>
+    parseConfiguration(JSON.stringify({ lenses: { card: { name: "Card", width: 640 } } })),
+  ).toThrow(/lens "card".*"width"/);
+
+  expect(() =>
+    parseConfiguration(
+      JSON.stringify({
+        metadataFields: { sku: { title: "SKU", type: "string", unknownProp: true } },
+      }),
+    ),
+  ).toThrow(/metadata field "sku".*"unknownProp"/);
+
+  expect(() =>
+    parseConfiguration(
+      JSON.stringify({ policies: { Rules: { presetId: "general-community", extra: true } } }),
+    ),
+  ).toThrow(/policy "Rules".*"extra"/);
+
+  expect(() => parseConfiguration(JSON.stringify({ settings: { retentionDays: 30 } }))).toThrow(
+    /settings.*"retentionDays"/,
+  );
+
+  expect(() =>
+    parseConfiguration(JSON.stringify({ settings: { discussions: { unknownFlag: true } } })),
+  ).toThrow(/settings\.discussions.*"unknownFlag"/);
+
+  const file = {
+    uploaders: { avatars: { name: "Avatars", maxFileSizeBytes: 1024 } as never },
+  };
+  const state = await readConfigurationState((await newClient()).client, file);
+  expect(() => planConfiguration(file, state)).toThrow(/uploader "avatars".*"maxFileSizeBytes"/);
+});
+
 test("the CLI's plan prints the differences and changes nothing", async () => {
   const { buildCli } = await import("./build");
   const { command, cleanup } = await buildCli("node");

@@ -186,8 +186,28 @@
       },
       "default": "./esm/elements.js"
     },
-    "./styles.css": "./esm/styles.css",
-    "./comments.css": "./esm/comments.css",
+    "./styles.css": {
+      "import": {
+        "types": "./esm/styles.css.d.ts",
+        "default": "./esm/styles.css"
+      },
+      "require": {
+        "types": "./cjs/styles.css.d.ts",
+        "default": "./esm/styles.css"
+      },
+      "default": "./esm/styles.css"
+    },
+    "./comments.css": {
+      "import": {
+        "types": "./esm/comments.css.d.ts",
+        "default": "./esm/comments.css"
+      },
+      "require": {
+        "types": "./cjs/comments.css.d.ts",
+        "default": "./esm/comments.css"
+      },
+      "default": "./esm/comments.css"
+    },
     "./testing": {
       "import": {
         "types": "./esm/testing.d.ts",

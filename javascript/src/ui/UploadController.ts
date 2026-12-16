@@ -6,6 +6,7 @@ import type {
   UploadedAsset,
 } from "../client/CalmLensTypes";
 import { decodeClientToken } from "../contract/ClientToken.js";
+import { HUMAN_CHECK_REQUIRED_ERROR_CODE } from "../contract/HumanCheck";
 import type { CalmLensMessages } from "./Messages";
 import { createProgressFetch } from "./ProgressFetch";
 import { isSafePreviewUri } from "./SafeUrl";
@@ -311,6 +312,17 @@ const FAILURE_REASON_ERROR_CODES: Record<string, string> = {
 const failureReasonErrorCode = (reason: string | null | undefined): string | undefined =>
   reason ? FAILURE_REASON_ERROR_CODES[reason] : undefined;
 
+const isTerminalHumanCheckError = (error: unknown): boolean => {
+  if (!error || typeof error !== "object") return false;
+  if ((error as { code?: unknown }).code === "turnstile/failed") {
+    return true;
+  }
+  if (CalmLensError.isCalmLensError(error) && error.code === HUMAN_CHECK_REQUIRED_ERROR_CODE) {
+    return isTerminalHumanCheckError(error.cause);
+  }
+  return false;
+};
+
 /** A custom upload is settled once it has a status other than `pending`, or reports none. */
 const checkedCustomUpload = (id: string, status?: AssetModerationStatus): CheckedAsset => ({
   id,
@@ -359,9 +371,10 @@ export class UploadController<F extends UploadFile = UploadFile> {
   /** The project ID learned from the uploader's theme when omitted from options. */
   #siteProjectId?: string;
   /** The human check started when files were picked, while it runs. */
-  #humanCheckRun?: Promise<void>;
+  #humanCheckRun?: Promise<unknown>;
   #humanCheckState?: "waiting" | "interactive";
   #humanCheckAbort?: AbortController;
+  #humanCheckFailure?: unknown;
 
   constructor(
     options: UploadControllerOptions<F>,
@@ -513,7 +526,10 @@ export class UploadController<F extends UploadFile = UploadFile> {
     });
     this.#set([...this.#snapshot.items, ...added], notice);
     for (const item of added) if (item.stage === "failed") this.#options.onFailed?.(item);
-    if (added.some((item) => item.stage !== "failed")) this.#prepareHumanCheck();
+    if (added.some((item) => item.stage !== "failed")) {
+      if (!this.#humanCheckRun) this.#humanCheckFailure = undefined;
+      this.#prepareHumanCheck();
+    }
     this.#pump();
   }
 
@@ -550,7 +566,14 @@ export class UploadController<F extends UploadFile = UploadFile> {
     const run = Promise.resolve(
       client.passHumanCheck?.({ mode, action: "upload" }, { signal: abort.signal }),
     )
-      .catch(() => undefined)
+      .then(
+        () => undefined,
+        (error) => {
+          if (abort.signal.aborted || !isTerminalHumanCheckError(error)) return undefined;
+          this.#humanCheckFailure = error;
+          return error;
+        },
+      )
       .finally(() => {
         if (this.#humanCheckRun === run) {
           this.#humanCheckRun = undefined;
@@ -597,6 +620,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
     if (!item || item.errorCode?.startsWith("file/") || item.refusal !== undefined) return;
     const pending = item.stage === "complete" && item.status === "pending";
     if (item.stage !== "failed" && !(pending && this.#checks.has(key))) return;
+    this.#humanCheckFailure = undefined;
     this.#update(key, {
       stage: "queued",
       progress: null,
@@ -652,6 +676,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
     this.#humanCheckAbort = undefined;
     this.#humanCheckRun = undefined;
     this.#humanCheckState = undefined;
+    this.#humanCheckFailure = undefined;
     for (const abort of this.#aborts.values()) abort.abort();
     this.#aborts.clear();
     this.#checks.clear();
@@ -918,7 +943,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
             humanCheck: this.#humanCheckState ?? "waiting",
             progress: null,
           });
-          await this.#humanCheckRun;
+          const preparedError = await this.#humanCheckRun;
           if (signal.aborted) {
             throw new CalmLensError(SDK_ERROR_CODES.CANCELLED, {
               message: "The upload was cancelled",
@@ -928,6 +953,9 @@ export class UploadController<F extends UploadFile = UploadFile> {
           if (current?.stage === "uploading" && current.humanCheck) {
             this.#update(key, { humanCheck: undefined, progress: 0 });
           }
+          if (preparedError !== undefined) throw preparedError;
+        } else if (this.#humanCheckFailure !== undefined) {
+          throw this.#humanCheckFailure;
         }
         const type = file.type || "application/octet-stream";
         return checkedUploaderUpload(

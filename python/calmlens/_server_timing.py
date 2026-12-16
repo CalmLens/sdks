@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from types import MappingProxyType
 from typing import Mapping
 
 _DURATION = re.compile(r"[0-9]+(\.[0-9]+)?")
@@ -18,9 +17,13 @@ class ServerTiming:
     #: Milliseconds the API spent handling the request, from receiving it to answering.
     total_ms: float
     #: Milliseconds of each named part of that time, such as ``db``, ``moderation`` or ``upload-body``.
-    phases: Mapping[str, float] = field(default_factory=lambda: MappingProxyType({}))
+    phases: Mapping[str, float] = field(default_factory=dict)
     #: True when the request was the first one a freshly started API instance handled.
     cold: bool = False
+
+    def __post_init__(self) -> None:
+        # Keep a plain dict so dataclasses.asdict() works without failing on MappingProxyType.
+        object.__setattr__(self, "phases", dict(self.phases))
 
 
 def _split(value: str, separator: str) -> list[str]:
@@ -77,7 +80,7 @@ def parse_server_timing(value: str | None) -> ServerTiming | None:
             phases[name] = duration
     if total is None:
         return None
-    return ServerTiming(total, MappingProxyType(phases), cold)
+    return ServerTiming(total, phases, cold)
 
 
 def client_overhead_ms(duration_ms: float, timing: ServerTiming | None) -> float | None:

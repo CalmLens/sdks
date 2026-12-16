@@ -152,7 +152,7 @@ struct CommentsContent: View {
       Text(messages["sortNewest"]).tag("newest")
       Text(messages["sortOldest"]).tag("oldest")
       Text(messages["sortTop"]).tag("top")
-    }.pickerStyle(.menu).disabled(model.busy).accessibilityIdentifier("comments.sort")
+    }.pickerStyle(.menu).tint(style.accent).disabled(model.busy).accessibilityIdentifier("comments.sort")
     if !thread.isOpen {
       Text(messages["closed"]).accessibilityIdentifier("comments.closed")
     } else if model.signedIn && model.restriction != nil {
@@ -371,7 +371,7 @@ struct CommentRow: View {
     HStack(spacing: 12) {
       if thread.reactions {
         Button(likeText) { Task { await model.toggleLike(comment) } }
-          .disabled(!model.signedIn || comment.own)
+          .disabled(!model.signedIn || model.restriction != nil || comment.own)
           .padding(.vertical, 6)
           .contentShape(Rectangle())
           .accessibilityLabel(messages["like"])
@@ -480,6 +480,7 @@ private struct CommentBox<Content: View>: View {
         } label: {
           Label(messages["attach"], systemImage: "paperclip")
         }
+        .tint(style.accent)
         .disabled(files.wrappedValue.count >= 4)
         .accessibilityIdentifier("comments.attach")
       }

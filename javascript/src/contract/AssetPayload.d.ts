@@ -1,7 +1,5 @@
 type AssetDataInput = Blob | Response | ReadableStream<Uint8Array>;
-type AssetBufferInput = ArrayBuffer | (Uint8Array & {
-  write(string: string, offset?: number, length?: number, encoding?: string): number;
-});
+type AssetBufferInput = ArrayBuffer | Uint8Array;
 type AssetBinaryPayloadInput = {
   plainText: string;
   base64?: never;

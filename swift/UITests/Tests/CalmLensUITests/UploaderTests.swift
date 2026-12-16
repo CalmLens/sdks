@@ -3,11 +3,17 @@
 import CalmLens
 import Foundation
 import Testing
+import UniformTypeIdentifiers
+import ViewInspector
 
 @testable import CalmLensUI
 
 /// The uploader tells the app about each file it couldn't upload.
 @MainActor @Suite struct UploaderTests {
+  struct DummyFilePicker: CalmLensFilePicker {
+    func pick(from source: CalmLensFileSource, multiple: Bool, accept: [UTType]) async -> [PickedFile] { [] }
+  }
+
   struct Refusing: CalmLensTransport {
     func send(_ request: HTTPRequest) async throws -> HTTPResponse {
       HTTPResponse(status: 413, headers: ["Content-Type": "application/json"],
@@ -28,6 +34,28 @@ import Testing
     #expect(failures.first?.assetId == nil)
     #expect(outcomes.isEmpty)
     #expect(model.items.first?.stage == .failed)
+  }
+
+  @Test func mediaPickerFiltersSourcesEvenWithCustomFilePickerAndHidesCameraOnSimulatorOrMac() throws {
+    let available = AcceptedTypes("image/*,video/*").available(CalmLensFileSource.allCases)
+    #if !os(iOS) || targetEnvironment(simulator)
+      #expect(!available.contains(.camera))
+    #endif
+    #expect(available.contains(.photos))
+    #expect(available.contains(.files))
+
+    let pdfPicker = CalmLensMediaPicker(
+      projectId: "proj_1",
+      token: "clct_1",
+      accept: "application/pdf",
+      uploaderId: "upl_1",
+      sources: CalmLensFileSource.allCases,
+      filePicker: DummyFilePicker(),
+      onSelect: { _ in }
+    )
+    _ = try pdfPicker.inspect().find(viewWithAccessibilityIdentifier: "picker.add.files")
+    #expect((try? pdfPicker.inspect().find(viewWithAccessibilityIdentifier: "picker.add.photos")) == nil)
+    #expect((try? pdfPicker.inspect().find(viewWithAccessibilityIdentifier: "picker.add.camera")) == nil)
   }
 }
 #endif

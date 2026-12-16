@@ -1,5 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, mock, onTestFinished } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock, onTestFinished, spyOn } from "bun:test";
 import { fireEvent, waitFor, within } from "@testing-library/dom";
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { CalmLensImage } from "../src/react";
 import { createMediaPicker, enableHls, type PickedAsset, type PickerPage } from "../src/ui";
 import { MEDIA_BINDINGS, type Mounted } from "./media-bindings";
 
@@ -691,5 +695,45 @@ describe("createMediaPicker remount", () => {
     fireEvent.click(view.getByRole("button", { name: messages.pickerSelect }));
     await waitFor(() => expect(selected).toHaveLength(1));
     expect(selected[0]?.map((item) => item.id)).toEqual(["ast_remount"]);
+  });
+
+  it("handles onExpired on React CalmLensImage without forwarding it onto the img element", async () => {
+    const errorSpy = spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => errorSpy.mockRestore());
+
+    const container = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(container);
+    onTestFinished(() => {
+      root.unmount();
+      container.remove();
+    });
+
+    const onExpired = mock(async () => "https://cdn.calmlens.com/v1/assets/proj_1/ast_fresh");
+    flushSync(() =>
+      root.render(
+        createElement(CalmLensImage, {
+          src: `${ASSET}?token=expired`,
+          alt: "Signed",
+          onExpired,
+        }),
+      ),
+    );
+
+    const image = container.querySelector("img")!;
+    expect(image.hasAttribute("onexpired")).toBe(false);
+    expect(image.hasAttribute("onExpired")).toBe(false);
+    expect((image as unknown as Record<string, unknown>).onExpired).toBeUndefined();
+    const unknownPropWarnings = errorSpy.mock.calls.filter(([msg]) =>
+      String(msg).includes("onExpired"),
+    );
+    expect(unknownPropWarnings).toEqual([]);
+
+    fireEvent.error(image);
+    await waitFor(() => expect(onExpired).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(image.getAttribute("src")).toBe(
+        "https://cdn.calmlens.com/v1/assets/proj_1/ast_fresh/rendered/@2xl",
+      ),
+    );
   });
 });

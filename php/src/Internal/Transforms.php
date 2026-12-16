@@ -198,6 +198,10 @@ final class Transforms
             return $value === 'transparent' || preg_match(self::HEX_COLOUR, str_starts_with($value, '#') ? $value : "#$value") === 1;
         }
         if ($pattern === 'overlays.*.text') {
+            $length = mb_strlen($value, 'UTF-8');
+            if ($length < 1 || $length > 100) {
+                return false;
+            }
             foreach (mb_str_split($value, 1, 'UTF-8') as $character) {
                 $codePoint = mb_ord($character, 'UTF-8');
                 if ($codePoint === false || ($codePoint !== 0x0a && !self::overlayCharacter($character, $codePoint))) {

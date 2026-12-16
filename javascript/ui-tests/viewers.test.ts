@@ -1,5 +1,18 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from "bun:test";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  mock,
+  onTestFinished,
+} from "bun:test";
 import { fireEvent, waitFor, within } from "@testing-library/dom";
+import { createElement, StrictMode } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { CalmLensSpreadsheetViewer } from "../src/react";
 import { enablePdf, type ViewerAsset } from "../src/ui";
 import { resetMissingLibraryWarnings } from "../src/ui/MediaLibraries";
 import { makePdf } from "./pdf-fixture";
@@ -511,5 +524,88 @@ describe.each(VIEWER_BINDINGS)("$name asset viewers", (binding) => {
       expect(view.queryByRole("tablist")).toBeNull();
       expect(within(cell.closest("tr")!).getByRole("rowheader").textContent).toBe("2");
     });
+  });
+});
+
+describe("React CalmLensSpreadsheetViewer StrictMode", () => {
+  const spreadsheet = asset({
+    type: "multimedia-document",
+    content: {
+      format: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      rendered: null,
+      preview: null,
+    },
+  });
+
+  it("issues at most one getText fetch in React StrictMode and aborts on real unmount", async () => {
+    const signals: AbortSignal[] = [];
+    let resolveText!: (value: string) => void;
+    const getText = mock(
+      (signal?: AbortSignal) =>
+        new Promise<string>((resolve) => {
+          if (signal) signals.push(signal);
+          resolveText = resolve;
+        }),
+    );
+
+    const container = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(container);
+    onTestFinished(() => {
+      root.unmount();
+      container.remove();
+    });
+
+    flushSync(() =>
+      root.render(
+        createElement(
+          StrictMode,
+          null,
+          createElement(CalmLensSpreadsheetViewer, {
+            src: publicUrl("original"),
+            asset: spreadsheet,
+            getText,
+            messages,
+          }),
+        ),
+      ),
+    );
+
+    expect(getText).toHaveBeenCalledTimes(1);
+    expect(signals).toHaveLength(1);
+    expect(signals[0]!.aborted).toBe(false);
+
+    resolveText('# Sheet "Only"\nRow 1: A=one\n');
+    const cell = await waitFor(() => within(container).getByRole("cell", { name: "one" }));
+    expect(cell.textContent).toBe("one");
+    expect(getText).toHaveBeenCalledTimes(1);
+
+    // A real unmount before a separate pending getText resolves aborts its signal.
+    let resolvePending!: (value: string) => void;
+    const abortSignals: AbortSignal[] = [];
+    const pendingGetText = mock(
+      (signal?: AbortSignal) =>
+        new Promise<string>((resolve) => {
+          if (signal) abortSignals.push(signal);
+          resolvePending = resolve;
+        }),
+    );
+    const container2 = document.body.appendChild(document.createElement("div"));
+    const root2 = createRoot(container2);
+    flushSync(() =>
+      root2.render(
+        createElement(CalmLensSpreadsheetViewer, {
+          src: publicUrl("original"),
+          asset: spreadsheet,
+          getText: pendingGetText,
+          messages,
+        }),
+      ),
+    );
+    expect(abortSignals[0]?.aborted).toBe(false);
+    root2.unmount();
+    container2.remove();
+    await Promise.resolve();
+    expect(abortSignals[0]?.aborted).toBe(true);
+    resolvePending("");
   });
 });

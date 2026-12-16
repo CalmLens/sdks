@@ -1,4 +1,4 @@
-import { u as DiscussionSettings } from "./Discussions-CEgqpMM1.js";
+import { u as DiscussionSettings } from "./Discussions-D0CAn3Co.js";
 export declare const PROJECT_ORIGINS_MAX = 20;
 type DiscussionSettingsPatch = Partial<Omit<DiscussionSettings, "signIn">> & {
   signIn?: Partial<DiscussionSettings["signIn"]>;

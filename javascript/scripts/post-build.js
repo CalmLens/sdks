@@ -222,6 +222,10 @@ function writeStylesheet() {
     path.join(__dirname, "..", "esm", "comments.css"),
     `${COMMENTS_STYLES.trim()}\n`,
   );
+  for (const targetDir of ["esm", "cjs"]) {
+    fs.writeFileSync(path.join(__dirname, "..", targetDir, "styles.css.d.ts"), "export {};\n");
+    fs.writeFileSync(path.join(__dirname, "..", targetDir, "comments.css.d.ts"), "export {};\n");
+  }
 }
 
 writeModuleTypeMarkers();

@@ -30,6 +30,12 @@ namespace CalmLens\WordPress\Tests {
         public static array $remoteRequests = [];
         /** @var ?\Closure(string, array<string, mixed>): array{response: array{code: int}, body: string} */
         public static ?\Closure $remoteHandler = null;
+        /** @var array<string, \WP_User> */
+        public static array $usersByEmail = [];
+        /** @var list<array{hook: string, callback: callable, priority: int, args: int}> */
+        public static array $filters = [];
+        /** @var list<array{hook: string, callback: callable, priority: int, args: int}> */
+        public static array $actions = [];
 
         public static function reset(): void
         {
@@ -45,6 +51,9 @@ namespace CalmLens\WordPress\Tests {
             self::$isAdmin = false;
             self::$remoteRequests = [];
             self::$remoteHandler = null;
+            self::$usersByEmail = [];
+            self::$filters = [];
+            self::$actions = [];
         }
 
         public static function post(int $id, string $status = 'publish', string $password = '', string $commentStatus = 'open', int $commentCount = 0): \WP_Post
@@ -350,5 +359,25 @@ namespace {
 
     function submit_button(): void
     {
+    }
+
+    function add_filter(string $hookName, callable $callback, int $priority = 10, int $acceptedArgs = 1): true
+    {
+        FakeWordPress::$filters[] = ['hook' => $hookName, 'callback' => $callback, 'priority' => $priority, 'args' => $acceptedArgs];
+        return true;
+    }
+
+    function add_action(string $hookName, callable $callback, int $priority = 10, int $acceptedArgs = 1): true
+    {
+        FakeWordPress::$actions[] = ['hook' => $hookName, 'callback' => $callback, 'priority' => $priority, 'args' => $acceptedArgs];
+        return true;
+    }
+
+    function get_user_by(string $field, int|string $value): WP_User|false
+    {
+        if ($field === 'email') {
+            return FakeWordPress::$usersByEmail[strtolower(trim((string) $value))] ?? false;
+        }
+        return false;
     }
 }

@@ -1088,6 +1088,21 @@ class RequestTimingTests(unittest.TestCase):
         self.assertAlmostEqual(attempts[0].client_overhead_ms, 1240 - 380.5)
         self.assertIn("server 380 ms: moderation 210, db 120; client 860 ms", logs.records[0].getMessage())
 
+    def test_server_timing_supports_dataclasses_asdict(self):
+        import dataclasses
+        attempts = []
+        header = "total;dur=50.5, db;dur=12.5, moderation;dur=30.0"
+        client, _ = self._client([Response(ASSET, 200, {"Server-Timing": header})], attempts)
+        client.assets.retrieve(asset_id="a")
+        timing = attempts[0].server_timing
+        self.assertIsNotNone(timing)
+        self.assertEqual(
+            dataclasses.asdict(timing),
+            {"total_ms": 50.5, "phases": {"db": 12.5, "moderation": 30.0}, "cold": False},
+        )
+        attempt_dict = dataclasses.asdict(attempts[0])
+        self.assertEqual(attempt_dict["server_timing"]["phases"], {"db": 12.5, "moderation": 30.0})
+
     def test_an_api_error_carries_the_final_attempts_timing(self):
         attempts = []
         client, clock = self._client(

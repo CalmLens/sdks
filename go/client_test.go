@@ -298,6 +298,52 @@ func TestMultipartLeavesTheWaitChoiceToTheServer(t *testing.T) {
 	}
 }
 
+func TestMultipartInfersPartSizeFromLenAndSeekableReaders(t *testing.T) {
+	c, h := setup(t)
+	ctx := context.Background()
+	total := int64(10)
+
+	reader := bytes.NewReader([]byte("skip-hello"))
+	if _, err := reader.Seek(5, io.SeekStart); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Assets.Create(ctx, SubmitAssetOptions{
+		Name:             "part.txt",
+		TotalSizeInBytes: &total,
+		Part:             &Content{Type: "text/plain", Data: reader, PartNumber: 1, IsFinal: false},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, file := h.form(t, 0); string(file) != "hello" || h.last().URL.Query().Get("sizeInBytes") != "5" {
+		t.Fatalf("bytes.Reader part = %q, sizeInBytes = %q", file, h.last().URL.Query().Get("sizeInBytes"))
+	}
+
+	buf := bytes.NewBufferString("world")
+	if _, err := c.Assets.UploadPart(ctx, UploadAssetPartOptions{
+		AssetID: "a",
+		Part:    Content{Type: "text/plain", Data: buf, PartNumber: 2, IsFinal: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if string(h.bodies[1]) != "world" || h.last().URL.Query().Get("sizeInBytes") != "5" {
+		t.Fatalf("bytes.Buffer part = %q, sizeInBytes = %q", h.bodies[1], h.last().URL.Query().Get("sizeInBytes"))
+	}
+
+	seekReader := bytes.NewReader([]byte("prefix-tail"))
+	if _, err := seekReader.Seek(7, io.SeekStart); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Assets.UploadPart(ctx, UploadAssetPartOptions{
+		AssetID: "a",
+		Part:    Content{Type: "text/plain", Data: onlySeeker{seekReader}, PartNumber: 3, IsFinal: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if string(h.bodies[2]) != "tail" || h.last().URL.Query().Get("sizeInBytes") != "4" {
+		t.Fatalf("onlySeeker part = %q, sizeInBytes = %q", h.bodies[2], h.last().URL.Query().Get("sizeInBytes"))
+	}
+}
+
 func TestIdempotencyKeysAreSentAndReusedAcrossRetries(t *testing.T) {
 	c, h := setup(t)
 	ctx := context.Background()
@@ -348,7 +394,7 @@ func TestValidation(t *testing.T) {
 		{SubmitAssetOptions{Name: "x", Content: &Content{Bytes: []byte("x")}}, CodeUploadUnsupportedType},
 		{SubmitAssetOptions{Name: "x", Part: &Content{Type: " ", Bytes: []byte("x"), IsFinal: true}}, CodeUploadUnsupportedType},
 		{SubmitAssetOptions{Name: "x", Part: &Content{Type: "text/plain", Base64: Ptr("YWJ"), IsFinal: true}}, CodeUploadPayloadInvalid},
-		{SubmitAssetOptions{Name: "x", Part: &Content{Type: "text/plain", Data: strings.NewReader("x"), IsFinal: true}}, CodeUploadPayloadInvalid},
+		{SubmitAssetOptions{Name: "x", Part: &Content{Type: "text/plain", Data: io.MultiReader(strings.NewReader("x")), IsFinal: true}}, CodeUploadPayloadInvalid},
 		// Only a bundle is created by its type, and it has no content of its own.
 		{SubmitAssetOptions{Name: "x", Type: AssetTypeImage, Content: &Content{Type: "image/png", Bytes: []byte("x")}}, CodeSDKInvalidArgument},
 		{SubmitAssetOptions{Name: "x", Type: AssetTypeBundle, Content: &Content{Type: "text/plain", PlainText: Ptr("x")}}, CodeSDKInvalidArgument},

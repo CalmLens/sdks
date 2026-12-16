@@ -19,20 +19,102 @@ import {
 const shouldFallbackToOriginal = (status: number, code?: string) =>
   status === 404 || (status === 403 && code === "signed-url/not-granted");
 
+interface InFlightTextRead {
+  promise: Promise<string>;
+  abort: AbortController;
+  waiters: number;
+  aborted: boolean;
+}
+
+const inFlightTextReads = new WeakMap<
+  NonNullable<ViewerTextOptions["getText"]>,
+  Map<string, InFlightTextRead>
+>();
+
+/**
+ * Calls `getText(signal)` once per active in-flight read and defers aborting across a synchronous
+ * unmount/remount (such as React `<StrictMode>`) so duplicate fetches are avoided.
+ */
+const callGetText = (
+  getText: NonNullable<ViewerTextOptions["getText"]>,
+  assetKey: string,
+  signal: AbortSignal,
+): Promise<string> => {
+  if (signal.aborted) {
+    return Promise.reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+  }
+  let byAsset = inFlightTextReads.get(getText);
+  if (!byAsset) {
+    byAsset = new Map();
+    inFlightTextReads.set(getText, byAsset);
+  }
+  let entry = byAsset.get(assetKey);
+  if (entry && !entry.aborted) {
+    entry.waiters += 1;
+  } else {
+    const abort = new AbortController();
+    let promise: Promise<string>;
+    try {
+      promise = Promise.resolve(getText(abort.signal));
+    } catch (error) {
+      promise = Promise.reject(error);
+    }
+    entry = { promise, abort, waiters: 1, aborted: false };
+    byAsset.set(assetKey, entry);
+    const currentEntry = entry;
+    void promise
+      .finally(() => {
+        if (byAsset?.get(assetKey) === currentEntry) byAsset.delete(assetKey);
+      })
+      .catch(() => {});
+  }
+
+  const current = entry;
+  return new Promise<string>((resolve, reject) => {
+    const onAbort = () => {
+      current.waiters -= 1;
+      if (current.waiters <= 0) {
+        queueMicrotask(() => {
+          if (current.waiters <= 0 && !current.aborted) {
+            current.aborted = true;
+            if (byAsset?.get(assetKey) === current) byAsset.delete(assetKey);
+            current.abort.abort();
+          }
+        });
+      }
+      reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    current.promise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (error) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(error);
+      },
+    );
+  });
+};
+
 /**
  * The text to show: `text`, then `getText`, then the inline `content.extractedText`, then a text
  * asset's `rendered` file (falling back to `original` when `rendered` is not granted or missing,
  * capped at 2 MiB via streaming read).
  */
 const readText = async (
-  { asset, text, getText }: ViewerOptions & ViewerTextOptions,
+  { asset, text, getText, viewerClaims }: ViewerOptions & ViewerTextOptions,
   urls: ViewerUrls,
   signal: AbortSignal,
 ): Promise<{ text: string; truncated: boolean }> => {
   if (text !== undefined) {
     return { text, truncated: false };
   }
-  if (getText) return { text: await getText(), truncated: false };
+  if (getText) {
+    const assetKey = JSON.stringify([asset.projectId ?? null, asset.id, viewerClaims ?? null]);
+    return { text: await callGetText(getText, assetKey, signal), truncated: false };
+  }
   const extracted = asset.content?.extractedText;
   if (extracted?.type === "string") return { text: extracted.content, truncated: false };
   if (asset.type === "plaintext-document") {

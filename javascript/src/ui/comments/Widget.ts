@@ -230,6 +230,25 @@ type SignInStep =
 const isVisible = (comment: WidgetPost) =>
   comment.status === "published" || comment.status === "limited";
 
+const CATEGORY_LABELS: Record<string, string> = {
+  sexual: "Sexual content",
+  violence: "Violence",
+  "self-harm": "Self-harm",
+  harassment: "Harassment",
+  hate: "Hate",
+  "criminal-activity": "Criminal activity",
+  "personal-information": "Personal information",
+  profanity: "Profanity",
+  spam: "Spam",
+};
+
+const formatCategoryName = (category: string): string =>
+  CATEGORY_LABELS[category] ??
+  category
+    .split("-")
+    .map((part, index) => (index === 0 ? part.charAt(0).toUpperCase() + part.slice(1) : part))
+    .join(" ");
+
 const THREAD_URL_MAX_LENGTH = 2048;
 const THREAD_TITLE_MAX_LENGTH = 300;
 
@@ -314,6 +333,7 @@ class CommentsWidgetView implements CommentsWidget {
   readonly #humanCheckSlot = el("div", { "data-cl-part": "comments-human-check-slot" });
   #signInCheckInteractive = false;
   #signInCheckingHuman = false;
+  #signInAttempt = 0;
   /** The human check running before a comment is posted, shared by posts waiting on it. */
   #passing?: Promise<void>;
   #postCheck?: HumanCheck;
@@ -945,14 +965,15 @@ class CommentsWidgetView implements CommentsWidget {
     } else if (message.type === "post") {
       const existing = this.#find(message.post.id);
       if (existing) {
-        const featuredChanged = existing.featured !== message.post.featured;
+        const orderChanged =
+          existing.featured !== message.post.featured || existing.status !== message.post.status;
         Object.assign(existing, {
           ...message.post,
           liked: existing.liked,
           own: existing.own,
           replies: existing.replies,
         });
-        if (featuredChanged && !existing.parentId) this.#sortComments();
+        if (orderChanged && !existing.parentId) this.#sortComments();
       } else {
         const comment = {
           ...message.post,
@@ -1007,15 +1028,10 @@ class CommentsWidgetView implements CommentsWidget {
       list.push(comment);
       const parent = this.#find(comment.parentId);
       if (parent && isVisible(comment)) parent.replyCount += 1;
-    } else if (this.#sort === "oldest") {
-      if (this.#nextCursor) return false;
-      list.push(comment);
-    } else if (comment.featured) {
-      list.unshift(comment);
     } else {
-      const firstUnfeatured = list.findIndex((item) => !item.featured);
-      if (firstUnfeatured === -1) list.push(comment);
-      else list.splice(firstUnfeatured, 0, comment);
+      if (this.#sort === "oldest" && this.#nextCursor && !comment.featured) return false;
+      list.push(comment);
+      this.#sortComments();
     }
     this.#index([comment]);
     return true;
@@ -1171,6 +1187,7 @@ class CommentsWidgetView implements CommentsWidget {
   }
 
   #setSession(session: SavedAuthorSession | undefined) {
+    this.#signInAttempt += 1;
     this.#session = session;
     this.#restriction = null;
     if (!session) this.#tokenTried = undefined;
@@ -1203,6 +1220,7 @@ class CommentsWidgetView implements CommentsWidget {
   }
 
   async #requestSignIn() {
+    this.#signInAttempt += 1;
     const requestKey = this.#key;
     const { signIn } = this.#thread?.settings ?? { signIn: { sso: true, email: true } };
     if (signIn.sso && (this.#options.token || this.#options.getToken || this.#options.tokenUrl)) {
@@ -1259,6 +1277,7 @@ class CommentsWidgetView implements CommentsWidget {
       return;
     }
     const requestKey = this.#key;
+    const attempt = ++this.#signInAttempt;
     this.#invalidField = undefined;
     this.#errors.delete("sign-in");
     this.#busy.add("sign-in");
@@ -1270,22 +1289,39 @@ class CommentsWidgetView implements CommentsWidget {
         try {
           turnstileToken = await this.#humanCheck.token();
         } catch (error) {
-          if (this.#signIn.step !== "email") return;
+          if (this.#signInAttempt !== attempt || this.#signIn.step !== "email") return;
           this.#humanCheck?.remove();
           this.#humanCheck = undefined;
           this.#humanCheckSlot.replaceChildren();
           throw error;
         } finally {
-          this.#signInCheckingHuman = false;
-          this.#signInCheckInteractive = false;
+          if (this.#signInAttempt === attempt) {
+            this.#signInCheckingHuman = false;
+            this.#signInCheckInteractive = false;
+          }
         }
-        if (this.#signIn.step !== "email") return;
+        if (
+          this.#isStale(requestKey) ||
+          this.#signInAttempt !== attempt ||
+          this.#signIn.step !== "email"
+        )
+          return;
         this.#humanCheck.reset();
-        if (!this.#isStale(requestKey)) this.#render();
+        this.#render();
       }
-      if (this.#isStale(requestKey) || this.#signIn.step !== "email") return;
+      if (
+        this.#isStale(requestKey) ||
+        this.#signInAttempt !== attempt ||
+        this.#signIn.step !== "email"
+      )
+        return;
       await this.#api.sendEmailCode(trimmed, turnstileToken);
-      if (this.#isStale(requestKey)) return;
+      if (
+        this.#isStale(requestKey) ||
+        this.#signInAttempt !== attempt ||
+        this.#signIn.step !== "email"
+      )
+        return;
       this.#humanCheck?.remove();
       this.#humanCheck = undefined;
       this.#humanCheckSlot.replaceChildren();
@@ -1298,11 +1334,19 @@ class CommentsWidgetView implements CommentsWidget {
       this.#focusAfterRender = "code";
       this.#announce(formatCommentsMessage(this.#messages.codeSent, { email: trimmed }));
     } catch (error) {
-      if (this.#isStale(requestKey) || this.#signIn.step !== "email") return;
+      if (
+        this.#isStale(requestKey) ||
+        this.#signInAttempt !== attempt ||
+        this.#signIn.step !== "email"
+      )
+        return;
       this.#errors.set("sign-in", commentsErrorMessage(this.#messages, codeOf(error)));
+    } finally {
+      if (this.#signInAttempt === attempt) {
+        this.#busy.delete("sign-in");
+        if (!this.#isStale(requestKey)) this.#render();
+      }
     }
-    this.#busy.delete("sign-in");
-    if (!this.#isStale(requestKey)) this.#render();
   }
 
   #enterExistingCode(email: string) {
@@ -1314,11 +1358,13 @@ class CommentsWidgetView implements CommentsWidget {
       this.#render();
       return;
     }
+    this.#signInAttempt += 1;
     this.#humanCheck?.remove();
     this.#humanCheck = undefined;
     this.#humanCheckSlot.replaceChildren();
     this.#signInCheckInteractive = false;
     this.#signInCheckingHuman = false;
+    this.#busy.delete("sign-in");
     this.#invalidField = undefined;
     this.#errors.delete("sign-in");
     this.#codeInput = "";
@@ -1338,17 +1384,20 @@ class CommentsWidgetView implements CommentsWidget {
       return;
     }
     const requestKey = this.#key;
+    const attempt = ++this.#signInAttempt;
     this.#invalidField = undefined;
     this.#errors.delete("sign-in");
     this.#busy.add("sign-in");
     this.#render();
+    let completed = false;
     try {
       const authenticated = await this.#api.signInWithEmail({
         email,
         code: trimmedCode,
         ...(name.trim() ? { name: name.trim() } : {}),
       });
-      if (this.#isStale(requestKey)) return;
+      if (this.#isStale(requestKey) || this.#signInAttempt !== attempt) return;
+      this.#busy.delete("sign-in");
       this.#setSession(authenticated);
       this.#focusAfterRender = "composer";
       this.#announce(
@@ -1356,12 +1405,16 @@ class CommentsWidgetView implements CommentsWidget {
           name: this.#session?.author.name ?? "",
         }),
       );
+      completed = true;
     } catch (error) {
-      if (this.#isStale(requestKey)) return;
+      if (this.#isStale(requestKey) || this.#signInAttempt !== attempt) return;
       this.#errors.set("sign-in", commentsErrorMessage(this.#messages, codeOf(error)));
+    } finally {
+      if (completed || this.#signInAttempt === attempt) {
+        this.#busy.delete("sign-in");
+        if (!this.#isStale(requestKey)) this.#render();
+      }
     }
-    this.#busy.delete("sign-in");
-    if (!this.#isStale(requestKey)) this.#render();
   }
 
   #signOut() {
@@ -1439,7 +1492,13 @@ class CommentsWidgetView implements CommentsWidget {
       this.#options.onCommentPosted?.(comment);
       this.#dropAttachments(key);
       if (comment.status === "removed") {
-        this.#errors.set(key, this.#messages.refused);
+        const categories = comment.removedCategories?.filter((category) => category.length > 0);
+        this.#errors.set(
+          key,
+          categories?.length
+            ? `${this.#messages.refused} (${categories.map(formatCategoryName).join(", ")})`
+            : this.#messages.refused,
+        );
         this.#focusAfterRender = `error:${key}`;
       } else {
         this.#drafts.delete(key);
@@ -1611,6 +1670,10 @@ class CommentsWidgetView implements CommentsWidget {
     } catch (error) {
       if (this.#isStale(requestKey)) return;
       this.#handleSessionError(error);
+      if (error instanceof CommentsApiError && error.code === "author/restricted") {
+        this.#restriction = error.details as WidgetPostPage["restriction"];
+        this.#announce(this.#messages["author/restricted"]);
+      }
       this.#errors.set(
         `comment:${comment.id}`,
         commentsErrorMessage(this.#messages, codeOf(error)),
@@ -1622,6 +1685,7 @@ class CommentsWidgetView implements CommentsWidget {
 
   async #toggleLike(comment: WidgetPost) {
     if (!this.#session) return void this.#requestSignIn();
+    if (comment.own || this.#restriction) return;
     const requestKey = this.#key;
     const targetLiked = !comment.liked;
     const active = this.#pendingLikes.get(comment.id);
@@ -1659,6 +1723,10 @@ class CommentsWidgetView implements CommentsWidget {
       comment.liked = serverBaseline.serverLiked;
       comment.likes = serverBaseline.serverLikes;
       this.#handleSessionError(error);
+      if (error instanceof CommentsApiError && error.code === "author/restricted") {
+        this.#restriction = error.details as WidgetPostPage["restriction"];
+        this.#announce(this.#messages["author/restricted"]);
+      }
       this.#errors.set(
         `comment:${comment.id}`,
         commentsErrorMessage(this.#messages, codeOf(error)),
@@ -2499,7 +2567,7 @@ class CommentsWidgetView implements CommentsWidget {
                 type="button"
                 data-cl-part="comments-account-toggle"
                 aria-expanded=${open ? "true" : "false"}
-                aria-controls=${this.#ids.accountMenu}
+                aria-controls=${open ? this.#ids.accountMenu : nothing}
                 aria-label=${m.account}
                 aria-description=${signedInLabel}
                 title=${signedInLabel}
@@ -2518,98 +2586,98 @@ class CommentsWidgetView implements CommentsWidget {
                 <span data-cl-part="sr">${signedInLabel}</span>
                 <span data-cl-part="sr">${m.account}</span>
               </button>
-              <div
-                data-cl-part="comments-account-actions"
-                id=${this.#ids.accountMenu}
-                ?hidden=${!open}
-              >
-                ${this.#avatarSettingsTemplate(author)}
-                ${
-                  author.email
-                    ? html`<label data-cl-part="comments-account-option">
-                        <span>${m.replyEmails}</span>
-                        <input
-                          type="checkbox"
-                          role="switch"
-                          data-cl-focus="reply-emails"
-                          .checked=${live(author.replyEmails)}
-                          ?disabled=${busy}
-                          @change=${(event: Event) => {
-                            void this.#setReplyEmails(
-                              (event.currentTarget as HTMLInputElement).checked,
-                            );
-                          }}
-                        />
-                      </label>`
-                    : nothing
-                }
-                ${
-                  this.#thread?.settings.avatarUploaderId || author.email
-                    ? html`<hr data-cl-part="comments-separator" />`
-                    : nothing
-                }
-                <button
-                  type="button"
-                  data-cl-button="bare"
-                  data-cl-part="comments-action"
-                  data-cl-focus="download"
-                  ?disabled=${busy}
-                  @click=${() => void this.#downloadData()}
-                >${m.downloadData}</button>
-                ${
-                  confirming
-                    ? html`
-                      <div data-cl-part="comments-confirm" role="group" aria-label=${m.deleteAccount}>
-                        <p>${
-                          isSsoSession(this.#session)
-                            ? m.deleteAccountConfirmSso
-                            : m.deleteAccountConfirm
-                        }</p>
-                        <button
-                          type="button"
-                          data-cl-button="bare"
-                          data-cl-part="comments-action"
-                          data-cl-tone="danger"
-                          data-cl-focus="delete-account-confirm"
-                          ?disabled=${busy}
-                          @click=${() => void this.#deleteAccount()}
-                        >${m.deleteAccount}</button>
-                        <button
-                          type="button"
-                          data-cl-button="bare"
-                          data-cl-part="comments-action"
-                          @click=${() => {
-                            this.#confirmingAccountDelete = false;
-                            this.#focusAfterRender = "delete-account";
-                            this.#render();
-                          }}
-                        >${m.cancel}</button>
-                      </div>
-                    `
-                    : html`
+              ${
+                open
+                  ? html`<div data-cl-part="comments-account-actions" id=${this.#ids.accountMenu}>
+                      ${this.#avatarSettingsTemplate(author)}
+                      ${
+                        author.email
+                          ? html`<label data-cl-part="comments-account-option">
+                              <span>${m.replyEmails}</span>
+                              <input
+                                type="checkbox"
+                                role="switch"
+                                data-cl-focus="reply-emails"
+                                .checked=${live(author.replyEmails)}
+                                ?disabled=${busy}
+                                @change=${(event: Event) => {
+                                  void this.#setReplyEmails(
+                                    (event.currentTarget as HTMLInputElement).checked,
+                                  );
+                                }}
+                              />
+                            </label>`
+                          : nothing
+                      }
+                      ${
+                        this.#thread?.settings.avatarUploaderId || author.email
+                          ? html`<hr data-cl-part="comments-separator" />`
+                          : nothing
+                      }
                       <button
                         type="button"
                         data-cl-button="bare"
                         data-cl-part="comments-action"
-                        data-cl-tone="danger"
-                        data-cl-focus="delete-account"
-                        @click=${() => {
-                          this.#confirmingAccountDelete = true;
-                          this.#focusAfterRender = "delete-account-confirm";
-                          this.#render();
-                        }}
-                      >${m.deleteAccount}</button>
-                    `
-                }
-                <button
-                  type="button"
-                  data-cl-button="bare"
-                  data-cl-part="comments-action"
-                  data-cl-focus="sign-out"
-                  @click=${() => this.#signOut()}
-                >${m.signOut}</button>
-                ${this.#errorTemplate("account")}
-              </div>
+                        data-cl-focus="download"
+                        ?disabled=${busy}
+                        @click=${() => void this.#downloadData()}
+                      >${m.downloadData}</button>
+                      ${
+                        confirming
+                          ? html`
+                            <div data-cl-part="comments-confirm" role="group" aria-label=${m.deleteAccount}>
+                              <p>${
+                                isSsoSession(this.#session)
+                                  ? m.deleteAccountConfirmSso
+                                  : m.deleteAccountConfirm
+                              }</p>
+                              <button
+                                type="button"
+                                data-cl-button="bare"
+                                data-cl-part="comments-action"
+                                data-cl-tone="danger"
+                                data-cl-focus="delete-account-confirm"
+                                ?disabled=${busy}
+                                @click=${() => void this.#deleteAccount()}
+                              >${m.deleteAccount}</button>
+                              <button
+                                type="button"
+                                data-cl-button="bare"
+                                data-cl-part="comments-action"
+                                @click=${() => {
+                                  this.#confirmingAccountDelete = false;
+                                  this.#focusAfterRender = "delete-account";
+                                  this.#render();
+                                }}
+                              >${m.cancel}</button>
+                            </div>
+                          `
+                          : html`
+                            <button
+                              type="button"
+                              data-cl-button="bare"
+                              data-cl-part="comments-action"
+                              data-cl-tone="danger"
+                              data-cl-focus="delete-account"
+                              @click=${() => {
+                                this.#confirmingAccountDelete = true;
+                                this.#focusAfterRender = "delete-account-confirm";
+                                this.#render();
+                              }}
+                            >${m.deleteAccount}</button>
+                          `
+                      }
+                      <button
+                        type="button"
+                        data-cl-button="bare"
+                        data-cl-part="comments-action"
+                        data-cl-focus="sign-out"
+                        @click=${() => this.#signOut()}
+                      >${m.signOut}</button>
+                      ${this.#errorTemplate("account")}
+                    </div>`
+                  : nothing
+              }
             </div>
           </div>
         `,
@@ -2665,7 +2733,6 @@ class CommentsWidgetView implements CommentsWidget {
               <button
                 type="button"
                 data-cl-button="outline"
-                ?disabled=${busy}
                 @click=${() => this.#enterExistingCode(this.#emailInput)}
               >${m.haveCode}</button>
               <button
@@ -2792,6 +2859,7 @@ class CommentsWidgetView implements CommentsWidget {
   }
 
   #cancelSignIn() {
+    this.#signInAttempt += 1;
     this.#signIn = { step: "idle" };
     this.#emailInput = "";
     this.#codeInput = "";
@@ -3077,7 +3145,7 @@ class CommentsWidgetView implements CommentsWidget {
                         aria-label=${likeCount ? `${m.like} · ${likeCount}` : m.like}
                         aria-pressed=${String(comment.liked)}
                         data-cl-focus=${`like:${comment.id}`}
-                        ?disabled=${comment.own}
+                        ?disabled=${comment.own || Boolean(this.#restriction)}
                         @click=${() => void this.#toggleLike(comment)}
                       >${iconTemplate("like", this.#options.icons)}${likeCount || nothing}</button>`
                       : nothing

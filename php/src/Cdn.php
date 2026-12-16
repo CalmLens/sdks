@@ -172,6 +172,9 @@ final class Cdn extends Resource
         $location = self::appendLocation('', $api);
         $locationPath = explode('?', $location, 2)[0];
         $hasTransform = array_key_exists('transform', $api) && Transforms::path($api['transform']) !== '';
+        if ($hasTransform) {
+            self::checkTransform($api['transform']);
+        }
         $selector = $hasTransform ? implode('/', array_slice(explode('/', $locationPath), 2)) : '';
         $project = Values::segment($api['projectId'] ?? $this->session->projectId);
         $asset = array_key_exists('assetId', $api) ? $api['assetId'] : 'ext:' . $api['externalId'];
@@ -334,6 +337,21 @@ final class Cdn extends Resource
         }
         $sent = ($region !== null ? ['region' => $region] : []) + ($ageConfirmed === true ? ['ageConfirmed' => true] : []);
         return $sent === [] ? '' : '?viewerClaims=' . rawurlencode(Values::json($sent));
+    }
+
+    /** Validates direct transform options or selector before signing an asset URL. */
+    private static function checkTransform(mixed $transform): void
+    {
+        $options = is_string($transform)
+            ? (Transforms::parse(Transforms::path($transform))['options'] ?? null)
+            : ($transform instanceof \stdClass ? (array) $transform : $transform);
+        if (!is_array($options)) {
+            Values::invalid('Transform options are invalid');
+        }
+        ['unknownKeys' => $unknown, 'invalidKeys' => $invalid] = Transforms::check($options);
+        if ($unknown !== [] || $invalid !== []) {
+            Values::invalid('Invalid transform options: ' . implode(', ', [...$unknown, ...$invalid]));
+        }
     }
 
     /** Strips an optional single leading `@` and rejects empty or bare `@` lenses. */

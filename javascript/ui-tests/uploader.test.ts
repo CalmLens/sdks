@@ -951,6 +951,69 @@ describe("a human check that can't finish", () => {
     expect(within(document.body).queryByTitle("Human check")).toBeNull();
     controller.clear();
   });
+
+  it("mounts Turnstile only once when the pre-warmed frame is blocked by CSP or times out", async () => {
+    jest.useFakeTimers();
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => {
+      jest.useRealTimers();
+      warn.mockRestore();
+    });
+    let mountedFrames = 0;
+    let assetRequests = 0;
+    const originalCreateElement = document.createElement.bind(document);
+    const createSpy = spyOn(document, "createElement").mockImplementation(((
+      tagName: string,
+      options?: ElementCreationOptions,
+    ) => {
+      const el = originalCreateElement(tagName, options);
+      if (tagName.toLowerCase() === "iframe") mountedFrames += 1;
+      return el;
+    }) as typeof document.createElement);
+    onTestFinished(() => createSpy.mockRestore());
+
+    const api = (async (input: RequestInfo | URL) => {
+      const path = new URL(typeof input === "string" ? input : input.toString()).pathname;
+      if (path.endsWith("/theme")) {
+        return Response.json({
+          projectId: "proj_cspBlocked",
+          theme: {},
+          font: null,
+          humanCheck: "invisible",
+        });
+      }
+      assetRequests += 1;
+      return Response.json(
+        {
+          code: "human-check/required",
+          message: "check",
+          details: { mode: "invisible", action: "upload", projectId: "proj_cspBlocked" },
+        },
+        { status: 403 },
+      );
+    }) as typeof fetch;
+
+    const controller = createUploadController({
+      uploaderId: PRESET_ID,
+      baseUrl: "https://csp-blocked.api.test/v1",
+      createClient: (options) =>
+        new CalmLensAppClient({ ...options, fetch: api, uploadFetch: api, maxRetries: 0 }),
+    });
+    await controller.loadTheme();
+    controller.addFiles([photo()]);
+    await Promise.resolve();
+
+    expect(mountedFrames).toBe(1);
+    jest.advanceTimersByTime(10_500);
+    await waitFor(() =>
+      expect(
+        controller.getSnapshot().items.map(({ stage, errorCode }) => ({ stage, errorCode })),
+      ).toEqual([{ stage: "failed", errorCode: "human-check/required" }]),
+    );
+    expect(mountedFrames).toBe(1);
+    expect(assetRequests).toBe(0);
+    controller.clear();
+  });
 });
 
 describe("an uploader that refuses the page's origin", () => {

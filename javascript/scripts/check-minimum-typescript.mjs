@@ -29,6 +29,8 @@ import { MockCalmLensServerClient, createMockApiKey } from "calmlens/testing";
 import { CalmLensAsset } from "calmlens/react";
 import { CalmLensUploader } from "calmlens/vue";
 import "calmlens/elements";
+import "calmlens/styles.css";
+import "calmlens/comments.css";
 import type { Asset } from "calmlens";
 import type { CalmLensProvidedOptions } from "calmlens/app";
 
@@ -92,6 +94,7 @@ try {
       JSON.stringify({
         compilerOptions: {
           strict: true,
+          noUncheckedSideEffectImports: true,
           noEmit: true,
           target: "es2022",
           lib: ["es2022", "dom", "dom.iterable"],

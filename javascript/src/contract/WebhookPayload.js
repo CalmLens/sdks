@@ -3,36 +3,12 @@ import { i as docPropertyInfo, n as saneStringField, r as updatedAtField, t as c
 import { n as idField, o as primaryIdField, t as EXAMPLE_IDS } from "./Ids-C_WHrin2.js";
 import { t as lazySchema } from "./LazySchema-DaupBqqA.js";
 import { t as msg } from "./Messages-CAx0COI8.js";
+import { t as JURISDICTION_SCHEMA } from "./Jurisdiction-DkJIou_e.js";
 import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CRBcFHLU.js";
 import { t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
-import { t as JURISDICTION_SCHEMA } from "./Jurisdiction-DkJIou_e.js";
 import { i as ASSET_TYPE_SCHEMA, n as ASSET_FAILURE_REASON_SCHEMA, r as ASSET_MODERATION_STATUS_SCHEMA, s as ASSET_MODERATION_DECISION_SCHEMA, t as ASSET_CLASSIFICATION_STATUS_SCHEMA } from "./Asset-DWLzf1tS.js";
 import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-CuW9LHnS.js";
 import * as zod from "zod";
-// packages/shared/src/ModerationContext.ts
-const MODERATION_AUTHOR_ID_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.string().min(1).max(256).meta(metaStore([docPropertyInfo({
-	description: `Your identifier for who wrote the content, up to 256 characters. CalmLens only compares it with the author IDs in \`context\`, to tell which posts share a speaker, so any stable opaque value works. See [Threaded moderation](/docs/guides/threaded-moderation).`,
-	placeholder: "user-123"
-})])));
-// packages/shared/src/Actor.ts
-/**
-* Who did something: a `user` (a person in the portal, or an assistant's key acting for the person
-* who approved it), an `api-key` of its own, `automated` moderation, or CalmLens itself (`system`).
-*/
-const ACTOR_TYPES = [
-	"user",
-	"api-key",
-	"automated",
-	"system"
-];
-const ACTOR_TYPE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(ACTOR_TYPES));
-const ACTOR_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.object({
-	type: ACTOR_TYPE_SCHEMA,
-	id: zod.string().nullable().describe("The user's or API key's ID. `null` for `automated` and `system`, and when the ID was not recorded.")
-}).strict().meta(metaStore([docPropertyInfo({
-	description: "Who did it: a `user` (or an assistant acting for one), an `api-key`, `automated` moderation or CalmLens itself (`system`).",
-	namedType: "Actor"
-})])));
 // packages/shared/src/HashList.ts
 /**
 * What a match does: `flag` reports it on the asset and in an event without changing the
@@ -69,6 +45,30 @@ const LINK_SAFETY_VERDICT_LABELS = {
 	malware: msg("Malware"),
 	unresolved: msg("Unresolved")
 };
+// packages/shared/src/ModerationContext.ts
+const MODERATION_AUTHOR_ID_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.string().min(1).max(256).meta(metaStore([docPropertyInfo({
+	description: `Your identifier for who wrote the content, up to 256 characters. CalmLens only compares it with the author IDs in \`context\`, to tell which posts share a speaker, so any stable opaque value works. See [Threaded moderation](/docs/guides/threaded-moderation).`,
+	placeholder: "user-123"
+})])));
+// packages/shared/src/Actor.ts
+/**
+* Who did something: a `user` (a person in the portal, or an assistant's key acting for the person
+* who approved it), an `api-key` of its own, `automated` moderation, or CalmLens itself (`system`).
+*/
+const ACTOR_TYPES = [
+	"user",
+	"api-key",
+	"automated",
+	"system"
+];
+const ACTOR_TYPE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(ACTOR_TYPES));
+const ACTOR_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.object({
+	type: ACTOR_TYPE_SCHEMA,
+	id: zod.string().nullable().describe("The user's or API key's ID. `null` for `automated` and `system`, and when the ID was not recorded.")
+}).strict().meta(metaStore([docPropertyInfo({
+	description: "Who did it: a `user` (or an assistant acting for one), an `api-key`, `automated` moderation or CalmLens itself (`system`).",
+	namedType: "Actor"
+})])));
 // packages/shared/src/Author.ts
 /**
 * Authors: a project's record of each `authorId` it sees — from uploads, or from readers who sign

@@ -10,6 +10,7 @@ import {
   useEffect,
   useImperativeHandle,
   useRef,
+  useState,
   type VideoHTMLAttributes,
 } from "react";
 import {
@@ -41,6 +42,11 @@ const IMAGE_OPTION_NAMES = /* @__PURE__ */ new Set<string>([
 
 export type CalmLensImageProps = ImageOptions &
   Omit<ImgHTMLAttributes<HTMLImageElement>, keyof ImageOptions | "srcSet" | "loading"> & {
+    /**
+     * Called when the image fails to load (for example, when a signed URL expires). Returning a
+     * new URL (or a promise of one) retries loading once with the fresh URL.
+     */
+    onExpired?: () => void | string | Promise<string>;
     /** Leaves out the stylesheet, so you can style `[data-cl-widget="image"]` yourself. */
     unstyled?: boolean;
     /** CSP nonce for hoisted widget `<style>` tags when not using `CalmLensProvider.styleNonce`. */
@@ -60,13 +66,27 @@ export const CalmLensImage = /* @__PURE__ */ forwardRef<HTMLImageElement, CalmLe
     for (const [name, value] of Object.entries(props)) {
       (IMAGE_OPTION_NAMES.has(name) ? options : rest)[name] = value;
     }
-    const { unstyled, styleNonce, className, style, onLoad, ...attributes } = rest as Omit<
-      CalmLensImageProps,
-      keyof ImageOptions
-    >;
+    const { unstyled, styleNonce, className, style, onLoad, onError, onExpired, ...attributes } =
+      rest as Omit<CalmLensImageProps, keyof ImageOptions>;
     const rawOptions = options as unknown as ImageOptions;
+    const [refreshed, setRefreshed] = useState<{ forSrc: string; src: string }>();
+    const activeSrc = refreshed?.forSrc === rawOptions.src ? refreshed.src : rawOptions.src;
+    const attemptedRef = useRef<string | null>(null);
+    const mountedRef = useRef(true);
+    const onExpiredRef = useRef(onExpired);
+    onExpiredRef.current = onExpired;
+    useEffect(() => {
+      mountedRef.current = true;
+      return () => {
+        mountedRef.current = false;
+      };
+    }, []);
+    useEffect(() => {
+      attemptedRef.current = null;
+    }, [rawOptions.src]);
     const effectiveOptions: ImageOptions = {
       ...rawOptions,
+      src: activeSrc,
       viewerClaims:
         ctx?.viewerClaims || rawOptions.viewerClaims
           ? { ...ctx?.viewerClaims, ...rawOptions.viewerClaims }
@@ -111,6 +131,38 @@ export const CalmLensImage = /* @__PURE__ */ forwardRef<HTMLImageElement, CalmLe
           onLoad={(event: SyntheticEvent<HTMLImageElement>) => {
             event.currentTarget.dataset.clLoaded = "";
             onLoad?.(event);
+          }}
+          onError={(event: SyntheticEvent<HTMLImageElement>) => {
+            const callback = onExpiredRef.current;
+            if (callback && attemptedRef.current !== view.src) {
+              attemptedRef.current = view.src;
+              try {
+                const result = callback();
+                if (result && typeof (result as PromiseLike<unknown>).then === "function") {
+                  void Promise.resolve(result).then(
+                    (next) => {
+                      if (!mountedRef.current) return;
+                      if (typeof next === "string" && next) {
+                        setRefreshed({ forSrc: rawOptions.src, src: next });
+                      } else {
+                        onError?.(event);
+                      }
+                    },
+                    () => {
+                      if (mountedRef.current) onError?.(event);
+                    },
+                  );
+                  return;
+                }
+                if (typeof result === "string" && result) {
+                  setRefreshed({ forSrc: rawOptions.src, src: result });
+                  return;
+                }
+              } catch {
+                // Fall through to onError below.
+              }
+            }
+            onError?.(event);
           }}
         />
       </>

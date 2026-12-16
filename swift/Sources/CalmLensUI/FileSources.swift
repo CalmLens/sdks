@@ -58,7 +58,7 @@ struct AcceptedTypes {
       case .files: true
       case .photos: photosFilter != nil
       case .camera:
-        #if os(iOS)
+        #if os(iOS) && !targetEnvironment(simulator)
           (images || videos) && UIImagePickerController.isSourceTypeAvailable(.camera)
         #else
           false
