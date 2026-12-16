@@ -1946,7 +1946,10 @@ module CalmLens
           check_enum(settings['streamingMaxResolution'], 'settings.streamingMaxResolution', STREAM_MAX_RESOLUTIONS)
         end
         check_native_apps(settings['nativeApps'], 'settings.nativeApps') if settings.key?('nativeApps')
-        check_native_apps(settings['allowUploadsFromAnyOrigin'], 'settings.allowUploadsFromAnyOrigin') if settings.key?('allowUploadsFromAnyOrigin')
+        if settings.key?('allowUploadsFromAnyOrigin')
+          check_native_apps(settings['allowUploadsFromAnyOrigin'],
+                            'settings.allowUploadsFromAnyOrigin')
+        end
         discussions = settings.key?('discussions') ? check_discussion_settings(settings['discussions'], 'settings.discussions') : nil
         theme = settings.key?('theme') ? check_site_theme(settings['theme'], 'settings.theme') : nil
 
@@ -1976,7 +1979,10 @@ module CalmLens
           check_enum(settings['streamingMaxResolution'], 'settings.streamingMaxResolution', STREAM_MAX_RESOLUTIONS)
         end
         check_native_apps(settings['nativeApps'], 'settings.nativeApps') unless settings['nativeApps'].nil?
-        check_native_apps(settings['allowUploadsFromAnyOrigin'], 'settings.allowUploadsFromAnyOrigin') unless settings['allowUploadsFromAnyOrigin'].nil?
+        unless settings['allowUploadsFromAnyOrigin'].nil?
+          check_native_apps(settings['allowUploadsFromAnyOrigin'],
+                            'settings.allowUploadsFromAnyOrigin')
+        end
         check_discussion_settings(settings['discussions'], 'settings.discussions') unless settings['discussions'].nil?
         check_site_theme(settings['theme'], 'settings.theme') unless settings['theme'].nil?
 

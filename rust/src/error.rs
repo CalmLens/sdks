@@ -510,7 +510,6 @@ pub type Result<T, E = Error> = std::result::Result<T, E>;
 pub(crate) fn invalid_payload(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::UploadPayloadInvalid, message)
 }
-#[cfg(feature = "async")]
 pub(crate) fn invalid_argument(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::InvalidArgument, message)
 }
