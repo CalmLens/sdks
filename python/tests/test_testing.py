@@ -1633,6 +1633,42 @@ class MockProjectConfigurationTests(unittest.TestCase):
         self.assertEqual({t.key: t.status for t in page.items}, {"gamma": "open", "alpha": "closed"})
         self.assertEqual(mock.requests[-1].query, {"keys": "alpha,gamma"})
 
+    def test_plaintext_document_serves_rendered_utf8_without_model_rendered_field(self) -> None:
+        mock = MockCalmLensServerClient()
+        note = mock.assets.classify(
+            name="note.md",
+            content={"plain_text": "Hello, world!", "type": "text/markdown; charset=iso-8859-1"},
+            processing_options={"retainContent": True},
+            visibility="private",
+        )
+        self.assertEqual(note.type, "plaintext-document")
+        self.assertIsNone(note.content.rendered)
+
+        signed = mock.cdn.sign_asset_url(asset_id=note.id, resource="rendered")
+        with mock.fetch_cdn(signed.url) as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.content_type, "text/markdown; charset=utf-8")
+            self.assertEqual(response.read(), b"Hello, world!")
+
+        public_note = mock.assets.classify(
+            name="public.txt",
+            content={"plain_text": "Public note", "type": "text/plain"},
+            processing_options={"retainContent": True},
+            visibility="public",
+        )
+        with mock.cdn.serve(asset_id=public_note.id, resource="rendered") as served:
+            self.assertEqual(served.status, 200)
+            self.assertEqual(served.content_type, "text/plain; charset=utf-8")
+            self.assertEqual(served.read(), b"Public note")
+
+        with mock.cdn.serve(asset_id=public_note.id, resource="rendered", transform="width=10") as rejected:
+            self.assertEqual(rejected.status, 400)
+            self.assertEqual(json.loads(rejected.read())["code"], error_codes.TRANSFORM_INVALID)
+
+        with mock.cdn.serve(asset_id=public_note.id, resource="preview") as preview:
+            self.assertEqual(preview.status, 404)
+            self.assertEqual(json.loads(preview.read())["code"], error_codes.ASSET_NO_RENDERED_VERSION)
+
 
 if __name__ == "__main__":
     unittest.main()

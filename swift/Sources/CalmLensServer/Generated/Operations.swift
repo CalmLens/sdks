@@ -261,7 +261,7 @@ extension CalmLensServerClient.Authors {
       requestOptions: requestOptions)
   }
 
-  /// Get everything CalmLens holds about an author: their record and profile, and their posts and likes on hosted Discussions, such as for a data access request.
+  /// Get everything CalmLens holds about an author: their record and profile, and their posts and likes on hosted Discussions, such as for a data access request. Excludes standalone Assets uploads.
   /// `GET /authors/:authorId/export`
   public func export(_ authorId: String, requestOptions: RequestOptions = .init()) async throws -> AuthorExport {
     try await client.send(

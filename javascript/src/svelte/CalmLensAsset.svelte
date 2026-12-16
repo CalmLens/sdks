@@ -20,10 +20,10 @@
     isMountedViewerKind,
     MediaStreamPlayer,
     mergeIcons,
-    renderViewerPreview,
     resolveMessages,
     widgetButtons,
-  } from "../ui.js";
+  } from "../ui/media.js";
+  import { renderViewerPreview } from "../ui/ServerPreview.js";
   import { getCalmLensContext } from "./context.js";
   import Icon from "./Icon.svelte";
 

@@ -110,6 +110,11 @@ export const ENTRY_RUNTIME_PACKAGES = {
   "esm/vue.js": ["vue", "@floating-ui/dom"],
   "cjs/vue.js": ["vue", "@floating-ui/dom"],
   "esm/svelte/index.js": ["svelte", "@floating-ui/dom"],
+  "esm/svelte/uploader.js": ["svelte", "@floating-ui/dom"],
+  "esm/svelte/comments.js": ["svelte", "@floating-ui/dom"],
+  "esm/svelte/picker.js": ["svelte"],
+  "esm/svelte/media.js": ["svelte"],
+  "esm/svelte/viewers.js": ["svelte"],
   "esm/testing.js": ["zod"],
   "cjs/testing.js": ["zod"],
 };

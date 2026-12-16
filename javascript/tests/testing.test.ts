@@ -2360,4 +2360,31 @@ describe("MockCalmLensServerClient revisions, featured events, and asset ID vali
       uncertainCategories: ["violence"],
     });
   });
+
+  it("serves plaintext-document /rendered as text/plain; charset=utf-8 and rejects transform selectors", async () => {
+    const client = createClient();
+    const text = "Hello plain text\nLine 2";
+    const asset = await client.assets.classify({
+      name: "notes.md",
+      visibility: "public",
+      content: { plainText: text, type: "text/markdown" },
+      processingOptions: { retainContent: true },
+    });
+
+    expect(asset.type).toBe("plaintext-document");
+    expect(asset.content.rendered).toBeNull();
+
+    const rendered = await client.cdn.serve({ assetId: asset.id, resource: "rendered" });
+    expect(rendered.status).toBe(200);
+    expect(rendered.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(await rendered.text()).toBe(text);
+
+    const transformed = await client.cdn.serve({
+      assetId: asset.id,
+      resource: "rendered",
+      lens: "thumbnail",
+    });
+    expect(transformed.status).toBe(400);
+    expect(await transformed.json()).toMatchObject({ code: "transform/invalid" });
+  });
 });

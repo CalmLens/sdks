@@ -6286,7 +6286,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
             # Then whether the asset has the resource, and whether it is a still image that takes a
             # lens or transform: the preview always is, the rendered file only when it is an image.
             # The mock prepares no stream and transcribes nothing, so it has no HLS files or captions.
-            if (resource == "rendered" and not rendered) or (resource == "preview" and not preview) or is_hls or resource == "captions":
+            rendered_plaintext = asset["type"] == "plaintext-document" and stored is not None
+            if ((resource == "rendered" and not rendered and not rendered_plaintext)
+                    or (resource == "preview" and not preview) or is_hls or resource == "captions"):
                 return self._failure_response(no_rendered_version)
             still_image = resource == "preview" or (resource == "rendered" and (rendered or {}).get("kind") == "image")
             if not still_image and has_selector:
@@ -6306,8 +6308,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 if stored is None:
                     return self._failure_response(not_available)
                 content = b"".join(v for _, v in sorted(stored["parts"].items()))
-                content_type = (rendered["format"] if resource == "rendered" and rendered
-                                else stored["type"] or "application/octet-stream")
+                if resource == "rendered" and rendered_plaintext:
+                    mime = _normalize_upload_mime_type(stored["type"] or "")
+                    content_type = f"{mime or 'text/plain'}; charset=utf-8"
+                else:
+                    content_type = (rendered["format"] if resource == "rendered" and rendered
+                                    else stored["type"] or "application/octet-stream")
             else:
                 content = _thumbhash_png((preview or {}).get("thumbhash") or _MOCK_THUMBHASH)
                 content_type = "image/png"

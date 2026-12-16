@@ -4778,11 +4778,12 @@ module CalmLens
         # Then whether the asset has the resource, and whether it is a still image that takes a lens
         # or transform: the preview always is, the rendered file only when it is an image.
         rendered, preview = item['content'].values_at('rendered', 'preview')
-        return no_rendered_version if (resource == 'rendered' && !rendered) || (resource == 'preview' && !preview)
+        rendered_plaintext = item['type'] == 'plaintext-document' && !stored.nil?
+        return no_rendered_version if (resource == 'rendered' && !rendered && !rendered_plaintext) || (resource == 'preview' && !preview)
         # The mock prepares no stream and transcribes nothing, so it has no HLS files or captions.
         return no_rendered_version if %w[hls captions].include?(resource)
 
-        still = resource == 'preview' || (resource == 'rendered' && rendered['kind'] == 'image')
+        still = resource == 'preview' || (resource == 'rendered' && rendered&.dig('kind') == 'image')
         return invalid_transform if !still && selector
 
         refused = selector ? TransformRules.check(selector).flatten : []
@@ -4824,13 +4825,19 @@ module CalmLens
       # when the upload is no longer stored.
       def resource_body(item, resource, stored)
         rendered = item['content']['rendered']
-        serves_upload = resource == 'original' || (resource == 'rendered' && rendered['kind'] != 'image') || item['type'] == 'image'
+        serves_upload = resource == 'original' || (resource == 'rendered' && rendered&.dig('kind') != 'image') || item['type'] == 'image'
         return [Placeholder.png(item.dig('content', 'preview', 'thumbhash') || THUMBHASH), 'image/png'] unless serves_upload
         return [nil, nil] unless stored
 
-        type = if resource == 'rendered' then rendered['format']
-               elsif stored['type'].to_s.empty? then 'application/octet-stream'
-               else stored['type']
+        type = if resource == 'rendered' && item['type'] == 'plaintext-document'
+                 mime = mime_type(stored['type'])
+                 "#{mime.empty? ? 'text/plain' : mime}; charset=utf-8"
+               elsif resource == 'rendered'
+                 rendered['format']
+               elsif stored['type'].to_s.empty?
+                 'application/octet-stream'
+               else
+                 stored['type']
                end
         [stored['parts'].sort.map(&:last).join.b, type]
       end

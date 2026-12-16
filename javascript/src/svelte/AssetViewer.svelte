@@ -2,7 +2,9 @@
   // Mounts one of the shared asset viewers (preview) into its element; the named viewer
   // components wrap it.
   import { onMount, untrack } from "svelte";
-  import { ASSET_VIEWERS, type AssetViewer, type AssetViewerName, mergeIcons, renderViewerPreview, type WidgetIcons } from "../ui.js";
+  import { mergeIcons, type WidgetIcons } from "../ui/Icons.js";
+  import { renderViewerPreview } from "../ui/ServerPreview.js";
+  import { ASSET_VIEWERS, type AssetViewer, type AssetViewerName } from "../ui/viewers/index.js";
   import { getCalmLensContext } from "./context.js";
 
   const VIEWER_OPTION_NAMES = new Set<string>([

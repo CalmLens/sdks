@@ -314,6 +314,7 @@ class CommentsWidgetView implements CommentsWidget {
   #replyCursors = new Map<string, string | null>();
   #sort: DiscussionSort = "newest";
   #state: "loading" | "loaded" | "error" | "disabled" = "loading";
+  #loadErrorReported = false;
   #busy = new Set<string>();
   #drafts = new Map<DraftKey, string>();
   #replyingTo?: string;
@@ -641,9 +642,11 @@ class CommentsWidgetView implements CommentsWidget {
 
     if (tokenChanged || getTokenChanged || tokenUrlChanged) {
       if (ssoRemoved) this.#tokenTried = undefined;
-      void this.#trySingleSignOn(ssoRemoved).then((changed) => {
-        if (changed) void this.#reload({ checkSso: false });
-      });
+      if (this.#state !== "error" && this.#state !== "disabled") {
+        void this.#trySingleSignOn(ssoRemoved).then((changed) => {
+          if (changed) void this.#reload({ checkSso: false });
+        });
+      }
     }
     if (Boolean(options.live ?? true) !== Boolean(previous?.live ?? true)) this.#connect();
     const visualChanged =
@@ -717,6 +720,7 @@ class CommentsWidgetView implements CommentsWidget {
     const requestKey = this.#key;
     const abort = this.#startLoad();
     this.#state = "loading";
+    this.#loadErrorReported = false;
     this.#comments = [];
     this.#byId.clear();
     this.#pendingLikes.clear();
@@ -740,13 +744,13 @@ class CommentsWidgetView implements CommentsWidget {
           if (!this.#session || !isSessionError(error)) throw error;
           this.#setSession(undefined);
           this.#tokenTried = undefined;
-          await this.#trySingleSignOn();
+          await this.#trySingleSignOn(false, true);
           if (this.#isStale(requestKey, abort.signal)) return undefined;
           return await list();
         }
       };
       if (checkSso) {
-        sso = this.#trySingleSignOn(ssoRemoved);
+        sso = this.#trySingleSignOn(ssoRemoved, true);
         await sso;
         if (this.#isStale(requestKey, abort.signal)) return;
       }
@@ -772,7 +776,10 @@ class CommentsWidgetView implements CommentsWidget {
       } else {
         this.#handleSessionError(error);
         this.#state = "error";
-        reportWidgetLoadError(error, "couldn't load", this.#options.onLoadError);
+        if (!this.#loadErrorReported) {
+          this.#loadErrorReported = true;
+          reportWidgetLoadError(error, "couldn't load", this.#options.onLoadError);
+        }
       }
     } finally {
       if (sso && !this.#isStale(requestKey, abort.signal) && !this.#sessionReported) {
@@ -824,6 +831,7 @@ class CommentsWidgetView implements CommentsWidget {
     const abort = this.#startLoad();
     this.#sort = sort;
     this.#state = "loading";
+    this.#loadErrorReported = false;
     this.#root.setAttribute("aria-busy", "true");
     try {
       const page = await this.#api.listComments({
@@ -1080,7 +1088,7 @@ class CommentsWidgetView implements CommentsWidget {
   }
 
   /** Follows your page's sign-in; resolves whether the signed-in reader changed. */
-  async #trySingleSignOn(ssoRemoved = false): Promise<boolean> {
+  async #trySingleSignOn(ssoRemoved = false, throwOnFatalLoadError = false): Promise<boolean> {
     const requestKey = this.#key;
     const { token, tokenUrl } = this.#options;
     const hasTokenSource = Boolean(this.#options.getToken || tokenUrl);
@@ -1151,8 +1159,19 @@ class CommentsWidgetView implements CommentsWidget {
       });
     } catch (error) {
       if (this.#isStale(requestKey)) return false;
-      if (codeOf(error) !== "author/erased") {
-        this.#errors.set("sign-in", commentsErrorMessage(this.#messages, codeOf(error)));
+      if (this.#state === "error" || this.#state === "disabled") return false;
+      const code = codeOf(error);
+      if (code && FATAL_LOAD_ERRORS.has(code)) {
+        if (throwOnFatalLoadError) throw error;
+        if (code !== "discussions/disabled" && !this.#loadErrorReported) {
+          if (this.#state === "loading") this.#loadErrorReported = true;
+          this.#errors.set("sign-in", commentsErrorMessage(this.#messages, code));
+          reportWidgetLoadError(error, "sign-in failed", this.#options.onLoadError);
+        }
+        return false;
+      }
+      if (code !== "author/erased") {
+        this.#errors.set("sign-in", commentsErrorMessage(this.#messages, code));
         reportWidgetLoadError(error, "sign-in failed", this.#options.onLoadError);
       }
     }
@@ -3446,6 +3465,12 @@ export const reportWidgetLoadError = (
 
 const codeOf = (error: unknown) =>
   error instanceof CommentsApiError || error instanceof HumanCheckError ? error.code : undefined;
+
+const FATAL_LOAD_ERRORS = new Set([
+  "project/origin-not-allowed",
+  "project/not-found",
+  "discussions/disabled",
+]);
 
 /** Whether the API refused the reader's session: it ended or expired. */
 const isSessionError = (error: unknown) => {

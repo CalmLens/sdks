@@ -3290,3 +3290,80 @@ func TestThreadsListKeysAndImportThreadStatus(t *testing.T) {
 		t.Fatalf("unexpected EventResourceKind constants: %q, %q", calmlens.EventResourceKindPost, calmlens.EventResourceKindThread)
 	}
 }
+
+func TestPlaintextDocumentServesRenderedUTF8WithoutModelRenderedField(t *testing.T) {
+	m, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	note, err := m.Assets.Classify(ctx, calmlens.SubmitAssetOptions{
+		Name:              "note.md",
+		Visibility:        calmlens.VisibilityPrivate,
+		ProcessingOptions: &calmlens.ProcessingOptions{RetainContent: calmlens.Ptr(true)},
+		Content:           &calmlens.Content{Type: "text/markdown; charset=iso-8859-1", PlainText: calmlens.Ptr("Hello, world!")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if note.Type != calmlens.AssetTypePlaintextDocument || note.Content.Rendered != nil {
+		t.Fatalf("note = %+v", note)
+	}
+	signed, err := m.CDN.SignAssetURL(calmlens.SignAssetURLOptions{AssetID: note.ID, Resource: calmlens.ResourceRendered})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fetched, err := m.FetchCDN(ctx, signed.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(fetched.Body)
+	fetched.Body.Close()
+	if fetched.StatusCode != http.StatusOK || fetched.Header.Get("Content-Type") != "text/markdown; charset=utf-8" || string(body) != "Hello, world!" {
+		t.Fatalf("rendered: %d %s %q", fetched.StatusCode, fetched.Header.Get("Content-Type"), body)
+	}
+	publicNote, err := m.Assets.Classify(ctx, calmlens.SubmitAssetOptions{
+		Name:              "public.txt",
+		Visibility:        calmlens.VisibilityPublic,
+		ProcessingOptions: &calmlens.ProcessingOptions{RetainContent: calmlens.Ptr(true)},
+		Content:           &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("Public note")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	served, err := m.CDN.Serve(ctx, calmlens.CDNServeOptions{CDNAssetURLOptions: calmlens.CDNAssetURLOptions{
+		AssetID: publicNote.ID, Resource: calmlens.ResourceRendered,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	servedBody, _ := io.ReadAll(served.Body)
+	served.Body.Close()
+	if served.StatusCode != http.StatusOK || served.Header.Get("Content-Type") != "text/plain; charset=utf-8" || string(servedBody) != "Public note" {
+		t.Fatalf("public rendered: %d %s %q", served.StatusCode, served.Header.Get("Content-Type"), servedBody)
+	}
+	rejected, err := m.CDN.Serve(ctx, calmlens.CDNServeOptions{CDNAssetURLOptions: calmlens.CDNAssetURLOptions{
+		AssetID: publicNote.ID, Resource: calmlens.ResourceRendered, Transform: "width=10",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rejectedErr struct{ Code calmlens.ErrorCode }
+	_ = json.NewDecoder(rejected.Body).Decode(&rejectedErr)
+	rejected.Body.Close()
+	if rejected.StatusCode != http.StatusBadRequest || rejectedErr.Code != calmlens.CodeTransformInvalid {
+		t.Fatalf("transform on rendered: %d %s", rejected.StatusCode, rejectedErr.Code)
+	}
+	preview, err := m.CDN.Serve(ctx, calmlens.CDNServeOptions{CDNAssetURLOptions: calmlens.CDNAssetURLOptions{
+		AssetID: publicNote.ID, Resource: calmlens.ResourcePreview,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var previewErr struct{ Code calmlens.ErrorCode }
+	_ = json.NewDecoder(preview.Body).Decode(&previewErr)
+	preview.Body.Close()
+	if preview.StatusCode != http.StatusNotFound || previewErr.Code != calmlens.CodeAssetNoRenderedVersion {
+		t.Fatalf("preview: %d %s", preview.StatusCode, previewErr.Code)
+	}
+}

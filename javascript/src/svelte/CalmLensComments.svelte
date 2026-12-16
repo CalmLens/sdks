@@ -63,10 +63,6 @@
   let root: HTMLElement | undefined = $state();
   let widget: CommentsWidget | undefined;
 
-  const hiddenStyle = $derived(
-    [styleAttr, preview ? "display: none" : undefined].filter(Boolean).join("; ") || undefined,
-  );
-
   export function reload() {
     widget?.reload();
   }
@@ -100,6 +96,7 @@
   {...partitioned.dom}
   bind:this={root}
   class={className}
-  style={hiddenStyle}
+  style={styleAttr}
+  style:display={preview ? "none" : null}
   data-cl-widget="comments"
 ></div>

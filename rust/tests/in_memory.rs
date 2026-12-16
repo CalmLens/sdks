@@ -3074,3 +3074,84 @@ async fn timeline_route_events_since_zero_search_cursor_signals_and_webhooks() {
             .unwrap();
     assert!(headers.contains_key(calmlens::WEBHOOK_SIGNATURE_HEADER));
 }
+
+#[tokio::test]
+async fn plaintext_document_serves_rendered_utf8_without_model_rendered_field() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let note = mock
+        .assets()
+        .classify(
+            SubmitAsset::new(
+                "note.md",
+                Content::bytes(b"Hello, world!".as_slice(), "text/markdown; charset=iso-8859-1"),
+            )
+            .processing_options(ProcessingOptions::new().retain_content(true))
+            .visibility(Visibility::Private),
+        )
+        .await
+        .unwrap();
+    assert_eq!(note.asset_type, AssetType::PlaintextDocument);
+    assert!(note.content.rendered.is_none());
+
+    let signed = mock
+        .cdn()
+        .sign_asset_url(
+            SignAssetUrlOptions::new()
+                .asset_id(&note.id)
+                .resource(CdnResource::Rendered),
+        )
+        .unwrap();
+    let fetched = mock.fetch_cdn(&signed.url).await.unwrap();
+    assert_eq!(fetched.status().as_u16(), 200);
+    assert_eq!(fetched.headers()["content-type"], "text/markdown; charset=utf-8");
+    assert_eq!(fetched.bytes().await.unwrap().as_ref(), b"Hello, world!");
+
+    let public_note = mock
+        .assets()
+        .classify(
+            SubmitAsset::new("public.txt", Content::text("Public note"))
+                .processing_options(ProcessingOptions::new().retain_content(true))
+                .visibility(Visibility::Public),
+        )
+        .await
+        .unwrap();
+    let served = mock
+        .cdn()
+        .serve(
+            CdnRequest::new()
+                .asset_id(&public_note.id)
+                .resource(CdnResource::Rendered),
+        )
+        .await
+        .unwrap();
+    assert_eq!(served.status().as_u16(), 200);
+    assert_eq!(served.headers()["content-type"], "text/plain; charset=utf-8");
+    assert_eq!(served.bytes().await.unwrap().as_ref(), b"Public note");
+
+    let rejected = mock
+        .cdn()
+        .serve(
+            CdnRequest::new()
+                .asset_id(&public_note.id)
+                .resource(CdnResource::Rendered)
+                .transform("width=10"),
+        )
+        .await
+        .unwrap();
+    assert_eq!(rejected.status().as_u16(), 400);
+    let body: serde_json::Value = serde_json::from_slice(&rejected.bytes().await.unwrap()).unwrap();
+    assert_eq!(body["code"], "transform/invalid");
+
+    let preview = mock
+        .cdn()
+        .serve(
+            CdnRequest::new()
+                .asset_id(&public_note.id)
+                .resource(CdnResource::Preview),
+        )
+        .await
+        .unwrap();
+    assert_eq!(preview.status().as_u16(), 404);
+    let body: serde_json::Value = serde_json::from_slice(&preview.bytes().await.unwrap()).unwrap();
+    assert_eq!(body["code"], "asset/no-rendered-version");
+}

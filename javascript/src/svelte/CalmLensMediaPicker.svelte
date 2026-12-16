@@ -2,14 +2,14 @@
   // Lists a site's folders and assets to choose from: mounts the shared media picker into its
   // element.
   import { onMount, untrack } from "svelte";
+  import { mergeIcons } from "../ui/Icons.js";
   import {
     createMediaPicker,
     MEDIA_PICKER_OPTION_NAMES,
     type MediaPicker,
     type MediaPickerOptions,
-    mergeIcons,
-    renderPickerPreview,
-  } from "../ui.js";
+  } from "../ui/picker/index.js";
+  import { renderPickerPreview } from "../ui/ServerPreview.js";
   import { getCalmLensContext } from "./context.js";
 
   const OPTION_NAMES: ReadonlySet<string> = new Set(MEDIA_PICKER_OPTION_NAMES);

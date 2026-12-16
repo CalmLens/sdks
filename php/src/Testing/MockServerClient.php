@@ -6773,14 +6773,15 @@ final class MockServerClient
         }
         // Then whether the asset has the resource, and whether it is a still image that takes a
         // lens or transform: the preview always is, the rendered file only when it is an image.
-        if (($resource === 'rendered' && $rendered === null) || ($resource === 'preview' && $preview === null)) {
+        $renderedPlaintext = $asset['type'] === 'plaintext-document' && $stored !== null;
+        if (($resource === 'rendered' && $rendered === null && !$renderedPlaintext) || ($resource === 'preview' && $preview === null)) {
             return $noRenderedVersion();
         }
         // The mock prepares no stream and transcribes nothing, so it has no HLS files or captions.
         if ($resource === 'hls' || $resource === 'captions') {
             return $noRenderedVersion();
         }
-        $still = $resource === 'preview' || ($resource === 'rendered' && $rendered['kind'] === 'image');
+        $still = $resource === 'preview' || ($resource === 'rendered' && ($rendered['kind'] ?? null) === 'image');
         if (!$still && $selected) {
             return $invalidTransform();
         }
@@ -6799,12 +6800,16 @@ final class MockServerClient
         }
         // The bytes: the upload, which stands in for its own rendered file and an image's preview,
         // or the placeholder PNG for a still the mock doesn't make.
-        if ($resource === 'original' || ($resource === 'rendered' && $rendered['kind'] !== 'image') || $asset['type'] === 'image') {
+        if ($resource === 'original' || ($resource === 'rendered' && ($rendered['kind'] ?? null) !== 'image') || $asset['type'] === 'image') {
             if ($stored === null) {
                 return $notAvailable();
             }
             $bytes = $stored['bytes'];
-            $type = $resource === 'rendered' ? $rendered['format'] : ($stored['type'] === '' ? 'application/octet-stream' : $stored['type']);
+            $type = match (true) {
+                $resource === 'rendered' && $renderedPlaintext => (($mime = self::baseMimeType($stored['type'])) !== '' ? $mime : 'text/plain') . '; charset=utf-8',
+                $resource === 'rendered' && is_array($rendered) => $rendered['format'],
+                default => $stored['type'] === '' ? 'application/octet-stream' : $stored['type'],
+            };
         } else {
             $bytes = Placeholder::png($preview['thumbhash'] ?? self::THUMBHASH);
             $type = 'image/png';

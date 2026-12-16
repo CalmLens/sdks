@@ -6393,7 +6393,8 @@ final class MockApi {
     // Then whether the asset has the resource (the mock prepares no HLS stream and makes no
     // captions), and whether it is a still image that takes a lens or transform: the preview always
     // is, the rendered file only when it is an image.
-    if (resource.equals("rendered") && rendered == null || resource.equals("preview") && preview == null || resource.equals("hls") || resource.equals("captions"))
+    boolean renderedPlaintext = "plaintext-document".equals(str(asset, "type")) && stored != null;
+    if (resource.equals("rendered") && rendered == null && !renderedPlaintext || resource.equals("preview") && preview == null || resource.equals("hls") || resource.equals("captions"))
       return error(noRenderedVersion);
     boolean renderedImage = rendered != null && "image".equals(str(rendered, "kind"));
     boolean stillImage = resource.equals("preview") || resource.equals("rendered") && renderedImage;
@@ -6419,8 +6420,13 @@ final class MockApi {
     if (servesUpload) {
       if (stored == null) return error(notAvailable);
       bytes = stored.bytes();
-      type = resource.equals("rendered") && rendered != null ? str(rendered, "format")
-          : stored.type() == null || stored.type().isEmpty() ? "application/octet-stream" : stored.type();
+      if (resource.equals("rendered") && renderedPlaintext) {
+        String mime = stored.type() == null ? "" : stored.type().toLowerCase(Locale.ROOT).split(";", 2)[0].strip();
+        type = (mime.isEmpty() ? "text/plain" : mime) + "; charset=utf-8";
+      } else {
+        type = resource.equals("rendered") && rendered != null ? str(rendered, "format")
+            : stored.type() == null || stored.type().isEmpty() ? "application/octet-stream" : stored.type();
+      }
     } else {
       String thumbhash = str(preview, "thumbhash");
       bytes = Thumbhash.toPng(Base64.getDecoder().decode(thumbhash == null ? MOCK_THUMBHASH : thumbhash));

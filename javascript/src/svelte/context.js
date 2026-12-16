@@ -1,7 +1,7 @@
 // The defaults `setCalmLensContext` gives every CalmLens component beneath a component.
 
 import { getContext, setContext } from "svelte";
-import { mergeIcons, withProvidedOptions } from "../ui.js";
+import { mergeIcons, withProvidedOptions } from "../ui/context.js";
 
 const KEY = Symbol("calmlens");
 

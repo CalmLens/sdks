@@ -5868,7 +5868,8 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 	// Then whether the asset has the resource (the mock prepares no HLS stream and makes no
 	// captions), and whether it is a still image that takes a lens or transform: the preview always
 	// is, the rendered file only when it is an image.
-	if resource == string(calmlens.ResourceRendered) && content["rendered"] == nil || resource == string(calmlens.ResourcePreview) && content["preview"] == nil ||
+	renderedPlaintext := text(asset["type"]) == string(calmlens.AssetTypePlaintextDocument) && stored != nil
+	if resource == string(calmlens.ResourceRendered) && content["rendered"] == nil && !renderedPlaintext || resource == string(calmlens.ResourcePreview) && content["preview"] == nil ||
 		!contains([]string{string(calmlens.ResourceOriginal), string(calmlens.ResourceRendered), string(calmlens.ResourcePreview)}, resource) {
 		return noRenderedVersion()
 	}
@@ -5905,7 +5906,15 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 		}
 		contentType = stored.Type
 		if resource == string(calmlens.ResourceRendered) {
-			contentType = text(rendered["format"])
+			if renderedPlaintext {
+				mime := normalizedMimeType(stored.Type)
+				if mime == "" {
+					mime = "text/plain"
+				}
+				contentType = mime + "; charset=utf-8"
+			} else {
+				contentType = text(rendered["format"])
+			}
 		}
 		if contentType == "" {
 			contentType = defaultContentType

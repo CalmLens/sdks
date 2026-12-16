@@ -36,6 +36,11 @@ import type { CalmLensProvidedOptions } from "calmlens/app";
 
 export async function check(client: CalmLensServerClient): Promise<string[]> {
   const svelte = await import("calmlens/svelte");
+  const svelteUploader = await import("calmlens/svelte/uploader");
+  const svelteComments = await import("calmlens/svelte/comments");
+  const sveltePicker = await import("calmlens/svelte/picker");
+  const svelteMedia = await import("calmlens/svelte/media");
+  const svelteViewers = await import("calmlens/svelte/viewers");
   const page = await client.assets.list({ pageSize: 10 }, { timeoutMs: 1000 });
   const ids = page.items.map((asset: Asset) => asset.id);
   for await (const asset of client.assets.list()) ids.push(asset.id);
@@ -46,7 +51,15 @@ export async function check(client: CalmLensServerClient): Promise<string[]> {
   } catch (error) {
     if (error instanceof CalmLensNotFoundError) ids.push(error.kind);
   }
-  void [svelte.CalmLensAsset, svelte.CalmLensComposer];
+  void [
+    svelte.CalmLensAsset,
+    svelte.CalmLensComposer,
+    svelteUploader.CalmLensUploader,
+    svelteComments.CalmLensComments,
+    sveltePicker.CalmLensMediaPicker,
+    svelteMedia.CalmLensImage,
+    svelteViewers.CalmLensDocumentViewer,
+  ];
   return ids;
 }
 export type Provided = CalmLensProvidedOptions<File>;

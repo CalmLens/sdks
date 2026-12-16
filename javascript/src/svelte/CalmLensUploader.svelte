@@ -14,7 +14,7 @@
     uploaderThemeKey,
     widgetButtons,
     withProvidedOptions,
-  } from "../ui.js";
+  } from "../ui/uploader.js";
   import { getCalmLensContext } from "./context.js";
   import Icon from "./Icon.svelte";
 

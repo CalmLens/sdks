@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ICON_ATTRIBUTES, type IconName, iconPath, type WidgetIcons } from "../ui.js";
+  import { ICON_ATTRIBUTES, type IconName, iconPath, type WidgetIcons } from "../ui/Icons.js";
 
   let { name, icons, size, part }: { name: IconName; icons?: WidgetIcons; size?: number; part?: string } = $props();
 </script>

@@ -580,4 +580,38 @@ class MockCleanupsTest < Minitest::Test
     assert_equal "/assets/#{a1.id}/timeline", mock.requests.last.path
     assert_kind_of Array, timeline.items
   end
+
+  def test_plaintext_document_serves_rendered_utf8_without_model_rendered_field
+    mock = CalmLens::MockServerClient.new
+    keep = { retain_content: true }
+    note = mock.assets.classify(
+      name: 'note.md',
+      content: { plain_text: 'Hello, world!', type: 'text/markdown; charset=iso-8859-1' },
+      processing_options: keep,
+      visibility: 'private'
+    )
+    assert_equal 'plaintext-document', note['type']
+    assert_nil note['content']['rendered']
+
+    signed = mock.cdn.sign_asset_url(asset_id: note['id'], resource: 'rendered')
+    fetched = mock.fetch_cdn(signed.url)
+    assert_equal [200, 'text/markdown; charset=utf-8', 'Hello, world!'],
+                 [fetched.status, fetched.headers['content-type'], fetched.body]
+
+    public_note = mock.assets.classify(
+      name: 'public.txt',
+      content: { plain_text: 'Public note', type: 'text/plain' },
+      processing_options: keep,
+      visibility: 'public'
+    )
+    served = mock.cdn.serve(asset_id: public_note['id'], resource: 'rendered')
+    assert_equal [200, 'text/plain; charset=utf-8', 'Public note'],
+                 [served.status, served.headers['content-type'], served.body]
+
+    rejected = mock.cdn.serve(asset_id: public_note['id'], resource: 'rendered', transform: 'width=10')
+    assert_equal [400, CalmLens::ErrorCodes::TRANSFORM_INVALID], [rejected.status, JSON.parse(rejected.body)['code']]
+
+    preview = mock.cdn.serve(asset_id: public_note['id'], resource: 'preview')
+    assert_equal [404, CalmLens::ErrorCodes::ASSET_NO_RENDERED_VERSION], [preview.status, JSON.parse(preview.body)['code']]
+  end
 end

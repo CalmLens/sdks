@@ -111,7 +111,7 @@ function bundledModules(buildDir, entryFile) {
       modules.add(name.replace(/^(?:\.\.\/)+/, ""));
     }
     for (const [, specifier] of source.matchAll(/(?:from|require\()\s*"(\.\/[^"]+)"/g)) {
-      visit(path.join(buildDir, specifier));
+      visit(path.join(path.dirname(file), specifier));
     }
   };
   visit(path.join(buildDir, entryFile));

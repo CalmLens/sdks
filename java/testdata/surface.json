@@ -613,7 +613,7 @@
     {
       "id": "authors.export",
       "kind": "method",
-      "description": "Get everything CalmLens holds about an author: their record and profile, and their posts and likes on hosted Discussions, such as for a data access request",
+      "description": "Get everything CalmLens holds about an author: their record and profile, and their posts and likes on hosted Discussions, such as for a data access request. Excludes standalone Assets uploads.",
       "names": {
         "javascript": "authors.export",
         "python": "authors.export",

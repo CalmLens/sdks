@@ -6,9 +6,9 @@
     type ComposerOptions,
     type ComposerWidget,
     createComposer,
-    mergeIcons,
-    renderComposerPreview,
-  } from "../ui.js";
+  } from "../ui/composer/index.js";
+  import { mergeIcons } from "../ui/Icons.js";
+  import { renderComposerPreview } from "../ui/ServerPreview.js";
   import { getCalmLensContext } from "./context.js";
 
   const OPTION_NAMES: ReadonlySet<string> = new Set(COMPOSER_OPTION_NAMES);

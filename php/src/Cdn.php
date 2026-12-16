@@ -349,9 +349,38 @@ final class Cdn extends Resource
             Values::invalid('Transform options are invalid');
         }
         ['unknownKeys' => $unknown, 'invalidKeys' => $invalid] = Transforms::check($options);
+        if ($unknown === [] && $invalid === [] && is_string($transform)) {
+            ['unknownKeys' => $unknown, 'invalidKeys' => $invalid] = Transforms::check(self::decodePercentUtf8Options($options));
+        }
         if ($unknown !== [] || $invalid !== []) {
             Values::invalid('Invalid transform options: ' . implode(', ', [...$unknown, ...$invalid]));
         }
+    }
+
+    /**
+     * Decodes valid percent-encoded UTF-8 sequences inside parsed string-selector options so
+     * pre-encoded selector strings cannot bypass drawable character checks via `%` -> `%25`.
+     *
+     * @param array<array-key, mixed> $options
+     * @return array<array-key, mixed>
+     */
+    private static function decodePercentUtf8Options(array $options): array
+    {
+        foreach ($options as $key => $value) {
+            if (is_array($value)) {
+                $options[$key] = self::decodePercentUtf8Options($value);
+            } elseif (is_string($value)) {
+                $options[$key] = preg_replace_callback(
+                    '/(?:%[0-7][0-9a-fA-F]|%[cCdD][0-9a-fA-F]%[89aAbB][0-9a-fA-F]|%[eE][0-9a-fA-F](?:%[89aAbB][0-9a-fA-F]){2}|%[fF][0-7](?:%[89aAbB][0-9a-fA-F]){3})/',
+                    static function (array $match): string {
+                        $decoded = rawurldecode($match[0]);
+                        return mb_check_encoding($decoded, 'UTF-8') ? $decoded : $match[0];
+                    },
+                    $value,
+                ) ?? $value;
+            }
+        }
+        return $options;
     }
 
     /** Strips an optional single leading `@` and rejects empty or bare `@` lenses. */

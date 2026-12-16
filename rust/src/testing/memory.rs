@@ -6724,7 +6724,8 @@ impl Backend {
         }
         // Then whether the asset has the resource, and whether it is a still image that takes a
         // lens or transform: the preview always is, the rendered file only when it is an image.
-        if (resource == "rendered" && rendered.is_null())
+        let rendered_plaintext = asset["type"] == "plaintext-document" && stored.is_some();
+        if (resource == "rendered" && rendered.is_null() && !rendered_plaintext)
             || (resource == "preview" && preview.is_null())
         {
             return no_rendered_version();
@@ -6770,9 +6771,19 @@ impl Backend {
             let Some(stored) = stored else {
                 return not_available();
             };
-            let content_type = match rendered["format"].as_str() {
-                Some(format) if resource == "rendered" => format.to_owned(),
-                _ => stored.content_type.clone(),
+            let content_type = if resource == "rendered" && rendered_plaintext {
+                let mime = normalize_mime(&stored.content_type);
+                let essence = if mime.is_empty() {
+                    "text/plain"
+                } else {
+                    mime.as_str()
+                };
+                format!("{essence}; charset=utf-8")
+            } else {
+                match rendered["format"].as_str() {
+                    Some(format) if resource == "rendered" => format.to_owned(),
+                    _ => stored.content_type.clone(),
+                }
             };
             (stored.bytes(), content_type)
         } else {

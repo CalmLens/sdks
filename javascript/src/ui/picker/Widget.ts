@@ -416,7 +416,11 @@ class Picker implements MediaPicker {
     const m = this.#messages;
     const crumbs = [{ id: this.#rootFolderId ?? null, name: m.pickerAllFiles }, ...this.#trail];
     const error = this.#errorCode;
-    const empty = !this.#loading && !error && this.#items.length === 0;
+    const empty =
+      !this.#loading &&
+      !error &&
+      this.#items.length === 0 &&
+      (Boolean(this.#search) || Boolean(this.#options.accept) || this.#folders.length === 0);
     const statusText = this.#loading
       ? m.pickerLoading
       : error

@@ -4,7 +4,13 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { flushSync as flushSvelte, mount as mountSvelte, unmount as unmountSvelte } from "svelte";
+import {
+  flushSync as flushSvelte,
+  hydrate as hydrateSvelte,
+  mount as mountSvelte,
+  tick as tickSvelte,
+  unmount as unmountSvelte,
+} from "svelte";
 import { createApp, h } from "vue";
 import "../src/elements";
 import { CalmLensCommentsElement } from "../src/elements";
@@ -2982,5 +2988,140 @@ describe("<calmlens-comments> upgrade, cross-tab sync, and error serialization",
       message: "Project missing",
       status: 404,
     });
+  });
+
+  it("emits calmlens-load-error once on 403 project/origin-not-allowed with synchronous and async tokens", async () => {
+    const warn = console.warn;
+    console.warn = () => {};
+    onTestFinished(() => {
+      console.warn = warn;
+    });
+
+    // 1. Synchronous token on mount.
+    const syncApi = serve({
+      "POST /sessions/sso": () => refuse("project/origin-not-allowed", 403),
+      "GET /posts": () => refuse("project/origin-not-allowed", 403),
+    });
+    const syncErrors: Array<{ code: string; status?: number }> = [];
+    const syncEl = mountElement(syncApi, { token: token("user-1") });
+    syncEl.addEventListener("calmlens-load-error", (event) => {
+      syncErrors.push((event as CustomEvent).detail);
+    });
+    await within(syncEl).findByRole("alert");
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(syncErrors).toHaveLength(1);
+    expect(syncErrors[0]).toMatchObject({ code: "project/origin-not-allowed", status: 403 });
+
+    // 2. Async token set after mount failed.
+    const asyncApi = serve({
+      "POST /sessions/sso": () => refuse("project/origin-not-allowed", 403),
+      "GET /posts": () => refuse("project/origin-not-allowed", 403),
+    });
+    const asyncErrors: Array<{ code: string; status?: number }> = [];
+    const asyncEl = mountElement(asyncApi);
+    asyncEl.addEventListener("calmlens-load-error", (event) => {
+      asyncErrors.push((event as CustomEvent).detail);
+    });
+    await within(asyncEl).findByRole("alert");
+    expect(asyncErrors).toHaveLength(1);
+    asyncEl.token = token("user-1");
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(asyncErrors).toHaveLength(1);
+    expect(asyncApi.find("POST /sessions/sso")).toHaveLength(0);
+
+    // 3. Async token arriving while initial GET /posts is still in flight.
+    const heldPosts = held(refuse("project/origin-not-allowed", 403));
+    const raceApi = serve({
+      "POST /sessions/sso": () => refuse("project/origin-not-allowed", 403),
+      "GET /posts": () => heldPosts.respond(),
+    });
+    const raceErrors: Array<{ code: string; status?: number }> = [];
+    const raceEl = mountElement(raceApi);
+    raceEl.addEventListener("calmlens-load-error", (event) => {
+      raceErrors.push((event as CustomEvent).detail);
+    });
+    await waitFor(() => expect(raceApi.find("GET /posts")).toHaveLength(1));
+    raceEl.token = token("user-1");
+    await waitFor(() => expect(raceApi.find("POST /sessions/sso")).toHaveLength(1));
+    heldPosts.release();
+    await within(raceEl).findByRole("alert");
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(raceErrors).toHaveLength(1);
+    expect(raceErrors[0]).toMatchObject({ code: "project/origin-not-allowed", status: 403 });
+  });
+
+  it("keeps --calmlens-site-* inline CSS variables on Svelte CalmLensComments after initialPage hydration", async () => {
+    const initialPage = {
+      thread: { postCount: 1 },
+      posts: [{ id: "cmt_1", author: { name: "Ada" }, status: "published", body: "Hello" }],
+    };
+    const renderSsr = Bun.spawnSync({
+      cmd: [process.execPath, "run", "./server-render.ts"],
+      cwd: import.meta.dir,
+      stdin: Buffer.from(
+        JSON.stringify({
+          CalmLensComments: {
+            projectId: PROJECT,
+            thread: THREAD,
+            live: false,
+            style: "margin-top: 12px",
+            initialPage,
+          },
+        }),
+      ),
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (renderSsr.exitCode) throw Error(renderSsr.stderr.toString());
+    const rendered = JSON.parse(renderSsr.stdout.toString()) as { CalmLensComments: string[] };
+    const svelteHtml = rendered.CalmLensComments[2]!;
+
+    const container = document.body.appendChild(document.createElement("div"));
+    container.innerHTML = svelteHtml;
+
+    const api = serve({
+      "GET /posts": () =>
+        page([comment("cmt_1")], null, [
+          { postCount: 1 },
+          {
+            theme: {
+              colorScheme: "light",
+              light: { primary: "#0369a1", surface: "#f1f5f9" },
+              dark: { primary: null, surface: null },
+              radius: 10,
+              fontFamily: null,
+            },
+          },
+        ]),
+    });
+
+    const instance = hydrateSvelte(svelte.CalmLensComments, {
+      target: container,
+      props: {
+        projectId: PROJECT,
+        thread: THREAD,
+        live: false,
+        style: "margin-top: 12px",
+        initialPage,
+        fetch: api.fetch,
+        WebSocket: FakeSocket as unknown as typeof WebSocket,
+        messages,
+      },
+      recover: false,
+    });
+    cleanup = () => {
+      void unmountSvelte(instance);
+      container.remove();
+    };
+    await tickSvelte();
+
+    await waitFor(() => expect(within(container).getByRole("combobox")).toBeTruthy());
+    const widgetRoot = container.querySelector(
+      '[data-cl-widget="comments"]:last-child',
+    ) as HTMLElement;
+    expect(widgetRoot.style.display).toBe("");
+    expect(widgetRoot.style.marginTop).toBe("12px");
+    expect(widgetRoot.style.getPropertyValue("--calmlens-site-primary")).toBe("#0369a1");
+    expect(widgetRoot.style.getPropertyValue("--calmlens-site-surface")).toBe("#f1f5f9");
   });
 });

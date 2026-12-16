@@ -8071,7 +8071,11 @@ export class MockCalmLensApi {
 
     // Then whether the asset has the resource, and whether it is a still image that takes a lens
     // or transform: the preview always is, the rendered file only when it is an image.
-    if ((resource === "rendered" && !rendered) || (resource === "preview" && !preview)) {
+    const hasPlaintextRendered = asset.type === "plaintext-document" && Boolean(storedContent);
+    if (
+      (resource === "rendered" && !rendered && !hasPlaintextRendered) ||
+      (resource === "preview" && !preview)
+    ) {
       return noRenderedVersion();
     }
     // The mock never prepares a stream, so it has no playlists or segments to serve.
@@ -8119,7 +8123,9 @@ export class MockCalmLensApi {
       contentType =
         resource === "rendered" && rendered
           ? rendered.format
-          : (storedContent.type ?? "application/octet-stream");
+          : resource === "rendered" && asset.type === "plaintext-document"
+            ? "text/plain; charset=utf-8"
+            : (storedContent.type ?? "application/octet-stream");
     } else {
       bytes = mockPlaceholderPng(preview?.thumbhash ?? MOCK_THUMBHASH);
       contentType = "image/png";

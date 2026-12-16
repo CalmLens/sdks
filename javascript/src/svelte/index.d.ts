@@ -131,7 +131,14 @@ export declare const CalmLensComments: Component<
  * A responsive image for an asset URL: `srcset` at several widths through the CDN's transforms,
  * lazy loading and a blurred placeholder while it loads. Other attributes go to the `<img>`.
  */
-export declare const CalmLensImage: Component<ImageOptions & CalmLensHtmlProps>;
+export declare const CalmLensImage: Component<
+  ImageOptions &
+    CalmLensHtmlProps & {
+      onExpired?: () => void | string | Promise<string>;
+      onload?: (event: Event) => void;
+      onerror?: (event: Event) => void;
+    }
+>;
 
 /**
  * Plays a video asset: its adaptive (HLS) stream where there is one, otherwise its rendered file,

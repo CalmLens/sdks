@@ -16750,8 +16750,8 @@
           },
           "expect": {
             "cdn": {
-              "status": 404,
-              "code": "asset/no-rendered-version"
+              "status": 200,
+              "body": "hello"
             }
           }
         },

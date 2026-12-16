@@ -1483,4 +1483,62 @@ class StatefulMockTest {
     assertEquals("post", EventResourceKind.POST.getValue());
     assertEquals("thread", EventResourceKind.THREAD.getValue());
   }
+
+  @Test void plaintextDocumentServesRenderedUtf8WithoutModelRenderedField() throws Exception {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    Asset note = mock.client().assets().classify(AssetCreateParams.builder()
+        .setName("note.md")
+        .setContent(Content.text("Hello, world!").withMimeType("text/markdown; charset=iso-8859-1"))
+        .setProcessingOptions(ProcessingOptionsParams.builder().setRetainContent(true).build())
+        .setVisibility(Visibility.PRIVATE)
+        .build());
+    assertEquals(AssetType.PLAINTEXT_DOCUMENT, note.getType());
+    assertEquals(Optional.empty(), note.getContent().getRendered());
+
+    SignedAssetUrl signed = mock.client().cdn().signAssetUrl(CdnSignAssetUrlParams.builder()
+        .setAssetId(note.getId())
+        .setResource(CdnResource.RENDERED)
+        .build());
+    try (CdnResponse fetched = mock.fetchCdn(signed.getUrl())) {
+      assertEquals(200, fetched.getStatus());
+      assertEquals("text/markdown; charset=utf-8", fetched.getHeader("Content-Type"));
+      assertEquals("Hello, world!", new String(fetched.readAllBytes(1 << 16), java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    Asset publicNote = mock.client().assets().classify(AssetCreateParams.builder()
+        .setName("public.txt")
+        .setContent(Content.text("Public note"))
+        .setProcessingOptions(ProcessingOptionsParams.builder().setRetainContent(true).build())
+        .setVisibility(Visibility.PUBLIC)
+        .build());
+    try (CdnResponse served = mock.client().cdn().serve(CdnRequestParams.builder()
+        .setAssetId(publicNote.getId())
+        .setResource(CdnResource.RENDERED)
+        .build())) {
+      assertEquals(200, served.getStatus());
+      assertEquals("text/plain; charset=utf-8", served.getHeader("Content-Type"));
+      assertEquals("Public note", new String(served.readAllBytes(1 << 16), java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    try (CdnResponse rejected = mock.client().cdn().serve(CdnRequestParams.builder()
+        .setAssetId(publicNote.getId())
+        .setResource(CdnResource.RENDERED)
+        .setTransform("width=10")
+        .build())) {
+      assertEquals(400, rejected.getStatus());
+      assertEquals(ErrorCodes.TRANSFORM_INVALID, JsonParser.parseString(
+          new String(rejected.readAllBytes(1 << 16), java.nio.charset.StandardCharsets.UTF_8))
+          .getAsJsonObject().get("code").getAsString());
+    }
+
+    try (CdnResponse preview = mock.client().cdn().serve(CdnRequestParams.builder()
+        .setAssetId(publicNote.getId())
+        .setResource(CdnResource.PREVIEW)
+        .build())) {
+      assertEquals(404, preview.getStatus());
+      assertEquals(ErrorCodes.ASSET_NO_RENDERED_VERSION, JsonParser.parseString(
+          new String(preview.readAllBytes(1 << 16), java.nio.charset.StandardCharsets.UTF_8))
+          .getAsJsonObject().get("code").getAsString());
+    }
+  }
 }

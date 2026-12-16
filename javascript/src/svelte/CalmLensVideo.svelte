@@ -3,7 +3,8 @@
   // file, with its preview still as the poster and its captions as a `<track>`. Other attributes
   // go to the `<video>`.
   import { onMount, type Snippet, untrack } from "svelte";
-  import { getVideoView, MediaStreamPlayer, type VideoOptions } from "../ui.js";
+  import { MediaStreamPlayer } from "../ui/MediaStream.js";
+  import { getVideoView, type VideoOptions } from "../ui/Video.js";
   import { getCalmLensContext } from "./context.js";
 
   let {

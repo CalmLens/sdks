@@ -3,7 +3,9 @@ import { fireEvent, waitFor, within } from "@testing-library/dom";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { flushSync as flushSvelte, mount as mountSvelte, unmount as unmountSvelte } from "svelte";
 import { CalmLensImage } from "../src/react";
+import { CalmLensImage as SvelteCalmLensImage } from "../src/svelte/index.js";
 import { createMediaPicker, enableHls, type PickedAsset, type PickerPage } from "../src/ui";
 import { MEDIA_BINDINGS, type Mounted } from "./media-bindings";
 
@@ -735,5 +737,91 @@ describe("createMediaPicker remount", () => {
         "https://cdn.calmlens.com/v1/assets/proj_1/ast_fresh/rendered/@2xl",
       ),
     );
+  });
+
+  it("handles onExpired on Svelte CalmLensImage without forwarding it onto the img element", async () => {
+    const container = document.body.appendChild(document.createElement("div"));
+    const onExpired = mock(async () => "https://cdn.calmlens.com/v1/assets/proj_1/ast_fresh");
+    const component = mountSvelte(SvelteCalmLensImage, {
+      target: container,
+      props: {
+        src: `${ASSET}?token=expired`,
+        alt: "Signed",
+        onExpired,
+      },
+    });
+    flushSvelte();
+    onTestFinished(() => {
+      void unmountSvelte(component);
+      container.remove();
+    });
+
+    const image = container.querySelector("img")!;
+    expect(image.hasAttribute("onexpired")).toBe(false);
+    expect(image.hasAttribute("onExpired")).toBe(false);
+
+    fireEvent.error(image);
+    await waitFor(() => expect(onExpired).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(image.getAttribute("src")).toBe(
+        "https://cdn.calmlens.com/v1/assets/proj_1/ast_fresh/rendered/@2xl",
+      ),
+    );
+  });
+
+  it("omits empty-files status when a folder has subfolders, but keeps it when empty or filtered to 0 items", async () => {
+    const emptyWithFolders: PickerPage = {
+      items: [],
+      folders: [{ id: "fldr_sub", name: "Subfolder" }],
+      nextCursor: null,
+    };
+    const emptyFolder: PickerPage = {
+      items: [],
+      folders: [],
+      nextCursor: null,
+    };
+    const host = document.body.appendChild(document.createElement("div"));
+    const api = fakeApi({
+      null: emptyWithFolders,
+      fldr_sub: emptyFolder,
+      missing: emptyFolder,
+    });
+    const picker = createMediaPicker(host, {
+      projectId: PROJECT,
+      token: "clct_1",
+      messages: { ...messages, pickerNoMatches: "msg:no-matches" },
+      fetch: api.fetch,
+    });
+    onTestFinished(() => {
+      picker.destroy();
+      host.remove();
+    });
+
+    await within(host).findByRole("button", { name: "Subfolder" });
+    const status = host.querySelector('[data-cl-part="picker-status"]') as HTMLElement;
+    expect(status.hidden).toBe(true);
+    expect(status.textContent).toBe("");
+
+    // Opening a subfolder with neither folders nor files shows pickerEmpty.
+    fireEvent.click(within(host).getByRole("button", { name: "Subfolder" }));
+    await waitFor(() => expect(status.textContent).toBe(messages.pickerEmpty));
+    expect(status.hidden).toBe(false);
+
+    // Returning to root with an active accept filter shows pickerEmpty even with subfolders.
+    picker.update({
+      projectId: PROJECT,
+      token: "clct_1",
+      accept: "image/*",
+      messages: { ...messages, pickerNoMatches: "msg:no-matches" },
+      fetch: api.fetch,
+    });
+    await waitFor(() => expect(status.textContent).toBe(messages.pickerEmpty));
+    expect(status.hidden).toBe(false);
+
+    // Search yielding 0 items shows pickerNoMatches.
+    const search = within(host).getByRole("searchbox", { name: messages.pickerSearch });
+    fireEvent.input(search, { target: { value: "missing" } });
+    await waitFor(() => expect(status.textContent).toBe("msg:no-matches"));
+    expect(status.hidden).toBe(false);
   });
 });

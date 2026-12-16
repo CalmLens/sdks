@@ -277,6 +277,56 @@ describe("SDK tree-shaking", () => {
     }
   });
 
+  test("importing CalmLensUploader or CalmLensImage from calmlens/svelte and subpaths excludes CalmLensComments and picker", async () => {
+    const { esmDir } = await ensureBuiltEsmPackage();
+    const external = ["svelte", "@floating-ui/dom"];
+
+    const cases = [
+      {
+        entry: join(esmDir, "svelte", "index.js"),
+        specifier: "calmlens/svelte",
+        code: 'import { CalmLensUploader } from "calmlens/svelte"; console.log(CalmLensUploader);',
+        expectUploadController: true,
+      },
+      {
+        entry: join(esmDir, "svelte", "uploader.js"),
+        specifier: "calmlens/svelte/uploader",
+        code: 'import { CalmLensUploader } from "calmlens/svelte/uploader"; console.log(CalmLensUploader);',
+        expectUploadController: true,
+      },
+      {
+        entry: join(esmDir, "svelte", "index.js"),
+        specifier: "calmlens/svelte",
+        code: 'import { CalmLensImage } from "calmlens/svelte"; console.log(CalmLensImage);',
+        expectUploadController: false,
+      },
+      {
+        entry: join(esmDir, "svelte", "media.js"),
+        specifier: "calmlens/svelte/media",
+        code: 'import { CalmLensImage } from "calmlens/svelte/media"; console.log(CalmLensImage);',
+        expectUploadController: false,
+      },
+    ];
+
+    for (const item of cases) {
+      const bundled = await bundleEntryImport(item.entry, item.specifier, item.code, {
+        minify: false,
+        external,
+        svelte: true,
+      });
+      expect(bundled.text).not.toContain("CalmLensComments");
+      expect(bundled.text).not.toContain("Comments by CalmLens");
+      expect(bundled.text).not.toContain("createCommentsWidget");
+      expect(bundled.text).not.toContain("CalmLensMediaPicker");
+      expect(bundled.text).not.toContain("createMediaPicker");
+      expect(bundled.text).not.toContain("PickerApi");
+      expect(bundled.text).not.toContain("litHtmlVersions");
+      if (!item.expectUploadController) {
+        expect(bundled.text).not.toContain("UploadController");
+      }
+    }
+  });
+
   test("builds esm/comments.css with comments styles only", async () => {
     const builtCss = join(SDK_DIR, "esm", "comments.css");
     if (!existsSync(builtCss)) return;

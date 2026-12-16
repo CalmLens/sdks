@@ -2070,6 +2070,10 @@ final class MockServerClientTest extends TestCase
             ['overlays' => [['text' => str_repeat('a', 101)]]],
             'width=640,overlays.0.text=Hi 👋',
             'width=640,overlays.0.text=' . str_repeat('a', 101),
+            'width=800,overlays.0.text=' . rawurlencode('© 佐藤 健太'),
+            'width=640,overlays.0.text=' . rawurlencode('Hi 👋'),
+            'overlays.0.text=%C2%AD',
+            'overlays.0.text=50% off,overlays.1.text=' . rawurlencode('佐藤'),
         ] as $invalidTransform) {
             self::assertSame(
                 SdkErrorCodes::INVALID_ARGUMENT,
@@ -2079,6 +2083,60 @@ final class MockServerClientTest extends TestCase
                 ])),
             );
         }
+
+        foreach ([
+            'overlays.0.text=' . rawurlencode('Café Łódź'),
+            'overlays.0.text=100% pure',
+            'overlays.0.text=100%25%20pure',
+        ] as $validTransform) {
+            $signed = $client->cdn->signAssetUrl([
+                'assetId' => 'ast_1',
+                'transform' => $validTransform,
+            ]);
+            self::assertStringContainsString('overlays.0.text=', $signed->url);
+        }
+    }
+
+    public function testPlaintextDocumentServesRenderedUtf8WithoutModelRenderedField(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $note = $client->assets->classify([
+            'name' => 'note.md',
+            'content' => ['plainText' => 'Hello, world!', 'type' => 'text/markdown; charset=iso-8859-1'],
+            'processingOptions' => ['retainContent' => true],
+            'visibility' => 'private',
+        ]);
+        self::assertSame('plaintext-document', $note->type);
+        self::assertNull($note->content->rendered);
+
+        $signed = $client->cdn->signAssetUrl(['assetId' => $note->id, 'resource' => 'rendered']);
+        $fetched = $mock->fetchCdn($signed->url);
+        self::assertSame(200, $fetched->getStatusCode());
+        self::assertSame('text/markdown; charset=utf-8', $fetched->getHeaderLine('Content-Type'));
+        self::assertSame('Hello, world!', (string) $fetched->getBody());
+
+        $rejected = $client->cdn->serve(['assetId' => $note->id, 'resource' => 'rendered', 'transform' => 'width=10']);
+        self::assertSame(403, $rejected->getStatusCode());
+
+        $publicNote = $client->assets->classify([
+            'name' => 'public.txt',
+            'content' => ['plainText' => 'Public note', 'type' => 'text/plain'],
+            'processingOptions' => ['retainContent' => true],
+            'visibility' => 'public',
+        ]);
+        $publicServed = $client->cdn->serve(['assetId' => $publicNote->id, 'resource' => 'rendered']);
+        self::assertSame(200, $publicServed->getStatusCode());
+        self::assertSame('text/plain; charset=utf-8', $publicServed->getHeaderLine('Content-Type'));
+        self::assertSame('Public note', (string) $publicServed->getBody());
+
+        $transformRejected = $client->cdn->serve(['assetId' => $publicNote->id, 'resource' => 'rendered', 'transform' => 'width=10']);
+        self::assertSame(400, $transformRejected->getStatusCode());
+        self::assertSame(ErrorCodes::TRANSFORM_INVALID, json_decode((string) $transformRejected->getBody(), true)['code']);
+
+        $preview = $client->cdn->serve(['assetId' => $publicNote->id, 'resource' => 'preview']);
+        self::assertSame(404, $preview->getStatusCode());
+        self::assertSame(ErrorCodes::ASSET_NO_RENDERED_VERSION, json_decode((string) $preview->getBody(), true)['code']);
     }
 
     public function testBundleAggregatesChildDecisionsAndRegions(): void
