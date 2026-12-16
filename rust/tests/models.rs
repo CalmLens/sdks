@@ -668,6 +668,7 @@ fn settings_read_convert_to_a_definition_holding_every_setting() {
         "defaultFolderId": null,
         "humanCheck": "always",
         "nativeApps": true,
+        "allowUploadsFromAnyOrigin":false,
         "discussions": {
             "enabled": true,
             "signIn": { "sso": true, "email": false },

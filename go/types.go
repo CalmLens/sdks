@@ -1285,12 +1285,13 @@ type DeleteAssetOptions struct {
 
 // RetrieveAssetOptions identifies the asset AssetsService.Retrieve returns. WaitFor
 // AssetWaitForDecision holds the response until the asset is settled (Classification.Status
-// completed or failed), or until WaitTimeout seconds (the API takes 1 to MaxAssetWaitTimeout;
+// completed or failed), or until WaitTimeout (the API takes 1 to MaxAssetWaitTimeout seconds;
 // 0 for the API's default of 30) have passed, when it returns the asset as it then is.
 type RetrieveAssetOptions struct {
-	AssetID     string
-	WaitFor     AssetWaitFor `json:"waitFor,omitempty"`
-	WaitTimeout int          `json:"waitTimeout,omitempty"`
+	AssetID string
+	WaitFor AssetWaitFor `json:"waitFor,omitempty"`
+	// WaitTimeout is the server hold. Use whole seconds from 1s to 30s, or zero for the default.
+	WaitTimeout time.Duration `json:"waitTimeout,omitempty"`
 	// IncludeTrashed also returns the asset while it is in the project's trash, with its
 	// TrashedAt. It needs the assets:trash permission. Otherwise a trashed asset is
 	// CodeAssetNotFound, as if deleted.

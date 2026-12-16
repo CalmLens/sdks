@@ -3705,9 +3705,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if limit and size is not None and size > limit:
             raise _Failure(error_codes.UPLOAD_TOO_LARGE, details={"limitBytes": limit, "source": "uploader"})
         own = options.get("processingOptions")
-        processing = dict(own if own is not None else uploader["processingOptions"] or {})
-        if processing.get("retainContent") is None:
-            processing["retainContent"] = (uploader["processingOptions"] or {}).get("retainContent")
+        processing = _merge_patch(uploader["processingOptions"], _merge_patch({}, own or {}))
         # Like the API: the uploader's folder, else the one the upload names, else the project's default.
         return {**options,
                 "folderId": uploader["folderId"] or options.get("folderId") or settings.get("defaultFolderId"),
@@ -5602,7 +5600,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "streamingEnabled": False, "streamingMaxResolution": "2160p",
                 "autoTaggingEnabled": False, "aiMediaSearchEnabled": False,
                 "remoteUrlRule": None, "trashRetentionDays": 30,
-                "origins": [], "defaultFolderId": None, "humanCheck": "invisible", "nativeApps": False,
+                "origins": [], "defaultFolderId": None, "humanCheck": "invisible", "nativeApps": False, "allowUploadsFromAnyOrigin": False,
                 **stored,
                 "discussions": _resolve_discussion_settings(stored.get("discussions")),
                 "theme": _resolve_site_theme(stored.get("theme")),
@@ -5631,6 +5629,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             _check_enum(settings["streamingMaxResolution"], "settings.streamingMaxResolution", _STREAM_MAX_RESOLUTIONS)
         if "nativeApps" in settings and not isinstance(settings["nativeApps"], bool):
             raise _invalid_field("validation/invalid-type", "settings.nativeApps", settings["nativeApps"])
+        if "allowUploadsFromAnyOrigin" in settings and not isinstance(settings["allowUploadsFromAnyOrigin"], bool):
+            raise _invalid_field("validation/invalid-type", "settings.allowUploadsFromAnyOrigin", settings["allowUploadsFromAnyOrigin"])
         checked_discussions = _check_discussion_settings(settings.get("discussions", _ABSENT), "settings.discussions")
         checked_theme = _check_site_theme(settings.get("theme", _ABSENT), "settings.theme")
         next_stored = dict(settings)
@@ -5665,6 +5665,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             _check_enum(settings["streamingMaxResolution"], "settings.streamingMaxResolution", _STREAM_MAX_RESOLUTIONS)
         if settings.get("nativeApps") is not None and not isinstance(settings["nativeApps"], bool):
             raise _invalid_field("validation/invalid-type", "settings.nativeApps", settings["nativeApps"])
+        if settings.get("allowUploadsFromAnyOrigin") is not None and not isinstance(settings["allowUploadsFromAnyOrigin"], bool):
+            raise _invalid_field("validation/invalid-type", "settings.allowUploadsFromAnyOrigin", settings["allowUploadsFromAnyOrigin"])
         if "discussions" in settings:
             _check_discussion_settings(settings["discussions"], "settings.discussions", patch=True)
         if "theme" in settings:

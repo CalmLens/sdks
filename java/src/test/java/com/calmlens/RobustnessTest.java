@@ -303,6 +303,13 @@ class RobustnessTest {
     }
   }
 
+  @Test void retrieveHoldRequiresWholeSeconds() {
+    var builder = com.calmlens.params.AssetRetrieveParams.builder();
+    assertEquals(12, builder.setWaitDuration(Duration.ofSeconds(12)).build().getWaitTimeout().orElseThrow());
+    org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+        () -> builder.setWaitDuration(Duration.ofMillis(1500)));
+  }
+
   @Test void waitForDecisionLongPollsUntilTheAssetIsDecided() {
     String pending = ClientTest.assetJson("asset", "processing", "pending");
     var transport = new Scripted(reply(200, pending), reply(200, pending), reply(200, ClientTest.assetJson("asset", "completed", "blocked")));

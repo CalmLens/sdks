@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"time"
 
 	sdk "calmlens.com/go/calmlens"
 )
@@ -51,7 +52,10 @@ func invoke(c *sdk.ServerClient, cmd command) (any, error) {
 			return c.Assets.Classify(ctx, options)
 		})
 	case "assets.retrieve":
-		return decode(cmd.Options, func(o sdk.RetrieveAssetOptions) (any, error) { return c.Assets.Retrieve(ctx, o) })
+		return decode(cmd.Options, func(o sdk.RetrieveAssetOptions) (any, error) {
+			o.WaitTimeout *= time.Second
+			return c.Assets.Retrieve(ctx, o)
+		})
 	case "assets.search":
 		return decode(cmd.Options, func(o sdk.SearchAssetsOptions) (any, error) { return c.Assets.Search(ctx, o) })
 	case "assets.list":

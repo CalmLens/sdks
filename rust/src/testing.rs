@@ -545,7 +545,7 @@ impl MockServerClient {
     /// [`client tokens`](crate::ClientTokensClient::sign) and reads the uploads back can be
     /// tested without a browser. The uploader applies as in CalmLens: its folder, visibility,
     /// processing options, file types and size limit, and its project must accept
-    /// [`MockUploaderUpload::origin`] (a project with no origins accepts any, and `native_apps`
+    /// [`MockUploaderUpload::origin`] (`allow_uploads_from_any_origin` accepts any web origin, and `native_apps`
     /// accepts uploads without an origin), failing with `uploader/origin-not-allowed` otherwise.
     /// An uploader whose access is `token` needs [`MockUploaderUpload::client_token`]: missing a
     /// token fails with `client-token/required`, a token for another project or uploader, lacking

@@ -1865,7 +1865,7 @@ module CalmLens
           'retainContent' => true, 'blockUnmoderatedAssets' => true, 'trashRetentionDays' => 30,
           'storeSensitiveMetadata' => false, 'streamingEnabled' => false, 'streamingMaxResolution' => '2160p',
           'autoTaggingEnabled' => false, 'aiMediaSearchEnabled' => false, 'remoteUrlRule' => nil, 'origins' => [],
-          'defaultFolderId' => nil, 'humanCheck' => 'invisible', 'nativeApps' => false
+          'defaultFolderId' => nil, 'humanCheck' => 'invisible', 'nativeApps' => false, 'allowUploadsFromAnyOrigin' => false
         }.merge(@project_settings)
         settings['discussions'] = resolve_discussion_settings(@project_settings['discussions'])
         settings['theme'] = resolve_site_theme(@project_settings['theme'])
@@ -1946,6 +1946,7 @@ module CalmLens
           check_enum(settings['streamingMaxResolution'], 'settings.streamingMaxResolution', STREAM_MAX_RESOLUTIONS)
         end
         check_native_apps(settings['nativeApps'], 'settings.nativeApps') if settings.key?('nativeApps')
+        check_native_apps(settings['allowUploadsFromAnyOrigin'], 'settings.allowUploadsFromAnyOrigin') if settings.key?('allowUploadsFromAnyOrigin')
         discussions = settings.key?('discussions') ? check_discussion_settings(settings['discussions'], 'settings.discussions') : nil
         theme = settings.key?('theme') ? check_site_theme(settings['theme'], 'settings.theme') : nil
 
@@ -1975,6 +1976,7 @@ module CalmLens
           check_enum(settings['streamingMaxResolution'], 'settings.streamingMaxResolution', STREAM_MAX_RESOLUTIONS)
         end
         check_native_apps(settings['nativeApps'], 'settings.nativeApps') unless settings['nativeApps'].nil?
+        check_native_apps(settings['allowUploadsFromAnyOrigin'], 'settings.allowUploadsFromAnyOrigin') unless settings['allowUploadsFromAnyOrigin'].nil?
         check_discussion_settings(settings['discussions'], 'settings.discussions') unless settings['discussions'].nil?
         check_site_theme(settings['theme'], 'settings.theme') unless settings['theme'].nil?
 
@@ -2494,14 +2496,11 @@ module CalmLens
         fail!(ErrorCodes::UPLOADER_DISABLED) unless uploader['enabled']
         check_uploader_fields(uploader, fields)
         check_uploader_limits(uploader, fields, data)
-        retain = fields.dig('processingOptions', 'retainContent')
-        retain = uploader.dig('processingOptions', 'retainContent') if retain.nil?
+        overrides = merge_patch({}, fields['processingOptions'] || {})
         default_folder = show_project_settings['settings']['defaultFolderId']
         fields.merge('folderId' => uploader['folderId'] || fields['folderId'] || default_folder,
                      'visibility' => uploader['visibility'],
-                     'processingOptions' => (fields['processingOptions'] || deep_copy(uploader['processingOptions']) || {}).merge(
-                       'retainContent' => retain
-                     ))
+                     'processingOptions' => merge_patch(uploader['processingOptions'], overrides))
       end
 
       def check_uploader_fields(uploader, fields)

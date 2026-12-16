@@ -860,6 +860,7 @@ module CalmLens
     origins: ["origins", [:array, nil]],
     default_folder_id: ["defaultFolderId", nil],
     human_check: ["humanCheck", nil],
+    allow_uploads_from_any_origin: ["allowUploadsFromAnyOrigin", nil],
     native_apps: ["nativeApps", nil],
     discussions: ["discussions", [:model, "CalmLens::DiscussionSettings"]],
     theme: ["theme", [:model, "CalmLens::ProjectSettingsResource::Settings::Theme"]]

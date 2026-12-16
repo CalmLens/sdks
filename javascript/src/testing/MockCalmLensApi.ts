@@ -5643,13 +5643,10 @@ export class MockCalmLensApi {
         this.toProjectSettings().settings.defaultFolderId ??
         undefined,
       visibility: uploader.visibility,
-      processingOptions: {
-        ...(fields.processingOptions ??
-          (uploader.processingOptions as UploadFields["processingOptions"])),
-        retainContent:
-          fields.processingOptions?.retainContent ??
-          (uploader.processingOptions as UploadFields["processingOptions"])?.retainContent,
-      },
+      processingOptions: applyMergePatch(
+        uploader.processingOptions ?? {},
+        applyMergePatch({}, fields.processingOptions ?? {}),
+      ) as ProcessingOptions,
     };
   }
 
@@ -7386,6 +7383,7 @@ export class MockCalmLensApi {
         defaultFolderId: null,
         humanCheck: "invisible",
         nativeApps: false,
+        allowUploadsFromAnyOrigin: false,
         ...this.projectSettingsValues,
         discussions: resolveDiscussionSettings(
           this.projectSettingsValues.discussions as Partial<DiscussionSettings> | undefined,
@@ -7436,6 +7434,9 @@ export class MockCalmLensApi {
     if (settings.nativeApps !== undefined) {
       checkNativeApps(settings.nativeApps, "settings.nativeApps");
     }
+    if (settings.allowUploadsFromAnyOrigin !== undefined) {
+      checkNativeApps(settings.allowUploadsFromAnyOrigin, "settings.allowUploadsFromAnyOrigin");
+    }
     const checkedDiscussions =
       settings.discussions !== undefined
         ? checkDiscussionSettings(settings.discussions, "settings.discussions")
@@ -7481,6 +7482,12 @@ export class MockCalmLensApi {
     }
     if (settings.nativeApps !== undefined && settings.nativeApps !== null) {
       checkNativeApps(settings.nativeApps, "settings.nativeApps");
+    }
+    if (
+      settings.allowUploadsFromAnyOrigin !== undefined &&
+      settings.allowUploadsFromAnyOrigin !== null
+    ) {
+      checkNativeApps(settings.allowUploadsFromAnyOrigin, "settings.allowUploadsFromAnyOrigin");
     }
     if (settings.discussions !== undefined && settings.discussions !== null) {
       checkDiscussionSettings(settings.discussions, "settings.discussions");

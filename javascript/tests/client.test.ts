@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { inspect } from "node:util";
 import { renderErrorCodes } from "../scripts/generate-error-codes";
+import { CalmLensAppClient } from "../src/app";
 import {
   CalmLensApiError,
   CalmLensError,
@@ -468,7 +469,7 @@ describe("deadlines for large transfers", () => {
         maxRetries: 0,
       });
       await expect(
-        client.assets.retrieve({ assetId: "asset_1", waitFor: "decision", waitTimeout: 1 }),
+        client.assets.retrieve({ assetId: "asset_1", waitFor: "decision", waitTimeoutMs: 1000 }),
       ).resolves.toMatchObject({ id: "asset_1" });
       await expect(client.assets.retrieve({ assetId: "asset_1" })).rejects.toMatchObject({
         code: "sdk/timeout",
@@ -542,6 +543,51 @@ describe("deadlines for large transfers", () => {
 });
 
 describe("assets.waitForDecision", () => {
+  test("app polling respects hidden decisions and does not send server options", async () => {
+    const { fetchImpl, requests } = recordingFetch(() =>
+      Response.json({
+        id: "asset_1",
+        upload: { status: "completed" },
+        classification: {
+          status: requests.length === 1 ? "processing" : "completed",
+          failureReason: null,
+        },
+      }),
+    );
+    const app = new CalmLensAppClient({ uploaderId: "upl_1", fetch: fetchImpl });
+    const result = await app.assets.waitForDecision({ assetId: "asset_1" });
+    expect(result.classification.status).toBe("completed");
+    expect(result.classification.moderation).toBeUndefined();
+    expect(requests.map((r) => new URL(r.url).search)).toEqual(["", ""]);
+    // @ts-expect-error Only the server can long-poll in a single request.
+    await expect(
+      app.assets.retrieve({ assetId: "asset_1", waitFor: "decision" }),
+    ).rejects.toMatchObject({ code: "sdk/invalid-argument" });
+  });
+  test("millisecond holds convert exactly once and reject ambiguous or fractional seconds", async () => {
+    const { fetchImpl, requests } = recordingFetch(() =>
+      Response.json({
+        id: "a",
+        upload: { status: "completed" },
+        classification: { status: "processing", moderation: { decision: null } },
+      }),
+    );
+    const client = new CalmLensServerClient({ apiKey, projectId, fetch: fetchImpl });
+    await client.assets.retrieve({ assetId: "a", waitFor: "decision", waitTimeoutMs: 12000 });
+    expect(Object.fromEntries(new URL(requests[0]!.url).searchParams)).toEqual({
+      waitFor: "decision",
+      waitTimeout: "12",
+    });
+    for (const opts of [
+      { waitTimeoutMs: 1201 },
+      { waitTimeoutMs: 1000, waitTimeout: 1 },
+      { waitTimeoutMs: 31000 },
+    ])
+      await expect(
+        client.assets.retrieve({ assetId: "a", waitFor: "decision", ...opts }),
+      ).rejects.toMatchObject({ code: "sdk/invalid-argument" });
+    expect(requests).toHaveLength(1);
+  });
   const assetResponse = (processing: string, moderation: string | null = null) =>
     Response.json({
       id: "asset-1",

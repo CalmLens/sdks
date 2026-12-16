@@ -439,10 +439,9 @@ final class MockServerClient
     public function receiveBrowserUpload(string $uploaderId, array $upload): Asset
     {
         $uploader = $this->uploader($uploaderId);
-        // Like the API, a project with no origins accepts uploads from anywhere.
-        $origins = $this->toProjectSettings()['settings']['origins'];
+        $settings = $this->toProjectSettings()['settings'];
         $origin = $upload['origin'] ?? null;
-        if ($origins !== [] && ($origin === null || !self::originAllowed($origins, $origin))) {
+        if ($origin === null ? !$settings['nativeApps'] : (!$settings['allowUploadsFromAnyOrigin'] && !self::originAllowed($settings['origins'], $origin))) {
             self::fail(ErrorCodes::UPLOADER_ORIGIN_NOT_ALLOWED, null, 'This page may not upload through this uploader.');
         }
         $token = $upload['token'] ?? null;
@@ -2548,8 +2547,8 @@ final class MockServerClient
         $options['folderId'] = $uploader['folderId'] ?? $options['folderId'] ?? null;
         $options = self::withDefaultFolder($options, $this->toProjectSettings()['settings']);
         $options['visibility'] = $uploader['visibility'];
-        $options['processingOptions'] = $options['processingOptions'] ?? $uploader['processingOptions'] ?? [];
-        $options['processingOptions']['retainContent'] = $options['processingOptions']['retainContent'] ?? $uploader['processingOptions']['retainContent'] ?? null;
+        $overrides = self::mergePatch([], $options['processingOptions'] ?? []);
+        $options['processingOptions'] = self::mergePatch($uploader['processingOptions'] ?? [], $overrides);
         return $options;
     }
 
@@ -6084,7 +6083,7 @@ final class MockServerClient
     private const DEFAULT_PROJECT_SETTINGS = ['retainContent' => true, 'blockUnmoderatedAssets' => true, 'storeSensitiveMetadata' => false,
         'streamingEnabled' => false, 'streamingMaxResolution' => '2160p', 'autoTaggingEnabled' => false, 'aiMediaSearchEnabled' => false,
         'origins' => [], 'defaultFolderId' => null, 'remoteUrlRule' => null, 'trashRetentionDays' => 30,
-        'humanCheck' => 'invisible', 'nativeApps' => false,
+        'humanCheck' => 'invisible', 'nativeApps' => false, 'allowUploadsFromAnyOrigin' => false,
         'discussions' => self::DEFAULT_DISCUSSION_SETTINGS, 'theme' => self::DEFAULT_SITE_THEME];
     private const DEFAULT_HUMAN_REVIEW = ['allowedSamplePercent' => 0, 'restrictedSamplePercent' => 0, 'uncertaintyMarginPercent' => 0,
         'reviewMissingEvidence' => false];
@@ -6374,6 +6373,9 @@ final class MockServerClient
         if (array_key_exists('nativeApps', $settings) && !is_bool($settings['nativeApps'])) {
             self::invalid('validation/invalid-type', 'settings.nativeApps', $settings['nativeApps']);
         }
+        if (array_key_exists('allowUploadsFromAnyOrigin', $settings) && !is_bool($settings['allowUploadsFromAnyOrigin'])) {
+            self::invalid('validation/invalid-type', 'settings.allowUploadsFromAnyOrigin', $settings['allowUploadsFromAnyOrigin']);
+        }
         if (array_key_exists('discussions', $settings)) {
             $settings['discussions'] = self::resolveDiscussionSettings(self::checkDiscussionSettings($settings['discussions'], 'settings.discussions', false));
         }
@@ -6413,6 +6415,9 @@ final class MockServerClient
         }
         if (array_key_exists('nativeApps', $settings) && $settings['nativeApps'] !== null && !is_bool($settings['nativeApps'])) {
             self::invalid('validation/invalid-type', 'settings.nativeApps', $settings['nativeApps']);
+        }
+        if (array_key_exists('allowUploadsFromAnyOrigin', $settings) && $settings['allowUploadsFromAnyOrigin'] !== null && !is_bool($settings['allowUploadsFromAnyOrigin'])) {
+            self::invalid('validation/invalid-type', 'settings.allowUploadsFromAnyOrigin', $settings['allowUploadsFromAnyOrigin']);
         }
         if (array_key_exists('discussions', $settings) && $settings['discussions'] !== null) {
             $settings['discussions'] = self::checkDiscussionSettings($settings['discussions'], 'settings.discussions', true);

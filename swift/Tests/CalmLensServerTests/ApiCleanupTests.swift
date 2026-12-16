@@ -4,6 +4,13 @@ import Foundation
 import Testing
 
 struct ApiCleanupTests {
+  @Test func retrieveHoldRequiresWholeSeconds() throws {
+    let options = try AssetsRetrieveOptions(waitDuration: .seconds(12))
+    #expect(options.waitTimeout == 12)
+    #expect(options.waitFor == .decision)
+    #expect(throws: CalmLensError.self) { try AssetsRetrieveOptions(waitDuration: .milliseconds(1500)) }
+  }
+
   @Test func projectSettingsMergePatchNormalizationAndValidation() async throws {
     let mock = try MockServerClient()
     let folder = try await mock.folders.create(.init(name: "Uploads"))

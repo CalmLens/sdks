@@ -942,16 +942,21 @@ export type ListEventsOptions = Omit<GetEventsQuery, "types"> & {
   types?: EventType[];
 };
 
+/** Uploaders may only read their own upload by ID. */
+export interface RetrieveUploadedAssetOptions {
+  assetId: string;
+}
+
 export interface RetrieveAssetOptions {
   assetId: string;
   /**
    * `decision` holds the response until the asset's classification completes or fails, up to
-   * `waitTimeout`, instead of answering at once. If no decision is made in time, it returns the
+   * `waitTimeoutMs`, instead of answering at once. If no decision is made in time, it returns the
    * asset as it then is, still pending. `assets.waitForDecision` repeats such requests.
    */
   waitFor?: "decision";
-  /** How long `waitFor` waits, in seconds, from 1 to 30. Defaults to 30. */
-  waitTimeout?: number;
+  /** Server hold in milliseconds. Use whole seconds from 1000 to 30000. Defaults to 30000. */
+  waitTimeoutMs?: number;
   /**
    * `true` also returns the asset while it is in the project's trash, with its `trashedAt`. Needs
    * the `assets:trash` permission. Otherwise a trashed asset is `asset/not-found`, as if deleted.
@@ -1360,7 +1365,7 @@ export interface SubmitAssetCommonOptions extends IdempotencyOptions {
   folderId?: string | null;
   /**
    * An uploader whose folder, visibility, file types, size limit, moderation policy and
-   * processing options apply. `processingOptions`, when set, replace the uploader's.
+   * processing options apply. `processingOptions` override individual settings. Omitted or null values inherit.
    */
   uploaderId?: string;
   isFinal?: never;

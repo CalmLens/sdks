@@ -6915,6 +6915,7 @@ extension ProjectSettingsResource {
     public var origins: [String]
     public var defaultFolderId: String?
     public var humanCheck: ProjectSettingsResource.Settings.HumanCheck
+    public var allowUploadsFromAnyOrigin: Bool
     public var nativeApps: Bool
     public var discussions: ProjectSettingsResource.Settings.Discussions
     public var theme: ProjectSettingsResource.Settings.Theme
@@ -6923,7 +6924,7 @@ extension ProjectSettingsResource {
     /// What the API answered to the request that returned this value; it takes no part in comparisons.
     @ResponseMetadata public var lastResponse: LastResponse?
 
-    public init(retainContent: Bool, blockUnmoderatedAssets: Bool, trashRetentionDays: Int, storeSensitiveMetadata: Bool, streamingEnabled: Bool, streamingMaxResolution: CalmLensServer.Uploader.ProcessingOptions.Features.Streaming.MaxResolution, autoTaggingEnabled: Bool, aiMediaSearchEnabled: Bool, remoteUrlRule: ProjectSettingsResource.Settings.RemoteUrlRule? = nil, humanReview: ProjectSettingsResource.Settings.HumanReview, authorRules: ProjectSettingsResource.Settings.AuthorRules, authorSignals: ProjectSettingsResource.Settings.AuthorSignals, origins: [String], defaultFolderId: String? = nil, humanCheck: ProjectSettingsResource.Settings.HumanCheck, nativeApps: Bool, discussions: ProjectSettingsResource.Settings.Discussions, theme: ProjectSettingsResource.Settings.Theme) {
+    public init(retainContent: Bool, blockUnmoderatedAssets: Bool, trashRetentionDays: Int, storeSensitiveMetadata: Bool, streamingEnabled: Bool, streamingMaxResolution: CalmLensServer.Uploader.ProcessingOptions.Features.Streaming.MaxResolution, autoTaggingEnabled: Bool, aiMediaSearchEnabled: Bool, remoteUrlRule: ProjectSettingsResource.Settings.RemoteUrlRule? = nil, humanReview: ProjectSettingsResource.Settings.HumanReview, authorRules: ProjectSettingsResource.Settings.AuthorRules, authorSignals: ProjectSettingsResource.Settings.AuthorSignals, origins: [String], defaultFolderId: String? = nil, humanCheck: ProjectSettingsResource.Settings.HumanCheck, allowUploadsFromAnyOrigin: Bool, nativeApps: Bool, discussions: ProjectSettingsResource.Settings.Discussions, theme: ProjectSettingsResource.Settings.Theme) {
       self.retainContent = retainContent
       self.blockUnmoderatedAssets = blockUnmoderatedAssets
       self.trashRetentionDays = trashRetentionDays
@@ -6939,12 +6940,13 @@ extension ProjectSettingsResource {
       self.origins = origins
       self.defaultFolderId = defaultFolderId
       self.humanCheck = humanCheck
+      self.allowUploadsFromAnyOrigin = allowUploadsFromAnyOrigin
       self.nativeApps = nativeApps
       self.discussions = discussions
       self.theme = theme
     }
 
-    public static let knownKeys: Set<String> = ["retainContent", "blockUnmoderatedAssets", "trashRetentionDays", "storeSensitiveMetadata", "streamingEnabled", "streamingMaxResolution", "autoTaggingEnabled", "aiMediaSearchEnabled", "remoteUrlRule", "humanReview", "authorRules", "authorSignals", "origins", "defaultFolderId", "humanCheck", "nativeApps", "discussions", "theme"]
+    public static let knownKeys: Set<String> = ["retainContent", "blockUnmoderatedAssets", "trashRetentionDays", "storeSensitiveMetadata", "streamingEnabled", "streamingMaxResolution", "autoTaggingEnabled", "aiMediaSearchEnabled", "remoteUrlRule", "humanReview", "authorRules", "authorSignals", "origins", "defaultFolderId", "humanCheck", "allowUploadsFromAnyOrigin", "nativeApps", "discussions", "theme"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
@@ -6963,6 +6965,7 @@ extension ProjectSettingsResource {
       self.origins = try container.decode([String].self, forKey: "origins")
       self.defaultFolderId = try container.decodeIfPresent(String.self, forKey: "defaultFolderId")
       self.humanCheck = try container.decode(ProjectSettingsResource.Settings.HumanCheck.self, forKey: "humanCheck")
+      self.allowUploadsFromAnyOrigin = try container.decode(Bool.self, forKey: "allowUploadsFromAnyOrigin")
       self.nativeApps = try container.decode(Bool.self, forKey: "nativeApps")
       self.discussions = try container.decode(ProjectSettingsResource.Settings.Discussions.self, forKey: "discussions")
       self.theme = try container.decode(ProjectSettingsResource.Settings.Theme.self, forKey: "theme")
@@ -6986,6 +6989,7 @@ extension ProjectSettingsResource {
       try container.encode(self.origins, forKey: "origins")
       try container.encodeOrNull(self.defaultFolderId, forKey: "defaultFolderId")
       try container.encode(self.humanCheck, forKey: "humanCheck")
+      try container.encode(self.allowUploadsFromAnyOrigin, forKey: "allowUploadsFromAnyOrigin")
       try container.encode(self.nativeApps, forKey: "nativeApps")
       try container.encode(self.discussions, forKey: "discussions")
       try container.encode(self.theme, forKey: "theme")
@@ -7071,13 +7075,14 @@ extension ProjectsReplaceSettingsOptions {
     public var origins: [String]?
     public var defaultFolderId: Nullable<String>?
     public var humanCheck: ProjectSettingsResource.Settings.HumanCheck?
+    public var allowUploadsFromAnyOrigin: Bool?
     public var nativeApps: Bool?
     public var discussions: ProjectsReplaceSettingsOptions.Settings.Discussions?
     public var theme: ProjectsReplaceSettingsOptions.Settings.Theme?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(retainContent: Bool? = nil, blockUnmoderatedAssets: Bool? = nil, trashRetentionDays: Int? = nil, storeSensitiveMetadata: Bool? = nil, streamingEnabled: Bool? = nil, streamingMaxResolution: CalmLensServer.Uploader.ProcessingOptions.Features.Streaming.MaxResolution? = nil, autoTaggingEnabled: Bool? = nil, aiMediaSearchEnabled: Bool? = nil, remoteUrlRule: Nullable<ProjectsReplaceSettingsOptions.Settings.RemoteUrlRule>? = nil, humanReview: ProjectsReplaceSettingsOptions.Settings.HumanReview? = nil, authorRules: ProjectsReplaceSettingsOptions.Settings.AuthorRules? = nil, authorSignals: ProjectsReplaceSettingsOptions.Settings.AuthorSignals? = nil, origins: [String]? = nil, defaultFolderId: Nullable<String>? = nil, humanCheck: ProjectSettingsResource.Settings.HumanCheck? = nil, nativeApps: Bool? = nil, discussions: ProjectsReplaceSettingsOptions.Settings.Discussions? = nil, theme: ProjectsReplaceSettingsOptions.Settings.Theme? = nil) {
+    public init(retainContent: Bool? = nil, blockUnmoderatedAssets: Bool? = nil, trashRetentionDays: Int? = nil, storeSensitiveMetadata: Bool? = nil, streamingEnabled: Bool? = nil, streamingMaxResolution: CalmLensServer.Uploader.ProcessingOptions.Features.Streaming.MaxResolution? = nil, autoTaggingEnabled: Bool? = nil, aiMediaSearchEnabled: Bool? = nil, remoteUrlRule: Nullable<ProjectsReplaceSettingsOptions.Settings.RemoteUrlRule>? = nil, humanReview: ProjectsReplaceSettingsOptions.Settings.HumanReview? = nil, authorRules: ProjectsReplaceSettingsOptions.Settings.AuthorRules? = nil, authorSignals: ProjectsReplaceSettingsOptions.Settings.AuthorSignals? = nil, origins: [String]? = nil, defaultFolderId: Nullable<String>? = nil, humanCheck: ProjectSettingsResource.Settings.HumanCheck? = nil, allowUploadsFromAnyOrigin: Bool? = nil, nativeApps: Bool? = nil, discussions: ProjectsReplaceSettingsOptions.Settings.Discussions? = nil, theme: ProjectsReplaceSettingsOptions.Settings.Theme? = nil) {
       self.retainContent = retainContent
       self.blockUnmoderatedAssets = blockUnmoderatedAssets
       self.trashRetentionDays = trashRetentionDays
@@ -7093,12 +7098,13 @@ extension ProjectsReplaceSettingsOptions {
       self.origins = origins
       self.defaultFolderId = defaultFolderId
       self.humanCheck = humanCheck
+      self.allowUploadsFromAnyOrigin = allowUploadsFromAnyOrigin
       self.nativeApps = nativeApps
       self.discussions = discussions
       self.theme = theme
     }
 
-    public static let knownKeys: Set<String> = ["retainContent", "blockUnmoderatedAssets", "trashRetentionDays", "storeSensitiveMetadata", "streamingEnabled", "streamingMaxResolution", "autoTaggingEnabled", "aiMediaSearchEnabled", "remoteUrlRule", "humanReview", "authorRules", "authorSignals", "origins", "defaultFolderId", "humanCheck", "nativeApps", "discussions", "theme"]
+    public static let knownKeys: Set<String> = ["retainContent", "blockUnmoderatedAssets", "trashRetentionDays", "storeSensitiveMetadata", "streamingEnabled", "streamingMaxResolution", "autoTaggingEnabled", "aiMediaSearchEnabled", "remoteUrlRule", "humanReview", "authorRules", "authorSignals", "origins", "defaultFolderId", "humanCheck", "allowUploadsFromAnyOrigin", "nativeApps", "discussions", "theme"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
@@ -7117,6 +7123,7 @@ extension ProjectsReplaceSettingsOptions {
       self.origins = try container.decodeIfPresent([String].self, forKey: "origins")
       self.defaultFolderId = try container.decodeNullable(String.self, forKey: "defaultFolderId")
       self.humanCheck = try container.decodeIfPresent(ProjectSettingsResource.Settings.HumanCheck.self, forKey: "humanCheck")
+      self.allowUploadsFromAnyOrigin = try container.decodeIfPresent(Bool.self, forKey: "allowUploadsFromAnyOrigin")
       self.nativeApps = try container.decodeIfPresent(Bool.self, forKey: "nativeApps")
       self.discussions = try container.decodeIfPresent(ProjectsReplaceSettingsOptions.Settings.Discussions.self, forKey: "discussions")
       self.theme = try container.decodeIfPresent(ProjectsReplaceSettingsOptions.Settings.Theme.self, forKey: "theme")
@@ -7140,6 +7147,7 @@ extension ProjectsReplaceSettingsOptions {
       try container.encodeIfPresent(self.origins, forKey: "origins")
       try container.encodeNullable(self.defaultFolderId, forKey: "defaultFolderId")
       try container.encodeIfPresent(self.humanCheck, forKey: "humanCheck")
+      try container.encodeIfPresent(self.allowUploadsFromAnyOrigin, forKey: "allowUploadsFromAnyOrigin")
       try container.encodeIfPresent(self.nativeApps, forKey: "nativeApps")
       try container.encodeIfPresent(self.discussions, forKey: "discussions")
       try container.encodeIfPresent(self.theme, forKey: "theme")
@@ -7165,13 +7173,14 @@ extension ProjectsUpdateSettingsOptions {
     public var origins: Nullable<[String]>?
     public var defaultFolderId: Nullable<String>?
     public var humanCheck: Nullable<ProjectSettingsResource.Settings.HumanCheck>?
+    public var allowUploadsFromAnyOrigin: Nullable<Bool>?
     public var nativeApps: Nullable<Bool>?
     public var discussions: Nullable<ProjectsUpdateSettingsOptions.Settings.Discussions>?
     public var theme: Nullable<ProjectsUpdateSettingsOptions.Settings.Theme>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(retainContent: Nullable<Bool>? = nil, blockUnmoderatedAssets: Nullable<Bool>? = nil, trashRetentionDays: Nullable<Int>? = nil, storeSensitiveMetadata: Nullable<Bool>? = nil, streamingEnabled: Nullable<Bool>? = nil, streamingMaxResolution: Nullable<CalmLensServer.Uploader.ProcessingOptions.Features.Streaming.MaxResolution>? = nil, autoTaggingEnabled: Nullable<Bool>? = nil, aiMediaSearchEnabled: Nullable<Bool>? = nil, remoteUrlRule: Nullable<ProjectsUpdateSettingsOptions.Settings.RemoteUrlRule>? = nil, humanReview: Nullable<ProjectsUpdateSettingsOptions.Settings.HumanReview>? = nil, authorRules: Nullable<ProjectsUpdateSettingsOptions.Settings.AuthorRules>? = nil, authorSignals: Nullable<ProjectsUpdateSettingsOptions.Settings.AuthorSignals>? = nil, origins: Nullable<[String]>? = nil, defaultFolderId: Nullable<String>? = nil, humanCheck: Nullable<ProjectSettingsResource.Settings.HumanCheck>? = nil, nativeApps: Nullable<Bool>? = nil, discussions: Nullable<ProjectsUpdateSettingsOptions.Settings.Discussions>? = nil, theme: Nullable<ProjectsUpdateSettingsOptions.Settings.Theme>? = nil) {
+    public init(retainContent: Nullable<Bool>? = nil, blockUnmoderatedAssets: Nullable<Bool>? = nil, trashRetentionDays: Nullable<Int>? = nil, storeSensitiveMetadata: Nullable<Bool>? = nil, streamingEnabled: Nullable<Bool>? = nil, streamingMaxResolution: Nullable<CalmLensServer.Uploader.ProcessingOptions.Features.Streaming.MaxResolution>? = nil, autoTaggingEnabled: Nullable<Bool>? = nil, aiMediaSearchEnabled: Nullable<Bool>? = nil, remoteUrlRule: Nullable<ProjectsUpdateSettingsOptions.Settings.RemoteUrlRule>? = nil, humanReview: Nullable<ProjectsUpdateSettingsOptions.Settings.HumanReview>? = nil, authorRules: Nullable<ProjectsUpdateSettingsOptions.Settings.AuthorRules>? = nil, authorSignals: Nullable<ProjectsUpdateSettingsOptions.Settings.AuthorSignals>? = nil, origins: Nullable<[String]>? = nil, defaultFolderId: Nullable<String>? = nil, humanCheck: Nullable<ProjectSettingsResource.Settings.HumanCheck>? = nil, allowUploadsFromAnyOrigin: Nullable<Bool>? = nil, nativeApps: Nullable<Bool>? = nil, discussions: Nullable<ProjectsUpdateSettingsOptions.Settings.Discussions>? = nil, theme: Nullable<ProjectsUpdateSettingsOptions.Settings.Theme>? = nil) {
       self.retainContent = retainContent
       self.blockUnmoderatedAssets = blockUnmoderatedAssets
       self.trashRetentionDays = trashRetentionDays
@@ -7187,12 +7196,13 @@ extension ProjectsUpdateSettingsOptions {
       self.origins = origins
       self.defaultFolderId = defaultFolderId
       self.humanCheck = humanCheck
+      self.allowUploadsFromAnyOrigin = allowUploadsFromAnyOrigin
       self.nativeApps = nativeApps
       self.discussions = discussions
       self.theme = theme
     }
 
-    public static let knownKeys: Set<String> = ["retainContent", "blockUnmoderatedAssets", "trashRetentionDays", "storeSensitiveMetadata", "streamingEnabled", "streamingMaxResolution", "autoTaggingEnabled", "aiMediaSearchEnabled", "remoteUrlRule", "humanReview", "authorRules", "authorSignals", "origins", "defaultFolderId", "humanCheck", "nativeApps", "discussions", "theme"]
+    public static let knownKeys: Set<String> = ["retainContent", "blockUnmoderatedAssets", "trashRetentionDays", "storeSensitiveMetadata", "streamingEnabled", "streamingMaxResolution", "autoTaggingEnabled", "aiMediaSearchEnabled", "remoteUrlRule", "humanReview", "authorRules", "authorSignals", "origins", "defaultFolderId", "humanCheck", "allowUploadsFromAnyOrigin", "nativeApps", "discussions", "theme"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
@@ -7211,6 +7221,7 @@ extension ProjectsUpdateSettingsOptions {
       self.origins = try container.decodeNullable([String].self, forKey: "origins")
       self.defaultFolderId = try container.decodeNullable(String.self, forKey: "defaultFolderId")
       self.humanCheck = try container.decodeNullable(ProjectSettingsResource.Settings.HumanCheck.self, forKey: "humanCheck")
+      self.allowUploadsFromAnyOrigin = try container.decodeNullable(Bool.self, forKey: "allowUploadsFromAnyOrigin")
       self.nativeApps = try container.decodeNullable(Bool.self, forKey: "nativeApps")
       self.discussions = try container.decodeNullable(ProjectsUpdateSettingsOptions.Settings.Discussions.self, forKey: "discussions")
       self.theme = try container.decodeNullable(ProjectsUpdateSettingsOptions.Settings.Theme.self, forKey: "theme")
@@ -7234,6 +7245,7 @@ extension ProjectsUpdateSettingsOptions {
       try container.encodeNullable(self.origins, forKey: "origins")
       try container.encodeNullable(self.defaultFolderId, forKey: "defaultFolderId")
       try container.encodeNullable(self.humanCheck, forKey: "humanCheck")
+      try container.encodeNullable(self.allowUploadsFromAnyOrigin, forKey: "allowUploadsFromAnyOrigin")
       try container.encodeNullable(self.nativeApps, forKey: "nativeApps")
       try container.encodeNullable(self.discussions, forKey: "discussions")
       try container.encodeNullable(self.theme, forKey: "theme")

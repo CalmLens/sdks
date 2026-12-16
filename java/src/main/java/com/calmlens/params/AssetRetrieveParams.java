@@ -54,6 +54,17 @@ public final class AssetRetrieveParams extends ApiParams {
     public Builder setWaitTimeout(@Nullable Integer value) { this.waitTimeout = value; return this; }
 
     /**
+     * Sets the server hold for a decision.
+     * @param duration one to thirty whole seconds
+     * @return this builder
+     */
+    public Builder setWaitDuration(java.time.Duration duration) {
+      if (duration.getNano() != 0 || duration.getSeconds() < 1 || duration.getSeconds() > 30)
+        throw new IllegalArgumentException("Use whole seconds from 1 to 30");
+      return setWaitTimeout((int) duration.getSeconds());
+    }
+
+    /**
      * @param value true also returns the asset while it is in the project's trash, with its {@code trashedAt}; needs the {@code assets:trash} permission. Otherwise a trashed asset is {@code asset/not-found}, as if deleted; null unsets it
      * @return this builder
      */

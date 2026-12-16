@@ -25,6 +25,7 @@ public final class ProjectSettingsParams extends ApiParams {
   private final @Nullable Patch<String> defaultFolderId;
   private final @Nullable ProjectHumanCheck humanCheck;
   private final @Nullable Boolean nativeApps;
+  private final @Nullable Boolean allowUploadsFromAnyOrigin;
   private final @Nullable DiscussionSettingsParams discussions;
   private final @Nullable SiteThemeParams theme;
 
@@ -46,6 +47,7 @@ public final class ProjectSettingsParams extends ApiParams {
     this.defaultFolderId = builder.defaultFolderId;
     this.humanCheck = builder.humanCheck;
     this.nativeApps = builder.nativeApps;
+    this.allowUploadsFromAnyOrigin = builder.allowUploadsFromAnyOrigin;
     this.discussions = builder.discussions;
     this.theme = builder.theme;
   }
@@ -100,6 +102,8 @@ public final class ProjectSettingsParams extends ApiParams {
 
   /** @return whether native apps may call without an Origin header; empty when unset */
   public java.util.Optional<Boolean> getNativeApps() { return java.util.Optional.ofNullable(nativeApps); }
+  /** @return whether browser uploads accept any origin */
+  public java.util.Optional<Boolean> getAllowUploadsFromAnyOrigin() { return java.util.Optional.ofNullable(allowUploadsFromAnyOrigin); }
 
   /** @return CalmLens Discussions settings; empty when unset */
   public java.util.Optional<DiscussionSettingsParams> getDiscussions() { return java.util.Optional.ofNullable(discussions); }
@@ -134,6 +138,7 @@ public final class ProjectSettingsParams extends ApiParams {
     private @Nullable Patch<String> defaultFolderId;
     private @Nullable ProjectHumanCheck humanCheck;
     private @Nullable Boolean nativeApps;
+    private @Nullable Boolean allowUploadsFromAnyOrigin;
     private @Nullable DiscussionSettingsParams discussions;
     private @Nullable SiteThemeParams theme;
 
@@ -248,6 +253,11 @@ public final class ProjectSettingsParams extends ApiParams {
      * @return this builder
      */
     public Builder setNativeApps(@Nullable Boolean value) { this.nativeApps = value; return this; }
+    /** Configures unrestricted browser upload origins.
+     * @param value allow uploads from any web origin
+     * @return this builder
+     */
+    public Builder setAllowUploadsFromAnyOrigin(@Nullable Boolean value) { this.allowUploadsFromAnyOrigin = value; return this; }
 
     /**
      * @param value CalmLens Discussions settings; null unsets it

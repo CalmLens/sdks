@@ -8135,6 +8135,7 @@
         ],
         "defaultFolderId": null,
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": false,
         "nativeApps": false,
         "discussions": {
           "enabled": true,
@@ -8307,6 +8308,7 @@
         ],
         "defaultFolderId": null,
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": false,
         "nativeApps": false,
         "discussions": {
           "enabled": true,
@@ -8409,6 +8411,7 @@
         ],
         "defaultFolderId": null,
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": false,
         "nativeApps": false,
         "discussions": {
           "enabled": true,
@@ -8533,6 +8536,7 @@
         ],
         "defaultFolderId": null,
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": false,
         "nativeApps": false,
         "discussions": {
           "enabled": true,
@@ -167383,6 +167387,7 @@
         ],
         "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
         "humanCheck": "off",
+        "allowUploadsFromAnyOrigin": true,
         "nativeApps": true,
         "discussions": {
           "enabled": true,
@@ -167480,6 +167485,7 @@
         ],
         "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": true,
         "nativeApps": true,
         "discussions": {
           "enabled": true,
@@ -167577,6 +167583,7 @@
         ],
         "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
         "humanCheck": "always",
+        "allowUploadsFromAnyOrigin": true,
         "nativeApps": true,
         "discussions": {
           "enabled": true,
@@ -168137,6 +168144,7 @@
         ],
         "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
         "humanCheck": "off",
+        "allowUploadsFromAnyOrigin": true,
         "nativeApps": true,
         "discussions": {
           "enabled": true,
@@ -168249,6 +168257,7 @@
         ],
         "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": true,
         "nativeApps": true,
         "discussions": {
           "enabled": true,
@@ -168361,6 +168370,7 @@
         ],
         "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
         "humanCheck": "always",
+        "allowUploadsFromAnyOrigin": true,
         "nativeApps": true,
         "discussions": {
           "enabled": true,
@@ -168491,6 +168501,7 @@
         ],
         "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
         "humanCheck": "off",
+        "allowUploadsFromAnyOrigin": true,
         "nativeApps": true,
         "discussions": {
           "enabled": true,
@@ -168621,6 +168632,7 @@
         ],
         "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": true,
         "nativeApps": true,
         "discussions": {
           "enabled": true,
@@ -168751,6 +168763,7 @@
         ],
         "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
         "humanCheck": "always",
+        "allowUploadsFromAnyOrigin": true,
         "nativeApps": true,
         "discussions": {
           "enabled": true,
@@ -202262,6 +202275,7 @@
         ],
         "defaultFolderId": null,
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": false,
         "nativeApps": false,
         "discussions": {
           "enabled": true,
@@ -202483,6 +202497,7 @@
         ],
         "defaultFolderId": null,
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": false,
         "nativeApps": false,
         "discussions": {
           "enabled": true,
@@ -202595,6 +202610,7 @@
         ],
         "defaultFolderId": null,
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": false,
         "nativeApps": false,
         "discussions": {
           "enabled": true,
@@ -202712,6 +202728,7 @@
         ],
         "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
         "humanCheck": "off",
+        "allowUploadsFromAnyOrigin": true,
         "nativeApps": true,
         "discussions": {
           "enabled": true,
@@ -202800,6 +202817,7 @@
           ],
           "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
           "humanCheck": "off",
+          "allowUploadsFromAnyOrigin": true,
           "nativeApps": true,
           "discussions": {
             "enabled": true,
@@ -202857,6 +202875,7 @@
         ],
         "defaultFolderId": null,
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": false,
         "nativeApps": false,
         "discussions": {
           "enabled": true,
@@ -202974,6 +202993,7 @@
         ],
         "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": true,
         "nativeApps": true,
         "discussions": {
           "enabled": true,
@@ -203062,6 +203082,7 @@
           ],
           "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
           "humanCheck": "invisible",
+          "allowUploadsFromAnyOrigin": true,
           "nativeApps": true,
           "discussions": {
             "enabled": true,
@@ -203119,6 +203140,7 @@
         ],
         "defaultFolderId": null,
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": false,
         "nativeApps": false,
         "discussions": {
           "enabled": true,
@@ -203236,6 +203258,7 @@
         ],
         "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
         "humanCheck": "always",
+        "allowUploadsFromAnyOrigin": true,
         "nativeApps": true,
         "discussions": {
           "enabled": true,
@@ -203324,6 +203347,7 @@
           ],
           "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
           "humanCheck": "always",
+          "allowUploadsFromAnyOrigin": true,
           "nativeApps": true,
           "discussions": {
             "enabled": true,
@@ -203381,6 +203405,7 @@
         ],
         "defaultFolderId": null,
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": false,
         "nativeApps": false,
         "discussions": {
           "enabled": true,
@@ -203493,6 +203518,7 @@
         ],
         "defaultFolderId": null,
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": false,
         "nativeApps": false,
         "discussions": {
           "enabled": true,
@@ -203619,6 +203645,7 @@
         ],
         "defaultFolderId": null,
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": false,
         "nativeApps": false,
         "discussions": {
           "enabled": true,
@@ -203749,6 +203776,7 @@
         ],
         "defaultFolderId": null,
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": false,
         "nativeApps": false,
         "discussions": {
           "enabled": true,
@@ -203866,6 +203894,7 @@
         ],
         "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
         "humanCheck": "off",
+        "allowUploadsFromAnyOrigin": true,
         "nativeApps": true,
         "discussions": {
           "enabled": true,
@@ -203954,6 +203983,7 @@
           ],
           "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
           "humanCheck": "off",
+          "allowUploadsFromAnyOrigin": true,
           "nativeApps": true,
           "discussions": {
             "enabled": true,
@@ -204011,6 +204041,7 @@
         ],
         "defaultFolderId": null,
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": false,
         "nativeApps": false,
         "discussions": {
           "enabled": true,
@@ -204128,6 +204159,7 @@
         ],
         "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": true,
         "nativeApps": true,
         "discussions": {
           "enabled": true,
@@ -204216,6 +204248,7 @@
           ],
           "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
           "humanCheck": "invisible",
+          "allowUploadsFromAnyOrigin": true,
           "nativeApps": true,
           "discussions": {
             "enabled": true,
@@ -204273,6 +204306,7 @@
         ],
         "defaultFolderId": null,
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": false,
         "nativeApps": false,
         "discussions": {
           "enabled": true,
@@ -204390,6 +204424,7 @@
         ],
         "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
         "humanCheck": "always",
+        "allowUploadsFromAnyOrigin": true,
         "nativeApps": true,
         "discussions": {
           "enabled": true,
@@ -204478,6 +204513,7 @@
           ],
           "defaultFolderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
           "humanCheck": "always",
+          "allowUploadsFromAnyOrigin": true,
           "nativeApps": true,
           "discussions": {
             "enabled": true,
@@ -204535,6 +204571,7 @@
         ],
         "defaultFolderId": null,
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": false,
         "nativeApps": false,
         "discussions": {
           "enabled": true,
@@ -204665,6 +204702,7 @@
         ],
         "defaultFolderId": null,
         "humanCheck": "invisible",
+        "allowUploadsFromAnyOrigin": false,
         "nativeApps": false,
         "discussions": {
           "enabled": true,

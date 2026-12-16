@@ -442,8 +442,9 @@ type ProjectSettings struct {
 	HumanCheck ProjectHumanCheck `json:"humanCheck"`
 	// NativeApps is whether the project's native and React Native apps, which send no Origin, may
 	// upload and post.
-	NativeApps  bool               `json:"nativeApps"`
-	Discussions DiscussionSettings `json:"discussions"`
+	NativeApps                bool               `json:"nativeApps"`
+	AllowUploadsFromAnyOrigin bool               `json:"allowUploadsFromAnyOrigin"`
+	Discussions               DiscussionSettings `json:"discussions"`
 	// Theme is how the project's discussions and uploaders look.
 	Theme SiteTheme `json:"theme"`
 }
@@ -653,13 +654,14 @@ type ProjectSettingsInput struct {
 	AuthorRules *AuthorRules `json:"authorRules"`
 	// AuthorSignals (preview) defaults to repetition on (5 copies in 24 hours watch the author for
 	// 7 days) and velocity off (30 uploads in 10 minutes watch the author for 1 day).
-	AuthorSignals   *AuthorSignalRules  `json:"authorSignals"`
-	Origins         []string            `json:"origins"`
-	DefaultFolderID Patch[string]       `json:"defaultFolderId"`
-	HumanCheck      ProjectHumanCheck   `json:"humanCheck"`
-	NativeApps      *bool               `json:"nativeApps"`
-	Discussions     *DiscussionSettings `json:"discussions"`
-	Theme           *SiteTheme          `json:"theme"`
+	AuthorSignals             *AuthorSignalRules  `json:"authorSignals"`
+	Origins                   []string            `json:"origins"`
+	DefaultFolderID           Patch[string]       `json:"defaultFolderId"`
+	HumanCheck                ProjectHumanCheck   `json:"humanCheck"`
+	NativeApps                *bool               `json:"nativeApps"`
+	AllowUploadsFromAnyOrigin *bool               `json:"allowUploadsFromAnyOrigin"`
+	Discussions               *DiscussionSettings `json:"discussions"`
+	Theme                     *SiteTheme          `json:"theme"`
 }
 
 // MarshalJSON encodes the settings with only the fields that are set.
@@ -705,6 +707,9 @@ func (s ProjectSettingsInput) MarshalJSON() ([]byte, error) {
 	s.DefaultFolderID.put(body, "defaultFolderId")
 	if s.HumanCheck != "" {
 		body["humanCheck"] = s.HumanCheck
+	}
+	if s.AllowUploadsFromAnyOrigin != nil {
+		body["allowUploadsFromAnyOrigin"] = *s.AllowUploadsFromAnyOrigin
 	}
 	if s.NativeApps != nil {
 		body["nativeApps"] = *s.NativeApps
@@ -762,13 +767,14 @@ type ProjectSettingsPatch struct {
 	AuthorRules Patch[AuthorRulesPatch]
 	// AuthorSignals (preview) changes the fields it sets in each signal; Null returns both signals
 	// to their defaults.
-	AuthorSignals   Patch[AuthorSignalRulesPatch]
-	Origins         Patch[[]string]
-	DefaultFolderID Patch[string]
-	HumanCheck      Patch[ProjectHumanCheck]
-	NativeApps      Patch[bool]
-	Discussions     Patch[DiscussionSettingsPatch]
-	Theme           Patch[SiteThemePatch]
+	AuthorSignals             Patch[AuthorSignalRulesPatch]
+	Origins                   Patch[[]string]
+	DefaultFolderID           Patch[string]
+	HumanCheck                Patch[ProjectHumanCheck]
+	NativeApps                Patch[bool]
+	AllowUploadsFromAnyOrigin Patch[bool]
+	Discussions               Patch[DiscussionSettingsPatch]
+	Theme                     Patch[SiteThemePatch]
 }
 
 // MarshalJSON encodes only the fields that are set.
@@ -790,6 +796,7 @@ func (p ProjectSettingsPatch) MarshalJSON() ([]byte, error) {
 	p.DefaultFolderID.put(body, "defaultFolderId")
 	p.HumanCheck.put(body, "humanCheck")
 	p.NativeApps.put(body, "nativeApps")
+	p.AllowUploadsFromAnyOrigin.put(body, "allowUploadsFromAnyOrigin")
 	p.Discussions.put(body, "discussions")
 	p.Theme.put(body, "theme")
 	return json.Marshal(body)

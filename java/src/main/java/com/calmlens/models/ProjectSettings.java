@@ -24,6 +24,7 @@ public final class ProjectSettings extends CalmLensObject {
   private String defaultFolderId;
   @Required private ProjectHumanCheck humanCheck;
   @Required private Boolean nativeApps;
+  @Required private Boolean allowUploadsFromAnyOrigin;
   @Required private DiscussionSettings discussions;
   @Required private SiteTheme theme;
 
@@ -82,6 +83,8 @@ public final class ProjectSettings extends CalmLensObject {
 
   /** @return whether native mobile apps may access this project */
   public boolean getNativeApps() { return required(nativeApps, "nativeApps"); }
+  /** @return whether browser uploads accept any origin */
+  public boolean getAllowUploadsFromAnyOrigin() { return required(allowUploadsFromAnyOrigin, "allowUploadsFromAnyOrigin"); }
 
   /** @return project-wide discussion configuration */
   public DiscussionSettings getDiscussions() { return required(discussions, "discussions"); }

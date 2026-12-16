@@ -25,6 +25,7 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
   private final @Nullable Patch<String> defaultFolderId;
   private final @Nullable Patch<ProjectHumanCheck> humanCheck;
   private final @Nullable Patch<Boolean> nativeApps;
+  private final @Nullable Patch<Boolean> allowUploadsFromAnyOrigin;
   private final @Nullable Patch<DiscussionSettingsPatchParams> discussions;
   private final @Nullable Patch<SiteThemePatchParams> theme;
 
@@ -46,6 +47,7 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
     this.defaultFolderId = builder.defaultFolderId;
     this.humanCheck = builder.humanCheck;
     this.nativeApps = builder.nativeApps;
+    this.allowUploadsFromAnyOrigin = builder.allowUploadsFromAnyOrigin;
     this.discussions = builder.discussions;
     this.theme = builder.theme;
   }
@@ -100,6 +102,8 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
 
   /** @return whether native apps may call without an Origin header: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<Boolean> getNativeApps() { return java.util.Optional.ofNullable(nativeApps == null ? null : nativeApps.get()); }
+  /** @return whether browser uploads accept any origin */
+  public java.util.Optional<Boolean> getAllowUploadsFromAnyOrigin() { return java.util.Optional.ofNullable(allowUploadsFromAnyOrigin == null ? null : allowUploadsFromAnyOrigin.get()); }
 
   /** @return changes to CalmLens Discussions settings: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<DiscussionSettingsPatchParams> getDiscussions() { return java.util.Optional.ofNullable(discussions == null ? null : discussions.get()); }
@@ -111,7 +115,7 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
    */
-  public boolean isCleared(String name) { return name.equals("retainContent") && retainContent != null && retainContent.isClear() || name.equals("blockUnmoderatedAssets") && blockUnmoderatedAssets != null && blockUnmoderatedAssets.isClear() || name.equals("trashRetentionDays") && trashRetentionDays != null && trashRetentionDays.isClear() || name.equals("storeSensitiveMetadata") && storeSensitiveMetadata != null && storeSensitiveMetadata.isClear() || name.equals("streamingEnabled") && streamingEnabled != null && streamingEnabled.isClear() || name.equals("streamingMaxResolution") && streamingMaxResolution != null && streamingMaxResolution.isClear() || name.equals("autoTaggingEnabled") && autoTaggingEnabled != null && autoTaggingEnabled.isClear() || name.equals("aiMediaSearchEnabled") && aiMediaSearchEnabled != null && aiMediaSearchEnabled.isClear() || name.equals("remoteUrlRule") && remoteUrlRule != null && remoteUrlRule.isClear() || name.equals("humanReview") && humanReview != null && humanReview.isClear() || name.equals("authorRules") && authorRules != null && authorRules.isClear() || name.equals("authorSignals") && authorSignals != null && authorSignals.isClear() || name.equals("origins") && origins != null && origins.isClear() || name.equals("defaultFolderId") && defaultFolderId != null && defaultFolderId.isClear() || name.equals("humanCheck") && humanCheck != null && humanCheck.isClear() || name.equals("nativeApps") && nativeApps != null && nativeApps.isClear() || name.equals("discussions") && discussions != null && discussions.isClear() || name.equals("theme") && theme != null && theme.isClear(); }
+  public boolean isCleared(String name) { return name.equals("retainContent") && retainContent != null && retainContent.isClear() || name.equals("blockUnmoderatedAssets") && blockUnmoderatedAssets != null && blockUnmoderatedAssets.isClear() || name.equals("trashRetentionDays") && trashRetentionDays != null && trashRetentionDays.isClear() || name.equals("storeSensitiveMetadata") && storeSensitiveMetadata != null && storeSensitiveMetadata.isClear() || name.equals("streamingEnabled") && streamingEnabled != null && streamingEnabled.isClear() || name.equals("streamingMaxResolution") && streamingMaxResolution != null && streamingMaxResolution.isClear() || name.equals("autoTaggingEnabled") && autoTaggingEnabled != null && autoTaggingEnabled.isClear() || name.equals("aiMediaSearchEnabled") && aiMediaSearchEnabled != null && aiMediaSearchEnabled.isClear() || name.equals("remoteUrlRule") && remoteUrlRule != null && remoteUrlRule.isClear() || name.equals("humanReview") && humanReview != null && humanReview.isClear() || name.equals("authorRules") && authorRules != null && authorRules.isClear() || name.equals("authorSignals") && authorSignals != null && authorSignals.isClear() || name.equals("origins") && origins != null && origins.isClear() || name.equals("defaultFolderId") && defaultFolderId != null && defaultFolderId.isClear() || name.equals("humanCheck") && humanCheck != null && humanCheck.isClear() || name.equals("nativeApps") && nativeApps != null && nativeApps.isClear() || name.equals("allowUploadsFromAnyOrigin") && allowUploadsFromAnyOrigin != null && allowUploadsFromAnyOrigin.isClear() || name.equals("discussions") && discussions != null && discussions.isClear() || name.equals("theme") && theme != null && theme.isClear(); }
 
   /** Builds {@link ProjectSettingsValuesPatchParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
@@ -131,6 +135,7 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
     private @Nullable Patch<String> defaultFolderId;
     private @Nullable Patch<ProjectHumanCheck> humanCheck;
     private @Nullable Patch<Boolean> nativeApps;
+    private @Nullable Patch<Boolean> allowUploadsFromAnyOrigin;
     private @Nullable Patch<DiscussionSettingsPatchParams> discussions;
     private @Nullable Patch<SiteThemePatchParams> theme;
 
@@ -336,6 +341,11 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
      * @return this builder
      */
     public Builder setNativeApps(@Nullable Boolean value) { this.nativeApps = value == null ? null : Patch.value(value); return this; }
+    /** Configures unrestricted browser upload origins.
+     * @param value allow uploads from any web origin
+     * @return this builder
+     */
+    public Builder setAllowUploadsFromAnyOrigin(@Nullable Boolean value) { this.allowUploadsFromAnyOrigin = value == null ? null : Patch.value(value); return this; }
 
     /**
      * Sends null for nativeApps, returning it to its default.
@@ -343,6 +353,10 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
      * @return this builder
      */
     public Builder clearNativeApps() { this.nativeApps = Patch.clear(); return this; }
+    /** Configures unrestricted browser upload origins.
+     * @return this builder
+     */
+    public Builder clearAllowUploadsFromAnyOrigin() { this.allowUploadsFromAnyOrigin = Patch.clear(); return this; }
 
     /**
      * @param value changes to CalmLens Discussions settings, merged option by option; null unsets it

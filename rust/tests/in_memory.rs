@@ -2168,13 +2168,17 @@ async fn project_settings_author_signals_merge_with_their_defaults() {
 /// before anything is sent.
 #[tokio::test]
 async fn retrieve_asks_calmlens_to_hold_the_response() {
+    assert!(RetrieveAsset::new("a")
+        .wait_duration(std::time::Duration::from_millis(1500))
+        .is_err());
     let mock = MockServerClient::in_memory(options()).unwrap();
     let asset = mock.assets().create(named("post")).await.unwrap();
     mock.assets()
         .retrieve(
             RetrieveAsset::new(&asset.id)
                 .wait_for(AssetWaitFor::Decision)
-                .wait_timeout(30),
+                .wait_duration(std::time::Duration::from_secs(30))
+                .unwrap(),
         )
         .await
         .unwrap();
@@ -2405,6 +2409,12 @@ async fn an_upload_error_names_its_key_and_external_id() {
 #[tokio::test]
 async fn receives_browser_uploads_through_an_uploader() {
     let mock = MockServerClient::in_memory(options()).unwrap();
+    mock.projects()
+        .update_settings(UpdateProjectSettings::new(
+            ProjectSettingsPatch::new().native_apps(true),
+        ))
+        .await
+        .unwrap();
     let uploaders = mock
         .uploaders()
         .ensure(EnsureUploaders::new(vec![UploaderDefinition::new(
@@ -2473,6 +2483,12 @@ async fn receives_browser_uploads_through_an_uploader() {
 #[tokio::test]
 async fn browser_uploads_join_the_bundle_their_token_names() {
     let mock = MockServerClient::in_memory(options()).unwrap();
+    mock.projects()
+        .update_settings(UpdateProjectSettings::new(
+            ProjectSettingsPatch::new().native_apps(true),
+        ))
+        .await
+        .unwrap();
     let uploaders = mock
         .uploaders()
         .ensure(EnsureUploaders::new(vec![UploaderDefinition::new(
@@ -2537,7 +2553,12 @@ async fn uploader_uploads_enforce_project_origins_and_native_apps() {
     let avatar = uploaders.uploaders[0].id.clone();
     let png = MockUploaderUpload::new(&avatar, "me.png", "image/png", b"png".to_vec());
 
-    // A project with no origins accepts uploads from any origin or none.
+    mock.projects()
+        .update_settings(UpdateProjectSettings::new(
+            ProjectSettingsPatch::new().allow_uploads_from_any_origin(true),
+        ))
+        .await
+        .unwrap();
     let open_token = mock
         .client_tokens()
         .sign(SignClientToken::new().upload(ClientTokenUpload::new(&avatar)))
@@ -2555,6 +2576,7 @@ async fn uploader_uploads_enforce_project_origins_and_native_apps() {
     mock.projects()
         .update_settings(UpdateProjectSettings::new(
             ProjectSettingsPatch::new()
+                .allow_uploads_from_any_origin(false)
                 .origins(["https://app.example.com", "http://localhost:*"])
                 .native_apps(false),
         ))

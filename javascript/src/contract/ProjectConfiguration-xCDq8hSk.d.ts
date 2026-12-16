@@ -319,6 +319,7 @@ declare const PUBLIC_PROJECT_SETTINGS_SCHEMA: zod.ZodObject<{
     invisible: "invisible";
     off: "off";
   }>>;
+  allowUploadsFromAnyOrigin: zod.ZodDefault<zod.ZodBoolean>;
   nativeApps: zod.ZodDefault<zod.ZodBoolean>;
   discussions: zod.ZodDefault<zod.ZodObject<{
     enabled: zod.ZodBoolean;
@@ -434,6 +435,7 @@ declare const PROJECT_SETTINGS_RESOURCE_SCHEMA: zod.ZodObject<{
       invisible: "invisible";
       off: "off";
     }>>;
+    allowUploadsFromAnyOrigin: zod.ZodDefault<zod.ZodBoolean>;
     nativeApps: zod.ZodDefault<zod.ZodBoolean>;
     discussions: zod.ZodDefault<zod.ZodObject<{
       enabled: zod.ZodBoolean;
@@ -547,6 +549,7 @@ declare const PUT_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
       invisible: "invisible";
       off: "off";
     }>>;
+    allowUploadsFromAnyOrigin: zod.ZodDefault<zod.ZodBoolean>;
     nativeApps: zod.ZodDefault<zod.ZodBoolean>;
     discussions: zod.ZodDefault<zod.ZodObject<{
       enabled: zod.ZodBoolean;
@@ -642,6 +645,7 @@ declare const PATCH_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
     origins?: string[] | null | undefined;
     defaultFolderId?: string | null | undefined;
     humanCheck?: "always" | "invisible" | "off" | null | undefined;
+    allowUploadsFromAnyOrigin?: boolean | null | undefined;
     nativeApps?: boolean | null | undefined;
     discussions?: {
       enabled?: boolean | null | undefined;
@@ -718,6 +722,7 @@ declare const PATCH_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
     origins?: string[] | null | undefined;
     defaultFolderId?: string | null | undefined;
     humanCheck?: "always" | "invisible" | "off" | null | undefined;
+    allowUploadsFromAnyOrigin?: boolean | null | undefined;
     nativeApps?: boolean | null | undefined;
     discussions?: {
       enabled?: boolean | null | undefined;

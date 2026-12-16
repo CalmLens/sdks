@@ -330,17 +330,8 @@ func (m *MockServerClient) applyUploader(options calmlens.JSON, hasContent bool,
 	} else if text(options["folderId"]) == "" {
 		applied["folderId"] = asJSON(m.projectSettings()["settings"])["defaultFolderId"]
 	}
-	if applied["processingOptions"] == nil && uploader["processingOptions"] != nil {
-		applied["processingOptions"] = uploader["processingOptions"]
-	}
-	processing := maps.Clone(asJSON(applied["processingOptions"]))
-	if processing == nil {
-		processing = calmlens.JSON{}
-	}
-	if processing["retainContent"] == nil {
-		processing["retainContent"] = asJSON(uploader["processingOptions"])["retainContent"]
-	}
-	applied["processingOptions"] = processing
+	overrides := mergePatch(nil, asJSON(applied["processingOptions"]))
+	applied["processingOptions"] = mergePatch(uploader["processingOptions"], overrides)
 	return applied, nil
 }
 
@@ -458,7 +449,7 @@ func (m *MockServerClient) projectSettings() calmlens.JSON {
 		"retainContent": true, "blockUnmoderatedAssets": true, "storeSensitiveMetadata": false,
 		"streamingEnabled": false, "streamingMaxResolution": "2160p", "autoTaggingEnabled": false, "aiMediaSearchEnabled": false, "remoteUrlRule": nil,
 		"trashRetentionDays": 30,
-		"origins":            []any{}, "defaultFolderId": nil, "humanCheck": "invisible", "nativeApps": false,
+		"origins":            []any{}, "defaultFolderId": nil, "humanCheck": "invisible", "nativeApps": false, "allowUploadsFromAnyOrigin": false,
 	}
 	for key, value := range m.config.settings {
 		settings[key] = value
@@ -581,6 +572,11 @@ func (m *MockServerClient) validateSettingsFields(settings calmlens.JSON, mergeP
 	if nativeApps, ok := settings["nativeApps"]; ok && !(mergePatchMode && nativeApps == nil) {
 		if _, isBool := nativeApps.(bool); !isBool {
 			return nil, validation("validation/invalid-type", "settings.nativeApps", nativeApps)
+		}
+	}
+	if allowUploadsFromAnyOrigin, ok := settings["allowUploadsFromAnyOrigin"]; ok && !(mergePatchMode && allowUploadsFromAnyOrigin == nil) {
+		if _, isBool := allowUploadsFromAnyOrigin.(bool); !isBool {
+			return nil, validation("validation/invalid-type", "settings.allowUploadsFromAnyOrigin", allowUploadsFromAnyOrigin)
 		}
 	}
 	if discussions, ok := settings["discussions"]; ok && !(mergePatchMode && discussions == nil) {

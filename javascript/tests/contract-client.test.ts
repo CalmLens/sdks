@@ -129,7 +129,17 @@ describe("request fixtures", () => {
           return Response.json(response);
         }) as typeof fetch,
       });
-      const result = await invoke(client, operation, options);
+      let input = options;
+      if (
+        operation === "assets.retrieve" &&
+        options &&
+        typeof options === "object" &&
+        "waitTimeout" in options
+      ) {
+        const { waitTimeout, ...rest } = options;
+        input = { ...rest, waitTimeoutMs: Number(waitTimeout) * 1000 };
+      }
+      const result = await invoke(client, operation, input);
       expect(sent).toEqual([request]);
       // Deletes other than an asset's return nothing; lenses.ensure returns the lenses; everything
       // else the body.

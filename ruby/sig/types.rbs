@@ -642,6 +642,7 @@ module CalmLens
     ?default_folder_id: String?,
     ?human_check: human_check_mode,
     ?native_apps: bool,
+    ?allow_uploads_from_any_origin: bool,
     ?discussions: discussion_settings_input,
     ?theme: site_theme_input
   }
@@ -713,6 +714,7 @@ module CalmLens
     ?default_folder_id: String?,
     ?human_check: human_check_mode?,
     ?native_apps: bool?,
+    ?allow_uploads_from_any_origin: bool?,
     ?discussions: discussion_settings_patch?,
     ?theme: site_theme_patch?
   }

@@ -198,6 +198,7 @@ export type {
   RetrieveAssetByExternalIdOptions,
   RetrieveAssetOptions,
   RetrieveProjectUsageOptions,
+  RetrieveUploadedAssetOptions,
   RetryAssetOptions,
   SearchAssetsOptions,
   SetPolicyAutomaticUpdatesOptions,

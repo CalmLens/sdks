@@ -209,6 +209,17 @@
       "mock": {},
       "steps": [
         {
+          "operation": "projects.updateSettings",
+          "args": {
+            "settings": {
+              "nativeApps": true
+            }
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
           "operation": "uploaders.ensure",
           "args": {
             "uploaders": [

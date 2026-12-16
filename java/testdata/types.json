@@ -21059,6 +21059,9 @@
                     "always"
                   ]
                 },
+                "allowUploadsFromAnyOrigin": {
+                  "type": "boolean"
+                },
                 "nativeApps": {
                   "type": "boolean"
                 },
@@ -21523,6 +21526,12 @@
                     {
                       "type": "null"
                     }
+                  ]
+                },
+                "allowUploadsFromAnyOrigin": {
+                  "type": [
+                    "boolean",
+                    "null"
                   ]
                 },
                 "nativeApps": {
@@ -28186,6 +28195,9 @@
             "always"
           ]
         },
+        "allowUploadsFromAnyOrigin": {
+          "type": "boolean"
+        },
         "nativeApps": {
           "type": "boolean"
         },
@@ -28212,6 +28224,7 @@
         "origins",
         "defaultFolderId",
         "humanCheck",
+        "allowUploadsFromAnyOrigin",
         "nativeApps",
         "discussions",
         "theme"

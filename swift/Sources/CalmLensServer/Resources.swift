@@ -1,5 +1,16 @@
 import Foundation
 
+extension AssetsRetrieveOptions {
+  /// Hold the request for a decision for one to thirty whole seconds.
+  public init(waitDuration: Duration, includeTrashed: Bool? = nil) throws {
+    let parts = waitDuration.components
+    guard parts.attoseconds == 0, (1...30).contains(parts.seconds) else {
+      throw CalmLensError.argument("Use whole seconds from 1 to 30")
+    }
+    self.init(waitFor: .decision, waitTimeout: Int(parts.seconds), includeTrashed: includeTrashed)
+  }
+}
+
 extension CalmLensServerClient {
   /// Uploads, moderation and management of assets.
   public struct Assets: Sendable {

@@ -2408,6 +2408,15 @@ impl RetrieveAsset {
         self.wait_for = Some(value.into());
         self
     }
+    /// Sets the server hold to a whole number of seconds from 1 to 30.
+    pub fn wait_duration(self, duration: std::time::Duration) -> crate::Result<Self> {
+        if duration.subsec_nanos() != 0 || !(1..=30).contains(&duration.as_secs()) {
+            return Err(crate::error::invalid_argument(
+                "Use whole seconds from 1 to 30",
+            ));
+        }
+        Ok(self.wait_timeout(duration.as_secs() as u32))
+    }
     /// How long `wait_for` waits, in seconds (1 to 30).
     pub fn wait_timeout(mut self, value: u32) -> Self {
         self.wait_timeout = Some(value);
@@ -13905,6 +13914,8 @@ pub struct ProjectSettings {
     /// Whether the project's native mobile and desktop apps may call CalmLens: requests that send
     /// no `Origin` header are accepted.
     pub native_apps: bool,
+    /// Permit uploads from any browser origin.
+    pub allow_uploads_from_any_origin: bool,
     /// The project's CalmLens Discussions settings.
     pub discussions: DiscussionSettings,
     /// How the project's discussions and uploaders look.
@@ -14033,6 +14044,9 @@ pub struct ProjectSettingsDefinition {
     /// header. Defaults to `false`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub native_apps: Option<bool>,
+    /// Permit uploads from any browser origin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_uploads_from_any_origin: Option<bool>,
     /// The project's CalmLens Discussions settings. Defaults to disabled.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub discussions: Option<DiscussionSettings>,
@@ -14154,6 +14168,11 @@ impl ProjectSettingsDefinition {
         self.native_apps = Some(value);
         self
     }
+    /// Set or clear unrestricted browser upload access.
+    pub fn allow_uploads_from_any_origin(mut self, value: bool) -> Self {
+        self.allow_uploads_from_any_origin = Some(value);
+        self
+    }
     /// The project's CalmLens Discussions settings.
     pub fn discussions(mut self, value: DiscussionSettings) -> Self {
         self.discussions = Some(value);
@@ -14184,6 +14203,7 @@ impl From<ProjectSettings> for ProjectSettingsDefinition {
             default_folder_id: settings.default_folder_id.map_or(Patch::Null, Patch::Value),
             human_check: Some(settings.human_check),
             native_apps: Some(settings.native_apps),
+            allow_uploads_from_any_origin: Some(settings.allow_uploads_from_any_origin),
             discussions: Some(settings.discussions),
             theme: Some(settings.theme),
             extra: settings.extra,
@@ -14260,6 +14280,9 @@ pub struct ProjectSettingsPatch {
     /// header; [`Patch::Null`] returns it to its default.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub native_apps: Patch<bool>,
+    /// Permit uploads from any browser origin.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub allow_uploads_from_any_origin: Patch<bool>,
     /// Changes to the project's CalmLens Discussions settings; [`Patch::Null`] returns them to
     /// their defaults.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
@@ -14397,9 +14420,19 @@ impl ProjectSettingsPatch {
         self.native_apps = Patch::Value(value);
         self
     }
+    /// Set or clear unrestricted browser upload access.
+    pub fn allow_uploads_from_any_origin(mut self, value: bool) -> Self {
+        self.allow_uploads_from_any_origin = Patch::Value(value);
+        self
+    }
     /// Clears `native_apps` (sends `null`), returning it to its default.
     pub fn clear_native_apps(mut self) -> Self {
         self.native_apps = Patch::Null;
+        self
+    }
+    /// Set or clear unrestricted browser upload access.
+    pub fn clear_allow_uploads_from_any_origin(mut self) -> Self {
+        self.allow_uploads_from_any_origin = Patch::Null;
         self
     }
     /// Changes to the project's CalmLens Discussions settings.

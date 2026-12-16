@@ -963,11 +963,16 @@ class StatefulMockTest {
     assertEquals(Optional.empty(), mock.receiveBrowserUpload(preset.getId(), photo.withToken(fresh)).getExternalId());
   }
 
-  /** An uploader anyone may upload through takes a browser upload without a token, from any origin when its project lists none. */
+  /** An uploader anyone may upload through takes a browser upload without a token, from any origin when explicitly allowed. */
   @Test void aBrowserUploadNeedsNoTokenWhenAnyoneMayUpload() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     Uploader preset = mock.client().uploaders().ensure(List.of(uploader("open", "Open")
         .setAccess(UploaderAccess.ANYONE).setDailyUploadLimit(100).build())).getUploaders().get(0);
+    var browser = MockCalmLensServerClient.BrowserUpload.of("me.png", PNG, "image/png").withOrigin("https://anywhere.example");
+    assertEquals(ErrorCodes.UPLOADER_ORIGIN_NOT_ALLOWED, assertThrows(ApiException.class,
+        () -> mock.receiveBrowserUpload(preset.getId(), browser)).getCode());
+    mock.client().projects().updateSettings(ProjectSettingsUpdateParams.builder()
+        .setSettings(ProjectSettingsValuesPatchParams.builder().setAllowUploadsFromAnyOrigin(true).build()).build());
     Asset asset = mock.receiveBrowserUpload(preset.getId(), MockCalmLensServerClient.BrowserUpload.of("me.png", PNG, "image/png").withOrigin("https://anywhere.example"));
     assertEquals(Optional.of(preset.getId()), asset.getUploaderId());
     assertEquals(ErrorCodes.UPLOADER_NOT_FOUND, assertThrows(ApiException.class,
@@ -1001,7 +1006,7 @@ class StatefulMockTest {
     Folder inbox = mock.client().folders().create(FolderCreateParams.builder().setName("Inbox").build());
     Folder avatars = mock.client().folders().create(FolderCreateParams.builder().setName("Avatars").build());
     ProjectSettings settings = mock.client().projects().updateSettings(ProjectSettingsUpdateParams.builder()
-        .setSettings(ProjectSettingsValuesPatchParams.builder().setDefaultFolderId(inbox.getId()).build()).build()).getSettings();
+        .setSettings(ProjectSettingsValuesPatchParams.builder().setNativeApps(true).setDefaultFolderId(inbox.getId()).build()).build()).getSettings();
     assertEquals(Optional.of(inbox.getId()), settings.getDefaultFolderId());
     List<Uploader> uploaders = mock.client().uploaders().ensure(List.of(
         UploaderParams.builder().setKey("open").setName("Open").setAccess(UploaderAccess.ANYONE).setDailyUploadLimit(10).build(),

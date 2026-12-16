@@ -1277,6 +1277,7 @@ final class MockValidationMessages {
       index.put("projects.replaceSettings settings validation/invalid-type", 18);
       index.put("projects.replaceSettings settings validation/unknown-field", 117);
       index.put("projects.replaceSettings settings.aiMediaSearchEnabled validation/invalid-type", 16);
+      index.put("projects.replaceSettings settings.allowUploadsFromAnyOrigin validation/invalid-type", 16);
       index.put("projects.replaceSettings settings.authorRules validation/invalid-type", 18);
       index.put("projects.replaceSettings settings.authorRules validation/unknown-field", 117);
       index.put("projects.replaceSettings settings.authorRules.durationDays validation/invalid-type", 22);
@@ -1387,12 +1388,12 @@ final class MockValidationMessages {
       index.put("projects.replaceSettings settings.theme.fontFamily validation/too-small", 115);
       index.put("projects.replaceSettings settings.theme.light validation/invalid-type", 18);
       index.put("projects.replaceSettings settings.theme.light validation/unknown-field", 117);
-      index.put("projects.replaceSettings settings.theme.light.primary validation/invalid-format", 122);
     }
   }
 
   private static final class Keys3 {
     static void add(Map<String, Integer> index) {
+      index.put("projects.replaceSettings settings.theme.light.primary validation/invalid-format", 122);
       index.put("projects.replaceSettings settings.theme.light.primary validation/invalid-type", 20);
       index.put("projects.replaceSettings settings.theme.light.surface validation/invalid-format", 122);
       index.put("projects.replaceSettings settings.theme.light.surface validation/invalid-type", 20);
@@ -1413,6 +1414,7 @@ final class MockValidationMessages {
       index.put("projects.updateSettings settings validation/invalid-type", 18);
       index.put("projects.updateSettings settings validation/unknown-field", 117);
       index.put("projects.updateSettings settings.aiMediaSearchEnabled validation/invalid-type", 16);
+      index.put("projects.updateSettings settings.allowUploadsFromAnyOrigin validation/invalid-type", 16);
       index.put("projects.updateSettings settings.authorRules validation/invalid-type", 18);
       index.put("projects.updateSettings settings.authorRules validation/unknown-field", 117);
       index.put("projects.updateSettings settings.authorRules.durationDays validation/invalid-type", 22);

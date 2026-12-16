@@ -652,6 +652,7 @@ module CalmLens
     def origins: () -> Array[String]
     def default_folder_id: () -> String?
     def human_check: () -> human_check_mode
+    def allow_uploads_from_any_origin: () -> bool
     def native_apps: () -> bool
     def discussions: () -> DiscussionSettings
     def theme: () -> ProjectSettingsResource::Settings::Theme

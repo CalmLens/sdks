@@ -2678,6 +2678,7 @@ class PublicProjectSettings(CalmLensObject):
     human_check: Union[HumanCheckMode, str]
     #: Whether the project's native and React Native apps may call CalmLens without an ``Origin``.
     native_apps: bool
+    allow_uploads_from_any_origin: bool
     discussions: DiscussionSettings
     theme: SiteTheme
 
@@ -2704,6 +2705,7 @@ class PublicProjectSettingsInput(TypedDict, total=False):
     default_folder_id: Optional[str]
     human_check: HumanCheckMode
     native_apps: bool
+    allow_uploads_from_any_origin: bool
     discussions: DiscussionSettingsParams
     theme: SiteThemeParams
 
@@ -2738,6 +2740,7 @@ class PublicProjectSettingsPatch(TypedDict, total=False):
     default_folder_id: Optional[str]
     human_check: Optional[HumanCheckMode]
     native_apps: Optional[bool]
+    allow_uploads_from_any_origin: Optional[bool]
     discussions: Optional[DiscussionSettingsPatch]
     theme: Optional[SiteThemePatch]
 

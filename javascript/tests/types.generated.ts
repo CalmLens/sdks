@@ -1387,6 +1387,7 @@ type T_shared_80 = {
   origins: string[];
   defaultFolderId: string | null;
   humanCheck: "off" | "invisible" | "always";
+  allowUploadsFromAnyOrigin: boolean;
   nativeApps: boolean;
   discussions: T_shared_86;
   theme: T_shared_87;
@@ -1823,7 +1824,7 @@ export function checkTypes(): void {
   noMismatches<
     InputDifferences<
       Options<CalmLensServerClient["assets"]["retrieve"]>,
-      { assetId: string; waitFor?: "decision"; waitTimeout?: number; includeTrashed?: boolean },
+      { assetId: string; waitFor?: "decision"; waitTimeoutMs?: number; includeTrashed?: boolean },
       "assets.retrieve options $"
     >
   >();
@@ -4837,6 +4838,7 @@ export function checkTypes(): void {
           origins?: string[];
           defaultFolderId?: string | null;
           humanCheck?: "off" | "invisible" | "always";
+          allowUploadsFromAnyOrigin?: boolean;
           nativeApps?: boolean;
           discussions?: T_shared_86;
           theme?: T_shared_87;
@@ -4901,6 +4903,7 @@ export function checkTypes(): void {
           origins?: string[] | null;
           defaultFolderId?: string | null;
           humanCheck?: ("off" | "invisible" | "always") | null;
+          allowUploadsFromAnyOrigin?: boolean | null;
           nativeApps?: boolean | null;
           discussions?: {
             enabled?: boolean | null;

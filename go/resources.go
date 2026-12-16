@@ -66,15 +66,15 @@ func (s *AssetsService) Retrieve(ctx context.Context, options RetrieveAssetOptio
 	if err != nil {
 		return nil, err
 	}
-	if options.WaitTimeout < 0 {
-		return nil, invalid(CodeSDKInvalidArgument, "WaitTimeout cannot be negative (0 for the default)")
+	if options.WaitTimeout < 0 || options.WaitTimeout > MaxAssetWaitTimeout*time.Second || options.WaitTimeout%time.Second != 0 {
+		return nil, invalid(CodeSDKInvalidArgument, "WaitTimeout must be whole seconds from 1s to 30s, or zero for the default")
 	}
 	params := url.Values{}
 	if options.WaitFor != "" {
 		params.Set("waitFor", string(options.WaitFor))
 	}
 	if options.WaitTimeout > 0 {
-		params.Set("waitTimeout", strconv.Itoa(options.WaitTimeout))
+		params.Set("waitTimeout", strconv.Itoa(int(options.WaitTimeout/time.Second)))
 	}
 	if options.IncludeTrashed {
 		params.Set("includeTrashed", "true")
@@ -319,7 +319,7 @@ func (s *AssetsService) WaitForDecision(ctx context.Context, options WaitForDeci
 		params.Deadline = 0
 		retrieve := RetrieveAssetOptions{AssetID: options.AssetID, Params: params}
 		if wait >= 1 {
-			retrieve.WaitFor, retrieve.WaitTimeout = AssetWaitForDecision, wait
+			retrieve.WaitFor, retrieve.WaitTimeout = AssetWaitForDecision, time.Duration(wait)*time.Second
 			retrieve.Params.Timeout = max(s.c.timeout(ctx), time.Duration(wait)*time.Second+decisionWaitMargin)
 		}
 		checked := s.c.now()

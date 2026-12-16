@@ -10,6 +10,7 @@ import type {
   ConnectionOptions,
   ImageTransformOptions,
   SubmitAssetOptions,
+  UploadedAsset,
   WaitForAssetDecisionOptions,
 } from "./CalmLensTypes";
 import {
@@ -610,8 +611,19 @@ export const stringifyQuery = (query: Record<string, unknown>): string =>
  * Whether an asset is settled: its `classification.status` is `completed` (moderation decided it)
  * or `failed`. `assets.waitForDecision` returns at the first such state.
  */
-export const isAssetDecided = (asset: Pick<Asset, "classification">): boolean =>
+export const isAssetDecided = (asset: Pick<UploadedAsset, "classification">): boolean =>
   asset.classification.status === "completed" || asset.classification.status === "failed";
+
+/** A signal that aborts when any of `signals` does. */
+export const anySignal = (signals: AbortSignal[]): AbortSignal => {
+  if (typeof AbortSignal.any === "function") return AbortSignal.any(signals);
+  const controller = new AbortController();
+  for (const signal of signals) {
+    if (signal.aborted) controller.abort(signal.reason);
+    else signal.addEventListener("abort", () => controller.abort(signal.reason), { once: true });
+  }
+  return controller.signal;
+};
 
 export const DECISION_POLL_FIRST_DELAY_MS = 500;
 export const DECISION_POLL_DELAY_FACTOR = 1.5;
@@ -633,7 +645,7 @@ export const DECISION_WAIT_MAX_SECONDS = 30;
  * or a proxy that doesn't hold) is followed by a wait, the first 500 ms and each later one 1.5
  * times longer, at most 2 s, so checks never run back to back.
  */
-export const pollForDecision = async <A extends Asset = Asset>(
+export const pollForDecision = async <A extends Asset | UploadedAsset = Asset>(
   retrieve: (waitTimeoutSeconds: number | undefined) => Promise<A>,
   {
     timeoutMs = DEFAULT_DECISION_TIMEOUT_MS,
@@ -665,11 +677,11 @@ export const pollForDecision = async <A extends Asset = Asset>(
     // The next check must start before the call's deadline, too.
     if (remaining <= 0 || (deadlineAt !== undefined && now() + wait >= deadlineAt)) {
       throw new CalmLensError(SDK_ERROR_CODES.TIMEOUT, {
-        message: `Asset ${asset.id} had no moderation decision after ${now() - started}ms (classification status: ${asset.classification.status}, moderation decision: ${asset.classification.moderation.decision})`,
+        message: `Asset ${asset.id} had no moderation decision after ${now() - started}ms (classification status: ${asset.classification.status}, moderation decision: ${asset.classification.moderation?.decision})`,
         details: {
           assetId: asset.id,
           classificationStatus: asset.classification.status,
-          moderationDecision: asset.classification.moderation.decision,
+          moderationDecision: asset.classification.moderation?.decision,
         },
       });
     }

@@ -12,6 +12,7 @@ import {
   prepareSubmitAssetOptions,
   resolveConnectionOptions,
   splitsIntoParts,
+  validateCallOptions,
 } from "./CalmLensConnection";
 import { CalmLensError, invalidArgument, invalidConfig } from "./CalmLensError";
 import { APP_OPTION_KEYS } from "./CalmLensOptionKeys";
@@ -19,15 +20,18 @@ import type {
   CalmLensAppClientOptions,
   CdnAssetUrlOptions,
   RequestOptions,
-  RetrieveAssetOptions,
+  RetrieveUploadedAssetOptions,
   UploadAssetPartOptions,
   UploadedAsset,
   UploaderSubmitAssetOptions,
+  WaitForAssetDecisionOptions,
 } from "./CalmLensTypes";
 import {
+  anySignal,
   checkOptionKeys,
   DEFAULT_CDN_BASE_URL,
   encodePathSegment,
+  pollForDecision,
   validateAppClientOptions,
 } from "./CalmLensUtils";
 
@@ -373,9 +377,36 @@ export default class CalmLensAppClient {
         return expectUploadedAsset(data);
       },
 
+      /** Polls this upload until processing completes or fails. The uploader controls decision visibility. */
+      waitForDecision: async (
+        waitOptions: WaitForAssetDecisionOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<UploadedAsset> => {
+        const { assetId, ...options } = checked("assets.waitForDecision", waitOptions);
+        const path = `${this.uploadsPath}/${encodePathSegment(assetId, "Asset ID")}`;
+        validateCallOptions(requestOptions);
+        const signals = [options.signal, requestOptions?.signal].filter(
+          (signal): signal is AbortSignal => signal !== undefined,
+        );
+        const signal = signals.length > 1 ? anySignal(signals) : signals[0];
+        const connection = this.#connection.forCall("assets.waitForDecision", {
+          ...requestOptions,
+          ...(signal && { signal }),
+        });
+        return pollForDecision(
+          async () =>
+            expectUploadedAsset(
+              await connection.json("GET", path, { headers: this.authHeaders(assetId) }),
+            ),
+          { ...options, deadlineAt: connection.call.deadlineAt },
+          connection.sleep,
+          connection.now,
+        );
+      },
+
       /** Checks an upload this client made. `classification.moderation.decision` is present when the uploader reveals decisions. */
       retrieve: async (
-        options: RetrieveAssetOptions,
+        options: RetrieveUploadedAssetOptions,
         requestOptions?: RequestOptions,
       ): Promise<UploadedAsset> => {
         const { assetId } = checked("assets.retrieve", options);

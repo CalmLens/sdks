@@ -168,6 +168,7 @@ const SETTINGS_KEYS = Object.keys({
   defaultFolderId: true,
   humanCheck: true,
   nativeApps: true,
+  allowUploadsFromAnyOrigin: true,
   discussions: true,
   theme: true,
 } satisfies Record<keyof ProjectSettings, true>);

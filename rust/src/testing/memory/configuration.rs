@@ -232,15 +232,14 @@ impl Backend {
             return Err(error(ErrorCode::UploaderDisabled));
         }
         let settings = self.full_settings();
-        if let Some(origins) = settings
-            .get("origins")
-            .and_then(Value::as_array)
-            .filter(|list| !list.is_empty())
-        {
+        if let Some(origins) = settings.get("origins").and_then(Value::as_array) {
             let native_apps = settings["nativeApps"].as_bool() == Some(true);
             let allowed = match origin {
                 None => native_apps,
-                Some(origin) => project_allows_origin(origins, &origin.to_lowercase()),
+                Some(origin) => {
+                    settings["allowUploadsFromAnyOrigin"] == true
+                        || project_allows_origin(origins, &origin.to_lowercase())
+                }
             };
             if !allowed {
                 return Err(error(ErrorCode::UploaderOriginNotAllowed));
@@ -390,27 +389,13 @@ impl Backend {
             options.insert("folderId".into(), site["defaultFolderId"].clone());
         }
         options.insert("visibility".into(), uploader["visibility"].clone());
-        let own_options = options
-            .get("processingOptions")
-            .is_some_and(|processing| !processing.is_null());
-        if !own_options && !uploader["processingOptions"].is_null() {
-            options.insert(
-                "processingOptions".into(),
-                uploader["processingOptions"].clone(),
-            );
+        let mut overrides = json!({});
+        if let Some(own) = options.get("processingOptions").filter(|v| v.is_object()) {
+            merge_patch(&mut overrides, own);
         }
-        let mut processing = options
-            .get("processingOptions")
-            .and_then(Value::as_object)
-            .cloned()
-            .unwrap_or_default();
-        if processing.get("retainContent").is_none_or(Value::is_null) {
-            processing.insert(
-                "retainContent".into(),
-                uploader["processingOptions"]["retainContent"].clone(),
-            );
-        }
-        options.insert("processingOptions".into(), Value::Object(processing));
+        let mut processing = uploader["processingOptions"].clone();
+        merge_patch(&mut processing, &overrides);
+        options.insert("processingOptions".into(), processing);
         Ok(())
     }
 
@@ -656,7 +641,7 @@ impl Backend {
             "origins": [],
             "defaultFolderId": null,
             "humanCheck": "invisible",
-            "nativeApps": false,
+            "nativeApps": false, "allowUploadsFromAnyOrigin": false,
             "discussions": default_discussion_settings(),
             "theme": default_site_theme(),
         });
@@ -737,6 +722,13 @@ impl Backend {
                 settings.insert("nativeApps".into(), checked.into());
             }
         }
+        if let Some(native_apps) = settings.get("allowUploadsFromAnyOrigin") {
+            if let Some(checked) =
+                check_native_apps(Some(native_apps), "settings.allowUploadsFromAnyOrigin")?
+            {
+                settings.insert("allowUploadsFromAnyOrigin".into(), checked.into());
+            }
+        }
         if let Some(discussions) = settings.get("discussions") {
             if let Some(checked) =
                 check_discussion_settings(Some(discussions), "settings.discussions", false)?
@@ -791,6 +783,12 @@ impl Backend {
         }
         if let Some(native_apps) = patch.get("nativeApps").filter(|v| !v.is_null()) {
             check_native_apps(Some(native_apps), "settings.nativeApps")?;
+        }
+        if let Some(native_apps) = patch
+            .get("allowUploadsFromAnyOrigin")
+            .filter(|v| !v.is_null())
+        {
+            check_native_apps(Some(native_apps), "settings.allowUploadsFromAnyOrigin")?;
         }
         if let Some(discussions) = patch.get("discussions").filter(|v| !v.is_null()) {
             check_discussion_settings(Some(discussions), "settings.discussions", true)?;

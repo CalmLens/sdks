@@ -203,7 +203,7 @@ extension FakeAPI {
       "retainContent": true, "blockUnmoderatedAssets": true, "trashRetentionDays": 30,
       "storeSensitiveMetadata": false, "streamingEnabled": false, "streamingMaxResolution": "2160p",
       "autoTaggingEnabled": false, "aiMediaSearchEnabled": false, "remoteUrlRule": .null,
-      "origins": J.array(), "defaultFolderId": .null, "humanCheck": "invisible", "nativeApps": false,
+      "origins": J.array(), "defaultFolderId": .null, "humanCheck": "invisible", "nativeApps": false, "allowUploadsFromAnyOrigin": false,
     ]
     settings.merge(projectSettings.copy())
     settings["humanReview"] = J([
@@ -275,6 +275,9 @@ extension FakeAPI {
     if settings.has("nativeApps") {
       try checkNativeApps(settings["nativeApps"], "settings.nativeApps")
     }
+    if settings.has("allowUploadsFromAnyOrigin") {
+      try checkNativeApps(settings["allowUploadsFromAnyOrigin"], "settings.allowUploadsFromAnyOrigin")
+    }
     if settings.has("discussions") {
       let checkedDiscussions = try checkDiscussionSettings(settings["discussions"], "settings.discussions")
       settings["discussions"] = resolveDiscussionSettings(checkedDiscussions)
@@ -314,6 +317,9 @@ extension FakeAPI {
     }
     if settings.has("nativeApps") && !settings["nativeApps"].isNull {
       try checkNativeApps(settings["nativeApps"], "settings.nativeApps")
+    }
+    if settings.has("allowUploadsFromAnyOrigin") && !settings["allowUploadsFromAnyOrigin"].isNull {
+      try checkNativeApps(settings["allowUploadsFromAnyOrigin"], "settings.allowUploadsFromAnyOrigin")
     }
     if settings.has("discussions") && !settings["discussions"].isNull {
       _ = try checkDiscussionSettings(settings["discussions"], "settings.discussions")
@@ -979,14 +985,13 @@ extension FakeAPI {
     if !uploader["enabled"].truthy { try fail(ErrorCodes.uploaderDisabled) }
     try checkUploaderFields(uploader, fields)
     try checkUploaderLimits(uploader, fields, data)
-    var retain = fields["processingOptions"]["retainContent"]
-    if retain.isNull { retain = uploader["processingOptions"]["retainContent"] }
+    let overrides = mergePatch(.object(), or(fields["processingOptions"], .object()))
     let defaultFolder = showProjectSettings()["settings"]["defaultFolderId"]
-    let processing = or(fields["processingOptions"], or(uploader["processingOptions"].copy(), .object()))
+    let processing = mergePatch(uploader["processingOptions"], overrides)
     return fields.merging([
       ("folderId", or(uploader["folderId"], or(fields["folderId"], defaultFolder))),
       ("visibility", uploader["visibility"]),
-      ("processingOptions", processing.merging([("retainContent", retain)])),
+      ("processingOptions", processing),
     ])
   }
 

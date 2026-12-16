@@ -26,6 +26,7 @@ use CalmLens\CalmLensObject;
  *   like a bot.
  * @property-read self::HUMAN_CHECK_* $humanCheck
  * @property-read bool $nativeApps
+ * @property-read bool $allowUploadsFromAnyOrigin
  * @property-read DiscussionSettings $discussions
  * @property-read SiteTheme $theme
  */

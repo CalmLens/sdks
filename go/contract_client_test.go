@@ -415,7 +415,9 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		}
 		return one(c.Text.Classify(ctx, options))
 	case "assets.retrieve":
-		return one(c.Assets.Retrieve(ctx, into[RetrieveAssetOptions](t, args)))
+		options := into[RetrieveAssetOptions](t, args)
+		options.WaitTimeout *= time.Second // The shared fixture records whole seconds.
+		return one(c.Assets.Retrieve(ctx, options))
 	case "assets.retrieveByExternalId":
 		return one(c.Assets.RetrieveByExternalID(ctx, into[RetrieveAssetByExternalIDOptions](t, args)))
 	case "assets.update":

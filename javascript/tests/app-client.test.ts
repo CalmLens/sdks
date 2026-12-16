@@ -115,6 +115,7 @@ describe("CalmLensAppClient", () => {
       "create",
       "retrieve",
       "uploadPart",
+      "waitForDecision",
     ]);
     expect("clientTokens" in client).toBe(false);
   });

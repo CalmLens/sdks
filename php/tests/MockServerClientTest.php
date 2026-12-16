@@ -1508,7 +1508,7 @@ final class MockServerClientTest extends TestCase
         $mock = new MockServerClient();
         $client = $mock->client();
         $folder = $client->folders->create(['name' => 'Uploads']);
-        $client->projects->updateSettings(['settings' => ['origins' => []]]);
+        $client->projects->updateSettings(['settings' => ['nativeApps' => true]]);
         $preset = $client->uploaders->ensure(['uploaders' => [['key' => 'posts',  'name' => 'Posts',
             'folderId' => $folder['id']]]])['uploaders'][0];
         $bundle = $client->assets->create(['type' => 'bundle', 'name' => 'Post', 'visibility' => 'private', 'authorId' => 'user-7']);
@@ -1604,7 +1604,7 @@ final class MockServerClientTest extends TestCase
         $now = 1_700_000_000_000;
         $mock = new MockServerClient(now: function () use (&$now): int { return $now; });
         $client = $mock->client();
-        $client->projects->updateSettings(['settings' => ['origins' => []]]);
+        $client->projects->updateSettings(['settings' => ['nativeApps' => true]]);
         $preset = $client->uploaders->ensure(['uploaders' => [['key' => 'avatars',  'name' => 'Avatars']]])['uploaders'][0];
         $token = MockServerClient::signClientToken('mock-key', ['projectId' => 'project-1', 'upload' => ['uploaderId' => $preset['id']], 'expiresIn' => 3600], $now + 120_000)['token'];
         $error = self::error(fn () => $mock->receiveBrowserUpload($preset['id'], ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png', 'token' => $token]));
@@ -1702,11 +1702,11 @@ final class MockServerClientTest extends TestCase
         self::assertSame(['uploading', 1], [$still['upload']['status'], $still['upload']['partsReceived']]);
     }
 
-    /** An uploader anyone may upload through takes a browser upload without a token, from anywhere when its site has no origins. */
+    /** An uploader anyone may upload through takes a browser upload without a token, from any origin when explicitly allowed. */
     public function testABrowserUploadNeedsNoTokenWhenAnyoneMayUpload(): void
     {
         $mock = new MockServerClient();
-        $mock->client()->projects->updateSettings(['settings' => ['origins' => []]]);
+        $mock->client()->projects->updateSettings(['settings' => ['allowUploadsFromAnyOrigin' => true]]);
         $preset = $mock->client()->uploaders->ensure(['uploaders' => [['key' => 'open',  'name' => 'Open',
             'access' => 'anyone', 'dailyUploadLimit' => 100]]])['uploaders'][0];
         self::assertSame($preset['id'], $mock->receiveBrowserUpload($preset['id'], ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png',

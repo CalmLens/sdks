@@ -163,6 +163,7 @@ import type {
   WaitForAssetDecisionOptions,
 } from "./CalmLensTypes";
 import {
+  anySignal,
   checkOptionKeys,
   DECISION_WAIT_MAX_SECONDS,
   DEFAULT_CDN_BASE_URL,
@@ -204,17 +205,6 @@ const requireId = (value: unknown, name: string): string => encodePathSegment(va
 /** Whether upload options create an open bundle (`type: "bundle"`), which has no content. */
 const isBundleCreation = (options: SubmitAssetOptions): options is CreateBundleAssetOptions =>
   !!options && typeof options === "object" && (options as { type?: unknown }).type === "bundle";
-
-/** A signal that aborts when any of `signals` does. */
-const anySignal = (signals: AbortSignal[]): AbortSignal => {
-  if (typeof AbortSignal.any === "function") return AbortSignal.any(signals);
-  const controller = new AbortController();
-  for (const signal of signals) {
-    if (signal.aborted) controller.abort(signal.reason);
-    else signal.addEventListener("abort", () => controller.abort(signal.reason), { once: true });
-  }
-  return controller.signal;
-};
 
 /**
  * Fills in what the options leave out from the environment: `CALMLENS_API_KEY`,
@@ -679,7 +669,19 @@ export default class CalmLensServerClient {
         options: RetrieveAssetOptions,
         requestOptions?: RequestOptions,
       ): Promise<CalmLensResponse<Asset>> => {
-        const { assetId, ...query } = checked("assets.retrieve", options);
+        const { assetId, waitTimeoutMs, ...rest } = checked("assets.retrieve", options);
+        if (
+          waitTimeoutMs !== undefined &&
+          (!Number.isInteger(waitTimeoutMs) ||
+            waitTimeoutMs < 1000 ||
+            waitTimeoutMs > DECISION_WAIT_MAX_SECONDS * 1000 ||
+            waitTimeoutMs % 1000 !== 0)
+        )
+          throw invalidArgument("Use waitTimeoutMs in whole seconds from 1000 to 30000 ms.");
+        const query = {
+          ...rest,
+          ...(waitTimeoutMs !== undefined && { waitTimeout: waitTimeoutMs / 1000 }),
+        };
         const path = `/assets/${requireId(assetId, "Asset ID")}`;
         // A request that waits for the decision may be held that long: its timeout covers it.
         const holdMs = query.waitFor ? (query.waitTimeout ?? DECISION_WAIT_MAX_SECONDS) * 1000 : 0;

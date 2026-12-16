@@ -1253,10 +1253,10 @@ final class MockApi {
   JsonObject uploaderUpload(String uploaderId, String token, String origin, String name, byte[] content, String contentType, boolean queue) throws Failure {
     JsonObject uploader = uploader(uploaderId);
     if (!bool(uploader, "enabled")) throw new Failure(ErrorCodes.UPLOADER_DISABLED);
-    // Like the API, a browser must send one of the project's origins, unless it lists none.
+    // Like the API, a browser must send one of the project's origins, unless it explicitly allows any web origin.
     JsonObject settings = toProjectSettings().getAsJsonObject("settings");
     JsonArray origins = settings.getAsJsonArray("origins");
-    if (!origins.isEmpty() && (origin == null ? !bool(settings, "nativeApps") : !projectAllowsOrigin(origins, origin.toLowerCase(java.util.Locale.ROOT))))
+    if (origin == null ? !bool(settings, "nativeApps") : !bool(settings, "allowUploadsFromAnyOrigin") && !projectAllowsOrigin(origins, origin.toLowerCase(java.util.Locale.ROOT)))
       throw new Failure(ErrorCodes.UPLOADER_ORIGIN_NOT_ALLOWED);
     JsonObject claims = token == null ? null : verifyClientUploadToken(token, uploaderId);
     if ("token".equals(str(uploader, "access")) && claims == null) throw new Failure(ErrorCodes.CLIENT_TOKEN_REQUIRED);
@@ -1634,12 +1634,9 @@ final class MockApi {
     String appliedFolder = uploaderFolder != null ? uploaderFolder : folder != null ? folder : str(settings, "defaultFolderId");
     applied.add("folderId", nullable(appliedFolder));
     applied.add("visibility", uploader.get("visibility").deepCopy());
-    if ((!fields.has("processingOptions") || fields.get("processingOptions").isJsonNull()) && !uploader.get("processingOptions").isJsonNull())
-      applied.add("processingOptions", uploader.get("processingOptions").deepCopy());
-    JsonObject retentionOptions = applied.get("processingOptions") instanceof JsonObject value ? value.deepCopy() : new JsonObject();
-    if ((!retentionOptions.has("retainContent") || retentionOptions.get("retainContent").isJsonNull()) && uploader.get("processingOptions") instanceof JsonObject defaults)
-      retentionOptions.add("retainContent", defaults.get("retainContent"));
-    applied.add("processingOptions", retentionOptions);
+    JsonElement overrides = fields.get("processingOptions") instanceof JsonObject own
+        ? mergePatch(new JsonObject(), own) : new JsonObject();
+    applied.add("processingOptions", mergePatch(uploader.get("processingOptions"), overrides));
     return applied;
   }
 
@@ -5573,6 +5570,7 @@ final class MockApi {
     settings.add("defaultFolderId", JsonNull.INSTANCE);
     settings.addProperty("humanCheck", "invisible");
     settings.addProperty("nativeApps", false);
+    settings.addProperty("allowUploadsFromAnyOrigin", false);
     projectSettingsValues.deepCopy().entrySet().forEach(entry -> settings.add(entry.getKey(), entry.getValue()));
     JsonObject humanReview = new JsonObject();
     humanReview.addProperty("allowedSamplePercent", 0);
@@ -5623,6 +5621,11 @@ final class MockApi {
       JsonElement na = settings.get("nativeApps");
       if (!(allowMergePatchNulls && na.isJsonNull()) && !(na instanceof JsonPrimitive p && p.isBoolean()))
         throw Failure.validation("validation/invalid-type", "settings.nativeApps", na);
+    }
+    if (settings.has("allowUploadsFromAnyOrigin")) {
+      JsonElement na = settings.get("allowUploadsFromAnyOrigin");
+      if (!(allowMergePatchNulls && na.isJsonNull()) && !(na instanceof JsonPrimitive p && p.isBoolean()))
+        throw Failure.validation("validation/invalid-type", "settings.allowUploadsFromAnyOrigin", na);
     }
     if (settings.has("discussions")) {
       JsonObject checked = checkDiscussionSettings(settings.get("discussions"), "settings.discussions", allowMergePatchNulls);

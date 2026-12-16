@@ -816,18 +816,19 @@ func TestWaitForDecisionAllowsEachRequestItsWait(t *testing.T) {
 // Retrieve sends waitFor and waitTimeout, and refuses a wait the API can't hold.
 func TestRetrieveSendsTheDecisionWait(t *testing.T) {
 	c, h := setup(t)
-	if _, err := c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a", WaitFor: AssetWaitForDecision, WaitTimeout: 12}); err != nil {
+	if _, err := c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a", WaitFor: AssetWaitForDecision, WaitTimeout: 12 * time.Second}); err != nil {
 		t.Fatal(err)
 	}
 	if got := h.calls[0].URL.Query(); got.Get("waitFor") != "decision" || got.Get("waitTimeout") != "12" {
 		t.Fatal(got)
 	}
-	// The API judges the wait's range; only a negative wait, which has no meaning, is refused.
-	if _, err := c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a", WaitTimeout: 31}); err != nil || h.last().URL.Query().Get("waitTimeout") != "31" {
-		t.Fatal(err, h.last().URL)
-	}
-	if _, err := c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a", WaitTimeout: -1}); CodeOf(err) != CodeSDKInvalidArgument || len(h.calls) != 2 {
+	if _, err := c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a", WaitTimeout: 1500 * time.Millisecond}); CodeOf(err) != CodeSDKInvalidArgument {
 		t.Fatal(err)
+	}
+	for _, duration := range []time.Duration{-time.Second, 31 * time.Second, 12} {
+		if _, err := c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a", WaitTimeout: duration}); CodeOf(err) != CodeSDKInvalidArgument || len(h.calls) != 1 {
+			t.Fatal(err)
+		}
 	}
 }
 
