@@ -4,4 +4,4 @@ description: 'Moderates comments, content and media with CalmLens, and shows Cal
 package: Moderation
 core_version_requirement: ^11.2
 configure: calmlens.settings
-version: '0.57.0'
+version: '0.58.0'
