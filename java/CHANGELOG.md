@@ -1,5 +1,9 @@
 # @calmlens/sdk-java
 
+## 0.60.2
+
+No changes in this release.
+
 ## 0.60.1
 
 No changes in this release.

@@ -1,5 +1,11 @@
 # @calmlens/sdk-php
 
+## 0.60.2
+
+### Patch Changes
+
+- b99d126: Report WordPress privacy export failures and explain the required author permissions. Refresh the reader profile before reporting a restored Comments session.
+
 ## 0.60.1
 
 No changes in this release.
