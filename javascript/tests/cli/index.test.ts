@@ -78,6 +78,44 @@ for (const kind of ["node", "binary"] as const) {
         envFile,
         `CALMLENS_API_KEY=offline-test\nCALMLENS_PROJECT_ID=${projectId}\nCALMLENS_BASE_URL=${server.url}v1\n`,
       );
+      const file = join(directory, "disqus.xml");
+      const args = [
+        "comments",
+        "import",
+        "--from",
+        "disqus",
+        file,
+        "--env-file",
+        envFile,
+        "--json",
+      ];
+      const post =
+        '<post dsq:id="p"><createdAt>2026-01-10T12:00:00Z</createdAt><thread>t</thread></post>';
+      const thread = '<thread dsq:id="t"><id>article</id></thread>';
+      await Bun.write(file, `<disqus>${thread}${post}</disqus>`);
+      const skipped = await run(args);
+      expect(skipped.exitCode).toBe(0);
+      expect(JSON.parse(skipped.stdout)).toMatchObject({
+        read: 0,
+        leftOut: 1,
+        imported: 0,
+        warnings: [expect.stringContaining("dsq:id")],
+      });
+      const allSkipped = await run([...args, "--strict"]);
+      expect(allSkipped.exitCode).toBe(1);
+      expect(JSON.parse(allSkipped.stdout).error.code).toBe("cli/comments-left-out");
+      const valid = post
+        .replace('dsq:id="p"', 'dsq:id="q"')
+        .replace("<thread>t</thread>", '<thread dsq:id="t"/>');
+      await Bun.write(file, `<disqus>${thread}${post}${valid}</disqus>`);
+      const strict = await run([...args, "--strict"]);
+      expect(strict.exitCode).toBe(1);
+      expect(JSON.parse(strict.stdout).error.code).toBe("cli/comments-left-out");
+      await Bun.write(file, "<disqus/>");
+      const empty = await run([...args, "--strict"]);
+      expect(empty.exitCode).toBe(0);
+      expect(JSON.parse(empty.stdout)).toMatchObject({ read: 0, leftOut: 0, warnings: [] });
+      expect(received).toBeUndefined();
       // Exercise the runtime's environment-file loader as well as the SDK transport.
       const result = await run(["trigger", "clean", "--env-file", envFile]);
       expect(result.stderr).toBe("");

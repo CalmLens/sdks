@@ -488,11 +488,13 @@ const readDisqus = (xml: string): ExportLines => {
   }
   const lines: DiscussionImportLine[] = [];
   let skipped = 0;
+  let missingThread = 0;
   for (const post of disqus.children.filter((node) => node.name === "post")) {
     const id = post.attributes["dsq:id"];
     const thread = threads.get(child(post, "thread")?.attributes["dsq:id"] ?? "");
     const createdAt = parseTime(childText(post, "createdAt"));
     if (!id || !thread || createdAt === undefined) {
+      if (!thread) missingThread++;
       skipped++;
       continue;
     }
@@ -527,7 +529,14 @@ const readDisqus = (xml: string): ExportLines => {
       }),
     );
   }
-  return { lines, skipped };
+  const warnings: string[] = [];
+  if (missingThread)
+    warnings.push(
+      `Disqus posts without a matching thread: ${missingThread}. Each post needs a <thread dsq:id="…"/> reference matching a thread in the export.`,
+    );
+  if (skipped > missingThread)
+    warnings.push("Check the dsq:id and createdAt values on the skipped Disqus posts.");
+  return { lines, skipped, warnings };
 };
 
 /** WordPress's comment statuses: approved, held (`0`) and trash. Spam is left out. */

@@ -69,7 +69,7 @@ rest, spent outside CalmLens: a baseline for your network.`,
   },
   comments: {
     usage:
-      "calmlens comments import --from openweb|disqus|wordpress <file>... [--namespace <name>] [--classify] [--update] [--truncate]",
+      "calmlens comments import --from openweb|disqus|wordpress <file>... [--namespace <name>] [--classify] [--update] [--truncate] [--strict]",
     description: `Import comments into a CalmLens project from an OpenWeb export (CSV; give
 each export window's file), a Disqus export (XML) or a WordPress export (WXR),
 parents before replies, in batches of up to 1,000 (100 with --classify). Pass
@@ -189,6 +189,12 @@ const OPTIONS: CliOption[] = [
     flag: "--update",
     description:
       "Apply the export's text and status to comments imported before (default: skip them). It never brings back a comment that is down",
+    commands: ["comments"],
+  },
+  {
+    flag: "--strict",
+    description:
+      "Stop before sending if the reader leaves out any entries, including spam or pingbacks. Comments already imported are safe to repeat.",
     commands: ["comments"],
   },
   {

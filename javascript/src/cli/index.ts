@@ -153,6 +153,7 @@ const main = async () => {
       classify: { type: "boolean" },
       update: { type: "boolean" },
       truncate: { type: "boolean" },
+      strict: { type: "boolean" },
       namespace: { type: "string" },
       folder: { type: "string" },
       visibility: { type: "string" },
@@ -454,6 +455,11 @@ const main = async () => {
       `Read ${conversion.lines.length} comments${conversion.skipped ? ` (left out ${conversion.skipped}: pingbacks, spam and replies to it, or entries without an ID, page or time)` : ""}${conversion.orphans ? `; ${conversion.orphans} replies to comments missing from the export become top-level comments` : ""}.\n`,
     );
     for (const warning of conversion.warnings) say(`Warning: ${warning}\n`);
+    if (values.strict && conversion.skipped > 0)
+      fail(
+        `The export reader left out ${conversion.skipped} entries. Nothing was sent. Review the export or run without --strict to import the readable comments.`,
+        "cli/comments-left-out",
+      );
     if (conversion.empty)
       say(
         `${conversion.empty} comments have no text: they become deleted placeholders, so their replies keep their place.\n`,
