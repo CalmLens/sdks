@@ -24,7 +24,7 @@ export const SERVER_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "assets.retrieveByExternalId": ["externalId"],
   "assets.retry": ["assetId"],
   "assets.rollback": ["assetId"],
-  "assets.search": ["accept", "cursor", "folderId", "mode", "pageSize", "query", "uploaderId"],
+  "assets.search": ["accept", "cursor", "decision", "folderId", "mode", "pageSize", "query", "uploaderId"],
   "assets.update": ["altText", "assetId", "autoTags", "externalId", "externalUrl", "metadata", "name", "tags", "visibility"],
   "assets.uploadPart": ["assetId", "part", "wait"],
   "authors.delete": ["authorId"],

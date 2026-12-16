@@ -1977,6 +1977,28 @@ final class MockServerClientTest extends TestCase
         self::assertFalse($page2->hasMore);
         self::assertNull($page2->nextCursor);
         self::assertSame(ErrorCodes::CURSOR_INVALID, self::code(fn () => $client->assets->search(['query' => 'other', 'cursor' => $page1->nextCursor])));
+
+        // `assets->search` filters by `decision`, isolates cursors to `decision`, and validates `decision`.
+        $pending1 = $client->assets->create(['name' => 'decision-pending-1', 'content' => ['plainText' => 'decisiontoken']]);
+        $pending2 = $client->assets->create(['name' => 'decision-pending-2', 'content' => ['plainText' => 'decisiontoken']]);
+        $allowed = $client->assets->classify(['name' => 'decision-allowed', 'content' => ['plainText' => 'decisiontoken']]);
+        self::assertSame([$allowed->id], array_map(fn ($item) => $item['asset']['id'], $client->assets->search(['query' => 'decisiontoken', 'decision' => 'allowed'])['items']));
+        self::assertSame([], $client->assets->search(['query' => 'decisiontoken', 'decision' => 'blocked'])['items']);
+        $decPage1 = $client->assets->search(['query' => 'decisiontoken', 'decision' => 'pending', 'pageSize' => 1]);
+        self::assertCount(1, $decPage1->items);
+        self::assertTrue($decPage1->hasMore);
+        self::assertIsString($decPage1->nextCursor);
+        $decPage2 = $client->assets->search(['query' => 'decisiontoken', 'decision' => 'pending', 'pageSize' => 1, 'cursor' => $decPage1->nextCursor]);
+        self::assertCount(1, $decPage2->items);
+        self::assertFalse($decPage2->hasMore);
+        self::assertNull($decPage2->nextCursor);
+        $pendingIds = [$decPage1->items[0]['asset']['id'], $decPage2->items[0]['asset']['id']];
+        sort($pendingIds);
+        $expectedPending = [$pending1->id, $pending2->id];
+        sort($expectedPending);
+        self::assertSame($expectedPending, $pendingIds);
+        self::assertSame(ErrorCodes::CURSOR_INVALID, self::code(fn () => $client->assets->search(['query' => 'decisiontoken', 'decision' => 'allowed', 'pageSize' => 1, 'cursor' => $decPage1->nextCursor])));
+        self::assertSame('validation/invalid-value', self::error(fn () => $client->assets->search(['query' => 'decisiontoken', 'decision' => 'invalid']))->details['issues'][0]['code']);
     }
 
     public function testRetrieveUsageReturnsPeriodTotalsValidatesPeriodAndRecordsRequests(): void

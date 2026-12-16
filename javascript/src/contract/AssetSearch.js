@@ -22,7 +22,8 @@ const encodeAssetSearchCursor = (cursor) => encodeBase64Url(JSON.stringify([
 	cursor.mode,
 	cursor.uploaderId ?? null,
 	cursor.folderId ?? null,
-	cursor.accept ?? null
+	cursor.accept ?? null,
+	...cursor.decision !== void 0 ? [cursor.decision] : []
 ]));
 const decodeAssetSearchCursor = (token, expected) => {
 	const decoded = decodeBase64Url(token);
@@ -33,9 +34,9 @@ const decodeAssetSearchCursor = (token, expected) => {
 	} catch {
 		return null;
 	}
-	if (!Array.isArray(parsed) || parsed.length !== 6) return null;
-	const [offset, query, mode, uploaderId, folderId, accept] = parsed;
-	if (typeof offset !== "number" || !Number.isInteger(offset) || offset < 1 || query !== expected.query || mode !== expected.mode || (uploaderId ?? void 0) !== expected.uploaderId || (folderId ?? void 0) !== expected.folderId || (accept ?? void 0) !== expected.accept) return null;
+	if (!Array.isArray(parsed) || parsed.length !== 6 && parsed.length !== 7) return null;
+	const [offset, query, mode, uploaderId, folderId, accept, decision] = parsed;
+	if (typeof offset !== "number" || !Number.isInteger(offset) || offset < 1 || query !== expected.query || mode !== expected.mode || (uploaderId ?? void 0) !== expected.uploaderId || (folderId ?? void 0) !== expected.folderId || (accept ?? void 0) !== expected.accept || (decision ?? void 0) !== expected.decision) return null;
 	return offset;
 };
 export { decodeAssetSearchCursor, encodeAssetSearchCursor };

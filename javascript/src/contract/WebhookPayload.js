@@ -1540,6 +1540,11 @@ const postCountField = field(() => zod.number().int().nonnegative(), {
 	description: "The thread's post count after this change: its published and limited posts and their replies, as readers see it.",
 	display: "number"
 });
+const postCountSequenceField = field(() => zod.number().int().nonnegative(), {
+	label: msg("Post count sequence"),
+	description: "Monotonic thread counter that increases whenever the thread's `postCount` changes, so out-of-order `post.*` webhook deliveries can order `post-count` updates safely per thread.",
+	display: "number"
+});
 const postAttachmentCountField = field(() => zod.number().int().nonnegative(), {
 	label: msg("Attachments"),
 	description: "Pictures and videos the post carries, moderated with its text as one bundle (its `assetId`).",
@@ -1571,6 +1576,7 @@ const POST_CREATED = defineEventType({
 		}),
 		status: postStatusField("`published` or `limited` when readers see it, `pending` while it waits for review or for its attachments' decision, `removed` when moderation refused it."),
 		postCount: postCountField,
+		postCountSequence: postCountSequenceField,
 		attachmentCount: postAttachmentCountField
 	},
 	example: {
@@ -1578,6 +1584,7 @@ const POST_CREATED = defineEventType({
 		parentId: null,
 		status: "published",
 		postCount: 12,
+		postCountSequence: 12,
 		attachmentCount: 0
 	}
 });
@@ -1595,12 +1602,14 @@ const POST_PUBLISHED = defineEventType({
 		...postFields,
 		status: postStatusField("`published`, or `limited` when readers see it with a limit."),
 		postCount: postCountField,
+		postCountSequence: postCountSequenceField,
 		attachmentCount: postAttachmentCountField
 	},
 	example: {
 		...postExample,
 		status: "published",
 		postCount: 12,
+		postCountSequence: 12,
 		attachmentCount: 0
 	}
 });
@@ -1616,11 +1625,13 @@ const POST_DELETED = defineEventType({
 	resource: "post",
 	fields: {
 		...postFields,
-		postCount: postCountField
+		postCount: postCountField,
+		postCountSequence: postCountSequenceField
 	},
 	example: {
 		...postExample,
-		postCount: 11
+		postCount: 11,
+		postCountSequence: 13
 	}
 });
 const POST_REMOVED = defineEventType({
@@ -1644,12 +1655,14 @@ const POST_REMOVED = defineEventType({
 				moderator: msg("Moderator")
 			}
 		}),
-		postCount: postCountField
+		postCount: postCountField,
+		postCountSequence: postCountSequenceField
 	},
 	example: {
 		...postExample,
 		removedBy: "moderator",
-		postCount: 11
+		postCount: 11,
+		postCountSequence: 13
 	}
 });
 const POST_RESTORED = defineEventType({
@@ -1665,12 +1678,14 @@ const POST_RESTORED = defineEventType({
 	fields: {
 		...postFields,
 		status: postStatusField("The post's status now."),
-		postCount: postCountField
+		postCount: postCountField,
+		postCountSequence: postCountSequenceField
 	},
 	example: {
 		...postExample,
 		status: "published",
-		postCount: 12
+		postCount: 12,
+		postCountSequence: 14
 	}
 });
 const POST_FEATURED = defineEventType({

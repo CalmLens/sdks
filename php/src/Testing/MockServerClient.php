@@ -4182,9 +4182,13 @@ final class MockServerClient
         $folderId = isset($query['folderId']) && $query['folderId'] !== '' ? (string) $query['folderId'] : null;
         $subtree = $folderId !== null ? $this->folderSubtree($folderId) : null;
         $accept = isset($query['accept']) && $query['accept'] !== '' ? (string) $query['accept'] : null;
+        $decision = $query['decision'] ?? null;
+        if ($decision !== null && !in_array($decision, ['pending', 'allowed', 'limited', 'age-restricted', 'blocked', 'purged'], true)) {
+            self::invalid('validation/invalid-value', 'decision', $decision);
+        }
         $offset = 0;
         if (array_key_exists('cursor', $query) && $query['cursor'] !== null) {
-            $offset = self::decodeSearchCursor($query['cursor'], $text, $mode, $uploaderId, $folderId, $accept);
+            $offset = self::decodeSearchCursor($query['cursor'], $text, $mode, $uploaderId, $folderId, $accept, $decision);
         }
         $normalized = strtolower($text);
         $tokens = array_slice(array_values(array_unique(preg_split('/\s+/', $normalized))), 0, 8);
@@ -4197,6 +4201,9 @@ final class MockServerClient
                 continue;
             }
             if ($accept !== null && !self::acceptsMime($accept, (string) ($asset['content']['format'] ?? ''))) {
+                continue;
+            }
+            if ($decision !== null && ($asset['classification']['moderation']['decision'] ?? 'pending') !== $decision) {
                 continue;
             }
             $values = [];
@@ -4224,7 +4231,7 @@ final class MockServerClient
         usort($items, fn ($a, $b) => [$b['score'], $b['asset']['createdAt']] <=> [$a['score'], $a['asset']['createdAt']]);
         $page = array_slice($items, $offset, $limit);
         $hasMore = $offset + $limit < count($items);
-        $nextCursor = $hasMore ? self::encodeSearchCursor($offset + $limit, $text, $mode, $uploaderId, $folderId, $accept) : null;
+        $nextCursor = $hasMore ? self::encodeSearchCursor($offset + $limit, $text, $mode, $uploaderId, $folderId, $accept, $decision) : null;
         return ['query' => $text, 'items' => $page, 'semanticStatus' => 'disabled', 'nextCursor' => $nextCursor, 'hasMore' => $hasMore];
     }
 
@@ -4266,12 +4273,16 @@ final class MockServerClient
         return false;
     }
 
-    private static function encodeSearchCursor(int $offset, string $query, string $mode, ?string $uploaderId, ?string $folderId, ?string $accept): string
+    private static function encodeSearchCursor(int $offset, string $query, string $mode, ?string $uploaderId, ?string $folderId, ?string $accept, ?string $decision = null): string
     {
-        return rtrim(strtr(base64_encode(Values::json([$offset, $query, $mode, $uploaderId, $folderId, $accept])), '+/', '-_'), '=');
+        $tuple = [$offset, $query, $mode, $uploaderId, $folderId, $accept];
+        if ($decision !== null) {
+            $tuple[] = $decision;
+        }
+        return rtrim(strtr(base64_encode(Values::json($tuple)), '+/', '-_'), '=');
     }
 
-    private static function decodeSearchCursor(mixed $token, string $query, string $mode, ?string $uploaderId, ?string $folderId, ?string $accept): int
+    private static function decodeSearchCursor(mixed $token, string $query, string $mode, ?string $uploaderId, ?string $folderId, ?string $accept, ?string $decision = null): int
     {
         if (!is_string($token) || $token === '' || strlen($token) > 2048) {
             self::fail(ErrorCodes::CURSOR_INVALID, null, 'The cursor is invalid or belongs to a different query.');
@@ -4279,9 +4290,10 @@ final class MockServerClient
         $padded = strtr($token, '-_', '+/') . str_repeat('=', (4 - strlen($token) % 4) % 4);
         $raw = base64_decode($padded, true);
         $parsed = $raw === false ? null : json_decode($raw, true);
-        if (!is_array($parsed) || !array_is_list($parsed) || count($parsed) !== 6 || !is_int($parsed[0]) || $parsed[0] < 1
+        if (!is_array($parsed) || !array_is_list($parsed) || !in_array(count($parsed), [6, 7], true) || !is_int($parsed[0]) || $parsed[0] < 1
             || $parsed[1] !== $query || $parsed[2] !== $mode || ($parsed[3] ?? null) !== $uploaderId
-            || ($parsed[4] ?? null) !== $folderId || ($parsed[5] ?? null) !== $accept) {
+            || ($parsed[4] ?? null) !== $folderId || ($parsed[5] ?? null) !== $accept
+            || ($parsed[6] ?? null) !== $decision) {
             self::fail(ErrorCodes::CURSOR_INVALID, null, 'The cursor is invalid or belongs to a different query.');
         }
         return $parsed[0];

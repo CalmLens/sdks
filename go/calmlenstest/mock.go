@@ -5409,13 +5409,23 @@ func (m *MockServerClient) search(q url.Values) (any, error) {
 	uploaderID := q.Get("uploaderId")
 	folderID := q.Get("folderId")
 	accept := q.Get("accept")
+	decision := ""
+	if q.Has("decision") {
+		decision = q.Get("decision")
+		switch calmlens.ModerationStatus(decision) {
+		case calmlens.ModerationStatusPending, calmlens.ModerationStatusAllowed, calmlens.ModerationStatusLimited,
+			calmlens.ModerationStatusAgeRestricted, calmlens.ModerationStatusBlocked, calmlens.ModerationStatusPurged:
+		default:
+			return nil, validation("validation/invalid-value", "decision", decision)
+		}
+	}
 	offset := 0
 	if q.Has("cursor") {
 		rawCursor := q.Get("cursor")
 		if rawCursor == "" || len(rawCursor) > 2048 {
 			return nil, fail(calmlens.CodeCursorInvalid)
 		}
-		decoded, ok := decodeAssetSearchCursor(rawCursor, queryText, mode, uploaderID, folderID, accept)
+		decoded, ok := decodeAssetSearchCursor(rawCursor, queryText, mode, uploaderID, folderID, accept, decision)
 		if !ok {
 			return nil, fail(calmlens.CodeCursorInvalid)
 		}
@@ -5437,6 +5447,15 @@ func (m *MockServerClient) search(q url.Values) (any, error) {
 	for _, a := range m.DatabaseStorage.Assets {
 		if a["projectId"] != m.options.ProjectID || (uploaderID != "" && a["uploaderId"] != uploaderID) {
 			continue
+		}
+		if decision != "" {
+			assetDecision := text(lookup(a, "classification.moderation.decision"))
+			if assetDecision == "" {
+				assetDecision = string(calmlens.ModerationStatusPending)
+			}
+			if assetDecision != decision {
+				continue
+			}
 		}
 		values := map[string]string{}
 		for _, field := range searchFields {
@@ -5504,7 +5523,7 @@ func (m *MockServerClient) search(q url.Values) (any, error) {
 	hasMore := end < len(matches)
 	var nextCursor any
 	if hasMore {
-		nextCursor = encodeAssetSearchCursor(end, queryText, mode, uploaderID, folderID, accept)
+		nextCursor = encodeAssetSearchCursor(end, queryText, mode, uploaderID, folderID, accept, decision)
 	}
 	return calmlens.JSON{"query": queryText, "items": items, "semanticStatus": "disabled", "nextCursor": nextCursor, "hasMore": hasMore}, nil
 }
@@ -5516,25 +5535,29 @@ func nullableCursorString(s string) any {
 	return s
 }
 
-func encodeAssetSearchCursor(offset int, query, mode, uploaderID, folderID, accept string) string {
-	data, _ := json.Marshal([]any{
+func encodeAssetSearchCursor(offset int, query, mode, uploaderID, folderID, accept, decision string) string {
+	tuple := []any{
 		offset,
 		query,
 		mode,
 		nullableCursorString(uploaderID),
 		nullableCursorString(folderID),
 		nullableCursorString(accept),
-	})
+	}
+	if decision != "" {
+		tuple = append(tuple, decision)
+	}
+	data, _ := json.Marshal(tuple)
 	return base64.RawURLEncoding.EncodeToString(data)
 }
 
-func decodeAssetSearchCursor(token, query, mode, uploaderID, folderID, accept string) (int, bool) {
+func decodeAssetSearchCursor(token, query, mode, uploaderID, folderID, accept, decision string) (int, bool) {
 	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(token, "="))
 	if err != nil {
 		return 0, false
 	}
 	var tuple []any
-	if err := json.Unmarshal(raw, &tuple); err != nil || len(tuple) != 6 {
+	if err := json.Unmarshal(raw, &tuple); err != nil || (len(tuple) != 6 && len(tuple) != 7) {
 		return 0, false
 	}
 	offsetFloat, ok := tuple[0].(float64)
@@ -5551,7 +5574,11 @@ func decodeAssetSearchCursor(token, query, mode, uploaderID, folderID, accept st
 		s, isStr := got.(string)
 		return isStr && s == want
 	}
-	if !matchOptional(tuple[3], uploaderID) || !matchOptional(tuple[4], folderID) || !matchOptional(tuple[5], accept) {
+	var cursorDecision any
+	if len(tuple) == 7 {
+		cursorDecision = tuple[6]
+	}
+	if !matchOptional(tuple[3], uploaderID) || !matchOptional(tuple[4], folderID) || !matchOptional(tuple[5], accept) || !matchOptional(cursorDecision, decision) {
 		return 0, false
 	}
 	return int(offsetFloat), true

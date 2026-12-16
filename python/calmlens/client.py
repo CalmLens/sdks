@@ -2201,13 +2201,16 @@ class Assets:
 
     def search(self, *, query: str,
                page_size: int = _UNSET, mode: SearchMode = _UNSET, uploader_id: str = _UNSET,
-               folder_id: str = _UNSET, accept: str = _UNSET, cursor: str = _UNSET,
+               folder_id: str = _UNSET, accept: str = _UNSET,
+               decision: Literal["pending", "allowed", "limited", "age-restricted", "blocked", "purged"] = _UNSET,
+               cursor: str = _UNSET,
                options: RequestOptions | None = None) -> AssetSearchResponse:
         """Search the project's assets by keyword and/or meaning (``mode``: ``keyword``,
         ``semantic`` or ``hybrid``), returning the best ``page_size`` matches (1 to 20, default 10).
         Pass ``next_cursor`` as ``cursor`` to fetch the next page."""
         merged = _merge("assets.search", query=query, page_size=page_size, mode=mode,
-                        uploader_id=uploader_id, folder_id=folder_id, accept=accept, cursor=cursor)
+                        uploader_id=uploader_id, folder_id=folder_id, accept=accept,
+                        decision=decision, cursor=cursor)
         return _load(AssetSearchResponse, self._c._request("GET", self._c._project("assets/search"), query=merged))
 
     def list(self, *, cursor: str = _UNSET,

@@ -640,6 +640,75 @@ async fn update_patches_and_search_matches_keywords() {
 }
 
 #[tokio::test]
+async fn search_filters_by_decision() {
+    let mock = MockServerClient::in_memory(options().moderate(|input| {
+        if input.asset.name.starts_with("pending") {
+            MockOutcome::Pending
+        } else if input.asset.name.starts_with("blocked") {
+            MockOutcome::Blocked
+        } else {
+            MockOutcome::Allowed
+        }
+    }))
+    .unwrap();
+    let allowed = mock
+        .assets()
+        .classify(kept("allowed-item.png", b"png"))
+        .await
+        .unwrap();
+    let blocked = mock
+        .assets()
+        .classify(kept("blocked-item.png", b"png"))
+        .await
+        .unwrap();
+    let pending = mock
+        .assets()
+        .create(kept("pending-item.png", b"png"))
+        .await
+        .unwrap();
+
+    let allowed_hits = mock
+        .assets()
+        .search(SearchAssets::new("item").decision(AssetModerationStatus::Allowed))
+        .await
+        .unwrap();
+    assert_eq!(
+        allowed_hits
+            .items
+            .iter()
+            .map(|item| item.asset.id.as_str())
+            .collect::<Vec<_>>(),
+        vec![allowed.id.as_str()]
+    );
+    let blocked_hits = mock
+        .assets()
+        .search(SearchAssets::new("item").decision(AssetModerationStatus::Blocked))
+        .await
+        .unwrap();
+    assert_eq!(
+        blocked_hits
+            .items
+            .iter()
+            .map(|item| item.asset.id.as_str())
+            .collect::<Vec<_>>(),
+        vec![blocked.id.as_str()]
+    );
+    let pending_hits = mock
+        .assets()
+        .search(SearchAssets::new("item").decision(AssetModerationStatus::Pending))
+        .await
+        .unwrap();
+    assert_eq!(
+        pending_hits
+            .items
+            .iter()
+            .map(|item| item.asset.id.as_str())
+            .collect::<Vec<_>>(),
+        vec![pending.id.as_str()]
+    );
+}
+
+#[tokio::test]
 async fn find_similar_checks_the_query_and_finds_nothing_without_an_index() {
     let mock = MockServerClient::in_memory(options()).unwrap();
     let asset = mock

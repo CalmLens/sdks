@@ -6239,6 +6239,19 @@ impl Backend {
                 .filter(|part| !part.is_empty())
                 .collect()
         });
+        let decision = q.get("decision");
+        if let Some(value) = decision {
+            if !matches!(
+                value.as_str(),
+                "pending" | "allowed" | "limited" | "age-restricted" | "blocked" | "purged"
+            ) {
+                return Err(query_validation(
+                    IssueCode::InvalidValue,
+                    "decision",
+                    decision,
+                ));
+            }
+        }
         let offset = match q.get("cursor") {
             None => 0usize,
             Some(raw_cursor) => {
@@ -6250,7 +6263,7 @@ impl Backend {
                     .ok()
                     .and_then(|bytes| String::from_utf8(bytes).ok())
                     .and_then(|text| serde_json::from_str::<Vec<Value>>(&text).ok())
-                    .filter(|arr| arr.len() == 6);
+                    .filter(|arr| arr.len() == 7);
                 let Some(arr) = parsed else {
                     return Err(fail(ErrorCode::CursorInvalid, "Invalid cursor"));
                 };
@@ -6263,7 +6276,8 @@ impl Backend {
                     && arr[2].as_str() == Some(mode)
                     && arr[3].as_str() == uploader_id.map(String::as_str)
                     && arr[4].as_str() == folder_id.map(String::as_str)
-                    && arr[5].as_str() == raw_accept.map(String::as_str);
+                    && arr[5].as_str() == raw_accept.map(String::as_str)
+                    && arr[6].as_str() == decision.map(String::as_str);
                 if !matches_filter {
                     return Err(fail(ErrorCode::CursorInvalid, "Invalid cursor"));
                 }
@@ -6308,6 +6322,14 @@ impl Backend {
                     }
                 });
                 if !matches_accept {
+                    continue;
+                }
+            }
+            if let Some(want) = decision {
+                let status = asset["classification"]["moderation"]["decision"]
+                    .as_str()
+                    .unwrap_or("pending");
+                if status != want.as_str() {
                     continue;
                 }
             }
@@ -6381,7 +6403,8 @@ impl Backend {
                         mode,
                         uploader_id,
                         folder_id,
-                        raw_accept
+                        raw_accept,
+                        decision
                     ])
                     .to_string(),
                 ),

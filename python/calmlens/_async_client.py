@@ -113,9 +113,9 @@ class AsyncAssets:
     def __init__(self, sync: _client.Assets):
         self._sync = sync
 
-    async def search(self, *, query: str, page_size: int = _UNSET, mode: SearchMode = _UNSET, uploader_id: str = _UNSET, folder_id: str = _UNSET, accept: str = _UNSET, cursor: str = _UNSET, options: RequestOptions | None = None) -> AssetSearchResponse:
+    async def search(self, *, query: str, page_size: int = _UNSET, mode: SearchMode = _UNSET, uploader_id: str = _UNSET, folder_id: str = _UNSET, accept: str = _UNSET, decision: Literal["pending", "allowed", "limited", "age-restricted", "blocked", "purged"] = _UNSET, cursor: str = _UNSET, options: RequestOptions | None = None) -> AssetSearchResponse:
         """Like :meth:`calmlens.client.Assets.search`, awaitable."""
-        return await _run(lambda: self._sync.search(query=query, page_size=page_size, mode=mode, uploader_id=uploader_id, folder_id=folder_id, accept=accept, cursor=cursor, options=options))
+        return await _run(lambda: self._sync.search(query=query, page_size=page_size, mode=mode, uploader_id=uploader_id, folder_id=folder_id, accept=accept, decision=decision, cursor=cursor, options=options))
 
     async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, sort: str = _UNSET, filter: str = _UNSET, folder_id: str | None = _UNSET, accept: str = _UNSET, uploader_id: str = _UNSET, trashed: bool = _UNSET, options: RequestOptions | None = None) -> AssetPage:
         """Like :meth:`calmlens.client.Assets.list`, awaitable."""

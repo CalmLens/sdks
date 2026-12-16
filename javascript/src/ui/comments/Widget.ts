@@ -19,8 +19,8 @@ import { createBrandLogo } from "../BrandLogo";
 import { floatHumanCheckFrame } from "../BrowserHumanCheck";
 import { composerTemplate } from "../composer/View";
 import { el } from "../Dom";
+import { isUploadItemBusy } from "../FileAccept";
 import { createIcon, type IconName, iconPath, type WidgetIcons } from "../Icons";
-import { isUploadItemBusy } from "../Messages";
 import { isSafeHttpUrl, isSafeMediaUrl } from "../SafeUrl";
 import { applySiteTheme } from "../SiteTheme";
 import { tokenRequestHeaders } from "../TokenRequest";
@@ -49,6 +49,7 @@ import {
 import {
   readAuthorSession,
   readSignedOut,
+  readSignedOutAuthor,
   type SavedAuthorSession,
   subscribeAuthorSession,
   writeAuthorSession,
@@ -328,8 +329,9 @@ class CommentsWidgetView implements CommentsWidget {
   #load?: AbortController;
   #destroyed = false;
   #tokenTried?: string;
-  /** The reader signed out or deleted their account here: only Sign in signs them in again. */
+  /** The reader signed out or deleted their account here: only Sign in (or another user's token) signs them in again. */
   #stayedOut = false;
+  #stayedOutAuthor: string | null = null;
   #sessionReported = false;
   #pendingLiveCount = 0;
   #liveBatchTimer?: ReturnType<typeof setTimeout>;
@@ -498,9 +500,11 @@ class CommentsWidgetView implements CommentsWidget {
     this.#stopSessionSync = subscribeAuthorSession(projectId, (nextSession) => {
       if (this.#destroyed || this.#options.projectId !== projectId) return;
       const nextStayedOut = readSignedOut(projectId);
+      const nextStayedOutAuthor = readSignedOutAuthor(projectId);
       const explicitSignedOut = this.#options.token === null || this.#options.token === "";
       if (explicitSignedOut && nextSession) {
         this.#stayedOut = nextStayedOut;
+        this.#stayedOutAuthor = nextStayedOutAuthor;
         return;
       }
       const changedSession =
@@ -509,6 +513,7 @@ class CommentsWidgetView implements CommentsWidget {
         nextSession?.author.name !== this.#session?.author.name ||
         nextSession?.author.avatar?.url !== this.#session?.author.avatar?.url;
       this.#stayedOut = nextStayedOut;
+      this.#stayedOutAuthor = nextStayedOutAuthor;
       if (!changedSession) return;
       this.#session = nextSession;
       this.#api.session = nextSession?.session;
@@ -583,6 +588,7 @@ class CommentsWidgetView implements CommentsWidget {
         });
         this.#session = readAuthorSession(options.projectId);
         this.#stayedOut = readSignedOut(options.projectId);
+        this.#stayedOutAuthor = readSignedOutAuthor(options.projectId);
         this.#api.session = this.#session?.session;
         this.#tokenTried = undefined;
         this.#sessionReported = false;
@@ -1065,7 +1071,7 @@ class CommentsWidgetView implements CommentsWidget {
     const before = this.#session?.author.authorId;
     try {
       const signedInThroughSite = isSsoSession(this.#session);
-      if (!this.#session && this.#stayedOut) return false;
+      if (!this.#session && this.#stayedOut && !this.#stayedOutAuthor) return false;
       const explicitSignedOut = token === null || token === "";
       const asked =
         !explicitSignedOut && !token && hasTokenSource && (!this.#session || signedInThroughSite);
@@ -1095,6 +1101,14 @@ class CommentsWidgetView implements CommentsWidget {
       }
       if (source === this.#tokenTried) return false;
       const authorClaims = decodeClientToken(source)?.claims.a;
+      if (!this.#session && this.#stayedOut) {
+        if (shouldStaySignedOutForToken(this.#stayedOut, this.#stayedOutAuthor, authorClaims?.u)) {
+          return false;
+        }
+        this.#stayedOut = false;
+        this.#stayedOutAuthor = null;
+        writeSignedOut(this.#options.projectId, false);
+      }
       const fromToken = authorClaims?.n
         ? { name: authorClaims.n, avatarUrl: authorClaims.a ?? null }
         : undefined;
@@ -1162,6 +1176,7 @@ class CommentsWidgetView implements CommentsWidget {
     if (!session) this.#tokenTried = undefined;
     if (session && this.#stayedOut) {
       this.#stayedOut = false;
+      this.#stayedOutAuthor = null;
       writeSignedOut(this.#options.projectId, false);
     }
     this.#api.session = session?.session;
@@ -1350,16 +1365,18 @@ class CommentsWidgetView implements CommentsWidget {
   }
 
   #signOut() {
+    const authorId = this.#session?.author.authorId;
     const ended = this.#session?.session;
     if (ended) this.#api.endSession(ended).catch(() => {});
-    this.#stayOut();
+    this.#stayOut(authorId);
     this.#setSession(undefined);
     void this.#reload();
   }
 
-  #stayOut() {
+  #stayOut(authorId?: string) {
     this.#stayedOut = true;
-    writeSignedOut(this.#options.projectId, true);
+    this.#stayedOutAuthor = authorId || null;
+    writeSignedOut(this.#options.projectId, authorId || true);
   }
 
   // ------ Acting on comments
@@ -1726,10 +1743,11 @@ class CommentsWidgetView implements CommentsWidget {
     this.#busy.add("account");
     this.#render();
     try {
+      const authorId = this.#session?.author.authorId;
       await this.#api.deleteMe();
       if (this.#isStale(requestKey)) return;
       this.#confirmingAccountDelete = false;
-      this.#stayOut();
+      this.#stayOut(authorId);
       this.#setSession(undefined);
       this.#announce(this.#messages.accountDeleted);
       await this.#reload();
@@ -3327,6 +3345,21 @@ class CommentsWidgetView implements CommentsWidget {
     `;
   }
 }
+
+/**
+ * Whether an SSO token should stay suppressed because the reader signed out or deleted their
+ * account on this project. Clears only when an author ID was recorded and the incoming token
+ * belongs to a different author (`claims.a.u`).
+ */
+export const shouldStaySignedOutForToken = (
+  stayedOut: boolean,
+  stayedOutAuthor: string | null,
+  tokenAuthorId: string | undefined,
+): boolean => {
+  if (!stayedOut) return false;
+  if (!stayedOutAuthor || !tokenAuthorId) return true;
+  return tokenAuthorId === stayedOutAuthor;
+};
 
 /** Logs a thread-load or SSO failure and forwards it as a `CommentsApiError` to `onLoadError`. */
 export const reportWidgetLoadError = (

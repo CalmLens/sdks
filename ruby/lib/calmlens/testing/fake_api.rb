@@ -91,6 +91,7 @@ module CalmLens
       DEFAULT_PAGE_SIZE = 50
       MAX_PAGE_SIZE = 100
       REVIEW_DECISIONS = %w[allowed limited age-restricted blocked purged].freeze
+      MODERATION_STATUSES = (%w[pending] + REVIEW_DECISIONS).freeze
       # The statuses an author can have (Author.ts, AUTHOR_STATUSES).
       AUTHOR_STATUSES = %w[active watched suspended banned].freeze
       # The fields an author update takes (AUTHOR_UPDATE_BODY_SCHEMA, a strict schema).
@@ -2110,9 +2111,11 @@ module CalmLens
         invalid!('validation/invalid-value', 'mode', mode) unless %w[keyword semantic hybrid].include?(mode)
         subtree = search_folder_subtree(query['folderId'])
         accept = parse_accept_patterns(query['accept'])
-        cursor_filter = [text, mode, query['uploaderId'], query['folderId'], query['accept']]
+        decision = query['decision']
+        invalid!('validation/invalid-value', 'decision', decision) if query.key?('decision') && !MODERATION_STATUSES.include?(decision)
+        cursor_filter = [text, mode, query['uploaderId'], query['folderId'], query['accept'], decision]
         offset = decode_search_cursor(query, cursor_filter)
-        all_items = search_matching_assets(text, query, subtree, accept)
+        all_items = search_matching_assets(text, query, subtree, accept, decision)
         page_items = all_items.slice(offset, limit) || []
         has_more = offset + limit < all_items.length
         next_cursor = has_more ? encode_search_cursor([offset + limit, *cursor_filter]) : nil
@@ -2169,7 +2172,7 @@ module CalmLens
         fail!(ErrorCodes::CURSOR_INVALID) unless raw.is_a?(String) && !raw.empty? && raw.length <= 2048
         padded = raw.tr('-_', '+/') + ('=' * ((4 - (raw.length % 4)) % 4))
         parsed = JSON.parse(padded.unpack1('m0').force_encoding(Encoding::UTF_8))
-        valid = parsed.is_a?(Array) && parsed.length == 6 && parsed[0].is_a?(Integer) && parsed[0] >= 1 &&
+        valid = parsed.is_a?(Array) && parsed.length == expected.length + 1 && parsed[0].is_a?(Integer) && parsed[0] >= 1 &&
                 parsed[1..] == expected
         fail!(ErrorCodes::CURSOR_INVALID) unless valid
         parsed[0]
@@ -2177,13 +2180,11 @@ module CalmLens
         fail!(ErrorCodes::CURSOR_INVALID)
       end
 
-      def search_matching_assets(text, query, subtree, accept)
+      def search_matching_assets(text, query, subtree, accept, decision)
         normalized = text.downcase
         tokens = normalized.split(/\s+/).uniq.first(MAX_SEARCH_TOKENS)
         items = project_assets.filter_map do |item|
-          next unless from_uploader?(item, query)
-          next if subtree && (!item['folderId'] || !subtree.include?(item['folderId']))
-          next unless accept_matches?(accept, item.dig('content', 'format'))
+          next unless search_candidate?(item, query, subtree, accept, decision)
 
           values = SEARCH_FIELDS.to_h do |field, path|
             value = item.dig(*path)
@@ -2197,6 +2198,14 @@ module CalmLens
           { 'asset' => item, 'score' => search_score(values, normalized), 'matchedFields' => fields }
         end
         items.each_with_index.sort_by { |result, index| [-result['score'], -result['asset']['createdAt'].to_i, index] }.map(&:first)
+      end
+
+      def search_candidate?(item, query, subtree, accept, decision)
+        return false unless from_uploader?(item, query)
+        return false if subtree && (!item['folderId'] || !subtree.include?(item['folderId']))
+        return false unless accept_matches?(accept, item.dig('content', 'format'))
+
+        decision.nil? || (item.dig('classification', 'moderation', 'decision') || 'pending') == decision
       end
 
       # The API's keyword score for the whole normalized query.

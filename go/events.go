@@ -158,6 +158,7 @@ const (
 	FactPostID                   EventFactKey = "post-id"
 	FactParentID                 EventFactKey = "parent-id"
 	FactPostCount                EventFactKey = "post-count"
+	FactPostCountSequence        EventFactKey = "post-count-sequence"
 	FactAttachmentCount          EventFactKey = "attachment-count"
 	FactRemovedBy                EventFactKey = "removed-by"
 	FactImported                 EventFactKey = "imported"
@@ -478,8 +479,9 @@ type AuthorDeletedFacts struct {
 // post.created, post.published and post.restored, is the post's status ("published",
 // "limited", "pending" or "removed"). RemovedBy, on post.removed, is "moderation" or
 // "moderator". PostCount, on every one but post.featured and post.unfeatured, is the thread's post
-// count after the change, as readers see it. AttachmentCount, on post.created and post.published,
-// is how many attachments the post carries.
+// count after the change, as readers see it, and PostCountSequence is a monotonic thread counter
+// that increases whenever that count changes so out-of-order deliveries can order PostCount updates
+// safely. AttachmentCount, on post.created and post.published, is how many attachments the post carries.
 type PostFacts struct {
 	ThreadID        string  `json:"thread-id"`
 	ThreadNamespace string  `json:"thread-namespace"`
@@ -491,6 +493,8 @@ type PostFacts struct {
 	RemovedBy       string  `json:"removed-by,omitempty"`
 	// PostCount is nil on post.featured and post.unfeatured, which don't change the count.
 	PostCount *int64 `json:"post-count,omitempty"`
+	// PostCountSequence is nil on post.featured and post.unfeatured, which don't change the count.
+	PostCountSequence *int64 `json:"post-count-sequence,omitempty"`
 	// AttachmentCount is set on post.created and post.published.
 	AttachmentCount *int64 `json:"attachment-count,omitempty"`
 }

@@ -1472,9 +1472,24 @@ describe("<calmlens-comments>", () => {
       const next = mountElement(api, { token: token("user-1", { n: "Grace" }) });
       await within(next).findByRole("button", { name: "msg:sign-in" });
       expect(api.find("POST /sessions/sso")).toHaveLength(0);
-      fireEvent.click(within(next).getByRole("button", { name: "msg:sign-in" }));
+      expect(localStorage.getItem(`calmlens-comments:${PROJECT}:signed-out`)).toBe("user-1");
+
+      // A different user on the same shared browser auto-signs in and clears the prior flag.
+      next.setAttribute("token", token("user-2", { n: "Lin" }));
       await within(next).findByRole("textbox", { name: "msg:composer" });
       expect(api.find("POST /sessions/sso")).toHaveLength(1);
+      expect(localStorage.getItem(`calmlens-comments:${PROJECT}:signed-out`)).toBeNull();
+      next.remove();
+
+      // Re-test pressing Sign in for the same signed-out author.
+      localStorage.setItem(`calmlens-comments:${PROJECT}:signed-out`, "user-1");
+      localStorage.removeItem(`calmlens-comments:${PROJECT}`);
+      const sameUser = mountElement(api, { token: token("user-1", { n: "Grace" }) });
+      await within(sameUser).findByRole("button", { name: "msg:sign-in" });
+      expect(api.find("POST /sessions/sso")).toHaveLength(1);
+      fireEvent.click(within(sameUser).getByRole("button", { name: "msg:sign-in" }));
+      await within(sameUser).findByRole("textbox", { name: "msg:composer" });
+      expect(api.find("POST /sessions/sso")).toHaveLength(2);
     });
 
     it("signs out when the page's getToken says its user signed out, keeping an email reader", async () => {

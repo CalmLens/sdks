@@ -112,20 +112,35 @@ export default class CalmLensAppClient {
    * corner radius and colour scheme, with its font when it has one, and `humanCheck`, how the site
    * checks visitors before they upload (`off` when it doesn't).
    */
-  async getTheme(
-    requestOptions?: RequestOptions,
-  ): Promise<{ theme: SiteTheme; font: SiteThemeFont; humanCheck: HumanCheckMode }> {
+  async getTheme(requestOptions?: RequestOptions): Promise<{
+    projectId?: string;
+    theme: SiteTheme;
+    font: SiteThemeFont;
+    humanCheck: HumanCheckMode;
+  }> {
     const projectId = this.resolvedProjectId();
-    if (!projectId) {
+    const path = projectId
+      ? `/projects/${encodeURIComponent(projectId)}/theme`
+      : this.#uploaderId
+        ? `/uploaders/${encodeURIComponent(this.#uploaderId)}/theme`
+        : undefined;
+    if (!path) {
       throw invalidConfig(
-        "projectId (or a static clct_ token) is required to read the project theme",
+        "uploaderId or projectId (or a static clct_ token) is required to read the theme",
       );
     }
     const connection = this.#connection.forCall("projects.theme", requestOptions);
-    return connection.json<{ theme: SiteTheme; font: SiteThemeFont; humanCheck: HumanCheckMode }>(
-      "GET",
-      `/projects/${encodeURIComponent(projectId)}/theme`,
-    );
+    const result = await connection.json<{
+      projectId?: string;
+      theme: SiteTheme;
+      font: SiteThemeFont;
+      humanCheck: HumanCheckMode;
+    }>("GET", path);
+    if (result.projectId && this.#uploaderId) {
+      this.#projectId ??= result.projectId;
+      uploaderProjects.set(this.uploaderProjectKey(), result.projectId);
+    }
+    return result;
   }
 
   private get uploadsPath(): string {

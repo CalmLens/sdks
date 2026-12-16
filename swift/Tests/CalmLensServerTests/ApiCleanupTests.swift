@@ -372,6 +372,28 @@ struct ApiCleanupTests {
       #expect(error.code == ErrorCodes.cursorInvalid)
     }
 
+    // assets.search filters by decision (including pending).
+    let decisionMock = try MockServerClient(moderate: { input in
+      if input.asset.name.hasPrefix("pending") { return try MockDecision("pending") }
+      return try MockDecision(input.asset.name.hasPrefix("blocked") ? "blocked" : "allowed")
+    })
+    let allowedAsset = try await decisionMock.assets.classify(
+      .content(.text("hello")),
+      .init(name: "allowed-item.txt"))
+    let blockedAsset = try await decisionMock.assets.classify(
+      .content(.text("hello")),
+      .init(name: "blocked-item.txt"))
+    let pendingAsset = try await decisionMock.assets.create(
+      .content(.text("hello")),
+      .init(name: "pending-item.txt"))
+
+    let allowedHits = try await decisionMock.assets.search(.init(query: "item", decision: .allowed))
+    #expect(allowedHits.items.map { $0.asset.id } == [allowedAsset.id])
+    let blockedHits = try await decisionMock.assets.search(.init(query: "item", decision: .blocked))
+    #expect(blockedHits.items.map { $0.asset.id } == [blockedAsset.id])
+    let pendingHits = try await decisionMock.assets.search(.init(query: "item", decision: .pending))
+    #expect(pendingHits.items.map { $0.asset.id } == [pendingAsset.id])
+
     // Webhooks.createHeaders uses `payload:`.
     let payload = Data(#"{"id":"evt_1"}"#.utf8)
     let headers = try Webhooks.createHeaders(payload: payload, deliveryId: "del_1", secret: "whsec_test", timestamp: 1_760_000_000)

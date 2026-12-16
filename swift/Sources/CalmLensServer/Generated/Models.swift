@@ -815,21 +815,23 @@ public struct AssetsSearchOptions: CalmLensModel {
   public var uploaderId: String?
   public var folderId: String?
   public var accept: String?
+  public var decision: AssetsSearchOptions.Decision?
   public var cursor: String?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(query: String, pageSize: Int? = nil, mode: AssetsSearchOptions.Mode? = nil, uploaderId: String? = nil, folderId: String? = nil, accept: String? = nil, cursor: String? = nil) {
+  public init(query: String, pageSize: Int? = nil, mode: AssetsSearchOptions.Mode? = nil, uploaderId: String? = nil, folderId: String? = nil, accept: String? = nil, decision: AssetsSearchOptions.Decision? = nil, cursor: String? = nil) {
     self.query = query
     self.pageSize = pageSize
     self.mode = mode
     self.uploaderId = uploaderId
     self.folderId = folderId
     self.accept = accept
+    self.decision = decision
     self.cursor = cursor
   }
 
-  public static let knownKeys: Set<String> = ["query", "pageSize", "mode", "uploaderId", "folderId", "accept", "cursor"]
+  public static let knownKeys: Set<String> = ["query", "pageSize", "mode", "uploaderId", "folderId", "accept", "decision", "cursor"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -839,6 +841,7 @@ public struct AssetsSearchOptions: CalmLensModel {
     self.uploaderId = try container.decodeIfPresent(String.self, forKey: "uploaderId")
     self.folderId = try container.decodeIfPresent(String.self, forKey: "folderId")
     self.accept = try container.decodeIfPresent(String.self, forKey: "accept")
+    self.decision = try container.decodeIfPresent(AssetsSearchOptions.Decision.self, forKey: "decision")
     self.cursor = try container.decodeIfPresent(String.self, forKey: "cursor")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
@@ -851,6 +854,7 @@ public struct AssetsSearchOptions: CalmLensModel {
     try container.encodeIfPresent(self.uploaderId, forKey: "uploaderId")
     try container.encodeIfPresent(self.folderId, forKey: "folderId")
     try container.encodeIfPresent(self.accept, forKey: "accept")
+    try container.encodeIfPresent(self.decision, forKey: "decision")
     try container.encodeIfPresent(self.cursor, forKey: "cursor")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
@@ -2325,6 +2329,7 @@ public struct EventFactKey: CalmLensOpenEnum {
   public static let postId: Self = "post-id"
   public static let parentId: Self = "parent-id"
   public static let postCount: Self = "post-count"
+  public static let postCountSequence: Self = "post-count-sequence"
   public static let attachmentCount: Self = "attachment-count"
   public static let removedBy: Self = "removed-by"
   public static let imported: Self = "imported"
@@ -2359,7 +2364,7 @@ public struct EventFactKey: CalmLensOpenEnum {
   public static let messageUrl: Self = "message-url"
   public static let timedOutUntil: Self = "timed-out-until"
   /// Every value the API documents.
-  public static let allCases: [Self] = [.assetName, .assetType, .fileFormat, .test, .parentAsset, .flaggedCategories, .moderationStatus, .automatedStatus, .region, .rule, .status, .reviewerName, .reviewerCategories, .note, .childAsset, .childStatus, .previousStatus, .failureReason, .completedSections, .totalSections, .batchId, .replacedByAssetId, .externalId, .reviewId, .reviewReason, .uncertainCategories, .reporterId, .decision, .appliedToAsset, .hashListId, .hashListName, .distance, .matchAction, .limit, .used, .organisationId, .reason, .resumesAt, .uploaderId, .uploaderName, .dailyLimit, .authorId, .statusUntil, .strikes, .revision, .signal, .outcome, .assetId, .changes, .source, .name, .avatarUrl, .replyEmails, .deletedBy, .threadId, .threadKey, .threadNamespace, .postId, .parentId, .postCount, .attachmentCount, .removedBy, .imported, .skipped, .failed, .memberUserId, .memberName, .role, .previousRole, .inviteeEmail, .previousOrganisationId, .previousOrganisationName, .organisationName, .method, .apiKeysRevoked, .connectorsPaused, .keyId, .keyName, .createdByName, .revokedByName, .deletedByName, .connectorId, .connectorName, .connectorType, .consecutiveFailures, .lastError, .connectionId, .platform, .connectionName, .actions, .channelId, .messageUrl, .timedOutUntil]
+  public static let allCases: [Self] = [.assetName, .assetType, .fileFormat, .test, .parentAsset, .flaggedCategories, .moderationStatus, .automatedStatus, .region, .rule, .status, .reviewerName, .reviewerCategories, .note, .childAsset, .childStatus, .previousStatus, .failureReason, .completedSections, .totalSections, .batchId, .replacedByAssetId, .externalId, .reviewId, .reviewReason, .uncertainCategories, .reporterId, .decision, .appliedToAsset, .hashListId, .hashListName, .distance, .matchAction, .limit, .used, .organisationId, .reason, .resumesAt, .uploaderId, .uploaderName, .dailyLimit, .authorId, .statusUntil, .strikes, .revision, .signal, .outcome, .assetId, .changes, .source, .name, .avatarUrl, .replyEmails, .deletedBy, .threadId, .threadKey, .threadNamespace, .postId, .parentId, .postCount, .postCountSequence, .attachmentCount, .removedBy, .imported, .skipped, .failed, .memberUserId, .memberName, .role, .previousRole, .inviteeEmail, .previousOrganisationId, .previousOrganisationName, .organisationName, .method, .apiKeysRevoked, .connectorsPaused, .keyId, .keyName, .createdByName, .revokedByName, .deletedByName, .connectorId, .connectorName, .connectorType, .consecutiveFailures, .lastError, .connectionId, .platform, .connectionName, .actions, .channelId, .messageUrl, .timedOutUntil]
 }
 
 public struct EventPage: CalmLensResult {
@@ -5597,6 +5602,20 @@ extension AssetsRetrieveOptions {
 }
 
 extension AssetsSearchOptions {
+  /// One of the values below, or a value this version of the SDK doesn't know.
+  public struct Decision: CalmLensOpenEnum {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public static let pending: Self = "pending"
+    public static let allowed: Self = "allowed"
+    public static let limited: Self = "limited"
+    public static let ageRestricted: Self = "age-restricted"
+    public static let blocked: Self = "blocked"
+    public static let purged: Self = "purged"
+    /// Every value the API documents.
+    public static let allCases: [Self] = [.pending, .allowed, .limited, .ageRestricted, .blocked, .purged]
+  }
+
   /// One of the values below, or a value this version of the SDK doesn't know.
   public struct Mode: CalmLensOpenEnum {
     public let rawValue: String

@@ -304,12 +304,22 @@ func (d *Decision) Flag(category string, score float64, qualifiers map[string]fl
 	return d
 }
 
+// FlagCategory is Flag with a typed calmlens.Category.
+func (d *Decision) FlagCategory(category calmlens.Category, score float64, qualifiers map[string]float64) *Decision {
+	return d.Flag(string(category), score, qualifiers)
+}
+
 // NotEvaluated marks category as not assessed (not-evaluated for reason not-supported).
 func (d *Decision) NotEvaluated(category string) *Decision {
 	if d.addable(category) {
 		d.notEvaluated[category] = true
 	}
 	return d
+}
+
+// NotEvaluatedCategory is NotEvaluated with a typed calmlens.Category.
+func (d *Decision) NotEvaluatedCategory(category calmlens.Category) *Decision {
+	return d.NotEvaluated(string(category))
 }
 
 // PendingReview leaves the decision waiting for human review, as
@@ -340,6 +350,15 @@ func (d *Decision) PendingReview(reason string, uncertainCategories ...string) *
 	}
 	d.review = &pendingReview{reason: reason, uncertainCategories: slices.Clone(uncertainCategories)}
 	return d
+}
+
+// PendingReviewCategories is PendingReview with typed calmlens.Category values.
+func (d *Decision) PendingReviewCategories(reason string, uncertainCategories ...calmlens.Category) *Decision {
+	names := make([]string, len(uncertainCategories))
+	for i, category := range uncertainCategories {
+		names[i] = string(category)
+	}
+	return d.PendingReview(reason, names...)
 }
 
 // scoreToLikelihood is the likelihood the API reports for a score.

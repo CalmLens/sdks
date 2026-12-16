@@ -2906,6 +2906,66 @@ func TestMockTimelineRouteSearchCursorAndSignalsLimit(t *testing.T) {
 	}
 }
 
+func TestMockSearchFiltersByDecision(t *testing.T) {
+	ctx := context.Background()
+	c, err := NewServerClient(Options{Moderate: func(input ModerationInput) *Decision {
+		if strings.Contains(input.Asset.Name, "pending") {
+			return NewDecision(OutcomePending)
+		}
+		if strings.Contains(input.Asset.Name, "blocked") {
+			return NewDecision(OutcomeBlocked)
+		}
+		return NewDecision(OutcomeAllowed)
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pending1, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: "signal-pending-1", Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("signal")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending2, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: "signal-pending-2", Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("signal")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	allowed, err := c.Assets.Classify(ctx, calmlens.SubmitAssetOptions{Name: "signal-allowed", Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("signal")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocked, err := c.Assets.Classify(ctx, calmlens.SubmitAssetOptions{Name: "signal-blocked", Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("signal")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	gotAllowed, err := c.Assets.Search(ctx, calmlens.SearchAssetsOptions{Query: "signal", Decision: calmlens.ModerationStatusAllowed})
+	if err != nil || len(gotAllowed.Items) != 1 || gotAllowed.Items[0].Asset.ID != allowed.ID {
+		t.Fatalf("allowed search: %+v %v", gotAllowed, err)
+	}
+	gotBlocked, err := c.Assets.Search(ctx, calmlens.SearchAssetsOptions{Query: "signal", Decision: calmlens.ModerationStatusBlocked})
+	if err != nil || len(gotBlocked.Items) != 1 || gotBlocked.Items[0].Asset.ID != blocked.ID {
+		t.Fatalf("blocked search: %+v %v", gotBlocked, err)
+	}
+	page1, err := c.Assets.Search(ctx, calmlens.SearchAssetsOptions{Query: "signal", Decision: calmlens.ModerationStatusPending, PageSize: 1})
+	if err != nil || len(page1.Items) != 1 || !page1.HasMore || page1.NextCursor == nil {
+		t.Fatalf("pending search page1: %+v %v", page1, err)
+	}
+	page2, err := c.Assets.Search(ctx, calmlens.SearchAssetsOptions{Query: "signal", Decision: calmlens.ModerationStatusPending, PageSize: 1, Cursor: *page1.NextCursor})
+	if err != nil || len(page2.Items) != 1 || page2.HasMore || page2.NextCursor != nil {
+		t.Fatalf("pending search page2: %+v %v", page2, err)
+	}
+	gotIDs := []string{page1.Items[0].Asset.ID, page2.Items[0].Asset.ID}
+	if !((gotIDs[0] == pending1.ID && gotIDs[1] == pending2.ID) || (gotIDs[0] == pending2.ID && gotIDs[1] == pending1.ID)) {
+		t.Fatalf("pending IDs = %v, want %s and %s", gotIDs, pending1.ID, pending2.ID)
+	}
+	if _, err = c.Assets.Search(ctx, calmlens.SearchAssetsOptions{Query: "signal", Decision: calmlens.ModerationStatusAllowed, PageSize: 1, Cursor: *page1.NextCursor}); calmlens.CodeOf(err) != calmlens.CodeCursorInvalid {
+		t.Fatalf("expected cursor/invalid when decision changes, got %v", err)
+	}
+	if _, err = c.Assets.Search(ctx, calmlens.SearchAssetsOptions{Query: "signal", Decision: calmlens.ModerationStatus("invalid")}); calmlens.CodeOf(err) != calmlens.CodeValidationInvalidRequest {
+		t.Fatalf("expected validation/invalid-request for bad decision, got %v", err)
+	}
+}
+
 func TestMockBundleAggregatesChildDecisionsInPrecedenceOrder(t *testing.T) {
 	ctx := context.Background()
 	cases := []struct {

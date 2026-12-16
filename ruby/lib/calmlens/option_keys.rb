@@ -36,7 +36,7 @@ module CalmLens
       'assets.retrieveByExternalId' => %w[externalId].freeze,
       'assets.retry' => %w[assetId].freeze,
       'assets.rollback' => %w[assetId].freeze,
-      'assets.search' => %w[accept cursor folderId mode pageSize query uploaderId].freeze,
+      'assets.search' => %w[accept cursor decision folderId mode pageSize query uploaderId].freeze,
       'assets.update' => %w[altText assetId autoTags externalId externalUrl metadata name tags visibility].freeze,
       'assets.uploadPart' => %w[assetId part wait].freeze,
       'authors.delete' => %w[authorId].freeze,

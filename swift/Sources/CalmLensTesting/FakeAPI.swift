@@ -169,6 +169,7 @@ final class FakeAPI: @unchecked Sendable {
   static let defaultPageSize = 50
   static let maxPageSize = 100
   static let reviewDecisions = ["allowed", "limited", "age-restricted", "blocked", "purged"]
+  static let moderationStatuses = ["pending"] + reviewDecisions
   static let authorStatuses = ["active", "watched", "suspended", "banned"]
   static let authorUpdateKeys = ["status", "statusUntil", "reason", "revision"]
   static let authorReasonMaxLength = 500

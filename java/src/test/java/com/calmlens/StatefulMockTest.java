@@ -1294,6 +1294,26 @@ class StatefulMockTest {
     assertTrue(List.of(created.getId(), third.getId()).contains(page2.getItems().get(0).getAsset().getId()));
   }
 
+  @Test void searchFiltersByDecision() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic().moderate(input -> {
+      if (input.asset().getName().startsWith("pending")) return MockDecision.of("pending");
+      return MockDecision.of(input.asset().getName().startsWith("blocked") ? "blocked" : "allowed");
+    }));
+    Asset allowed = mock.client().assets().classify(kept("allowed-item.png").build());
+    Asset blocked = mock.client().assets().classify(kept("blocked-item.png").build());
+    Asset pending = mock.client().assets().create(kept("pending-item.png").build());
+
+    assertEquals(List.of(allowed.getId()), mock.client().assets().search(
+        AssetSearchParams.builder().setQuery("item").setDecision(AssetModerationStatus.ALLOWED).build()).getItems().stream()
+        .map(item -> item.getAsset().getId()).toList());
+    assertEquals(List.of(blocked.getId()), mock.client().assets().search(
+        AssetSearchParams.builder().setQuery("item").setDecision(AssetModerationStatus.BLOCKED).build()).getItems().stream()
+        .map(item -> item.getAsset().getId()).toList());
+    assertEquals(List.of(pending.getId()), mock.client().assets().search(
+        AssetSearchParams.builder().setQuery("item").setDecision(AssetModerationStatus.PENDING).build()).getItems().stream()
+        .map(item -> item.getAsset().getId()).toList());
+  }
+
   @Test void authorsIteratePagesAcrossAllMatchingAuthors() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     for (String authorId : List.of("author-a", "author-b", "author-c")) {

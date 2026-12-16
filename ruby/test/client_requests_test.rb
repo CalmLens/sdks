@@ -101,9 +101,12 @@ class ClientRequestsTest < Minitest::Test
     assert_equal ['GET', '/v1/projects/project/authors/u1/signals', 'pageSize=25'],
                  [sent[1].method, URI(sent[1].url).path, URI(sent[1].url).query]
 
-    client.assets.search(query: 'cat', cursor: 'cur_1', folder_id: 'fld_1', accept: 'image/*')
+    client.assets.search(query: 'cat', cursor: 'cur_1', folder_id: 'fld_1', accept: 'image/*', decision: 'allowed')
     search_query = URI.decode_www_form(URI(sent[2].url).query).to_h
-    assert_equal({ 'query' => 'cat', 'cursor' => 'cur_1', 'folderId' => 'fld_1', 'accept' => 'image/*' }, search_query)
+    assert_equal(
+      { 'query' => 'cat', 'cursor' => 'cur_1', 'folderId' => 'fld_1', 'accept' => 'image/*', 'decision' => 'allowed' },
+      search_query
+    )
 
     client.assets.create(url: 'https://example.com/a.jpg', alt_text: 'Cat', metadata: { 'tag' => 'pet' })
     assert_equal({ 'url' => 'https://example.com/a.jpg', 'altText' => 'Cat', 'metadata' => { 'tag' => 'pet' } },

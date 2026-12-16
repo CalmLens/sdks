@@ -10,8 +10,10 @@ import type { CalmLensAppClientOptions } from "../client/CalmLensTypes";
 import type { HumanCheckAction } from "../contract/HumanCheck";
 import { humanCheckAppearance } from "../contract/HumanCheck";
 import { renderHumanCheck } from "./comments/HumanCheck";
-import { DEFAULT_MESSAGES } from "./Messages";
 import { pageColorScheme } from "./SiteTheme";
+
+const DEFAULT_HUMAN_CHECK_TITLE = "Human check";
+const DEFAULT_HUMAN_CHECK_PROMPT = "Confirm you're human to upload.";
 
 type HumanCheckRunner = NonNullable<CalmLensAppClientOptions["humanCheck"]>;
 
@@ -304,8 +306,8 @@ export const browserHumanCheck =
   ): HumanCheckRunner =>
   async (required) => {
     if (options.signal?.aborted) throw new Error("The human check was cancelled");
-    const title = options.title ?? DEFAULT_MESSAGES.humanCheck;
-    const prompt = options.prompt ?? DEFAULT_MESSAGES.humanCheckPrompt;
+    const title = options.title ?? DEFAULT_HUMAN_CHECK_TITLE;
+    const prompt = options.prompt ?? DEFAULT_HUMAN_CHECK_PROMPT;
     const theme = options.theme?.() ?? pageColorScheme(options.anchor?.());
     let floating: ReturnType<typeof floatHumanCheckFrame> | undefined;
     const check = renderHumanCheck({

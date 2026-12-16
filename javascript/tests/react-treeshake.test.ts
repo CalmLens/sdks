@@ -179,6 +179,40 @@ describe("SDK tree-shaking", () => {
     expect(imageOnlyMin.size).toBeLessThan(fullEntryMin.size / 4);
   });
 
+  test("importing CalmLensComments from calmlens/react excludes UploadController and DEFAULT_MESSAGES", async () => {
+    const { esmReactPath, packageDir } = await ensureBuiltEsmPackage();
+    const external = ["react", "react/jsx-runtime", "@floating-ui/dom"];
+
+    const commentsOnlyMin = await bundleEntryImport(
+      esmReactPath,
+      "calmlens/react",
+      'import { CalmLensComments } from "calmlens/react"; console.log(CalmLensComments);',
+      { minify: true, external, splitting: true },
+    );
+    const commentsOnlyReadable = await bundleEntryImport(
+      esmReactPath,
+      "calmlens/react",
+      'import { CalmLensComments } from "calmlens/react"; console.log(CalmLensComments);',
+      { minify: false, external, splitting: true },
+    );
+    const commentsOnlyRolldown = await bundleWithRolldown(
+      packageDir,
+      'import { CalmLensComments } from "calmlens/react"; console.log(CalmLensComments);',
+      external,
+    );
+
+    expect(commentsOnlyReadable.text).toContain("CalmLensComments");
+    for (const bundleText of [
+      commentsOnlyMin.text,
+      commentsOnlyReadable.text,
+      commentsOnlyRolldown,
+    ]) {
+      expect(bundleText).not.toContain("UploadController");
+      expect(bundleText).not.toContain("Click to upload or drag and drop");
+      expect(bundleText).not.toContain("CalmLensUploader");
+    }
+  });
+
   test("importing CalmLensUploader and CalmLensAsset from calmlens/vue excludes Discussions, comments, picker, and lit-html", async () => {
     const { esmDir } = await ensureBuiltEsmPackage();
     const esmVuePath = join(esmDir, "vue.js");

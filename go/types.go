@@ -2541,6 +2541,10 @@ type SearchAssetsOptions struct {
 	FolderID string `json:"folderId,omitempty"`
 	// Accept limits results to these MIME types or patterns (e.g. "image/*,video/mp4").
 	Accept string `json:"accept,omitempty"`
+	// Decision limits results to assets with this moderation status or decision
+	// (ModerationStatusAllowed, ModerationStatusLimited, ModerationStatusAgeRestricted,
+	// ModerationStatusBlocked, ModerationStatusPurged or ModerationStatusPending).
+	Decision ModerationStatus `json:"decision,omitempty"`
 	// Cursor is the NextCursor returned by the previous search page.
 	Cursor string `json:"cursor,omitempty"`
 	Params `json:"-"`

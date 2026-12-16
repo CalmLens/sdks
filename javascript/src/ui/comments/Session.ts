@@ -62,16 +62,34 @@ const signedOutKey = (projectId: string) => `calmlens-comments:${projectId}:sign
  */
 export const readSignedOut = (projectId: string): boolean => {
   try {
-    return storage()?.getItem(signedOutKey(projectId)) === "1";
+    return Boolean(storage()?.getItem(signedOutKey(projectId)));
   } catch {
     return false;
   }
 };
 
-export const writeSignedOut = (projectId: string, signedOut: boolean) => {
+/**
+ * The author ID of the reader who signed out or deleted their account on this project, or `null`
+ * when signed-out was stored without an author ID (or the reader is not signed out).
+ */
+export const readSignedOutAuthor = (projectId: string): string | null => {
   try {
-    if (signedOut) storage()?.setItem(signedOutKey(projectId), "1");
-    else storage()?.removeItem(signedOutKey(projectId));
+    const raw = storage()?.getItem(signedOutKey(projectId));
+    return raw && raw !== "1" ? raw : null;
+  } catch {
+    return null;
+  }
+};
+
+export const writeSignedOut = (projectId: string, signedOut: boolean | string) => {
+  try {
+    if (typeof signedOut === "string" && signedOut) {
+      storage()?.setItem(signedOutKey(projectId), signedOut);
+    } else if (signedOut) {
+      storage()?.setItem(signedOutKey(projectId), "1");
+    } else {
+      storage()?.removeItem(signedOutKey(projectId));
+    }
   } catch {
     // Storage refused: it lasts for this page only.
   }

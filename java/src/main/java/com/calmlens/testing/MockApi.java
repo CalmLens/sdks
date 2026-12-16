@@ -3901,6 +3901,7 @@ final class MockApi {
       "content.format", "content.extension", "classification.moderation.decision", "content.extractedText");
   /** The fields a token matches only at the start of a word, like the API's (AssetSearch.ts). */
   private static final Set<String> WORD_SEARCH_FIELDS = Set.of("name", "tags", "autoTags", "altText");
+  private static final List<String> SEARCH_DECISIONS = List.of("pending", "allowed", "limited", "age-restricted", "blocked", "purged");
   private static final int MAX_SEARCH_TOKENS = 8, MAX_SEARCH_PAGE_SIZE = 20, MAX_SEARCH_QUERY_LENGTH = 200;
 
   /**
@@ -3920,10 +3921,13 @@ final class MockApi {
     if (!List.of("keyword", "semantic", "hybrid").contains(mode))
       throw Failure.validation("validation/invalid-value", "mode", q.get("mode"));
     String uploaderId = str(q, "uploaderId");
+    if (q.has("decision")) checkEnum(q.get("decision"), "decision", SEARCH_DECISIONS);
+    String decision = str(q, "decision");
     JsonArray filterTag = new JsonArray();
     filterTag.add(text);
     filterTag.add(mode);
     filterTag.add(nullable(uploaderId));
+    filterTag.add(nullable(decision));
     int offset = 0;
     String rawCursor = str(q, "cursor");
     if (q.has("cursor")) {
@@ -3948,6 +3952,11 @@ final class MockApi {
     List<JsonObject> items = new ArrayList<>();
     for (JsonObject asset : projectAssets()) {
       if (uploaderId != null && !uploaderId.equals(str(asset, "uploaderId"))) continue;
+      if (decision != null) {
+        JsonElement rawDecision = path(asset, "classification.moderation.decision");
+        String assetDecision = rawDecision != null && rawDecision.isJsonPrimitive() ? rawDecision.getAsString() : "pending";
+        if (!decision.equals(assetDecision)) continue;
+      }
       Map<String, String> values = new LinkedHashMap<>();
       for (String field : SEARCH_FIELDS) {
         // Like the API, retained text (a text upload's words, or OCR, document, website or

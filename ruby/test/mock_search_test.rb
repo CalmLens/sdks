@@ -42,6 +42,27 @@ class MockSearchTest < Minitest::Test
     assert_equal 'cursor/invalid', bad.code
   end
 
+  def test_search_filters_by_decision_and_validates_decision
+    mock = CalmLens::MockServerClient.new(
+      moderate: lambda { |input|
+        return 'pending' if input.asset.name.start_with?('pending')
+
+        input.asset.name.start_with?('blocked') ? 'blocked' : 'allowed'
+      }
+    )
+    allowed = mock.assets.classify(name: 'allowed-item.txt', content: { data: 'hello', type: 'text/plain' })
+    blocked = mock.assets.classify(name: 'blocked-item.txt', content: { data: 'hello', type: 'text/plain' })
+    pending = mock.assets.create(name: 'pending-item.txt', content: { data: 'hello', type: 'text/plain' })
+
+    assert_equal([allowed.id], mock.assets.search(query: 'item', decision: 'allowed').map { |item| item.asset.id })
+    assert_equal([blocked.id], mock.assets.search(query: 'item', decision: 'blocked').map { |item| item.asset.id })
+    assert_equal([pending.id], mock.assets.search(query: 'item', decision: 'pending').map { |item| item.asset.id })
+
+    error = assert_raises(CalmLens::BadRequestError) { mock.assets.search(query: 'item', decision: 'invalid') }
+    assert_equal 'validation/invalid-request', error.code
+    assert_equal([%w[decision validation/invalid-value]], error.details['issues'].map { |issue| [issue['path'], issue['code']] })
+  end
+
   def test_find_similar_finds_nothing_and_refuses_what_the_api_refuses
     mock = CalmLens::MockServerClient.new
     asset = mock.assets.classify(name: 'note.txt', content: { data: 'hello', type: 'text/plain' })

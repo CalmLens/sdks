@@ -50,6 +50,7 @@ type SiteThemeFont = zod.infer<typeof SITE_THEME_FONT_SCHEMA>;
  * (`GET /v1/projects/:projectId/theme`): `humanCheck` is `off` when uploads need no check.
  */
 declare const PROJECT_THEME_SCHEMA: zod.ZodObject<{
+  projectId: zod.ZodOptional<zod.ZodString>;
   theme: zod.ZodObject<{
     colorScheme: zod.ZodEnum<{
       auto: "auto";

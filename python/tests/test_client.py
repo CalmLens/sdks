@@ -885,11 +885,11 @@ class FindSimilarTests(ClientTestCase):
         self.assertEqual(self.json_body(),
                          {"assetIds": ["a1"], "operation": "update-metadata", "metadata": {"a": 1, "b": None}})
 
-        # Search sends cursor, folderId, accept and decodes next_cursor & has_more.
+        # Search sends cursor, folderId, accept, decision and decodes next_cursor & has_more.
         self.result = {"query": "cat", "items": [], "semanticStatus": "disabled", "nextCursor": "cur_2", "hasMore": True}
-        found = self.client.assets.search(query="cat", cursor="cur_1", folder_id="fldr_1", accept="image/*")
+        found = self.client.assets.search(query="cat", cursor="cur_1", folder_id="fldr_1", accept="image/*", decision="allowed")
         self.assertEqual((found.next_cursor, found.has_more), ("cur_2", True))
-        self.assertEqual(self.query(), {"query": ["cat"], "cursor": ["cur_1"], "folderId": ["fldr_1"], "accept": ["image/*"]})
+        self.assertEqual(self.query(), {"query": ["cat"], "cursor": ["cur_1"], "folderId": ["fldr_1"], "accept": ["image/*"], "decision": ["allowed"]})
 
         # Authors list_signals page_size query param.
         self.result = {"items": []}

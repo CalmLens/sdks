@@ -2973,6 +2973,7 @@ declare const EVENT_TYPE_INFO: {
         removed: "removed";
       }>>;
       postCount: EventFieldDefinition<zod.ZodNumber>;
+      postCountSequence: EventFieldDefinition<zod.ZodNumber>;
       attachmentCount: EventFieldDefinition<zod.ZodNumber>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
@@ -2985,6 +2986,7 @@ declare const EVENT_TYPE_INFO: {
       parentId: string | null;
       status: "limited" | "pending" | "published" | "removed";
       postCount: number;
+      postCountSequence: number;
       attachmentCount: number;
     }>;
     factInfo: {
@@ -3022,6 +3024,7 @@ declare const EVENT_TYPE_INFO: {
         removed: "removed";
       }>;
       postCount: zod.ZodNumber;
+      postCountSequence: zod.ZodNumber;
       attachmentCount: zod.ZodNumber;
     }, zod.core.$strip>;
   };
@@ -3058,6 +3061,7 @@ declare const EVENT_TYPE_INFO: {
         removed: "removed";
       }>>;
       postCount: EventFieldDefinition<zod.ZodNumber>;
+      postCountSequence: EventFieldDefinition<zod.ZodNumber>;
       attachmentCount: EventFieldDefinition<zod.ZodNumber>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
@@ -3069,6 +3073,7 @@ declare const EVENT_TYPE_INFO: {
       authorId: string;
       status: "limited" | "pending" | "published" | "removed";
       postCount: number;
+      postCountSequence: number;
       attachmentCount: number;
     }>;
     factInfo: {
@@ -3105,6 +3110,7 @@ declare const EVENT_TYPE_INFO: {
         removed: "removed";
       }>;
       postCount: zod.ZodNumber;
+      postCountSequence: zod.ZodNumber;
       attachmentCount: zod.ZodNumber;
     }, zod.core.$strip>;
   };
@@ -3135,6 +3141,7 @@ declare const EVENT_TYPE_INFO: {
       postId: EventFieldDefinition<zod.ZodString>;
       authorId: EventFieldDefinition<zod.ZodString>;
       postCount: EventFieldDefinition<zod.ZodNumber>;
+      postCountSequence: EventFieldDefinition<zod.ZodNumber>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
@@ -3144,6 +3151,7 @@ declare const EVENT_TYPE_INFO: {
       postId: string;
       authorId: string;
       postCount: number;
+      postCountSequence: number;
     }>;
     factInfo: {
       label: string;
@@ -3173,6 +3181,7 @@ declare const EVENT_TYPE_INFO: {
       postId: zod.ZodString;
       authorId: zod.ZodString;
       postCount: zod.ZodNumber;
+      postCountSequence: zod.ZodNumber;
     }, zod.core.$strip>;
   };
   readonly "post.removed": {
@@ -3206,6 +3215,7 @@ declare const EVENT_TYPE_INFO: {
         moderator: "moderator";
       }>>;
       postCount: EventFieldDefinition<zod.ZodNumber>;
+      postCountSequence: EventFieldDefinition<zod.ZodNumber>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
@@ -3216,6 +3226,7 @@ declare const EVENT_TYPE_INFO: {
       authorId: string;
       removedBy: "moderation" | "moderator";
       postCount: number;
+      postCountSequence: number;
     }>;
     factInfo: {
       label: string;
@@ -3249,6 +3260,7 @@ declare const EVENT_TYPE_INFO: {
         moderator: "moderator";
       }>;
       postCount: zod.ZodNumber;
+      postCountSequence: zod.ZodNumber;
     }, zod.core.$strip>;
   };
   readonly "post.restored": {
@@ -3284,6 +3296,7 @@ declare const EVENT_TYPE_INFO: {
         removed: "removed";
       }>>;
       postCount: EventFieldDefinition<zod.ZodNumber>;
+      postCountSequence: EventFieldDefinition<zod.ZodNumber>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
@@ -3294,6 +3307,7 @@ declare const EVENT_TYPE_INFO: {
       authorId: string;
       status: "limited" | "pending" | "published" | "removed";
       postCount: number;
+      postCountSequence: number;
     }>;
     factInfo: {
       label: string;
@@ -3329,6 +3343,7 @@ declare const EVENT_TYPE_INFO: {
         removed: "removed";
       }>;
       postCount: zod.ZodNumber;
+      postCountSequence: zod.ZodNumber;
     }, zod.core.$strip>;
   };
   readonly "post.featured": {

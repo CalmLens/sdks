@@ -12,7 +12,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -124,7 +127,8 @@ public class UploadFailure(public val file: PickedFile, public val errorCode: St
  * Uploads files through an uploader and shows each one's progress and outcome: its moderation
  * decision when the uploader reveals decisions, else that it was submitted. Runs the uploader's
  * human check when it asks for one. Test tags follow the SDK's UI contract: `uploader.choose`,
- * `uploader.file.<n>`, `uploader.file.<n>.status`, `.retry` and `.remove`.
+ * `uploader.choose.<source>`, `uploader.file.<n>`, `uploader.file.<n>.status`, `.retry` and
+ * `.remove`.
  */
 @Composable
 public fun CalmLensUploader(
@@ -145,6 +149,7 @@ public fun CalmLensUploader(
   onUploaded: (UploadResult) -> Unit = {},
   onRejected: (UploadResult) -> Unit = {},
   onFailed: (UploadFailure) -> Unit = {},
+  sources: List<CalmLensFileSource> = listOf(CalmLensFileSource.FILES),
 ) {
   val resolvedProject = projectId ?: decodeClientTokenProjectId(token)
   val webCheck = remember(cdnBaseUrl, resolvedProject) { WebViewHumanCheck(cdnBaseUrl, resolvedProject) }
@@ -160,12 +165,32 @@ public fun CalmLensUploader(
     if (tokenUrl != null) builder.tokenUrl(tokenUrl)
     builder.build()
   }
+  val context = LocalContext.current
+  val types = remember(accept) { AcceptedTypes(accept) }
+  val requestedSources = remember(sources) { sources.distinct() }
+  val offered = remember(context, types, requestedSources, filePicker) {
+    if (filePicker == null) types.available(context, requestedSources) else requestedSources
+  }
   val picker = filePicker ?: rememberSystemFilePicker()
   val state = remember(client) { UploaderState(client) }
   val scope = rememberCoroutineScope()
   val currentOnUploaded by rememberUpdatedState(onUploaded)
   val currentOnRejected by rememberUpdatedState(onRejected)
   val currentOnFailed by rememberUpdatedState(onFailed)
+
+  fun pickFrom(source: CalmLensFileSource) {
+    scope.launch {
+      for (file in picker.pick(source, multiple && source != CalmLensFileSource.CAMERA, accept)) {
+        state.add(
+          file,
+          scope,
+          { currentOnUploaded(it) },
+          { currentOnRejected(it) },
+          { currentOnFailed(it) },
+        )
+      }
+    }
+  }
 
   var theme by remember(client) { mutableStateOf<com.calmlens.app.UploaderTheme?>(null) }
   LaunchedEffect(client) {
@@ -183,23 +208,29 @@ public fun CalmLensUploader(
           .padding(16.dp),
         contentAlignment = Alignment.Center,
       ) {
-        Button(
-          onClick = {
-            scope.launch {
-              for (file in picker.pick(CalmLensFileSource.FILES, multiple, accept)) {
-                state.add(
-                  file,
-                  scope,
-                  { currentOnUploaded(it) },
-                  { currentOnRejected(it) },
-                  { currentOnFailed(it) },
-                )
+        if (requestedSources == listOf(CalmLensFileSource.FILES)) {
+          Button(
+            onClick = { pickFrom(CalmLensFileSource.FILES) },
+            modifier = Modifier.testTag("uploader.choose"),
+            colors = style.buttonColors(),
+          ) { Text(if (multiple) messages["chooseFiles"] else messages["chooseFile"]) }
+        } else {
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            for (source in offered) {
+              OutlinedButton(
+                onClick = { pickFrom(source) },
+                modifier = Modifier.testTag("uploader.choose.${source.id}"),
+              ) {
+                Icon(sourceVector(source), contentDescription = null, modifier = Modifier.size(18.dp), tint = style.accentColor())
+                Spacer(Modifier.size(6.dp))
+                Text(messages[sourceLabel(source)], color = style.textColor())
               }
             }
-          },
-          modifier = Modifier.testTag("uploader.choose"),
-          colors = style.buttonColors(),
-        ) { Text(if (multiple) messages["chooseFiles"] else messages["chooseFile"]) }
+          }
+        }
       }
       for (item in state.items) {
         UploadRow(

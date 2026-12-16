@@ -536,12 +536,16 @@ extension FakeAPI {
     if let folderId { _ = try checkFolder(folderId) }
     let accept = query["accept"].string
     let acceptPatterns = try accept.map { try parseAcceptPatterns($0) }
+    let decision: String? = query.has("decision") ? (query["decision"].string ?? "") : nil
+    if let decision, !FakeAPI.moderationStatuses.contains(decision) {
+      try invalid("validation/invalid-value", "decision", query["decision"])
+    }
     var offset = 0
     if query.has("cursor") {
       guard let rawCursor = query["cursor"].string else { try invalid("validation/invalid-type", "cursor", query["cursor"]) }
       if rawCursor.isEmpty || rawCursor.count > 2048 { try fail(ErrorCodes.cursorInvalid) }
       guard let decoded = decodeSearchCursor(
-        rawCursor, query: text, mode: mode, uploaderId: uploaderId, folderId: folderId, accept: accept
+        rawCursor, query: text, mode: mode, uploaderId: uploaderId, folderId: folderId, accept: accept, decision: decision
       ) else {
         try fail(ErrorCodes.cursorInvalid)
       }
@@ -563,6 +567,10 @@ extension FakeAPI {
       }
       if let acceptPatterns, !acceptPatternsMatch(acceptPatterns, item["content"]["format"].string ?? "") {
         continue
+      }
+      if let decision {
+        let status = item["classification"]["moderation"]["decision"].string ?? "pending"
+        if status != decision { continue }
       }
 
       // An undecided asset's decision is searched as `pending`, as the API does.
@@ -588,16 +596,16 @@ extension FakeAPI {
     let hasMore = offset + limit < allItems.count
     let nextCursor: J = hasMore
       ? J(encodeSearchCursor(
-        offset: offset + limit, query: text, mode: mode, uploaderId: uploaderId, folderId: folderId, accept: accept
+        offset: offset + limit, query: text, mode: mode, uploaderId: uploaderId, folderId: folderId, accept: accept, decision: decision
       ))
       : .null
     return ["query": J(text), "items": J(page), "semanticStatus": "disabled", "nextCursor": nextCursor, "hasMore": J(hasMore)]
   }
 
   private func encodeSearchCursor(
-    offset: Int, query: String, mode: String, uploaderId: String?, folderId: String?, accept: String?
+    offset: Int, query: String, mode: String, uploaderId: String?, folderId: String?, accept: String?, decision: String?
   ) -> String {
-    let items: [J] = [J(offset), J(query), J(mode), J(uploaderId), J(folderId), J(accept)]
+    let items: [J] = [J(offset), J(query), J(mode), J(uploaderId), J(folderId), J(accept), J(decision)]
     let payload = J(items).jsonData
     return payload.base64EncodedString()
       .replacingOccurrences(of: "+", with: "-")
@@ -606,11 +614,11 @@ extension FakeAPI {
   }
 
   private func decodeSearchCursor(
-    _ token: String, query: String, mode: String, uploaderId: String?, folderId: String?, accept: String?
+    _ token: String, query: String, mode: String, uploaderId: String?, folderId: String?, accept: String?, decision: String?
   ) -> Int? {
     var base64 = token.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
     base64 += String(repeating: "=", count: (4 - base64.count % 4) % 4)
-    guard let data = Data(base64Encoded: base64), let parsed = J.parse(data), let items = parsed.array, items.count == 6 else {
+    guard let data = Data(base64Encoded: base64), let parsed = J.parse(data), let items = parsed.array, items.count == 7 else {
       return nil
     }
     guard let offset = items[0].int, offset >= 1,
@@ -618,7 +626,8 @@ extension FakeAPI {
       items[2].string == mode,
       items[3].string == uploaderId,
       items[4].string == folderId,
-      items[5].string == accept
+      items[5].string == accept,
+      items[6].string == decision
     else { return nil }
     return offset
   }

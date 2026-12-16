@@ -333,6 +333,26 @@ string_enum! {
         AgeRestricted = "age-restricted",
         /// Not delivered; the content is kept.
         Blocked = "blocked",
+    /// Not delivered, and the stored content is deleted.
+        Purged = "purged",
+    }
+}
+
+string_enum! {
+    /// An asset's moderation status, used to filter search results in [`SearchAssets::decision`].
+    AssetModerationStatus {
+        /// Still awaiting a moderation decision.
+        Pending = "pending",
+        /// Delivered according to the asset's visibility.
+        Allowed = "allowed",
+        /// Delivered like `allowed`, but marked so your app can reduce its reach, such as
+        /// keeping it out of recommendations, trending and notifications, ranking it lower or
+        /// collapsing it.
+        Limited = "limited",
+        /// Delivered only through signed URLs or with an API key, like a private asset.
+        AgeRestricted = "age-restricted",
+        /// Not delivered; the content is kept.
+        Blocked = "blocked",
         /// Not delivered, and the stored content is deleted.
         Purged = "purged",
     }
@@ -6061,6 +6081,8 @@ string_enum! {
         ParentId = "parent-id",
         /// The `post-count` fact.
         PostCount = "post-count",
+        /// The `post-count-sequence` fact.
+        PostCountSequence = "post-count-sequence",
         /// The `attachment-count` fact.
         AttachmentCount = "attachment-count",
         /// The `removed-by` fact.
@@ -8828,6 +8850,9 @@ pub struct SearchAssets {
     /// Only assets matching these MIME types, comma-separated (such as `image/*,video/*`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accept: Option<String>,
+    /// Only assets with this moderation status or decision.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision: Option<AssetModerationStatus>,
     /// The previous page's `next_cursor`; omit for the first page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cursor: Option<String>,
@@ -8843,6 +8868,7 @@ impl SearchAssets {
             uploader_id: Default::default(),
             folder_id: Default::default(),
             accept: Default::default(),
+            decision: Default::default(),
             cursor: Default::default(),
         }
     }
@@ -8868,6 +8894,11 @@ impl SearchAssets {
     /// Only assets matching these MIME types, comma-separated (such as `image/*,video/*`).
     pub fn accept(mut self, value: impl Into<String>) -> Self {
         self.accept = Some(value.into());
+        self
+    }
+    /// Only assets with this moderation status or decision.
+    pub fn decision(mut self, value: impl Into<AssetModerationStatus>) -> Self {
+        self.decision = Some(value.into());
         self
     }
     /// The previous page's `next_cursor`; omit for the first page.

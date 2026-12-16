@@ -149,6 +149,9 @@ final class AppConnection {
     return token;
   }
 
+  /** HTTP status and parsed JSON object from one request. */
+  record Reply(int status, JsonObject json) {}
+
   /** A JSON request to {@code path} beneath the base URL; the body, when given, is sent as JSON. */
   JsonObject json(String method, String path, JsonElement body, Map<String, String> headers, boolean retryable) {
     Map<String, String> sent = new LinkedHashMap<>(headers);
@@ -162,6 +165,11 @@ final class AppConnection {
 
   /** Sends a request and reads its JSON object response, retrying network failures and 429/5xx when allowed. */
   JsonObject send(String method, String url, Map<String, String> headers, Transport.Body body, boolean retryable) {
+    return sendReply(method, url, headers, body, retryable).json();
+  }
+
+  /** Sends a request and returns its HTTP status and JSON object response. */
+  Reply sendReply(String method, String url, Map<String, String> headers, Transport.Body body, boolean retryable) {
     Map<String, String> sent = new LinkedHashMap<>(headers);
     sent.putIfAbsent("Accept", "application/json");
     sent.put("User-Agent", USER_AGENT);
@@ -190,7 +198,7 @@ final class AppConnection {
         throw CalmLensException.of(ErrorCodes.SDK_TRANSPORT_ERROR, "The response could not be read", e);
       }
       int status = response.status();
-      if (status >= 200 && status < 300) return parseObject(text, status);
+      if (status >= 200 && status < 300) return new Reply(status, parseObject(text, status));
       if (canRetry && attempt < maxRetries && (status == 429 || status >= 500)) {
         pause(attempt, CalmLensException.retryAfter(response.header("Retry-After")));
         continue;

@@ -1771,6 +1771,20 @@
               "type": "string"
             }
           },
+          "decision": {
+            "location": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "allowed",
+                "limited",
+                "age-restricted",
+                "blocked",
+                "purged"
+              ]
+            }
+          },
           "cursor": {
             "location": "query",
             "schema": {
@@ -13495,6 +13509,26 @@
                             "properties": {
                               "key": {
                                 "type": "string",
+                                "const": "post-count-sequence"
+                              },
+                              "value": {
+                                "type": "integer"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
                                 "const": "attachment-count"
                               },
                               "value": {
@@ -13746,6 +13780,26 @@
                             "properties": {
                               "key": {
                                 "type": "string",
+                                "const": "post-count-sequence"
+                              },
+                              "value": {
+                                "type": "integer"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
                                 "const": "attachment-count"
                               },
                               "value": {
@@ -13975,6 +14029,26 @@
                               "key": {
                                 "type": "string",
                                 "const": "post-count"
+                              },
+                              "value": {
+                                "type": "integer"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "post-count-sequence"
                               },
                               "value": {
                                 "type": "integer"
@@ -14246,6 +14320,26 @@
                             "properties": {
                               "key": {
                                 "type": "string",
+                                "const": "post-count-sequence"
+                              },
+                              "value": {
+                                "type": "integer"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
                                 "const": "test"
                               },
                               "value": {
@@ -14458,6 +14552,26 @@
                               "key": {
                                 "type": "string",
                                 "const": "post-count"
+                              },
+                              "value": {
+                                "type": "integer"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "post-count-sequence"
                               },
                               "value": {
                                 "type": "integer"

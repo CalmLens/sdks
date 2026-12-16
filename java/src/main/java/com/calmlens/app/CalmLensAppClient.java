@@ -45,8 +45,22 @@ public final class CalmLensAppClient {
   static final String TURNSTILE_HEADER = "x-turnstile-token";
   static final String HUMAN_CHECK_REQUIRED = "human-check/required";
 
+  private static final int MAX_INTERRUPTED_UPLOADS = 1000;
+
   /** Human passes by API base URL and uploader, shared by every client in the app until they expire. */
   private static final Map<String, HumanPass> PASSES = new ConcurrentHashMap<>();
+
+  private static final class InterruptedUploads {
+    private final Map<String, Boolean> keys = new java.util.LinkedHashMap<>(16, 0.75f, true) {
+      @Override protected boolean removeEldestEntry(Map.Entry<String, Boolean> eldest) { return size() > MAX_INTERRUPTED_UPLOADS; }
+    };
+
+    synchronized void add(String key) { keys.put(key, Boolean.TRUE); }
+
+    synchronized boolean contains(String key) { return keys.containsKey(key); }
+
+    synchronized void remove(String key) { keys.remove(key); }
+  }
 
   private final String uploaderId;
   private final String staticToken;
@@ -59,6 +73,7 @@ public final class CalmLensAppClient {
   private final AppConnection connection;
   /** The token each upload started with, for its parts and status checks. */
   private final Map<String, String> uploadTokens = new ConcurrentHashMap<>();
+  private final InterruptedUploads interruptedUploads = new InterruptedUploads();
 
   /** Supplies a new client token from your server for each upload. */
   @FunctionalInterface
@@ -317,6 +332,11 @@ public final class CalmLensAppClient {
   /** An upload form: the asset's fields as the JSON {@code options} part, then the bytes as the {@code file} part. */
   private JsonObject sendForm(String path, JsonObject fields, String contentType, Transport.Body file, String kind, String key,
       Map<String, String> headers) {
+    return sendFormReply(path, fields, contentType, file, kind, key, headers).json();
+  }
+
+  private AppConnection.Reply sendFormReply(String path, JsonObject fields, String contentType, Transport.Body file, String kind, String key,
+      Map<String, String> headers) {
     String boundary = "calmlens-" + AppConnection.newIdempotencyKey();
     byte[] head = ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"options\"\r\nContent-Type: application/json\r\n\r\n"
         + fields + "\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"\r\nContent-Type: " + contentType
@@ -326,16 +346,23 @@ public final class CalmLensAppClient {
     sent.put("Content-Type", "multipart/form-data; boundary=" + boundary);
     sent.put("X-CalmLens-Upload", kind);
     sent.put("Idempotency-Key", key);
-    return uploadConnection().send("POST", connection.baseUrl + path, sent, Transport.Body.framed(head, file, tail), true);
+    return uploadConnection().sendReply("POST", connection.baseUrl + path, sent, Transport.Body.framed(head, file, tail), true);
   }
 
   private AppConnection uploadConnection() {
     return new AppConnection(connection.baseUrl, connection.transport, uploadTimeout, connection.maxRetries, null);
   }
 
+  private static String resumeKey(String explicitKey, String token) {
+    return token == null ? explicitKey : token + "\0" + explicitKey;
+  }
+
   /**
    * Sends a file larger than the part size in parts: the first with the upload's fields, the rest
-   * to the upload's part path, each with its own idempotency key ({@code <key>:part-<n>}).
+   * to the upload's part path, each with its own idempotency key ({@code <key>:part-<n>}). When an
+   * earlier call on this client with the same explicit key and token failed after starting, the
+   * call first asks which parts the API has ({@code Idempotency-Replay-Only: true}) with an empty
+   * file and sends only the missing parts.
    */
   private UploadedAsset submitInParts(AppUpload upload, JsonObject fields, boolean wait, java.util.function.Supplier<String> newKey,
       Map<String, String> auth, String token, ProgressReporter reporter) {
@@ -346,55 +373,87 @@ public final class CalmLensAppClient {
     long firstSize = Math.min(partSizeBytes, total);
     String query = "?wait=" + wait + "&contentType=" + CdnUrls.encodeComponent(upload.contentType()) + "&sizeInBytes=" + firstSize
         + "&partNumber=1&isFinal=false&totalSizeInBytes=" + total;
+    String explicitKey = upload.idempotencyKey();
+    String resumeKey = explicitKey == null ? null : resumeKey(explicitKey, token);
+    boolean resume = resumeKey != null && interruptedUploads.contains(resumeKey);
     String[] key = new String[1];
-    Transport.Body firstBody = body.slice(0, firstSize);
-    if (reporter != null) firstBody = reporter.track(firstBody, 0, firstSize);
-    Transport.Body trackedFirst = firstBody;
-    UploadedAsset first = UploadedAsset.from(withHumanPass(pass -> {
-      key[0] = newKey.get();
-      return sendForm(uploadsPath() + query, fields, upload.contentType(), trackedFirst, "part", key[0], merge(auth, pass));
-    }));
-    if (token != null) uploadTokens.put(first.id(), token);
-    // The API replays part 1 of an upload it has seen with this key, with the parts it has: a
-    // resumed upload carries on after them instead of sending every part again.
-    if ("completed".equals(first.uploadStatus())) {
-      if (reporter != null) reporter.emit(total);
-      return first;
-    }
-    Long received = first.partsReceived();
-    String partPath = uploadsPath() + "/" + CdnUrls.id(first.id()) + "/parts";
-    UploadedAsset result = first;
-    for (int part = received != null && received >= 2 && received < count ? (int) (received + 1) : 2; part <= count; ) {
-      long offset = (part - 1) * partSizeBytes;
-      long size = Math.min(partSizeBytes, total - offset);
-      boolean isFinal = part == count;
-      Map<String, String> headers = new LinkedHashMap<>(auth);
-      headers.put("X-CalmLens-Upload", "part");
-      headers.put("Content-Type", "application/octet-stream");
-      headers.put("Idempotency-Key", key[0] + ":part-" + part);
-      Transport.Body partBody = body.slice(offset, size);
-      if (reporter != null) partBody = reporter.track(partBody, offset, size);
-      try {
-        // The wait the upload started with applies when its final part arrives.
-        result = UploadedAsset.from(uploadConnection().send("POST", connection.baseUrl + partPath + "?partNumber=" + part + "&isFinal=" + isFinal
-            + "&sizeInBytes=" + size, headers, partBody, true));
-        part++;
-      } catch (CalmLensException e) {
-        Object expected = e.getDetails().get("expectedPartNumber");
-        // The API already has the parts before `expected`: their responses were lost.
-        if ("upload-part/invalid-number".equals(e.getCode()) && expected instanceof Number n && n.intValue() > part && n.intValue() <= count) {
-          part = n.intValue();
-          continue;
-        }
-        // The final part already arrived and completed the upload.
-        if (isFinal && "upload/not-open".equals(e.getCode())) {
-          if (reporter != null) reporter.emit(total);
-          return retrieve(first.id());
-        }
-        throw e;
+    try {
+      UploadedAsset existing = null;
+      if (resume) {
+        key[0] = explicitKey;
+        AppConnection.Reply[] probe = new AppConnection.Reply[1];
+        withHumanPass(pass -> {
+          Map<String, String> probeHeaders = merge(auth, pass);
+          probeHeaders.put("Idempotency-Replay-Only", "true");
+          probe[0] = sendFormReply(uploadsPath() + query, fields, upload.contentType(), Transport.Body.ofBytes(new byte[0]),
+              "part", key[0], probeHeaders);
+          return probe[0].json();
+        });
+        if (probe[0].status() != 204) existing = UploadedAsset.from(probe[0].json());
       }
+      UploadedAsset first = existing;
+      if (first == null) {
+        Transport.Body firstBody = body.slice(0, firstSize);
+        if (reporter != null) firstBody = reporter.track(firstBody, 0, firstSize);
+        Transport.Body trackedFirst = firstBody;
+        first = UploadedAsset.from(withHumanPass(pass -> {
+          key[0] = newKey.get();
+          return sendForm(uploadsPath() + query, fields, upload.contentType(), trackedFirst, "part", key[0], merge(auth, pass));
+        }));
+      }
+      if (token != null) uploadTokens.put(first.id(), token);
+      // The API replays part 1 of an upload it has seen with this key, with the parts it has: a
+      // resumed upload carries on after them instead of sending every part again.
+      if ("completed".equals(first.uploadStatus())) {
+        if (resumeKey != null) interruptedUploads.remove(resumeKey);
+        if (reporter != null) reporter.emit(total);
+        return first;
+      }
+      Long received = first.partsReceived();
+      int nextPart = received != null && received >= 2 && received < count ? (int) (received + 1) : 2;
+      if (existing != null && reporter != null) {
+        long storedParts = received != null && received >= 1 ? Math.min(received, count - 1) : 1;
+        reporter.emit(Math.min(total, storedParts * partSizeBytes));
+      }
+      String partPath = uploadsPath() + "/" + CdnUrls.id(first.id()) + "/parts";
+      UploadedAsset result = first;
+      for (int part = nextPart; part <= count; ) {
+        long offset = (part - 1) * partSizeBytes;
+        long size = Math.min(partSizeBytes, total - offset);
+        boolean isFinal = part == count;
+        Map<String, String> headers = new LinkedHashMap<>(auth);
+        headers.put("X-CalmLens-Upload", "part");
+        headers.put("Content-Type", "application/octet-stream");
+        headers.put("Idempotency-Key", key[0] + ":part-" + part);
+        Transport.Body partBody = body.slice(offset, size);
+        if (reporter != null) partBody = reporter.track(partBody, offset, size);
+        try {
+          // The wait the upload started with applies when its final part arrives.
+          result = UploadedAsset.from(uploadConnection().send("POST", connection.baseUrl + partPath + "?partNumber=" + part + "&isFinal=" + isFinal
+              + "&sizeInBytes=" + size, headers, partBody, true));
+          part++;
+        } catch (CalmLensException e) {
+          Object expected = e.getDetails().get("expectedPartNumber");
+          // The API already has the parts before `expected`: their responses were lost.
+          if ("upload-part/invalid-number".equals(e.getCode()) && expected instanceof Number n && n.intValue() > part && n.intValue() <= count) {
+            part = n.intValue();
+            continue;
+          }
+          // The final part already arrived and completed the upload.
+          if (isFinal && "upload/not-open".equals(e.getCode())) {
+            if (resumeKey != null) interruptedUploads.remove(resumeKey);
+            if (reporter != null) reporter.emit(total);
+            return retrieve(first.id());
+          }
+          throw e;
+        }
+      }
+      if (resumeKey != null) interruptedUploads.remove(resumeKey);
+      return result;
+    } catch (RuntimeException | Error failure) {
+      if (resumeKey != null) interruptedUploads.add(resumeKey);
+      throw failure;
     }
-    return result;
   }
 
   /** Tracks cumulative payload bytes across single-request, multi-part, and retried attempts. */

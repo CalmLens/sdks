@@ -2607,10 +2607,10 @@
     },
     {
       "name": "every event type: post.created",
-      "body": "{\"id\":\"evt_postcreatedxxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"post.created\",\"severity\":\"low\",\"title\":\"New post on article-1842\",\"description\":\"Readers can see it.\",\"resource\":null,\"facts\":[{\"key\":\"thread-id\",\"value\":\"thr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"thread-namespace\",\"value\":\"default\"},{\"key\":\"post-id\",\"value\":\"post_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"athr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"parent-id\",\"value\":null},{\"key\":\"status\",\"value\":\"published\"},{\"key\":\"post-count\",\"value\":12},{\"key\":\"attachment-count\",\"value\":0},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_postcreatedxxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"post.created\",\"severity\":\"low\",\"title\":\"New post on article-1842\",\"description\":\"Readers can see it.\",\"resource\":null,\"facts\":[{\"key\":\"thread-id\",\"value\":\"thr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"thread-namespace\",\"value\":\"default\"},{\"key\":\"post-id\",\"value\":\"post_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"athr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"parent-id\",\"value\":null},{\"key\":\"status\",\"value\":\"published\"},{\"key\":\"post-count\",\"value\":12},{\"key\":\"post-count-sequence\",\"value\":12},{\"key\":\"attachment-count\",\"value\":0},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=b928525d89aac91bdffeaa7b8493bb83bf244d5b894ed66a6b04ddce3d58b14f",
+      "signature": "v1=70cf6fed0812eaefb74e9547c9cb461c6362e6fa7d3015fdf78de754b03669b4",
       "now": 1700000000,
       "expected": {
         "id": "evt_postcreatedxxxxxxxxx",
@@ -2658,6 +2658,10 @@
             "value": 12
           },
           {
+            "key": "post-count-sequence",
+            "value": 12
+          },
+          {
             "key": "attachment-count",
             "value": 0
           },
@@ -2672,10 +2676,10 @@
     },
     {
       "name": "every event type: post.published",
-      "body": "{\"id\":\"evt_postpublishedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"post.published\",\"severity\":\"low\",\"title\":\"Post published on article-1842\",\"description\":\"It was held for review, and readers see it now.\",\"resource\":null,\"facts\":[{\"key\":\"thread-id\",\"value\":\"thr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"thread-namespace\",\"value\":\"default\"},{\"key\":\"post-id\",\"value\":\"post_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"athr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"status\",\"value\":\"published\"},{\"key\":\"post-count\",\"value\":12},{\"key\":\"attachment-count\",\"value\":0},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_postpublishedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"post.published\",\"severity\":\"low\",\"title\":\"Post published on article-1842\",\"description\":\"It was held for review, and readers see it now.\",\"resource\":null,\"facts\":[{\"key\":\"thread-id\",\"value\":\"thr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"thread-namespace\",\"value\":\"default\"},{\"key\":\"post-id\",\"value\":\"post_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"athr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"status\",\"value\":\"published\"},{\"key\":\"post-count\",\"value\":12},{\"key\":\"post-count-sequence\",\"value\":12},{\"key\":\"attachment-count\",\"value\":0},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=af4eba45d338bbb3240dd4886e5436f9e048f806326ca7417a1a61009059901d",
+      "signature": "v1=7f6646d64e1a26668f65845ef472b4558656253c5eea2c3c886f079ec58e124b",
       "now": 1700000000,
       "expected": {
         "id": "evt_postpublishedxxxxxxx",
@@ -2719,6 +2723,10 @@
             "value": 12
           },
           {
+            "key": "post-count-sequence",
+            "value": 12
+          },
+          {
             "key": "attachment-count",
             "value": 0
           },
@@ -2733,10 +2741,10 @@
     },
     {
       "name": "every event type: post.deleted",
-      "body": "{\"id\":\"evt_postdeletedxxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"post.deleted\",\"severity\":\"low\",\"title\":\"Post deleted on article-1842\",\"description\":\"Its author deleted it in the widget.\",\"resource\":null,\"facts\":[{\"key\":\"thread-id\",\"value\":\"thr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"thread-namespace\",\"value\":\"default\"},{\"key\":\"post-id\",\"value\":\"post_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"athr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"post-count\",\"value\":11},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_postdeletedxxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"post.deleted\",\"severity\":\"low\",\"title\":\"Post deleted on article-1842\",\"description\":\"Its author deleted it in the widget.\",\"resource\":null,\"facts\":[{\"key\":\"thread-id\",\"value\":\"thr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"thread-namespace\",\"value\":\"default\"},{\"key\":\"post-id\",\"value\":\"post_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"athr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"post-count\",\"value\":11},{\"key\":\"post-count-sequence\",\"value\":13},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=5686a3de6ce7916103c616cb332a43a2c20e26a95a568f6ee529994119e6d7f0",
+      "signature": "v1=46310a4fcaca7b0011bc94c36b729775c37b3ee207db047cdbd5098be2772082",
       "now": 1700000000,
       "expected": {
         "id": "evt_postdeletedxxxxxxxxx",
@@ -2776,6 +2784,10 @@
             "value": 11
           },
           {
+            "key": "post-count-sequence",
+            "value": 13
+          },
+          {
             "key": "test",
             "value": true
           }
@@ -2786,10 +2798,10 @@
     },
     {
       "name": "every event type: post.removed",
-      "body": "{\"id\":\"evt_postremovedxxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"post.removed\",\"severity\":\"low\",\"title\":\"Post removed on article-1842\",\"description\":\"A member or API key took it down.\",\"resource\":null,\"facts\":[{\"key\":\"thread-id\",\"value\":\"thr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"thread-namespace\",\"value\":\"default\"},{\"key\":\"post-id\",\"value\":\"post_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"athr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"removed-by\",\"value\":\"moderator\"},{\"key\":\"post-count\",\"value\":11},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_postremovedxxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"post.removed\",\"severity\":\"low\",\"title\":\"Post removed on article-1842\",\"description\":\"A member or API key took it down.\",\"resource\":null,\"facts\":[{\"key\":\"thread-id\",\"value\":\"thr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"thread-namespace\",\"value\":\"default\"},{\"key\":\"post-id\",\"value\":\"post_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"athr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"removed-by\",\"value\":\"moderator\"},{\"key\":\"post-count\",\"value\":11},{\"key\":\"post-count-sequence\",\"value\":13},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=80197cc39caab428fae11e797b2ae7cd2d6bd9825ba58a8457f48689f79f3b57",
+      "signature": "v1=4d3afaa9a194604c4c2a86a4a16f082e890e517637acf254dd4499f33def6159",
       "now": 1700000000,
       "expected": {
         "id": "evt_postremovedxxxxxxxxx",
@@ -2833,6 +2845,10 @@
             "value": 11
           },
           {
+            "key": "post-count-sequence",
+            "value": 13
+          },
+          {
             "key": "test",
             "value": true
           }
@@ -2843,10 +2859,10 @@
     },
     {
       "name": "every event type: post.restored",
-      "body": "{\"id\":\"evt_postrestoredxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"post.restored\",\"severity\":\"low\",\"title\":\"Post restored on article-1842\",\"description\":\"It's back, with the status its moderation decision gives it.\",\"resource\":null,\"facts\":[{\"key\":\"thread-id\",\"value\":\"thr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"thread-namespace\",\"value\":\"default\"},{\"key\":\"post-id\",\"value\":\"post_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"athr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"status\",\"value\":\"published\"},{\"key\":\"post-count\",\"value\":12},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_postrestoredxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"post.restored\",\"severity\":\"low\",\"title\":\"Post restored on article-1842\",\"description\":\"It's back, with the status its moderation decision gives it.\",\"resource\":null,\"facts\":[{\"key\":\"thread-id\",\"value\":\"thr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"thread-namespace\",\"value\":\"default\"},{\"key\":\"post-id\",\"value\":\"post_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"athr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"status\",\"value\":\"published\"},{\"key\":\"post-count\",\"value\":12},{\"key\":\"post-count-sequence\",\"value\":14},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=92147c45f307dec6ee3875dd66c6f26e53d5ce81938bc5c2105fb899755a5516",
+      "signature": "v1=d4dd573d93591447dfac7ddf02828e54dd7bf62f22b4d802225a66cf7aabda01",
       "now": 1700000000,
       "expected": {
         "id": "evt_postrestoredxxxxxxxx",
@@ -2888,6 +2904,10 @@
           {
             "key": "post-count",
             "value": 12
+          },
+          {
+            "key": "post-count-sequence",
+            "value": 14
           },
           {
             "key": "test",

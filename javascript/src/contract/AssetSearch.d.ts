@@ -1,3 +1,4 @@
+import { f as AssetModerationStatus } from "./Asset-DUI6m5lf.js";
 import * as zod from "zod";
 declare const ASSET_SEARCH_MATCH_FIELD_SCHEMA: zod.ZodEnum<{
   altText: "altText";
@@ -25,6 +26,14 @@ declare const ASSET_SEARCH_QUERY_SCHEMA: zod.ZodObject<{
   uploaderId: zod.ZodOptional<zod.ZodString>;
   folderId: zod.ZodOptional<zod.ZodString>;
   accept: zod.ZodOptional<zod.ZodString>;
+  decision: zod.ZodOptional<zod.ZodEnum<{
+    "age-restricted": "age-restricted";
+    allowed: "allowed";
+    blocked: "blocked";
+    limited: "limited";
+    pending: "pending";
+    purged: "purged";
+  }>>;
   cursor: zod.ZodOptional<zod.ZodString>;
 }, zod.core.$strip>;
 interface AssetSearchCursor {
@@ -34,6 +43,7 @@ interface AssetSearchCursor {
   uploaderId?: string;
   folderId?: string;
   accept?: string;
+  decision?: AssetModerationStatus;
 }
 export declare const encodeAssetSearchCursor: (cursor: AssetSearchCursor) => string;
 export declare const decodeAssetSearchCursor: (token: string, expected: Omit<AssetSearchCursor, "offset">) => number | null;

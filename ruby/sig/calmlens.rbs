@@ -262,7 +262,7 @@ module CalmLens
     DECISION_POLL_MAX_DELAY: Float
     DEFAULT_DECISION_TIMEOUT: Integer
 
-    def search: (query: String, ?mode: asset_search_mode, ?page_size: Integer, ?uploader_id: String, ?folder_id: String, ?accept: String, ?cursor: String, ?request_options: request_options) -> AssetSearchResult
+    def search: (query: String, ?mode: asset_search_mode, ?page_size: Integer, ?uploader_id: String, ?folder_id: String, ?accept: String, ?decision: asset_moderation_status, ?cursor: String, ?request_options: request_options) -> AssetSearchResult
     def list: (?cursor: String, ?page_size: Integer, ?sort: sort, ?filter: String?, ?trashed: bool, ?uploader_id: String, ?folder_id: String, ?accept: String, ?request_options: request_options) -> AssetPage
     def list_children: (String asset_id, ?cursor: String, ?page_size: Integer, ?sort: sort, ?request_options: request_options) -> AssetPage
     def list_versions: (String asset_id, ?cursor: String, ?page_size: Integer, ?request_options: request_options) -> AssetPage

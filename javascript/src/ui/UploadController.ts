@@ -356,6 +356,8 @@ export class UploadController<F extends UploadFile = UploadFile> {
   >();
   /** How the uploader's site checks uploads, once its theme is loaded. */
   #siteHumanCheck?: UploaderTheme["humanCheck"];
+  /** The project ID learned from the uploader's theme when omitted from options. */
+  #siteProjectId?: string;
   /** The human check started when files were picked, while it runs. */
   #humanCheckRun?: Promise<void>;
   #humanCheckState?: "waiting" | "interactive";
@@ -385,22 +387,27 @@ export class UploadController<F extends UploadFile = UploadFile> {
    */
   async loadTheme(): Promise<ProjectTheme | undefined> {
     this.#siteHumanCheck = undefined;
+    this.#siteProjectId = undefined;
     const theme = await this.#readTheme();
     // Files picked from now on start the site's human check at once (see `addFiles`).
     this.#siteHumanCheck = theme?.humanCheck ?? "off";
+    this.#siteProjectId = theme?.projectId;
     return theme;
   }
 
   #resolvedProjectId(): string | undefined {
     const { projectId, token } = this.#options;
     if (projectId) return projectId;
-    return typeof token === "string" ? decodeClientToken(token)?.claims.p : undefined;
+    return (
+      (typeof token === "string" ? decodeClientToken(token)?.claims.p : undefined) ??
+      this.#siteProjectId
+    );
   }
 
   async #readTheme(): Promise<ProjectTheme | undefined> {
     const { upload, uploaderId, createClient, baseUrl, fetch: customFetch } = this.#options;
     const projectId = this.#resolvedProjectId();
-    if (upload || !projectId) return undefined;
+    if (upload || (!projectId && !uploaderId)) return undefined;
     if (createClient)
       return createClient({
         uploaderId: uploaderId ?? "",
@@ -416,7 +423,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
         fetch: customFetch,
       }).getTheme();
     }
-    const key = `${baseUrl ?? ""} ${projectId}`;
+    const key = `${baseUrl ?? ""} ${projectId ?? `uploader:${uploaderId}`}`;
     let request = themeRequests.get(key);
     if (!request) {
       const pending = new CalmLensAppClient({
@@ -889,7 +896,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
       : undefined;
     const clientOptions: CalmLensAppClientOptions = {
       uploaderId,
-      projectId: this.#options.projectId,
+      projectId: this.#resolvedProjectId(),
       token: await this.#tokenFor(file, signal),
       baseUrl,
       humanCheck,

@@ -3,7 +3,8 @@ import { CalmLensCommentsElement } from "../src/comments/Elements";
 import { CommentsApi, CommentsApiError } from "../src/ui/comments/Api";
 import { subscribeToComments } from "../src/ui/comments/Live";
 import { commentsErrorMessage, DEFAULT_COMMENTS_MESSAGES } from "../src/ui/comments/Messages";
-import { reportWidgetLoadError } from "../src/ui/comments/Widget";
+import { readSignedOut, readSignedOutAuthor, writeSignedOut } from "../src/ui/comments/Session";
+import { reportWidgetLoadError, shouldStaySignedOutForToken } from "../src/ui/comments/Widget";
 
 describe("CommentsApiError.toJSON", () => {
   it("serializes name, message, code, status and details for JSON.stringify", () => {
@@ -155,5 +156,72 @@ describe("SSO sign-in error reporting", () => {
     } finally {
       console.warn = originalWarn;
     }
+  });
+});
+
+describe("Author-scoped signed-out flag", () => {
+  const withMockStorage = (run: (backing: Map<string, string>) => void) => {
+    const backing = new Map<string, string>();
+    const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    const mockStorage = {
+      getItem: (key: string) => backing.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        backing.set(key, String(value));
+      },
+      removeItem: (key: string) => {
+        backing.delete(key);
+      },
+      clear: () => {
+        backing.clear();
+      },
+      key: (index: number) => [...backing.keys()][index] ?? null,
+      get length() {
+        return backing.size;
+      },
+    } satisfies Storage;
+    Object.defineProperty(globalThis, "localStorage", {
+      value: mockStorage,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      run(backing);
+    } finally {
+      if (original) Object.defineProperty(globalThis, "localStorage", original);
+      else Reflect.deleteProperty(globalThis, "localStorage");
+    }
+  };
+
+  it("stores authorId in signed-out storage while keeping boolean flag backwards-compatible", () => {
+    withMockStorage((backing) => {
+      const projectId = "proj_test";
+      const key = `calmlens-comments:${projectId}:signed-out`;
+
+      expect(readSignedOut(projectId)).toBe(false);
+      expect(readSignedOutAuthor(projectId)).toBeNull();
+
+      writeSignedOut(projectId, "user-1");
+      expect(backing.get(key)).toBe("user-1");
+      expect(readSignedOut(projectId)).toBe(true);
+      expect(readSignedOutAuthor(projectId)).toBe("user-1");
+
+      writeSignedOut(projectId, true);
+      expect(backing.get(key)).toBe("1");
+      expect(readSignedOut(projectId)).toBe(true);
+      expect(readSignedOutAuthor(projectId)).toBeNull();
+
+      writeSignedOut(projectId, false);
+      expect(backing.has(key)).toBe(false);
+      expect(readSignedOut(projectId)).toBe(false);
+      expect(readSignedOutAuthor(projectId)).toBeNull();
+    });
+  });
+
+  it("stays signed out for matching authorId or legacy '1', and allows a different authorId", () => {
+    expect(shouldStaySignedOutForToken(false, null, "user-1")).toBe(false);
+    expect(shouldStaySignedOutForToken(true, null, "user-2")).toBe(true);
+    expect(shouldStaySignedOutForToken(true, "user-1", undefined)).toBe(true);
+    expect(shouldStaySignedOutForToken(true, "user-1", "user-1")).toBe(true);
+    expect(shouldStaySignedOutForToken(true, "user-1", "user-2")).toBe(false);
   });
 });

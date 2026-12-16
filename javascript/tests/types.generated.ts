@@ -1744,6 +1744,7 @@ export function checkTypes(): void {
         uploaderId?: string;
         folderId?: string;
         accept?: string;
+        decision?: "pending" | "allowed" | "limited" | "age-restricted" | "blocked" | "purged";
         cursor?: string;
       },
       "assets.search options $"
@@ -3559,6 +3560,7 @@ export function checkTypes(): void {
                 | { key: "parent-id"; value: string | null; url?: string }
                 | T_shared_58
                 | { key: "post-count"; value: number; url?: string }
+                | { key: "post-count-sequence"; value: number; url?: string }
                 | { key: "attachment-count"; value: number; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
@@ -3581,6 +3583,7 @@ export function checkTypes(): void {
                 | { key: "author-id"; value: string; url?: string }
                 | T_shared_58
                 | { key: "post-count"; value: number; url?: string }
+                | { key: "post-count-sequence"; value: number; url?: string }
                 | { key: "attachment-count"; value: number; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
@@ -3602,6 +3605,7 @@ export function checkTypes(): void {
                 | { key: "post-id"; value: string; url?: string }
                 | { key: "author-id"; value: string; url?: string }
                 | { key: "post-count"; value: number; url?: string }
+                | { key: "post-count-sequence"; value: number; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -3623,6 +3627,7 @@ export function checkTypes(): void {
                 | { key: "author-id"; value: string; url?: string }
                 | { key: "removed-by"; value: "moderation" | "moderator"; url?: string }
                 | { key: "post-count"; value: number; url?: string }
+                | { key: "post-count-sequence"; value: number; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -3644,6 +3649,7 @@ export function checkTypes(): void {
                 | { key: "author-id"; value: string; url?: string }
                 | T_shared_58
                 | { key: "post-count"; value: number; url?: string }
+                | { key: "post-count-sequence"; value: number; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;

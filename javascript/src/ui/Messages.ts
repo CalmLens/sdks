@@ -1,3 +1,4 @@
+import { isUploadItemBusy } from "./FileAccept";
 import { getFileIcon, renderFileIconSvg } from "./FileIcons";
 import type { WidgetIcons } from "./Icons";
 import type { UploadControllerOptions, UploadItem, UploadSnapshot } from "./UploadController";
@@ -285,12 +286,7 @@ export interface UploadItemView {
   size: string;
 }
 
-/**
- * Whether a file is still waiting, uploading or being checked. Its row's remove button then
- * cancels it, keeping the row so it can be retried.
- */
-export const isUploadItemBusy = (item: Pick<UploadItem, "stage">): boolean =>
-  item.stage === "queued" || item.stage === "uploading" || item.stage === "checking";
+export { isUploadItemBusy };
 
 export const describeUploadItem = (
   item: UploadItem,

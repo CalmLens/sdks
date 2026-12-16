@@ -207,7 +207,7 @@ EventFactKey = Union[Literal[
     "key-id", "key-name", "created-by-name", "revoked-by-name", "deleted-by-name", "connector-id",
     "connector-name", "connector-type", "consecutive-failures", "last-error", "author-id", "status-until", "revision",
     "strikes", "signal", "outcome", "asset-id", "replaced-by-asset-id", "changes", "source", "name", "avatar-url",
-    "reply-emails", "deleted-by", "thread-id", "thread-key", "thread-namespace", "post-id", "parent-id", "post-count", "attachment-count", "removed-by", "imported", "skipped",
+    "reply-emails", "deleted-by", "thread-id", "thread-key", "thread-namespace", "post-id", "parent-id", "post-count", "post-count-sequence", "attachment-count", "removed-by", "imported", "skipped",
     "failed", "connection-id", "platform", "connection-name", "actions", "channel-id", "message-url",
     "timed-out-until", "external-id", "test",
 ], str]

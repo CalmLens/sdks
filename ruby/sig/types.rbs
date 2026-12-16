@@ -41,6 +41,7 @@ module CalmLens
   # URLs or API keys (`age-restricted`), not served (`blocked`), or not served with the stored
   # content deleted (`purged`).
   type asset_moderation_decision = "allowed" | "limited" | "age-restricted" | "blocked" | "purged"
+  type asset_moderation_status = "pending" | asset_moderation_decision
   # Whether CalmLens holds the content: only until processing finishes, retained, or deleted.
   type asset_content_status = "temporary" | "stored" | "removed"
   type asset_content_removal_reason = "policy" | "retention" | "requested" | "parent-removed" | "disposed"

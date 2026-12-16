@@ -27,7 +27,7 @@ extension CalmLensServerClient.Assets {
   public func search(_ options: AssetsSearchOptions, requestOptions: RequestOptions = .init()) async throws -> AssetSearchResult {
     try await client.send(
       "assets.search", method: "GET", path: "/projects/\(try client.projectSegment())/assets/search",
-      options: options, query: ["query", "pageSize", "mode", "uploaderId", "folderId", "accept", "cursor"], body: false,
+      options: options, query: ["query", "pageSize", "mode", "uploaderId", "folderId", "accept", "decision", "cursor"], body: false,
       requestOptions: requestOptions)
   }
 

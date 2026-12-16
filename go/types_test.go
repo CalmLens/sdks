@@ -549,3 +549,25 @@ func TestDiscussionSignInUpdatePartialMarshal(t *testing.T) {
 		t.Fatalf("onlySSO = %s", onlySSO)
 	}
 }
+
+func TestEventFactsDecodePostCountSequence(t *testing.T) {
+	var event Event
+	err := json.Unmarshal([]byte(`{"id":"evt_1","projectId":"proj_1","type":"post.created","severity":"low","actor":{"type":"automated","id":null},"facts":[
+		{"key":"thread-id","value":"thr_1"},{"key":"thread-key","value":"article-1"},{"key":"thread-namespace","value":"default"},
+		{"key":"post-id","value":"post_1"},{"key":"author-id","value":"athr_1"},{"key":"parent-id","value":null},
+		{"key":"status","value":"published"},{"key":"post-count","value":4},{"key":"post-count-sequence","value":7},{"key":"attachment-count","value":0}
+	],"createdAt":1700000000000}`), &event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var facts PostFacts
+	if err = event.Facts.Decode(&facts); err != nil {
+		t.Fatal(err)
+	}
+	if facts.PostCount == nil || *facts.PostCount != 4 || facts.PostCountSequence == nil || *facts.PostCountSequence != 7 {
+		t.Fatalf("unexpected post facts: %+v", facts)
+	}
+	if got := GetEventFact(&event, FactPostCountSequence); got != json.Number("7") {
+		t.Fatalf("GetEventFact(FactPostCountSequence) = %#v, want 7", got)
+	}
+}

@@ -79,6 +79,12 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.assets.search({"query":"a red car at night","mode":"hybrid","pageSize":10,"uploaderId":"upl_4Lk8Qw2Xm9Rt5Vb3Nc7P"});
   void client.assets.search({"query":"a red car at night","mode":"hybrid","pageSize":10,"folderId":"fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"});
   void client.assets.search({"query":"a red car at night","mode":"hybrid","pageSize":10,"accept":"image/png"});
+  void client.assets.search({"query":"a red car at night","mode":"hybrid","pageSize":10,"decision":"pending"});
+  void client.assets.search({"query":"a red car at night","mode":"hybrid","pageSize":10,"decision":"allowed"});
+  void client.assets.search({"query":"a red car at night","mode":"hybrid","pageSize":10,"decision":"limited"});
+  void client.assets.search({"query":"a red car at night","mode":"hybrid","pageSize":10,"decision":"age-restricted"});
+  void client.assets.search({"query":"a red car at night","mode":"hybrid","pageSize":10,"decision":"blocked"});
+  void client.assets.search({"query":"a red car at night","mode":"hybrid","pageSize":10,"decision":"purged"});
   void client.assets.search({"query":"a red car at night","mode":"hybrid","pageSize":10,"cursor":"example"});
   void client.assets.list({});
   void client.assets.list({"pageSize":20,"filter":"classification.moderation.decision==allowed;folderId==folder-1","cursor":"example"});

@@ -120,11 +120,14 @@ final class Assets extends Resource
      * A hybrid search lists exact ID, external ID or name matches first, then keyword and semantic
      * matches in turn, since their scores are on different scales. Pass `nextCursor` as `cursor`
      * for the next page when `hasMore` is true. `uploaderId` keeps matches from that uploader,
-     * `folderId` from that folder, and `accept` matches MIME types.
+     * `folderId` from that folder, `accept` matches MIME types, and `decision` keeps matches
+     * with that moderation status (`allowed`, `limited`, `age-restricted`, `blocked`, `purged`
+     * or `pending`).
      *
      * @param array{
      *     query: string, pageSize?: int, mode?: 'keyword'|'semantic'|'hybrid', uploaderId?: string,
-     *     folderId?: string, accept?: string, cursor?: string,
+     *     folderId?: string, accept?: string,
+     *     decision?: 'pending'|'allowed'|'limited'|'age-restricted'|'blocked'|'purged', cursor?: string,
      * } $params
      * @param RequestOptions $requestOptions
      * @return AssetSearchResults

@@ -1497,24 +1497,29 @@ def _is_valid_http_url(value: str) -> bool:
 
 
 def _encode_search_cursor(offset: int, query: str, mode: str, uploader_id: str | None,
-                          folder_id: str | None, accept: str | None) -> str:
-    payload = json.dumps([offset, query, mode, uploader_id, folder_id, accept], separators=(",", ":"))
+                          folder_id: str | None, accept: str | None, decision: str | None = None) -> str:
+    payload_items: list[Any] = [offset, query, mode, uploader_id, folder_id, accept]
+    if decision is not None:
+        payload_items.append(decision)
+    payload = json.dumps(payload_items, separators=(",", ":"))
     return base64.urlsafe_b64encode(payload.encode("utf-8")).decode("ascii").rstrip("=")
 
 
 def _decode_search_cursor(token: str, query: str, mode: str, uploader_id: str | None,
-                          folder_id: str | None, accept: str | None) -> int | None:
+                          folder_id: str | None, accept: str | None, decision: str | None = None) -> int | None:
     try:
         padded = token + "=" * (-len(token) % 4)
         parsed = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
     except Exception:
         return None
-    if not isinstance(parsed, list) or len(parsed) != 6:
+    if not isinstance(parsed, list) or len(parsed) not in (6, 7):
         return None
-    offset, c_query, c_mode, c_uploader, c_folder, c_accept = parsed
+    offset, c_query, c_mode, c_uploader, c_folder, c_accept = parsed[:6]
+    c_decision = parsed[6] if len(parsed) == 7 else None
     if (isinstance(offset, bool) or not isinstance(offset, int) or offset < 1
             or c_query != query or c_mode != mode
-            or c_uploader != uploader_id or c_folder != folder_id or c_accept != accept):
+            or c_uploader != uploader_id or c_folder != folder_id or c_accept != accept
+            or c_decision != decision):
         return None
     return offset
 
@@ -6020,6 +6025,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 raise _invalid_field("validation/invalid-format", "accept", raw_accept)
             raw_accept = trimmed_accept
             accept_patterns = parts
+        decision = query.get("decision")
+        if decision is not None and decision not in (
+            "pending", "allowed", "limited", "age-restricted", "blocked", "purged"
+        ):
+            raise _invalid_field("validation/invalid-value", "decision", decision)
         raw_cursor = query.get("cursor")
         offset = 0
         if raw_cursor is not None:
@@ -6029,7 +6039,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 raise _invalid_field("validation/too-small", "cursor", raw_cursor)
             if len(raw_cursor) > 2048:
                 raise _invalid_field("validation/too-big", "cursor", raw_cursor)
-            decoded = _decode_search_cursor(raw_cursor, text, mode, uploader_id, folder_id, raw_accept)
+            decoded = _decode_search_cursor(raw_cursor, text, mode, uploader_id, folder_id, raw_accept, decision)
             if decoded is None:
                 raise _Failure(error_codes.CURSOR_INVALID)
             offset = decoded
@@ -6043,6 +6053,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 continue
             content = asset.get("content") or {}
             if accept_patterns and not _is_file_accepted(None, content.get("format") or "", accept_patterns):
+                continue
+            asset_decision = asset["classification"]["moderation"].get("decision") or "pending"
+            if decision is not None and asset_decision != decision:
                 continue
             fields = {
                 "name": asset.get("name"), "id": asset.get("id"), "externalId": asset.get("externalId"),
@@ -6064,7 +6077,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         items.sort(key=lambda item: (-item["score"], -item["asset"]["createdAt"]))
         page = items[offset:offset + limit]
         has_more = offset + limit < len(items)
-        next_cursor = _encode_search_cursor(offset + limit, text, mode, uploader_id, folder_id, raw_accept) if has_more else None
+        next_cursor = _encode_search_cursor(offset + limit, text, mode, uploader_id, folder_id, raw_accept, decision) if has_more else None
         return {"query": text, "items": page, "semanticStatus": "disabled", "nextCursor": next_cursor, "hasMore": has_more}
 
     @staticmethod

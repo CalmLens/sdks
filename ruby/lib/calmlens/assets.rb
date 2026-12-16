@@ -50,6 +50,8 @@ module CalmLens
     # @option options [String] :uploader_id only assets uploaded through this uploader
     # @option options [String] :folder_id only assets inside this folder
     # @option options [String] :accept limit results to these MIME types or patterns (e.g. `image/*,video/mp4`)
+    # @option options [String] :decision only assets with this moderation status (`allowed`, `limited`,
+    #   `age-restricted`, `blocked`, `purged`, or `pending`)
     # @option options [String] :cursor pagination cursor returned by the previous search page's `next_cursor`
     # @return [AssetSearchResult] enumerable over its `items` (each with `asset`, `score` and `matched_fields`), with `query`,
     #   `semantic_status`, `next_cursor` and `has_more`

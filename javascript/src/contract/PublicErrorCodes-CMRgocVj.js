@@ -647,7 +647,7 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	ASSET_NOT_REVIEWABLE: new ErrorCode({
 		id: "asset/not-reviewable",
-		defaultMessage: "The human review queue can't take this asset. details.reason is `child-asset` for content extracted from another asset (report the uploaded asset instead), or `content-unavailable` when its content is no longer stored.",
+		defaultMessage: "The human review queue can't take this asset. details.reason is `child-asset` for content extracted from another asset or belonging to a bundle (report the parent asset instead), or `content-unavailable` when its content is no longer stored.",
 		status: 409
 	}),
 	SUPPORT_TICKET_NOT_FOUND: new ErrorCode({

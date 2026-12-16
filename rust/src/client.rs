@@ -1836,6 +1836,7 @@ impl AssetsClient<'_> {
         query.opt("uploaderId", options.uploader_id.as_ref());
         query.opt("folderId", options.folder_id.as_deref());
         query.opt("accept", options.accept.as_deref());
+        query.opt("decision", options.decision.as_ref());
         query.opt("cursor", options.cursor.as_deref());
         self.0
             .call(self.0.prepare_for(

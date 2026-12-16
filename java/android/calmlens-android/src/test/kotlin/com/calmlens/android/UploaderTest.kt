@@ -48,6 +48,40 @@ class UploaderTest {
     compose.onNodeWithTag("uploader.file.0.retry").assertExists()
   }
 
+  @Test fun sourcesOffersButtonsForCameraPhotosAndFiles() {
+    val allowed = """{"id":"ast_1","name":"photo.jpg","uploaderId":"upl_1","createdAt":1765000000000,"upload":{"status":"completed"},"classification":{"status":"completed","moderation":{"decision":"allowed"}},"decisionRevealed":true,"decision":"allowed"}"""
+    val transport = Transport { Transport.Response(200, mapOf("content-type" to listOf("application/json")), allowed.byteInputStream()) }
+    val pickedSources = CopyOnWriteArrayList<Pair<CalmLensFileSource, Boolean>>()
+    val uploaded = CopyOnWriteArrayList<UploadResult>()
+    compose.setContent {
+      CalmLensUploader(
+        uploaderId = "upl_1",
+        multiple = true,
+        transport = transport,
+        humanCheck = { error("No human check") },
+        sources = listOf(CalmLensFileSource.CAMERA, CalmLensFileSource.PHOTOS, CalmLensFileSource.FILES),
+        filePicker = { source, isMultiple, _ ->
+          pickedSources += source to isMultiple
+          listOf(photo)
+        },
+        onUploaded = { uploaded += it },
+      )
+    }
+    compose.onNodeWithTag("uploader.choose").assertDoesNotExist()
+    compose.onNodeWithTag("uploader.choose.camera").performClick()
+    compose.onNodeWithTag("uploader.choose.photos").performClick()
+    compose.onNodeWithTag("uploader.choose.files").performClick()
+    compose.waitUntil(5_000) { uploaded.size == 3 }
+    assertEquals(
+      listOf(
+        CalmLensFileSource.CAMERA to false,
+        CalmLensFileSource.PHOTOS to true,
+        CalmLensFileSource.FILES to true,
+      ),
+      pickedSources.toList(),
+    )
+  }
+
   @Test fun theCameraFilesProviderIsTheLibrarysOwnClassSoAnAppsFileProviderMergesBesideIt() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val provider = context.packageManager.resolveContentProvider("${context.packageName}.calmlens.files", 0)

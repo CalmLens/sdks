@@ -2,6 +2,7 @@ package com.calmlens.params;
 
 import com.calmlens.internal.Patch;
 import com.calmlens.internal.Required;
+import com.calmlens.models.AssetModerationStatus;
 import com.calmlens.models.SearchMode;
 import org.jspecify.annotations.Nullable;
 
@@ -13,6 +14,7 @@ public final class AssetSearchParams extends ApiParams {
   private final @Nullable String uploaderId;
   private final @Nullable String folderId;
   private final @Nullable String accept;
+  private final @Nullable AssetModerationStatus decision;
   private final @Nullable String cursor;
 
   private AssetSearchParams(Builder builder) {
@@ -23,6 +25,7 @@ public final class AssetSearchParams extends ApiParams {
     this.uploaderId = builder.uploaderId;
     this.folderId = builder.folderId;
     this.accept = builder.accept;
+    this.decision = builder.decision;
     this.cursor = builder.cursor;
   }
 
@@ -47,6 +50,9 @@ public final class AssetSearchParams extends ApiParams {
   /** @return MIME type or category filter (such as {@code image/*} or {@code .png}); empty when unset */
   public java.util.Optional<String> getAccept() { return java.util.Optional.ofNullable(accept); }
 
+  /** @return only assets with this moderation status or decision; empty when unset */
+  public java.util.Optional<AssetModerationStatus> getDecision() { return java.util.Optional.ofNullable(decision); }
+
   /** @return cursor from a previous search response's {@code nextCursor}; empty when unset */
   public java.util.Optional<String> getCursor() { return java.util.Optional.ofNullable(cursor); }
 
@@ -58,6 +64,7 @@ public final class AssetSearchParams extends ApiParams {
     private @Nullable String uploaderId;
     private @Nullable String folderId;
     private @Nullable String accept;
+    private @Nullable AssetModerationStatus decision;
     private @Nullable String cursor;
 
     private Builder() {}
@@ -97,6 +104,12 @@ public final class AssetSearchParams extends ApiParams {
      * @return this builder
      */
     public Builder setAccept(@Nullable String value) { this.accept = value; return this; }
+
+    /**
+     * @param value only assets with this moderation status or decision; null unsets it
+     * @return this builder
+     */
+    public Builder setDecision(@Nullable AssetModerationStatus value) { this.decision = value; return this; }
 
     /**
      * @param value cursor from a previous search response's {@code nextCursor}; null unsets it

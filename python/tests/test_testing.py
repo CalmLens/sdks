@@ -1509,6 +1509,23 @@ class MockProjectConfigurationTests(unittest.TestCase):
             self.client.assets.search(query="other", cursor=page1.next_cursor)  # type: ignore[arg-type]
         self.assertEqual(raised.exception.code, error_codes.CURSOR_INVALID)
 
+        # Search decision filter & cursor isolation.
+        pending_a = self.client.assets.create(name="dec-pending-1", content={"plainText": "decfilter"})
+        pending_b = self.client.assets.create(name="dec-pending-2", content={"plainText": "decfilter"})
+        allowed_a = self.client.assets.classify(name="dec-allowed", content={"plainText": "decfilter"})
+        self.assertEqual([item.asset.id for item in self.client.assets.search(query="decfilter", decision="allowed").items], [allowed_a.id])
+        self.assertEqual(self.client.assets.search(query="decfilter", decision="blocked").items, [])
+        dec_p1 = self.client.assets.search(query="decfilter", decision="pending", page_size=1)
+        self.assertEqual((len(dec_p1.items), dec_p1.has_more, dec_p1.next_cursor is not None), (1, True, True))
+        dec_p2 = self.client.assets.search(query="decfilter", decision="pending", page_size=1, cursor=dec_p1.next_cursor)  # type: ignore[arg-type]
+        self.assertEqual({dec_p1.items[0].asset.id, dec_p2.items[0].asset.id}, {pending_a.id, pending_b.id})
+        with self.assertRaises(CalmLensAPIError) as raised:
+            self.client.assets.search(query="decfilter", decision="allowed", page_size=1, cursor=dec_p1.next_cursor)  # type: ignore[arg-type]
+        self.assertEqual(raised.exception.code, error_codes.CURSOR_INVALID)
+        with self.assertRaises(CalmLensAPIError) as raised:
+            self.client.assets.search(query="decfilter", decision="invalid")  # type: ignore[arg-type]
+        self.assertEqual(raised.exception.details["issues"][0]["code"], "validation/invalid-value")
+
         # events.list defaults to since=0 when neither cursor nor since is supplied.
         self.assertGreaterEqual(len(self.client.events.list().items), 2)
 

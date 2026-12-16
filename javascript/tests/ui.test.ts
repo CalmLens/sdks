@@ -1119,6 +1119,69 @@ describe("UploadController", () => {
     expect(view.canRetry).toBe(true);
     expect(view.message).toBe(DEFAULT_MESSAGES["usage/free-uploads-exhausted"]);
   });
+
+  it("reads the uploader theme without projectId and avoids an initial human-check 403", async () => {
+    const requestedPaths: string[] = [];
+    const uniqueUploaderId = `upl_${Math.random().toString(36).slice(2, 12)}`;
+    const learnedProjectId = "proj_learned_theme";
+    let uploadCalls = 0;
+    let passed = false;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(typeof input === "string" ? input : input.toString());
+      requestedPaths.push(url.pathname);
+      if (url.pathname === `/v1/uploaders/${uniqueUploaderId}/theme`) {
+        return Response.json({
+          projectId: learnedProjectId,
+          theme: { accent: "#123456" },
+          font: null,
+          humanCheck: "always",
+        });
+      }
+      if (url.pathname === `/v1/projects/${learnedProjectId}/human-check`) {
+        return Response.json({
+          pass: "pass_from_prewarm",
+          expiresAt: Date.now() + 600_000,
+        });
+      }
+      if (url.pathname === `/v1/uploaders/${uniqueUploaderId}/assets`) {
+        uploadCalls += 1;
+        const headers = new Headers(init?.headers);
+        if (headers.get("x-calmlens-human-pass") !== "pass_from_prewarm") {
+          return Response.json({ code: "human-check/required" }, { status: 403 });
+        }
+        return Response.json({
+          id: "ast_prewarmed",
+          name: "photo.png",
+          uploaderId: uniqueUploaderId,
+          createdAt: 1,
+          upload: { status: "completed", partsReceived: null },
+          classification: {
+            status: "completed",
+            moderation: { decision: "allowed" },
+          },
+        });
+      }
+      return Response.json({ code: "not-found" }, { status: 404 });
+    }) as typeof fetch;
+
+    const controller = createUploadController({
+      uploaderId: uniqueUploaderId,
+      humanCheck: async () => {
+        passed = true;
+        return "turnstile_token_1";
+      },
+    });
+    const theme = await controller.loadTheme();
+    expect(theme?.humanCheck).toBe("always");
+    expect(requestedPaths).toEqual([`/v1/uploaders/${uniqueUploaderId}/theme`]);
+
+    controller.addFiles([photo()]);
+    await settle(controller);
+
+    expect(passed).toBe(true);
+    expect(uploadCalls).toBe(1);
+    expect(controller.getSnapshot().items[0]?.stage).toBe("complete");
+  });
 });
 
 describe("getFileIcon", () => {
