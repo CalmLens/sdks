@@ -2205,6 +2205,7 @@ final class MockServerClient
     private function createAsset(array $options, bool $queue, ?string $bytes, bool $multipart, ?string $fetchedFrom = null, ?string $type = null): array
     {
         $sent = $options;
+        self::checkProcessingOptions($options['processingOptions'] ?? null, 'processingOptions');
         $isBundle = $type === 'bundle';
         unset($options['type']);
         $options = $this->applyUploader($options, $bytes);
@@ -4792,6 +4793,13 @@ final class MockServerClient
         }
     }
 
+    private static function checkProcessingOptions(mixed $value, string $path): void
+    {
+        if ($value !== null) {
+            self::rejectUnknownKeys(self::checkObject($value, $path), $path, ['retainContent', 'storeSensitiveMetadata', 'features']);
+        }
+    }
+
     private static function checkObject(mixed $value, string $path): array
     {
         if (!self::isObject($value)) {
@@ -6119,6 +6127,7 @@ final class MockServerClient
         $allowed = [...($allowRevision ? ['revision'] : []), 'key', ...self::UPLOADER_MUTABLE_KEYS];
         self::rejectUnknownKeys($definition, $path, $allowed);
         $fieldPath = static fn (string $name): string => $path === '' ? $name : "$path.$name";
+        self::checkProcessingOptions($definition['processingOptions'] ?? null, $fieldPath('processingOptions'));
         if (!is_string($definition['key'] ?? null)) {
             self::invalidMember('validation/invalid-type', $path, $definition, 'key');
         }

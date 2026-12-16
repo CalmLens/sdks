@@ -43,6 +43,26 @@
       "message": "Too big: expected number to be <=100"
     },
     {
+      "operation": "assets.create",
+      "path": "processingOptions",
+      "code": "validation/unknown-field",
+      "value": {
+        "keepContentAfterProcessing": true
+      },
+      "key": "keepContentAfterProcessing",
+      "message": "Unrecognized processing option \"keepContentAfterProcessing\". Use processingOptions.retainContent to keep (true) or delete (false) the upload after processing. Other options are storeSensitiveMetadata and features."
+    },
+    {
+      "operation": "uploaders.create",
+      "path": "processingOptions",
+      "code": "validation/unknown-field",
+      "value": {
+        "keepContentAfterProcessing": false
+      },
+      "key": "keepContentAfterProcessing",
+      "message": "Unrecognized processing option \"keepContentAfterProcessing\". Use processingOptions.retainContent to keep (true) or delete (false) the upload after processing. Other options are storeSensitiveMetadata and features."
+    },
+    {
       "operation": "assets.decide",
       "path": "",
       "code": "validation/invalid-type",

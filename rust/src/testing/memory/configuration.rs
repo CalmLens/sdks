@@ -104,6 +104,20 @@ fn unique_list(value: Option<&Value>) -> Value {
     )
 }
 
+fn check_processing_options(value: Option<&Value>, path: &str) -> Outcome<()> {
+    let Some(value) = value.filter(|v| !v.is_null()) else {
+        return Ok(());
+    };
+    let object = value
+        .as_object()
+        .ok_or_else(|| validation(IssueCode::InvalidType, path, Some(value)))?;
+    reject_unknown_keys(
+        object,
+        path,
+        &["retainContent", "storeSensitiveMetadata", "features"],
+    )
+}
+
 /// A definition's whole set of stored values: fields left out take their defaults. Refuses what
 /// the API refuses before saving anything.
 fn uploader_values(definition: &Value, index: Option<usize>) -> Outcome<Map<String, Value>> {
@@ -118,6 +132,10 @@ fn uploader_values(definition: &Value, index: Option<usize>) -> Outcome<Map<Stri
     if !definition.is_object() {
         return Err(validation(IssueCode::InvalidType, &path, Some(definition)));
     }
+    check_processing_options(
+        definition.get("processingOptions"),
+        &at("processingOptions"),
+    )?;
     let key = definition.get("key");
     match key {
         Some(Value::String(value)) if value.is_empty() => {
@@ -317,6 +335,7 @@ impl Backend {
         content_type: Option<&str>,
         size: Option<u64>,
     ) -> Outcome<()> {
+        check_processing_options(options.get("processingOptions"), "processingOptions")?;
         let Some(id) = options.get("uploaderId").and_then(Value::as_str) else {
             return Ok(());
         };

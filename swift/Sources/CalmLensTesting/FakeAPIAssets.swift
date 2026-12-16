@@ -50,6 +50,11 @@ extension FakeAPI {
     return uploader
   }
 
+  func checkProcessingOptions(_ value: J, _ path: String) throws {
+    guard !value.isNull else { return }
+    try rejectUnknownKeys(checkObject(value, path), path, ["retainContent", "storeSensitiveMetadata", "features"])
+  }
+
   func parseUploaderDefinition(_ definition: J, _ path: String, allowRevision: Bool) throws -> J {
     if !definition.isObject { try invalid("validation/invalid-type", path, definition) }
     var allowedKeys = [
@@ -59,6 +64,7 @@ extension FakeAPI {
     if allowRevision { allowedKeys.append("revision") }
     try rejectUnknownKeys(definition, path, allowedKeys)
     func fieldPath(_ name: String) -> String { path.isEmpty ? name : "\(path).\(name)" }
+    try checkProcessingOptions(definition["processingOptions"], fieldPath("processingOptions"))
     let key = MockValidation.at(definition, "key")
     guard let keyText = key?.string else { try invalid("validation/invalid-type", fieldPath("key"), key) }
     if keyText.isEmpty { try invalid("validation/too-small", fieldPath("key"), key) }
@@ -975,6 +981,7 @@ extension FakeAPI {
   /// upload can't change, and the processing options unless the upload sets its own, and refuses
   /// types and sizes it doesn't accept.
   func applyUploader(_ fields: J, _ data: Data? = nil) throws -> J {
+    try checkProcessingOptions(fields["processingOptions"], "processingOptions")
     guard fields["uploaderId"].truthy else {
       return fields
     }

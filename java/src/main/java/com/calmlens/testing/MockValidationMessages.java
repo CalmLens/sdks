@@ -139,6 +139,7 @@ final class MockValidationMessages {
       "Too small: expected string to have >=1 characters",
       "Unknown transform option.",
       "Unrecognized key: \"{key}\"",
+      "Unrecognized processing option \"{key}\". Use processingOptions.retainContent to keep (true) or delete (false) the upload after processing. Other options are storeSensitiveMetadata and features.",
       "Up to 100 tags",
       "Use a MIME type such as image/png or image/*",
       "Use a PDQ hash of 64 hexadecimal characters",
@@ -238,7 +239,7 @@ final class MockValidationMessages {
       index.put("assets.create externalId validation/invalid-value", 108);
       index.put("assets.create externalUrl validation/invalid-format", 9);
       index.put("assets.create externalUrl validation/invalid-type", 20);
-      index.put("assets.create externalUrl validation/invalid-value", 128);
+      index.put("assets.create externalUrl validation/invalid-value", 129);
       index.put("assets.create folderId validation/invalid-format", 56);
       index.put("assets.create folderId validation/invalid-type", 20);
       index.put("assets.create isFinal validation/invalid-type", 17);
@@ -269,7 +270,7 @@ final class MockValidationMessages {
       index.put("assets.create partNumber validation/invalid-type", 22);
       index.put("assets.create partNumber validation/too-small", 110);
       index.put("assets.create processingOptions validation/invalid-type", 18);
-      index.put("assets.create processingOptions validation/unknown-field", 117);
+      index.put("assets.create processingOptions validation/unknown-field", 118);
       index.put("assets.create processingOptions.features validation/invalid-type", 18);
       index.put("assets.create processingOptions.features validation/unknown-field", 117);
       index.put("assets.create processingOptions.features.autoTagging validation/invalid-type", 18);
@@ -297,7 +298,7 @@ final class MockValidationMessages {
       index.put("assets.create sizeInBytes validation/invalid-type", 22);
       index.put("assets.create sizeInBytes validation/too-small", 110);
       index.put("assets.create tags validation/invalid-type", 15);
-      index.put("assets.create tags validation/too-big", 118);
+      index.put("assets.create tags validation/too-big", 119);
       index.put("assets.create tags.* validation/invalid-type", 20);
       index.put("assets.create tags.* validation/invalid-value", 108);
       index.put("assets.create totalSizeInBytes validation/invalid-type", 22);
@@ -340,7 +341,7 @@ final class MockValidationMessages {
       index.put("assets.list pageSize validation/too-small", 112);
       index.put("assets.list sort validation/invalid-type", 20);
       index.put("assets.list sort validation/invalid-value", 67);
-      index.put("assets.list sort validation/invalid-value duplicate", 127);
+      index.put("assets.list sort validation/invalid-value duplicate", 128);
       index.put("assets.list sort validation/too-big", 100);
       index.put("assets.list trashed validation/invalid-type", 16);
       index.put("assets.list uploaderId validation/invalid-format", 59);
@@ -354,7 +355,7 @@ final class MockValidationMessages {
       index.put("assets.listChildren pageSize validation/too-small", 112);
       index.put("assets.listChildren sort validation/invalid-type", 20);
       index.put("assets.listChildren sort validation/invalid-value", 66);
-      index.put("assets.listChildren sort validation/invalid-value duplicate", 127);
+      index.put("assets.listChildren sort validation/invalid-value duplicate", 128);
       index.put("assets.listChildren sort validation/too-big", 95);
       index.put("assets.listTimeline  validation/unknown-field", 117);
       index.put("assets.listTimeline cursor validation/invalid-type", 20);
@@ -416,7 +417,7 @@ final class MockValidationMessages {
       index.put("assets.update externalId validation/invalid-value", 108);
       index.put("assets.update externalUrl validation/invalid-format", 9);
       index.put("assets.update externalUrl validation/invalid-type", 20);
-      index.put("assets.update externalUrl validation/invalid-value", 128);
+      index.put("assets.update externalUrl validation/invalid-value", 129);
       index.put("assets.update metadata validation/invalid-value", 12);
       index.put("assets.update metadata.* validation/invalid-type", 18);
       index.put("assets.update metadata.*.id validation/invalid-type", 20);
@@ -426,7 +427,7 @@ final class MockValidationMessages {
       index.put("assets.update name validation/invalid-type", 20);
       index.put("assets.update name validation/invalid-value", 108);
       index.put("assets.update tags validation/invalid-type", 15);
-      index.put("assets.update tags validation/too-big", 118);
+      index.put("assets.update tags validation/too-big", 119);
       index.put("assets.update tags.* validation/invalid-type", 20);
       index.put("assets.update tags.* validation/invalid-value", 108);
       index.put("assets.update visibility validation/invalid-value", 40);
@@ -462,7 +463,7 @@ final class MockValidationMessages {
       index.put("authors.list pageSize validation/too-small", 112);
       index.put("authors.list sort validation/invalid-type", 20);
       index.put("authors.list sort validation/invalid-value", 68);
-      index.put("authors.list sort validation/invalid-value duplicate", 127);
+      index.put("authors.list sort validation/invalid-value duplicate", 128);
       index.put("authors.list sort validation/invalid-value too-many", 71);
       index.put("authors.list sort validation/too-big", 95);
       index.put("authors.list status validation/invalid-value", 24);
@@ -491,7 +492,7 @@ final class MockValidationMessages {
       index.put("discussions.import posts.*.attachments validation/too-big", 76);
       index.put("discussions.import posts.*.attachments.* validation/invalid-type", 18);
       index.put("discussions.import posts.*.attachments.* validation/unknown-field", 117);
-      index.put("discussions.import posts.*.attachments.*.url validation/invalid-format", 124);
+      index.put("discussions.import posts.*.attachments.*.url validation/invalid-format", 125);
       index.put("discussions.import posts.*.attachments.*.url validation/invalid-type", 20);
       index.put("discussions.import posts.*.attachments.*.url validation/too-big", 97);
       index.put("discussions.import posts.*.author validation/invalid-type", 18);
@@ -528,14 +529,14 @@ final class MockValidationMessages {
       index.put("discussions.import posts.*.thread.status validation/invalid-value", 38);
       index.put("discussions.import posts.*.thread.title validation/invalid-type", 20);
       index.put("discussions.import posts.*.thread.title validation/too-big", 100);
-      index.put("discussions.import posts.*.thread.url validation/invalid-format", 124);
+      index.put("discussions.import posts.*.thread.url validation/invalid-format", 125);
       index.put("discussions.import posts.*.thread.url validation/invalid-type", 20);
       index.put("discussions.import posts.*.thread.url validation/too-big", 97);
       index.put("discussions.import update validation/invalid-type", 16);
       index.put("domains.create  validation/invalid-type", 18);
       index.put("domains.create  validation/unknown-field", 117);
       index.put("domains.create cloudinaryPaths validation/invalid-type", 16);
-      index.put("domains.create hostname validation/invalid-format", 123);
+      index.put("domains.create hostname validation/invalid-format", 124);
       index.put("domains.create hostname validation/invalid-type", 20);
       index.put("domains.create hostname validation/too-big", 98);
       index.put("domains.list  validation/unknown-field", 117);
@@ -585,7 +586,7 @@ final class MockValidationMessages {
     static void add(Map<String, Integer> index) {
       index.put("folders.list sort validation/invalid-type", 20);
       index.put("folders.list sort validation/invalid-value", 69);
-      index.put("folders.list sort validation/invalid-value duplicate", 127);
+      index.put("folders.list sort validation/invalid-value duplicate", 128);
       index.put("folders.list sort validation/invalid-value too-many", 70);
       index.put("folders.list sort validation/too-big", 95);
       index.put("folders.move  validation/invalid-type", 18);
@@ -601,7 +602,7 @@ final class MockValidationMessages {
       index.put("hashLists.addEntry  validation/invalid-value", 64);
       index.put("hashLists.addEntry assetId validation/invalid-format", 55);
       index.put("hashLists.addEntry assetId validation/invalid-type", 20);
-      index.put("hashLists.addEntry hash validation/invalid-format", 120);
+      index.put("hashLists.addEntry hash validation/invalid-format", 121);
       index.put("hashLists.addEntry hash validation/invalid-type", 20);
       index.put("hashLists.addEntry label validation/invalid-type", 20);
       index.put("hashLists.addEntry label validation/invalid-value", 108);
@@ -624,7 +625,7 @@ final class MockValidationMessages {
       index.put("hashLists.list pageSize validation/too-small", 112);
       index.put("hashLists.list sort validation/invalid-type", 20);
       index.put("hashLists.list sort validation/invalid-value", 66);
-      index.put("hashLists.list sort validation/invalid-value duplicate", 127);
+      index.put("hashLists.list sort validation/invalid-value duplicate", 128);
       index.put("hashLists.list sort validation/too-big", 95);
       index.put("hashLists.listEntries  validation/unknown-field", 117);
       index.put("hashLists.listEntries cursor validation/invalid-type", 20);
@@ -635,7 +636,7 @@ final class MockValidationMessages {
       index.put("hashLists.listEntries pageSize validation/too-small", 112);
       index.put("hashLists.listEntries sort validation/invalid-type", 20);
       index.put("hashLists.listEntries sort validation/invalid-value", 66);
-      index.put("hashLists.listEntries sort validation/invalid-value duplicate", 127);
+      index.put("hashLists.listEntries sort validation/invalid-value duplicate", 128);
       index.put("hashLists.listEntries sort validation/too-big", 95);
       index.put("hashLists.update  validation/invalid-type", 18);
       index.put("hashLists.update action validation/invalid-value", 30);
@@ -685,7 +686,7 @@ final class MockValidationMessages {
       index.put("lenses.list pageSize validation/too-small", 112);
       index.put("lenses.list sort validation/invalid-type", 20);
       index.put("lenses.list sort validation/invalid-value", 66);
-      index.put("lenses.list sort validation/invalid-value duplicate", 127);
+      index.put("lenses.list sort validation/invalid-value duplicate", 128);
       index.put("lenses.list sort validation/too-big", 95);
       index.put("lenses.update  validation/invalid-type", 18);
       index.put("lenses.update  validation/unknown-field", 117);
@@ -1098,7 +1099,7 @@ final class MockValidationMessages {
       index.put("policies.list pageSize validation/too-small", 112);
       index.put("policies.list sort validation/invalid-type", 20);
       index.put("policies.list sort validation/invalid-value", 66);
-      index.put("policies.list sort validation/invalid-value duplicate", 127);
+      index.put("policies.list sort validation/invalid-value duplicate", 128);
       index.put("policies.list sort validation/too-big", 95);
       index.put("policies.reset  validation/invalid-type", 18);
       index.put("policies.reset  validation/unknown-field", 117);
@@ -1360,14 +1361,14 @@ final class MockValidationMessages {
       index.put("projects.replaceSettings settings.nativeApps validation/invalid-type", 16);
       index.put("projects.replaceSettings settings.origins validation/invalid-type", 15);
       index.put("projects.replaceSettings settings.origins validation/too-big", 75);
-      index.put("projects.replaceSettings settings.origins.* validation/invalid-format", 125);
+      index.put("projects.replaceSettings settings.origins.* validation/invalid-format", 126);
       index.put("projects.replaceSettings settings.origins.* validation/invalid-type", 20);
       index.put("projects.replaceSettings settings.origins.* validation/too-big", 98);
       index.put("projects.replaceSettings settings.remoteUrlRule validation/invalid-type", 18);
       index.put("projects.replaceSettings settings.remoteUrlRule.domains validation/invalid-type", 15);
       index.put("projects.replaceSettings settings.remoteUrlRule.domains validation/too-big", 72);
       index.put("projects.replaceSettings settings.remoteUrlRule.domains validation/too-small", 109);
-      index.put("projects.replaceSettings settings.remoteUrlRule.domains.* validation/invalid-format", 121);
+      index.put("projects.replaceSettings settings.remoteUrlRule.domains.* validation/invalid-format", 122);
       index.put("projects.replaceSettings settings.remoteUrlRule.domains.* validation/invalid-type", 20);
       index.put("projects.replaceSettings settings.remoteUrlRule.mode validation/invalid-value", 25);
       index.put("projects.replaceSettings settings.retainContent validation/invalid-type", 16);
@@ -1379,9 +1380,9 @@ final class MockValidationMessages {
       index.put("projects.replaceSettings settings.theme.colorScheme validation/invalid-value", 28);
       index.put("projects.replaceSettings settings.theme.dark validation/invalid-type", 18);
       index.put("projects.replaceSettings settings.theme.dark validation/unknown-field", 117);
-      index.put("projects.replaceSettings settings.theme.dark.primary validation/invalid-format", 122);
+      index.put("projects.replaceSettings settings.theme.dark.primary validation/invalid-format", 123);
       index.put("projects.replaceSettings settings.theme.dark.primary validation/invalid-type", 20);
-      index.put("projects.replaceSettings settings.theme.dark.surface validation/invalid-format", 122);
+      index.put("projects.replaceSettings settings.theme.dark.surface validation/invalid-format", 123);
       index.put("projects.replaceSettings settings.theme.dark.surface validation/invalid-type", 20);
       index.put("projects.replaceSettings settings.theme.fontFamily validation/invalid-type", 20);
       index.put("projects.replaceSettings settings.theme.fontFamily validation/too-big", 92);
@@ -1393,9 +1394,9 @@ final class MockValidationMessages {
 
   private static final class Keys3 {
     static void add(Map<String, Integer> index) {
-      index.put("projects.replaceSettings settings.theme.light.primary validation/invalid-format", 122);
+      index.put("projects.replaceSettings settings.theme.light.primary validation/invalid-format", 123);
       index.put("projects.replaceSettings settings.theme.light.primary validation/invalid-type", 20);
-      index.put("projects.replaceSettings settings.theme.light.surface validation/invalid-format", 122);
+      index.put("projects.replaceSettings settings.theme.light.surface validation/invalid-format", 123);
       index.put("projects.replaceSettings settings.theme.light.surface validation/invalid-type", 20);
       index.put("projects.replaceSettings settings.theme.radius validation/invalid-type", 22);
       index.put("projects.replaceSettings settings.theme.radius validation/too-big", 86);
@@ -1497,14 +1498,14 @@ final class MockValidationMessages {
       index.put("projects.updateSettings settings.nativeApps validation/invalid-type", 16);
       index.put("projects.updateSettings settings.origins validation/invalid-type", 15);
       index.put("projects.updateSettings settings.origins validation/too-big", 75);
-      index.put("projects.updateSettings settings.origins.* validation/invalid-format", 125);
+      index.put("projects.updateSettings settings.origins.* validation/invalid-format", 126);
       index.put("projects.updateSettings settings.origins.* validation/invalid-type", 20);
       index.put("projects.updateSettings settings.origins.* validation/too-big", 98);
       index.put("projects.updateSettings settings.remoteUrlRule validation/invalid-type", 18);
       index.put("projects.updateSettings settings.remoteUrlRule.domains validation/invalid-type", 15);
       index.put("projects.updateSettings settings.remoteUrlRule.domains validation/too-big", 72);
       index.put("projects.updateSettings settings.remoteUrlRule.domains validation/too-small", 109);
-      index.put("projects.updateSettings settings.remoteUrlRule.domains.* validation/invalid-format", 121);
+      index.put("projects.updateSettings settings.remoteUrlRule.domains.* validation/invalid-format", 122);
       index.put("projects.updateSettings settings.remoteUrlRule.domains.* validation/invalid-type", 20);
       index.put("projects.updateSettings settings.remoteUrlRule.mode validation/invalid-value", 25);
       index.put("projects.updateSettings settings.retainContent validation/invalid-type", 16);
@@ -1516,18 +1517,18 @@ final class MockValidationMessages {
       index.put("projects.updateSettings settings.theme.colorScheme validation/invalid-value", 28);
       index.put("projects.updateSettings settings.theme.dark validation/invalid-type", 18);
       index.put("projects.updateSettings settings.theme.dark validation/unknown-field", 117);
-      index.put("projects.updateSettings settings.theme.dark.primary validation/invalid-format", 122);
+      index.put("projects.updateSettings settings.theme.dark.primary validation/invalid-format", 123);
       index.put("projects.updateSettings settings.theme.dark.primary validation/invalid-type", 20);
-      index.put("projects.updateSettings settings.theme.dark.surface validation/invalid-format", 122);
+      index.put("projects.updateSettings settings.theme.dark.surface validation/invalid-format", 123);
       index.put("projects.updateSettings settings.theme.dark.surface validation/invalid-type", 20);
       index.put("projects.updateSettings settings.theme.fontFamily validation/invalid-type", 20);
       index.put("projects.updateSettings settings.theme.fontFamily validation/too-big", 92);
       index.put("projects.updateSettings settings.theme.fontFamily validation/too-small", 115);
       index.put("projects.updateSettings settings.theme.light validation/invalid-type", 18);
       index.put("projects.updateSettings settings.theme.light validation/unknown-field", 117);
-      index.put("projects.updateSettings settings.theme.light.primary validation/invalid-format", 122);
+      index.put("projects.updateSettings settings.theme.light.primary validation/invalid-format", 123);
       index.put("projects.updateSettings settings.theme.light.primary validation/invalid-type", 20);
-      index.put("projects.updateSettings settings.theme.light.surface validation/invalid-format", 122);
+      index.put("projects.updateSettings settings.theme.light.surface validation/invalid-format", 123);
       index.put("projects.updateSettings settings.theme.light.surface validation/invalid-type", 20);
       index.put("projects.updateSettings settings.theme.radius validation/invalid-type", 22);
       index.put("projects.updateSettings settings.theme.radius validation/too-big", 86);
@@ -1561,7 +1562,7 @@ final class MockValidationMessages {
       index.put("threads.update status validation/invalid-value", 38);
       index.put("threads.update title validation/invalid-type", 20);
       index.put("threads.update title validation/too-big", 100);
-      index.put("threads.update url validation/invalid-format", 124);
+      index.put("threads.update url validation/invalid-format", 125);
       index.put("threads.update url validation/invalid-type", 20);
       index.put("threads.update url validation/too-big", 97);
       index.put("uploaders.create  validation/invalid-type", 18);
@@ -1570,7 +1571,7 @@ final class MockValidationMessages {
       index.put("uploaders.create allowOverwrite validation/invalid-type", 16);
       index.put("uploaders.create allowedContentTypes validation/invalid-type", 15);
       index.put("uploaders.create allowedContentTypes validation/too-big", 77);
-      index.put("uploaders.create allowedContentTypes.* validation/invalid-format", 119);
+      index.put("uploaders.create allowedContentTypes.* validation/invalid-format", 120);
       index.put("uploaders.create allowedContentTypes.* validation/invalid-type", 20);
       index.put("uploaders.create dailyUploadLimit validation/invalid-type", 22);
       index.put("uploaders.create dailyUploadLimit validation/too-big", 82);
@@ -1578,7 +1579,7 @@ final class MockValidationMessages {
       index.put("uploaders.create enabled validation/invalid-type", 16);
       index.put("uploaders.create folderId validation/invalid-format", 56);
       index.put("uploaders.create folderId validation/invalid-type", 20);
-      index.put("uploaders.create key validation/invalid-format", 126);
+      index.put("uploaders.create key validation/invalid-format", 127);
       index.put("uploaders.create key validation/invalid-type", 20);
       index.put("uploaders.create key validation/too-big", 105);
       index.put("uploaders.create key validation/too-small", 115);
@@ -1590,7 +1591,7 @@ final class MockValidationMessages {
       index.put("uploaders.create policyId validation/invalid-format", 57);
       index.put("uploaders.create policyId validation/invalid-type", 20);
       index.put("uploaders.create processingOptions validation/invalid-type", 18);
-      index.put("uploaders.create processingOptions validation/unknown-field", 117);
+      index.put("uploaders.create processingOptions validation/unknown-field", 118);
       index.put("uploaders.create processingOptions.features validation/invalid-type", 18);
       index.put("uploaders.create processingOptions.features validation/unknown-field", 117);
       index.put("uploaders.create processingOptions.features.autoTagging validation/invalid-type", 18);
@@ -1628,7 +1629,7 @@ final class MockValidationMessages {
       index.put("uploaders.ensure uploaders.*.allowOverwrite validation/invalid-type", 16);
       index.put("uploaders.ensure uploaders.*.allowedContentTypes validation/invalid-type", 15);
       index.put("uploaders.ensure uploaders.*.allowedContentTypes validation/too-big", 77);
-      index.put("uploaders.ensure uploaders.*.allowedContentTypes.* validation/invalid-format", 119);
+      index.put("uploaders.ensure uploaders.*.allowedContentTypes.* validation/invalid-format", 120);
       index.put("uploaders.ensure uploaders.*.allowedContentTypes.* validation/invalid-type", 20);
       index.put("uploaders.ensure uploaders.*.dailyUploadLimit validation/invalid-type", 22);
       index.put("uploaders.ensure uploaders.*.dailyUploadLimit validation/too-big", 82);
@@ -1636,7 +1637,7 @@ final class MockValidationMessages {
       index.put("uploaders.ensure uploaders.*.enabled validation/invalid-type", 16);
       index.put("uploaders.ensure uploaders.*.folderId validation/invalid-format", 56);
       index.put("uploaders.ensure uploaders.*.folderId validation/invalid-type", 20);
-      index.put("uploaders.ensure uploaders.*.key validation/invalid-format", 126);
+      index.put("uploaders.ensure uploaders.*.key validation/invalid-format", 127);
       index.put("uploaders.ensure uploaders.*.key validation/invalid-type", 20);
       index.put("uploaders.ensure uploaders.*.key validation/too-big", 105);
       index.put("uploaders.ensure uploaders.*.key validation/too-small", 115);
@@ -1648,7 +1649,7 @@ final class MockValidationMessages {
       index.put("uploaders.ensure uploaders.*.policyId validation/invalid-format", 57);
       index.put("uploaders.ensure uploaders.*.policyId validation/invalid-type", 20);
       index.put("uploaders.ensure uploaders.*.processingOptions validation/invalid-type", 18);
-      index.put("uploaders.ensure uploaders.*.processingOptions validation/unknown-field", 117);
+      index.put("uploaders.ensure uploaders.*.processingOptions validation/unknown-field", 118);
       index.put("uploaders.ensure uploaders.*.processingOptions.features validation/invalid-type", 18);
       index.put("uploaders.ensure uploaders.*.processingOptions.features validation/unknown-field", 117);
       index.put("uploaders.ensure uploaders.*.processingOptions.features.autoTagging validation/invalid-type", 18);
@@ -1684,7 +1685,7 @@ final class MockValidationMessages {
       index.put("uploaders.list pageSize validation/too-small", 112);
       index.put("uploaders.list sort validation/invalid-type", 20);
       index.put("uploaders.list sort validation/invalid-value", 66);
-      index.put("uploaders.list sort validation/invalid-value duplicate", 127);
+      index.put("uploaders.list sort validation/invalid-value duplicate", 128);
       index.put("uploaders.list sort validation/too-big", 95);
       index.put("uploaders.update  validation/invalid-type", 18);
       index.put("uploaders.update  validation/unknown-field", 117);
@@ -1692,7 +1693,7 @@ final class MockValidationMessages {
       index.put("uploaders.update allowOverwrite validation/invalid-type", 16);
       index.put("uploaders.update allowedContentTypes validation/invalid-type", 15);
       index.put("uploaders.update allowedContentTypes validation/too-big", 77);
-      index.put("uploaders.update allowedContentTypes.* validation/invalid-format", 119);
+      index.put("uploaders.update allowedContentTypes.* validation/invalid-format", 120);
       index.put("uploaders.update allowedContentTypes.* validation/invalid-type", 20);
       index.put("uploaders.update dailyUploadLimit validation/invalid-type", 22);
       index.put("uploaders.update dailyUploadLimit validation/too-big", 82);
@@ -1708,7 +1709,7 @@ final class MockValidationMessages {
       index.put("uploaders.update policyId validation/invalid-format", 57);
       index.put("uploaders.update policyId validation/invalid-type", 20);
       index.put("uploaders.update processingOptions validation/invalid-type", 18);
-      index.put("uploaders.update processingOptions validation/unknown-field", 117);
+      index.put("uploaders.update processingOptions validation/unknown-field", 118);
       index.put("uploaders.update processingOptions.features validation/invalid-type", 18);
       index.put("uploaders.update processingOptions.features validation/unknown-field", 117);
       index.put("uploaders.update processingOptions.features.autoTagging validation/invalid-type", 18);

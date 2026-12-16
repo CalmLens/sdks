@@ -1429,6 +1429,7 @@ final class MockApi {
       JsonElement declared = t.get("sizeInBytes");
       checkUploadSize(assetType(mime), mime, declared instanceof JsonPrimitive d && d.isNumber() ? d.getAsLong() : size, true);
     }
+    checkProcessingOptions(o.get("processingOptions"), "processingOptions");
     if (str(o, "uploaderId") != null) {
       JsonElement declaredTotal = t.get("totalSizeInBytes");
       Long uploadSize = !rawUpload ? null : multipart && declaredTotal != null ? Long.valueOf(declaredTotal.getAsLong()) : Long.valueOf(size);
@@ -4659,6 +4660,11 @@ final class MockApi {
     for (String key : body.keySet()) if (!keys.contains(key)) throw Failure.unknownField(path, key);
   }
 
+  private static void checkProcessingOptions(JsonElement value, String path) throws Failure {
+    if (value != null && !value.isJsonNull())
+      rejectUnknownKeys(checkObject(value, path), path, List.of("retainContent", "storeSensitiveMetadata", "features"));
+  }
+
   private static JsonObject checkObject(JsonElement value, String path) throws Failure {
     if (value == null || !value.isJsonObject()) throw Failure.validation("validation/invalid-type", path, value);
     return value.getAsJsonObject();
@@ -5390,6 +5396,7 @@ final class MockApi {
       "allowOverwrite", "dailyUploadLimit");
 
   private static JsonObject normalizeUploaderValues(JsonObject definition, String prefix) throws Failure {
+    checkProcessingOptions(definition.get("processingOptions"), prefix + "processingOptions");
     String key = str(definition, "key");
     if (!isString(definition.get("key"))) throw Failure.validation("validation/invalid-type", prefix + "key", definition.get("key"));
     if (key.isEmpty()) throw Failure.validation("validation/too-small", prefix + "key", definition.get("key"));

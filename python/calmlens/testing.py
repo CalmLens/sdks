@@ -1885,6 +1885,11 @@ def _reject_unknown_keys(body: Mapping[str, Any], path: str, keys: Iterable[str]
         raise _invalid_field("validation/unknown-field", path, body, unknown)
 
 
+def _check_processing_options(value: Any, path: str = "processingOptions") -> None:
+    if value is not None:
+        _reject_unknown_keys(_check_object(value, path), path, ("retainContent", "storeSensitiveMetadata", "features"))
+
+
 def _check_object(value: Any, path: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise _invalid_field("validation/invalid-type", path, value)
@@ -3467,6 +3472,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
     def _create_asset(self, upload: str, content_type: str, query: dict[str, Any], body: dict[str, Any],
                       raw: bytes | None, now: int) -> dict[str, Any]:
         options, content, multipart, final, total = self._upload_fields(upload, content_type, query, body, raw)
+        _check_processing_options(options.get("processingOptions"))
         # Like the API's schema, the sizes and a first part's number are whole numbers from 1, read
         # as numbers (in the query of an upload form, or the JSON body).
         sizes = query if upload in ("content", "part") else body
@@ -5483,6 +5489,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             "allowOverwrite", "dailyUploadLimit",
         )
         _reject_unknown_keys(definition, path, allowed)
+        _check_processing_options(definition.get("processingOptions"), f"{path}.processingOptions" if path else "processingOptions")
         key = definition.get("key", _ABSENT)
         if not isinstance(key, str):
             raise _invalid_field("validation/invalid-type", f"{path}.key" if path else "key", key)

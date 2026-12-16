@@ -1778,6 +1778,7 @@ module CalmLens
         invalid!('validation/invalid-type', path, definition) unless definition.is_a?(Hash)
         allowed_keys = (allow_revision ? ['revision'] : []) + UPLOADER_DEFINITION_KEYS
         reject_unknown_keys(definition, path, allowed_keys)
+        check_processing_options(definition['processingOptions'], path.empty? ? 'processingOptions' : "#{path}.processingOptions")
         check_uploader_names(definition, path)
         values = uploader_values(definition)
         limited = ![nil, 0].include?(values['dailyUploadLimit'])
@@ -2495,6 +2496,7 @@ module CalmLens
       # types and sizes it doesn't accept. A server upload without one may name one of the
       # project's projects.
       def apply_uploader(fields, data = nil)
+        check_processing_options(fields['processingOptions'])
         return fields unless fields['uploaderId']
 
         uploader = @uploaders.values.find { |item| item['id'] == fields['uploaderId'] }
@@ -3827,6 +3829,13 @@ module CalmLens
       def reject_unknown_keys(object, path, keys)
         unknown = object.keys.find { |key| !keys.include?(key) }
         invalid!('validation/unknown-field', path, object, key: unknown) if unknown
+      end
+
+      def check_processing_options(value, path = 'processingOptions')
+        return if value.nil?
+
+        check_object(value, path)
+        reject_unknown_keys(value, path, %w[retainContent storeSensitiveMetadata features])
       end
 
       def check_object(value, path)

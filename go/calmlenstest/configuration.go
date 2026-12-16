@@ -88,6 +88,9 @@ func (m *MockServerClient) parseUploaderDefinition(definition map[string]any, pa
 			return nil, unknownField(path, "revision")
 		}
 	}
+	if err := checkProcessingOptions(definition["processingOptions"], fieldPath("processingOptions")); err != nil {
+		return nil, err
+	}
 	key, isKey := definition["key"].(string)
 	switch {
 	case !isKey:
@@ -278,6 +281,9 @@ func (m *MockServerClient) ensureUploaders(body calmlens.JSON, now int64) (any, 
 // upload sets its own, and refuses types and sizes it doesn't accept. mime and size describe the
 // upload's content, when hasContent. options is returned as it is without an uploader.
 func (m *MockServerClient) applyUploader(options calmlens.JSON, hasContent bool, mime string, size int64) (calmlens.JSON, error) {
+	if err := checkProcessingOptions(options["processingOptions"], "processingOptions"); err != nil {
+		return nil, err
+	}
 	id := text(options["uploaderId"])
 	if id == "" {
 		return options, nil
@@ -894,4 +900,15 @@ func (m *MockServerClient) deleteMetadataField(id string, q url.Values) (any, er
 	m.config.fields = remaining
 	m.config.revision++
 	return m.metadataFields(), nil
+}
+
+func checkProcessingOptions(value any, path string) error {
+	if value == nil {
+		return nil
+	}
+	options, err := checkObject(value, path)
+	if err != nil {
+		return err
+	}
+	return rejectUnknownKeys(options, path, []string{"retainContent", "storeSensitiveMetadata", "features"})
 }

@@ -1364,6 +1364,12 @@ const rejectUnknownKeys = (
   if (unknown !== undefined) throw invalidField("validation/unknown-field", path, body, unknown);
 };
 
+const checkProcessingOptions = (value: unknown, path: string) => {
+  if (value == null) return;
+  if (!isPlainObject(value)) throw invalidField("validation/invalid-type", path, value);
+  rejectUnknownKeys(value, path, ["retainContent", "storeSensitiveMetadata", "features"]);
+};
+
 const checkObject = (value: unknown, path: string): Record<string, unknown> => {
   if (!isPlainObject(value)) throw invalidField("validation/invalid-type", path, value);
   return value;
@@ -5515,6 +5521,7 @@ export class MockCalmLensApi {
 
   private async createAsset(request: MockRequest): Promise<Asset> {
     const sent = this.uploadFields(request);
+    checkProcessingOptions(sent.processingOptions, "processingOptions");
     const fields = this.applyUploader(sent);
     if (fields.type === "bundle") {
       // Like the API (privatePostUploadAsset.ts), a bundle can't be a sub-asset of another.
@@ -7180,6 +7187,7 @@ export class MockCalmLensApi {
     ];
     rejectUnknownKeys(definition, path, allowedKeys);
     const fieldPath = (name: string) => (path ? `${path}.${name}` : name);
+    checkProcessingOptions(definition.processingOptions, fieldPath("processingOptions"));
     if (typeof definition.key !== "string")
       throw invalidField("validation/invalid-type", fieldPath("key"), definition.key);
     if (!definition.key)

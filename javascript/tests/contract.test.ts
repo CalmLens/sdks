@@ -457,6 +457,30 @@ describe("mock validation messages", () => {
       message: string;
     }[];
   } = testdata("mock-validation.json");
+  test("asset and uploader mocks return the API processing option correction", async () => {
+    const mock = new MockCalmLensServerClient({
+      apiKey: createMockApiKey(),
+      projectId: "project-1",
+    });
+    for (const operation of ["assets.create", "uploaders.create"]) {
+      const { path, code, message, value } = cases.find(
+        (entry) => entry.operation === operation && entry.key === "keepContentAfterProcessing",
+      )!;
+      const processingOptions = value as never;
+      const request =
+        operation === "assets.create"
+          ? mock.assets.create({
+              name: "post.txt",
+              content: { plainText: "hello", type: "text/plain" },
+              processingOptions,
+            })
+          : mock.uploaders.create({ key: "photos", name: "Photos", processingOptions });
+      await expect(request).rejects.toMatchObject({
+        code: "validation/invalid-request",
+        details: { issues: [{ path, code, message }] },
+      });
+    }
+  });
   for (const { operation, path, code, value, key, variant, message } of cases) {
     test(`${operation} ${path || "(request)"} ${code} ${variant ?? ""} ${JSON.stringify(value)}`, () => {
       expect(mockValidationMessage(operation, path, code, value, key, variant)).toBe(message);
