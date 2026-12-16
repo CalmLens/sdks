@@ -1,3 +1,9 @@
+## 0.60.0
+
+### Minor Changes
+
+- fb4a442: Preserve inline CSS theme variables in Svelte CalmLensComments during initialPage hydration, avoid duplicate calmlens-load-error events on origin errors, hide picker empty state when subfolders exist, add Svelte per-widget subpath exports and tree-shaking, serve plaintext-document /rendered consistently in mock clients, and fix PHP Cdn overlay validation on percent-encoded strings.
+
 ## 0.59.0
 
 ### Minor Changes
