@@ -169,7 +169,7 @@ const FIRST_PARTY_COOKIES = {
 	},
 	AD_VISIT: {
 		name: "CL_adVisit",
-		description: "Counts visits from ads through sign-in and signup by advertising platform",
+		description: "Counts visits from ads through sign-in and signup by advertising platform, and records the platform and campaign on your account if you sign up",
 		expirationDescription: "1 day",
 		expirationMs: DAY_MS,
 		type: "marketing",
