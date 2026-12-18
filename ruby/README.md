@@ -69,7 +69,7 @@ New statuses and fields may appear in later API versions. The SDK returns them u
 - [Wait for a queued decision](https://calmlens.com/docs/sdk/ruby#waiting-for-a-decision) or [receive it by webhook](https://calmlens.com/docs/guides/webhooks).
 - [Stream uploads from any IO](https://calmlens.com/docs/sdk/ruby/reference#upload-content). Content larger than `part_size_bytes:` (8 MiB) that can be read again, such as a String or a File, goes in [parts](https://calmlens.com/docs/guides/multipart-uploads) automatically, each retried on its own and resumable with the same idempotency key.
 - [Moderate replies with their conversation](https://calmlens.com/docs/sdk/ruby/reference#conversation-context).
-- [Sign client tokens](https://calmlens.com/docs/sdk/ruby/reference#client-tokens) for browser uploads, the media picker, and discussions.
+- [Sign client tokens](https://calmlens.com/docs/sdk/ruby/reference#client-tokens-and-authors) for browser uploads, the media picker, and discussions.
 - [Record reviewer decisions](https://calmlens.com/docs/sdk/ruby/reference#reviewer-decisions).
 - [Serve content from the CDN](https://calmlens.com/docs/sdk/ruby#cdn-methods), with [lenses, transforms and signed URLs](https://calmlens.com/docs/sdk/ruby/reference#cdn-urls) and [age-restricted delivery](https://calmlens.com/docs/guides/delivering-assets#age-restricted-assets).
 - [Organise assets in folders](https://calmlens.com/docs/sdk/ruby/reference#folders), [search them](https://calmlens.com/docs/guides/search) and [page through lists](https://calmlens.com/docs/sdk/ruby#pagination) with `auto_paging_each`.
