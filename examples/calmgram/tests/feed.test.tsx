@@ -33,16 +33,18 @@ const card = (status: Post["status"], viewer: string | null) =>
     ).toString(),
   );
 
-test("the photo feed shows only the examples that are photographs", () => {
+test("the photo feed shows only the examples that are image posts", () => {
   const shown = exampleFeedFor(0)
     .filter(isExamplePhoto)
     .map((example) => example.exampleId);
   expect(shown).toContain("garden");
   expect(shown).toContain("kitten");
-  // Text, video and illustration examples stay in the moderation queue only.
+  expect(shown).toContain("concert");
+  // Text, video, document, website and voice examples stay in the moderation queue only, even
+  // when a photo illustrates them.
   expect(shown).not.toContain("obituary");
   expect(shown).not.toContain("battlefield");
-  expect(shown).not.toContain("birthday");
+  expect(shown).not.toContain("website-recipe");
 });
 
 test("the author can delete a post that wasn't published, and retry one that failed", async () => {

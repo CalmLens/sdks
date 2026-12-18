@@ -1,5 +1,5 @@
 import type { Post } from "./data";
-import { PHOTOGRAPHS } from "./example-artwork";
+import { examplePostAssetType } from "./example-artwork";
 import data from "./example-data.json";
 export const EXAMPLE_AUTHORS = new Set(data.feed.map((post) => post.author));
 export const EXAMPLE_POSTS_BY_ID = new Map(data.posts.map((post) => [post.id, post]));
@@ -12,21 +12,13 @@ export const exampleFeedFor = (anchor: number): Post[] =>
 export const exampleContentType = (post: Post) => {
   const media = post.exampleId ? EXAMPLE_POSTS_BY_ID.get(post.exampleId)?.media : undefined;
   if (!post.exampleId) return "Image";
-  if (!media) return "Text";
-  return (
-    (
-      { voice: "Audio", video: "Video", document: "Document", website: "Website" } as Record<
-        string,
-        string
-      >
-    )[media] ?? "Image"
-  );
+  return examplePostAssetType(media);
 };
 
-/** Example posts that are photographs, the only examples a photo feed shows. */
+/** Example image posts, the only examples a photo feed shows. */
 export const isExamplePhoto = (post: Post) => {
   const media = post.exampleId ? EXAMPLE_POSTS_BY_ID.get(post.exampleId)?.media : undefined;
-  return !!media && PHOTOGRAPHS.includes(media);
+  return !!media && examplePostAssetType(media) === "Image";
 };
 
 /**

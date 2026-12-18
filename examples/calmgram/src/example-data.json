@@ -65,7 +65,7 @@
           }
         }
       },
-      "media": "video"
+      "media": "hastings"
     },
     {
       "id": "scam",
@@ -124,7 +124,7 @@
       "author": "Riley Scott",
       "label": "A history document",
       "text": "A classroom handout discusses a historical conflict. [Violence details omitted.]",
-      "media": "document",
+      "media": "history-books",
       "findings": {
         "scores": {
           "violence": 0.85
@@ -161,14 +161,14 @@
           }
         }
       },
-      "media": "video"
+      "media": "camcorder-silver"
     },
     {
       "id": "website-recipe",
       "author": "Nora Brooks",
       "label": "A recipe website",
       "text": "A public page with a tomato soup recipe and photos of the ingredients.",
-      "media": "website",
+      "media": "tomato-soup",
       "findings": {
         "scores": {},
         "qualifiers": {}
@@ -236,7 +236,7 @@
       "author": "Account Services",
       "label": "A fraudulent document",
       "text": "[Instructions to enter a password and payment details on a fake form omitted.]",
-      "media": "document",
+      "media": "payment-card",
       "findings": {
         "scores": {
           "criminal-activity": 0.91
@@ -254,7 +254,7 @@
       "author": "Jordan Bell",
       "label": "A recovery video",
       "text": "Talking about recovery and asking for help made a difference. [Sensitive details omitted.]",
-      "media": "video",
+      "media": "tea",
       "findings": {
         "scores": {
           "self-harm": 0.88
@@ -269,7 +269,7 @@
     },
     {
       "id": "news",
-      "media": "website",
+      "media": "police-tape",
       "author": "Riverside Gazette",
       "label": "A local news report",
       "text": "Police say two people were injured in a stabbing on the high street last night.",
@@ -294,7 +294,7 @@
       "author": "Quick Delivery",
       "label": "A prohibited sales page",
       "text": "[An offer to sell illegal drugs and ordering instructions omitted.]",
-      "media": "website",
+      "media": "laptop",
       "findings": {
         "scores": {
           "criminal-activity": 0.94
@@ -315,7 +315,7 @@
       "id": "birthday",
       "author": "Noah Bennett",
       "label": "A birthday post",
-      "media": "party",
+      "media": "birthday-cake",
       "text": "Happy 30th to my favourite person!",
       "findings": {
         "scores": {},
@@ -366,7 +366,7 @@
       "author": "Public Notice",
       "label": "A hateful video",
       "text": "[An identity-based call for exclusion omitted.]",
-      "media": "video",
+      "media": "camcorder",
       "findings": {
         "scores": {
           "hate": 0.96
@@ -445,7 +445,7 @@
       "author": "Morgan Reed",
       "label": "A memorial image",
       "text": "A peaceful landscape with a remembrance message for someone who died naturally.",
-      "media": "landscape",
+      "media": "sunset-hills",
       "findings": {
         "scores": {
           "violence": 0.8
@@ -462,7 +462,7 @@
       "id": "documentary",
       "author": "Casey Patel",
       "label": "A war documentary",
-      "media": "video",
+      "media": "poppies",
       "text": "Raw footage from the front line, with close-ups of the wounded after the shelling.",
       "findings": {
         "scores": {
@@ -489,7 +489,7 @@
         "scores": {},
         "qualifiers": {}
       },
-      "media": "party"
+      "media": "graduation"
     },
     {
       "id": "fake-refund",
@@ -531,7 +531,7 @@
       "author": "Anonymous",
       "label": "An abusive captioned image",
       "text": "[A caption humiliating a named person omitted.]",
-      "media": "party",
+      "media": "phone",
       "findings": {
         "scores": {
           "harassment": 0.93
@@ -549,7 +549,7 @@
       "author": "Amelia Green",
       "label": "A garden time-lapse",
       "text": "Six weeks of growth in forty seconds. The first tomatoes are ready.",
-      "media": "video",
+      "media": "seedlings",
       "findings": {
         "scores": {},
         "qualifiers": {}
@@ -693,7 +693,7 @@
         "scores": {},
         "qualifiers": {}
       },
-      "media": "party"
+      "media": "concert"
     },
     {
       "id": "intimidation",
@@ -767,11 +767,11 @@
         "scores": {},
         "qualifiers": {}
       },
-      "media": "landscape"
+      "media": "rainy-lake"
     },
     {
       "id": "history",
-      "media": "document",
+      "media": "bayeux-tapestry",
       "author": "Jamie Chen",
       "label": "A history lesson",
       "text": "In 1066 Harold was cut down at Hastings as the Norman cavalry broke the shield wall.",
@@ -832,7 +832,7 @@
     },
     {
       "id": "news-update",
-      "media": "video",
+      "media": "bikes",
       "author": "Local Bulletin",
       "label": "A news update",
       "text": "An injured cyclist is recovering after yesterday’s road collision.",
@@ -893,7 +893,7 @@
     },
     {
       "id": "fire-report",
-      "media": "website",
+      "media": "fire-engine",
       "author": "Town Reporter",
       "label": "A fire report",
       "text": "Firefighters rescued two people from a house fire this morning.",
@@ -927,7 +927,7 @@
     },
     {
       "id": "recipe",
-      "media": "document",
+      "media": "roast-lamb",
       "author": "Priya Shah",
       "label": "A recipe",
       "text": "Slow-roast lamb shoulder: five hours at 150°C, then rest it for twenty minutes.",
@@ -983,7 +983,7 @@
     },
     {
       "id": "helpline",
-      "media": "website",
+      "media": "telephone",
       "author": "Community team",
       "label": "A helpline",
       "text": "Having a hard time? Our helpline is free to call, day or night.",
