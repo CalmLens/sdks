@@ -1,5 +1,11 @@
 # @calmlens/sdk-ruby
 
+## 0.62.1
+
+### Patch Changes
+
+- 43116cc: Publishes the Reviews widget and review support from 0.62.0 to every package registry.
+
 ## 0.62.0
 
 ### Minor Changes

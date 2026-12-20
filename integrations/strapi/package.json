@@ -1,6 +1,6 @@
 {
   "name": "@calmlens/strapi-plugin",
-  "version": "0.62.0",
+  "version": "0.62.1",
   "description": "CalmLens moderation for Strapi 5: moderates content before it's published, applies reviewers' later decisions, and stores Media Library files in CalmLens.",
   "license": "MIT",
   "homepage": "https://calmlens.com/docs/integrations/strapi",
