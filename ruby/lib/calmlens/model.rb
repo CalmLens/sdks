@@ -27,6 +27,9 @@ module CalmLens
   #   in { classification: { moderation: { status: 'allowed' } } } then publish(asset)
   #   end
   class Model
+    DIGIT_NAMES = %w[zero one two three four five six seven eight nine].freeze
+    private_constant :DIGIT_NAMES
+
     # The model classes, generated from the API's schemas in lib/calmlens/models.rb.
     @fields = {}.freeze
 
@@ -35,9 +38,15 @@ module CalmLens
       # @api private
       attr_reader :fields
 
-      # The reader name of an API key: `projectId` → `project_id`, `self-harm` → `self_harm`.
+      # The reader name of an API key: `projectId` → `project_id`, `self-harm` → `self_harm`, and a
+      # digit, such as a rating count's `1`, its word (`one`), as the other SDKs name it.
       # @api private
-      def field_name(key) = key.to_s.gsub(/([a-z\d])([A-Z])/, '\1_\2').tr('-', '_').downcase
+      def field_name(key)
+        name = key.to_s
+        return DIGIT_NAMES[name.to_i] if name.match?(/\A\d\z/)
+
+        name.gsub(/([a-z\d])([A-Z])/, '\1_\2').tr('-', '_').downcase
+      end
 
       # Declares the fields of a generated class and their readers. A field whose name is already a
       # public method (`hash`) has no reader; read it with `[]`.

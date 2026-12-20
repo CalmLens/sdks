@@ -29,7 +29,6 @@ module CalmLens
   class DiscussionPostPage < Page; end
   class DiscussionSettings < Model; end
   class DiscussionThread < Model; end
-  class RatingSummary < Model; end
   class DiscussionThreadPage < Page; end
   class Event < Model; end
   class EventPage < Page; end
@@ -76,6 +75,7 @@ module CalmLens
   class DiscussionImportResult::Failed < Model; end
   class DiscussionPost::Author < Model; end
   class DiscussionSettings::SignIn < Model; end
+  class DiscussionThread::RatingSummary < Model; end
   class Event::Actor < Model; end
   class Event::Fact < Model; end
   class Event::Resource < Model; end
@@ -106,6 +106,7 @@ module CalmLens
   class Classification::LinkDetection::QrCode < Model; end
   class Classification::Ocr::TextRegion < Model; end
   class Classification::PersonDetection::Person < Model; end
+  class DiscussionThread::RatingSummary::Counts < Model; end
   class Moderation::Automated::Policy < Model; end
   class Moderation::History::Actor < Model; end
   class Moderation::Raw::HashMatch < Model; end
@@ -395,16 +396,10 @@ module CalmLens
     status: ["status", nil],
     premoderation: ["premoderation", nil],
     post_count: ["postCount", nil],
-    rating_summary: ["ratingSummary", [:model, "CalmLens::RatingSummary"]],
+    rating_summary: ["ratingSummary", [:model, "CalmLens::DiscussionThread::RatingSummary"]],
     created_at: ["createdAt", nil],
     last_post_at: ["lastPostAt", nil],
     revision: ["revision", nil]
-  )
-
-  RatingSummary.declare(
-    count: ["count", nil],
-    average: ["average", nil],
-    counts: ["counts", nil]
   )
 
   DiscussionThreadPage.declare(
@@ -762,6 +757,12 @@ module CalmLens
     email: ["email", nil]
   )
 
+  DiscussionThread::RatingSummary.declare(
+    count: ["count", nil],
+    average: ["average", nil],
+    counts: ["counts", [:model, "CalmLens::DiscussionThread::RatingSummary::Counts"]]
+  )
+
   Event::Actor.declare(
     type: ["type", nil],
     id: ["id", nil]
@@ -981,6 +982,14 @@ module CalmLens
   Classification::PersonDetection::Person.declare(
     box: ["box", [:model, "CalmLens::Classification::Ocr::TextRegion::Box"]],
     confidence: ["confidence", nil]
+  )
+
+  DiscussionThread::RatingSummary::Counts.declare(
+    one: ["1", nil],
+    two: ["2", nil],
+    three: ["3", nil],
+    four: ["4", nil],
+    five: ["5", nil]
   )
 
   Moderation::Automated::Policy.declare(

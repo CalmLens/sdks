@@ -246,15 +246,10 @@ module CalmLens
     def status: () -> discussion_thread_status
     def premoderation: () -> discussion_premoderation?
     def post_count: () -> Integer
-    def rating_summary: () -> RatingSummary
+    def rating_summary: () -> DiscussionThread::RatingSummary
     def created_at: () -> Integer
     def last_post_at: () -> Integer?
     def revision: () -> Integer
-  end
-  class RatingSummary < Model
-    def count: () -> Integer
-    def average: () -> (Float | Integer)
-    def counts: () -> { "1" => Integer, "2" => Integer, "3" => Integer, "4" => Integer, "5" => Integer }
   end
   class DiscussionThreadPage < Page[DiscussionThread]
     def items: () -> Array[DiscussionThread]
@@ -564,6 +559,11 @@ module CalmLens
     def sso: () -> bool
     def email: () -> bool
   end
+  class DiscussionThread::RatingSummary < Model
+    def count: () -> Integer
+    def average: () -> number
+    def counts: () -> DiscussionThread::RatingSummary::Counts
+  end
   class Event::Actor < Model
     def type: () -> actor_type
     def id: () -> String?
@@ -754,6 +754,13 @@ module CalmLens
   class Classification::PersonDetection::Person < Model
     def box: () -> Classification::Ocr::TextRegion::Box
     def confidence: () -> number
+  end
+  class DiscussionThread::RatingSummary::Counts < Model
+    def one: () -> Integer
+    def two: () -> Integer
+    def three: () -> Integer
+    def four: () -> Integer
+    def five: () -> Integer
   end
   class Moderation::Automated::Policy < Model
     def id: () -> String

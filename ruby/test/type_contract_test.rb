@@ -222,6 +222,13 @@ class TypeContractTest < Minitest::Test
     assert_equal rbs, File.read(File.join(root, 'sig/models.rbs'), encoding: 'UTF-8'), 'sig/models.rbs is stale'
   end
 
+  # A digit key, such as a rating count's star value, is read by its word, as the other SDKs name it.
+  def test_a_digit_key_is_read_by_its_word
+    counts = CalmLens::DiscussionThread::RatingSummary::Counts.new({ '1' => 4, '5' => 9 })
+    assert_equal [4, 9], [counts.one, counts.five]
+    assert_equal 4, counts['1']
+  end
+
   # Options types.json leaves out (README "Declared types"): `project_id` (signed URLs name a
   # project), `wait` and the upload payload, which
   # have Ruby-native forms, and the `request_options:` every method takes.
