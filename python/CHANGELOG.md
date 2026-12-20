@@ -1,5 +1,11 @@
 # @calmlens/sdk-python
 
+## 0.62.0
+
+### Minor Changes
+
+- 5b1ac25: Add the CalmLens Reviews widget across web (`<calmlens-reviews>`, React, Vue, Svelte, and `calmlens/ui`), SwiftUI (`CalmLensReviews`), Android Jetpack Compose (`CalmLensReviews`), and React Native (`@calmlens/react-native`), along with review rating summaries, headlines, star ratings, verified purchase client-token claims (`author.verified`), and `post/already-reviewed` error handling across all server SDKs.
+
 ## 0.61.1
 
 ### Patch Changes
