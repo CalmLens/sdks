@@ -282,6 +282,16 @@ func (m *DiscussionThread) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *RatingSummary) UnmarshalJSON(data []byte) error {
+	type plain RatingSummary
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *RatingCounts) UnmarshalJSON(data []byte) error {
+	type plain RatingCounts
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *DiscussionThreadPage) UnmarshalJSON(data []byte) error {
 	type plain DiscussionThreadPage
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -765,6 +775,8 @@ func (m SiteTheme) String() string { return showModel(m) }
 func (m SiteThemePalette) String() string { return showModel(m) }
 
 func (m DiscussionThread) String() string { return showModel(m) }
+func (m RatingSummary) String() string    { return showModel(m) }
+func (m RatingCounts) String() string     { return showModel(m) }
 
 func (m DiscussionThreadPage) String() string { return showModel(m) }
 

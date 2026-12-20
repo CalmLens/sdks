@@ -5963,7 +5963,18 @@
           "postCount": 12,
           "createdAt": 1760000000000,
           "lastPostAt": 1760000900000,
-          "revision": 3
+          "revision": 3,
+          "ratingSummary": {
+            "count": 0,
+            "average": 0,
+            "counts": {
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0
+            }
+          }
         }
       ],
       "hasMore": false,
@@ -6005,7 +6016,18 @@
           "postCount": 12,
           "createdAt": 1760000000000,
           "lastPostAt": 1760000900000,
-          "revision": 3
+          "revision": 3,
+          "ratingSummary": {
+            "count": 0,
+            "average": 0,
+            "counts": {
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0
+            }
+          }
         }
       ],
       "hasMore": false,
@@ -6035,7 +6057,18 @@
       "postCount": 12,
       "createdAt": 1760000000000,
       "lastPostAt": 1760000900000,
-      "revision": 3
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
     }
   },
   {
@@ -6068,7 +6101,18 @@
       "postCount": 12,
       "createdAt": 1760000000000,
       "lastPostAt": 1760000900000,
-      "revision": 3
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
     }
   },
   {
@@ -6104,7 +6148,10 @@
           "source": "posted",
           "createdAt": 1760000100000,
           "editedAt": null,
-          "revision": 2
+          "revision": 2,
+          "title": null,
+          "rating": null,
+          "verified": false
         }
       ],
       "hasMore": false,
@@ -6154,7 +6201,10 @@
           "source": "posted",
           "createdAt": 1760000100000,
           "editedAt": null,
-          "revision": 2
+          "revision": 2,
+          "title": null,
+          "rating": null,
+          "verified": false
         }
       ],
       "hasMore": false,
@@ -6194,7 +6244,10 @@
       "source": "posted",
       "createdAt": 1760000100000,
       "editedAt": null,
-      "revision": 2
+      "revision": 2,
+      "title": null,
+      "rating": null,
+      "verified": false
     }
   },
   {
@@ -6235,7 +6288,10 @@
       "source": "posted",
       "createdAt": 1760000100000,
       "editedAt": null,
-      "revision": 2
+      "revision": 2,
+      "title": null,
+      "rating": null,
+      "verified": false
     }
   },
   {
@@ -153115,6 +153171,17 @@
           "status": "open",
           "premoderation": "off",
           "postCount": 1,
+          "ratingSummary": {
+            "count": 1,
+            "average": 1.5,
+            "counts": {
+              "1": 1,
+              "2": 1,
+              "3": 1,
+              "4": 1,
+              "5": 1
+            }
+          },
           "createdAt": 1,
           "lastPostAt": 1,
           "revision": 1
@@ -153146,6 +153213,17 @@
           "status": "closed",
           "premoderation": "new-authors",
           "postCount": 1,
+          "ratingSummary": {
+            "count": 1,
+            "average": 1.5,
+            "counts": {
+              "1": 1,
+              "2": 1,
+              "3": 1,
+              "4": 1,
+              "5": 1
+            }
+          },
           "createdAt": 1,
           "lastPostAt": 1,
           "revision": 1
@@ -153177,6 +153255,17 @@
           "status": "open",
           "premoderation": "all",
           "postCount": 1,
+          "ratingSummary": {
+            "count": 1,
+            "average": 1.5,
+            "counts": {
+              "1": 1,
+              "2": 1,
+              "3": 1,
+              "4": 1,
+              "5": 1
+            }
+          },
           "createdAt": 1,
           "lastPostAt": 1,
           "revision": 1
@@ -153208,6 +153297,17 @@
       "status": "open",
       "premoderation": "off",
       "postCount": 1,
+      "ratingSummary": {
+        "count": 1,
+        "average": 1.5,
+        "counts": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1
+        }
+      },
       "createdAt": 1,
       "lastPostAt": 1,
       "revision": 1
@@ -153235,6 +153335,17 @@
       "status": "closed",
       "premoderation": "new-authors",
       "postCount": 1,
+      "ratingSummary": {
+        "count": 1,
+        "average": 1.5,
+        "counts": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1
+        }
+      },
       "createdAt": 1,
       "lastPostAt": 1,
       "revision": 1
@@ -153262,6 +153373,17 @@
       "status": "open",
       "premoderation": "all",
       "postCount": 1,
+      "ratingSummary": {
+        "count": 1,
+        "average": 1.5,
+        "counts": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1
+        }
+      },
       "createdAt": 1,
       "lastPostAt": 1,
       "revision": 1
@@ -153296,6 +153418,17 @@
       "status": "open",
       "premoderation": "off",
       "postCount": 1,
+      "ratingSummary": {
+        "count": 1,
+        "average": 1.5,
+        "counts": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1
+        }
+      },
       "createdAt": 1,
       "lastPostAt": 1,
       "revision": 1
@@ -153330,6 +153463,17 @@
       "status": "closed",
       "premoderation": "new-authors",
       "postCount": 1,
+      "ratingSummary": {
+        "count": 1,
+        "average": 1.5,
+        "counts": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1
+        }
+      },
       "createdAt": 1,
       "lastPostAt": 1,
       "revision": 1
@@ -153364,6 +153508,17 @@
       "status": "open",
       "premoderation": "all",
       "postCount": 1,
+      "ratingSummary": {
+        "count": 1,
+        "average": 1.5,
+        "counts": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1
+        }
+      },
       "createdAt": 1,
       "lastPostAt": 1,
       "revision": 1
@@ -153393,6 +153548,9 @@
             "avatarUrl": "example"
           },
           "body": "example",
+          "title": "example",
+          "rating": 1,
+          "verified": true,
           "status": "published",
           "removedBy": "moderation",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -153441,6 +153599,9 @@
             "avatarUrl": "example"
           },
           "body": "example",
+          "title": "example",
+          "rating": 1,
+          "verified": true,
           "status": "limited",
           "removedBy": "moderator",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -153489,6 +153650,9 @@
             "avatarUrl": "example"
           },
           "body": "example",
+          "title": "example",
+          "rating": 1,
+          "verified": true,
           "status": "pending",
           "removedBy": "moderation",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -153537,6 +153701,9 @@
             "avatarUrl": "example"
           },
           "body": "example",
+          "title": "example",
+          "rating": 1,
+          "verified": true,
           "status": "removed",
           "removedBy": "moderator",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -153585,6 +153752,9 @@
             "avatarUrl": "example"
           },
           "body": "example",
+          "title": "example",
+          "rating": 1,
+          "verified": true,
           "status": "deleted",
           "removedBy": "moderation",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -153633,6 +153803,9 @@
         "avatarUrl": "example"
       },
       "body": "example",
+      "title": "example",
+      "rating": 1,
+      "verified": true,
       "status": "published",
       "removedBy": "moderation",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -153677,6 +153850,9 @@
         "avatarUrl": "example"
       },
       "body": "example",
+      "title": "example",
+      "rating": 1,
+      "verified": true,
       "status": "limited",
       "removedBy": "moderator",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -153721,6 +153897,9 @@
         "avatarUrl": "example"
       },
       "body": "example",
+      "title": "example",
+      "rating": 1,
+      "verified": true,
       "status": "pending",
       "removedBy": "moderation",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -153765,6 +153944,9 @@
         "avatarUrl": "example"
       },
       "body": "example",
+      "title": "example",
+      "rating": 1,
+      "verified": true,
       "status": "removed",
       "removedBy": "moderator",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -153809,6 +153991,9 @@
         "avatarUrl": "example"
       },
       "body": "example",
+      "title": "example",
+      "rating": 1,
+      "verified": true,
       "status": "deleted",
       "removedBy": "moderation",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -153858,6 +154043,9 @@
         "avatarUrl": "example"
       },
       "body": "example",
+      "title": "example",
+      "rating": 1,
+      "verified": true,
       "status": "published",
       "removedBy": "moderation",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -153907,6 +154095,9 @@
         "avatarUrl": "example"
       },
       "body": "example",
+      "title": "example",
+      "rating": 1,
+      "verified": true,
       "status": "limited",
       "removedBy": "moderator",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -153956,6 +154147,9 @@
         "avatarUrl": "example"
       },
       "body": "example",
+      "title": "example",
+      "rating": 1,
+      "verified": true,
       "status": "pending",
       "removedBy": "moderation",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -154005,6 +154199,9 @@
         "avatarUrl": "example"
       },
       "body": "example",
+      "title": "example",
+      "rating": 1,
+      "verified": true,
       "status": "removed",
       "removedBy": "moderator",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -154054,6 +154251,9 @@
         "avatarUrl": "example"
       },
       "body": "example",
+      "title": "example",
+      "rating": 1,
+      "verified": true,
       "status": "deleted",
       "removedBy": "moderation",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -191399,6 +191599,9 @@
             "email": "person@example.com"
           },
           "body": "example",
+          "title": "example",
+          "rating": 1,
+          "verified": true,
           "createdAt": 631152000000,
           "status": "published",
           "attachments": [
@@ -191433,6 +191636,9 @@
               "email": "person@example.com"
             },
             "body": "example",
+            "title": "example",
+            "rating": 1,
+            "verified": true,
             "createdAt": 631152000000,
             "status": "published",
             "attachments": [
@@ -191482,6 +191688,9 @@
             "email": "person@example.com"
           },
           "body": "example",
+          "title": "example",
+          "rating": 1,
+          "verified": true,
           "createdAt": 631152000000,
           "status": "removed",
           "attachments": [
@@ -191516,6 +191725,9 @@
               "email": "person@example.com"
             },
             "body": "example",
+            "title": "example",
+            "rating": 1,
+            "verified": true,
             "createdAt": 631152000000,
             "status": "removed",
             "attachments": [
@@ -191565,6 +191777,9 @@
             "email": "person@example.com"
           },
           "body": "example",
+          "title": "example",
+          "rating": 1,
+          "verified": true,
           "createdAt": 631152000000,
           "status": "deleted",
           "attachments": [
@@ -191599,6 +191814,9 @@
               "email": "person@example.com"
             },
             "body": "example",
+            "title": "example",
+            "rating": 1,
+            "verified": true,
             "createdAt": 631152000000,
             "status": "deleted",
             "attachments": [
@@ -192342,7 +192560,18 @@
           "postCount": 12,
           "createdAt": 1760000000000,
           "lastPostAt": 1760000900000,
-          "revision": 3
+          "revision": 3,
+          "ratingSummary": {
+            "count": 0,
+            "average": 0,
+            "counts": {
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0
+            }
+          }
         }
       ],
       "hasMore": false,
@@ -192380,7 +192609,18 @@
           "postCount": 12,
           "createdAt": 1760000000000,
           "lastPostAt": 1760000900000,
-          "revision": 3
+          "revision": 3,
+          "ratingSummary": {
+            "count": 0,
+            "average": 0,
+            "counts": {
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0
+            }
+          }
         }
       ],
       "hasMore": false,
@@ -192418,7 +192658,18 @@
           "postCount": 12,
           "createdAt": 1760000000000,
           "lastPostAt": 1760000900000,
-          "revision": 3
+          "revision": 3,
+          "ratingSummary": {
+            "count": 0,
+            "average": 0,
+            "counts": {
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0
+            }
+          }
         }
       ],
       "hasMore": false,
@@ -192456,7 +192707,18 @@
           "postCount": 12,
           "createdAt": 1760000000000,
           "lastPostAt": 1760000900000,
-          "revision": 3
+          "revision": 3,
+          "ratingSummary": {
+            "count": 0,
+            "average": 0,
+            "counts": {
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0
+            }
+          }
         }
       ],
       "hasMore": false,
@@ -192494,7 +192756,18 @@
           "postCount": 12,
           "createdAt": 1760000000000,
           "lastPostAt": 1760000900000,
-          "revision": 3
+          "revision": 3,
+          "ratingSummary": {
+            "count": 0,
+            "average": 0,
+            "counts": {
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0
+            }
+          }
         }
       ],
       "hasMore": false,
@@ -192532,7 +192805,18 @@
           "postCount": 12,
           "createdAt": 1760000000000,
           "lastPostAt": 1760000900000,
-          "revision": 3
+          "revision": 3,
+          "ratingSummary": {
+            "count": 0,
+            "average": 0,
+            "counts": {
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0
+            }
+          }
         }
       ],
       "hasMore": false,
@@ -192570,7 +192854,18 @@
           "postCount": 12,
           "createdAt": 1760000000000,
           "lastPostAt": 1760000900000,
-          "revision": 3
+          "revision": 3,
+          "ratingSummary": {
+            "count": 0,
+            "average": 0,
+            "counts": {
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0
+            }
+          }
         }
       ],
       "hasMore": false,
@@ -192610,7 +192905,18 @@
           "postCount": 12,
           "createdAt": 1760000000000,
           "lastPostAt": 1760000900000,
-          "revision": 3
+          "revision": 3,
+          "ratingSummary": {
+            "count": 0,
+            "average": 0,
+            "counts": {
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0
+            }
+          }
         }
       ],
       "hasMore": false,
@@ -192644,7 +192950,18 @@
       "postCount": 12,
       "createdAt": 1760000000000,
       "lastPostAt": 1760000900000,
-      "revision": 3
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
     },
     "inputContract": {
       "minimal": true,
@@ -192676,7 +192993,18 @@
       "postCount": 12,
       "createdAt": 1760000000000,
       "lastPostAt": 1760000900000,
-      "revision": 3
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
     },
     "inputContract": {
       "field": "threadId",
@@ -192706,7 +193034,18 @@
       "postCount": 12,
       "createdAt": 1760000000000,
       "lastPostAt": 1760000900000,
-      "revision": 3
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
     },
     "inputContract": {
       "minimal": true,
@@ -192745,7 +193084,18 @@
       "postCount": 12,
       "createdAt": 1760000000000,
       "lastPostAt": 1760000900000,
-      "revision": 3
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
     },
     "inputContract": {
       "field": "threadId",
@@ -192782,7 +193132,18 @@
       "postCount": 12,
       "createdAt": 1760000000000,
       "lastPostAt": 1760000900000,
-      "revision": 3
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
     },
     "inputContract": {
       "field": "status",
@@ -192819,7 +193180,18 @@
       "postCount": 12,
       "createdAt": 1760000000000,
       "lastPostAt": 1760000900000,
-      "revision": 3
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
     },
     "inputContract": {
       "field": "status",
@@ -192856,7 +193228,18 @@
       "postCount": 12,
       "createdAt": 1760000000000,
       "lastPostAt": 1760000900000,
-      "revision": 3
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
     },
     "inputContract": {
       "field": "premoderation",
@@ -192893,7 +193276,18 @@
       "postCount": 12,
       "createdAt": 1760000000000,
       "lastPostAt": 1760000900000,
-      "revision": 3
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
     },
     "inputContract": {
       "field": "premoderation",
@@ -192930,7 +193324,18 @@
       "postCount": 12,
       "createdAt": 1760000000000,
       "lastPostAt": 1760000900000,
-      "revision": 3
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
     },
     "inputContract": {
       "field": "premoderation",
@@ -192967,7 +193372,18 @@
       "postCount": 12,
       "createdAt": 1760000000000,
       "lastPostAt": 1760000900000,
-      "revision": 3
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
     },
     "inputContract": {
       "field": "title",
@@ -193006,7 +193422,18 @@
       "postCount": 12,
       "createdAt": 1760000000000,
       "lastPostAt": 1760000900000,
-      "revision": 3
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
     },
     "inputContract": {
       "field": "revision",
@@ -193046,7 +193473,10 @@
           "source": "posted",
           "createdAt": 1760000100000,
           "editedAt": null,
-          "revision": 2
+          "revision": 2,
+          "title": null,
+          "rating": null,
+          "verified": false
         }
       ],
       "hasMore": false,
@@ -193094,7 +193524,10 @@
           "source": "posted",
           "createdAt": 1760000100000,
           "editedAt": null,
-          "revision": 2
+          "revision": 2,
+          "title": null,
+          "rating": null,
+          "verified": false
         }
       ],
       "hasMore": false,
@@ -193142,7 +193575,10 @@
           "source": "posted",
           "createdAt": 1760000100000,
           "editedAt": null,
-          "revision": 2
+          "revision": 2,
+          "title": null,
+          "rating": null,
+          "verified": false
         }
       ],
       "hasMore": false,
@@ -193190,7 +193626,10 @@
           "source": "posted",
           "createdAt": 1760000100000,
           "editedAt": null,
-          "revision": 2
+          "revision": 2,
+          "title": null,
+          "rating": null,
+          "verified": false
         }
       ],
       "hasMore": false,
@@ -193238,7 +193677,10 @@
           "source": "posted",
           "createdAt": 1760000100000,
           "editedAt": null,
-          "revision": 2
+          "revision": 2,
+          "title": null,
+          "rating": null,
+          "verified": false
         }
       ],
       "hasMore": false,
@@ -193286,7 +193728,10 @@
           "source": "posted",
           "createdAt": 1760000100000,
           "editedAt": null,
-          "revision": 2
+          "revision": 2,
+          "title": null,
+          "rating": null,
+          "verified": false
         }
       ],
       "hasMore": false,
@@ -193334,7 +193779,10 @@
           "source": "posted",
           "createdAt": 1760000100000,
           "editedAt": null,
-          "revision": 2
+          "revision": 2,
+          "title": null,
+          "rating": null,
+          "verified": false
         }
       ],
       "hasMore": false,
@@ -193382,7 +193830,10 @@
           "source": "posted",
           "createdAt": 1760000100000,
           "editedAt": null,
-          "revision": 2
+          "revision": 2,
+          "title": null,
+          "rating": null,
+          "verified": false
         }
       ],
       "hasMore": false,
@@ -193430,7 +193881,10 @@
           "source": "posted",
           "createdAt": 1760000100000,
           "editedAt": null,
-          "revision": 2
+          "revision": 2,
+          "title": null,
+          "rating": null,
+          "verified": false
         }
       ],
       "hasMore": false,
@@ -193478,7 +193932,10 @@
           "source": "posted",
           "createdAt": 1760000100000,
           "editedAt": null,
-          "revision": 2
+          "revision": 2,
+          "title": null,
+          "rating": null,
+          "verified": false
         }
       ],
       "hasMore": false,
@@ -193522,7 +193979,10 @@
       "source": "posted",
       "createdAt": 1760000100000,
       "editedAt": null,
-      "revision": 2
+      "revision": 2,
+      "title": null,
+      "rating": null,
+      "verified": false
     },
     "inputContract": {
       "minimal": true,
@@ -193564,7 +194024,10 @@
       "source": "posted",
       "createdAt": 1760000100000,
       "editedAt": null,
-      "revision": 2
+      "revision": 2,
+      "title": null,
+      "rating": null,
+      "verified": false
     },
     "inputContract": {
       "field": "postId",
@@ -193604,7 +194067,10 @@
       "source": "posted",
       "createdAt": 1760000100000,
       "editedAt": null,
-      "revision": 2
+      "revision": 2,
+      "title": null,
+      "rating": null,
+      "verified": false
     },
     "inputContract": {
       "minimal": true,
@@ -193651,7 +194117,10 @@
       "source": "posted",
       "createdAt": 1760000100000,
       "editedAt": null,
-      "revision": 2
+      "revision": 2,
+      "title": null,
+      "rating": null,
+      "verified": false
     },
     "inputContract": {
       "field": "postId",
@@ -193696,7 +194165,10 @@
       "source": "posted",
       "createdAt": 1760000100000,
       "editedAt": null,
-      "revision": 2
+      "revision": 2,
+      "title": null,
+      "rating": null,
+      "verified": false
     },
     "inputContract": {
       "field": "featured",
@@ -193741,7 +194213,10 @@
       "source": "posted",
       "createdAt": 1760000100000,
       "editedAt": null,
-      "revision": 2
+      "revision": 2,
+      "title": null,
+      "rating": null,
+      "verified": false
     },
     "inputContract": {
       "field": "status",
@@ -193786,7 +194261,10 @@
       "source": "posted",
       "createdAt": 1760000100000,
       "editedAt": null,
-      "revision": 2
+      "revision": 2,
+      "title": null,
+      "rating": null,
+      "verified": false
     },
     "inputContract": {
       "field": "status",
@@ -193833,7 +194311,10 @@
       "source": "posted",
       "createdAt": 1760000100000,
       "editedAt": null,
-      "revision": 2
+      "revision": 2,
+      "title": null,
+      "rating": null,
+      "verified": false
     },
     "inputContract": {
       "field": "revision",

@@ -1391,6 +1391,36 @@
       }
     },
     {
+      "id": "assets.createVersion",
+      "kind": "method",
+      "description": "Queues a replacement using an external ID.",
+      "names": {
+        "javascript": "assets.createVersion",
+        "python": "assets.create_version",
+        "go": "Assets.CreateVersion",
+        "rust": "assets().create_version",
+        "java": "assets().createVersion",
+        "ruby": "assets.create_version",
+        "php": "assets->createVersion",
+        "swift": "assets.createVersion"
+      }
+    },
+    {
+      "id": "assets.waitForDelivery",
+      "kind": "method",
+      "description": "Waits for a rendered file, preview or adaptive stream.",
+      "names": {
+        "javascript": "assets.waitForDelivery",
+        "python": "assets.wait_for_delivery",
+        "go": "Assets.WaitForDelivery",
+        "rust": "assets().wait_for_delivery",
+        "java": "assets().waitForDelivery",
+        "ruby": "assets.wait_for_delivery",
+        "php": "assets->waitForDelivery",
+        "swift": "assets.waitForDelivery"
+      }
+    },
+    {
       "id": "assets.waitForDecision",
       "kind": "method",
       "description": "Polls an asset until it has a moderation decision.",
@@ -3555,6 +3585,13 @@
       "retryable": false,
       "local": false,
       "kind": "unprocessable-entity"
+    },
+    {
+      "code": "post/already-reviewed",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
     },
     {
       "code": "post/edit-refused",

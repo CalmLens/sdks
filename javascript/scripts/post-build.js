@@ -216,15 +216,19 @@ function runMockClientSanityCheck(targetDir) {
 
 /** The components' stylesheets as files, for pages whose CSP refuses injected styles. */
 function writeStylesheet() {
-  const { CALMLENS_STYLES, COMMENTS_STYLES } = require(path.join(__dirname, "..", "cjs", "ui.js"));
+  const { CALMLENS_STYLES, COMMENTS_STYLES, REVIEWS_STYLES } = require(
+    path.join(__dirname, "..", "cjs", "ui.js"),
+  );
   fs.writeFileSync(path.join(__dirname, "..", "esm", "styles.css"), `${CALMLENS_STYLES.trim()}\n`);
   fs.writeFileSync(
     path.join(__dirname, "..", "esm", "comments.css"),
     `${COMMENTS_STYLES.trim()}\n`,
   );
+  fs.writeFileSync(path.join(__dirname, "..", "esm", "reviews.css"), `${REVIEWS_STYLES.trim()}\n`);
   for (const targetDir of ["esm", "cjs"]) {
     fs.writeFileSync(path.join(__dirname, "..", targetDir, "styles.css.d.ts"), "export {};\n");
     fs.writeFileSync(path.join(__dirname, "..", targetDir, "comments.css.d.ts"), "export {};\n");
+    fs.writeFileSync(path.join(__dirname, "..", targetDir, "reviews.css.d.ts"), "export {};\n");
   }
 }
 

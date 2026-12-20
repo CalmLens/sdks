@@ -41,6 +41,9 @@ public class CalmLensMessages private constructor(private val values: Map<String
     /** The comments view's defaults. */
     public val comments: CalmLensMessages by lazy { load("comments") }
 
+    /** The reviews view's defaults. */
+    public val reviews: CalmLensMessages by lazy { load("reviews") }
+
     /** The uploader's and asset view's defaults. */
     public val uploader: CalmLensMessages by lazy { load("uploader") }
 

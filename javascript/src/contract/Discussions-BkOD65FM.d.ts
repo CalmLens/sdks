@@ -8,7 +8,9 @@ import * as zod from "zod";
  * its upload's decision.
  */
 declare const POST_BODY_MAX_LENGTH = 5000;
+declare const POST_TITLE_MAX_LENGTH = 140;
 declare const THREAD_KEY_MAX_LENGTH = 256;
+declare const DEFAULT_REVIEWS_NAMESPACE = "reviews";
 declare const POST_MAX_DEPTH = 5;
 declare const AUTHOR_NAME_MAX_LENGTH = 64;
 declare const POST_REPORT_REASON_MAX_LENGTH = 500;
@@ -27,6 +29,36 @@ declare const DISCUSSION_SORT_SCHEMA: zod.ZodEnum<{
   top: "top";
 }>;
 type DiscussionSort = zod.infer<typeof DISCUSSION_SORT_SCHEMA>;
+declare const DISCUSSION_THREAD_SORT_SCHEMA: zod.ZodEnum<{
+  highest: "highest";
+  lowest: "lowest";
+  newest: "newest";
+  oldest: "oldest";
+  top: "top";
+}>;
+type DiscussionThreadSort = zod.infer<typeof DISCUSSION_THREAD_SORT_SCHEMA>;
+type PostRating = 1 | 2 | 3 | 4 | 5;
+/** Aggregated star ratings for a thread's visible top-level rated posts. */
+declare const RATING_SUMMARY_SCHEMA: zod.ZodObject<{
+  count: zod.ZodNumber;
+  average: zod.ZodNumber;
+  counts: zod.ZodObject<{
+    "1": zod.ZodNumber;
+    "2": zod.ZodNumber;
+    "3": zod.ZodNumber;
+    "4": zod.ZodNumber;
+    "5": zod.ZodNumber;
+  }, zod.core.$strict>;
+}, zod.core.$strict>;
+type RatingSummary = zod.infer<typeof RATING_SUMMARY_SCHEMA>;
+/** Computes a `RatingSummary` from stored per-star bucket counts. */
+declare const ratingSummaryFromBuckets: (buckets: {
+  rating1Count: number;
+  rating2Count: number;
+  rating3Count: number;
+  rating4Count: number;
+  rating5Count: number;
+}) => RatingSummary;
 declare const DISCUSSION_SETTINGS_SCHEMA: zod.ZodObject<{
   enabled: zod.ZodBoolean;
   signIn: zod.ZodObject<{
@@ -90,6 +122,17 @@ declare const DISCUSSION_THREAD_SCHEMA: zod.ZodObject<{
     off: "off";
   }>>;
   postCount: zod.ZodNumber;
+  ratingSummary: zod.ZodObject<{
+    count: zod.ZodNumber;
+    average: zod.ZodNumber;
+    counts: zod.ZodObject<{
+      "1": zod.ZodNumber;
+      "2": zod.ZodNumber;
+      "3": zod.ZodNumber;
+      "4": zod.ZodNumber;
+      "5": zod.ZodNumber;
+    }, zod.core.$strict>;
+  }, zod.core.$strict>;
   createdAt: zod.ZodNumber;
   lastPostAt: zod.ZodNullable<zod.ZodNumber>;
   revision: zod.ZodNumber;
@@ -126,6 +169,9 @@ declare const DISCUSSION_POST_SCHEMA: zod.ZodObject<{
     avatarUrl: zod.ZodNullable<zod.ZodString>;
   }, zod.core.$strip>;
   body: zod.ZodString;
+  title: zod.ZodNullable<zod.ZodString>;
+  rating: zod.ZodNullable<zod.ZodNumber>;
+  verified: zod.ZodBoolean;
   status: zod.ZodEnum<{
     deleted: "deleted";
     limited: "limited";
@@ -165,6 +211,9 @@ interface WidgetPost {
   depth: number;
   author: PostAuthor;
   body: string | null;
+  title: string | null;
+  rating: PostRating | null;
+  verified: boolean;
   attachments: PostAttachment[];
   status: PostStatus;
   featured: boolean;
@@ -185,6 +234,17 @@ declare const WIDGET_THREAD_SCHEMA: zod.ZodObject<{
     open: "open";
   }>;
   postCount: zod.ZodNumber;
+  ratingSummary: zod.ZodObject<{
+    count: zod.ZodNumber;
+    average: zod.ZodNumber;
+    counts: zod.ZodObject<{
+      "1": zod.ZodNumber;
+      "2": zod.ZodNumber;
+      "3": zod.ZodNumber;
+      "4": zod.ZodNumber;
+      "5": zod.ZodNumber;
+    }, zod.core.$strict>;
+  }, zod.core.$strict>;
   settings: zod.ZodObject<{
     signIn: zod.ZodObject<{
       sso: zod.ZodBoolean;
@@ -239,6 +299,8 @@ interface WidgetPostPage {
   thread: WidgetThread;
   posts: WidgetPost[];
   nextCursor: string | null;
+  /** The signed-in author's active rated top-level review in this thread, if any. */
+  viewerReview: WidgetPost | null;
   /** The signed-in author's restriction, so the widget hides the composer; `null` otherwise. */
   restriction: AuthorRestriction | null;
 }
@@ -289,6 +351,9 @@ declare const DISCUSSION_IMPORT_LINE_SCHEMA: zod.ZodObject<{
     email: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   }, zod.core.$strict>;
   body: zod.ZodString;
+  title: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+  rating: zod.ZodOptional<zod.ZodNumber>;
+  verified: zod.ZodOptional<zod.ZodBoolean>;
   createdAt: zod.ZodNumber;
   status: zod.ZodDefault<zod.ZodEnum<{
     deleted: "deleted";
@@ -320,6 +385,9 @@ declare const DISCUSSION_IMPORT_BODY_SCHEMA: zod.ZodObject<{
       email: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     }, zod.core.$strict>;
     body: zod.ZodString;
+    title: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    rating: zod.ZodOptional<zod.ZodNumber>;
+    verified: zod.ZodOptional<zod.ZodBoolean>;
     createdAt: zod.ZodNumber;
     status: zod.ZodDefault<zod.ZodEnum<{
       deleted: "deleted";
@@ -344,4 +412,4 @@ declare const DISCUSSION_IMPORT_RESULT_SCHEMA: zod.ZodObject<{
   }, zod.core.$strip>>;
 }, zod.core.$strip>;
 type DiscussionImportResult = zod.infer<typeof DISCUSSION_IMPORT_RESULT_SCHEMA>;
-export { THREAD_KEY_MAX_LENGTH as C, PostStatus as S, WidgetPostPage as T, POST_MAX_DEPTH as _, DISCUSSION_SORTS as a, PatchDiscussionPostBody as b, DiscussionImportResult as c, DiscussionSort as d, DiscussionThread as f, POST_BODY_MAX_LENGTH as g, POST_ATTACHMENT_MAX_BYTES as h, DISCUSSION_IMPORT_MAX_LINES as i, DiscussionPost as l, POST_ATTACHMENTS_MAX as m, AUTHOR_NAME_MAX_LENGTH as n, DiscussionImportBody as o, DiscussionThreadStatus as p, DEFAULT_DISCUSSION_SETTINGS as r, DiscussionImportLine as s, AUTHOR_AVATAR_MAX_BYTES as t, DiscussionSettings as u, POST_REPORT_REASON_MAX_LENGTH as v, WidgetPost as w, PatchDiscussionThreadBody as x, POST_STATUSES as y };
+export { WidgetPostPage as A, PatchDiscussionPostBody as C, RatingSummary as D, PostStatus as E, THREAD_KEY_MAX_LENGTH as O, POST_TITLE_MAX_LENGTH as S, PostRating as T, POST_ATTACHMENT_MAX_BYTES as _, DISCUSSION_IMPORT_MAX_LINES as a, POST_REPORT_REASON_MAX_LENGTH as b, DiscussionImportLine as c, DiscussionSettings as d, DiscussionSort as f, POST_ATTACHMENTS_MAX as g, DiscussionThreadStatus as h, DEFAULT_REVIEWS_NAMESPACE as i, ratingSummaryFromBuckets as j, WidgetPost as k, DiscussionImportResult as l, DiscussionThreadSort as m, AUTHOR_NAME_MAX_LENGTH as n, DISCUSSION_SORTS as o, DiscussionThread as p, DEFAULT_DISCUSSION_SETTINGS as r, DiscussionImportBody as s, AUTHOR_AVATAR_MAX_BYTES as t, DiscussionPost as u, POST_BODY_MAX_LENGTH as v, PatchDiscussionThreadBody as w, POST_STATUSES as x, POST_MAX_DEPTH as y };

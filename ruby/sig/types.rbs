@@ -447,11 +447,17 @@ module CalmLens
     # When it was posted, in milliseconds since the Unix epoch.
     created_at: Integer,
     ?status: "published" | "removed" | "deleted",
+    # Optional review headline (1 to 140 characters).
+    ?title: String?,
+    # Optional star rating (1 to 5).
+    ?rating: Integer,
+    # Whether the author is marked as verified for this review.
+    ?verified: bool,
     # Up to 4 pictures or videos to fetch from their URLs and moderate with the post.
     ?attachments: Array[{ url: String }]
   }
   # Signed-in end-user identity for {ClientTokens#sign}.
-  type sign_client_token_author_options = { id: String, ?name: String, ?avatar_url: String, ?email: String }
+  type sign_client_token_author_options = { id: String, ?name: String, ?avatar_url: String, ?email: String, ?verified: bool | Array[String] }
   # Scoped read/browse capability for {ClientTokens#sign}.
   type sign_client_token_read_options = { ?folder_id: String, ?accept: String }
   # Upload capability for {ClientTokens#sign}.

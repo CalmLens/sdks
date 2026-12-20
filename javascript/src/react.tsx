@@ -79,6 +79,7 @@ function reactButton(action: keyof typeof widgetButtons) {
 export * from "./comments/React";
 export * from "./composer/React";
 export * from "./media/React";
+export * from "./reviews/React";
 export type { MountedViewerKind } from "./ui/AssetViewerMount";
 export {
   AssetViewerMount,
@@ -108,6 +109,7 @@ export {
   type CalmLensProviderProps,
   useCalmLensContext,
 } from "./ui/ReactUpload";
+export * from "./ui/reviews";
 export * from "./ui/ServerPreview";
 export * from "./ui/SiteTheme";
 export * from "./ui/ThemeColors";

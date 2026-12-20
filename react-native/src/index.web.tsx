@@ -12,6 +12,7 @@ export type {
   CalmLensImageProps,
   CalmLensMediaPickerProps,
   CalmLensMessageOverrides,
+  CalmLensReviewsProps,
   CalmLensSpreadsheetViewerProps,
   CalmLensTextViewerProps,
   CalmLensTheme,
@@ -24,6 +25,7 @@ export type {
   PickedFile,
   PickRequest,
   PostedComment,
+  PostedReview,
   UploadedFile,
   UploadFailure,
 } from "./index";
@@ -35,6 +37,7 @@ import {
   CalmLensComposer as WebComposer,
   CalmLensImage as WebImage,
   CalmLensMediaPicker as WebMediaPicker,
+  CalmLensReviews as WebReviews,
   CalmLensUploader as WebUploader,
   CalmLensVideo as WebVideo,
 } from "calmlens/react";
@@ -55,6 +58,7 @@ import type {
   CalmLensDocumentViewerProps,
   CalmLensImageProps,
   CalmLensMediaPickerProps,
+  CalmLensReviewsProps,
   CalmLensSpreadsheetViewerProps,
   CalmLensTextViewerProps,
   CalmLensTheme,
@@ -127,6 +131,61 @@ export function CalmLensComments({
       live={live}
       messages={messages}
       onCommentPosted={onCommentPosted}
+      style={toWebStyle(style, theme)}
+    />
+  );
+}
+
+export function CalmLensReviews({
+  projectId,
+  thread,
+  namespace,
+  url,
+  title,
+  token,
+  getToken,
+  tokenUrl,
+  sort,
+  showTitle,
+  allowReplies,
+  baseUrl,
+  cdnBaseUrl,
+  live,
+  messages,
+  theme,
+  onReviewPosted,
+  style,
+}: CalmLensReviewsProps): ReactNode {
+  return (
+    <WebReviews
+      projectId={projectId}
+      thread={thread}
+      namespace={namespace}
+      url={url}
+      title={title}
+      token={token === null ? undefined : token}
+      getToken={getToken}
+      tokenUrl={tokenUrl}
+      sort={sort}
+      showTitle={showTitle}
+      allowReplies={allowReplies}
+      baseUrl={baseUrl}
+      cdnBaseUrl={cdnBaseUrl}
+      live={live}
+      messages={messages}
+      onReviewPosted={
+        onReviewPosted
+          ? (review) =>
+              onReviewPosted({
+                id: review.id,
+                status: review.status,
+                parentId: review.parentId,
+                rating: review.rating ?? null,
+                title: review.title ?? null,
+                verified: review.verified ?? false,
+              })
+          : undefined
+      }
       style={toWebStyle(style, theme)}
     />
   );

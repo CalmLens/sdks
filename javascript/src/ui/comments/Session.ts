@@ -9,7 +9,7 @@ import type { WidgetAuthorSession } from "./Api";
  * can tell when the project's sign-in changed them.
  */
 export type SavedAuthorSession = WidgetAuthorSession & {
-  token?: { name: string; avatarUrl: string | null };
+  token?: { name: string; avatarUrl: string | null; verified?: boolean | string[] };
 };
 
 const storageKey = (projectId: string) => `calmlens-comments:${projectId}`;

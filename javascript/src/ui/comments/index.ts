@@ -14,6 +14,9 @@ export type {
   CommentsFetch,
   DiscussionLiveMessage,
   DiscussionSort,
+  DiscussionThreadSort,
+  PostRating,
+  RatingSummary,
   WidgetAuthor,
   WidgetAuthorExport,
   WidgetAuthorSession,
@@ -27,6 +30,7 @@ export {
   CommentsApiError,
   DEFAULT_COMMENTS_BASE_URL,
   getCommentCounts,
+  getReviewSummaries,
 } from "./Api";
 export { COMMENT_COUNT_ATTRIBUTE, fillCommentCounts } from "./Counts";
 export type { CommentsMessages } from "./Messages";

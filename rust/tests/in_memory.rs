@@ -3186,3 +3186,34 @@ async fn plaintext_document_serves_rendered_utf8_without_model_rendered_field() 
     let body: serde_json::Value = serde_json::from_slice(&preview.bytes().await.unwrap()).unwrap();
     assert_eq!(body["code"], "asset/no-rendered-version");
 }
+
+#[tokio::test]
+async fn filtered_versions() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let assets = mock.assets();
+    let first = assets
+        .classify(named("one").external_id("post"))
+        .await
+        .unwrap();
+    let next = assets
+        .create_version(named("two").external_id("post"))
+        .await
+        .unwrap();
+    assert_ne!(first.id, next.id);
+    assert!(next.is_processing());
+    assert_eq!(first.decision(), Some(&AssetModerationDecision::Allowed));
+    let filter = calmlens::AssetFilter::decision().eq(AssetModerationDecision::Allowed);
+    let page = assets.list(ListAssets::new().filter(filter)).await.unwrap();
+    assert_eq!(
+        page.items.iter().map(|a| &a.id).collect::<Vec<_>>(),
+        vec![&first.id]
+    );
+    let error = assets
+        .wait_for_delivery(
+            WaitForDecision::new(first.id).timeout(std::time::Duration::ZERO),
+            DeliveryResource::Preview,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::Timeout);
+}

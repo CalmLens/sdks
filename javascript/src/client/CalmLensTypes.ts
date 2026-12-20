@@ -730,12 +730,14 @@ export interface SignClientTokenUploadOptions {
 export interface SignClientTokenAuthorOptions {
   /** Your user's ID: the same ID signs in as the same author (`authorId`). */
   id: string;
-  /** Display name readers see (required when signing in to CalmLens Comments). */
+  /** Display name readers see (required when signing in to CalmLens Comments or Reviews). */
   name?: string;
   /** Avatar image URL imported once per URL after sign-in. */
   avatarUrl?: string;
   /** An email address for reply notifications. */
   email?: string;
+  /** Marks the author as verified on all threads (`true`) or specific thread keys (max 50). */
+  verified?: boolean | string[];
 }
 
 export interface SignClientTokenOptions {

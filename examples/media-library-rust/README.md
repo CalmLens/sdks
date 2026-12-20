@@ -23,7 +23,7 @@ moderation:
 - **Listing.** Each folder lists 12 images a page with `assets().list`, using `cursor`,
   `folder_id` and a `filter` built only from fixed values: `parentId==null`, optionally with
   one status: `classification.moderation.decision==allowed`, `==limited`, `==age-restricted`, `==blocked` or
-  `==purged`, `classification.moderation.decision==pending;classification.status!=failed` for
+  `==purged`, `classification.moderation.decision==null;classification.status!=failed` for
   images in review, or `classification.status==failed`. See
   [Pagination and filtering](https://calmlens.com/docs/guides/pagination-and-filtering).
 - **Search.** Describe an image in natural language with `assets().search` in `hybrid`,

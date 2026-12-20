@@ -1661,7 +1661,7 @@ public final class CalmLensServerClient implements AutoCloseable {
   /** Uploads an asset; {@code wait} says whether the API waits for the decision before answering. */
   private Asset submit(@Nullable AssetCreateParams options, boolean wait, @Nullable String key) {
     try {
-      return submitAsset(options, wait, key);
+      return submitAsset(options, wait, key, false);
     } catch (CalmLensException failure) {
       // An upload's failure names its external ID, so a caller can look up whether it landed.
       if (options != null) ErrorTags.externalId(failure, options.getExternalId().orElse(null));
@@ -1669,9 +1669,10 @@ public final class CalmLensServerClient implements AutoCloseable {
     }
   }
 
-  private Asset submitAsset(@Nullable AssetCreateParams options, boolean wait, @Nullable String key) {
+  private Asset submitAsset(@Nullable AssetCreateParams options, boolean wait, @Nullable String key, boolean version) {
     if (options == null) throw payloadError("Either file content, URL, or multipart part is required");
     JsonObject o = encode(options);
+    if (version) o.addProperty("overwrite", true);
     if (options.getType().isPresent()) {
       // An open bundle has no content of its own: its sub-assets are uploaded next, with its ID as parentId.
       if (List.of("content", "part", "url").stream().anyMatch(k -> o.has(k) && !o.get(k).isJsonNull()))
@@ -1864,7 +1865,10 @@ public final class CalmLensServerClient implements AutoCloseable {
    * sooner by a wait that grows from {@link #DECISION_POLL_FIRST_DELAY}; see {@link
    * AssetService#waitForDecision(String, Duration, RequestOptions)}.
    */
-  private Asset awaitDecision(String assetId, @Nullable Duration timeout) {
+  /** The prepared asset representation to wait for. */
+  public enum DeliveryResource { RENDERED, PREVIEW, HLS }
+
+  private Asset awaitDecision(String assetId, @Nullable Duration timeout, @Nullable DeliveryResource resource) {
     id(assetId);
     Duration limit = timeout == null ? DEFAULT_DECISION_TIMEOUT : timeout;
     if (limit.isNegative()) throw argument("timeout must not be negative");
@@ -1894,7 +1898,26 @@ public final class CalmLensServerClient implements AutoCloseable {
       }
       long remaining = timeLeft.getAsLong();
       if (!limit.isZero() && remaining <= 0) break;
-      if (isSettled(asset)) return asset;
+      if (resource == null) {
+        if (isSettled(asset)) return asset;
+      } else {
+        AssetContent content = asset.getContent();
+        HlsStatus stream = content.getHls().map(AssetHls::getStatus).orElse(null);
+        AssetModerationDecision decision = asset.getDecision().orElse(null);
+        if (asset.getClassification().getStatus() == AssetClassificationStatus.FAILED
+            || content.getStatus() == AssetContentStatus.REMOVED
+            || decision == AssetModerationDecision.BLOCKED || decision == AssetModerationDecision.PURGED
+            || (resource == DeliveryResource.HLS && stream == HlsStatus.UNAVAILABLE)) {
+          throw new CalmLensException(ErrorCodes.ASSET_CONTENT_UNAVAILABLE,
+              "Requested asset resource is unavailable", null, 0, null, null, null, null);
+        }
+        boolean ready = switch (resource) {
+          case RENDERED -> content.getRendered().isPresent();
+          case PREVIEW -> content.getPreview().isPresent();
+          case HLS -> stream == HlsStatus.READY;
+        };
+        if (ready) return asset;
+      }
       last = asset;
       if (remaining <= 0) break;
       // A check the API held for its whole waitTimeout is followed at once.
@@ -2086,6 +2109,8 @@ public final class CalmLensServerClient implements AutoCloseable {
     String authorName = null;
     String avatarUrl = null;
     String email = null;
+    Boolean verified = null;
+    java.util.List<String> verifiedThreads = null;
     if (author != null) {
       authorId = author.getId().orElse(null);
       if (authorId == null || authorId.isEmpty() || authorId.length() > 256)
@@ -2096,6 +2121,18 @@ public final class CalmLensServerClient implements AutoCloseable {
       // One @ with text either side, no whitespace, at most 320 characters.
       if (email != null && (email.length() > 320 || !email.matches("[^\\s@]+@[^\\s@]+")))
         throw argument("author.email must be an email address");
+      verified = author.getVerified().orElse(null);
+      verifiedThreads = author.getVerifiedThreads().orElse(null);
+      if (verified != null && verifiedThreads != null)
+        throw argument("Pass either author.verified or author.verifiedThreads, not both");
+      if (verifiedThreads != null) {
+        if (verifiedThreads.isEmpty() || verifiedThreads.size() > 50)
+          throw argument("author.verifiedThreads must have 1 to 50 non-empty thread keys");
+        for (String key : verifiedThreads) {
+          if (key == null || key.isEmpty())
+            throw argument("author.verifiedThreads must contain only non-empty thread keys");
+        }
+      }
     }
 
     if (read == null && upload == null && author == null)
@@ -2131,6 +2168,16 @@ public final class CalmLensServerClient implements AutoCloseable {
       if (authorName != null) claims.append(",\"n\":").append(jsonString(authorName));
       if (avatarUrl != null) claims.append(",\"a\":").append(jsonString(avatarUrl));
       if (email != null) claims.append(",\"m\":").append(jsonString(email));
+      if (verified != null) {
+        claims.append(",\"v\":").append(verified ? "true" : "false");
+      } else if (verifiedThreads != null) {
+        claims.append(",\"v\":[");
+        for (int i = 0; i < verifiedThreads.size(); i++) {
+          if (i > 0) claims.append(',');
+          claims.append(jsonString(verifiedThreads.get(i)));
+        }
+        claims.append(']');
+      }
       claims.append('}');
     }
     claims.append('}');
@@ -2218,6 +2265,33 @@ public final class CalmLensServerClient implements AutoCloseable {
      * @return the new asset
      */
     public Asset create(AssetCreateParams params) { return create(params, null); }
+
+    /** Queue a replacement for the external ID supplied in the upload parameters. */
+    public Asset createVersion(AssetCreateParams params) { return createVersion(params, null); }
+
+    /** Queue a replacement using the supplied request budget. */
+    public Asset createVersion(AssetCreateParams params, @Nullable RequestOptions requestOptions) {
+      String externalId = params.getExternalId().orElse("");
+      if (externalId.isEmpty()) throw argument("An external ID is required");
+      try {
+        return with(requestOptions, "assets.createVersion").submitAsset(params, false, key(requestOptions), true);
+      } catch (CalmLensException failure) {
+        ErrorTags.externalId(failure, externalId);
+        throw failure;
+      }
+    }
+
+    /** Wait for the requested file to be prepared. */
+    public Asset waitForDelivery(String assetId, DeliveryResource resource) {
+      return waitForDelivery(assetId, resource, null, null);
+    }
+
+    /** Wait with a timeout shared by all checks. */
+    public Asset waitForDelivery(String assetId, DeliveryResource resource, @Nullable Duration timeout,
+        @Nullable RequestOptions requestOptions) {
+      if (resource == null) throw argument("Choose a delivery resource");
+      return with(requestOptions, "assets.waitForDelivery").awaitDecision(assetId, timeout, resource);
+    }
 
     /**
      * @param params name and content, part or url
@@ -2415,7 +2489,7 @@ public final class CalmLensServerClient implements AutoCloseable {
      *     interrupt flag is kept)
      */
     public Asset waitForDecision(String assetId, @Nullable Duration timeout, @Nullable RequestOptions requestOptions) {
-      return with(requestOptions, "assets.waitForDecision").awaitDecision(assetId, timeout);
+      return with(requestOptions, "assets.waitForDecision").awaitDecision(assetId, timeout, null);
     }
 
     /** @param assetId the asset @param params the fields to change @return the updated asset */

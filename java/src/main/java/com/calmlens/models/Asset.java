@@ -13,6 +13,15 @@ import org.jspecify.annotations.Nullable;
  * An asset. {@code id}, {@code processing} and {@code moderation} are always set.
  */
 public final class Asset extends CalmLensObject {
+  /** @return the moderation decision in force, empty while undecided */
+  public Optional<AssetModerationDecision> getDecision() { return getClassification().getModeration().getDecision(); }
+
+  /** @return whether classification is queued or running */
+  public boolean isProcessing() {
+    AssetClassificationStatus status = getClassification().getStatus();
+    return status == AssetClassificationStatus.QUEUED || status == AssetClassificationStatus.PROCESSING;
+  }
+
   @Required private String id;
   @Required private String name;
   @Required private String projectId;

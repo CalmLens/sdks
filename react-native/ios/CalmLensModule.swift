@@ -31,6 +31,7 @@ public final class CalmLensModule: Module {
     }
 
     View(CalmLensCommentsView.self)
+    View(CalmLensReviewsView.self)
     View(CalmLensUploaderView.self)
     View(CalmLensViewerView.self)
     View(CalmLensAssetView.self)
@@ -270,6 +271,68 @@ struct CalmLensCommentsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         onCommentPosted: { comment in props.onCommentPosted(["id": comment.id, "status": comment.status, "parentId": comment.parentId as Any]) }
       )
       .id([props.projectId, props.thread, props.namespace ?? "default", props.url ?? "", props.title ?? "", props.baseUrl ?? "", props.cdnBaseUrl ?? "", String(props.live), String(props.requestsTokens)])
+      .calmLensStyle(style(props.theme))
+    }
+  }
+}
+
+final class CalmLensReviewsProps: ExpoSwiftUI.ViewProps {
+  @Field var projectId: String = ""
+  @Field var thread: String = ""
+  @Field var namespace: String = "reviews"
+  @Field var url: String?
+  @Field var title: String?
+  @Field var token: String?
+  @Field var requestsTokens: Bool = false
+  @Field var sort: String?
+  @Field var showTitle: Bool = true
+  @Field var allowReplies: Bool = true
+  @Field var baseUrl: String?
+  @Field var cdnBaseUrl: String?
+  @Field var live: Bool = true
+  @Field var messages: [String: String] = [:]
+  /// The theme, as JSON.
+  @Field var theme: String?
+  @Field var autoSize: Bool = true
+  var onTokenRequest = EventDispatcher()
+  var onReviewPosted = EventDispatcher()
+  var onAutoSize = EventDispatcher()
+}
+
+struct CalmLensReviewsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
+  @ObservedObject var props: CalmLensReviewsProps
+
+  var body: some View {
+    let request = SendableEventDispatcher(dispatch: props.onTokenRequest)
+    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize, autoSize: props.autoSize) {
+      CalmLensReviews(
+        projectId: props.projectId, thread: props.thread, namespace: props.namespace,
+        url: props.url, title: props.title,
+        token: props.token,
+        getToken: props.requestsTokens ? { @Sendable in
+          do {
+            return try await TextRequests.shared.ask { request($0) }
+          } catch let error as CalmLensError where error.code == CalmLensError.invalidConfig {
+            return nil
+          }
+        } : nil,
+        sort: props.sort, showTitle: props.showTitle, allowReplies: props.allowReplies,
+        baseURL: props.baseUrl,
+        cdnBaseURL: props.cdnBaseUrl ?? WebViewHumanCheck.defaultCDNBaseURL,
+        messages: CalmLensMessages.reviews.with(props.messages),
+        live: props.live,
+        onReviewPosted: { review in
+          props.onReviewPosted([
+            "id": review.id,
+            "status": review.status,
+            "parentId": review.parentId as Any,
+            "rating": review.rating as Any,
+            "title": review.title as Any,
+            "verified": review.verified,
+          ])
+        }
+      )
+      .id([props.projectId, props.thread, props.namespace, props.url ?? "", props.title ?? "", props.sort ?? "", String(props.showTitle), String(props.allowReplies), props.baseUrl ?? "", props.cdnBaseUrl ?? "", String(props.live), String(props.requestsTokens)])
       .calmLensStyle(style(props.theme))
     }
   }

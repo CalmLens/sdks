@@ -122,6 +122,7 @@ final class ErrorCodes
     public const POST_CHANGED = 'post/changed';
     public const POST_NOT_OWN = 'post/not-own';
     public const POST_PARENT_NOT_FOUND = 'post/parent-not-found';
+    public const POST_ALREADY_REVIEWED = 'post/already-reviewed';
     public const POST_EDIT_REFUSED = 'post/edit-refused';
     public const POST_REMOVED_BY_MODERATION = 'post/removed-by-moderation';
     public const POST_NOT_VISIBLE = 'post/not-visible';
@@ -298,6 +299,7 @@ final class ErrorCodes
         'post/changed' => 409,
         'post/not-own' => 403,
         'post/parent-not-found' => 422,
+        'post/already-reviewed' => 409,
         'post/edit-refused' => 422,
         'post/removed-by-moderation' => 409,
         'post/not-visible' => 409,

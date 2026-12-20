@@ -1,0 +1,55 @@
+module CalmLens
+  module AssetFilter
+    class Tags[T]
+      def initialize: (String) -> void
+      def one_of: (T, *T) -> String
+      def none_of: (T, *T) -> String
+      private
+      def encode: (T) -> String
+      @name: String
+    end
+    class Field[T] < Tags[T]
+      def eq: (T) -> String
+      def ne: (T) -> String
+      def lt: (T) -> String
+      def lte: (T) -> String
+      def gt: (T) -> String
+      def gte: (T) -> String
+    end
+    def self.all_of: (String, String, *String) -> String
+    def self.any_of: (String, String, *String) -> String
+    # BEGIN GENERATED ASSET FIELDS
+    def self.id: () -> Field[String]
+    def self.parent_id: () -> Field[String?]
+    def self.folder_id: () -> Field[String?]
+    def self.uploader_id: () -> Field[String?]
+    def self.created_at: () -> Field[Integer]
+    def self.updated_at: () -> Field[Integer]
+    def self.type: () -> Field[String]
+    def self.name: () -> Field[String]
+    def self.external_id: () -> Field[String?]
+    def self.external_url: () -> Field[String?]
+    def self.author_id: () -> Field[String?]
+    def self.tags: () -> Tags[String]
+    def self.auto_tags: () -> Tags[String]
+    def self.alt_text: () -> Field[String?]
+    def self.auto_tagging_status: () -> Field[String?]
+    def self.visibility: () -> Field[String?]
+    def self.upload_status: () -> Field[String]
+    def self.upload_updated_at: () -> Field[Integer?]
+    def self.classification_status: () -> Field[String]
+    def self.classification_updated_at: () -> Field[Integer?]
+    def self.classification_completed_at: () -> Field[Integer?]
+    def self.decision: () -> Field[String?]
+    def self.content_status: () -> Field[String]
+    def self.content_removal_reason: () -> Field[String?]
+    def self.content_updated_at: () -> Field[Integer?]
+    def self.content_format: () -> Field[String?]
+    def self.content_extension: () -> Field[String?]
+    def self.content_size_in_bytes: () -> Field[Integer?]
+    def self.trashed_at: () -> Field[Integer?]
+    def self.previous_asset_id: () -> Field[String?]
+    def self.version_external_id: () -> Field[String?]
+    # END GENERATED ASSET FIELDS
+  end
+end

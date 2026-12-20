@@ -12,6 +12,7 @@ import { resolveViewerMessages } from "./viewers/ViewerMessages";
 import { ViewerUrls } from "./viewers/ViewerUrls";
 
 export { type CommentsInitialPage, renderCommentsPreview } from "./comments/Preview";
+export { type ReviewsInitialPage, renderReviewsPreview } from "./reviews/Preview";
 
 export function renderComposerPreview(
   options: Pick<

@@ -18,6 +18,7 @@ use CalmLens\CalmLensObject;
  * @property-read self::STATUS_* $status
  * @property-read null|DiscussionSettings::PREMODERATION_* $premoderation
  * @property-read int $postCount
+ * @property-read RatingSummary $ratingSummary
  * @property-read int $createdAt
  * @property-read null|int $lastPostAt
  * @property-read int $revision
@@ -26,4 +27,8 @@ final class DiscussionThread extends CalmLensObject
 {
     public const STATUS_OPEN = 'open';
     public const STATUS_CLOSED = 'closed';
+
+    protected const FIELDS = [
+        'ratingSummary' => RatingSummary::class,
+    ];
 }

@@ -29,6 +29,7 @@ module CalmLens
   class DiscussionPostPage < Page; end
   class DiscussionSettings < Model; end
   class DiscussionThread < Model; end
+  class RatingSummary < Model; end
   class DiscussionThreadPage < Page; end
   class Event < Model; end
   class EventPage < Page; end
@@ -348,6 +349,9 @@ module CalmLens
     depth: ["depth", nil],
     author: ["author", [:model, "CalmLens::DiscussionPost::Author"]],
     body: ["body", nil],
+    title: ["title", nil],
+    rating: ["rating", nil],
+    verified: ["verified", nil],
     status: ["status", nil],
     removed_by: ["removedBy", nil],
     asset_id: ["assetId", nil],
@@ -391,9 +395,16 @@ module CalmLens
     status: ["status", nil],
     premoderation: ["premoderation", nil],
     post_count: ["postCount", nil],
+    rating_summary: ["ratingSummary", [:model, "CalmLens::RatingSummary"]],
     created_at: ["createdAt", nil],
     last_post_at: ["lastPostAt", nil],
     revision: ["revision", nil]
+  )
+
+  RatingSummary.declare(
+    count: ["count", nil],
+    average: ["average", nil],
+    counts: ["counts", nil]
   )
 
   DiscussionThreadPage.declare(

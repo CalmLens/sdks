@@ -177,6 +177,7 @@ const CDN_LOCATION_KEYS = [
  * a request's; CalmLensOptionKeys, generated from the API, has the rest.
  */
 const LOCAL_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
+  "assets.waitForDelivery": ["assetId", "signal", "timeoutMs", "resource"],
   "assets.waitForDecision": ["assetId", "signal", "timeoutMs"],
   "cdn.getAssetUrl": CDN_LOCATION_KEYS,
   "cdn.signTransformUrl": CDN_LOCATION_KEYS,

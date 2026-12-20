@@ -3742,6 +3742,40 @@
     }
   },
   {
+    "code": "post/already-reviewed",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-post-already-reviewed"
+      },
+      "body": {
+        "code": "post/already-reviewed",
+        "message": "You have already reviewed this item.",
+        "traceId": "trace-error",
+        "requestId": "req-post-already-reviewed",
+        "details": {
+          "reason": "post_already_reviewed"
+        }
+      }
+    },
+    "expected": {
+      "code": "post/already-reviewed",
+      "status": 409,
+      "requestId": "req-post-already-reviewed",
+      "retryAfter": null,
+      "details": {
+        "reason": "post_already_reviewed"
+      }
+    }
+  },
+  {
     "code": "post/edit-refused",
     "status": 422,
     "kind": "unprocessable-entity",

@@ -1,5 +1,7 @@
 // The client for your server, authenticated with a project API key, and webhook verification.
 
+export { AssetFilter, type AssetFilterExpression, assetSort } from "./client/AssetFilter";
+export { assetStatus, type DeliveryResource, deliveryState } from "./client/AssetStatus";
 export { default as CalmLensServerClient } from "./client/CalmLensServerClient";
 export {
   getEventFact,

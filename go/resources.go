@@ -270,7 +270,49 @@ const (
 // Params.Deadline or ctx's deadline end the wait the same way. Cancelling ctx stops waiting with
 // sdk/cancelled. Webhooks report decisions without holding a request open.
 func (s *AssetsService) WaitForDecision(ctx context.Context, options WaitForDecisionOptions) (*Asset, error) {
-	ctx, paramsErr := withCall(ctx, "assets.waitForDecision", options.Params)
+	return s.waitForAsset(ctx, options, "")
+}
+
+// DeliveryResource selects the prepared representation to wait for.
+type DeliveryResource string
+
+const (
+	DeliveryRendered DeliveryResource = "rendered"
+	DeliveryPreview  DeliveryResource = "preview"
+	DeliveryHLS      DeliveryResource = "hls"
+)
+
+// WaitForDelivery waits for resource preparation using the same time budget as WaitForDecision.
+func (s *AssetsService) WaitForDelivery(ctx context.Context, options WaitForDecisionOptions, resource DeliveryResource) (*Asset, error) {
+	if resource != DeliveryRendered && resource != DeliveryPreview && resource != DeliveryHLS {
+		return nil, invalid(CodeSDKInvalidArgument, "Choose rendered, preview or hls")
+	}
+	return s.waitForAsset(ctx, options, resource)
+}
+
+// CreateVersion queues a replacement without changing the caller's options.
+func (s *AssetsService) CreateVersion(ctx context.Context, options SubmitAssetOptions) (*Asset, error) {
+	if options.ExternalID == nil || *options.ExternalID == "" {
+		return nil, invalid(CodeSDKInvalidArgument, "An external ID is required")
+	}
+	options.Overwrite = true
+	return s.Create(ctx, options)
+}
+
+// Decision is the current decision, or nil before one is made.
+func (a *Asset) Decision() *ModerationDecision { return a.Classification.Moderation.Decision }
+
+// IsProcessing reports whether classification is queued or running.
+func (a *Asset) IsProcessing() bool {
+	return a.Classification.Status == ClassificationStatusQueued || a.Classification.Status == ClassificationStatusProcessing
+}
+
+func (s *AssetsService) waitForAsset(ctx context.Context, options WaitForDecisionOptions, resource DeliveryResource) (*Asset, error) {
+	operation := "assets.waitForDecision"
+	if resource != "" {
+		operation = "assets.waitForDelivery"
+	}
+	ctx, paramsErr := withCall(ctx, operation, options.Params)
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
@@ -334,7 +376,15 @@ func (s *AssetsService) WaitForDecision(ctx context.Context, options WaitForDeci
 			return nil, err
 		}
 		last = asset
-		if asset.Classification.Status == ClassificationStatusCompleted || asset.Classification.Status == ClassificationStatusFailed {
+		if resource != "" {
+			c, d := asset.Content, asset.Decision()
+			if asset.Classification.Status == ClassificationStatusFailed || c.Status == "removed" || (d != nil && (*d == "blocked" || *d == "purged")) || (resource == DeliveryHLS && c.HLS != nil && c.HLS.Status == "unavailable") {
+				return nil, &Error{Code: CodeAssetContentUnavailable, Message: "Requested asset resource is unavailable"}
+			}
+			if resource == DeliveryRendered && c.Rendered != nil || resource == DeliveryPreview && c.Preview != nil || resource == DeliveryHLS && c.HLS != nil && c.HLS.Status == "ready" {
+				return asset, nil
+			}
+		} else if asset.Classification.Status == ClassificationStatusCompleted || asset.Classification.Status == ClassificationStatusFailed {
 			return asset, nil
 		}
 		held := wait >= 1 && s.c.now().Sub(checked) >= time.Duration(wait)*time.Second

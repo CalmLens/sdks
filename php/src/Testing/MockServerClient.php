@@ -4567,7 +4567,8 @@ final class MockServerClient
         return ['author' => $author, 'posts' => array_map(fn (array $post) => [
             'id' => $post['id'], 'threadNamespace' => $this->threads[$post['threadId']]['namespace'] ?? 'default', 'threadKey' => $this->threads[$post['threadId']]['key'] ?? '',
             'threadUrl' => $this->threads[$post['threadId']]['url'] ?? null, 'parentId' => $post['parentId'],
-            'body' => $post['body'], 'attachments' => [], 'status' => $post['status'], 'createdAt' => $post['createdAt'],
+            'body' => $post['body'], 'title' => $post['title'] ?? null, 'rating' => $post['rating'] ?? null,
+            'verified' => (bool) ($post['verified'] ?? false), 'attachments' => [], 'status' => $post['status'], 'createdAt' => $post['createdAt'],
             'editedAt' => $post['editedAt'], 'revision' => $post['revision']], $posts), 'likes' => []];
     }
 
@@ -5036,7 +5037,7 @@ final class MockServerClient
         foreach ($lines as $index => $value) {
             $path = "posts.$index";
             $line = self::checkObject($value, $path);
-            self::rejectUnknownKeys($line, $path, ['id', 'parentId', 'thread', 'author', 'body', 'attachments', 'createdAt', 'status']);
+            self::rejectUnknownKeys($line, $path, ['id', 'parentId', 'thread', 'author', 'body', 'title', 'rating', 'verified', 'attachments', 'createdAt', 'status']);
             $id = self::checkSourceId(self::member($line, 'id'), "$path.id");
             // The mock fetches and moderates no attachments, so it only checks them.
             if (array_key_exists('attachments', $line)) {
@@ -5089,6 +5090,31 @@ final class MockServerClient
             if (mb_strlen($body) > self::POST_BODY_MAX_LENGTH) {
                 self::invalid('validation/too-big', "$path.body", $body);
             }
+            $postTitle = null;
+            if (array_key_exists('title', $line) && $line['title'] !== null) {
+                $postTitle = self::checkString($line['title'], "$path.title", 1, 140);
+            }
+            $rating = null;
+            if (array_key_exists('rating', $line)) {
+                $rawRating = $line['rating'];
+                if (!is_int($rawRating)) {
+                    self::refuse('validation/invalid-type', "$path.rating", $rawRating);
+                }
+                if ($rawRating < 1) {
+                    self::invalid('validation/too-small', "$path.rating", $rawRating);
+                }
+                if ($rawRating > 5) {
+                    self::invalid('validation/too-big', "$path.rating", $rawRating);
+                }
+                $rating = $rawRating;
+            }
+            $verified = false;
+            if (array_key_exists('verified', $line)) {
+                if (!is_bool($line['verified'])) {
+                    self::refuse('validation/invalid-type', "$path.verified", $line['verified']);
+                }
+                $verified = $line['verified'];
+            }
             $createdAt = self::member($line, 'createdAt');
             if (!is_int($createdAt)) {
                 self::refuse('validation/invalid-type', "$path.createdAt", $createdAt);
@@ -5105,7 +5131,7 @@ final class MockServerClient
             }
             $checked[] = ['id' => $id, 'parentId' => $parentId, 'thread' => ['namespace' => $namespace, 'key' => $key, 'url' => $url, 'title' => $title, 'status' => $threadStatus],
                 'author' => ['id' => $authorId, 'name' => $name, 'email' => $email],
-                'body' => $body, 'createdAt' => $createdAt, 'status' => $status];
+                'body' => $body, 'title' => $postTitle, 'rating' => $rating, 'verified' => $verified, 'createdAt' => $createdAt, 'status' => $status];
         }
         return $checked;
     }
@@ -5288,6 +5314,8 @@ final class MockServerClient
             $authorId = $this->importDiscussionAuthor($line['author'], $line['createdAt']);
             $post = ['id' => ($this->createId)('post'), 'projectId' => $projectId, 'threadId' => $threadId, 'parentId' => $parent['id'] ?? null,
                 'depth' => $parent === null ? 0 : $parent['depth'] + 1, 'authorId' => $authorId, 'body' => $line['status'] === 'deleted' ? '' : $line['body'],
+                'title' => $line['status'] === 'deleted' ? null : $line['title'], 'rating' => $line['rating'],
+                'verified' => $line['status'] !== 'deleted' && $line['verified'],
                 'status' => $line['status'], 'removedBy' => $line['status'] === 'removed' ? 'moderator' : null, 'featured' => false,
                 'likes' => 0, 'source' => 'imported', 'importId' => $line['id'], 'createdAt' => $line['createdAt'], 'editedAt' => null,
                 'revision' => 1, 'updatedAt' => ($this->now)()];
@@ -5407,12 +5435,29 @@ final class MockServerClient
     private function toThread(array $thread): array
     {
         $count = 0;
+        $buckets = [0, 0, 0, 0, 0];
+        $ratingTotal = 0;
+        $ratingSum = 0;
         foreach ($this->posts as $post) {
             if ($post['threadId'] === $thread['id'] && self::isVisibleStatus($post['status'])) {
                 $count++;
+                $rating = $post['rating'] ?? null;
+                if ($post['parentId'] === null && is_int($rating) && $rating >= 1 && $rating <= 5) {
+                    $buckets[$rating - 1]++;
+                    $ratingTotal++;
+                    $ratingSum += $rating;
+                }
             }
         }
-        return ['postCount' => $count] + $thread;
+        $average = $ratingTotal > 0 ? round($ratingSum / $ratingTotal, 1) : 0;
+        return [
+            'postCount' => $count,
+            'ratingSummary' => [
+                'count' => $ratingTotal,
+                'average' => $average,
+                'counts' => ['1' => $buckets[0], '2' => $buckets[1], '3' => $buckets[2], '4' => $buckets[3], '5' => $buckets[4]],
+            ],
+        ] + $thread;
     }
 
     /** `GET /projects/:projectId/threads`: newest first, by `status`, `key`/`keys` and `namespace`. */
@@ -5523,7 +5568,8 @@ final class MockServerClient
         return ['id' => $post['id'], 'projectId' => $post['projectId'], 'threadId' => $post['threadId'], 'parentId' => $post['parentId'],
             'depth' => $post['depth'], 'author' => ['authorId' => $post['authorId'], 'name' => $author['name'] ?? '',
                 'avatarUrl' => null],
-            'body' => $post['body'], 'attachments' => [], 'status' => $post['status'],
+            'body' => $post['body'], 'title' => $post['title'] ?? null, 'rating' => $post['rating'] ?? null,
+            'verified' => (bool) ($post['verified'] ?? false), 'attachments' => [], 'status' => $post['status'],
             'removedBy' => $post['removedBy'], 'assetId' => null,
             'featured' => $post['featured'], 'likes' => $post['likes'], 'replyCount' => $replies, 'source' => $post['source'],
             'createdAt' => $post['createdAt'], 'editedAt' => $post['editedAt'], 'revision' => $post['revision']];

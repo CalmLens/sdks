@@ -19,6 +19,21 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 
 class StatefulMockTest {
+  @Test void filteredVersions() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    var assets = mock.client().assets();
+    Asset first = assets.classify(kept("one.png").setExternalId("post").build());
+    Asset next = assets.createVersion(kept("two.png").setExternalId("post").build());
+    assertNotEquals(first.getId(), next.getId());
+    assertTrue(next.isProcessing());
+    assertEquals(Optional.of(AssetModerationDecision.ALLOWED), first.getDecision());
+    var page = assets.list(AssetListParams.builder()
+        .setFilter(AssetFilter.decision.eq(AssetModerationDecision.ALLOWED)).build());
+    assertEquals(List.of(first.getId()), page.getItems().stream().map(Asset::getId).toList());
+    assertThrows(TimeoutException.class, () -> assets.waitForDelivery(
+        first.getId(), CalmLensServerClient.DeliveryResource.HLS, java.time.Duration.ZERO, null));
+  }
+
   private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 1, 2, 3};
 
   /** Sequential IDs and a clock that moves one second per reading. */

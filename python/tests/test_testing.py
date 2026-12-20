@@ -28,6 +28,20 @@ def _upload_form(options, mime_type, data):
 
 
 class MockTests(unittest.TestCase):
+    def test_filtered_versions(self):
+        from calmlens import AssetFilter
+        assets = self.client.assets
+        first = assets.classify(name="one", external_id="post", content={"plain_text": "one", "type": "text/plain"})
+        next_asset = assets.create_version(name="two", external_id="post", content={"plain_text": "two", "type": "text/plain"})
+        self.assertNotEqual(first.id, next_asset.id)
+        self.assertTrue(next_asset.is_processing)
+        self.assertEqual(first.decision, "allowed")
+        page = assets.list(filter=AssetFilter.decision.eq("allowed"))
+        self.assertEqual([a.id for a in page.items], [first.id])
+        with self.assertRaises(CalmLensTimeoutError):
+            assets.wait_for_delivery(asset_id=first.id, resource="preview", timeout=0)
+
+
     def setUp(self):
         self.client = MockCalmLensServerClient(mock_options={"now": lambda: 123})
 

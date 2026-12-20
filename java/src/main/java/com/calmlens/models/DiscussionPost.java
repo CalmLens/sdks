@@ -18,6 +18,9 @@ public final class DiscussionPost extends CalmLensObject {
   @Required private Integer depth;
   @Required private DiscussionPostAuthor author;
   @Required private String body;
+  private String title;
+  private Integer rating;
+  @Required private Boolean verified;
   @Required private DiscussionPostStatus status;
   private DiscussionPostRemovedBy removedBy;
   private String assetId;
@@ -52,6 +55,15 @@ public final class DiscussionPost extends CalmLensObject {
 
   /** @return the text; empty once deleted */
   public String getBody() { return required(body, "body"); }
+
+  /** @return optional review headline; empty when unset or deleted */
+  public Optional<String> getTitle() { return Optional.ofNullable(title); }
+
+  /** @return optional star rating (1 to 5); empty when unset */
+  public Optional<Integer> getRating() { return Optional.ofNullable(rating); }
+
+  /** @return whether the author was verified for this review */
+  public boolean getVerified() { return required(verified, "verified"); }
 
   /** @return the post's status */
   public DiscussionPostStatus getStatus() { return required(status, "status"); }

@@ -9,6 +9,8 @@ export { default as CalmLensComposer } from "./CalmLensComposer.svelte";
 export { default as CalmLensDocumentViewer } from "./CalmLensDocumentViewer.svelte";
 export { default as CalmLensImage } from "./CalmLensImage.svelte";
 export { default as CalmLensMediaPicker } from "./CalmLensMediaPicker.svelte";
+export { default as CalmLensReviews } from "./CalmLensReviews.svelte";
+export { default as CalmLensReviewsPreview } from "./CalmLensReviewsPreview.svelte";
 export { default as CalmLensSpreadsheetViewer } from "./CalmLensSpreadsheetViewer.svelte";
 export { default as CalmLensTextViewer } from "./CalmLensTextViewer.svelte";
 export { default as CalmLensUploader } from "./CalmLensUploader.svelte";

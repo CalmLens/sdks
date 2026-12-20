@@ -83,6 +83,7 @@ import type { ViewerAsset } from "./ui/viewers";
 export * from "./comments/Vue";
 export * from "./composer/Vue";
 export * from "./media/Vue";
+export * from "./reviews/Vue";
 export type { MountedViewerKind } from "./ui/AssetViewerMount";
 export {
   AssetViewerMount,
@@ -105,6 +106,7 @@ export type { HlsLoader, PdfLoaders } from "./ui/MediaLibraries";
 export { enableHls, enablePdf } from "./ui/MediaLibraries";
 export { MediaStreamPlayer } from "./ui/MediaStream";
 export * from "./ui/picker";
+export * from "./ui/reviews";
 export * from "./ui/ServerPreview";
 export * from "./ui/SiteTheme";
 export * from "./ui/ThemeColors";

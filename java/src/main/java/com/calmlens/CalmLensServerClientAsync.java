@@ -138,6 +138,20 @@ public final class CalmLensServerClientAsync {
 
   /** {@link CalmLensServerClient.AssetService}, asynchronous. */
   public final class AssetServiceAsync {
+    public CompletableFuture<Asset> createVersion(AssetCreateParams params) {
+      return run(() -> sync.assets().createVersion(params));
+    }
+    public CompletableFuture<Asset> createVersion(AssetCreateParams params, @Nullable RequestOptions options) {
+      return run(() -> sync.assets().createVersion(params, options));
+    }
+    public CompletableFuture<Asset> waitForDelivery(String assetId, CalmLensServerClient.DeliveryResource resource) {
+      return run(() -> sync.assets().waitForDelivery(assetId, resource));
+    }
+    public CompletableFuture<Asset> waitForDelivery(String assetId, CalmLensServerClient.DeliveryResource resource,
+        @Nullable Duration timeout, @Nullable RequestOptions options) {
+      return run(() -> sync.assets().waitForDelivery(assetId, resource, timeout, options));
+    }
+
     private AssetServiceAsync() {}
 
     /**

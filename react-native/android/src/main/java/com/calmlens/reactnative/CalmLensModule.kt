@@ -18,6 +18,7 @@ import com.calmlens.android.CalmLensDocumentViewer
 import com.calmlens.android.CalmLensSpreadsheetViewer
 import com.calmlens.android.CalmLensTextViewer
 import com.calmlens.android.CalmLensComments
+import com.calmlens.android.CalmLensReviews
 import com.calmlens.android.CalmLensFilePicker
 import com.calmlens.android.CalmLensFileSource
 import com.calmlens.android.CalmLensImage
@@ -60,6 +61,25 @@ data class CalmLensCommentsProps(
   val title: String? = null,
   val token: String? = null,
   val requestsTokens: Boolean = false,
+  val baseUrl: String? = null,
+  val cdnBaseUrl: String? = null,
+  val live: Boolean = true,
+  val messages: Map<String, String> = emptyMap(),
+  /** The theme, as JSON. */
+  val theme: String? = null,
+) : ComposeProps
+
+data class CalmLensReviewsProps(
+  val projectId: String = "",
+  val thread: String = "",
+  val namespace: String = "reviews",
+  val url: String? = null,
+  val title: String? = null,
+  val token: String? = null,
+  val requestsTokens: Boolean = false,
+  val sort: String? = null,
+  val showTitle: Boolean = true,
+  val allowReplies: Boolean = true,
   val baseUrl: String? = null,
   val cdnBaseUrl: String? = null,
   val live: Boolean = true,
@@ -235,6 +255,46 @@ class CalmLensModule : Module() {
                 onCommentPosted(mapOf("id" to comment.id(), "status" to comment.status(), "parentId" to comment.parentId()))
               },
             )
+            }
+          }
+        }
+      }
+    }
+
+    View<CalmLensReviewsProps>("CalmLensReviewsView") {
+      val onReviewPosted by Event<Map<String, Any?>>()
+      val onTokenRequest by Event<Map<String, Any?>>()
+      Content { props ->
+        AutoSizingComposable(view.shadowNodeProxy, EnumSet.of(Direction.VERTICAL)) {
+          key(props.projectId, props.thread, props.namespace, props.url, props.title, props.sort, props.showTitle, props.allowReplies, props.baseUrl, props.cdnBaseUrl, props.live, props.requestsTokens) {
+            Styled(props.theme) {
+              CalmLensReviews(
+                thread = props.thread,
+                projectId = props.projectId,
+                token = props.token,
+                namespace = props.namespace,
+                url = props.url,
+                title = props.title,
+                sort = props.sort,
+                showTitle = props.showTitle,
+                allowReplies = props.allowReplies,
+                baseUrl = props.baseUrl,
+                cdnBaseUrl = props.cdnBaseUrl ?: WebViewHumanCheck.DEFAULT_CDN_BASE_URL,
+                live = props.live,
+                messages = CalmLensMessages.reviews.with(props.messages),
+                onReviewPosted = { review ->
+                  onReviewPosted(
+                    mapOf(
+                      "id" to review.id(),
+                      "status" to review.status(),
+                      "parentId" to review.parentId(),
+                      "rating" to review.rating(),
+                      "title" to review.title(),
+                      "verified" to review.verified(),
+                    ),
+                  )
+                },
+              )
             }
           }
         }

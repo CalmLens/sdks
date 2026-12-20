@@ -105,7 +105,40 @@ public struct CommentAttachment: Sendable, Equatable, Identifiable {
   }
 }
 
-/// A comment or reply.
+/// Aggregated star ratings for a review thread.
+public struct RatingSummary: Sendable, Equatable {
+  public let count: Int
+  public let average: Double
+  public let counts: [String: Int]
+
+  public static let empty = RatingSummary(count: 0, average: 0, counts: ["1": 0, "2": 0, "3": 0, "4": 0, "5": 0])
+
+  public init(count: Int, average: Double, counts: [String: Int]) {
+    self.count = count
+    self.average = average
+    self.counts = counts
+  }
+
+  public func count(for star: Int) -> Int { counts[String(star)] ?? 0 }
+
+  init(_ o: [String: JSONValue]?) {
+    guard let o else {
+      self = .empty
+      return
+    }
+    count = Int(o.number("count") ?? 0)
+    average = o.number("average") ?? 0
+    let rawCounts = o.object("counts") ?? [:]
+    var parsed: [String: Int] = ["1": 0, "2": 0, "3": 0, "4": 0, "5": 0]
+    for star in 1...5 {
+      let key = String(star)
+      parsed[key] = Int(rawCounts.number(key) ?? 0)
+    }
+    counts = parsed
+  }
+}
+
+/// A comment, review or reply.
 public struct Comment: Sendable, Equatable, Identifiable {
   public let id: String
   public let parentId: String?
@@ -113,8 +146,14 @@ public struct Comment: Sendable, Equatable, Identifiable {
   public let authorId: String
   public let authorName: String
   public let authorAvatarURL: String?
+  /// Optional review headline.
+  public var title: String?
   /// The text, or nil for a removed or deleted placeholder.
   public var body: String?
+  /// Star rating (`1`–`5`) for a top-level review, or nil for a comment or reply.
+  public var rating: Int?
+  /// Whether the author held a verified claim for this thread when posting.
+  public var verified: Bool
   /// Its pictures and videos; empty for a text-only comment or placeholder.
   public var attachments: [CommentAttachment]
   /// `published`, `limited`, `pending`, `removed` or `deleted`.
@@ -137,7 +176,10 @@ public struct Comment: Sendable, Equatable, Identifiable {
     authorId = try author.requiredString("authorId")
     authorName = try author.requiredString("name")
     authorAvatarURL = author.string("avatarUrl")
+    title = o.string("title")
     body = o.string("body")
+    rating = o.number("rating").map { Int($0) }
+    verified = o.bool("verified")
     attachments = try o.array("attachments").compactMap(\.object).map(CommentAttachment.init)
     status = try o.requiredString("status")
     featured = o.bool("featured")
@@ -157,6 +199,7 @@ public struct CommentThread: Sendable, Equatable {
   /// `open` or `closed`.
   public var status: String
   public var postCount: Int
+  public var ratingSummary: RatingSummary
   public let ssoSignIn: Bool
   public let emailSignIn: Bool
   public let reactions: Bool
@@ -176,6 +219,7 @@ public struct CommentThread: Sendable, Equatable {
     threadId = o.string("threadId")
     status = try o.requiredString("status")
     postCount = Int(o.number("postCount") ?? 0)
+    ratingSummary = RatingSummary(o.object("ratingSummary"))
     ssoSignIn = signIn.bool("sso")
     emailSignIn = signIn.bool("email")
     reactions = settings.bool("reactions")
@@ -188,11 +232,13 @@ public struct CommentThread: Sendable, Equatable {
 }
 
 /// What a thread's live connection sends: a post that appeared or changed, a post moderation
-/// removed, the thread's post count, or the thread's status when it's closed or reopened.
+/// removed, the thread's post count, the thread's rating summary, or the thread's status when it's
+/// closed or reopened.
 public enum CommentLiveMessage: Sendable, Equatable {
   case post(Comment)
   case removed(postId: String)
   case count(Int)
+  case rating(RatingSummary)
   /// `open` or `closed`.
   case thread(status: String)
 
@@ -209,6 +255,9 @@ public enum CommentLiveMessage: Sendable, Equatable {
     case "count":
       guard let count = o.number("postCount") else { return nil }
       self = .count(Int(count))
+    case "rating":
+      guard let summary = o.object("ratingSummary") else { return nil }
+      self = .rating(RatingSummary(summary))
     case "thread":
       guard let status = o.string("status") else { return nil }
       self = .thread(status: status)
@@ -225,6 +274,8 @@ public struct CommentPage: Sendable, Equatable {
   public let nextCursor: String?
   /// The signed-in reader's suspension or ban, when they can't post; nil otherwise.
   public let restriction: AuthorRestriction?
+  /// The signed-in viewer's own top-level review on this thread, when one exists.
+  public let viewerReview: Comment?
 
   init(_ o: [String: JSONValue]) throws {
     guard let thread = o.object("thread") else { throw CalmLensError.invalidResponse("The page has no thread") }
@@ -232,6 +283,7 @@ public struct CommentPage: Sendable, Equatable {
     posts = try o.array("posts").compactMap(\.object).map(Comment.init)
     nextCursor = o.string("nextCursor")
     restriction = o.object("restriction").flatMap(AuthorRestriction.init)
+    viewerReview = try o.object("viewerReview").map(Comment.init)
   }
 }
 

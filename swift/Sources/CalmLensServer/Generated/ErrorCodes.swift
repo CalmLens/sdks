@@ -202,6 +202,8 @@ public enum ErrorCodes {
   public static let policyRevisionConflict = "policy/revision-conflict"
   /// HTTP 409.
   public static let policyUsedByAnotherProject = "policy/used-by-another-project"
+  /// HTTP 409.
+  public static let postAlreadyReviewed = "post/already-reviewed"
   /// HTTP 403.
   public static let postAttachmentsDisabled = "post-attachments/disabled"
   /// HTTP 404.
@@ -451,6 +453,7 @@ public enum ErrorCodes {
     "policy/projects-changed": 409,
     "policy/revision-conflict": 409,
     "policy/used-by-another-project": 409,
+    "post/already-reviewed": 409,
     "post-attachments/disabled": 403,
     "post-attachments/not-found": 404,
     "post-attachments/too-many": 409,

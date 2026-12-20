@@ -340,6 +340,12 @@ public struct ClientTokenUploadOptions: Sendable, Hashable {
   }
 }
 
+/// Whether a signed-in author is verified across all threads or specific thread keys.
+public enum ClientTokenAuthorVerified: Sendable, Hashable {
+  case all(Bool)
+  case threads([String])
+}
+
 /// Author identity options for ``CalmLensServerClient/ClientTokens/sign(read:upload:author:expiresIn:)``.
 public struct ClientTokenAuthorOptions: Sendable, Hashable {
   /// Your ID for the user, 1 to 256 characters.
@@ -347,12 +353,17 @@ public struct ClientTokenAuthorOptions: Sendable, Hashable {
   public var name: String?
   public var avatarUrl: String?
   public var email: String?
+  public var verified: ClientTokenAuthorVerified?
 
-  public init(id: String, name: String? = nil, avatarUrl: String? = nil, email: String? = nil) {
+  public init(
+    id: String, name: String? = nil, avatarUrl: String? = nil, email: String? = nil,
+    verified: ClientTokenAuthorVerified? = nil
+  ) {
     self.id = id
     self.name = name
     self.avatarUrl = avatarUrl
     self.email = email
+    self.verified = verified
   }
 }
 
@@ -446,6 +457,17 @@ extension CalmLensServerClient.ClientTokens {
       if let name = author.name { pairs.append(("n", .value(.string(name)))) }
       if let avatar { pairs.append(("a", .value(.string(avatar)))) }
       if let email { pairs.append(("m", .value(.string(email)))) }
+      if let verified = author.verified {
+        switch verified {
+        case .all(let flag):
+          pairs.append(("v", .value(.bool(flag))))
+        case .threads(let keys):
+          guard (1...50).contains(keys.count), keys.allSatisfy({ !$0.isEmpty }) else {
+            throw CalmLensError.argument("author.verified must be a boolean or an array of 1 to 50 non-empty thread keys")
+          }
+          pairs.append(("v", .value(.array(keys.map(JSONValue.string)))))
+        }
+      }
       authorClaims = pairs
     }
 

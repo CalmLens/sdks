@@ -68,11 +68,19 @@ public actor CalmLensCommentsClient {
   }
 
   /// A page of a thread's posts, or of one post's replies with `parentId`.
-  public func list(thread: String, sort: String? = nil, cursor: String? = nil, parentId: String? = nil) async throws -> CommentPage {
+  public func list(thread: String, sort: String? = nil, cursor: String? = nil, parentId: String? = nil, rating: Int? = nil,
+    withMedia: Bool = false, verified: Bool = false) async throws -> CommentPage
+  {
     var params = [("thread", try Self.requireText(thread, "thread"))]
     if let sort { params.append(("sort", sort)) }
     if let cursor { params.append(("cursor", cursor)) }
     if let parentId { params.append(("parentId", parentId)) }
+    if let rating {
+      guard (1...5).contains(rating) else { throw CalmLensError.argument("rating must be between 1 and 5") }
+      params.append(("rating", String(rating)))
+    }
+    if withMedia { params.append(("withMedia", "true")) }
+    if verified { params.append(("verified", "true")) }
     return try CommentPage(try await connection.json("GET", base + "/posts" + query(params), headers: sessionHeaders, retryable: true))
   }
 
@@ -105,15 +113,25 @@ public actor CalmLensCommentsClient {
     }
   }
 
-  /// Posts a comment, or a reply with `parentId`. Its status is `published`, `limited`, `pending`,
+  /// Posts a comment or review, or a reply with `parentId`. Its status is `published`, `limited`, `pending`,
   /// or `removed` when moderation refused it.
-  public func post(thread: String, parentId: String? = nil, body: String, attachments: [AppUpload] = [], url: String? = nil, title: String? = nil) async throws -> Comment {
+  public func post(thread: String, parentId: String? = nil, body: String, reviewTitle: String? = nil, rating: Int? = nil,
+    attachments: [AppUpload] = [], url: String? = nil, title: String? = nil) async throws -> Comment
+  {
     var target: [String: JSONValue] = ["key": .string(try Self.requireText(thread, "thread"))]
     if let namespace { target["namespace"] = .string(namespace) }
     if let url { target["url"] = .string(url) }
     if let title { target["title"] = .string(title) }
     var payload: [String: JSONValue] = ["thread": .object(target)]
     if let parentId { payload["parentId"] = .string(parentId) }
+    if let reviewTitle {
+      let trimmed = reviewTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+      if !trimmed.isEmpty { payload["title"] = .string(trimmed) }
+    }
+    if let rating {
+      guard (1...5).contains(rating) else { throw CalmLensError.argument("rating must be between 1 and 5") }
+      payload["rating"] = .number(Double(rating))
+    }
     payload["body"] = .string(try Self.requireText(body, "body"))
     let reader = session
     if !attachments.isEmpty {
@@ -156,10 +174,20 @@ public actor CalmLensCommentsClient {
 
   private func postPath(_ postId: String) throws -> String { base + "/posts/" + (try CdnUrls.id(postId)) }
 
-  /// Edits the reader's own post.
-  public func edit(postId: String, body: String) async throws -> Comment {
-    let payload: JSONValue = ["body": .string(try Self.requireText(body, "body"))]
-    return try Comment(try await connection.json("PATCH", try postPath(postId), body: payload, headers: sessionHeaders, retryable: false))
+  /// Edits the reader's own post or review. Only the fields provided are sent.
+  public func edit(postId: String, body: String? = nil, reviewTitle: String? = nil, rating: Int? = nil) async throws -> Comment {
+    var payload: [String: JSONValue] = [:]
+    if let body { payload["body"] = .string(try Self.requireText(body, "body")) }
+    if let reviewTitle {
+      let trimmed = reviewTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+      payload["title"] = trimmed.isEmpty ? .null : .string(trimmed)
+    }
+    if let rating {
+      guard (1...5).contains(rating) else { throw CalmLensError.argument("rating must be between 1 and 5") }
+      payload["rating"] = .number(Double(rating))
+    }
+    if payload.isEmpty { throw CalmLensError.argument("At least one field to update is required") }
+    return try Comment(try await connection.json("PATCH", try postPath(postId), body: .object(payload), headers: sessionHeaders, retryable: false))
   }
 
   /// Deletes the reader's own post.
@@ -191,6 +219,21 @@ public actor CalmLensCommentsClient {
       for (key, value) in data.object("counts") ?? [:] { counts[key] = value.int ?? 0 }
     }
     return counts
+  }
+
+  /// Rating summaries by thread key; threads without ratings return `.empty`.
+  public func reviewSummaries(threads: [String]) async throws -> [String: RatingSummary] {
+    var keys: [String] = []
+    for key in threads where !keys.contains(key) { keys.append(key) }
+    var summaries = Dictionary(uniqueKeysWithValues: keys.map { ($0, RatingSummary.empty) })
+    for start in stride(from: 0, to: keys.count, by: Self.countsMaxThreads) {
+      let batch = keys[start..<min(keys.count, start + Self.countsMaxThreads)]
+      var params = batch.map { ("thread", $0) }
+      params.append(("ratings", "true"))
+      let data = try await connection.json("GET", base + "/post-counts" + query(params), retryable: true)
+      for (key, value) in data.object("ratings") ?? [:] { summaries[key] = RatingSummary(value.object) }
+    }
+    return summaries
   }
 
   /// The signed-in reader.

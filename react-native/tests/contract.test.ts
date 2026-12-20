@@ -56,15 +56,17 @@ describe("React Native widget contract", () => {
     expect(swiftModule).toMatch(/struct VerticalAutoSizing[\s\S]*?size\.width > 0,\s*size\.height > 0/);
     expect(swiftModule).toMatch(/struct VerticalAutoSizing[\s\S]*?abs\(measuredHeight - height\) > 0\.5/);
     expect(swiftModule).toMatch(/struct VerticalAutoSizing[\s\S]*?shadowNodeProxy\.setStyleSize\?\(nil, NSNumber\(value: Double\(height\)\)\)/);
-    for (const view of ["CalmLensComments", "CalmLensUploader", "CalmLensViewer", "CalmLensComposer"]) {
+    for (const view of ["CalmLensComments", "CalmLensReviews", "CalmLensUploader", "CalmLensViewer", "CalmLensComposer"]) {
       expect(swiftModule).toMatch(new RegExp(`${view}Props[\\s\\S]*?@Field var autoSize: Bool = true`));
       expect(swiftModule).toMatch(new RegExp(`${view}View[\\s\\S]*?autoSize: props\\.autoSize`));
     }
     expect(nativeEntry).toContain("useAutoSizeStyle");
     expect(kotlinModule).toContain("AutoSizingComposable");
 
+    expect(swiftModule).toContain("CalmLensMessages.reviews.with(props.messages)");
     expect(swiftModule).toContain("CalmLensMessages.viewer.with(props.messages)");
     expect(swiftModule).toContain("CalmLensMessages.composer.with(props.messages)");
+    expect(kotlinModule).toContain("CalmLensMessages.reviews.with(props.messages)");
     expect(kotlinModule).toContain("CalmLensMessages.viewer.with(props.messages)");
     expect(kotlinModule).toContain("CalmLensMessages.composer.with(props.messages)");
   });
@@ -74,12 +76,19 @@ describe("React Native widget contract", () => {
     expect(podspec).toContain("'CalmLensUI' => ['vendor/CalmLensUI/Resources/ui-messages.json']");
   });
 
-  it("wires CalmLensComments token refresh requests through native bridges", () => {
+  it("wires CalmLensComments and CalmLensReviews token refresh requests through native bridges", () => {
     expect(nativeEntry).toMatch(/export function CalmLensComments[\s\S]*?requestsTokens=\{requestsTokens\}[\s\S]*?onTokenRequest=/);
     expect(swiftModule).toMatch(/CalmLensCommentsProps[\s\S]*?@Field var requestsTokens: Bool = false/);
     expect(swiftModule).toMatch(/CalmLensCommentsProps[\s\S]*?var onTokenRequest = EventDispatcher\(\)/);
     expect(swiftModule).toMatch(/CalmLensCommentsView[\s\S]*?TextRequests\.shared\.ask/);
     expect(kotlinModule).toMatch(/CalmLensCommentsProps[\s\S]*?val requestsTokens: Boolean = false/);
     expect(kotlinModule).toMatch(/View<CalmLensCommentsProps>\("CalmLensCommentsView"\)[\s\S]*?val onTokenRequest by Event/);
+
+    expect(nativeEntry).toMatch(/export function CalmLensReviews[\s\S]*?requestsTokens=\{requestsTokens\}[\s\S]*?onTokenRequest=/);
+    expect(swiftModule).toMatch(/CalmLensReviewsProps[\s\S]*?@Field var requestsTokens: Bool = false/);
+    expect(swiftModule).toMatch(/CalmLensReviewsProps[\s\S]*?var onTokenRequest = EventDispatcher\(\)/);
+    expect(swiftModule).toMatch(/CalmLensReviewsView[\s\S]*?TextRequests\.shared\.ask/);
+    expect(kotlinModule).toMatch(/CalmLensReviewsProps[\s\S]*?val requestsTokens: Boolean = false/);
+    expect(kotlinModule).toMatch(/View<CalmLensReviewsProps>\("CalmLensReviewsView"\)[\s\S]*?val onTokenRequest by Event/);
   });
 });

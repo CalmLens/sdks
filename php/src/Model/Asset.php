@@ -56,6 +56,17 @@ use CalmLens\Types;
  */
 final class Asset extends CalmLensObject
 {
+    public function decision(): ?string
+    {
+        return $this->classification->moderation->decision;
+    }
+
+    public function isProcessing(): bool
+    {
+        return in_array($this->classification->status, ['queued', 'processing'], true);
+    }
+
+
     public const TYPE_IMAGE = 'image';
     public const TYPE_VIDEO = 'video';
     public const TYPE_AUDIO = 'audio';

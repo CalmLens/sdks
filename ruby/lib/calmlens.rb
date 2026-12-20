@@ -6,6 +6,7 @@ module CalmLens
 end
 
 require_relative 'calmlens/version'
+require_relative 'calmlens/asset_filter'
 require_relative 'calmlens/error_codes'
 require_relative 'calmlens/errors'
 require_relative 'calmlens/server_timing'

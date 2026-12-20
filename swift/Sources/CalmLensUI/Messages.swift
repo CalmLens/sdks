@@ -41,6 +41,8 @@ public struct CalmLensMessages: Sendable, Equatable {
 
   /// The comments view's defaults.
   public static let comments = load("comments")
+  /// The reviews view's defaults.
+  public static let reviews = load("reviews")
   /// The uploader's and asset view's defaults.
   public static let uploader = load("uploader")
   /// The standalone composer's defaults.

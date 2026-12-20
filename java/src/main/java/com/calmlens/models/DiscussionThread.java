@@ -19,6 +19,7 @@ public final class DiscussionThread extends CalmLensObject {
   @Required private DiscussionThreadStatus status;
   private DiscussionPremoderation premoderation;
   @Required private Integer postCount;
+  @Required private RatingSummary ratingSummary;
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
   @JsonAdapter(EpochMillis.class) private Instant lastPostAt;
   @Required private Integer revision;
@@ -51,6 +52,9 @@ public final class DiscussionThread extends CalmLensObject {
 
   /** @return the posts readers can see */
   public int getPostCount() { return required(postCount, "postCount"); }
+
+  /** @return aggregate rating summary for visible top-level rated posts */
+  public RatingSummary getRatingSummary() { return required(ratingSummary, "ratingSummary"); }
 
   /** @return when the thread was created */
   public Instant getCreatedAt() { return required(createdAt, "createdAt"); }

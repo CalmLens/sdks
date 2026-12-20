@@ -141,7 +141,7 @@ namespace CalmLens;
  * }
  * @phpstan-type DiscussionImportLineParams array{
  *     id: string, parentId?: ?string, thread: array{key: string, namespace?: string, url?: ?string, title?: ?string, status?: 'open'|'closed'},
- *     author: array{id?: ?string, name: string, email?: ?string}, body: string, createdAt: int,
+ *     author: array{id?: ?string, name: string, email?: ?string}, body: string, title?: ?string, rating?: int, verified?: bool, createdAt: int,
  *     status?: 'published'|'removed'|'deleted', attachments?: list<array{url: string}>,
  * }
  */

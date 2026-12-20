@@ -8,7 +8,9 @@ import "./esm-EXxDXn3p.js";
 * its upload's decision.
 */
 const POST_BODY_MAX_LENGTH = 5e3;
+const POST_TITLE_MAX_LENGTH = 140;
 const THREAD_KEY_MAX_LENGTH = 256;
+const DEFAULT_REVIEWS_NAMESPACE = "reviews";
 const POST_MAX_DEPTH = 5;
 const AUTHOR_NAME_MAX_LENGTH = 64;
 const POST_REPORT_REASON_MAX_LENGTH = 500;
@@ -25,6 +27,26 @@ const DISCUSSION_SORTS = [
 	"oldest",
 	"top"
 ];
+/** Computes a `RatingSummary` from stored per-star bucket counts. */
+const ratingSummaryFromBuckets = (buckets) => {
+	const c1 = Math.max(0, buckets.rating1Count);
+	const c2 = Math.max(0, buckets.rating2Count);
+	const c3 = Math.max(0, buckets.rating3Count);
+	const c4 = Math.max(0, buckets.rating4Count);
+	const c5 = Math.max(0, buckets.rating5Count);
+	const count = c1 + c2 + c3 + c4 + c5;
+	return {
+		count,
+		average: count === 0 ? 0 : Math.round((c1 + 2 * c2 + 3 * c3 + 4 * c4 + 5 * c5) / count * 100) / 100,
+		counts: {
+			"1": c1,
+			"2": c2,
+			"3": c3,
+			"4": c4,
+			"5": c5
+		}
+	};
+};
 const DEFAULT_DISCUSSION_SETTINGS = {
 	enabled: true,
 	signIn: {
@@ -54,4 +76,4 @@ const POST_STATUSES = [
 	"removed",
 	"deleted"
 ];
-export { DISCUSSION_SORTS as a, POST_BODY_MAX_LENGTH as c, POST_STATUSES as d, THREAD_KEY_MAX_LENGTH as f, DISCUSSION_IMPORT_MAX_LINES as i, POST_MAX_DEPTH as l, AUTHOR_NAME_MAX_LENGTH as n, POST_ATTACHMENTS_MAX as o, DEFAULT_DISCUSSION_SETTINGS as r, POST_ATTACHMENT_MAX_BYTES as s, AUTHOR_AVATAR_MAX_BYTES as t, POST_REPORT_REASON_MAX_LENGTH as u };
+export { DISCUSSION_IMPORT_MAX_LINES as a, POST_ATTACHMENT_MAX_BYTES as c, POST_REPORT_REASON_MAX_LENGTH as d, POST_STATUSES as f, ratingSummaryFromBuckets as h, DEFAULT_REVIEWS_NAMESPACE as i, POST_BODY_MAX_LENGTH as l, THREAD_KEY_MAX_LENGTH as m, AUTHOR_NAME_MAX_LENGTH as n, DISCUSSION_SORTS as o, POST_TITLE_MAX_LENGTH as p, DEFAULT_DISCUSSION_SETTINGS as r, POST_ATTACHMENTS_MAX as s, AUTHOR_AVATAR_MAX_BYTES as t, POST_MAX_DEPTH as u };

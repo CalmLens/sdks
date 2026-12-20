@@ -1941,6 +1941,15 @@ def _sign_client_token(api_key: str, options: Mapping[str, Any], now: int, nonce
             if not _is_email_address(email):
                 raise _invalid("author['email'] must be an email address")
             author_claims["m"] = email
+        if "verified" in author and author["verified"] is not None:
+            verified = author["verified"]
+            if isinstance(verified, bool):
+                author_claims["v"] = verified
+            elif (isinstance(verified, list) and 1 <= len(verified) <= 50
+                  and all(isinstance(key, str) and key for key in verified)):
+                author_claims["v"] = list(verified)
+            else:
+                raise _invalid("author['verified'] must be a boolean or a list of 1 to 50 non-empty thread keys")
 
     if read_claims is None and upload_claims is None and author_claims is None:
         raise _invalid("Pass at least one capability: read, upload, or author")
@@ -2291,6 +2300,16 @@ class Assets:
         start after the call's ``deadline_ms``. With ``timeout=0`` it checks once. Webhooks report
         decisions without polling.
         """
+        return self._poll_asset(asset_id, timeout, None)
+
+    def wait_for_delivery(self, *, asset_id: str, resource: Literal["rendered", "preview", "hls"],
+                          timeout: float = _UNSET, options: RequestOptions | None = None) -> Asset:
+        """Wait for resource preparation. The caller still needs the right viewer permissions."""
+        if resource not in ("rendered", "preview", "hls"):
+            raise _invalid("Choose rendered, preview or hls")
+        return self._poll_asset(asset_id, timeout, resource)
+
+    def _poll_asset(self, asset_id: str, timeout: float, resource: str | None) -> Asset:
         merged = _merge("assets.waitForDecision", asset_id=asset_id, timeout=timeout)
         requested_id = merged.get("assetId")
         path = "/assets/" + _id(requested_id, "assetId")
@@ -2317,7 +2336,16 @@ class Assets:
                 break
             classification_status = asset["classification"]["status"]
             moderation_status = asset["classification"]["moderation"]["decision"]
-            if classification_status in ("completed", "failed"):
+            if resource is not None:
+                content = asset["content"]
+                stream = (content.get("hls") or {}).get("status")
+                if (classification_status == "failed" or content["status"] == "removed"
+                        or moderation_status in ("blocked", "purged")
+                        or (resource == "hls" and stream == "unavailable")):
+                    raise CalmLensError(error_codes.ASSET_CONTENT_UNAVAILABLE, "Requested asset resource is unavailable")
+                if (stream == "ready" if resource == "hls" else content.get(resource) is not None):
+                    return _load(Asset, asset)
+            elif classification_status in ("completed", "failed"):
                 return _load(Asset, asset)
             held = wait is not None and self._c._clock() - checked >= wait
             remaining = deadline - self._c._clock()
@@ -2409,6 +2437,23 @@ class Assets:
         merged = _merge("assets.eachTimelineSegment", asset_id=asset_id, page_size=page_size)
         _id(merged.get("assetId"), "assetId")
         return _lazy(lambda: self.list_timeline(asset_id=asset_id, page_size=page_size).auto_paging_iter())
+
+    def create_version(self, *, name: str, content: Content = _UNSET,
+               part: Content = _UNSET, url: str = _UNSET, type: Literal["bundle"] = _UNSET,
+               processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
+               metadata: MetadataInput | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET,
+               author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str,
+               external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
+               total_size_in_bytes: int = _UNSET, parent_id: str | None = _UNSET,
+               options: RequestOptions | None = None) -> Asset:
+        """Queue a replacement under an existing external ID."""
+        if not external_id:
+            raise _invalid("An external ID is required")
+        return self.create(name=name, content=content, part=part, url=url, type=type, processing_options=processing_options,
+                           visibility=visibility, metadata=metadata, tags=tags, alt_text=alt_text, author_id=author_id,
+                           context=context, external_id=external_id, external_url=external_url, folder_id=folder_id,
+                           uploader_id=uploader_id, total_size_in_bytes=total_size_in_bytes, overwrite=True,
+                           parent_id=parent_id, options=options)
 
     def create(self, *, name: str, content: Content = _UNSET,
                part: Content = _UNSET, url: str = _UNSET, type: Literal["bundle"] = _UNSET,

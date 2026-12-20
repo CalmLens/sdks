@@ -33,6 +33,7 @@ import {
   type DiscussionLiveMessage,
   type DiscussionSort,
   humanCheckRequired,
+  reportWidgetLoadError,
   type WidgetAuthor,
   type WidgetPost,
   type WidgetPostPage,
@@ -3465,20 +3466,7 @@ export const shouldStaySignedOutForToken = (
   return tokenAuthorId === stayedOutAuthor;
 };
 
-/** Logs a thread-load or SSO failure and forwards it as a `CommentsApiError` to `onLoadError`. */
-export const reportWidgetLoadError = (
-  error: unknown,
-  context: "couldn't load" | "sign-in failed",
-  onLoadError?: (error: CommentsApiError) => void,
-): CommentsApiError => {
-  const failure =
-    error instanceof CommentsApiError
-      ? error
-      : new CommentsApiError("sdk/network-error", String(error));
-  console.warn(`CalmLens comments ${context}: ${failure.code}. ${failure.message}`);
-  onLoadError?.(failure);
-  return failure;
-};
+export { reportWidgetLoadError };
 
 const codeOf = (error: unknown) =>
   error instanceof CommentsApiError || error instanceof HumanCheckError ? error.code : undefined;

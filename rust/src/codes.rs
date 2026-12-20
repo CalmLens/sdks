@@ -220,6 +220,8 @@ error_codes! {
     PostNotOwn = "post/not-own", 403;
     /// `post/parent-not-found` (HTTP 422): The post you're replying to isn't in this thread, or can't be replied to.
     PostParentNotFound = "post/parent-not-found", 422;
+    /// `post/already-reviewed` (HTTP 409): You have already reviewed this item.
+    PostAlreadyReviewed = "post/already-reviewed", 409;
     /// `post/edit-refused` (HTTP 422): Moderation refused this edit, so the post keeps its earlier text. `details.categories` lists the categories it broke.
     PostEditRefused = "post/edit-refused", 422;
     /// `post/removed-by-moderation` (HTTP 409): Moderation removed this post, so its status follows its upload's decision. Allow the upload (`details.assetId`) with a reviewer decision to bring the post back.

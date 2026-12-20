@@ -112,6 +112,7 @@ module CalmLens
     POST_CHANGED: String
     POST_NOT_OWN: String
     POST_PARENT_NOT_FOUND: String
+    POST_ALREADY_REVIEWED: String
     POST_EDIT_REFUSED: String
     POST_REMOVED_BY_MODERATION: String
     POST_NOT_VISIBLE: String

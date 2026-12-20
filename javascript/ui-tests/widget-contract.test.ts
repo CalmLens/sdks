@@ -8,6 +8,7 @@ import { type AssetView, getAssetView, type ViewerAsset } from "../src/ui";
 
 const VIEW_CONSTRUCTORS: Record<string, string> = {
   CalmLensComments: "createComments",
+  CalmLensReviews: "createReviewsWidget",
   CalmLensUploader: "createUploader",
   CalmLensAsset: "CalmLensAsset",
   CalmLensImage: "CalmLensImage",

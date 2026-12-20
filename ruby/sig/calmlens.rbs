@@ -282,6 +282,11 @@ module CalmLens
     def rollback: (String asset_id, ?request_options: request_options) -> Asset
     def batch: (asset_ids: Array[String], operation: asset_batch_operation, ?tags: Array[String], ?folder_id: String?, ?visibility: asset_visibility, ?metadata: metadata_input, ?request_options: request_options) -> AssetBatch
     def move: (String asset_id, folder_id: String?, ?request_options: request_options) -> Asset
+    def wait_for_delivery: (String asset_id, resource: "rendered" | "preview" | "hls", ?timeout: number, ?request_options: request_options) -> Asset
+    def create_version: (name: String, content: upload_content, ?visibility: asset_visibility?, ?metadata: metadata_input?, ?tags: Array[String]?, ?alt_text: String?, ?author_id: String, ?context: moderation_context_input, external_id: String, ?parent_id: String?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
+               | (name: String, part: upload_first_part, ?total_size_in_bytes: Integer, ?visibility: asset_visibility?, ?metadata: metadata_input?, ?tags: Array[String]?, ?alt_text: String?, ?author_id: String, ?context: moderation_context_input, external_id: String, ?parent_id: String?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
+               | (name: String, url: String, ?visibility: asset_visibility?, ?metadata: metadata_input?, ?tags: Array[String]?, ?alt_text: String?, ?author_id: String, ?context: moderation_context_input, external_id: String, ?parent_id: String?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
+               | (type: "bundle", name: String, ?visibility: asset_visibility?, ?metadata: metadata_input?, ?tags: Array[String]?, ?alt_text: String?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
     def create: (name: String, content: upload_content, ?visibility: asset_visibility?, ?metadata: metadata_input?, ?tags: Array[String]?, ?alt_text: String?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?overwrite: bool?, ?parent_id: String?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
                | (name: String, part: upload_first_part, ?total_size_in_bytes: Integer, ?visibility: asset_visibility?, ?metadata: metadata_input?, ?tags: Array[String]?, ?alt_text: String?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?overwrite: bool?, ?parent_id: String?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
                | (name: String, url: String, ?visibility: asset_visibility?, ?metadata: metadata_input?, ?tags: Array[String]?, ?alt_text: String?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?overwrite: bool?, ?parent_id: String?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
@@ -762,5 +767,12 @@ module CalmLens
     def self.paint_image: (input input, String test_input_key) -> Image
     def self.generate_media_code: (media_signal | Symbol signal, String test_input_key) -> String
     def self.generate_compact_code: (signal | Symbol signal, String test_input_key) -> String
+  end
+end
+
+module CalmLens
+  class Asset
+    def decision: () -> asset_moderation_decision?
+    def processing?: () -> bool
   end
 end

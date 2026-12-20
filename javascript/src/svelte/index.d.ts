@@ -17,6 +17,9 @@ import type {
   ImageOptions,
   MediaPickerOptions,
   PickedAsset,
+  ReviewsInitialPage,
+  ReviewsMessages,
+  ReviewsWidgetOptions,
   SiteTheme,
   SpreadsheetViewerOptions,
   TextViewerOptions,
@@ -122,6 +125,26 @@ export declare const CalmLensCommentsPreview: Component<
  */
 export declare const CalmLensComments: Component<
   CommentsWidgetOptions & CalmLensHtmlProps & { initialPage?: CommentsInitialPage },
+  {
+    reload(): void;
+  }
+>;
+
+/** The public, read-only part of a reviews thread. No browser runtime or API access required. */
+export declare const CalmLensReviewsPreview: Component<
+  {
+    page: ReviewsInitialPage;
+    messages?: Partial<ReviewsMessages>;
+    icons?: WidgetIcons;
+  } & CalmLensHtmlProps
+>;
+
+/**
+ * A product or item reviews widget with aggregate ratings, rating breakdown histogram, filters,
+ * sorting, verified badges, helpful votes, replies, live updates and reader sign-in.
+ */
+export declare const CalmLensReviews: Component<
+  ReviewsWidgetOptions & CalmLensHtmlProps & { initialPage?: ReviewsInitialPage },
   {
     reload(): void;
   }

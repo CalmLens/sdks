@@ -4085,7 +4085,7 @@ module CalmLens
       # A line with no text is a deleted placeholder, whatever its status.
       def check_import_line(value, path, now)
         line = check_object(value, path)
-        reject_unknown_keys(line, path, %w[id parentId thread author body attachments createdAt status])
+        reject_unknown_keys(line, path, %w[id parentId thread author body title rating verified attachments createdAt status])
         id = check_source_id(MockValidation.at(line, 'id'), "#{path}.id")
         # The mock fetches and moderates no attachments, so it only checks them.
         if line.key?('attachments')
@@ -4106,6 +4106,22 @@ module CalmLens
         body = MockValidation.at(line, 'body')
         invalid!('validation/invalid-type', "#{path}.body", body) unless body.is_a?(String)
         invalid!('validation/too-big', "#{path}.body", body) if js_length(body) > POST_BODY_MAX_LENGTH
+        post_title = nil
+        post_title = check_text(line['title'], "#{path}.title", 1, 140) if line.key?('title') && !line['title'].nil?
+        rating = nil
+        if line.key?('rating')
+          raw_rating = line['rating']
+          invalid!('validation/invalid-type', "#{path}.rating", raw_rating) unless whole_number?(raw_rating)
+          invalid!('validation/too-small', "#{path}.rating", raw_rating) if raw_rating < 1
+          invalid!('validation/too-big', "#{path}.rating", raw_rating) if raw_rating > 5
+          rating = raw_rating.to_i
+        end
+        verified = false
+        if line.key?('verified')
+          raw_verified = line['verified']
+          invalid!('validation/invalid-type', "#{path}.verified", raw_verified) unless [true, false].include?(raw_verified)
+          verified = raw_verified
+        end
         created_at = MockValidation.at(line, 'createdAt')
         invalid!('validation/invalid-type', "#{path}.createdAt", created_at) unless whole_number?(created_at)
         invalid!('validation/too-small', "#{path}.createdAt", created_at) if created_at < DISCUSSION_IMPORT_EARLIEST_CREATED_AT
@@ -4114,6 +4130,7 @@ module CalmLens
         check_enum(status, "#{path}.status", %w[published removed deleted])
         status = 'deleted' if body.match?(/\A[[:space:]\uFEFF]*\z/)
         { 'id' => id, 'parentId' => parent_id, 'thread' => thread, 'author' => author, 'body' => body,
+          'title' => post_title, 'rating' => rating, 'verified' => verified,
           'createdAt' => created_at.to_i, 'status' => status }
       end
 
@@ -4200,7 +4217,10 @@ module CalmLens
         deleted = line['status'] == 'deleted'
         post = { 'id' => @create_id.call('post'), 'projectId' => project_id, 'threadId' => thread['id'],
                  'parentId' => parent&.fetch('id'), 'depth' => parent ? parent['depth'] + 1 : 0,
-                 'authorId' => author['authorId'], 'body' => deleted ? '' : line['body'], 'status' => line['status'],
+                 'authorId' => author['authorId'], 'body' => deleted ? '' : line['body'],
+                 'title' => deleted ? nil : line['title'], 'rating' => line['rating'],
+                 'verified' => !deleted && line['verified'],
+                 'status' => line['status'],
                  'removedBy' => line['status'] == 'removed' ? 'moderator' : nil, 'featured' => false, 'likes' => 0,
                  'source' => 'imported', 'importId' => line['id'], 'createdAt' => line['createdAt'], 'editedAt' => nil,
                  'revision' => 1, 'updatedAt' => @now.call }
@@ -4254,8 +4274,30 @@ module CalmLens
       # A thread as the API returns it, with its visible posts counted. `lastPostAt` is stored:
       # imports raise it, and it never goes back.
       def show_thread(thread)
-        count = @state.posts.each_value.count { |post| post['threadId'] == thread['id'] && visible_post?(post) }
-        thread.merge('postCount' => count)
+        count = 0
+        buckets = [0, 0, 0, 0, 0]
+        rating_total = 0
+        rating_sum = 0
+        @state.posts.each_value do |post|
+          next unless post['threadId'] == thread['id'] && visible_post?(post)
+
+          count += 1
+          rating = post['rating']
+          if post['parentId'].nil? && rating.is_a?(Integer) && rating.between?(1, 5)
+            buckets[rating - 1] += 1
+            rating_total += 1
+            rating_sum += rating
+          end
+        end
+        average = rating_total.positive? ? (rating_sum.to_f / rating_total).round(1) : 0
+        thread.merge(
+          'postCount' => count,
+          'ratingSummary' => {
+            'count' => rating_total,
+            'average' => average,
+            'counts' => { '1' => buckets[0], '2' => buckets[1], '3' => buckets[2], '4' => buckets[3], '5' => buckets[4] }
+          }
+        )
       end
 
       # `GET /projects/:projectId/threads`: newest first, by `status` and `key`.
@@ -4332,7 +4374,8 @@ module CalmLens
           'author' => { 'authorId' => post['authorId'],
                         'name' => author && !author['name'].nil? ? author['name'] : '',
                         'avatarUrl' => nil },
-          'body' => post['body'], 'attachments' => [], 'status' => post['status'],
+          'body' => post['body'], 'title' => post['title'], 'rating' => post['rating'],
+          'verified' => post['verified'] ? true : false, 'attachments' => [], 'status' => post['status'],
           'removedBy' => post['removedBy'], 'assetId' => nil,
           'featured' => post['featured'], 'likes' => post['likes'], 'replyCount' => replies,
           'source' => post['source'], 'createdAt' => post['createdAt'], 'editedAt' => post['editedAt'],

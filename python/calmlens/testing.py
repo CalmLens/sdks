@@ -2079,7 +2079,7 @@ def _check_import_lines(lines: Any, now: int) -> list[dict[str, Any]]:
     for index, value in enumerate(lines):
         path = f"posts.{index}"
         line = _check_object(value, path)
-        _reject_unknown_keys(line, path, ("id", "parentId", "thread", "author", "body", "attachments", "createdAt", "status"))
+        _reject_unknown_keys(line, path, ("id", "parentId", "thread", "author", "body", "title", "rating", "verified", "attachments", "createdAt", "status"))
         line_id = _check_source_id(line.get("id", _ABSENT), f"{path}.id")
         # The mock fetches and moderates no attachments, so it only checks them.
         if "attachments" in line:
@@ -2122,6 +2122,25 @@ def _check_import_lines(lines: Any, now: int) -> list[dict[str, Any]]:
             raise _invalid_field("validation/invalid-type", f"{path}.body", body)
         if _js_length(body) > _POST_BODY_MAX_LENGTH:
             raise _invalid_field("validation/too-big", f"{path}.body", body)
+        post_title = None
+        if "title" in line and line["title"] is not None:
+            post_title = _check_string(line["title"], f"{path}.title", 1, 140)
+        rating = None
+        if "rating" in line:
+            raw_rating = line["rating"]
+            if not _is_whole_number(raw_rating):
+                raise _invalid_field("validation/invalid-type", f"{path}.rating", raw_rating)
+            if raw_rating < 1:
+                raise _invalid_field("validation/too-small", f"{path}.rating", raw_rating)
+            if raw_rating > 5:
+                raise _invalid_field("validation/too-big", f"{path}.rating", raw_rating)
+            rating = int(raw_rating)
+        verified = False
+        if "verified" in line:
+            raw_verified = line["verified"]
+            if not isinstance(raw_verified, bool):
+                raise _invalid_field("validation/invalid-type", f"{path}.verified", raw_verified)
+            verified = raw_verified
         created_at = line.get("createdAt", _ABSENT)
         if not _is_whole_number(created_at):
             raise _invalid_field("validation/invalid-type", f"{path}.createdAt", created_at)
@@ -2137,7 +2156,7 @@ def _check_import_lines(lines: Any, now: int) -> list[dict[str, Any]]:
             status = "deleted"
         checked.append({"id": line_id, "parentId": parent_id, "thread": {"namespace": _check_string(thread.get("namespace", "default"), f"{path}.thread.namespace", 1, 64), "key": key, "url": url, "title": title, "status": thread_status},
                         "author": {"id": author_id, "name": name, "email": email},
-                        "body": body, "createdAt": int(created_at), "status": status})
+                        "body": body, "title": post_title, "rating": rating, "verified": verified, "createdAt": int(created_at), "status": status})
     return checked
 
 
@@ -4837,6 +4856,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
             post = {"id": self.create_id("post"), "projectId": project_id, "threadId": thread["id"],
                     "parentId": parent["id"] if parent else None, "depth": parent["depth"] + 1 if parent else 0,
                     "authorId": author["authorId"], "body": "" if line["status"] == "deleted" else line["body"],
+                    "title": None if line["status"] == "deleted" else line["title"],
+                    "rating": line["rating"],
+                    "verified": False if line["status"] == "deleted" else line["verified"],
                     "status": line["status"], "removedBy": "moderator" if line["status"] == "removed" else None,
                     "featured": False, "likes": 0, "source": "imported", "importId": line["id"],
                     "createdAt": line["createdAt"], "editedAt": None, "revision": 1, "updatedAt": self.now()}
@@ -4911,9 +4933,24 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return created
 
     def _thread_view(self, thread: Mapping[str, Any]) -> dict[str, Any]:
-        count = sum(1 for post in self._posts.values()
-                    if post["threadId"] == thread["id"] and _is_visible_post(post))
-        return {**thread, "postCount": count}
+        count = 0
+        buckets = [0, 0, 0, 0, 0]
+        rating_total = 0
+        rating_sum = 0
+        for post in self._posts.values():
+            if post["threadId"] == thread["id"] and _is_visible_post(post):
+                count += 1
+                rating = post.get("rating")
+                if post["parentId"] is None and isinstance(rating, int) and 1 <= rating <= 5:
+                    buckets[rating - 1] += 1
+                    rating_total += 1
+                    rating_sum += rating
+        average = round(rating_sum / rating_total, 1) if rating_total > 0 else 0
+        return {**thread, "postCount": count, "ratingSummary": {
+            "count": rating_total,
+            "average": average,
+            "counts": {"1": buckets[0], "2": buckets[1], "3": buckets[2], "4": buckets[3], "5": buckets[4]},
+        }}
 
     def _list_threads(self, project_id: str, query: dict[str, Any]) -> dict[str, Any]:
         """``GET /projects/:projectId/threads``: newest first, by ``status``, ``key``/``keys``, and ``namespace``."""
@@ -4988,7 +5025,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "author": {"authorId": post["authorId"],
                            "name": author["name"] if author and author.get("name") is not None else "",
                            "avatarUrl": None},
-                "body": post["body"], "attachments": [], "status": post["status"],
+                "body": post["body"], "title": post.get("title"), "rating": post.get("rating"),
+                "verified": bool(post.get("verified", False)), "attachments": [], "status": post["status"],
                 "removedBy": post["removedBy"],
                 "assetId": None, "featured": post["featured"], "likes": post["likes"], "replyCount": replies,
                 "source": post["source"], "createdAt": post["createdAt"], "editedAt": post["editedAt"],
@@ -5078,7 +5116,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             exported.append({"id": post["id"], "threadNamespace": thread["namespace"] if thread else "default",
                              "threadKey": thread["key"] if thread else "",
                              "threadUrl": thread["url"] if thread else None, "parentId": post["parentId"],
-                             "body": post["body"], "attachments": [], "status": post["status"],
+                             "body": post["body"], "title": post.get("title"), "rating": post.get("rating"),
+                "verified": bool(post.get("verified", False)), "attachments": [], "status": post["status"],
                              "createdAt": post["createdAt"], "editedAt": post["editedAt"], "revision": post["revision"]})
         return {"author": author, "posts": exported, "likes": []}
 

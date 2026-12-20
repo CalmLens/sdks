@@ -325,6 +325,25 @@ extension CalmLensServerClient.Assets {
     }
   }
 
+  /// Upload a new version under an existing external ID.
+  public func createVersion(_ source: UploadSource, _ options: AssetsCreateOptions, requestOptions: RequestOptions = .init()) async throws -> Asset {
+    guard case .value(let id) = options.externalId, !id.isEmpty else {
+      throw CalmLensError.argument("An external ID is required")
+    }
+    var replacement = options
+    replacement.overwrite = .value(true)
+    return try await create(source, replacement, requestOptions: requestOptions)
+  }
+
+  /// Wait for the chosen representation to be prepared, independently of viewer access.
+  public func waitForDelivery(_ assetId: String, resource: DeliveryResource, timeout: TimeInterval = defaultDecisionTimeout, requestOptions: RequestOptions = .init()) async throws -> Asset {
+    try await client.call("assets.waitForDelivery", requestOptions) { requestOptions in
+      guard timeout.isFinite, timeout >= 0 else { throw CalmLensError.argument("Invalid timeout") }
+      _ = try PathSegment.encode(assetId)
+      return try await pollForDecision(assetId, timeout: timeout, requestOptions: requestOptions, resource: resource)
+    }
+  }
+
   // MARK: Internals
 
   func getAsset(_ assetId: String, query: [(String, String)] = [], requestOptions: RequestOptions) async throws -> Asset {
@@ -333,7 +352,7 @@ extension CalmLensServerClient.Assets {
     return try client.decode(Asset.self, json: json, data: data, last: last, operation: "assets.retrieve")
   }
 
-  private func pollForDecision(_ assetId: String, timeout: TimeInterval, requestOptions: RequestOptions) async throws -> Asset {
+  private func pollForDecision(_ assetId: String, timeout: TimeInterval, requestOptions: RequestOptions, resource: DeliveryResource? = nil) async throws -> Asset {
     let clock = client.clock
     let started = clock.now()
     let deadline = started + timeout
@@ -375,7 +394,18 @@ extension CalmLensServerClient.Assets {
       if timeout > 0 && remaining <= 0 { throw expired() }
       processing = asset.classification.status.rawValue
       moderation = asset.classification.moderation.decision?.rawValue
-      if Self.settledStatuses.contains(processing ?? "") { return asset }
+      if let resource {
+        let content = asset.content
+        if processing == "failed" || moderation == "blocked" || moderation == "purged" ||
+          content.status.rawValue == "removed" || (resource == .hls && content.hls?.status.rawValue == "unavailable") {
+          throw CalmLensError(code: ErrorCodes.assetContentUnavailable, message: "Requested asset resource is unavailable")
+        }
+        switch resource {
+        case .rendered where content.rendered != nil, .preview where content.preview != nil,
+             .hls where content.hls?.status.rawValue == "ready": return asset
+        default: break
+        }
+      } else if Self.settledStatuses.contains(processing ?? "") { return asset }
       if remaining <= 0 { throw expired() }
       if let wait, clock.now() - checked >= TimeInterval(wait) { continue }
       let pause = min(delay, remaining)
@@ -731,4 +761,12 @@ extension CalmLensServerClient.Events {
 extension Event {
   /// Whether CalmLens sent the event as a test delivery (its `test` fact is true).
   public var isTest: Bool { Webhooks.isTest(self) }
+}
+
+/// The prepared file to wait for.
+public enum DeliveryResource: Sendable { case rendered, preview, hls }
+
+extension Asset {
+  public var decision: Moderation.Decision? { classification.moderation.decision }
+  public var isProcessing: Bool { ["queued", "processing"].contains(classification.status.rawValue) }
 }

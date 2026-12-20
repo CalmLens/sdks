@@ -17,6 +17,9 @@ use CalmLens\CalmLensObject;
  * @property-read int $depth
  * @property-read PostAuthor $author
  * @property-read string $body
+ * @property-read null|string $title
+ * @property-read null|int $rating
+ * @property-read bool $verified
  * @property-read list<PostAttachment> $attachments its pictures and videos, moderated with its text as one bundle
  * @property-read self::STATUS_* $status
  * @property-read null|self::REMOVED_BY_* $removedBy

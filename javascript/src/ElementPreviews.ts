@@ -9,11 +9,18 @@ import {
   renderCommentsPreview,
   renderComposerPreview,
   renderPickerPreview,
+  renderReviewsPreview,
   renderViewerPreview,
 } from "./ui/ServerPreview";
 import { getVideoView, type VideoOptions } from "./ui/Video";
 
-export { renderCommentsPreview, renderComposerPreview, renderPickerPreview, renderViewerPreview };
+export {
+  renderCommentsPreview,
+  renderComposerPreview,
+  renderPickerPreview,
+  renderReviewsPreview,
+  renderViewerPreview,
+};
 
 const url = (src: string) => (/^(?:https?:\/\/|\/)/i.test(src) ? escapeHtml(src) : "");
 

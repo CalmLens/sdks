@@ -366,15 +366,25 @@ type DiscussionImportLine struct {
 	Thread      DiscussionImportThread       `json:"thread"`
 	Author      DiscussionImportAuthor       `json:"author"`
 	Body        string                       `json:"body"`
+	Title       Patch[string]                `json:"title"`
+	Rating      *int                         `json:"rating,omitempty"`
+	Verified    *bool                        `json:"verified,omitempty"`
 	Attachments []DiscussionImportAttachment `json:"attachments,omitempty"`
 	CreatedAt   int64                        `json:"createdAt"`
 	Status      PostStatus                   `json:"status"`
 }
 
-// MarshalJSON encodes the line, leaving out ParentID, Attachments and Status when unset.
+// MarshalJSON encodes the line, leaving out optional fields when unset.
 func (o DiscussionImportLine) MarshalJSON() ([]byte, error) {
 	body := map[string]any{"id": o.ID, "thread": o.Thread, "author": o.Author, "body": o.Body, "createdAt": o.CreatedAt}
 	o.ParentID.put(body, "parentId")
+	o.Title.put(body, "title")
+	if o.Rating != nil {
+		body["rating"] = *o.Rating
+	}
+	if o.Verified != nil {
+		body["verified"] = *o.Verified
+	}
 	if o.Attachments != nil {
 		body["attachments"] = o.Attachments
 	}
@@ -425,6 +435,24 @@ const (
 	DiscussionThreadStatusClosed DiscussionThreadStatus = "closed"
 )
 
+// RatingCounts holds the number of published/limited top-level ratings for each star value 1..5.
+type RatingCounts struct {
+	responseJSON
+	One   int `json:"1"`
+	Two   int `json:"2"`
+	Three int `json:"3"`
+	Four  int `json:"4"`
+	Five  int `json:"5"`
+}
+
+// RatingSummary summarises the visible ratings on a thread.
+type RatingSummary struct {
+	responseJSON
+	Count   int          `json:"count"`
+	Average float64      `json:"average"`
+	Counts  RatingCounts `json:"counts"`
+}
+
 // DiscussionThread is the discussion of one page of a project, found by its Key.
 type DiscussionThread struct {
 	responseJSON
@@ -438,8 +466,10 @@ type DiscussionThread struct {
 	// Premoderation overrides the project's pre-moderation; nil uses the project's.
 	Premoderation *DiscussionPremoderation `json:"premoderation"`
 	// PostCount counts the posts readers can see.
-	PostCount int   `json:"postCount"`
-	CreatedAt int64 `json:"createdAt"`
+	PostCount int `json:"postCount"`
+	// RatingSummary summarises visible top-level star ratings on the thread.
+	RatingSummary RatingSummary `json:"ratingSummary"`
+	CreatedAt     int64         `json:"createdAt"`
 	// LastPostAt is when the latest post readers can see was posted, nil without one.
 	LastPostAt *int64 `json:"lastPostAt"`
 	Revision   int    `json:"revision"`
@@ -581,9 +611,12 @@ type DiscussionPost struct {
 	ParentID *string `json:"parentId"`
 	// Depth is 0 for a top-level post and one more for each reply level.
 	Depth  int        `json:"depth"`
-	Author PostAuthor `json:"author"`
-	Body   string     `json:"body"`
-	Status PostStatus `json:"status"`
+	Author   PostAuthor `json:"author"`
+	Body     string     `json:"body"`
+	Title    *string    `json:"title"`
+	Rating   *int       `json:"rating"`
+	Verified bool       `json:"verified"`
+	Status   PostStatus `json:"status"`
 	// RemovedBy is what took a removed post down, nil otherwise.
 	RemovedBy *PostRemovedBy `json:"removedBy"`
 	// AssetID is the upload CalmLens moderated the post as, nil for one it didn't.

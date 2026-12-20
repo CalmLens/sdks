@@ -880,6 +880,42 @@ final class Assets extends Resource
      */
     public function waitForDecision(array $params, array $requestOptions = []): Asset
     {
+        return $this->pollAsset($params, $requestOptions, null);
+    }
+
+    /**
+     * @param array{assetId: string, resource: 'rendered'|'preview'|'hls', timeout?: float|int} $params
+     * @param RequestOptions $requestOptions
+     */
+    public function waitForDelivery(array $params, array $requestOptions = []): Asset
+    {
+        $resource = $params['resource'] ?? null;
+        if (!in_array($resource, ['rendered', 'preview', 'hls'], true)) {
+            Values::invalid('Choose rendered, preview or hls');
+        }
+        unset($params['resource']);
+        return $this->pollAsset($params, $requestOptions, $resource);
+    }
+
+    /**
+     * @param CreateAssetOptions $params
+     * @param RequestOptions $requestOptions
+     */
+    public function createVersion(array $params, array $requestOptions = []): Asset
+    {
+        if (($params['externalId'] ?? '') === '') {
+            Values::invalid('An external ID is required');
+        }
+        $params['overwrite'] = true;
+        return $this->create($params, $requestOptions);
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     * @param RequestOptions $requestOptions
+     */
+    private function pollAsset(array $params, array $requestOptions, ?string $resource): Asset
+    {
         $options = $params;
         $timeout = $options['timeout'] ?? self::DEFAULT_DECISION_TIMEOUT;
         if ((!is_int($timeout) && !is_float($timeout)) || !is_finite((float) $timeout) || $timeout < 0) {
@@ -917,7 +953,17 @@ final class Assets extends Resource
             }
             $classification = $asset['classification'] ?? [];
             $status = $classification['moderation']['decision'] ?? null;
-            if (in_array($classification['status'] ?? null, ['completed', 'failed'], true)) {
+            if ($resource !== null) {
+                $content = $asset['content'];
+                $stream = $content['hls']['status'] ?? null;
+                if ($classification['status'] === 'failed' || $content['status'] === 'removed'
+                    || in_array($status, ['blocked', 'purged'], true) || ($resource === 'hls' && $stream === 'unavailable')) {
+                    throw CalmLensException::create(ErrorCodes::ASSET_CONTENT_UNAVAILABLE, 'Requested asset resource is unavailable');
+                }
+                if ($resource === 'hls' ? $stream === 'ready' : isset($content[$resource])) {
+                    return $this->model(Asset::class, $asset);
+                }
+            } elseif (in_array($classification['status'] ?? null, ['completed', 'failed'], true)) {
                 return $this->model(Asset::class, $asset);
             }
             if ($remaining <= 0) {

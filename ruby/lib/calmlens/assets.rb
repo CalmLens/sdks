@@ -3,6 +3,16 @@
 require 'securerandom'
 
 module CalmLens
+  class Asset
+    def decision
+      classification.moderation.decision
+    end
+
+    def processing?
+      %w[queued processing].include?(classification.status)
+    end
+  end
+
   # Uploads, moderation and management of assets. Reach it through {ServerClient#assets}.
   #
   # Methods take an asset's ID as their first argument and options as snake_case keywords; keys
@@ -183,13 +193,29 @@ module CalmLens
     # @raise [TimeoutError] `sdk/timeout` when the asset isn't settled in time; `details` holds
     #   `'assetId'` and the last `'classificationStatus'` and `'moderationDecision'`.
     def wait_for_decision(asset_id, **options)
-      call(with_ids(options, asset_id: asset_id), __method__) do |api, request|
+      wait_for_asset(asset_id, options, nil)
+    end
+
+    def wait_for_delivery(asset_id, resource:, **options)
+      raise Internal.invalid('Choose rendered, preview or hls') unless %w[rendered preview hls].include?(resource)
+
+      wait_for_asset(asset_id, options, resource)
+    end
+
+    def create_version(external_id:, **options)
+      raise Internal.invalid('An external ID is required') if external_id.to_s.empty?
+
+      create(**options, external_id: external_id, overwrite: true)
+    end
+
+    private def wait_for_asset(asset_id, options, resource)
+      call(with_ids(options, asset_id: asset_id), :wait_for_decision) do |api, request|
         timeout = api.fetch('timeout', DEFAULT_DECISION_TIMEOUT)
         unless timeout.is_a?(Numeric) && timeout.real? && timeout.to_f.finite? && !timeout.negative?
           raise Internal.invalid('timeout must be a non-negative number of seconds')
         end
 
-        poll_for_decision(api['assetId'], request, timeout)
+        poll_for_decision(api['assetId'], request, timeout, resource)
       end
     end
 
@@ -516,7 +542,7 @@ module CalmLens
       build(Asset, request('GET', path, query: query, request_options: request_options))
     end
 
-    def poll_for_decision(asset_id, request_options, timeout)
+    def poll_for_decision(asset_id, request_options, timeout, resource)
       started = @session.monotonic
       deadline = started + timeout
       delay = DECISION_POLL_FIRST_DELAY
@@ -537,7 +563,16 @@ module CalmLens
 
         processing = asset.classification&.status
         moderation = asset.classification&.moderation&.decision
-        return asset if SETTLED_STATUSES.include?(processing)
+        if resource
+          stream = asset.content.hls&.status
+          if processing == 'failed' || asset.content.status == 'removed' || %w[blocked purged].include?(moderation) ||
+             (resource == 'hls' && stream == 'unavailable')
+            raise Error.build(ErrorCodes::ASSET_CONTENT_UNAVAILABLE, 'Requested asset resource is unavailable')
+          end
+          return asset if resource == 'hls' ? stream == 'ready' : asset.content.public_send(resource)
+        elsif SETTLED_STATUSES.include?(processing)
+          return asset
+        end
         break unless remaining.positive?
 
         # A check the API held for its whole wait is followed at once by the next.

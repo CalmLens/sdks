@@ -147,12 +147,26 @@ public final class CalmLensCommentsClient {
    * @return the page
    */
   public CommentPage list(String thread, String sort, String cursor, String parentId) {
+    return list(thread, sort, cursor, parentId, null, false, false);
+  }
+
+  /**
+   * A page of a thread's comments or reviews, or of one post's replies, with optional review filters.
+   */
+  public CommentPage list(String thread, String sort, String cursor, String parentId, Integer rating,
+      boolean withMedia, boolean verified) {
     List<String[]> params = new ArrayList<>();
     params.add(new String[] {"thread", requireText(thread, "thread")});
     if (namespace != null) params.add(new String[] {"namespace", namespace});
     if (sort != null) params.add(new String[] {"sort", sort});
     if (cursor != null) params.add(new String[] {"cursor", cursor});
     if (parentId != null) params.add(new String[] {"parentId", parentId});
+    if (rating != null) {
+      if (rating < 1 || rating > 5) throw AppConnection.argument("rating must be between 1 and 5");
+      params.add(new String[] {"rating", String.valueOf(rating)});
+    }
+    if (withMedia) params.add(new String[] {"withMedia", "true"});
+    if (verified) params.add(new String[] {"verified", "true"});
     return CommentPage.from(connection.json("GET", base + "/posts" + query(params), null, sessionHeaders(), true));
   }
 
@@ -180,6 +194,12 @@ public final class CalmLensCommentsClient {
 
   /** Posts a comment or reply with optional thread page URL and title, plus up to four attachments. */
   public Comment post(String thread, String parentId, String body, List<AppUpload> attachments, String url, String title) {
+    return post(thread, parentId, body, null, null, attachments, url, title);
+  }
+
+  /** Posts a comment, review, or reply with optional headline, rating (1–5), attachments, and thread metadata. */
+  public Comment post(String thread, String parentId, String body, String reviewTitle, Integer rating,
+      List<AppUpload> attachments, String url, String title) {
     JsonObject payload = new JsonObject();
     JsonObject threadJson = new JsonObject();
     threadJson.addProperty("key", requireText(thread, "thread"));
@@ -188,6 +208,11 @@ public final class CalmLensCommentsClient {
     if (title != null) threadJson.addProperty("title", title);
     payload.add("thread", threadJson);
     if (parentId != null) payload.addProperty("parentId", parentId);
+    if (reviewTitle != null && !reviewTitle.trim().isEmpty()) payload.addProperty("title", reviewTitle.trim());
+    if (rating != null) {
+      if (rating < 1 || rating > 5) throw AppConnection.argument("rating must be between 1 and 5");
+      payload.addProperty("rating", rating);
+    }
     payload.addProperty("body", requireText(body, "body"));
     if (!attachments.isEmpty()) {
       if (attachments.size() > 4 || attachments.stream().anyMatch(file -> file.size() > 50 * 1024 * 1024
@@ -228,8 +253,23 @@ public final class CalmLensCommentsClient {
 
   /** Edits the reader's own post. @param postId the post @param body the new text @return the post */
   public Comment edit(String postId, String body) {
+    return edit(postId, body, null, null);
+  }
+
+  /** Edits the reader's own post or review. Only the non-null fields are sent. */
+  public Comment edit(String postId, String body, String reviewTitle, Integer rating) {
     JsonObject payload = new JsonObject();
-    payload.addProperty("body", requireText(body, "body"));
+    if (body != null) payload.addProperty("body", requireText(body, "body"));
+    if (reviewTitle != null) {
+      String trimmed = reviewTitle.trim();
+      if (trimmed.isEmpty()) payload.add("title", com.google.gson.JsonNull.INSTANCE);
+      else payload.addProperty("title", trimmed);
+    }
+    if (rating != null) {
+      if (rating < 1 || rating > 5) throw AppConnection.argument("rating must be between 1 and 5");
+      payload.addProperty("rating", rating);
+    }
+    if (payload.size() == 0) throw AppConnection.argument("At least one field to update is required");
     return Comment.from(connection.json("PATCH", postPath(postId), payload, sessionHeaders(), false));
   }
 
@@ -273,6 +313,27 @@ public final class CalmLensCommentsClient {
       if (result != null) for (String key : result.keySet()) counts.put(key, result.get(key).getAsLong());
     }
     return counts;
+  }
+
+  /**
+   * Rating summaries by thread key. Threads without ratings return {@link RatingSummary#EMPTY}.
+   *
+   * @param threads the threads' keys
+   * @return each thread's rating summary
+   */
+  public Map<String, RatingSummary> reviewSummaries(List<String> threads) {
+    List<String> keys = new ArrayList<>(new LinkedHashSet<>(threads));
+    Map<String, RatingSummary> summaries = new LinkedHashMap<>();
+    for (String key : keys) summaries.put(key, RatingSummary.EMPTY);
+    for (int start = 0; start < keys.size(); start += COUNTS_MAX_THREADS) {
+      List<String[]> params = new ArrayList<>();
+      if (namespace != null) params.add(new String[] {"namespace", namespace});
+      for (String key : keys.subList(start, Math.min(keys.size(), start + COUNTS_MAX_THREADS))) params.add(new String[] {"thread", key});
+      params.add(new String[] {"ratings", "true"});
+      JsonObject result = JsonValues.object(connection.json("GET", base + "/post-counts" + query(params), null, Map.of(), true), "ratings");
+      if (result != null) for (String key : result.keySet()) summaries.put(key, RatingSummary.from(JsonValues.object(result, key)));
+    }
+    return summaries;
   }
 
   /** @return the signed-in reader */

@@ -56,6 +56,38 @@ internal object CalmLensVectors {
     }
   }
 
+  val Star: ImageVector by lazy {
+    strokeIcon("CalmLensStar") {
+      moveTo(12f, 2f)
+      lineTo(15.09f, 8.26f)
+      lineTo(22f, 9.27f)
+      lineTo(17f, 14.14f)
+      lineTo(18.18f, 21.02f)
+      lineTo(12f, 17.77f)
+      lineTo(5.82f, 21.02f)
+      lineTo(7f, 14.14f)
+      lineTo(2f, 9.27f)
+      lineTo(8.91f, 8.26f)
+      close()
+    }
+  }
+
+  val StarFilled: ImageVector by lazy {
+    fillIcon("CalmLensStarFilled") {
+      moveTo(12f, 2f)
+      lineTo(15.09f, 8.26f)
+      lineTo(22f, 9.27f)
+      lineTo(17f, 14.14f)
+      lineTo(18.18f, 21.02f)
+      lineTo(12f, 17.77f)
+      lineTo(5.82f, 21.02f)
+      lineTo(7f, 14.14f)
+      lineTo(2f, 9.27f)
+      lineTo(8.91f, 8.26f)
+      close()
+    }
+  }
+
   val Play: ImageVector by lazy {
     fillIcon("CalmLensPlay") {
       moveTo(8f, 5f)

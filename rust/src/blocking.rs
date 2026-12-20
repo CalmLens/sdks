@@ -311,6 +311,10 @@ blocking_methods!(AssetsClient => assets {
     /// See [`crate::AssetsClient::wait_for_decision`]. Blocks until the asset is decided or
     /// the timeout passes.
     fn wait_for_decision(options: WaitForDecision) -> Result<Asset>;
+    /// See [`crate::AssetsClient::wait_for_delivery`].
+    fn wait_for_delivery(options: WaitForDecision, resource: DeliveryResource) -> Result<Asset>;
+    /// See [`crate::AssetsClient::create_version`].
+    fn create_version(options: SubmitAsset) -> Result<Asset>;
     /// See [`crate::AssetsClient::update`].
     fn update(options: UpdateAsset) -> Result<Asset>;
     /// See [`crate::AssetsClient::classify_features`].

@@ -2,6 +2,7 @@ import { COMMENT_RULES } from "./comments/Styles";
 import { COMPOSER_RULES } from "./composer/Styles";
 import { MEDIA_STYLES } from "./MediaStyles";
 import { PICKER_STYLES } from "./picker/Styles";
+import { REVIEW_RULES } from "./reviews/Styles";
 import { VIEWER_RULES } from "./viewers/ViewerStyles";
 import { WIDGET_STYLES } from "./WidgetStyles";
 
@@ -216,4 +217,5 @@ export const CALMLENS_STYLES = /* @__PURE__ */ [
   VIEWER_RULES,
   COMPOSER_RULES,
   COMMENT_RULES,
+  REVIEW_RULES,
 ].join("");

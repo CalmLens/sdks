@@ -1,6 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import { MIN_MULTIPART_UPLOAD_PART_BYTES } from "../src/contract/SharedConstants.js";
-import { type CalmLensError, CalmLensServerClient } from "../src/server";
+import {
+  assetSort,
+  type CalmLensError,
+  CalmLensServerClient,
+  AssetFilter as f,
+} from "../src/server";
 import {
   createMockApiKey,
   MOCK_API_KEY_ID,
@@ -82,16 +87,18 @@ describe("MockCalmLensServerClient listing", () => {
     ]);
 
     const allowedByName = await client.assets.list({
-      filter: "classification.moderation.decision==allowed",
-      sort: "createdAt",
+      filter: f.decision.eq("allowed"),
+      sort: assetSort("createdAt"),
     });
     expect(allowedByName.items.map((asset) => asset.name)).toEqual(["b-allowed", "c-allowed"]);
     expect(allowedByName.hasMore).toBe(false);
 
-    const either = await client.assets.list({ filter: "name==a-pending,name==c-allowed" });
+    const either = await client.assets.list({
+      filter: f.or(f.name.eq("a-pending"), f.name.eq("c-allowed")),
+    });
     expect(either.items.map((asset) => asset.name).sort()).toEqual(["a-pending", "c-allowed"]);
     const both = await client.assets.list({
-      filter: "classification.moderation.decision==allowed;name!=b-allowed",
+      filter: f.and(f.decision.eq("allowed"), f.name.ne("b-allowed")),
     });
     expect(both.items.map((asset) => asset.name)).toEqual(["c-allowed"]);
   });
@@ -214,7 +221,7 @@ describe("MockCalmLensServerClient listing", () => {
     });
     expect(notPublished.items.map((asset) => asset.name)).toEqual(["p2", "missing"]);
 
-    const missingPriority = await client.assets.list({ filter: "metadata.priority==null" });
+    const missingPriority = await client.assets.list({ filter: f.metadata("priority").eq(null) });
     expect(missingPriority.items.map((asset) => asset.name)).toEqual(["missing"]);
 
     const presentPriority = await client.assets.list({
@@ -684,6 +691,39 @@ describe("MockCalmLensServerClient policy settings patch", () => {
     });
     expect(updated.settings.categorySettings.violence).toEqual(
       policy.settings.categorySettings.violence,
+    );
+  });
+});
+
+describe("AssetFilter", () => {
+  it("treats punctuation in a value as data within a group", async () => {
+    const client = createClient();
+    const tricky = 'Summer, "trip";(a)\\b';
+    const match = await client.assets.classify(
+      text("photo", { externalId: tricky, tags: ["new,home"] }),
+    );
+    await client.assets.classify(text("other", { externalId: "other", tags: ["new"] }));
+    const page = await client.assets.list({
+      filter: f.and(f.externalId.eq(tricky), f.tags.oneOf("new,home")),
+    });
+    expect(page.items.map((asset) => asset.id)).toEqual([match.id]);
+  });
+  it("applies a decision to the entire disjunction", async () => {
+    const client = createClient();
+    const match = await client.assets.classify(text("one"));
+    await client.assets.create(text("two"));
+    const page = await client.assets.list({
+      filter: f.and(f.decision.eq("allowed"), f.or(f.name.eq("two"), f.name.eq("one"))),
+    });
+    expect(page.items.map((asset) => asset.id)).toEqual([match.id]);
+  });
+  it("queues a new version without changing the approved lookup", async () => {
+    const client = createClient();
+    const original = await client.assets.classify(text("one", { externalId: "article" }));
+    const next = await client.assets.createVersion({ ...text("two"), externalId: "article" });
+    expect(next.id).not.toBe(original.id);
+    expect((await client.assets.retrieveByExternalId({ externalId: "article" })).id).toBe(
+      original.id,
     );
   });
 });

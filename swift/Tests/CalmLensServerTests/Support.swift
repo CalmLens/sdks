@@ -165,7 +165,7 @@ func dispatch(_ client: CalmLensServerClient, _ operation: String, _ args: JSONV
     return generated
   }
   switch operation {
-  case "assets.create", "assets.classify":
+  case "assets.create", "assets.createVersion", "assets.classify":
     let source: UploadSource
     if let url = args.removeValue(forKey: "url") {
       source = .url(url.string ?? "")
@@ -185,6 +185,9 @@ func dispatch(_ client: CalmLensServerClient, _ operation: String, _ args: JSONV
       throw CalmLensError.argument("Supply exactly one of content, part, or url", code: ErrorCodes.uploadPayloadInvalid)
     }
     let options = try decodeOptions(AssetsCreateOptions.self, args)
+    if operation == "assets.createVersion" {
+      return returned(try await client.assets.createVersion(source, options, requestOptions: requestOptions))
+    }
     let asset =
       operation == "assets.create"
       ? try await client.assets.create(source, options, requestOptions: requestOptions)
@@ -219,6 +222,16 @@ func dispatch(_ client: CalmLensServerClient, _ operation: String, _ args: JSONV
   case "assets.retrieve":
     let assetId = try take(&args, "assetId")
     return returned(try await client.assets.retrieve(assetId, try decodeOptions(AssetsRetrieveOptions.self, args), requestOptions: requestOptions))
+  case "assets.waitForDelivery":
+    let assetId = try take(&args, "assetId")
+    let resource: DeliveryResource
+    switch args["resource"]?.string {
+    case "preview": resource = .preview
+    case "rendered": resource = .rendered
+    case "hls": resource = .hls
+    default: throw CalmLensError.argument("Missing resource")
+    }
+    return returned(try await client.assets.waitForDelivery(assetId, resource: resource, requestOptions: requestOptions))
   case "assets.waitForDecision":
     let assetId = try take(&args, "assetId")
     let timeout = args["timeoutMs"]?.double.map { $0 / 1000 } ?? CalmLensServerClient.Assets.defaultDecisionTimeout

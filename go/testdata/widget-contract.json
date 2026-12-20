@@ -77,6 +77,94 @@
       }
     },
     {
+      "name": "CalmLensReviews",
+      "messageDomain": "reviews",
+      "autoSizeVertical": true,
+      "props": {
+        "projectId": {
+          "type": "string",
+          "required": true
+        },
+        "thread": {
+          "type": "string",
+          "required": true
+        },
+        "namespace": {
+          "type": "string",
+          "default": "reviews"
+        },
+        "url": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string | null"
+        },
+        "getToken": {
+          "type": "() => Promise<string | null>"
+        },
+        "tokenUrl": {
+          "type": "string"
+        },
+        "sort": {
+          "type": "'newest' | 'top' | 'highest' | 'lowest'"
+        },
+        "showTitle": {
+          "type": "boolean",
+          "default": true
+        },
+        "allowReplies": {
+          "type": "boolean",
+          "default": true
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "cdnBaseUrl": {
+          "type": "string"
+        },
+        "live": {
+          "type": "boolean",
+          "default": true
+        },
+        "messages": {
+          "type": "ReviewsMessages"
+        },
+        "humanCheck": {
+          "type": "HumanCheck",
+          "notApplicable": {
+            "react-native": "Uses native WebView Turnstile check inside module."
+          }
+        },
+        "transport": {
+          "type": "Transport",
+          "notApplicable": {
+            "react-native": "Native HTTP transport inside Swift/Android libraries."
+          }
+        },
+        "liveTransport": {
+          "type": "LiveTransport",
+          "notApplicable": {
+            "web": "Browser WebSocket / polling handled internally.",
+            "react-native": "Native live transport inside Swift/Android libraries."
+          }
+        },
+        "imageLoader": {
+          "type": "ImageLoader",
+          "notApplicable": {
+            "react-native": "Native image loading inside Swift/Android libraries."
+          }
+        }
+      },
+      "callbacks": {
+        "onReviewPosted": {
+          "type": "(review: Comment) => void"
+        }
+      }
+    },
+    {
       "name": "CalmLensUploader",
       "messageDomain": "uploader",
       "autoSizeVertical": true,

@@ -35,6 +35,7 @@ const input = {
   "ui/MediaStream": "src/ui/MediaStream.ts",
   "ui/media": "src/ui/media.ts",
   "ui/comments/index": "src/ui/comments/index.ts",
+  "ui/reviews/index": "src/ui/reviews/index.ts",
   "ui/composer/index": "src/ui/composer/index.ts",
   "ui/picker/index": "src/ui/picker/index.ts",
   "ui/viewers/index": "src/ui/viewers/index.ts",
@@ -89,6 +90,21 @@ const output = (dir, format) => ({
         priority: 15,
       },
       {
+        name: "reviews-preview",
+        test: codeChunk(/\/src\/ui\/reviews\/Preview\.ts$/),
+        priority: 15,
+      },
+      {
+        name: "reviews-messages",
+        test: codeChunk(/\/src\/ui\/reviews\/Messages\.ts$/),
+        priority: 15,
+      },
+      {
+        name: "reviews-summaries",
+        test: codeChunk(/\/src\/ui\/reviews\/Summaries\.ts$/),
+        priority: 15,
+      },
+      {
         name: "composer-messages",
         test: codeChunk(/\/src\/ui\/composer\/Messages\.ts$/),
         priority: 15,
@@ -123,11 +139,12 @@ const output = (dir, format) => ({
       {
         name: "styles",
         test: codeChunk(
-          /\/src\/ui\/(?:Styles|(?:comments|composer)\/Styles|viewers\/ViewerStyles)\.ts$/,
+          /\/src\/ui\/(?:Styles|(?:comments|reviews|composer)\/Styles|viewers\/ViewerStyles)\.ts$/,
         ),
         priority: 15,
       },
       { name: "comments", test: codeChunk(/\/src\/ui\/comments\//), priority: 10 },
+      { name: "reviews", test: codeChunk(/\/src\/ui\/reviews\//), priority: 10 },
       { name: "composer", test: codeChunk(/\/src\/ui\/composer\//), priority: 10 },
       { name: "picker", test: codeChunk(/\/src\/ui\/picker\//), priority: 10 },
       {

@@ -37,6 +37,8 @@
 #![deny(missing_docs)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
+pub mod asset_filter;
+pub use asset_filter::AssetFilter;
 #[cfg(feature = "async")]
 mod asset_grant;
 // The API's and CDN's own checks, which only the in-memory mock makes: the real client leaves

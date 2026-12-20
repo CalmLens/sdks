@@ -115,6 +115,7 @@ module CalmLens
     POST_CHANGED = 'post/changed'
     POST_NOT_OWN = 'post/not-own'
     POST_PARENT_NOT_FOUND = 'post/parent-not-found'
+    POST_ALREADY_REVIEWED = 'post/already-reviewed'
     POST_EDIT_REFUSED = 'post/edit-refused'
     POST_REMOVED_BY_MODERATION = 'post/removed-by-moderation'
     POST_NOT_VISIBLE = 'post/not-visible'
@@ -291,6 +292,7 @@ module CalmLens
       'post/changed' => 409,
       'post/not-own' => 403,
       'post/parent-not-found' => 422,
+      'post/already-reviewed' => 409,
       'post/edit-refused' => 422,
       'post/removed-by-moderation' => 409,
       'post/not-visible' => 409,

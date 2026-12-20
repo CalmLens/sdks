@@ -185,6 +185,11 @@
       "svelte": "./esm/svelte/comments.js",
       "default": "./esm/svelte/comments.js"
     },
+    "./svelte/reviews": {
+      "types": "./esm/svelte/reviews.d.ts",
+      "svelte": "./esm/svelte/reviews.js",
+      "default": "./esm/svelte/reviews.js"
+    },
     "./svelte/picker": {
       "types": "./esm/svelte/picker.d.ts",
       "svelte": "./esm/svelte/picker.js",
@@ -232,6 +237,17 @@
         "default": "./esm/comments.css"
       },
       "default": "./esm/comments.css"
+    },
+    "./reviews.css": {
+      "import": {
+        "types": "./esm/reviews.css.d.ts",
+        "default": "./esm/reviews.css"
+      },
+      "require": {
+        "types": "./cjs/reviews.css.d.ts",
+        "default": "./esm/reviews.css"
+      },
+      "default": "./esm/reviews.css"
     },
     "./testing": {
       "import": {

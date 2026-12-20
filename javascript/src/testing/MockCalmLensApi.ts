@@ -78,6 +78,7 @@ import {
   DISCUSSION_SORTS,
   type DiscussionSettings,
   POST_STATUSES,
+  ratingSummaryFromBuckets,
 } from "../contract/Discussions.js";
 import type { TypedEvent } from "../contract/Event.js";
 import type { Folder } from "../contract/Folder.js";
@@ -1283,6 +1284,9 @@ type MockPost = {
   depth: number;
   authorId: string;
   body: string;
+  title: string | null;
+  rating: number | null;
+  verified: boolean;
   status: DiscussionPostStatus;
   removedBy: "moderation" | "moderator" | null;
   featured: boolean;
@@ -1308,6 +1312,9 @@ type MockImportLine = {
   };
   author: { id: string | null; name: string; email: string | null };
   body: string;
+  title: string | null;
+  rating: number | null;
+  verified: boolean;
   createdAt: number;
   status: "published" | "removed" | "deleted";
 };
@@ -1547,6 +1554,9 @@ const checkImportLines = (lines: unknown, now: number): MockImportLine[] => {
       "thread",
       "author",
       "body",
+      "title",
+      "rating",
+      "verified",
       "attachments",
       "createdAt",
       "status",
@@ -1593,6 +1603,27 @@ const checkImportLines = (lines: unknown, now: number): MockImportLine[] => {
       throw invalidField("validation/invalid-type", `${path}.body`, line.body);
     if (line.body.length > POST_BODY_MAX_LENGTH)
       throw invalidField("validation/too-big", `${path}.body`, line.body);
+    let postTitle: string | null = null;
+    if (line.title !== undefined && line.title !== null) {
+      postTitle = checkString(line.title, `${path}.title`, 1, 140).trim();
+    }
+    let postRating: number | null = null;
+    if (line.rating !== undefined) {
+      if (
+        !Number.isInteger(line.rating) ||
+        (line.rating as number) < 1 ||
+        (line.rating as number) > 5
+      ) {
+        throw invalidField("validation/invalid-value", `${path}.rating`, line.rating);
+      }
+      postRating = line.rating as number;
+    }
+    let verified = false;
+    if (line.verified !== undefined) {
+      if (typeof line.verified !== "boolean")
+        throw invalidField("validation/invalid-type", `${path}.verified`, line.verified);
+      verified = line.verified;
+    }
     if (!Number.isInteger(line.createdAt))
       throw invalidField("validation/invalid-type", `${path}.createdAt`, line.createdAt);
     if ((line.createdAt as number) < DISCUSSION_IMPORT_EARLIEST_CREATED_AT)
@@ -1616,6 +1647,9 @@ const checkImportLines = (lines: unknown, now: number): MockImportLine[] => {
       },
       author: { id: authorId, name, email },
       body: line.body,
+      title: postTitle,
+      rating: postRating,
+      verified,
       createdAt: line.createdAt as number,
       status: status as MockImportLine["status"],
     };
@@ -3594,7 +3628,10 @@ export class MockCalmLensApi {
   // readers can see it (`published` or `limited`). Imports ignore `classify` (no post has an
   // upload), keep each line's status and record no likes, so a restored post is published.
 
-  private readonly threads = new Map<string, Omit<DiscussionThread, "postCount">>();
+  private readonly threads = new Map<
+    string,
+    Omit<DiscussionThread, "postCount" | "ratingSummary">
+  >();
   private readonly posts = new Map<string, MockPost>();
 
   private findThread(threadId: string) {
@@ -3841,6 +3878,9 @@ export class MockCalmLensApi {
         depth: parent ? parent.depth + 1 : 0,
         authorId: author.authorId,
         body: status === "deleted" ? "" : line.body,
+        title: status === "deleted" || parent ? null : line.title,
+        rating: status === "deleted" || parent ? null : line.rating,
+        verified: status === "deleted" ? false : line.verified,
         status,
         removedBy: status === "removed" ? "moderator" : null,
         featured: false,
@@ -3930,11 +3970,35 @@ export class MockCalmLensApi {
     return created;
   }
 
-  private toThread(thread: Omit<DiscussionThread, "postCount">): DiscussionThread {
+  private toThread(
+    thread: Omit<DiscussionThread, "postCount" | "ratingSummary">,
+  ): DiscussionThread {
     let postCount = 0;
-    for (const post of this.posts.values())
-      if (post.threadId === thread.id && isVisibleStatus(post.status)) postCount += 1;
-    return { ...thread, postCount };
+    const buckets = [0, 0, 0, 0, 0];
+    for (const post of this.posts.values()) {
+      if (post.threadId === thread.id && isVisibleStatus(post.status)) {
+        postCount += 1;
+        if (
+          post.parentId === null &&
+          post.rating !== null &&
+          post.rating >= 1 &&
+          post.rating <= 5
+        ) {
+          buckets[post.rating - 1] = buckets[post.rating - 1]! + 1;
+        }
+      }
+    }
+    return {
+      ...thread,
+      postCount,
+      ratingSummary: ratingSummaryFromBuckets({
+        rating1Count: buckets[0]!,
+        rating2Count: buckets[1]!,
+        rating3Count: buckets[2]!,
+        rating4Count: buckets[3]!,
+        rating5Count: buckets[4]!,
+      }),
+    };
   }
 
   /** `GET /projects/:projectId/threads`: newest first, by `status`, `key`/`keys` and `namespace`. */
@@ -4024,6 +4088,9 @@ export class MockCalmLensApi {
         avatarUrl: null,
       },
       body: post.body,
+      title: post.status === "deleted" ? null : post.title,
+      rating: post.status === "deleted" ? null : post.rating,
+      verified: post.status === "deleted" ? false : post.verified,
       // The mock takes no attachments: every post is its text alone.
       attachments: [],
       status: post.status,

@@ -225,6 +225,8 @@ const (
 	CodePostNotOwn ErrorCode = "post/not-own"
 	// CodePostParentNotFound is returned with HTTP 422.
 	CodePostParentNotFound ErrorCode = "post/parent-not-found"
+	// CodePostAlreadyReviewed is returned with HTTP 409.
+	CodePostAlreadyReviewed ErrorCode = "post/already-reviewed"
 	// CodePostEditRefused is returned with HTTP 422.
 	CodePostEditRefused ErrorCode = "post/edit-refused"
 	// CodePostRemovedByModeration is returned with HTTP 409.
@@ -464,6 +466,7 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodePostChanged:                       409,
 	CodePostNotOwn:                        403,
 	CodePostParentNotFound:                422,
+	CodePostAlreadyReviewed:               409,
 	CodePostEditRefused:                   422,
 	CodePostRemovedByModeration:           409,
 	CodePostNotVisible:                    409,

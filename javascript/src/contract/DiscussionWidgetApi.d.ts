@@ -1,4 +1,4 @@
-import { w as WidgetPost } from "./Discussions-D0CAn3Co.js";
+import { D as RatingSummary, k as WidgetPost } from "./Discussions-BkOD65FM.js";
 /** The header the email sign-in's Turnstile token travels in. */
 export declare const DISCUSSION_WIDGET_TURNSTILE_HEADER = "x-turnstile-token";
 export declare const discussionWidgetPaths: (projectId: string) => {
@@ -89,6 +89,9 @@ type DiscussionLiveMessage = {
 } | {
   type: "count";
   postCount: number;
+} | {
+  type: "rating";
+  ratingSummary: RatingSummary;
 } | {
   type: "thread";
   status: "open" | "closed";

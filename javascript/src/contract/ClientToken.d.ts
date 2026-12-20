@@ -28,6 +28,8 @@ interface ClientTokenAuthorClaims {
   a?: string;
   /** Email address for reply notifications. */
   m?: string;
+  /** Whether the author is verified (all threads when `true`, or specific thread keys). */
+  v?: boolean | string[];
 }
 /** Claims encoded in a `clct_…` client token. */
 interface ClientTokenClaims {

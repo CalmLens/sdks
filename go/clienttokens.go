@@ -24,8 +24,9 @@ const (
 	clientTokenMaxTTLSeconds     = 3600
 	clientTokenAcceptMaxLength   = 500
 	clientTokenAcceptMaxTypes    = 20
-	clientTokenAuthorIDMaxLength = 256
-	clientTokenEmailMaxLength    = 320
+	clientTokenAuthorIDMaxLength   = 256
+	clientTokenEmailMaxLength      = 320
+	clientTokenVerifiedMaxThreads  = 50
 )
 
 var clientTokenMIMEPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9!#$&^_.+-]*/(\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$`)
@@ -67,6 +68,10 @@ type ClientTokenAuthorOptions struct {
 	AvatarURL string
 	// Email is an email address for reply notifications, at most 320 characters; empty leaves it out.
 	Email string
+	// Verified marks the author as verified across all threads (when set and VerifiedThreads is empty).
+	Verified *bool
+	// VerifiedThreads marks the author as verified on specific thread keys (1 to 50 non-empty keys).
+	VerifiedThreads []string
 }
 
 // SignClientTokenOptions describes one client token. Pass at least one of Read, Upload, or Author.
@@ -168,6 +173,19 @@ func signClientToken(apiKey, projectID string, options SignClientTokenOptions, n
 		if options.Author.Email != "" && !isEmailAddress(options.Author.Email) {
 			return nil, invalid(CodeSDKInvalidArgument, "Author.Email must be an email address")
 		}
+		if options.Author.Verified != nil && len(options.Author.VerifiedThreads) > 0 {
+			return nil, invalid(CodeSDKInvalidArgument, "Pass either Author.Verified or Author.VerifiedThreads, not both")
+		}
+		if len(options.Author.VerifiedThreads) > 0 {
+			if len(options.Author.VerifiedThreads) > clientTokenVerifiedMaxThreads {
+				return nil, invalid(CodeSDKInvalidArgument, "Author.VerifiedThreads must have 1 to 50 non-empty thread keys")
+			}
+			for _, key := range options.Author.VerifiedThreads {
+				if key == "" {
+					return nil, invalid(CodeSDKInvalidArgument, "Author.VerifiedThreads must contain only non-empty thread keys")
+				}
+			}
+		}
 	}
 	if options.Read == nil && options.Upload == nil && options.Author == nil {
 		return nil, invalid(CodeSDKInvalidArgument, "Pass at least one capability: Read, Upload, or Author")
@@ -221,6 +239,22 @@ func signClientToken(apiKey, projectID string, options SignClientTokenOptions, n
 		}
 		if options.Author.Email != "" {
 			claims.WriteString(`,"m":` + jsonString(options.Author.Email))
+		}
+		if options.Author.Verified != nil {
+			if *options.Author.Verified {
+				claims.WriteString(`,"v":true`)
+			} else {
+				claims.WriteString(`,"v":false`)
+			}
+		} else if len(options.Author.VerifiedThreads) > 0 {
+			claims.WriteString(`,"v":[`)
+			for i, key := range options.Author.VerifiedThreads {
+				if i > 0 {
+					claims.WriteByte(',')
+				}
+				claims.WriteString(jsonString(key))
+			}
+			claims.WriteByte(']')
 		}
 		claims.WriteByte('}')
 	}

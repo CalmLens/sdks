@@ -2039,6 +2039,37 @@ impl AssetsClient<'_> {
     /// [`RequestOptions::deadline`]. Drop the future to stop waiting. Webhooks report
     /// decisions without a request held open.
     pub async fn wait_for_decision(&self, options: WaitForDecision) -> Result<Asset> {
+        self.wait_for_asset(options, None).await
+    }
+
+    /// Wait for a rendered file, preview or adaptive stream, with one shared timeout.
+    pub async fn wait_for_delivery(
+        &self,
+        options: WaitForDecision,
+        resource: DeliveryResource,
+    ) -> Result<Asset> {
+        self.wait_for_asset(options, Some(resource)).await
+    }
+
+    /// Queue a replacement for the external ID provided in the upload options.
+    pub async fn create_version(&self, mut options: SubmitAsset) -> Result<Asset> {
+        if options
+            .external_id
+            .as_deref()
+            .unwrap_or_default()
+            .is_empty()
+        {
+            return Err(invalid_argument("An external ID is required"));
+        }
+        options.overwrite = Some(true);
+        self.create(options).await
+    }
+
+    async fn wait_for_asset(
+        &self,
+        options: WaitForDecision,
+        resource: Option<DeliveryResource>,
+    ) -> Result<Asset> {
         let timeout = options.timeout.unwrap_or(DEFAULT_DECISION_TIMEOUT);
         let options_asset_id = options.asset_id;
         // Every check is a retrieve within this call's deadline.
@@ -2093,7 +2124,30 @@ impl AssetsClient<'_> {
                 break;
             }
             let asset = result?;
-            if asset.is_decided() {
+            if let Some(resource) = resource {
+                let c = &asset.content;
+                let hls = c.hls.as_ref().map(|h| h.status.as_str());
+                if asset.classification.status.as_str() == "failed"
+                    || c.status.as_str() == "removed"
+                    || matches!(
+                        asset.decision().map(|d| d.as_str()),
+                        Some("blocked" | "purged")
+                    )
+                    || matches!(resource, DeliveryResource::Hls) && hls == Some("unavailable")
+                {
+                    return Err(Error::new(
+                        ErrorCode::AssetContentUnavailable,
+                        "Requested asset resource is unavailable",
+                    ));
+                }
+                if match resource {
+                    DeliveryResource::Rendered => c.rendered.is_some(),
+                    DeliveryResource::Preview => c.preview.is_some(),
+                    DeliveryResource::Hls => hls == Some("ready"),
+                } {
+                    return Ok(asset);
+                }
+            } else if asset.is_decided() {
                 return Ok(asset);
             }
             details.insert(
@@ -3854,6 +3908,13 @@ pub(crate) fn sign_client_token(
         if email.is_some_and(|email| !is_email_address(email)) {
             return Err(invalid_argument("author.email must be an email address"));
         }
+        if let Some(ClientTokenAuthorVerified::Threads(threads)) = &author.verified {
+            if threads.is_empty() || threads.len() > 50 || threads.iter().any(|key| key.is_empty()) {
+                return Err(invalid_argument(
+                    "author.verified must be a boolean or an array of 1 to 50 non-empty thread keys",
+                ));
+            }
+        }
     }
 
     let prefix_length = if api_key.starts_with("clsk_") { 13 } else { 8 };
@@ -3889,6 +3950,8 @@ pub(crate) fn sign_client_token(
         a: Option<&'a str>,
         #[serde(skip_serializing_if = "Option::is_none")]
         m: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        v: Option<&'a ClientTokenAuthorVerified>,
     }
     #[derive(Serialize)]
     struct Claims<'a> {
@@ -3924,6 +3987,7 @@ pub(crate) fn sign_client_token(
             n: author.name.as_deref(),
             a: author.avatar_url.as_deref().filter(|url| !url.is_empty()),
             m: author.email.as_deref().filter(|email| !email.is_empty()),
+            v: author.verified.as_ref(),
         }),
     };
     let body = base64::engine::general_purpose::URL_SAFE_NO_PAD

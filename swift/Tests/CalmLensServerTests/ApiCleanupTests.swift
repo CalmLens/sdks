@@ -4,6 +4,23 @@ import Foundation
 import Testing
 
 struct ApiCleanupTests {
+  @Test func filteredVersions() async throws {
+    let mock = try MockServerClient()
+    let previous = try await mock.assets.classify(.content(.text("one")), .init(name: "one.txt", externalId: .value("post")))
+    let next = try await mock.assets.createVersion(.content(.text("two")), .init(name: "two.txt", externalId: .value("post")))
+    #expect(next.id != previous.id)
+    #expect(next.isProcessing)
+    let page = try await mock.assets.list(.init(filter: .value(AssetFilter.decision.eq(.allowed))))
+    #expect(page.items.map(\.id) == [previous.id])
+    #expect(previous.decision == .allowed)
+    do {
+      _ = try await mock.assets.waitForDelivery(previous.id, resource: .preview, timeout: 0)
+      Issue.record("Text has no preview")
+    } catch let error as CalmLensError {
+      #expect(error.code == CalmLensError.timeout)
+    }
+  }
+
   @Test func retrieveHoldRequiresWholeSeconds() throws {
     let options = try AssetsRetrieveOptions(waitDuration: .seconds(12))
     #expect(options.waitTimeout == 12)

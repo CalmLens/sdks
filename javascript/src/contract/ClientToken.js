@@ -59,7 +59,7 @@ const decodeClientToken = (token) => {
 			if (!isPlainObject(claims.u) || typeof claims.u.u !== "string" || !claims.u.u || !isOptionalString(claims.u.n) || claims.u.n !== void 0 && !claims.u.n || !isOptionalString(claims.u.x) || !isOptionalString(claims.u.p)) return;
 		}
 		if (claims.a !== void 0) {
-			if (!isPlainObject(claims.a) || typeof claims.a.u !== "string" || !claims.a.u || claims.a.u.length > 256 || !isOptionalString(claims.a.n) || !isOptionalString(claims.a.a) || !isOptionalString(claims.a.m)) return;
+			if (!isPlainObject(claims.a) || typeof claims.a.u !== "string" || !claims.a.u || claims.a.u.length > 256 || !isOptionalString(claims.a.n) || !isOptionalString(claims.a.a) || !isOptionalString(claims.a.m) || claims.a.v !== void 0 && typeof claims.a.v !== "boolean" && (!Array.isArray(claims.a.v) || claims.a.v.length < 1 || claims.a.v.length > 50 || !claims.a.v.every((key) => typeof key === "string" && key.length >= 1 && key.length <= 256))) return;
 		}
 		return {
 			claims,

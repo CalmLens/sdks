@@ -16,6 +16,9 @@ public final class DiscussionImportLineParams extends ApiParams {
   @Required private final @Nullable DiscussionImportThreadParams thread;
   @Required private final @Nullable DiscussionImportAuthorParams author;
   @Required private final @Nullable String body;
+  private final @Nullable Patch<String> title;
+  private final @Nullable Integer rating;
+  private final @Nullable Boolean verified;
   private final @Nullable List<DiscussionImportAttachmentParams> attachments;
   @Required @JsonAdapter(EpochMillis.class) private final @Nullable Instant createdAt;
   private final @Nullable DiscussionImportStatus status;
@@ -27,6 +30,9 @@ public final class DiscussionImportLineParams extends ApiParams {
     this.thread = builder.thread;
     this.author = builder.author;
     this.body = builder.body;
+    this.title = builder.title;
+    this.rating = builder.rating;
+    this.verified = builder.verified;
     this.attachments = builder.attachments;
     this.createdAt = builder.createdAt;
     this.status = builder.status;
@@ -50,6 +56,15 @@ public final class DiscussionImportLineParams extends ApiParams {
   /** @return the text, up to 5,000 characters; empty when unset */
   public java.util.Optional<String> getBody() { return java.util.Optional.ofNullable(body); }
 
+  /** @return optional review headline (1 to 140 characters); empty when unset or cleared */
+  public java.util.Optional<String> getTitle() { return java.util.Optional.ofNullable(title == null ? null : title.get()); }
+
+  /** @return optional star rating (1 to 5); empty when unset */
+  public java.util.Optional<Integer> getRating() { return java.util.Optional.ofNullable(rating); }
+
+  /** @return whether the author is verified for this review; empty when unset */
+  public java.util.Optional<Boolean> getVerified() { return java.util.Optional.ofNullable(verified); }
+
   /** @return up to 4 pictures or videos, fetched from their URLs and moderated with the post as one bundle; empty when unset */
   public java.util.Optional<List<DiscussionImportAttachmentParams>> getAttachments() { return java.util.Optional.ofNullable(attachments); }
 
@@ -64,7 +79,8 @@ public final class DiscussionImportLineParams extends ApiParams {
    * @return whether the option is cleared: sent as null
    */
   public boolean isCleared(String name) {
-    return (name.equals("parentId") && parentId != null && parentId.isClear());
+    return (name.equals("parentId") && parentId != null && parentId.isClear())
+        || (name.equals("title") && title != null && title.isClear());
   }
 
   /** Builds {@link DiscussionImportLineParams}. */
@@ -74,6 +90,9 @@ public final class DiscussionImportLineParams extends ApiParams {
     private @Nullable DiscussionImportThreadParams thread;
     private @Nullable DiscussionImportAuthorParams author;
     private @Nullable String body;
+    private @Nullable Patch<String> title;
+    private @Nullable Integer rating;
+    private @Nullable Boolean verified;
     private @Nullable List<DiscussionImportAttachmentParams> attachments;
     private @Nullable Instant createdAt;
     private @Nullable DiscussionImportStatus status;
@@ -116,6 +135,27 @@ public final class DiscussionImportLineParams extends ApiParams {
      * @return this builder
      */
     public Builder setBody(@Nullable String value) { this.body = value; return this; }
+
+    /**
+     * @param value optional review headline (1 to 140 characters); null unsets it
+     * @return this builder
+     */
+    public Builder setTitle(@Nullable String value) { this.title = value == null ? null : Patch.value(value); return this; }
+
+    /** Sends null for title. @return this builder */
+    public Builder clearTitle() { this.title = Patch.clear(); return this; }
+
+    /**
+     * @param value optional star rating (1 to 5); null unsets it
+     * @return this builder
+     */
+    public Builder setRating(@Nullable Integer value) { this.rating = value; return this; }
+
+    /**
+     * @param value marks the author as verified for this review; null unsets it
+     * @return this builder
+     */
+    public Builder setVerified(@Nullable Boolean value) { this.verified = value; return this; }
 
     /**
      * @param value up to 4 pictures or videos, fetched from their URLs and moderated with the post as one bundle; null unsets it

@@ -115,6 +115,7 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly POST_CHANGED: RequestErrorCode;
   readonly POST_NOT_OWN: RequestErrorCode;
   readonly POST_PARENT_NOT_FOUND: RequestErrorCode;
+  readonly POST_ALREADY_REVIEWED: RequestErrorCode;
   readonly POST_EDIT_REFUSED: RequestErrorCode;
   readonly POST_REMOVED_BY_MODERATION: RequestErrorCode;
   readonly POST_NOT_VISIBLE: RequestErrorCode;

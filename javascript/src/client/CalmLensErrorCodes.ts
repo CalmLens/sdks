@@ -112,6 +112,7 @@ export const API_ERROR_CODES = {
   POST_CHANGED: "post/changed",
   POST_NOT_OWN: "post/not-own",
   POST_PARENT_NOT_FOUND: "post/parent-not-found",
+  POST_ALREADY_REVIEWED: "post/already-reviewed",
   POST_EDIT_REFUSED: "post/edit-refused",
   POST_REMOVED_BY_MODERATION: "post/removed-by-moderation",
   POST_NOT_VISIBLE: "post/not-visible",
@@ -625,6 +626,10 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "post/parent-not-found": {
     status: 422,
     message: "The post you're replying to isn't in this thread, or can't be replied to.",
+  },
+  "post/already-reviewed": {
+    status: 409,
+    message: "You have already reviewed this item.",
   },
   "post/edit-refused": {
     status: 422,

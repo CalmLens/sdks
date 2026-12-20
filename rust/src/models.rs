@@ -8721,6 +8721,21 @@ impl ClientTokenUpload {
 }
 
 /// Signed-in end-user identity for Discussions SSO and upload `author_id` attribution.
+/// Whether a signed-in author is verified across all threads or specific thread keys.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ClientTokenAuthorVerified {
+    /// Verified on every thread (when `true`) or none (`false`).
+    All(bool),
+    /// Verified only on these thread keys (1 to 50 non-empty keys).
+    Threads(Vec<String>),
+}
+
+/// Signed-in user identity for `client_tokens.sign`.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -8742,6 +8757,9 @@ pub struct ClientTokenAuthor {
     /// An email address for reply emails. Left out of the token when empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub email: Option<String>,
+    /// Marks the author as verified on all threads or specific thread keys (1 to 50).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verified: Option<ClientTokenAuthorVerified>,
 }
 impl ClientTokenAuthor {
     /// Author identity for your user `id`; set optional fields with the methods below.
@@ -8751,6 +8769,7 @@ impl ClientTokenAuthor {
             name: None,
             avatar_url: None,
             email: None,
+            verified: None,
         }
     }
     /// Display name readers see.
@@ -8766,6 +8785,11 @@ impl ClientTokenAuthor {
     /// An email address for reply emails.
     pub fn email(mut self, value: impl Into<String>) -> Self {
         self.email = Some(value.into());
+        self
+    }
+    /// Marks the author as verified across all threads or specific thread keys.
+    pub fn verified(mut self, value: ClientTokenAuthorVerified) -> Self {
+        self.verified = Some(value);
         self
     }
 }
@@ -10687,6 +10711,15 @@ pub struct DiscussionImportLine {
     pub author: DiscussionImportAuthor,
     /// The text, up to 5,000 characters.
     pub body: String,
+    /// Optional review headline (1 to 140 characters).
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub title: Patch<String>,
+    /// Optional star rating (1 to 5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rating: Option<u8>,
+    /// Whether the author is marked as verified for this review.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verified: Option<bool>,
     /// Up to 4 pictures or videos, fetched from their URLs and moderated with the post as
     /// one bundle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -10713,6 +10746,9 @@ impl DiscussionImportLine {
             thread,
             author,
             body: body.into(),
+            title: Patch::Missing,
+            rating: None,
+            verified: None,
             attachments: None,
             created_at,
             status: None,
@@ -10721,6 +10757,21 @@ impl DiscussionImportLine {
     /// The `id` of the post it replies to.
     pub fn parent_id(mut self, value: impl Into<String>) -> Self {
         self.parent_id = Patch::Value(value.into());
+        self
+    }
+    /// Optional review headline.
+    pub fn title(mut self, value: impl Into<String>) -> Self {
+        self.title = Patch::Value(value.into());
+        self
+    }
+    /// Optional star rating (1 to 5).
+    pub fn rating(mut self, value: u8) -> Self {
+        self.rating = Some(value);
+        self
+    }
+    /// Marks the author as verified for this review.
+    pub fn verified(mut self, value: bool) -> Self {
+        self.verified = Some(value);
         self
     }
     /// Pictures or videos (up to 4) to fetch from their URLs and attach to the post.
@@ -10834,6 +10885,49 @@ string_enum! {
 }
 
 /// A project's discussion thread: one per key.
+/// Counts of visible top-level ratings for each star value 1 to 5.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct RatingCounts {
+    /// Count of 1-star ratings.
+    #[serde(rename = "1")]
+    pub one: u64,
+    /// Count of 2-star ratings.
+    #[serde(rename = "2")]
+    pub two: u64,
+    /// Count of 3-star ratings.
+    #[serde(rename = "3")]
+    pub three: u64,
+    /// Count of 4-star ratings.
+    #[serde(rename = "4")]
+    pub four: u64,
+    /// Count of 5-star ratings.
+    #[serde(rename = "5")]
+    pub five: u64,
+}
+
+/// Aggregate rating summary for a thread.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct RatingSummary {
+    /// Total number of visible top-level ratings.
+    pub count: u64,
+    /// Average star rating rounded to 1 decimal place (0 when unrated).
+    pub average: f64,
+    /// Distribution of ratings across 1 to 5 stars.
+    pub counts: RatingCounts,
+}
+
+/// A page's discussion thread, found by its `key`.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -10863,6 +10957,8 @@ pub struct DiscussionThread {
     pub premoderation: Option<DiscussionPremoderation>,
     /// The posts readers can see.
     pub post_count: u64,
+    /// Aggregate rating summary for visible top-level rated posts.
+    pub rating_summary: RatingSummary,
     /// Milliseconds since the Unix epoch.
     pub created_at: u64,
     /// When the latest post readers can see was posted, in milliseconds since the Unix
@@ -11218,6 +11314,14 @@ pub struct DiscussionPost {
     pub author: PostAuthor,
     /// The text.
     pub body: String,
+    /// Optional review headline.
+    #[serde(default)]
+    pub title: Option<String>,
+    /// Optional star rating (1 to 5).
+    #[serde(default)]
+    pub rating: Option<u8>,
+    /// Whether the author was verified for this review.
+    pub verified: bool,
     /// The status.
     pub status: PostStatus,
     /// Who took it down, or None.
@@ -15619,5 +15723,28 @@ impl ProjectUsage {
 impl Responded for ProjectUsage {
     fn set_last_response(&mut self, response: LastResponse) {
         self.last_response = ResponseSlot(Some(std::sync::Arc::new(response)));
+    }
+}
+
+/// Prepared asset representation to wait for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeliveryResource {
+    /// Browser-safe file.
+    Rendered,
+    /// Poster, thumbnail or waveform.
+    Preview,
+    /// Adaptive stream.
+    Hls,
+}
+
+impl Asset {
+    /// The decision in force, including any human override.
+    pub fn decision(&self) -> Option<&AssetModerationDecision> {
+        self.classification.moderation.decision.as_ref()
+    }
+
+    /// True while classification is queued or running.
+    pub fn is_processing(&self) -> bool {
+        matches!(self.classification.status.as_str(), "queued" | "processing")
     }
 }

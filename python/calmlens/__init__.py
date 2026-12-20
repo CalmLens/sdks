@@ -22,7 +22,10 @@ from .webhooks import (WEBHOOK_DELIVERY_HEADER, WEBHOOK_SIGNATURE_HEADER, WEBHOO
                        to_webhook_event_payload,
                        verify_webhook_signature)
 
+from .filters import AssetFilter
+
 __all__ = [
+    "AssetFilter",
     "__version__", "error_codes", "USER_AGENT", "DEFAULT_TIMEOUT", "DEFAULT_CONNECT_TIMEOUT", "DEFAULT_MAX_RETRIES",
     "DEFAULT_MAX_RESPONSE_BYTES",
     "CalmLensServerClient", "CDNResponse", "ServedAssetInfo", "Transport", "TransportRequest", "TransportResponse", "CDN_RESOURCES",

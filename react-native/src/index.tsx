@@ -62,6 +62,58 @@ export interface PostedComment {
   parentId: string | null;
 }
 
+/** A review (or reply) the reader posted. */
+export interface PostedReview {
+  id: string;
+  /** `published`, `limited`, `pending` or `removed`. */
+  status: string;
+  parentId: string | null;
+  rating: number | null;
+  title: string | null;
+  verified: boolean;
+}
+
+export interface CalmLensReviewsProps {
+  /** The project ID. Enable Native apps in your project settings. */
+  projectId: string;
+  /** The thread's key, such as a product ID or slug. */
+  thread: string;
+  /** Namespaces separate review threads that share a key. Defaults to `reviews`. */
+  namespace?: string;
+  /** Optional page URL stored when creating the thread. */
+  url?: string;
+  /** Optional page title stored when creating the thread. */
+  title?: string;
+  /**
+   * The reader's client token (`clct_…`) with `author` capability from your server (optionally with
+   * `author.verified`), or null for a signed-out reader.
+   */
+  token?: string | null;
+  /** Returns a client token for your signed-in reader, or null when signed out. */
+  getToken?: () => Promise<string | null>;
+  /**
+   * An endpoint on your server that answers a `POST` of `{ projectId }` with `{ token }`, when
+   * `token` and `getToken` aren't given.
+   */
+  tokenUrl?: string;
+  /** Initial sort order. Defaults to `newest`. */
+  sort?: "newest" | "top" | "highest" | "lowest";
+  /** Show the optional review headline field. Defaults to `true`. */
+  showTitle?: boolean;
+  /** Show replies under reviews. Defaults to `true`. */
+  allowReplies?: boolean;
+  /** The API, `https://api.calmlens.com/v1` by default. */
+  baseUrl?: string;
+  /** The CDN, which serves the human check; `https://cdn.calmlens.com/v1` by default. */
+  cdnBaseUrl?: string;
+  /** Whether to show live updates over WebSocket; true by default. */
+  live?: boolean;
+  messages?: CalmLensMessageOverrides;
+  theme?: CalmLensTheme;
+  onReviewPosted?: (review: PostedReview) => void;
+  style?: StyleProp<ViewStyle>;
+}
+
 export interface CalmLensCommentsProps {
   /** The project ID. Enable Native apps in your project settings. */
   projectId: string;
@@ -356,6 +408,7 @@ const nativeView = (name: string) => {
   );
 };
 const NativeComments = nativeView("CalmLensCommentsView");
+const NativeReviews = nativeView("CalmLensReviewsView");
 const NativeUploader = nativeView("CalmLensUploaderView");
 const NativeViewer = nativeView("CalmLensViewerView");
 const NativeAsset = nativeView("CalmLensAssetView");
@@ -483,6 +536,45 @@ export function CalmLensComments({
         answerText(event.nativeEvent.requestId, requestsTokens ? refresh : undefined)
       }
       onCommentPosted={(event: Event<PostedComment>) => onCommentPosted?.(event.nativeEvent)}
+      autoSize={Platform.OS === "ios" ? autoSize.autoSize : undefined}
+      onAutoSize={autoSize.onAutoSize}
+      style={autoSize.resolvedStyle}
+    />
+  );
+}
+
+/**
+ * A reviews section: aggregated star ratings, a 5→1 breakdown histogram that filters reviews,
+ * photo and verified filters, sorting, an accessible star picker, headline and body inputs,
+ * verified purchase badges, helpful votes, optional replies, and live updates.
+ */
+export function CalmLensReviews({
+  token,
+  getToken,
+  tokenUrl,
+  onReviewPosted,
+  theme,
+  style,
+  ...props
+}: CalmLensReviewsProps): ReactNode {
+  const autoSize = useAutoSizeStyle(style);
+  const { resolvedToken, pending, requestsTokens, refresh } = useResolvedCommentsToken({
+    projectId: props.projectId,
+    token,
+    getToken,
+    tokenUrl,
+  });
+  if (pending) return null;
+  return (
+    <NativeReviews
+      {...props}
+      theme={themeProp(theme)}
+      token={resolvedToken}
+      requestsTokens={requestsTokens}
+      onTokenRequest={(event: Event<{ requestId: string }>) =>
+        answerText(event.nativeEvent.requestId, requestsTokens ? refresh : undefined)
+      }
+      onReviewPosted={(event: Event<PostedReview>) => onReviewPosted?.(event.nativeEvent)}
       autoSize={Platform.OS === "ios" ? autoSize.autoSize : undefined}
       onAutoSize={autoSize.onAutoSize}
       style={autoSize.resolvedStyle}

@@ -2066,6 +2066,8 @@ fn references() -> BTreeSet<&'static str> {
         "assets().classify" => ServerClient::assets, AssetsClient::classify;
         "assets().update" => ServerClient::assets, AssetsClient::update;
         "assets().wait_for_decision" => ServerClient::assets, AssetsClient::wait_for_decision;
+        "assets().wait_for_delivery" => ServerClient::assets, AssetsClient::wait_for_delivery;
+        "assets().create_version" => ServerClient::assets, AssetsClient::create_version;
         "assets().iterate" => ServerClient::assets, AssetsClient::iterate;
         "assets().iterate_children" => ServerClient::assets, AssetsClient::iterate_children;
         "assets().iterate_versions" => ServerClient::assets, AssetsClient::iterate_versions;

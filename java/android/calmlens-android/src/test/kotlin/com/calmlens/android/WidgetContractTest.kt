@@ -21,11 +21,11 @@ class WidgetContractTest {
   @Test fun shipsAllMessageDomainsWithoutWebOnlyCopy() {
     val contract = read("widget-contract.json")
     val messages = read("ui-messages.json")
-    assertEquals(10, contract.getAsJsonArray("widgets").size())
+    assertEquals(11, contract.getAsJsonArray("widgets").size())
     assertEquals(3, contract.getAsJsonArray("appClients").size())
 
     val forbidden = Regex("""\b(this site|on this site|from this page|click to|drag and drop)\b""", RegexOption.IGNORE_CASE)
-    for (domain in listOf("comments", "uploader", "composer", "viewer")) {
+    for (domain in listOf("comments", "reviews", "uploader", "composer", "viewer")) {
       val map = messages.getAsJsonObject(domain)
       assertNotNull(map)
       assertTrue(map.size() > 0)
@@ -36,6 +36,7 @@ class WidgetContractTest {
     }
 
     assertFalse(CalmLensMessages.comments["post"].isEmpty())
+    assertFalse(CalmLensMessages.reviews["writeReview"].isEmpty())
     assertFalse(CalmLensMessages.uploader["chooseFile"].isEmpty())
     assertFalse(CalmLensMessages.composer["placeholder"].isEmpty())
     assertFalse(CalmLensMessages.composer["submitting"].isEmpty())
@@ -54,6 +55,7 @@ class WidgetContractTest {
 
     val viewMethodNames = listOf(
       "com.calmlens.android.CalmLensCommentsKt",
+      "com.calmlens.android.CalmLensReviewsKt",
       "com.calmlens.android.CalmLensUploaderKt",
       "com.calmlens.android.CalmLensAssetKt",
       "com.calmlens.android.CalmLensMediaKt",

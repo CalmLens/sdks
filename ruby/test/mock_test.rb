@@ -4,6 +4,17 @@ require 'minitest/autorun'
 require 'calmlens/testing'
 
 class MockTest < Minitest::Test
+  def test_filtered_versions
+    assets = CalmLens::MockServerClient.new.assets
+    first = assets.classify(name: 'one', external_id: 'post', content: { plain_text: 'one', type: 'text/plain' })
+    second = assets.create_version(name: 'two', external_id: 'post', content: { plain_text: 'two', type: 'text/plain' })
+    refute_equal first.id, second.id
+    assert second.processing?
+    assert_equal 'allowed', first.decision
+    assert_equal [first.id], assets.list(filter: CalmLens::AssetFilter.decision.eq('allowed')).map(&:id)
+    assert_raises(CalmLens::TimeoutError) { assets.wait_for_delivery(first.id, resource: 'preview', timeout: 0) }
+  end
+
   KEEP = { retain_content: true }.freeze
   # A key that may read private content from the CDN; the default key may not.
   DOWNLOAD = CalmLens::MockServerClient.create_api_key([{ actions: ['assets:download'], folder_id: nil, include_subfolders: true }])

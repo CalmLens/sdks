@@ -1,6 +1,7 @@
 import type { AssetInfo } from "../contract/AssetInfo.js";
 import type { Folder } from "../contract/Folder.js";
 import { stringifyJsonCanonical } from "../contract/JsonUtils.js";
+import { type DeliveryResource, deliveryState } from "./AssetStatus";
 import {
   buildAssetUrl,
   getAssetInfo,
@@ -823,6 +824,20 @@ export default class CalmLensServerClient {
           requestOptions,
         ),
 
+      /** Queue a replacement. The previous version keeps its external ID until approval. */
+      createVersion: async (
+        options: SubmitAssetOptions & { externalId: string; overwrite?: never },
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Asset>> => {
+        requireId(options?.externalId, "External ID");
+        return this.#submitAsset(
+          "assets.create",
+          checked("assets.create", { ...options, overwrite: true }),
+          false,
+          requestOptions,
+        );
+      },
+
       /**
        * Uploads an asset and waits for its moderation decision. Documents, websites, audio, video
        * and files over 20 MiB sent in parts still finish in the background and return `pending`.
@@ -1044,6 +1059,66 @@ export default class CalmLensServerClient {
           connection.sleep,
           connection.now,
         );
+      },
+
+      /** Wait for one prepared resource, independently of a viewer's access to it. */
+      waitForDelivery: async (
+        waitOptions: WaitForAssetDecisionOptions & { resource: DeliveryResource },
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Asset>> => {
+        const {
+          assetId,
+          resource,
+          timeoutMs = 60_000,
+          signal,
+        } = checked("assets.waitForDelivery", waitOptions);
+        const path = `/assets/${requireId(assetId, "Asset ID")}`;
+        if (!["rendered", "preview", "hls"].includes(resource))
+          throw invalidArgument("Choose rendered, preview or hls");
+        if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1)
+          throw invalidArgument("timeoutMs must be a positive integer");
+        validateCallOptions(requestOptions);
+        const abort =
+          signal && requestOptions?.signal
+            ? anySignal([signal, requestOptions.signal])
+            : (signal ?? requestOptions?.signal);
+        const connection = this.#connection.forCall("assets.waitForDelivery", {
+          ...requestOptions,
+          signal: abort,
+          deadlineMs: Math.min(timeoutMs, requestOptions?.deadlineMs ?? timeoutMs),
+        });
+        let delay = 500;
+        for (;;) {
+          const asset = await connection.json<CalmLensResponse<Asset>>("GET", path, {});
+          const state = deliveryState(asset, resource);
+          if (state === "ready") return asset;
+          const details = {
+            assetId,
+            resource,
+            classificationStatus: asset.classification.status,
+            moderationDecision: asset.classification.moderation.decision,
+          };
+          if (state === "unavailable")
+            throw new CalmLensError("asset/content-unavailable", {
+              message: `The ${resource} resource is unavailable for this asset.`,
+              details,
+            });
+          const remaining = connection.call.deadlineAt! - connection.now();
+          if (remaining <= 0)
+            throw new CalmLensError(SDK_ERROR_CODES.TIMEOUT, {
+              message: `Timed out waiting for ${resource}.`,
+              details,
+            });
+          await connection.sleep(Math.min(delay, remaining), abort);
+          if (abort?.aborted)
+            throw new CalmLensError(SDK_ERROR_CODES.CANCELLED, { message: "Request cancelled" });
+          if (connection.now() >= connection.call.deadlineAt!)
+            throw new CalmLensError(SDK_ERROR_CODES.TIMEOUT, {
+              message: `Timed out waiting for ${resource}.`,
+              details,
+            });
+          delay = Math.min(delay * 1.5, 2000);
+        }
       },
 
       /**

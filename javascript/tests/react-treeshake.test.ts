@@ -159,6 +159,8 @@ describe("SDK tree-shaking", () => {
     for (const bundleText of [imageOnlyMin.text, imageOnlyReadable.text, imageOnlyRolldown]) {
       expect(bundleText).not.toContain("Comments by CalmLens");
       expect(bundleText).not.toContain("CalmLensComments");
+      expect(bundleText).not.toContain("CalmLensReviews");
+      expect(bundleText).not.toContain("createReviewsWidget");
       expect(bundleText).not.toContain("CalmLensSpreadsheetViewer");
       expect(bundleText).not.toContain("viewer-sheet");
       expect(bundleText).not.toContain("CalmLensUploader");
@@ -210,6 +212,8 @@ describe("SDK tree-shaking", () => {
       expect(bundleText).not.toContain("UploadController");
       expect(bundleText).not.toContain("Click to upload or drag and drop");
       expect(bundleText).not.toContain("CalmLensUploader");
+      expect(bundleText).not.toContain("CalmLensReviews");
+      expect(bundleText).not.toContain("createReviewsWidget");
     }
   });
 
@@ -332,6 +336,14 @@ describe("SDK tree-shaking", () => {
     if (!existsSync(builtCss)) return;
     const css = await readFile(builtCss, "utf8");
     expect(css).toContain('[data-cl-widget="comments"]');
+    expect(css).not.toContain('[data-cl-part="dropzone"]');
+  });
+
+  test("builds esm/reviews.css with reviews styles only", async () => {
+    const builtCss = join(SDK_DIR, "esm", "reviews.css");
+    if (!existsSync(builtCss)) return;
+    const css = await readFile(builtCss, "utf8");
+    expect(css).toContain('[data-cl-widget="reviews"]');
     expect(css).not.toContain('[data-cl-part="dropzone"]');
   });
 });

@@ -4807,7 +4807,8 @@ final class MockApi {
 
   /** An import line as DISCUSSION_IMPORT_LINE_SCHEMA reads it: authorId is null for an author with only an email. */
   private record ImportLine(String id, String parentId, String threadKey, String namespace, JsonElement threadUrl, JsonElement threadTitle,
-      String threadStatus, String authorId, String authorName, JsonElement authorEmail, String body, long createdAt, String status) {}
+      String threadStatus, String authorId, String authorName, JsonElement authorEmail, String body, JsonElement postTitle, JsonElement rating,
+      boolean verified, long createdAt, String status) {}
 
   private static String checkSourceId(JsonElement value, String path) throws Failure {
     if (!isString(value)) throw Failure.validation("validation/invalid-type", path, value);
@@ -4827,7 +4828,7 @@ final class MockApi {
     for (int index = 0; index < items.size(); index++) {
       String path = "posts." + index;
       JsonObject line = checkObject(items.get(index), path);
-      rejectUnknownKeys(line, path, List.of("id", "parentId", "thread", "author", "body", "attachments", "createdAt", "status"));
+      rejectUnknownKeys(line, path, List.of("id", "parentId", "thread", "author", "body", "title", "rating", "verified", "attachments", "createdAt", "status"));
       String id = checkSourceId(line.get("id"), path + ".id");
       // The mock fetches and moderates no attachments, so it only checks them.
       if (line.has("attachments")) {
@@ -4872,6 +4873,27 @@ final class MockApi {
       JsonElement body = line.get("body");
       if (!isString(body)) throw Failure.validation("validation/invalid-type", path + ".body", body);
       if (body.getAsString().length() > POST_BODY_MAX_LENGTH) throw Failure.validation("validation/too-big", path + ".body", body);
+      JsonElement postTitle = JsonNull.INSTANCE;
+      if (line.has("title") && !line.get("title").isJsonNull()) {
+        postTitle = new JsonPrimitive(checkString(line.get("title"), path + ".title", 1, 140));
+      }
+      JsonElement rating = JsonNull.INSTANCE;
+      if (line.has("rating")) {
+        JsonElement rawRating = line.get("rating");
+        if (!(rawRating instanceof JsonPrimitive ratingNumber && isWhole(ratingNumber)))
+          throw Failure.validation("validation/invalid-type", path + ".rating", rawRating);
+        int ratingValue = ratingNumber.getAsInt();
+        if (ratingValue < 1) throw Failure.validation("validation/too-small", path + ".rating", rawRating);
+        if (ratingValue > 5) throw Failure.validation("validation/too-big", path + ".rating", rawRating);
+        rating = new JsonPrimitive(ratingValue);
+      }
+      boolean verified = false;
+      if (line.has("verified")) {
+        JsonElement rawVerified = line.get("verified");
+        if (!(rawVerified instanceof JsonPrimitive flag && flag.isBoolean()))
+          throw Failure.validation("validation/invalid-type", path + ".verified", rawVerified);
+        verified = flag.getAsBoolean();
+      }
       JsonElement createdAt = line.get("createdAt");
       if (!(createdAt instanceof JsonPrimitive number && isWhole(number))) throw Failure.validation("validation/invalid-type", path + ".createdAt", createdAt);
       java.math.BigDecimal time = createdAt.getAsBigDecimal();
@@ -4883,7 +4905,7 @@ final class MockApi {
       checkEnum(status, path + ".status", List.of("published", "removed", "deleted"));
       // A line with no text is a deleted placeholder, whatever its status.
       checked.add(new ImportLine(id, parentId, key, namespace, url, title, threadStatus, authorId, name, email, body.getAsString(),
-          createdAt.getAsLong(), body.getAsString().strip().isEmpty() ? "deleted" : status.getAsString()));
+          postTitle, rating, verified, createdAt.getAsLong(), body.getAsString().strip().isEmpty() ? "deleted" : status.getAsString()));
     }
     return checked;
   }
@@ -4962,6 +4984,9 @@ final class MockApi {
       post.addProperty("depth", parent == null ? 0 : parent.get("depth").getAsInt() + 1);
       post.addProperty("authorId", str(author, "authorId"));
       post.addProperty("body", line.status().equals("deleted") ? "" : line.body());
+      post.add("title", line.status().equals("deleted") ? JsonNull.INSTANCE : line.postTitle());
+      post.add("rating", line.rating());
+      post.addProperty("verified", !line.status().equals("deleted") && line.verified());
       post.addProperty("status", line.status());
       post.add("removedBy", line.status().equals("removed") ? new JsonPrimitive("moderator") : JsonNull.INSTANCE);
       post.addProperty("featured", false);
@@ -5076,11 +5101,33 @@ final class MockApi {
 
   /** A thread as the API returns it, with the posts readers can see counted. */
   private JsonObject toThread(JsonObject thread) {
-    long count = storage.posts.values().stream()
-        .filter(post -> str(thread, "id").equals(str(post, "threadId")) && isVisibleStatus(str(post, "status"))).count();
+    long count = 0;
+    int[] buckets = new int[5];
+    int ratingTotal = 0;
+    int ratingSum = 0;
+    for (JsonObject post : storage.posts.values()) {
+      if (str(thread, "id").equals(str(post, "threadId")) && isVisibleStatus(str(post, "status"))) {
+        count++;
+        if ((!post.has("parentId") || post.get("parentId").isJsonNull()) && post.has("rating") && !post.get("rating").isJsonNull()) {
+          int r = post.get("rating").getAsInt();
+          if (r >= 1 && r <= 5) {
+            buckets[r - 1]++;
+            ratingTotal++;
+            ratingSum += r;
+          }
+        }
+      }
+    }
+    JsonObject counts = new JsonObject();
+    for (int star = 1; star <= 5; star++) counts.addProperty(String.valueOf(star), buckets[star - 1]);
+    JsonObject summary = new JsonObject();
+    summary.addProperty("count", ratingTotal);
+    summary.addProperty("average", ratingTotal > 0 ? Math.round(((double) ratingSum / ratingTotal) * 10.0) / 10.0 : 0.0);
+    summary.add("counts", counts);
     JsonObject view = new JsonObject();
     for (String key : List.of("id", "projectId", "namespace", "key", "url", "title", "status", "premoderation")) view.add(key, thread.get(key));
     view.addProperty("postCount", count);
+    view.add("ratingSummary", summary);
     view.add("createdAt", thread.get("createdAt"));
     view.add("lastPostAt", thread.get("lastPostAt"));
     view.add("revision", thread.get("revision"));
@@ -5149,7 +5196,7 @@ final class MockApi {
     author.addProperty("name", storedAuthor == null || storedAuthor.get("name").isJsonNull() ? "" : str(storedAuthor, "name"));
     author.add("avatarUrl", JsonNull.INSTANCE);
     view.add("author", author);
-    for (String key : List.of("body", "status", "removedBy")) view.add(key, post.get(key));
+    for (String key : List.of("body", "title", "rating", "verified", "status", "removedBy")) view.add(key, post.get(key));
     view.add("assetId", JsonNull.INSTANCE);
     view.add("attachments", new JsonArray());
     for (String key : List.of("featured", "likes")) view.add(key, post.get(key));

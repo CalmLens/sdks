@@ -835,6 +835,11 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "The post you're replying to isn't in this thread, or can't be replied to.",
 		status: 422
 	}),
+	POST_ALREADY_REVIEWED: new ErrorCode({
+		id: "post/already-reviewed",
+		defaultMessage: "You have already reviewed this item.",
+		status: 409
+	}),
 	POST_EDIT_REFUSED: new ErrorCode({
 		id: "post/edit-refused",
 		defaultMessage: "Moderation refused this edit, so the post keeps its earlier text. `details.categories` lists the categories it broke.",

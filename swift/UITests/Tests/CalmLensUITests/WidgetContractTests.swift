@@ -18,12 +18,12 @@ import Testing
     let messages = try Self.load("ui-messages.json")
 
     let widgets = try #require(contract["widgets"]?.array)
-    #expect(widgets.count == 10)
+    #expect(widgets.count == 11)
     let appClients = try #require(contract["appClients"]?.array)
     #expect(appClients.count == 3)
 
     let forbidden = try Regex(#"\b(this site|on this site|from this page|click to|drag and drop)\b"#).ignoresCase()
-    for domain in ["comments", "uploader", "composer", "viewer"] {
+    for domain in ["comments", "reviews", "uploader", "composer", "viewer"] {
       let map = try #require(messages[domain]?.object)
       #expect(!map.isEmpty)
       for (key, value) in map {
@@ -34,6 +34,7 @@ import Testing
 
     // Exercise each shipped CalmLensMessages static domain and required keys.
     #expect(!CalmLensMessages.comments["post"].isEmpty)
+    #expect(!CalmLensMessages.reviews["writeReview"].isEmpty)
     #expect(!CalmLensMessages.uploader["chooseFile"].isEmpty)
     #expect(!CalmLensMessages.composer["placeholder"].isEmpty)
     #expect(!CalmLensMessages.composer["submitting"].isEmpty)
@@ -54,6 +55,7 @@ import Testing
     _ = CalmLensVideo(src: "https://cdn.calmlens.test/v1/assets/proj_1/asset_1")
     _ = CalmLensImage(src: "https://cdn.calmlens.test/v1/assets/proj_1/asset_1")
     _ = CalmLensComposer { _ in }
+    _ = CalmLensReviews(projectId: "proj_1", thread: "sku-1")
   }
 }
 #endif

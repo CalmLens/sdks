@@ -15,7 +15,10 @@ import java.util.List;
  * @param authorId the author's ID
  * @param authorName the author's display name
  * @param authorAvatarUrl the author's picture, or null
+ * @param title optional review headline, or null
  * @param body the text, or null for a removed or deleted placeholder
+ * @param rating star rating ({@code 1}–{@code 5}) for a top-level review, or null
+ * @param verified whether the author held a verified claim for this thread when posting
  * @param attachments its pictures and videos
  * @param status {@code published}, {@code limited}, {@code pending}, {@code removed} or {@code deleted}
  * @param featured whether a moderator featured it
@@ -28,19 +31,28 @@ import java.util.List;
  * @param replies its first replies, in a thread listing
  */
 public record Comment(String id, String parentId, int depth, String authorId, String authorName, String authorAvatarUrl,
-    String body, List<CommentAttachment> attachments, String status, boolean featured, long likes, boolean liked, boolean own,
-    long replyCount, long createdAt, Long editedAt, List<Comment> replies) {
+    String title, String body, Integer rating, boolean verified, List<CommentAttachment> attachments, String status,
+    boolean featured, long likes, boolean liked, boolean own, long replyCount, long createdAt, Long editedAt,
+    List<Comment> replies) {
+
+  /** Backwards-compatible constructor for comments without review fields. */
+  public Comment(String id, String parentId, int depth, String authorId, String authorName, String authorAvatarUrl,
+      String body, List<CommentAttachment> attachments, String status, boolean featured, long likes, boolean liked,
+      boolean own, long replyCount, long createdAt, Long editedAt, List<Comment> replies) {
+    this(id, parentId, depth, authorId, authorName, authorAvatarUrl, null, body, null, false, attachments, status,
+        featured, likes, liked, own, replyCount, createdAt, editedAt, replies);
+  }
 
   /** @return a copy with these likes */
   public Comment withLikes(long likes, boolean liked) {
-    return new Comment(id, parentId, depth, authorId, authorName, authorAvatarUrl, body, attachments, status, featured, likes,
-        liked, own, replyCount, createdAt, editedAt, replies);
+    return new Comment(id, parentId, depth, authorId, authorName, authorAvatarUrl, title, body, rating, verified,
+        attachments, status, featured, likes, liked, own, replyCount, createdAt, editedAt, replies);
   }
 
   /** @return a copy with these replies */
   public Comment withReplies(List<Comment> replies, long replyCount) {
-    return new Comment(id, parentId, depth, authorId, authorName, authorAvatarUrl, body, attachments, status, featured, likes,
-        liked, own, replyCount, createdAt, editedAt, List.copyOf(replies));
+    return new Comment(id, parentId, depth, authorId, authorName, authorAvatarUrl, title, body, rating, verified,
+        attachments, status, featured, likes, liked, own, replyCount, createdAt, editedAt, List.copyOf(replies));
   }
 
   static Comment from(JsonObject o) {
@@ -50,10 +62,13 @@ public record Comment(String id, String parentId, int depth, String authorId, St
     for (JsonElement attachment : JsonValues.array(o, "attachments")) attachments.add(CommentAttachment.from(attachment.getAsJsonObject()));
     List<Comment> replies = new ArrayList<>();
     for (JsonElement reply : JsonValues.array(o, "replies")) replies.add(from(reply.getAsJsonObject()));
+    Long rawRating = JsonValues.optionalNumber(o, "rating");
     return new Comment(JsonValues.requiredString(o, "id"), JsonValues.string(o, "parentId"), (int) JsonValues.number(o, "depth", 0),
         JsonValues.requiredString(author, "authorId"), JsonValues.requiredString(author, "name"), JsonValues.string(author, "avatarUrl"),
-        JsonValues.string(o, "body"), List.copyOf(attachments), JsonValues.requiredString(o, "status"), JsonValues.bool(o, "featured"),
-        JsonValues.number(o, "likes", 0), JsonValues.bool(o, "liked"), JsonValues.bool(o, "own"), JsonValues.number(o, "replyCount", 0),
-        JsonValues.number(o, "createdAt", 0), JsonValues.optionalNumber(o, "editedAt"), List.copyOf(replies));
+        JsonValues.string(o, "title"), JsonValues.string(o, "body"), rawRating == null ? null : rawRating.intValue(),
+        JsonValues.bool(o, "verified"), List.copyOf(attachments), JsonValues.requiredString(o, "status"),
+        JsonValues.bool(o, "featured"), JsonValues.number(o, "likes", 0), JsonValues.bool(o, "liked"),
+        JsonValues.bool(o, "own"), JsonValues.number(o, "replyCount", 0), JsonValues.number(o, "createdAt", 0),
+        JsonValues.optionalNumber(o, "editedAt"), List.copyOf(replies));
   }
 }

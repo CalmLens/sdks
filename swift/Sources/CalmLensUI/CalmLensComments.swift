@@ -659,6 +659,7 @@ final class CommentsModel: ObservableObject {
   func receive(_ message: CommentLiveMessage) {
     switch message {
     case .count(let count): thread?.postCount = count
+    case .rating(let summary): thread?.ratingSummary = summary
     case .thread(let status): thread?.status = status
     case .removed(let id): remove(id, status: "removed")
     case .post(let arrived):

@@ -474,6 +474,9 @@ struct ImportLine {
     name: String,
     email: Value,
     body: String,
+    post_title: Value,
+    rating: Value,
+    verified: bool,
     created_at: i64,
     status: String,
 }
@@ -505,6 +508,9 @@ fn check_import_lines(value: Option<&Value>, now: i64) -> Outcome<Vec<ImportLine
                 "thread",
                 "author",
                 "body",
+                "title",
+                "rating",
+                "verified",
                 "attachments",
                 "createdAt",
                 "status",
@@ -641,6 +647,31 @@ fn check_import_lines(value: Option<&Value>, now: i64) -> Outcome<Vec<ImportLine
         if utf16_len(body) > POST_BODY_MAX_LENGTH {
             return Err(validation(IssueCode::TooBig, &at("body"), line.get("body")));
         }
+        let post_title = match line.get("title") {
+            None | Some(Value::Null) => Value::Null,
+            Some(raw) => Value::from(check_string(Some(raw), &at("title"), 1, 140)?),
+        };
+        let rating = match line.get("rating") {
+            None => Value::Null,
+            Some(raw) => {
+                if !is_integer(Some(raw)) {
+                    return Err(validation(IssueCode::InvalidType, &at("rating"), Some(raw)));
+                }
+                let value = raw.as_f64().unwrap_or_default();
+                if value < 1.0 {
+                    return Err(validation(IssueCode::TooSmall, &at("rating"), Some(raw)));
+                }
+                if value > 5.0 {
+                    return Err(validation(IssueCode::TooBig, &at("rating"), Some(raw)));
+                }
+                Value::from(value as u64)
+            }
+        };
+        let verified = match line.get("verified") {
+            None => false,
+            Some(Value::Bool(flag)) => *flag,
+            Some(raw) => return Err(validation(IssueCode::InvalidType, &at("verified"), Some(raw))),
+        };
         if !is_integer(line.get("createdAt")) {
             return Err(validation(
                 IssueCode::InvalidType,
@@ -681,6 +712,9 @@ fn check_import_lines(value: Option<&Value>, now: i64) -> Outcome<Vec<ImportLine
             name,
             email,
             body: body.to_owned(),
+            post_title,
+            rating,
+            verified,
             created_at,
             status: if body
                 .trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
@@ -875,6 +909,9 @@ impl Backend {
                     .map_or(0, |parent| parent["depth"].as_u64().unwrap_or_default() + 1),
                 "authorId": author_id,
                 "body": if deleted { "" } else { line.body.as_str() },
+                "title": if deleted { Value::Null } else { line.post_title.clone() },
+                "rating": line.rating.clone(),
+                "verified": if deleted { false } else { line.verified },
                 "status": line.status,
                 "removedBy": if line.status == "removed" { "moderator".into() } else { Value::Null },
                 "featured": false,
@@ -1000,14 +1037,42 @@ impl Backend {
 
     /// The thread as the API returns it, with its visible posts counted.
     fn thread_json(&self, thread: &Value) -> Value {
-        let count = self
-            .discussions
-            .posts
-            .iter()
-            .filter(|post| post["threadId"] == thread["id"] && is_visible(&post["status"]))
-            .count();
+        let mut count = 0u64;
+        let mut buckets = [0u64; 5];
+        let mut rating_total = 0u64;
+        let mut rating_sum = 0u64;
+        for post in &self.discussions.posts {
+            if post["threadId"] == thread["id"] && is_visible(&post["status"]) {
+                count += 1;
+                if post["parentId"].is_null() {
+                    if let Some(rating) = post["rating"].as_u64() {
+                        if (1..=5).contains(&rating) {
+                            buckets[(rating - 1) as usize] += 1;
+                            rating_total += 1;
+                            rating_sum += rating;
+                        }
+                    }
+                }
+            }
+        }
+        let average = if rating_total > 0 {
+            ((rating_sum as f64 / rating_total as f64) * 10.0).round() / 10.0
+        } else {
+            0.0
+        };
         let mut thread = thread.clone();
         thread["postCount"] = count.into();
+        thread["ratingSummary"] = json!({
+            "count": rating_total,
+            "average": average,
+            "counts": {
+                "1": buckets[0],
+                "2": buckets[1],
+                "3": buckets[2],
+                "4": buckets[3],
+                "5": buckets[4],
+            }
+        });
         thread
     }
 
@@ -1183,6 +1248,9 @@ impl Backend {
                 "avatarUrl": null,
             },
             "body": post["body"],
+            "title": post["title"],
+            "rating": post["rating"],
+            "verified": post["verified"],
             "attachments": [],
             "status": post["status"],
             "removedBy": post["removedBy"],

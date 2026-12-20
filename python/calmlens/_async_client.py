@@ -133,6 +133,11 @@ class AsyncAssets:
         """Like :meth:`calmlens.client.Assets.retrieve_by_external_id`, awaitable."""
         return await _run(lambda: self._sync.retrieve_by_external_id(external_id=external_id, options=options))
 
+    async def wait_for_delivery(self, *, asset_id: str, resource: Literal["rendered", "preview", "hls"],
+                                timeout: float = _UNSET, options: RequestOptions | None = None) -> Asset:
+        """Wait for a prepared asset resource."""
+        return await _run(lambda: self._sync.wait_for_delivery(asset_id=asset_id, resource=resource, timeout=timeout, options=options))
+
     async def wait_for_decision(self, *, asset_id: str = _UNSET, timeout: float = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.wait_for_decision`, awaitable."""
         return await _run(lambda: self._sync.wait_for_decision(asset_id=asset_id, timeout=timeout, options=options))
@@ -172,6 +177,10 @@ class AsyncAssets:
     async def create(self, *, name: str, content: Content = _UNSET, part: Content = _UNSET, url: str = _UNSET, type: Literal["bundle"] = _UNSET, processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET, metadata: MetadataInput | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET, author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET, total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET, parent_id: str | None = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.create`, awaitable."""
         return await _run(lambda: self._sync.create(name=name, content=content, part=part, url=url, type=type, processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags, alt_text=alt_text, author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id, uploader_id=uploader_id, total_size_in_bytes=total_size_in_bytes, overwrite=overwrite, parent_id=parent_id, options=options))
+
+    async def create_version(self, *, name: str, content: Content = _UNSET, part: Content = _UNSET, url: str = _UNSET, type: Literal["bundle"] = _UNSET, processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET, metadata: MetadataInput | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET, author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str, external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET, total_size_in_bytes: int = _UNSET, parent_id: str | None = _UNSET, options: RequestOptions | None = None) -> Asset:
+        """Like :meth:`calmlens.client.Assets.create_version`, awaitable."""
+        return await _run(lambda: self._sync.create_version(name=name, content=content, part=part, url=url, type=type, processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags, alt_text=alt_text, author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id, uploader_id=uploader_id, total_size_in_bytes=total_size_in_bytes, parent_id=parent_id, options=options))
 
     async def classify(self, *, name: str = _UNSET, content: Content = _UNSET, part: Content = _UNSET, url: str = _UNSET, processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET, metadata: MetadataInput | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET, author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET, total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET, parent_id: str | None = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.classify`, awaitable."""

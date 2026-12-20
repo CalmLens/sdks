@@ -23,7 +23,7 @@ extension FakeAPI {
   /// A line with no text is a deleted placeholder, whatever its status.
   func checkImportLine(_ value: J, _ path: String, _ now: Int) throws -> J {
     let line = try checkObject(value, path)
-    try rejectUnknownKeys(line, path, ["id", "parentId", "thread", "author", "body", "createdAt", "status", "attachments"])
+    try rejectUnknownKeys(line, path, ["id", "parentId", "thread", "author", "body", "title", "rating", "verified", "createdAt", "status", "attachments"])
     let id = try checkSourceId(MockValidation.at(line, "id"), "\(path).id")
     let parentId: String? = try line["parentId"].isNull ? nil : checkSourceId(line["parentId"], "\(path).parentId")
     let thread = try checkImportThread(MockValidation.at(line, "thread"), "\(path).thread")
@@ -31,6 +31,27 @@ extension FakeAPI {
     let bodyValue = MockValidation.at(line, "body")
     guard let body = bodyValue?.string else { try invalid("validation/invalid-type", "\(path).body", bodyValue) }
     if jsLength(body) > FakeAPI.postBodyMaxLength { try invalid("validation/too-big", "\(path).body", bodyValue) }
+    var postTitle: J = .null
+    if line.has("title") && !line["title"].isNull {
+      postTitle = J(try checkText(line["title"], "\(path).title", 1, 140))
+    }
+    var rating: J = .null
+    if line.has("rating") {
+      let rawRating = line["rating"]
+      guard wholeNumber(rawRating), let value = rawRating.double else {
+        try invalid("validation/invalid-type", "\(path).rating", rawRating)
+      }
+      if value < 1 { try invalid("validation/too-small", "\(path).rating", rawRating) }
+      if value > 5 { try invalid("validation/too-big", "\(path).rating", rawRating) }
+      rating = J(Int(value))
+    }
+    var verified = false
+    if line.has("verified") {
+      guard let flag = line["verified"].bool else {
+        try invalid("validation/invalid-type", "\(path).verified", line["verified"])
+      }
+      verified = flag
+    }
     let createdAtValue = MockValidation.at(line, "createdAt")
     guard let createdAtValue, wholeNumber(createdAtValue), let createdAt = createdAtValue.double else {
       try invalid("validation/invalid-type", "\(path).createdAt", createdAtValue)
@@ -47,6 +68,7 @@ extension FakeAPI {
     if body.unicodeScalars.allSatisfy({ $0.properties.isWhitespace || $0 == "\u{FEFF}" }) { status = "deleted" }
     return J([
       ("id", J(id)), ("parentId", J(parentId)), ("thread", thread), ("author", author), ("body", J(body)),
+      ("title", postTitle), ("rating", rating), ("verified", J(verified)),
       ("createdAt", J(Int(createdAt))), ("status", J(status)),
     ])
   }
@@ -146,7 +168,9 @@ extension FakeAPI {
     let post = J([
       ("id", J(createId("post"))), ("projectId", J(projectId)), ("threadId", thread["id"]),
       ("parentId", parent?["id"] ?? .null), ("depth", J(parent.map { ($0["depth"].int ?? 0) + 1 } ?? 0)),
-      ("authorId", author["authorId"]), ("body", deleted ? J("") : line["body"]), ("status", J(status)),
+      ("authorId", author["authorId"]), ("body", deleted ? J("") : line["body"]),
+      ("title", deleted ? .null : line["title"]), ("rating", line["rating"]), ("verified", J(!deleted && (line["verified"].bool ?? false))),
+      ("status", J(status)),
       ("removedBy", status == "removed" ? J("moderator") : .null), ("featured", J(false)), ("likes", J(0)),
       ("source", J("imported")), ("importId", line["id"]), ("createdAt", line["createdAt"]), ("editedAt", .null),
       ("revision", J(1)), ("updatedAt", J(now())),
@@ -220,8 +244,25 @@ extension FakeAPI {
   /// imports raise it, and it never goes back.
   func showThread(_ thread: J) -> J {
     let threadId = thread["id"].string
-    let count = state.posts.values.filter { $0["threadId"].string == threadId && visiblePost($0) }.count
-    return thread.merging([("postCount", J(count))])
+    var count = 0
+    var buckets = [0, 0, 0, 0, 0]
+    var ratingTotal = 0
+    var ratingSum = 0
+    for post in state.posts.values where post["threadId"].string == threadId && visiblePost(post) {
+      count += 1
+      if post["parentId"].isNull, let r = post["rating"].int, (1...5).contains(r) {
+        buckets[r - 1] += 1
+        ratingTotal += 1
+        ratingSum += r
+      }
+    }
+    let average = ratingTotal > 0 ? (Double(ratingSum) / Double(ratingTotal) * 10).rounded() / 10 : 0.0
+    let summary = J([
+      ("count", J(ratingTotal)),
+      ("average", J(average)),
+      ("counts", J([("1", J(buckets[0])), ("2", J(buckets[1])), ("3", J(buckets[2])), ("4", J(buckets[3])), ("5", J(buckets[4]))])),
+    ])
+    return thread.merging([("postCount", J(count)), ("ratingSummary", summary)])
   }
 
   /// `GET /projects/:projectId/threads`: newest first, by `status` and `key`.
@@ -303,7 +344,8 @@ extension FakeAPI {
       ("author", J([
         ("authorId", post["authorId"]), ("name", author.isNull || author["name"].isNull ? J("") : author["name"]), ("avatarUrl", .null),
       ])),
-      ("body", post["body"]), ("attachments", J.array()), ("status", post["status"]), ("removedBy", post["removedBy"]),
+      ("body", post["body"]), ("title", post["title"]), ("rating", post["rating"]), ("verified", J(post["verified"].bool ?? false)),
+      ("attachments", J.array()), ("status", post["status"]), ("removedBy", post["removedBy"]),
       ("assetId", .null),
       ("featured", post["featured"]), ("likes", post["likes"]), ("replyCount", J(replies)),
       ("source", post["source"]), ("createdAt", post["createdAt"]), ("editedAt", post["editedAt"]),

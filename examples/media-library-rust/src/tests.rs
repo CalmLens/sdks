@@ -664,7 +664,9 @@ async fn live_listing_paginates_and_filters_the_folder() {
     assert_eq!(list.query_param("pageSize"), Some("12"));
     assert_eq!(
         list.query_param("filter"),
-        Some("parentId==null;folderId==folder-1;classification.moderation.decision==allowed")
+        Some(
+            r#"((parentId==null;folderId=="folder-1");classification.moderation.decision=="allowed")"#
+        )
     );
     let page = response.html();
     assert!(page.contains(r#"href="/?cursor=next-token&amp;folder=folder-1&amp;status=allowed""#));
@@ -677,16 +679,16 @@ async fn listing_filters_only_accept_known_statuses() {
     assert_eq!(list_filter(None, ""), "parentId==null");
     assert_eq!(
         list_filter(None, "limited"),
-        "parentId==null;classification.moderation.decision==limited"
+        r#"(parentId==null;classification.moderation.decision=="limited")"#
     );
     // A failed upload has no decision, so it is listed under "failed", never "pending".
     assert_eq!(
         list_filter(None, "failed"),
-        "parentId==null;classification.status==failed"
+        r#"(parentId==null;classification.status=="failed")"#
     );
     assert_eq!(
         list_filter(None, "pending"),
-        "parentId==null;classification.moderation.decision==pending;classification.status!=failed"
+        r#"(parentId==null;(classification.moderation.decision==null;classification.status!="failed"))"#
     );
     let mock = MockServerClient::new().unwrap();
     let app = live(&mock, "");

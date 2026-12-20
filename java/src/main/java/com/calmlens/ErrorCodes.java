@@ -253,6 +253,8 @@ public final class ErrorCodes {
   public static final String POST_NOT_VISIBLE = "post/not-visible";
   /** {@code post/rate-limited} (HTTP 429). */
   public static final String POST_RATE_LIMITED = "post/rate-limited";
+  /** {@code post/already-reviewed} (HTTP 409). */
+  public static final String POST_ALREADY_REVIEWED = "post/already-reviewed";
   /** {@code author/session-required} (HTTP 401). */
   public static final String AUTHOR_SESSION_REQUIRED = "author/session-required";
   /** {@code author/session-invalid} (HTTP 401). */
@@ -510,6 +512,7 @@ public final class ErrorCodes {
       Map.entry(POST_REMOVED_BY_MODERATION, 409),
       Map.entry(POST_NOT_VISIBLE, 409),
       Map.entry(POST_RATE_LIMITED, 429),
+      Map.entry(POST_ALREADY_REVIEWED, 409),
       Map.entry(AUTHOR_SESSION_REQUIRED, 401),
       Map.entry(AUTHOR_SESSION_INVALID, 401),
       Map.entry(AUTHOR_ERASED, 409),

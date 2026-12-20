@@ -1,6 +1,7 @@
 package com.calmlens.params;
 
 import com.calmlens.internal.Required;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /** Options for {@code clientTokens().sign}. */
@@ -209,6 +210,8 @@ public final class ClientTokenSignParams extends ApiParams {
     private final @Nullable String name;
     private final @Nullable String avatarUrl;
     private final @Nullable String email;
+    private final @Nullable Boolean verified;
+    private final @Nullable List<String> verifiedThreads;
 
     private AuthorOptions(Builder builder) {
       super(builder);
@@ -216,6 +219,8 @@ public final class ClientTokenSignParams extends ApiParams {
       this.name = builder.name;
       this.avatarUrl = builder.avatarUrl;
       this.email = builder.email;
+      this.verified = builder.verified;
+      this.verifiedThreads = builder.verifiedThreads == null ? null : List.copyOf(builder.verifiedThreads);
     }
 
     /** @return a builder with nothing set */
@@ -233,12 +238,20 @@ public final class ClientTokenSignParams extends ApiParams {
     /** @return an email address for reply notifications; empty when unset */
     public java.util.Optional<String> getEmail() { return java.util.Optional.ofNullable(email); }
 
+    /** @return whether the author is verified on all threads; empty when unset */
+    public java.util.Optional<Boolean> getVerified() { return java.util.Optional.ofNullable(verified); }
+
+    /** @return thread keys (1 to 50) the author is verified on; empty when unset */
+    public java.util.Optional<List<String>> getVerifiedThreads() { return java.util.Optional.ofNullable(verifiedThreads); }
+
     /** Builds {@link AuthorOptions}. */
     public static final class Builder extends ApiParams.Builder<Builder> {
       private @Nullable String id;
       private @Nullable String name;
       private @Nullable String avatarUrl;
       private @Nullable String email;
+      private @Nullable Boolean verified;
+      private @Nullable List<String> verifiedThreads;
 
       private Builder() {}
 
@@ -265,6 +278,18 @@ public final class ClientTokenSignParams extends ApiParams {
        * @return this builder
        */
       public Builder setEmail(@Nullable String value) { this.email = value; return this; }
+
+      /**
+       * @param value whether the author is verified across all threads; null unsets it
+       * @return this builder
+       */
+      public Builder setVerified(@Nullable Boolean value) { this.verified = value; return this; }
+
+      /**
+       * @param value 1 to 50 non-empty thread keys the author is verified on; null unsets it
+       * @return this builder
+       */
+      public Builder setVerifiedThreads(@Nullable List<String> value) { this.verifiedThreads = value; return this; }
 
       /**
        * @return the author options

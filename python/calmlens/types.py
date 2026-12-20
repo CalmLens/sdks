@@ -1194,6 +1194,14 @@ class UploadAuthor(CalmLensObject):
 
 
 class Asset(CalmLensObject):
+    @property
+    def decision(self) -> AssetModerationDecision | None:
+        return self.classification.moderation.decision
+
+    @property
+    def is_processing(self) -> bool:
+        return self.classification.status in ("queued", "processing")
+
     id: str
     project_id: str
     name: str
@@ -2132,6 +2140,12 @@ class DiscussionImportLineParams(_DiscussionImportLineRequired, total=False):
     """A post to import; ``status`` defaults to ``published``."""
     #: The source ID of the post it replies to, imported before it.
     parent_id: Optional[str]
+    #: Optional review headline (1 to 140 characters).
+    title: Optional[str]
+    #: Optional star rating (1 to 5).
+    rating: int
+    #: Whether the author is marked as verified for this review.
+    verified: bool
     status: DiscussionImportStatus
     #: Up to 4 pictures or videos to fetch from their URLs and moderate with the post as one
     #: bundle.
@@ -2154,6 +2168,17 @@ class DiscussionImportResult(CalmLensObject):
     failed: List[DiscussionImportFailure]
 
 
+class RatingCounts(CalmLensObject):
+    """Counts of visible top-level ratings for each star value 1 to 5."""
+
+
+class RatingSummary(CalmLensObject):
+    """Aggregate rating summary for a thread."""
+    count: int
+    average: float
+    counts: Dict[Literal["1", "2", "3", "4", "5"], int]
+
+
 class DiscussionThread(CalmLensObject):
     """A page's discussion thread, found by its ``key``."""
     id: str
@@ -2167,6 +2192,8 @@ class DiscussionThread(CalmLensObject):
     premoderation: Optional[Union[DiscussionPremoderation, str]]
     #: Posts readers can see.
     post_count: int
+    #: Aggregate rating summary across visible top-level rated posts.
+    rating_summary: RatingSummary
     created_at: int
     last_post_at: Optional[int]
     revision: int
@@ -2205,6 +2232,12 @@ class DiscussionPost(CalmLensObject):
     depth: int
     author: PostAuthor
     body: str
+    #: Optional review headline.
+    title: Optional[str]
+    #: Optional star rating (1 to 5).
+    rating: Optional[int]
+    #: Whether the author was verified for this review.
+    verified: bool
     #: Its pictures and videos, moderated with its text as one bundle.
     attachments: List[PostAttachment]
     status: Union[DiscussionPostStatus, str]
@@ -2297,6 +2330,8 @@ class SignClientTokenAuthorOptions(_SignClientTokenAuthorOptionsRequired, total=
     avatar_url: str
     #: For reply emails.
     email: str
+    #: Marks the author as verified on all threads (``True``/``False``) or on 1 to 50 thread keys.
+    verified: Union[bool, List[str]]
 
 
 class SignedClientToken(CalmLensObject):

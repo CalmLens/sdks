@@ -3,7 +3,14 @@
 // where one is needed.
 
 import type { WidgetAuthor, WidgetAuthorExport, WidgetAuthorSession } from "../../contract/Author";
-import type { DiscussionSort, WidgetPost, WidgetPostPage } from "../../contract/Discussions";
+import type {
+  DiscussionSort,
+  DiscussionThreadSort,
+  PostRating,
+  RatingSummary,
+  WidgetPost,
+  WidgetPostPage,
+} from "../../contract/Discussions";
 import {
   DISCUSSION_WIDGET_TURNSTILE_HEADER,
   type DiscussionLiveMessage,
@@ -18,11 +25,20 @@ import {
 export type {
   DiscussionLiveMessage,
   DiscussionSort,
+  DiscussionThreadSort,
+  PostRating,
+  RatingSummary,
   WidgetAuthor,
   WidgetAuthorExport,
   WidgetAuthorSession,
   WidgetPost,
   WidgetPostPage,
+};
+
+const EMPTY_RATING_SUMMARY: RatingSummary = {
+  count: 0,
+  average: 0,
+  counts: { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0 },
 };
 
 /** The API's default base URL; the widget paths start with its `/v1`. */
@@ -247,7 +263,10 @@ export class CommentsApi {
   /** A page of a thread's posts, or of one post's replies with `parentId`. */
   listComments(options: {
     thread: string;
-    sort?: DiscussionSort;
+    sort?: DiscussionThreadSort;
+    rating?: PostRating;
+    withMedia?: boolean;
+    verified?: boolean;
     cursor?: string | null;
     parentId?: string;
     signal?: AbortSignal;
@@ -255,6 +274,9 @@ export class CommentsApi {
     const query: [string, string][] = [["thread", options.thread]];
     if (this.namespace) query.push(["namespace", this.namespace]);
     if (options.sort) query.push(["sort", options.sort]);
+    if (options.rating !== undefined) query.push(["rating", String(options.rating)]);
+    if (options.withMedia) query.push(["withMedia", "true"]);
+    if (options.verified) query.push(["verified", "true"]);
     if (options.cursor) query.push(["cursor", options.cursor]);
     if (options.parentId) query.push(["parentId", options.parentId]);
     return this.#request("GET", this.paths.posts, { query, session: true, signal: options.signal });
@@ -265,6 +287,10 @@ export class CommentsApi {
       thread: { key: string; namespace?: string; url?: string; title?: string };
       parentId?: string;
       body: string;
+      /** Optional headline for a top-level review post. */
+      title?: string;
+      /** Star rating (1–5) for a top-level review post. */
+      rating?: PostRating;
       /** The bundle `startAttachments` returned, once its pictures and videos have uploaded. */
       bundleId?: string;
     },
@@ -304,10 +330,14 @@ export class CommentsApi {
   editComment(
     postId: string,
     body: string,
-    options: { signal?: AbortSignal } = {},
+    options: { title?: string | null; rating?: PostRating; signal?: AbortSignal } = {},
   ): Promise<WidgetPost> {
     return this.#request("PATCH", this.paths.post(postId), {
-      body: { body },
+      body: {
+        body,
+        ...(options.title !== undefined ? { title: options.title } : {}),
+        ...(options.rating !== undefined ? { rating: options.rating } : {}),
+      },
       session: true,
       signal: options.signal,
     });
@@ -348,24 +378,34 @@ export class CommentsApi {
     threads: readonly string[],
     options: { signal?: AbortSignal } = {},
   ): Promise<Record<string, number>> {
+    const { counts } = await this.countThreads(threads, options);
+    return counts;
+  }
+
+  /** Comment counts and rating summaries by thread key, asking for up to 50 threads a request. */
+  async countThreads(
+    threads: readonly string[],
+    options: { signal?: AbortSignal } = {},
+  ): Promise<{ counts: Record<string, number>; ratings: Record<string, RatingSummary> }> {
     const keys = [...new Set(threads)];
     const counts: Record<string, number> = {};
+    const ratings: Record<string, RatingSummary> = {};
     for (let start = 0; start < keys.length; start += COMMENT_COUNTS_MAX_THREADS) {
       const batch = keys.slice(start, start + COMMENT_COUNTS_MAX_THREADS);
-      const result = await this.#request<{ counts: Record<string, number> }>(
-        "GET",
-        this.paths.counts,
-        {
-          signal: options.signal,
-          query: [
-            ...batch.map((key): [string, string] => ["thread", key]),
-            ...(this.namespace ? [["namespace", this.namespace] as [string, string]] : []),
-          ],
-        },
-      );
+      const result = await this.#request<{
+        counts: Record<string, number>;
+        ratings?: Record<string, RatingSummary>;
+      }>("GET", this.paths.counts, {
+        signal: options.signal,
+        query: [
+          ...batch.map((key): [string, string] => ["thread", key]),
+          ...(this.namespace ? [["namespace", this.namespace] as [string, string]] : []),
+        ],
+      });
       Object.assign(counts, result.counts);
+      if (result.ratings) Object.assign(ratings, result.ratings);
     }
-    return counts;
+    return { counts, ratings };
   }
 
   /** The live connection's URL for a thread, as a WebSocket URL. */
@@ -503,6 +543,22 @@ export class CommentsApi {
   }
 }
 
+/** Logs a thread-load or SSO failure and forwards it as a `CommentsApiError` to `onLoadError`. */
+export const reportWidgetLoadError = (
+  error: unknown,
+  context: "couldn't load" | "sign-in failed",
+  onLoadError?: (error: CommentsApiError) => void,
+  widgetName = "comments",
+): CommentsApiError => {
+  const failure =
+    error instanceof CommentsApiError
+      ? error
+      : new CommentsApiError("sdk/network-error", String(error));
+  console.warn(`CalmLens ${widgetName} ${context}: ${failure.code}. ${failure.message}`);
+  onLoadError?.(failure);
+  return failure;
+};
+
 /**
  * Comment counts for an article list, by thread key: `{ "article-1842": 12 }`. Threads nobody
  * has commented on count 0. Each call counts as thread loads for the project.
@@ -512,4 +568,20 @@ export const getCommentCounts = async (
 ): Promise<Record<string, number>> => {
   const counts = await new CommentsApi(options).countComments(options.threads);
   return Object.fromEntries(options.threads.map((key) => [key, counts[key] ?? 0]));
+};
+
+/**
+ * Rating summaries for a product or listing grid, by thread key. Defaults `namespace` to
+ * `"reviews"`. Each call counts as thread loads for the project.
+ */
+export const getReviewSummaries = async (
+  options: CommentsApiOptions & { threads: readonly string[] },
+): Promise<Record<string, RatingSummary>> => {
+  const { ratings } = await new CommentsApi({
+    ...options,
+    namespace: options.namespace ?? "reviews",
+  }).countThreads(options.threads);
+  return Object.fromEntries(
+    options.threads.map((key) => [key, ratings[key] ?? EMPTY_RATING_SUMMARY]),
+  );
 };

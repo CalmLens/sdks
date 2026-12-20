@@ -25,6 +25,25 @@ use PHPUnit\Framework\TestCase;
 
 final class MockServerClientTest extends TestCase
 {
+    public function testFilteredVersions(): void
+    {
+        $assets = (new MockServerClient())->client()->assets;
+        $first = $assets->classify(['name' => 'one', 'externalId' => 'post', 'content' => ['plainText' => 'one', 'type' => 'text/plain']]);
+        $next = $assets->createVersion(['name' => 'two', 'externalId' => 'post', 'content' => ['plainText' => 'two', 'type' => 'text/plain']]);
+        self::assertNotSame($first->id, $next->id);
+        self::assertTrue($next->isProcessing());
+        self::assertSame('allowed', $first->decision());
+        $page = $assets->list(['filter' => CalmLens\AssetFilter::decision()->eq('allowed')]);
+        self::assertSame([$first->id], array_map(static fn (Asset $a) => $a->id, $page->items));
+        try {
+            $assets->waitForDelivery(['assetId' => $first->id, 'resource' => 'preview', 'timeout' => 0]);
+            self::fail('Text has no preview');
+        } catch (CalmLensException $error) {
+            self::assertSame('sdk/timeout', $error->errorCode);
+        }
+    }
+
+
     private static function image(MockServerClient $mock, string $visibility = 'public'): Asset
     {
         return $mock->client()->assets->create([

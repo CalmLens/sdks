@@ -364,21 +364,27 @@ impl Library {
 /// Top-level assets only (no derived children), optionally in one folder and with one fixed
 /// status from `STATUS_FILTERS`. Any other status lists every status.
 pub fn list_filter(folder: Option<&str>, status: &str) -> String {
+    use calmlens::{models::AssetModerationDecision as Decision, AssetFilter as F};
+
+    let root = F::parent_id().missing();
     let scope = match folder {
-        Some(folder) => format!("parentId==null;folderId=={folder}"),
-        None => "parentId==null".into(),
+        Some(folder) => F::and(root, F::folder_id().eq(folder)),
+        None => root,
     };
     let status = match status {
-        "allowed" => "classification.moderation.decision==allowed",
-        "limited" => "classification.moderation.decision==limited",
-        "age-restricted" => "classification.moderation.decision==age-restricted",
-        "blocked" => "classification.moderation.decision==blocked",
-        "purged" => "classification.moderation.decision==purged",
-        "pending" => "classification.moderation.decision==pending;classification.status!=failed",
-        "failed" => "classification.status==failed",
+        "allowed" => F::decision().eq(Decision::Allowed),
+        "limited" => F::decision().eq(Decision::Limited),
+        "age-restricted" => F::decision().eq(Decision::AgeRestricted),
+        "blocked" => F::decision().eq(Decision::Blocked),
+        "purged" => F::decision().eq(Decision::Purged),
+        "pending" => F::and(
+            F::decision().missing(),
+            F::classification_status().ne("failed"),
+        ),
+        "failed" => F::classification_status().eq("failed"),
         _ => return scope,
     };
-    format!("{scope};{status}")
+    F::and(scope, status)
 }
 
 pub fn lens_definitions() -> Vec<LensDefinition> {

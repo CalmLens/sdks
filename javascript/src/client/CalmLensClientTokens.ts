@@ -106,11 +106,31 @@ export const signClientTokenWithApiKey = async (
     if (email !== undefined && !isEmailAddress(email)) {
       throw invalidArgument("author.email must be an email address");
     }
+    let verified: boolean | string[] | undefined;
+    if (author.verified !== undefined) {
+      if (typeof author.verified === "boolean") {
+        verified = author.verified;
+      } else if (
+        Array.isArray(author.verified) &&
+        author.verified.length >= 1 &&
+        author.verified.length <= 50 &&
+        author.verified.every(
+          (key) => typeof key === "string" && key.length >= 1 && key.length <= 256,
+        )
+      ) {
+        verified = author.verified;
+      } else {
+        throw invalidArgument(
+          "author.verified must be a boolean or an array of 1 to 50 non-empty thread keys",
+        );
+      }
+    }
     authorClaims = {
       u: author.id,
       ...(author.name === undefined ? {} : { n: author.name }),
       ...(avatarUrl === undefined ? {} : { a: avatarUrl }),
       ...(email === undefined ? {} : { m: email }),
+      ...(verified === undefined ? {} : { v: verified }),
     };
   }
 

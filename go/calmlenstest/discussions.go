@@ -35,6 +35,7 @@ const (
 	importIDMaxLength        = 256
 	authorNameMaxLength      = 64
 	postBodyMaxLength        = 5000
+	postTitleMaxLength       = 140
 	postAttachmentsMax       = 4
 	discussionImportMaxLines = 1000
 	// discussionImportEarliestCreatedAt is the earliest time an imported post may have (1990), and
@@ -376,6 +377,9 @@ type importLine struct {
 	url, title                                               any
 	authorID, name                                           string // authorID is empty for an author with only an email
 	email                                                    any
+	postTitle                                                any
+	rating                                                   *int
+	verified                                                 bool
 	createdAt                                                int64
 }
 
@@ -411,7 +415,7 @@ func checkImportLines(value any, now int64) ([]importLine, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err = rejectUnknownKeys(line, path, []string{"id", "parentId", "thread", "author", "body", "attachments", "createdAt", "status"}); err != nil {
+		if err = rejectUnknownKeys(line, path, []string{"id", "parentId", "thread", "author", "body", "title", "rating", "verified", "attachments", "createdAt", "status"}); err != nil {
 			return nil, err
 		}
 		var result importLine
@@ -515,6 +519,27 @@ func checkImportLines(value any, now int64) ([]importLine, error) {
 			return nil, validation("validation/too-big", path+".body", body)
 		}
 		result.body = body
+		if rawTitle, hasTitle := line["title"]; hasTitle && rawTitle != nil {
+			title, err := checkString(rawTitle, path+".title", 1, postTitleMaxLength)
+			if err != nil {
+				return nil, err
+			}
+			result.postTitle = title
+		}
+		if rawRating, hasRating := line["rating"]; hasRating {
+			if err := checkInteger(rawRating, path+".rating", 1, 5); err != nil {
+				return nil, err
+			}
+			rating := int(rawRating.(float64))
+			result.rating = &rating
+		}
+		if rawVerified, hasVerified := line["verified"]; hasVerified {
+			flag, ok := rawVerified.(bool)
+			if !ok {
+				return nil, validation("validation/invalid-type", path+".verified", rawVerified)
+			}
+			result.verified = flag
+		}
 		if !isInteger(line["createdAt"]) {
 			return nil, validation("validation/invalid-type", path+".createdAt", field(line, "createdAt"))
 		}
@@ -613,9 +638,14 @@ func (m *MockServerClient) importDiscussions(projectID string, body calmlens.JSO
 			}
 		}
 		author := m.importAuthor(projectID, line)
+		var rating any
+		if line.rating != nil {
+			rating = int64(*line.rating)
+		}
 		post := calmlens.JSON{
 			"id": m.options.CreateID("post"), "projectId": projectID, "threadId": thread["id"], "parentId": nil, "depth": int64(0),
-			"authorId": author["authorId"], "body": line.body, "status": line.status, "removedBy": nil, "featured": false,
+			"authorId": author["authorId"], "body": line.body, "title": line.postTitle, "rating": rating, "verified": line.verified,
+			"status": line.status, "removedBy": nil, "featured": false,
 			"likes": int64(0), "source": "imported", "importId": line.id, "createdAt": line.createdAt, "editedAt": nil, "updatedAt": now,
 			"revision": int64(1),
 		}
@@ -764,13 +794,33 @@ func (m *MockServerClient) importAuthor(projectID string, line importLine) calml
 // toThread is the thread as the API returns it, with its visible posts counted.
 func (m *MockServerClient) toThread(thread calmlens.JSON) calmlens.JSON {
 	count := 0
+	buckets := [5]int{}
+	ratingTotal := 0
+	ratingSum := 0
 	for _, post := range m.DatabaseStorage.Posts {
 		if post["threadId"] == thread["id"] && isVisiblePost(post) {
 			count++
+			if post["parentId"] == nil && post["rating"] != nil {
+				r := int(number(post["rating"]))
+				if r >= 1 && r <= 5 {
+					buckets[r-1]++
+					ratingTotal++
+					ratingSum += r
+				}
+			}
 		}
+	}
+	average := 0.0
+	if ratingTotal > 0 {
+		average = math.Round(float64(ratingSum)/float64(ratingTotal)*10) / 10
 	}
 	view := maps.Clone(thread)
 	view["postCount"] = count
+	view["ratingSummary"] = calmlens.JSON{
+		"count":   ratingTotal,
+		"average": average,
+		"counts":  calmlens.JSON{"1": buckets[0], "2": buckets[1], "3": buckets[2], "4": buckets[3], "5": buckets[4]},
+	}
 	return view
 }
 
@@ -926,7 +976,7 @@ func (m *MockServerClient) toPost(post calmlens.JSON) calmlens.JSON {
 		}
 	}
 	view := calmlens.JSON{"author": author, "assetId": nil, "attachments": []any{}, "replyCount": replies}
-	for _, key := range []string{"id", "projectId", "threadId", "parentId", "depth", "body", "status", "removedBy", "featured", "likes", "source", "createdAt", "editedAt", "revision"} {
+	for _, key := range []string{"id", "projectId", "threadId", "parentId", "depth", "body", "title", "rating", "verified", "status", "removedBy", "featured", "likes", "source", "createdAt", "editedAt", "revision"} {
 		view[key] = post[key]
 	}
 	return view

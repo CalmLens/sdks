@@ -3367,3 +3367,29 @@ func TestPlaintextDocumentServesRenderedUTF8WithoutModelRenderedField(t *testing
 		t.Fatalf("preview: %d %s", preview.StatusCode, previewErr.Code)
 	}
 }
+
+func TestFilteredVersions(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	opts := calmlens.SubmitAssetOptions{Name: "note", ExternalID: calmlens.Ptr("post"), Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("one")}}
+	first, err := c.Assets.Classify(ctx, opts)
+	if err != nil || first.Decision() == nil || *first.Decision() != calmlens.ModerationDecisionAllowed {
+		t.Fatal(first, err)
+	}
+	opts.Content.PlainText = calmlens.Ptr("two")
+	next, err := c.Assets.CreateVersion(ctx, opts)
+	if err != nil || next.ID == first.ID || !next.IsProcessing() {
+		t.Fatal(next, err)
+	}
+	page, err := c.Assets.List(ctx, calmlens.ListAssetsOptions{Filter: calmlens.Ptr(calmlens.AssetFilter.Decision().Eq(calmlens.ModerationDecisionAllowed))})
+	if err != nil || len(page.Items) != 1 || page.Items[0].ID != first.ID {
+		t.Fatal(page, err)
+	}
+	_, err = c.Assets.WaitForDelivery(ctx, calmlens.WaitForDecisionOptions{AssetID: first.ID, Timeout: calmlens.Ptr(time.Duration(0))}, calmlens.DeliveryPreview)
+	if calmlens.CodeOf(err) != calmlens.CodeSDKTimeout {
+		t.Fatal(err)
+	}
+}

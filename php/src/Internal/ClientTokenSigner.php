@@ -167,6 +167,21 @@ final class ClientTokenSigner
             }
             $claims['m'] = $email;
         }
+        if (array_key_exists('verified', $author) && $author['verified'] !== null) {
+            $verified = $author['verified'];
+            if (is_bool($verified)) {
+                $claims['v'] = $verified;
+            } elseif (is_array($verified) && array_is_list($verified) && count($verified) >= 1 && count($verified) <= 50) {
+                foreach ($verified as $key) {
+                    if (!is_string($key) || $key === '') {
+                        Values::invalid('author.verified must be a boolean or a list of 1 to 50 non-empty thread keys');
+                    }
+                }
+                $claims['v'] = $verified;
+            } else {
+                Values::invalid('author.verified must be a boolean or a list of 1 to 50 non-empty thread keys');
+            }
+        }
         return $claims;
     }
 
