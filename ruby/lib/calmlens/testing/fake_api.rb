@@ -4087,19 +4087,7 @@ module CalmLens
         line = check_object(value, path)
         reject_unknown_keys(line, path, %w[id parentId thread author body title rating verified attachments createdAt status])
         id = check_source_id(MockValidation.at(line, 'id'), "#{path}.id")
-        # The mock fetches and moderates no attachments, so it only checks them.
-        if line.key?('attachments')
-          attachments = line['attachments']
-          invalid!('validation/invalid-type', "#{path}.attachments", attachments) unless attachments.is_a?(Array)
-          invalid!('validation/too-big', "#{path}.attachments", attachments) if attachments.size > POST_ATTACHMENTS_MAX
-          attachments.each_with_index do |attachment, at|
-            entry = check_object(attachment, "#{path}.attachments.#{at}")
-            reject_unknown_keys(entry, "#{path}.attachments.#{at}", %w[url])
-            url = MockValidation.at(entry, 'url')
-            invalid!('validation/invalid-type', "#{path}.attachments.#{at}.url", url) if url.nil? || url.equal?(MockValidation::ABSENT)
-            check_http_url(url, "#{path}.attachments.#{at}.url")
-          end
-        end
+        check_import_attachments(line['attachments'], "#{path}.attachments") if line.key?('attachments')
         parent_id = line['parentId'].nil? ? nil : check_source_id(line['parentId'], "#{path}.parentId")
         thread = check_import_thread(MockValidation.at(line, 'thread'), "#{path}.thread")
         author = check_import_author(MockValidation.at(line, 'author'), "#{path}.author")
@@ -4108,30 +4096,47 @@ module CalmLens
         invalid!('validation/too-big', "#{path}.body", body) if js_length(body) > POST_BODY_MAX_LENGTH
         post_title = nil
         post_title = check_text(line['title'], "#{path}.title", 1, 140) if line.key?('title') && !line['title'].nil?
-        rating = nil
-        if line.key?('rating')
-          raw_rating = line['rating']
-          invalid!('validation/invalid-type', "#{path}.rating", raw_rating) unless whole_number?(raw_rating)
-          invalid!('validation/too-small', "#{path}.rating", raw_rating) if raw_rating < 1
-          invalid!('validation/too-big', "#{path}.rating", raw_rating) if raw_rating > 5
-          rating = raw_rating.to_i
-        end
-        verified = false
-        if line.key?('verified')
-          raw_verified = line['verified']
-          invalid!('validation/invalid-type', "#{path}.verified", raw_verified) unless [true, false].include?(raw_verified)
-          verified = raw_verified
-        end
-        created_at = MockValidation.at(line, 'createdAt')
-        invalid!('validation/invalid-type', "#{path}.createdAt", created_at) unless whole_number?(created_at)
-        invalid!('validation/too-small', "#{path}.createdAt", created_at) if created_at < DISCUSSION_IMPORT_EARLIEST_CREATED_AT
-        invalid!('validation/invalid-value', "#{path}.createdAt", created_at) if created_at > now + DISCUSSION_IMPORT_CLOCK_SKEW_MS
+        rating = line.key?('rating') ? check_import_rating(line['rating'], "#{path}.rating") : nil
+        verified = line.key?('verified') ? check_import_verified(line['verified'], "#{path}.verified") : false
+        created_at = check_import_created_at(MockValidation.at(line, 'createdAt'), "#{path}.createdAt", now)
         status = line.fetch('status', 'published')
         check_enum(status, "#{path}.status", %w[published removed deleted])
         status = 'deleted' if body.match?(/\A[[:space:]\uFEFF]*\z/)
         { 'id' => id, 'parentId' => parent_id, 'thread' => thread, 'author' => author, 'body' => body,
           'title' => post_title, 'rating' => rating, 'verified' => verified,
           'createdAt' => created_at.to_i, 'status' => status }
+      end
+
+      # The mock fetches and moderates no attachments, so it only checks them.
+      def check_import_attachments(attachments, path)
+        invalid!('validation/invalid-type', path, attachments) unless attachments.is_a?(Array)
+        invalid!('validation/too-big', path, attachments) if attachments.size > POST_ATTACHMENTS_MAX
+        attachments.each_with_index do |attachment, at|
+          entry = check_object(attachment, "#{path}.#{at}")
+          reject_unknown_keys(entry, "#{path}.#{at}", %w[url])
+          url = MockValidation.at(entry, 'url')
+          invalid!('validation/invalid-type', "#{path}.#{at}.url", url) if url.nil? || url.equal?(MockValidation::ABSENT)
+          check_http_url(url, "#{path}.#{at}.url")
+        end
+      end
+
+      def check_import_rating(rating, path)
+        invalid!('validation/invalid-type', path, rating) unless whole_number?(rating)
+        invalid!('validation/too-small', path, rating) if rating < 1
+        invalid!('validation/too-big', path, rating) if rating > 5
+        rating.to_i
+      end
+
+      def check_import_verified(verified, path)
+        invalid!('validation/invalid-type', path, verified) unless [true, false].include?(verified)
+        verified
+      end
+
+      def check_import_created_at(created_at, path, now)
+        invalid!('validation/invalid-type', path, created_at) unless whole_number?(created_at)
+        invalid!('validation/too-small', path, created_at) if created_at < DISCUSSION_IMPORT_EARLIEST_CREATED_AT
+        invalid!('validation/invalid-value', path, created_at) if created_at > now + DISCUSSION_IMPORT_CLOCK_SKEW_MS
+        created_at
       end
 
       def check_import_thread(value, path)
@@ -4283,11 +4288,11 @@ module CalmLens
 
           count += 1
           rating = post['rating']
-          if post['parentId'].nil? && rating.is_a?(Integer) && rating.between?(1, 5)
-            buckets[rating - 1] += 1
-            rating_total += 1
-            rating_sum += rating
-          end
+          next unless post['parentId'].nil? && rating.is_a?(Integer) && rating.between?(1, 5)
+
+          buckets[rating - 1] += 1
+          rating_total += 1
+          rating_sum += rating
         end
         average = rating_total.positive? ? (rating_sum.to_f / rating_total).round(1) : 0
         thread.merge(

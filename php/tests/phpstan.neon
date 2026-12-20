@@ -22,3 +22,7 @@ parameters:
         - identifier: arguments.count
           path: ../src/Testing/MockServerClient.php
           reportUnmatched: false
+        # A field's value type comes from the API's field list, not from its name, so each method's
+        # docblock names it and PHPStan can't infer it from the constructor.
+        - identifier: return.type
+          path: ../src/AssetFilter.php

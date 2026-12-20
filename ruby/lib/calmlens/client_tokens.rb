@@ -158,17 +158,18 @@ module CalmLens
       raise Internal.invalid('author.email must be an email address') if email && !email_address?(email)
 
       claims['m'] = email if email
-      if author.key?('verified') && !author['verified'].nil?
-        verified = author['verified']
-        if [true, false].include?(verified)
-          claims['v'] = verified
-        elsif verified.is_a?(Array) && verified.size.between?(1, 50) && verified.all? { |key| key.is_a?(String) && !key.empty? }
-          claims['v'] = verified.dup
-        else
-          raise Internal.invalid('author.verified must be a boolean or an Array of 1 to 50 non-empty thread keys')
-        end
-      end
+      claims['v'] = verified_claim(author['verified']) unless author['verified'].nil?
       claims
+    end
+
+    # @api private
+    def self.verified_claim(verified)
+      return verified if [true, false].include?(verified)
+      if verified.is_a?(Array) && verified.size.between?(1, 50) && verified.all? { |key| key.is_a?(String) && !key.empty? }
+        return verified.dup
+      end
+
+      raise Internal.invalid('author.verified must be a boolean or an Array of 1 to 50 non-empty thread keys')
     end
 
     # @api private

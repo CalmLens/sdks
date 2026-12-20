@@ -3909,7 +3909,8 @@ pub(crate) fn sign_client_token(
             return Err(invalid_argument("author.email must be an email address"));
         }
         if let Some(ClientTokenAuthorVerified::Threads(threads)) = &author.verified {
-            if threads.is_empty() || threads.len() > 50 || threads.iter().any(|key| key.is_empty()) {
+            if threads.is_empty() || threads.len() > 50 || threads.iter().any(|key| key.is_empty())
+            {
                 return Err(invalid_argument(
                     "author.verified must be a boolean or an array of 1 to 50 non-empty thread keys",
                 ));

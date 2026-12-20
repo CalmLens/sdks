@@ -5020,7 +5020,8 @@ final class MockServerClient
      * author, its status `published` unless it says otherwise, and `deleted` when it has no text.
      *
      * @return list<array{id: string, parentId: ?string, thread: array{namespace: string, key: string, url: ?string, title: ?string, status: ?string},
-     *     author: array{id: ?string, name: string, email: ?string}, body: string, createdAt: int, status: string}>
+     *     author: array{id: ?string, name: string, email: ?string}, body: string, title: ?string, rating: ?int, verified: bool,
+     *     createdAt: int, status: string}>
      */
     private static function checkImportLines(mixed $lines, int $now): array
     {

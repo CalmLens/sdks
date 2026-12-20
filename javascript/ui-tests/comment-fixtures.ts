@@ -9,6 +9,9 @@ export const comment = (id: string, overrides: Partial<WidgetPost> = {}): Widget
   depth: 0,
   author: author("athr_other", "Ada"),
   body: `body of ${id}`,
+  title: null,
+  rating: null,
+  verified: false,
   attachments: [],
   status: "published",
   featured: false,
@@ -28,6 +31,7 @@ const thread = (
   threadId: "thr_1",
   status: "open",
   postCount: 2,
+  ratingSummary: { count: 0, average: 0, counts: { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0 } },
   settings: {
     signIn: { sso: true, email: true },
     reactions: true,
@@ -69,4 +73,10 @@ export const page = (
   nextCursor: string | null = null,
   threadOverrides: Parameters<typeof thread> = [],
   restriction: WidgetPostPage["restriction"] = null,
-): WidgetPostPage => ({ thread: thread(...threadOverrides), posts, nextCursor, restriction });
+): WidgetPostPage => ({
+  thread: thread(...threadOverrides),
+  posts,
+  nextCursor,
+  viewerReview: null,
+  restriction,
+});

@@ -670,7 +670,13 @@ fn check_import_lines(value: Option<&Value>, now: i64) -> Outcome<Vec<ImportLine
         let verified = match line.get("verified") {
             None => false,
             Some(Value::Bool(flag)) => *flag,
-            Some(raw) => return Err(validation(IssueCode::InvalidType, &at("verified"), Some(raw))),
+            Some(raw) => {
+                return Err(validation(
+                    IssueCode::InvalidType,
+                    &at("verified"),
+                    Some(raw),
+                ))
+            }
         };
         if !is_integer(line.get("createdAt")) {
             return Err(validation(

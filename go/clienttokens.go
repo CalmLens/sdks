@@ -18,15 +18,15 @@ import (
 )
 
 const (
-	clientTokenPrefix            = "clct_"
-	clientTokenSigningContext    = "calmlens-client-token:v1:"
-	clientTokenDefaultTTLSeconds = 600
-	clientTokenMaxTTLSeconds     = 3600
-	clientTokenAcceptMaxLength   = 500
-	clientTokenAcceptMaxTypes    = 20
-	clientTokenAuthorIDMaxLength   = 256
-	clientTokenEmailMaxLength      = 320
-	clientTokenVerifiedMaxThreads  = 50
+	clientTokenPrefix             = "clct_"
+	clientTokenSigningContext     = "calmlens-client-token:v1:"
+	clientTokenDefaultTTLSeconds  = 600
+	clientTokenMaxTTLSeconds      = 3600
+	clientTokenAcceptMaxLength    = 500
+	clientTokenAcceptMaxTypes     = 20
+	clientTokenAuthorIDMaxLength  = 256
+	clientTokenEmailMaxLength     = 320
+	clientTokenVerifiedMaxThreads = 50
 )
 
 var clientTokenMIMEPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9!#$&^_.+-]*/(\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$`)

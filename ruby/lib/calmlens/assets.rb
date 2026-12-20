@@ -3,6 +3,7 @@
 require 'securerandom'
 
 module CalmLens
+  # The generated asset model, with shortcuts for its moderation state.
   class Asset
     def decision
       classification.moderation.decision
@@ -23,6 +24,8 @@ module CalmLens
   # `classification.moderation.decision` and similar values with known strings and treat anything
   # else as not ready.
   class Assets < Resource
+    include DecisionPolling
+
     # The prefix of this resource's operations in Internal::OPTION_KEYS.
     OPERATIONS = 'assets'
 
@@ -40,12 +43,6 @@ module CalmLens
     # The classification statuses of a settled asset: `completed` (with its decision in
     # `classification.moderation.decision`) or `failed`. {#wait_for_decision} returns at the first.
     SETTLED_STATUSES = %w[completed failed].freeze
-    # When a decision check comes back pending before its wait has passed (a proxy that doesn't hold
-    # it, or a mock), the next check waits this many seconds.
-    DECISION_POLL_FIRST_DELAY = 0.5
-    # Each wait between decision checks is this many times the one before, up to DECISION_POLL_MAX_DELAY.
-    DECISION_POLL_FACTOR = 1.5
-    DECISION_POLL_MAX_DELAY = 2.0
     DEFAULT_DECISION_TIMEOUT = 60
     # The longest {#retrieve} asks the API to hold its answer for a decision, in seconds.
     MAX_DECISION_WAIT = 30
@@ -202,21 +199,10 @@ module CalmLens
       wait_for_asset(asset_id, options, resource)
     end
 
-    def create_version(external_id:, **options)
+    def create_version(external_id:, **)
       raise Internal.invalid('An external ID is required') if external_id.to_s.empty?
 
-      create(**options, external_id: external_id, overwrite: true)
-    end
-
-    private def wait_for_asset(asset_id, options, resource)
-      call(with_ids(options, asset_id: asset_id), :wait_for_decision) do |api, request|
-        timeout = api.fetch('timeout', DEFAULT_DECISION_TIMEOUT)
-        unless timeout.is_a?(Numeric) && timeout.real? && timeout.to_f.finite? && !timeout.negative?
-          raise Internal.invalid('timeout must be a non-negative number of seconds')
-        end
-
-        poll_for_decision(api['assetId'], request, timeout, resource)
-      end
+      create(**, external_id: external_id, overwrite: true)
     end
 
     # Updates an asset's name, tags, visibility, metadata and similar fields. `auto_tags` and
@@ -540,56 +526,6 @@ module CalmLens
         request_options = Internal.held(request_options, query.fetch('waitTimeout', MAX_DECISION_WAIT), @session.timeout)
       end
       build(Asset, request('GET', path, query: query, request_options: request_options))
-    end
-
-    def poll_for_decision(asset_id, request_options, timeout, resource)
-      started = @session.monotonic
-      deadline = started + timeout
-      delay = DECISION_POLL_FIRST_DELAY
-      processing = moderation = nil
-      loop do
-        left = deadline - @session.monotonic
-        break if timeout.positive? && !left.positive?
-
-        left = [left, request_options[:deadline_at] - @session.monotonic].min if request_options[:deadline_at]
-        wait = [MAX_DECISION_WAIT, left.floor].min if left >= 1
-        checked = @session.monotonic
-        # The outer deadline covers transport retries and the entire response read.
-        asset = ::Timeout.timeout(timeout.zero? ? nil : deadline - @session.monotonic) do
-          get_asset(asset_id, request_options, wait ? { 'waitFor' => 'decision', 'waitTimeout' => wait } : {})
-        end
-        remaining = deadline - @session.monotonic
-        break if timeout.positive? && !remaining.positive?
-
-        processing = asset.classification&.status
-        moderation = asset.classification&.moderation&.decision
-        if resource
-          stream = asset.content.hls&.status
-          if processing == 'failed' || asset.content.status == 'removed' || %w[blocked purged].include?(moderation) ||
-             (resource == 'hls' && stream == 'unavailable')
-            raise Error.build(ErrorCodes::ASSET_CONTENT_UNAVAILABLE, 'Requested asset resource is unavailable')
-          end
-          return asset if resource == 'hls' ? stream == 'ready' : asset.content.public_send(resource)
-        elsif SETTLED_STATUSES.include?(processing)
-          return asset
-        end
-        break unless remaining.positive?
-
-        # A check the API held for its whole wait is followed at once by the next.
-        next if wait && @session.monotonic - checked >= wait
-
-        pause = [delay, remaining].min
-        # The next check must start before the call's deadline, too.
-        break if request_options[:deadline_at] && @session.monotonic + pause >= request_options[:deadline_at]
-
-        sleep(pause)
-        delay = [delay * DECISION_POLL_FACTOR, DECISION_POLL_MAX_DELAY].min
-      end
-      raise ::Timeout::Error
-    rescue ::Timeout::Error
-      raise TimeoutError.new(SdkErrorCodes::TIMEOUT, "Asset #{asset_id} was not settled after #{(@session.monotonic - started).round(3)}s",
-                             details: { 'assetId' => asset_id, 'classificationStatus' => processing,
-                                        'moderationDecision' => moderation })
     end
 
     # Uploads with an idempotency key, generated unless the caller gave one. A timeout names the key

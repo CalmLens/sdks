@@ -610,7 +610,7 @@ type DiscussionPost struct {
 	// ParentID is the post this one replies to, nil for a top-level post.
 	ParentID *string `json:"parentId"`
 	// Depth is 0 for a top-level post and one more for each reply level.
-	Depth  int        `json:"depth"`
+	Depth    int        `json:"depth"`
 	Author   PostAuthor `json:"author"`
 	Body     string     `json:"body"`
 	Title    *string    `json:"title"`

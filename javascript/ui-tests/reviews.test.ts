@@ -13,13 +13,14 @@ import {
   type CommentsFetch,
   createReviewsWidget,
   fillReviewSummaries,
+  type PostRating,
   type RatingSummary,
   type WidgetAuthor,
   type WidgetPost,
   type WidgetPostPage,
 } from "../src/ui";
 import * as vue from "../src/vue";
-import { PROJECT } from "./comment-fixtures";
+import { author, comment, PROJECT, page } from "./comment-fixtures";
 
 const THREAD = "product-42";
 const EXPIRES = Date.now() + 3_600_000;
@@ -51,80 +52,60 @@ const summary = (counts: [number, number, number, number, number]): RatingSummar
   };
 };
 
-const makeAuthor = (overrides: Partial<WidgetAuthor> = {}): WidgetAuthor => ({
-  authorId: "author_1",
-  name: "Maya",
-  avatarUrl: null,
-  badge: null,
-  ...overrides,
+const sessionAuthor = (authorId: string, name: string): WidgetAuthor => ({
+  authorId,
+  name,
+  avatar: null,
+  email: null,
+  replyEmails: true,
+  publishedPosts: 0,
+  createdAt: 0,
+  lastSeenAt: 0,
 });
 
-const makeReview = (overrides: Partial<WidgetPost> = {}): WidgetPost => ({
-  id: "rev_1",
-  threadId: "thr_1",
-  parentId: null,
-  author: makeAuthor(),
-  body: "Battery lasted all week.",
-  title: "Solid build",
-  rating: 5,
-  verified: true,
-  status: "published",
-  featured: false,
-  likes: 3,
-  liked: false,
-  replyCount: 0,
-  replies: [],
-  attachments: [],
-  createdAt: Date.now() - 60_000,
-  updatedAt: null,
-  ...overrides,
-});
+const makeReview = (overrides: Partial<WidgetPost> = {}): WidgetPost =>
+  comment("rev_1", {
+    author: author("author_1", "Maya"),
+    body: "Battery lasted all week.",
+    title: "Solid build",
+    rating: 5,
+    verified: true,
+    likes: 3,
+    replies: [],
+    createdAt: Date.now() - 60_000,
+    ...overrides,
+  });
 
 const makePage = (overrides: Partial<WidgetPostPage> = {}): WidgetPostPage => ({
-  thread: {
-    id: "thr_1",
-    key: THREAD,
-    namespace: "reviews",
-    status: "open",
-    postCount: 2,
-    ratingSummary: summary([0, 0, 0, 1, 1]),
-    settings: {
-      signIn: { email: true, sso: true },
-      sort: "newest",
-      reactions: true,
-      branding: true,
-      moderation: "auto",
-      attachments: { enabled: false, maxPerPost: 0 },
-      replies: true,
-      humanCheck: { signIn: false, post: false, appearance: "interaction-only" },
-    },
-  },
-  posts: [
-    makeReview({ id: "rev_1", rating: 5, title: "Solid build", verified: true }),
-    makeReview({
-      id: "rev_2",
-      author: makeAuthor({ authorId: "author_2", name: "Liam" }),
-      rating: 4,
-      title: "Good value",
-      body: "Shipping was fast.",
-      verified: false,
-      likes: 0,
-      replies: [
-        makeReview({
-          id: "reply_1",
-          parentId: "rev_2",
-          author: makeAuthor({ authorId: "author_shop", name: "Store team", badge: "Official" }),
-          rating: null,
-          title: null,
-          body: "Thanks for the review!",
-          verified: false,
-        }),
-      ],
-      replyCount: 1,
-    }),
-  ],
-  nextCursor: null,
-  viewerReview: null,
+  ...page(
+    [
+      makeReview({ id: "rev_1", rating: 5, title: "Solid build", verified: true }),
+      makeReview({
+        id: "rev_2",
+        author: author("author_2", "Liam"),
+        rating: 4,
+        title: "Good value",
+        body: "Shipping was fast.",
+        verified: false,
+        likes: 0,
+        replies: [
+          makeReview({
+            id: "reply_1",
+            parentId: "rev_2",
+            depth: 1,
+            author: author("author_shop", "Store team"),
+            rating: null,
+            title: null,
+            body: "Thanks for the review!",
+            verified: false,
+          }),
+        ],
+        replyCount: 1,
+      }),
+    ],
+    null,
+    [{ ratingSummary: summary([0, 0, 0, 1, 1]) }, { branding: true }],
+  ),
   ...overrides,
 });
 
@@ -150,7 +131,7 @@ function createFakeApi(initialPage: WidgetPostPage) {
   let pageState = structuredClone(initialPage);
   const requests: RecordedRequest[] = [];
   const fetchFn: CommentsFetch = async (input, init) => {
-    const url = new URL(typeof input === "string" ? input : input.toString());
+    const url = new URL(typeof input === "string" ? input : String(input));
     const method = init?.method ?? "GET";
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
     requests.push({ method, url, body });
@@ -170,7 +151,7 @@ function createFakeApi(initialPage: WidgetPostPage) {
         JSON.stringify({
           session: "sess_1",
           expiresAt: EXPIRES,
-          author: makeAuthor({ authorId: "author_viewer", name: "Viewer" }),
+          author: sessionAuthor("author_viewer", "Viewer"),
         }),
         { status: 200, headers: { "content-type": "application/json" } },
       );
@@ -187,10 +168,10 @@ function createFakeApi(initialPage: WidgetPostPage) {
       const payload = body as { body: string; title?: string; rating?: number };
       const created = makeReview({
         id: "rev_new",
-        author: makeAuthor({ authorId: "author_viewer", name: "Viewer" }),
+        author: author("author_viewer", "Viewer"),
         body: payload.body,
         title: payload.title ?? null,
-        rating: payload.rating ?? 5,
+        rating: (payload.rating ?? 5) as PostRating,
         verified: true,
       });
       pageState = {
@@ -215,8 +196,8 @@ function createFakeApi(initialPage: WidgetPostPage) {
         ...pageState.viewerReview!,
         ...(payload.body !== undefined ? { body: payload.body } : {}),
         ...(payload.title !== undefined ? { title: payload.title } : {}),
-        ...(payload.rating !== undefined ? { rating: payload.rating } : {}),
-        updatedAt: Date.now(),
+        ...(payload.rating !== undefined ? { rating: payload.rating as PostRating } : {}),
+        editedAt: Date.now(),
       };
       pageState = {
         ...pageState,
