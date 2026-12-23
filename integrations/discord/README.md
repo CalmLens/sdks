@@ -13,7 +13,7 @@ For every message in a server the bot can read, except those from bots, webhooks
    - `context`: the channel's (or thread's) last `CALMLENS_CONTEXT_MESSAGES` delivered messages, kept in memory, so a reply is read in its [conversation](https://calmlens.com/docs/guides/threaded-moderation),
    - `externalId` `discord:<message ID>` and the message's link, which reviewers see in CalmLens;
 2. deletes the message when its decision is in `CALMLENS_REMOVE_DECISIONS`, or when CalmLens has suspended or banned its author;
-3. with `DISCORD_TIMEOUT_SECONDS` set, times the author out: for that long after a removed message, until the end of a CalmLens suspension, or for Discord's longest timeout (28 days) for a CalmLens ban;
+3. unless `DISCORD_TIMEOUT_SECONDS` is 0, times the author out: for that long (10 minutes by default) after a removed message, until the end of a CalmLens suspension, or for Discord's longest timeout (28 days) for a CalmLens ban;
 4. with `DISCORD_LOG_CHANNEL_ID` set, posts what it removed, and messages waiting for review in CalmLens, to that channel.
 
 Edits are checked like new messages. A check that fails or runs past `CALMLENS_TIMEOUT_MS` leaves the message (`CALMLENS_FAILURE_MODE=open`, the default) or deletes it (`closed`).
@@ -22,7 +22,7 @@ Edits are checked like new messages. A check that fails or runs past `CALMLENS_T
 
 1. In the [Discord Developer Portal](https://discord.com/developers/applications), create an application, add a bot, and copy its token.
 2. Under **Bot**, turn on the **Message Content Intent**. Discord asks verified bots (in 100 or more servers) to apply for it.
-3. Invite the bot with the `bot` scope and the **View Channels**, **Read Message History**, **Manage Messages** and **Send Messages** permissions, plus **Moderate Members** if you time out authors. Its role must be above the roles of members it times out.
+3. Invite the bot with the `bot` scope and the **View Channels**, **Read Message History**, **Manage Messages** and **Send Messages** permissions, plus **Moderate Members** unless you turn timeouts off. Its role must be above the roles of members it times out.
 
 ## Run it
 
@@ -41,7 +41,7 @@ Or run it with [Bun](https://bun.sh): `cd integrations/discord && bun install &&
 | ----------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `CALMLENS_API_KEY`, `CALMLENS_PROJECT_ID` | Required                        | The CalmLens API key and its project.                                                                                                                            |
 | `DISCORD_TOKEN`                           | Required                        | The bot's token.                                                                                                                                                 |
-| `DISCORD_TIMEOUT_SECONDS`                 | `0`                             | Time out the author of a removed message for this long, up to 28 days. 0 doesn't.                                                                                |
+| `DISCORD_TIMEOUT_SECONDS`                 | `600`                           | Time out the author of a removed message for this long, up to 28 days. 0 turns it off.                                                                           |
 | `DISCORD_LOG_CHANNEL_ID`                  | None                            | A channel for the bot's reports.                                                                                                                                 |
 | `DISCORD_GUILD_IDS`                       | All                             | Comma-separated server IDs to moderate.                                                                                                                          |
 | `DISCORD_CHANNEL_IDS`                     | All                             | Comma-separated channel IDs to moderate, with the threads in them.                                                                                               |

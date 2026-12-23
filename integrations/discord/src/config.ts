@@ -41,7 +41,10 @@ export const readConfig = (env: Record<string, string | undefined>): DiscordConf
     failureMode: "open",
   }),
   token: required(env, "DISCORD_TOKEN"),
-  timeoutSeconds: integer(env, "DISCORD_TIMEOUT_SECONDS", 0, { min: 0, max: MAX_TIMEOUT_SECONDS }),
+  timeoutSeconds: integer(env, "DISCORD_TIMEOUT_SECONDS", 600, {
+    min: 0,
+    max: MAX_TIMEOUT_SECONDS,
+  }),
   logChannelId: optional(env, "DISCORD_LOG_CHANNEL_ID"),
   guildIds: idList(env.DISCORD_GUILD_IDS),
   channelIds: idList(env.DISCORD_CHANNEL_IDS),
