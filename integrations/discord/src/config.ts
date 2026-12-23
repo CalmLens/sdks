@@ -1,4 +1,5 @@
 import {
+  boolean,
   integer,
   type ModerationSettings,
   optional,
@@ -12,6 +13,10 @@ export interface DiscordConfig {
   token: string;
   /** How long to time out the author of a removed message, in seconds; 0 doesn't. */
   timeoutSeconds: number;
+  /** How many different people and roles a message may mention; one with more goes. 0 sets no limit. */
+  mentionLimit: number;
+  /** Whether to check members' display names, and remove messages posted under one that breaks the policy. */
+  checkNames: boolean;
   /** A channel where the bot reports what it removed. Optional. */
   logChannelId: string | undefined;
   /** Servers to moderate; empty moderates every server the bot is in. */
@@ -21,6 +26,9 @@ export interface DiscordConfig {
   /** Members with any of these roles, such as moderators, aren't moderated. */
   exemptRoleIds: ReadonlySet<string>;
 }
+
+/** The highest mention limit the bot takes. */
+export const MAX_MENTION_LIMIT = 100;
 
 /** Discord's longest timeout: 28 days. */
 export const MAX_TIMEOUT_SECONDS = 28 * 24 * 60 * 60;
@@ -45,6 +53,8 @@ export const readConfig = (env: Record<string, string | undefined>): DiscordConf
     min: 0,
     max: MAX_TIMEOUT_SECONDS,
   }),
+  mentionLimit: integer(env, "DISCORD_MENTION_LIMIT", 20, { min: 0, max: MAX_MENTION_LIMIT }),
+  checkNames: boolean(env, "DISCORD_CHECK_NAMES", false),
   logChannelId: optional(env, "DISCORD_LOG_CHANNEL_ID"),
   guildIds: idList(env.DISCORD_GUILD_IDS),
   channelIds: idList(env.DISCORD_CHANNEL_IDS),

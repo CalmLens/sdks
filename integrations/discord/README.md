@@ -16,6 +16,8 @@ For every message in a server the bot can read, except those from bots, webhooks
 3. unless `DISCORD_TIMEOUT_SECONDS` is 0, times the author out: for that long (10 minutes by default) after a removed message, until the end of a CalmLens suspension, or for Discord's longest timeout (28 days) for a CalmLens ban;
 4. with `DISCORD_LOG_CHANNEL_ID` set, posts what it removed, and messages waiting for review in CalmLens, to that channel.
 
+A message that mentions more than `DISCORD_MENTION_LIMIT` different people and roles is deleted without a check. With `DISCORD_CHECK_NAMES=true`, each member's display name is checked too when they post (one text check per name, repeated after a restart), and their messages are deleted while it breaks your policy.
+
 Edits are checked like new messages. A check that fails or runs past `CALMLENS_TIMEOUT_MS` leaves the message (`CALMLENS_FAILURE_MODE=open`, the default) or deletes it (`closed`).
 
 ## Set up the bot
@@ -42,6 +44,8 @@ Or run it with [Bun](https://bun.sh): `cd integrations/discord && bun install &&
 | `CALMLENS_API_KEY`, `CALMLENS_PROJECT_ID` | Required                        | The CalmLens API key and its project.                                                                                                                            |
 | `DISCORD_TOKEN`                           | Required                        | The bot's token.                                                                                                                                                 |
 | `DISCORD_TIMEOUT_SECONDS`                 | `600`                           | Time out the author of a removed message for this long, up to 28 days. 0 turns it off.                                                                           |
+| `DISCORD_MENTION_LIMIT`                   | `20`                            | How many different people and roles a message may mention, up to 100. 0 sets no limit.                                                                           |
+| `DISCORD_CHECK_NAMES`                     | `false`                         | Whether to check members' display names when they post.                                                                                                          |
 | `DISCORD_LOG_CHANNEL_ID`                  | None                            | A channel for the bot's reports.                                                                                                                                 |
 | `DISCORD_GUILD_IDS`                       | All                             | Comma-separated server IDs to moderate.                                                                                                                          |
 | `DISCORD_CHANNEL_IDS`                     | All                             | Comma-separated channel IDs to moderate, with the threads in them.                                                                                               |

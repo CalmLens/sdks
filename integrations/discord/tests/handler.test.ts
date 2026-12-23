@@ -19,6 +19,8 @@ interface SentRequest {
 
 const setup = ({
   timeoutSeconds = 0,
+  mentionLimit = 0,
+  checkNames = false,
   exemptRoleIds = [] as string[],
   guildIds = [] as string[],
   channelIds = [] as string[],
@@ -75,6 +77,8 @@ const setup = ({
   const handle = createDispatchHandler({
     config: {
       timeoutSeconds,
+      mentionLimit,
+      checkNames,
       logChannelId: "log-channel",
       guildIds: new Set(guildIds),
       channelIds: new Set(channelIds),
@@ -146,6 +150,50 @@ describe("Discord bot", () => {
     expect(timeout?.body).toEqual({
       communication_disabled_until: new Date(NOW + 600_000).toISOString(),
     });
+  });
+
+  test("deletes a message over the mention limit and times its author out, without a check", async () => {
+    const { handle, calmlens, requests } = setup({ timeoutSeconds: 600, mentionLimit: 3 });
+    const people = (...ids: string[]) => ids.map((id) => ({ id }));
+    // Repeats count once, and roles count with people: three here, at the limit.
+    await handle(
+      create({ id: "at", mentions: people("a", "a", "b"), mention_roles: ["mods", "mods"] }),
+    );
+    expect(requests).toEqual([]);
+    expect(calmlens.callsTo("text.classify")).toHaveLength(1);
+
+    await handle(create({ id: "over", mentions: people("a", "b", "c"), mention_roles: ["mods"] }));
+    expect(requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      "DELETE /channels/c1/messages/over",
+      "PATCH /guilds/g1/members/u1",
+      "POST /channels/log-channel/messages",
+    ]);
+    expect(calmlens.callsTo("text.classify")).toHaveLength(1);
+  });
+
+  test("removes a member's messages while their display name breaks the policy, checking each name once", async () => {
+    const { handle, calmlens, requests } = setup({ timeoutSeconds: 600, checkNames: true });
+    const author = { id: "u1", username: "fine", global_name: "forbidden name" };
+    await handle(create({ id: "one", author }));
+    await handle(create({ id: "two", author }));
+    const sent = () =>
+      requests
+        .filter(({ method }) => method !== "POST")
+        .map(({ method, path }) => `${method} ${path}`);
+    const removed = [
+      "DELETE /channels/c1/messages/one",
+      "PATCH /guilds/g1/members/u1",
+      "DELETE /channels/c1/messages/two",
+      "PATCH /guilds/g1/members/u1",
+    ];
+    expect(sent()).toEqual(removed);
+    // Two messages and one name.
+    expect(calmlens.callsTo("text.classify")).toHaveLength(3);
+
+    // The server's own nickname is the name shown, and it's fine.
+    await handle(create({ id: "three", author, member: { roles: [], nick: "Dex" } }));
+    expect(sent()).toEqual(removed);
+    expect(calmlens.callsTo("text.classify")).toHaveLength(5);
   });
 
   test("bundles image attachments by their URL, ignores non-image files and sends the message link", async () => {
@@ -318,7 +366,7 @@ describe("Discord bot", () => {
           threadId,
           channelId,
           timedOutUntil,
-          decision: verdict.decision,
+          decision: verdict?.decision,
         });
       },
     });

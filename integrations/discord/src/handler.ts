@@ -10,8 +10,11 @@ export interface GatewayMessage {
   content?: string;
   edited_timestamp?: string | null;
   webhook_id?: string;
-  author?: { id: string; bot?: boolean };
-  member?: { roles?: string[] };
+  author?: { id: string; bot?: boolean; username?: string; global_name?: string | null };
+  member?: { roles?: string[]; nick?: string | null };
+  /** The people and roles the message mentions. */
+  mentions?: { id: string }[];
+  mention_roles?: string[];
   attachments?: { id: string; filename: string; url: string; content_type?: string }[];
 }
 
@@ -26,7 +29,8 @@ const THREAD_TYPES = new Set([10, 11, 12]);
 /** What the bot did about a message it removed. */
 export interface Removal {
   message: GatewayMessage;
-  verdict: Verdict;
+  /** CalmLens's verdict on the message or its author's name; null for one over the mention limit. */
+  verdict: Verdict | null;
   /** The thread the message was in, when it was in one. */
   threadId: string | null;
   /** The channel the message was in: the thread's channel for a thread's message. */
@@ -54,11 +58,22 @@ const describe = (verdict: Verdict): string => {
 };
 
 /** What Discord's audit log says about a removal. */
-const auditReason = (verdict: Verdict) => `CalmLens: ${describe(verdict)}`;
+const auditReason = (why: string) => `CalmLens: ${why}`;
+
+/** How many different people and roles a message mentions. */
+const countMentions = (message: GatewayMessage): number =>
+  new Set(message.mentions?.map(({ id }) => id)).size + new Set(message.mention_roles).size;
+
+/** The name a server shows for a message's author. */
+const displayName = ({ author, member }: GatewayMessage): string =>
+  (member?.nick || author?.global_name || author?.username || "").trim();
+
+/** How many members' names to remember the decision for. */
+const NAME_LIMIT = 10_000;
 
 /**
- * Handles gateway dispatches: checks each new or edited server message, deletes one that must
- * go, times out its author when that's on, and reports to the log channel. `applyDecision` does
+ * Handles gateway dispatches: checks each new or edited server message (and its author's display
+ * name, when that's on), deletes one that must go or mentions too many people, times out its author when that's on, and reports to the log channel. `applyDecision` does
  * the same for a decision that comes later, and says whether it removed the message.
  */
 export const createDispatchHandler = ({
@@ -71,7 +86,13 @@ export const createDispatchHandler = ({
 }: {
   config: Pick<
     DiscordConfig,
-    "timeoutSeconds" | "logChannelId" | "guildIds" | "exemptRoleIds" | "channelIds"
+    | "timeoutSeconds"
+    | "logChannelId"
+    | "guildIds"
+    | "exemptRoleIds"
+    | "channelIds"
+    | "mentionLimit"
+    | "checkNames"
   >;
   moderator: Moderator;
   discord: Pick<DiscordApi, "deleteMessage" | "timeOut" | "postMessage" | "getChannel">;
@@ -91,6 +112,40 @@ export const createDispatchHandler = ({
     return threadParents.get(channelId) ?? null;
   };
 
+  // The last decided name of each member, so a name is checked once and not with every message.
+  const names = new Map<string, { name: string; verdict: Verdict }>();
+  /** The verdict that removes messages posted under the author's display name, if it breaks the policy. */
+  const checkName = async (
+    message: GatewayMessage,
+    guildId: string,
+    authorId: string,
+  ): Promise<Verdict | null> => {
+    const name = displayName(message);
+    if (!config.checkNames || !name) return null;
+    const id = `name:${guildId}:${authorId}`;
+    let verdict = names.get(id)?.name === name ? names.get(id)?.verdict : undefined;
+    if (!verdict) {
+      // One asset per member: a new name replaces the last.
+      verdict = await moderator.moderate({
+        id,
+        conversationId: id,
+        authorId,
+        text: name,
+        images: [],
+        edited: true,
+      });
+      // A name isn't part of a conversation, and the next one is read on its own.
+      moderator.forget(id);
+      // A name that couldn't be checked is tried again with the next message.
+      if (verdict.reason !== "failure") {
+        if (names.size >= NAME_LIMIT) names.clear();
+        names.set(id, { name, verdict });
+      }
+    }
+    // The author's status is applied with the message's own check.
+    return verdict.action === "remove" && verdict.reason === "decision" ? verdict : null;
+  };
+
   const moderate = async (message: GatewayMessage, edited: boolean) => {
     const guildId = message.guild_id;
     const author = message.author;
@@ -108,6 +163,15 @@ export const createDispatchHandler = ({
     }
     if (config.channelIds.size > 0 && !config.channelIds.has(channelId)) return;
 
+    const place = { threadId, channelId };
+    // Counted before CalmLens is asked, so a mention raid costs no checks.
+    if (config.mentionLimit > 0 && countMentions(message) > config.mentionLimit) {
+      const why = `it mentions more than ${config.mentionLimit} people and roles`;
+      await discord.deleteMessage(message.channel_id, message.id, auditReason(why));
+      await finishRemoval(message, guildId, null, place, why);
+      return;
+    }
+
     const chatMessage: ChatMessage = {
       id: message.id,
       // A thread is a channel of its own, so its messages are their own conversation.
@@ -124,14 +188,22 @@ export const createDispatchHandler = ({
       url: `https://discord.com/channels/${guildId}/${message.channel_id}/${message.id}`,
       edited,
     };
-    const verdict = await moderator.moderate(chatMessage);
+    const [verdict, nameVerdict] = await Promise.all([
+      moderator.moderate(chatMessage),
+      checkName(message, guildId, author.id),
+    ]);
     if (verdict.reason === "failure") {
       log.warn(`CalmLens couldn't check Discord message ${message.id}`, verdict.error);
     }
 
     if (verdict.action === "remove") {
-      await discord.deleteMessage(message.channel_id, message.id, auditReason(verdict));
-      await finishRemoval(message, guildId, verdict, { threadId, channelId });
+      const why = describe(verdict);
+      await discord.deleteMessage(message.channel_id, message.id, auditReason(why));
+      await finishRemoval(message, guildId, verdict, place, why);
+    } else if (nameVerdict) {
+      const why = `its author's display name was ${nameVerdict.decision} by CalmLens`;
+      await discord.deleteMessage(message.channel_id, message.id, auditReason(why));
+      await finishRemoval(message, guildId, nameVerdict, place, why);
     } else if (verdict.pendingReview) {
       await report(
         `A message by <@${author.id}> in <#${message.channel_id}> is waiting for review in CalmLens: ${chatMessage.url}`,
@@ -143,18 +215,24 @@ export const createDispatchHandler = ({
   const finishRemoval = async (
     message: GatewayMessage,
     guildId: string,
-    verdict: Verdict,
+    verdict: Verdict | null,
     place: Pick<Removal, "threadId" | "channelId">,
+    why: string,
   ) => {
     const authorId = message.author?.id;
-    const until = penaltyUntil(verdict, config.timeoutSeconds * 1000, now());
+    const timeoutMs = config.timeoutSeconds * 1000;
+    const until = verdict
+      ? penaltyUntil(verdict, timeoutMs, now())
+      : timeoutMs > 0
+        ? now() + timeoutMs
+        : null;
     let outcome = "";
     let timedOutUntil: Date | null = null;
     if (until !== null && authorId) {
       // A ban, or a suspension past Discord's limit, gets the longest timeout Discord allows.
       const latest = now() + MAX_TIMEOUT_SECONDS * 1000;
       const end = new Date(until === "permanent" ? latest : Math.min(until, latest));
-      const result = await discord.timeOut(guildId, authorId, end, auditReason(verdict));
+      const result = await discord.timeOut(guildId, authorId, end, auditReason(why));
       if (result === "timed-out") {
         outcome = ` and timed out until ${end.toISOString()}`;
         timedOutUntil = end;
@@ -165,7 +243,7 @@ export const createDispatchHandler = ({
     await onRemoved?.({ message, verdict, ...place, timedOutUntil });
     const by = authorId ? ` by <@${authorId}>` : "";
     await report(
-      `Removed a message${by} in <#${message.channel_id}>${outcome}: ${describe(verdict)}. CalmLens assets: ${verdict.assetIds.join(", ") || "none"}`,
+      `Removed a message${by} in <#${message.channel_id}>${outcome}: ${why}. CalmLens assets: ${verdict?.assetIds.join(", ") || "none"}`,
     );
   };
 
@@ -179,8 +257,9 @@ export const createDispatchHandler = ({
       author: null,
       assetIds: [later.assetId],
     };
+    const why = describe(verdict);
     // One already gone was removed when it was posted, or by someone else.
-    if (!(await discord.deleteMessage(later.channelId, later.messageId, auditReason(verdict)))) {
+    if (!(await discord.deleteMessage(later.channelId, later.messageId, auditReason(why)))) {
       return false;
     }
     const parent = await parentOf(later.channelId);
@@ -196,6 +275,7 @@ export const createDispatchHandler = ({
       parent === null
         ? { threadId: null, channelId: later.channelId }
         : { threadId: later.channelId, channelId: parent },
+      why,
     );
     return true;
   };
