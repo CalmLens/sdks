@@ -4309,6 +4309,7 @@ declare const EVENT_TYPE_INFO: {
       connectorId: EventFieldDefinition<zod.ZodString>;
       connectorName: EventFieldDefinition<zod.ZodString>;
       connectorType: EventFieldDefinition<zod.ZodEnum<{
+        discord: "discord";
         email: "email";
         "in-app": "in-app";
         slack: "slack";
@@ -4321,7 +4322,7 @@ declare const EVENT_TYPE_INFO: {
     example: NoInfer<{
       connectorId: string;
       connectorName: string;
-      connectorType: "email" | "in-app" | "slack" | "webhook";
+      connectorType: "discord" | "email" | "in-app" | "slack" | "webhook";
       consecutiveFailures: number;
       lastError?: string | null | undefined;
     }>;
@@ -4350,6 +4351,7 @@ declare const EVENT_TYPE_INFO: {
       connectorId: zod.ZodString;
       connectorName: zod.ZodString;
       connectorType: zod.ZodEnum<{
+        discord: "discord";
         email: "email";
         "in-app": "in-app";
         slack: "slack";
@@ -4389,6 +4391,7 @@ declare const EVENT_TYPE_INFO: {
         kick: "kick";
         sanity: "sanity";
         sendbird: "sendbird";
+        slack: "slack";
         telegram: "telegram";
         twitch: "twitch";
         "youtube-live": "youtube-live";
@@ -4398,7 +4401,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       connectionId: string;
-      platform: "cloudinary" | "contentful" | "discord" | "ghost" | "kick" | "sanity" | "sendbird" | "telegram" | "twitch" | "youtube-live";
+      platform: "cloudinary" | "contentful" | "discord" | "ghost" | "kick" | "sanity" | "sendbird" | "slack" | "telegram" | "twitch" | "youtube-live";
       connectionName: string;
     }>;
     factInfo: {
@@ -4432,6 +4435,7 @@ declare const EVENT_TYPE_INFO: {
         kick: "kick";
         sanity: "sanity";
         sendbird: "sendbird";
+        slack: "slack";
         telegram: "telegram";
         twitch: "twitch";
         "youtube-live": "youtube-live";
@@ -4469,6 +4473,7 @@ declare const EVENT_TYPE_INFO: {
         kick: "kick";
         sanity: "sanity";
         sendbird: "sendbird";
+        slack: "slack";
         telegram: "telegram";
         twitch: "twitch";
         "youtube-live": "youtube-live";
@@ -4484,7 +4489,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       connectionId: string;
-      platform: "cloudinary" | "contentful" | "discord" | "ghost" | "kick" | "sanity" | "sendbird" | "telegram" | "twitch" | "youtube-live";
+      platform: "cloudinary" | "contentful" | "discord" | "ghost" | "kick" | "sanity" | "sendbird" | "slack" | "telegram" | "twitch" | "youtube-live";
       connectionName: string;
       reason: "api-key-revoked" | "bot-removed" | "disconnected" | "missing-permissions" | "token-revoked";
     }>;
@@ -4519,6 +4524,7 @@ declare const EVENT_TYPE_INFO: {
         kick: "kick";
         sanity: "sanity";
         sendbird: "sendbird";
+        slack: "slack";
         telegram: "telegram";
         twitch: "twitch";
         "youtube-live": "youtube-live";
@@ -4562,6 +4568,7 @@ declare const EVENT_TYPE_INFO: {
         kick: "kick";
         sanity: "sanity";
         sendbird: "sendbird";
+        slack: "slack";
         telegram: "telegram";
         twitch: "twitch";
         "youtube-live": "youtube-live";
@@ -4582,7 +4589,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       connectionId: string;
-      platform: "cloudinary" | "contentful" | "discord" | "ghost" | "kick" | "sanity" | "sendbird" | "telegram" | "twitch" | "youtube-live";
+      platform: "cloudinary" | "contentful" | "discord" | "ghost" | "kick" | "sanity" | "sendbird" | "slack" | "telegram" | "twitch" | "youtube-live";
       connectionName: string;
       actions: ("content-held" | "content-released" | "member-timed-out" | "message-deleted")[];
       channelId: string;
@@ -4622,6 +4629,7 @@ declare const EVENT_TYPE_INFO: {
         kick: "kick";
         sanity: "sanity";
         sendbird: "sendbird";
+        slack: "slack";
         telegram: "telegram";
         twitch: "twitch";
         "youtube-live": "youtube-live";

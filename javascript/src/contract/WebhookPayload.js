@@ -149,6 +149,7 @@ const API_KEY_ROLE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([
 */
 const CONNECTION_PLATFORMS = [
 	"discord",
+	"slack",
 	"twitch",
 	"youtube-live",
 	"kick",
@@ -183,13 +184,14 @@ const CONNECTOR_TYPE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([
 	"in-app",
 	"webhook",
 	"slack",
+	"discord",
 	"email"
 ]));
 // packages/shared/src/ProjectAccess.ts
 const PROJECT_MEMBER_ROLE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([...ACCESS_ROLE_SCHEMA.options, "reviewer"]));
 // packages/shared/src/EventCatalog.ts
 const EVENT_SEVERITY_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(["low", "high"]));
-msg("Assets"), msg("Moderation"), msg("Usage"), msg("Team"), msg("API keys"), msg("Connectors"), msg("Integrations");
+msg("Assets"), msg("Moderation"), msg("Usage"), msg("Team"), msg("API keys"), msg("Alerts and webhooks"), msg("Integrations");
 const ASSET_TYPE_LABELS = {
 	image: msg("Image"),
 	video: msg("Video"),
@@ -650,32 +652,33 @@ const PROJECT_MEMBER_JOINED = defineEventType({
 });
 const CONNECTOR_DISABLED = defineEventType({
 	id: "connector.disabled",
-	name: msg("Connector turned off"),
-	description: msg("Deliveries to a connector kept failing, so it was turned off."),
+	name: msg("Alert or webhook turned off"),
+	description: msg("Deliveries to an alert or webhook kept failing, so it was turned off."),
 	category: "connectors",
 	severity: "high",
 	notify: true,
 	permission: "connectors:read",
 	fields: {
 		connectorId: field(() => idField("conn"), {
-			label: msg("Connector ID"),
-			description: "ID of the connector that was turned off.",
+			label: msg("Integration ID"),
+			description: "ID of the alert or webhook that was turned off.",
 			display: "code",
 			hidden: true
 		}),
 		connectorName: field(() => zod.string(), {
-			label: msg("Connector"),
-			description: "The connector's name.",
+			label: msg("Integration"),
+			description: "The alert's or webhook's name.",
 			display: "text"
 		}),
 		connectorType: field(() => CONNECTOR_TYPE_SCHEMA, {
-			label: msg("Connector type"),
-			description: "The connector's type, such as `webhook`, `slack` or `email`.",
+			label: msg("Integration type"),
+			description: "Where it sends events, such as `webhook`, `slack`, `discord` or `email`.",
 			display: "enum",
 			valueLabels: {
 				"in-app": msg("In app"),
 				webhook: msg("Webhook"),
 				slack: msg("Slack"),
+				discord: msg("Discord"),
 				email: msg("Email")
 			}
 		}),
@@ -701,6 +704,7 @@ const CONNECTOR_DISABLED = defineEventType({
 });
 const CONNECTION_PLATFORM_LABELS = {
 	discord: msg("Discord"),
+	slack: msg("Slack"),
 	twitch: msg("Twitch"),
 	"youtube-live": msg("YouTube Live"),
 	kick: msg("Kick"),
@@ -739,7 +743,7 @@ const connectionExample = {
 const CONNECTION_CONNECTED = defineEventType({
 	id: "connection.connected",
 	name: msg("Integration connected"),
-	description: msg("CalmLens's bot was added to a server or channel, which it now moderates."),
+	description: msg("CalmLens was connected to a server, workspace or channel, for alerts or to moderate it."),
 	category: "integrations",
 	severity: "low",
 	notify: true,
@@ -758,7 +762,7 @@ const CONNECTION_DISCONNECTED_REASON_LABELS = {
 const CONNECTION_DISCONNECTED = defineEventType({
 	id: "connection.disconnected",
 	name: msg("Integration disconnected"),
-	description: msg("CalmLens's bot stopped moderating a server or channel: someone disconnected it, removed the bot or revoked its access."),
+	description: msg("CalmLens stopped working in a server, workspace or channel: someone disconnected it, removed the bot or revoked its access."),
 	category: "integrations",
 	severity: "high",
 	notify: true,
@@ -1941,8 +1945,8 @@ const PROJECT_TRANSFERRED = defineEventType({
 			display: "number"
 		}),
 		connectorsPaused: field(() => zod.number().int().nonnegative(), {
-			label: msg("Connectors paused"),
-			description: "Number of the project's webhooks and other connectors paused by a handover.",
+			label: msg("Alerts and webhooks paused"),
+			description: "Number of the project's alerts and webhooks paused by a handover.",
 			display: "number"
 		})
 	},

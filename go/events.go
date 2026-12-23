@@ -384,6 +384,7 @@ const (
 	ConnectorTypeInApp   ConnectorType = "in-app"
 	ConnectorTypeWebhook ConnectorType = "webhook"
 	ConnectorTypeSlack   ConnectorType = "slack"
+	ConnectorTypeDiscord ConnectorType = "discord"
 	ConnectorTypeEmail   ConnectorType = "email"
 )
 

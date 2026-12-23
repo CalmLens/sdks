@@ -3931,7 +3931,7 @@ export function checkTypes(): void {
                 | { key: "connector-name"; value: string; url?: string }
                 | {
                     key: "connector-type";
-                    value: "in-app" | "webhook" | "slack" | "email";
+                    value: "in-app" | "webhook" | "slack" | "discord" | "email";
                     url?: string;
                   }
                 | { key: "consecutive-failures"; value: number; url?: string }

@@ -17242,6 +17242,7 @@
                                   "in-app",
                                   "webhook",
                                   "slack",
+                                  "discord",
                                   "email"
                                 ]
                               },

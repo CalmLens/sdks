@@ -5,8 +5,8 @@ import { t as Folder } from "./Folder-D1CVstEY.js";
 import { t as Author } from "./Author-DAQ4RgWp.js";
 import { t as CursorPage } from "./Page-CZEyV_4-.js";
 import { p as DiscussionThread, u as DiscussionPost } from "./Discussions-BkOD65FM.js";
-import { s as EventType } from "./EventCatalog-D6UbYFT7.js";
-import { r as TypedEvent } from "./Event-Dp8ByDhB.js";
+import { s as EventType } from "./EventCatalog-BclJUukX.js";
+import { r as TypedEvent } from "./Event-BDuZKHU7.js";
 import * as zod from "zod";
 declare const GET_FOLDERS_QUERY_SCHEMA: zod.ZodObject<{
   parentId: zod.ZodOptional<zod.ZodString>;

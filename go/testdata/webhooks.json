@@ -3346,10 +3346,10 @@
     },
     {
       "name": "every event type: project.transferred",
-      "body": "{\"id\":\"evt_projecttransferredxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.transferred\",\"severity\":\"high\",\"title\":\"Moved to Acme\",\"description\":\"Handed over from Studio North. 2 API keys were revoked and 1 connector was paused.\",\"resource\":null,\"facts\":[{\"key\":\"previous-organisation-id\",\"value\":\"org_7Vb3Xk9Lm2Qt4Wp8Nc5R\"},{\"key\":\"previous-organisation-name\",\"value\":\"Studio North\"},{\"key\":\"organisation-id\",\"value\":\"org_3hQ7tLk2Vb9XpR4mWc8N\"},{\"key\":\"organisation-name\",\"value\":\"Acme\"},{\"key\":\"method\",\"value\":\"handover\"},{\"key\":\"api-keys-revoked\",\"value\":2},{\"key\":\"connectors-paused\",\"value\":1},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_projecttransferredxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.transferred\",\"severity\":\"high\",\"title\":\"Moved to Acme\",\"description\":\"Handed over from Studio North. 2 API keys were revoked and 1 integration was paused.\",\"resource\":null,\"facts\":[{\"key\":\"previous-organisation-id\",\"value\":\"org_7Vb3Xk9Lm2Qt4Wp8Nc5R\"},{\"key\":\"previous-organisation-name\",\"value\":\"Studio North\"},{\"key\":\"organisation-id\",\"value\":\"org_3hQ7tLk2Vb9XpR4mWc8N\"},{\"key\":\"organisation-name\",\"value\":\"Acme\"},{\"key\":\"method\",\"value\":\"handover\"},{\"key\":\"api-keys-revoked\",\"value\":2},{\"key\":\"connectors-paused\",\"value\":1},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=c188d3772aaef66dc24fb52b5a7a170989553315dc35c01acfe3382c45c5202c",
+      "signature": "v1=88a6b3976bb5448aa4fcc1604447cb74a372447b035fdceea814cfac3be1c985",
       "now": 1700000000,
       "expected": {
         "id": "evt_projecttransferredxx",
@@ -3361,7 +3361,7 @@
         "type": "project.transferred",
         "severity": "high",
         "title": "Moved to Acme",
-        "description": "Handed over from Studio North. 2 API keys were revoked and 1 connector was paused.",
+        "description": "Handed over from Studio North. 2 API keys were revoked and 1 integration was paused.",
         "resource": null,
         "facts": [
           {
@@ -3579,10 +3579,10 @@
     },
     {
       "name": "every event type: connection.connected",
-      "body": "{\"id\":\"evt_connectionconnectedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"connection.connected\",\"severity\":\"low\",\"title\":\"Example community connected\",\"description\":\"The CalmLens bot now checks its new messages against this project's policy.\",\"resource\":null,\"facts\":[{\"key\":\"connection-id\",\"value\":\"cnx_5Rk8Xm3Lq7Vt2Wb9Np4C\"},{\"key\":\"platform\",\"value\":\"discord\"},{\"key\":\"connection-name\",\"value\":\"Example community\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_connectionconnectedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"connection.connected\",\"severity\":\"low\",\"title\":\"Example community connected\",\"description\":\"It can receive this project's alerts and be moderated, from Integrations.\",\"resource\":null,\"facts\":[{\"key\":\"connection-id\",\"value\":\"cnx_5Rk8Xm3Lq7Vt2Wb9Np4C\"},{\"key\":\"platform\",\"value\":\"discord\"},{\"key\":\"connection-name\",\"value\":\"Example community\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=a7b48cde6675aaaac3a5ccb5df4ad09fe1206a3decec12f8034cef767cc3d791",
+      "signature": "v1=10ce11556524752e53e6548ee359a8b68dfa76bc7bfa1086b47f44610c9bbec8",
       "now": 1700000000,
       "expected": {
         "id": "evt_connectionconnectedx",
@@ -3594,7 +3594,7 @@
         "type": "connection.connected",
         "severity": "low",
         "title": "Example community connected",
-        "description": "The CalmLens bot now checks its new messages against this project's policy.",
+        "description": "It can receive this project's alerts and be moderated, from Integrations.",
         "resource": null,
         "facts": [
           {
@@ -3620,10 +3620,10 @@
     },
     {
       "name": "every event type: connection.disconnected",
-      "body": "{\"id\":\"evt_connectiondisconnect\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"connection.disconnected\",\"severity\":\"high\",\"title\":\"Example community disconnected\",\"description\":\"The CalmLens bot was removed from it, so it stopped moderating. Connect it again from Integrations.\",\"resource\":null,\"facts\":[{\"key\":\"connection-id\",\"value\":\"cnx_5Rk8Xm3Lq7Vt2Wb9Np4C\"},{\"key\":\"platform\",\"value\":\"discord\"},{\"key\":\"connection-name\",\"value\":\"Example community\"},{\"key\":\"reason\",\"value\":\"bot-removed\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_connectiondisconnect\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"connection.disconnected\",\"severity\":\"high\",\"title\":\"Example community disconnected\",\"description\":\"The CalmLens bot was removed from it, so nothing is checked or posted there. Connect it again from Integrations.\",\"resource\":null,\"facts\":[{\"key\":\"connection-id\",\"value\":\"cnx_5Rk8Xm3Lq7Vt2Wb9Np4C\"},{\"key\":\"platform\",\"value\":\"discord\"},{\"key\":\"connection-name\",\"value\":\"Example community\"},{\"key\":\"reason\",\"value\":\"bot-removed\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=d2295cabc013f8ec63f26b46051a50b95c28b09c641d7d474f0f749b8e2fb8d3",
+      "signature": "v1=623e91f386e1d07cff6c474b3d671b5b8aba5e86d568bf7d42cae5ba58cbcb56",
       "now": 1700000000,
       "expected": {
         "id": "evt_connectiondisconnect",
@@ -3635,7 +3635,7 @@
         "type": "connection.disconnected",
         "severity": "high",
         "title": "Example community disconnected",
-        "description": "The CalmLens bot was removed from it, so it stopped moderating. Connect it again from Integrations.",
+        "description": "The CalmLens bot was removed from it, so nothing is checked or posted there. Connect it again from Integrations.",
         "resource": null,
         "facts": [
           {
