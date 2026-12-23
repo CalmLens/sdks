@@ -144,7 +144,9 @@ module CalmLens
   type image_upscale = "interpolate" | "generate"
   type image_compression = "fast"
   type image_flip = "h" | "v" | "hv"
+  type image_auto_tone = "improve" | "color" | "contrast" | "brightness"
   type image_radius_mode = "max"
+  type image_gradient_fade_direction = "top" | "bottom" | "left" | "right"
   type image_segment = "foreground"
   type image_gravity_side = "face" | "left" | "right" | "top" | "bottom" | "center" | "auto" | "entropy"
   type image_gravity_mode = "remainder" | "box-center"
@@ -152,6 +154,7 @@ module CalmLens
   type image_overlay_text_align = "left" | "center" | "right"
   type image_overlay_radius_mode = "max"
   type image_overlay_gravity = "center" | "top" | "bottom" | "left" | "right" | "top-left" | "top-right" | "bottom-left" | "bottom-right"
+  type image_overlay_blend_mode = "normal" | "multiply" | "screen" | "overlay" | "darken" | "lighten"
 
   # IMAGE_TRANSFORM_OPTIONS_SCHEMA, as options to send.
   type image_transform_options_input = {
@@ -177,6 +180,8 @@ module CalmLens
     ?anim: bool,
     ?background: String,
     ?blur: number,
+    ?blurFaces: Integer,
+    ?pixelateFaces: Integer,
     ?redact: {
       ?text: bool,
       ?personalInformation: bool,
@@ -195,6 +200,12 @@ module CalmLens
     ?compression: image_compression,
     ?flip: image_flip,
     ?gamma: number,
+    ?hue: number,
+    ?vibrance: number,
+    ?vignette: number,
+    ?pixelate: Integer,
+    ?autoTone: image_auto_tone,
+    ?angle: number,
     ?radius: Integer | image_radius_mode,
     ?grayscale: bool,
     ?sepia: bool,
@@ -203,6 +214,27 @@ module CalmLens
     ?duotone: {
       dark: String,
       light: String
+    },
+    ?colorize: {
+      color: String,
+      ?strength: number
+    },
+    ?outline: {
+      ?width: number,
+      ?color: String
+    },
+    ?replaceColor: {
+      from: String,
+      to: String,
+      ?tolerance: number
+    },
+    ?makeTransparent: {
+      ?color: String,
+      ?tolerance: number
+    },
+    ?gradientFade: {
+      ?strength: number,
+      ?direction: image_gradient_fade_direction
     },
     ?shadow: {
       ?blur: number,
@@ -250,6 +282,7 @@ module CalmLens
       ?y: Integer,
       ?scale: number,
       ?opacity: number,
+      ?blend: image_overlay_blend_mode,
       ?tile: bool,
       ?gap: Integer
     }]
@@ -278,6 +311,8 @@ module CalmLens
     ?"anim" => bool,
     ?"background" => String,
     ?"blur" => number,
+    ?"blurFaces" => Integer,
+    ?"pixelateFaces" => Integer,
     ?"redact" => {
       ?"text" => bool,
       ?"personalInformation" => bool,
@@ -296,6 +331,12 @@ module CalmLens
     ?"compression" => image_compression,
     ?"flip" => image_flip,
     ?"gamma" => number,
+    ?"hue" => number,
+    ?"vibrance" => number,
+    ?"vignette" => number,
+    ?"pixelate" => Integer,
+    ?"autoTone" => image_auto_tone,
+    ?"angle" => number,
     ?"radius" => Integer | image_radius_mode,
     ?"grayscale" => bool,
     ?"sepia" => bool,
@@ -304,6 +345,27 @@ module CalmLens
     ?"duotone" => {
       "dark" => String,
       "light" => String
+    },
+    ?"colorize" => {
+      "color" => String,
+      ?"strength" => number
+    },
+    ?"outline" => {
+      ?"width" => number,
+      ?"color" => String
+    },
+    ?"replaceColor" => {
+      "from" => String,
+      "to" => String,
+      ?"tolerance" => number
+    },
+    ?"makeTransparent" => {
+      ?"color" => String,
+      ?"tolerance" => number
+    },
+    ?"gradientFade" => {
+      ?"strength" => number,
+      ?"direction" => image_gradient_fade_direction
     },
     ?"shadow" => {
       ?"blur" => number,
@@ -351,6 +413,7 @@ module CalmLens
       ?"y" => Integer,
       ?"scale" => number,
       ?"opacity" => number,
+      ?"blend" => image_overlay_blend_mode,
       ?"tile" => bool,
       ?"gap" => Integer
     }]

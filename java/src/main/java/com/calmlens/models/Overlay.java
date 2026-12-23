@@ -24,6 +24,7 @@ public final class Overlay {
   private Integer y;
   private Double scale;
   private Double opacity;
+  private String blend;
   private Boolean tile;
   private Integer gap;
 
@@ -78,6 +79,10 @@ public final class Overlay {
   public Overlay opacity(Double value) { opacity = value; return this; }
   /** @return The layer's opacity, 0 to 1: 1 if unset. */
   public Double opacity() { return opacity; }
+  /** @param value Blend mode for compositing the layer: {@code normal} if unset. @return this layer */
+  public Overlay blend(String value) { blend = value; return this; }
+  /** @return Blend mode for compositing the layer: {@code normal} if unset. */
+  public String blend() { return blend; }
   /** @param value Repeats the layer across the whole image, from its position. @return this layer */
   public Overlay tile(Boolean value) { tile = value; return this; }
   /** @return Repeats the layer across the whole image, from its position. */

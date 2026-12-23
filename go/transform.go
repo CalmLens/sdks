@@ -101,10 +101,34 @@ const (
 	ImageFlipHV = "hv"
 )
 
+// ImageAutoTone values: untyped string constants for ImageTransformOptions.
+const (
+	// ImageAutoToneImprove: Balances contrast, colour cast and vibrance.
+	ImageAutoToneImprove = "improve"
+	// ImageAutoToneColor: Balances colour cast.
+	ImageAutoToneColor = "color"
+	// ImageAutoToneContrast: Stretches tonal contrast.
+	ImageAutoToneContrast = "contrast"
+	// ImageAutoToneBrightness: Adjusts overall brightness.
+	ImageAutoToneBrightness = "brightness"
+)
+
 // ImageRadiusMode values: untyped string constants for ImageTransformOptions.
 const (
 	// ImageRadiusModeMax: Circular or pill mask using half the shorter side.
 	ImageRadiusModeMax = "max"
+)
+
+// ImageGradientFadeDirection values: untyped string constants for ImageTransformOptions.
+const (
+	// ImageGradientFadeDirectionTop: Fade the top edge.
+	ImageGradientFadeDirectionTop = "top"
+	// ImageGradientFadeDirectionBottom: Fade the bottom edge.
+	ImageGradientFadeDirectionBottom = "bottom"
+	// ImageGradientFadeDirectionLeft: Fade the left edge.
+	ImageGradientFadeDirectionLeft = "left"
+	// ImageGradientFadeDirectionRight: Fade the right edge.
+	ImageGradientFadeDirectionRight = "right"
 )
 
 // ImageSegment values: untyped string constants for ImageTransformOptions.
@@ -189,6 +213,22 @@ const (
 	ImageOverlayGravityBottomRight = "bottom-right"
 )
 
+// ImageOverlayBlendMode values: untyped string constants for ImageTransformOptions.
+const (
+	// ImageOverlayBlendModeNormal: Normal alpha compositing.
+	ImageOverlayBlendModeNormal = "normal"
+	// ImageOverlayBlendModeMultiply: Multiplies colours.
+	ImageOverlayBlendModeMultiply = "multiply"
+	// ImageOverlayBlendModeScreen: Brightens by screening colours.
+	ImageOverlayBlendModeScreen = "screen"
+	// ImageOverlayBlendModeOverlay: Combines multiply and screen.
+	ImageOverlayBlendModeOverlay = "overlay"
+	// ImageOverlayBlendModeDarken: Keeps the darker pixel.
+	ImageOverlayBlendModeDarken = "darken"
+	// ImageOverlayBlendModeLighten: Keeps the lighter pixel.
+	ImageOverlayBlendModeLighten = "lighten"
+)
+
 // ImageTransformOptions are image transform options, applied in one pass. Unset (nil or
 // empty) fields are omitted.
 type ImageTransformOptions struct {
@@ -226,6 +266,10 @@ type ImageTransformOptions struct {
 	Background string `json:"background,omitempty"`
 	// Blur: The blur radius.
 	Blur *float64 `json:"blur,omitempty"`
+	// BlurFaces: Detects faces and blurs each with this radius, 1 to 250.
+	BlurFaces *int `json:"blurFaces,omitempty"`
+	// PixelateFaces: Detects faces and pixelates each into blocks of this many pixels, 1 to 200.
+	PixelateFaces *int `json:"pixelateFaces,omitempty"`
 	// Redact: Blurs regions found when the image was processed, before any other option applies. Text needs OCR and faces need face detection. Missing results are rejected. Detection can miss regions.
 	Redact *ImageRedaction `json:"redact,omitempty"`
 	// Border: A border drawn around the image.
@@ -248,6 +292,18 @@ type ImageTransformOptions struct {
 	Flip string `json:"flip,omitempty"`
 	// Gamma: The gamma.
 	Gamma *float64 `json:"gamma,omitempty"`
+	// Hue: Hue rotation in degrees, -180 to 180.
+	Hue *float64 `json:"hue,omitempty"`
+	// Vibrance: Selective saturation adjustment on less-saturated colours, -100 to 100.
+	Vibrance *float64 `json:"vibrance,omitempty"`
+	// Vignette: Darkens the edges radially, 0 to 100.
+	Vignette *float64 `json:"vignette,omitempty"`
+	// Pixelate: Pixelates the image into square blocks of this many pixels, 1 to 200.
+	Pixelate *int `json:"pixelate,omitempty"`
+	// AutoTone: Automatic tone or colour correction.
+	AutoTone string `json:"autoTone,omitempty"`
+	// Angle: Arbitrary clockwise rotation in degrees, -360 to 360, expanding the canvas to fit.
+	Angle *float64 `json:"angle,omitempty"`
 	// Radius: Corner radius in pixels, 1 to 10,000 after dpr, or max for a circular or pill mask.
 	Radius any `json:"radius,omitempty"`
 	// Grayscale: Converts the image to grayscale.
@@ -260,6 +316,16 @@ type ImageTransformOptions struct {
 	Tint string `json:"tint,omitempty"`
 	// Duotone: Maps luminance from dark (shadows) to light (highlights).
 	Duotone *ImageDuotone `json:"duotone,omitempty"`
+	// Colorize: Blends the image towards a colour.
+	Colorize *ImageColorize `json:"colorize,omitempty"`
+	// Outline: Draws an outline around opaque areas of the image.
+	Outline *ImageOutline `json:"outline,omitempty"`
+	// ReplaceColor: Replaces pixels matching one colour with another.
+	ReplaceColor *ImageReplaceColor `json:"replaceColor,omitempty"`
+	// MakeTransparent: Makes pixels matching a colour transparent.
+	MakeTransparent *ImageMakeTransparent `json:"makeTransparent,omitempty"`
+	// GradientFade: Fades one edge of the image smoothly to transparent.
+	GradientFade *ImageGradientFade `json:"gradientFade,omitempty"`
 	// Shadow: Draws a drop shadow behind the image.
 	Shadow *ImageDropShadow `json:"shadow,omitempty"`
 	// Segment: foreground removes the background.
@@ -279,7 +345,7 @@ type ImageTransformOptions struct {
 }
 
 // transformColourKeys are the options that hold colours, written as hex without "#".
-var transformColourKeys = map[string]bool{"background": true, "border.color": true, "tint": true, "duotone.dark": true, "duotone.light": true, "shadow.color": true, "trim.border.color": true, "overlays.*.color": true, "overlays.*.strokeColor": true, "overlays.*.background": true}
+var transformColourKeys = map[string]bool{"background": true, "border.color": true, "tint": true, "duotone.dark": true, "duotone.light": true, "colorize.color": true, "outline.color": true, "replaceColor.from": true, "replaceColor.to": true, "makeTransparent.color": true, "shadow.color": true, "trim.border.color": true, "overlays.*.color": true, "overlays.*.strokeColor": true, "overlays.*.background": true}
 
 // </generated: image-transform-options>
 
@@ -337,6 +403,7 @@ type ImageOverlay struct {
 	Y           *int         `json:"y,omitempty"`
 	Scale       *float64     `json:"scale,omitempty"`
 	Opacity     *float64     `json:"opacity,omitempty"`
+	Blend       string       `json:"blend,omitempty"`
 	Tile        *bool        `json:"tile,omitempty"`
 	Gap         *int         `json:"gap,omitempty"`
 }
@@ -369,6 +436,37 @@ func (r *ImageRadius) UnmarshalJSON(data []byte) error {
 type ImageDuotone struct {
 	Dark  string `json:"dark"`
 	Light string `json:"light"`
+}
+
+// ImageColorize blends the image towards Color by Strength percent (0–100, default 50).
+type ImageColorize struct {
+	Color    string   `json:"color"`
+	Strength *float64 `json:"strength,omitempty"`
+}
+
+// ImageOutline draws an outline around opaque areas of the image.
+type ImageOutline struct {
+	Width *float64 `json:"width,omitempty"`
+	Color string   `json:"color,omitempty"`
+}
+
+// ImageReplaceColor replaces pixels matching From with To within Tolerance percent (0–100, default 20).
+type ImageReplaceColor struct {
+	From      string   `json:"from"`
+	To        string   `json:"to"`
+	Tolerance *float64 `json:"tolerance,omitempty"`
+}
+
+// ImageMakeTransparent makes pixels matching Color (or top-left pixel) transparent.
+type ImageMakeTransparent struct {
+	Color     string   `json:"color,omitempty"`
+	Tolerance *float64 `json:"tolerance,omitempty"`
+}
+
+// ImageGradientFade fades one edge of the image smoothly to transparent.
+type ImageGradientFade struct {
+	Strength  *float64 `json:"strength,omitempty"`
+	Direction string   `json:"direction,omitempty"`
 }
 
 // ImageDropShadow draws a drop shadow behind the image.

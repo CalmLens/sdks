@@ -331,6 +331,10 @@ export interface ImageTransformOptions {
   background?: string;
   /** The blur radius. */
   blur?: number;
+  /** Detects faces and blurs each with this radius, 1 to 250. */
+  blurFaces?: number;
+  /** Detects faces and pixelates each into blocks of this many pixels, 1 to 200. */
+  pixelateFaces?: number;
   /** Blurs regions found when the image was processed, before any other option applies. Text needs OCR and faces need face detection. Missing results are rejected. Detection can miss regions. */
   redact?: {
     /** Blurs every text line OCR found. */
@@ -373,6 +377,18 @@ export interface ImageTransformOptions {
   flip?: "h" | "v" | "hv";
   /** The gamma. */
   gamma?: number;
+  /** Hue rotation in degrees, -180 to 180. */
+  hue?: number;
+  /** Selective saturation adjustment on less-saturated colours, -100 to 100. */
+  vibrance?: number;
+  /** Darkens the edges radially, 0 to 100. */
+  vignette?: number;
+  /** Pixelates the image into square blocks of this many pixels, 1 to 200. */
+  pixelate?: number;
+  /** Automatic tone or colour correction. */
+  autoTone?: "improve" | "color" | "contrast" | "brightness";
+  /** Arbitrary clockwise rotation in degrees, -360 to 360, expanding the canvas to fit. */
+  angle?: number;
   /** Corner radius in pixels, 1 to 10,000 after `dpr`, or `max` for a circular or pill mask. */
   radius?: number | "max";
   /** Converts the image to grayscale. */
@@ -389,6 +405,43 @@ export interface ImageTransformOptions {
     dark: string;
     /** Highlight colour. */
     light: string;
+  };
+  /** Blends the image towards a colour. */
+  colorize?: {
+    /** Target colour. */
+    color: string;
+    /** Blend strength percentage, 0 to 100: 50 if unset. */
+    strength?: number;
+  };
+  /** Draws an outline around opaque areas of the image. */
+  outline?: {
+    /** Outline width in pixels, 1 to 100, before `dpr`: 5 if unset. */
+    width?: number;
+    /** Outline colour: `#000000` if unset. */
+    color?: string;
+  };
+  /** Replaces pixels matching one colour with another. */
+  replaceColor?: {
+    /** Source colour to replace. */
+    from: string;
+    /** Replacement colour. */
+    to: string;
+    /** Colour match tolerance percentage, 0 to 100: 20 if unset. */
+    tolerance?: number;
+  };
+  /** Makes pixels matching a colour transparent. */
+  makeTransparent?: {
+    /** Colour to make transparent; top-left pixel colour if unset. */
+    color?: string;
+    /** Colour match tolerance percentage, 0 to 100: 10 if unset. */
+    tolerance?: number;
+  };
+  /** Fades one edge of the image smoothly to transparent. */
+  gradientFade?: {
+    /** Fade span percentage, 0 to 100: 50 if unset. */
+    strength?: number;
+    /** Edge to fade: `bottom` if unset. */
+    direction?: "top" | "bottom" | "left" | "right";
   };
   /** Draws a drop shadow behind the image. */
   shadow?: {
@@ -500,6 +553,8 @@ export interface ImageTransformOptions {
     scale?: number;
     /** The layer's opacity, 0 to 1: 1 if unset. */
     opacity?: number;
+    /** Blend mode for compositing the layer: `normal` if unset. */
+    blend?: "normal" | "multiply" | "screen" | "overlay" | "darken" | "lighten";
     /** Repeats the layer across the whole image, from its position. */
     tile?: boolean;
     /** Pixels of space between repeated tiles, before `dpr`: 0 if unset. Applies when `tile` is `true`. */

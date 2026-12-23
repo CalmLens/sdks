@@ -36,6 +36,8 @@ public final class ImageTransformOptions {
   private Boolean anim;
   private String background;
   private Double blur;
+  private Integer blurFaces;
+  private Integer pixelateFaces;
   private Redaction redact;
   private ImageBorder border;
   private Double brightness;
@@ -47,12 +49,23 @@ public final class ImageTransformOptions {
   private String compression;
   private String flip;
   private Double gamma;
+  private Double hue;
+  private Double vibrance;
+  private Double vignette;
+  private Integer pixelate;
+  private String autoTone;
+  private Double angle;
   private ImageRadius radius;
   private Boolean grayscale;
   private Boolean sepia;
   private Boolean invert;
   private String tint;
   private Duotone duotone;
+  private Colorize colorize;
+  private Outline outline;
+  private ReplaceColor replaceColor;
+  private MakeTransparent makeTransparent;
+  private GradientFade gradientFade;
   private DropShadow shadow;
   private String segment;
   private Gravity gravity;
@@ -136,6 +149,14 @@ public final class ImageTransformOptions {
   public ImageTransformOptions blur(Double value) { blur = value; return this; }
   /** @return The blur radius. */
   public Double blur() { return blur; }
+  /** @param value Detects faces and blurs each with this radius, 1 to 250. @return these options */
+  public ImageTransformOptions blurFaces(Integer value) { blurFaces = value; return this; }
+  /** @return Detects faces and blurs each with this radius, 1 to 250. */
+  public Integer blurFaces() { return blurFaces; }
+  /** @param value Detects faces and pixelates each into blocks of this many pixels, 1 to 200. @return these options */
+  public ImageTransformOptions pixelateFaces(Integer value) { pixelateFaces = value; return this; }
+  /** @return Detects faces and pixelates each into blocks of this many pixels, 1 to 200. */
+  public Integer pixelateFaces() { return pixelateFaces; }
   /** @param value Blurs regions found when the image was processed, before any other option applies. Text needs OCR and faces need face detection. Missing results are rejected. Detection can miss regions. @return these options */
   public ImageTransformOptions redact(Redaction value) { redact = value; return this; }
   /** @return Blurs regions found when the image was processed, before any other option applies. Text needs OCR and faces need face detection. Missing results are rejected. Detection can miss regions. */
@@ -180,6 +201,30 @@ public final class ImageTransformOptions {
   public ImageTransformOptions gamma(Double value) { gamma = value; return this; }
   /** @return The gamma. */
   public Double gamma() { return gamma; }
+  /** @param value Hue rotation in degrees, -180 to 180. @return these options */
+  public ImageTransformOptions hue(Double value) { hue = value; return this; }
+  /** @return Hue rotation in degrees, -180 to 180. */
+  public Double hue() { return hue; }
+  /** @param value Selective saturation adjustment on less-saturated colours, -100 to 100. @return these options */
+  public ImageTransformOptions vibrance(Double value) { vibrance = value; return this; }
+  /** @return Selective saturation adjustment on less-saturated colours, -100 to 100. */
+  public Double vibrance() { return vibrance; }
+  /** @param value Darkens the edges radially, 0 to 100. @return these options */
+  public ImageTransformOptions vignette(Double value) { vignette = value; return this; }
+  /** @return Darkens the edges radially, 0 to 100. */
+  public Double vignette() { return vignette; }
+  /** @param value Pixelates the image into square blocks of this many pixels, 1 to 200. @return these options */
+  public ImageTransformOptions pixelate(Integer value) { pixelate = value; return this; }
+  /** @return Pixelates the image into square blocks of this many pixels, 1 to 200. */
+  public Integer pixelate() { return pixelate; }
+  /** @param value Automatic tone or colour correction. @return these options */
+  public ImageTransformOptions autoTone(String value) { autoTone = value; return this; }
+  /** @return Automatic tone or colour correction. */
+  public String autoTone() { return autoTone; }
+  /** @param value Arbitrary clockwise rotation in degrees, -360 to 360, expanding the canvas to fit. @return these options */
+  public ImageTransformOptions angle(Double value) { angle = value; return this; }
+  /** @return Arbitrary clockwise rotation in degrees, -360 to 360, expanding the canvas to fit. */
+  public Double angle() { return angle; }
   /** @param value Corner radius in pixels, 1 to 10,000 after dpr, or max for a circular or pill mask. @return these options */
   public ImageTransformOptions radius(ImageRadius value) { radius = value; return this; }
   /** @return Corner radius in pixels, 1 to 10,000 after dpr, or max for a circular or pill mask. */
@@ -204,6 +249,26 @@ public final class ImageTransformOptions {
   public ImageTransformOptions duotone(Duotone value) { duotone = value; return this; }
   /** @return Maps luminance from dark (shadows) to light (highlights). */
   public Duotone duotone() { return duotone; }
+  /** @param value Blends the image towards a colour. @return these options */
+  public ImageTransformOptions colorize(Colorize value) { colorize = value; return this; }
+  /** @return Blends the image towards a colour. */
+  public Colorize colorize() { return colorize; }
+  /** @param value Draws an outline around opaque areas of the image. @return these options */
+  public ImageTransformOptions outline(Outline value) { outline = value; return this; }
+  /** @return Draws an outline around opaque areas of the image. */
+  public Outline outline() { return outline; }
+  /** @param value Replaces pixels matching one colour with another. @return these options */
+  public ImageTransformOptions replaceColor(ReplaceColor value) { replaceColor = value; return this; }
+  /** @return Replaces pixels matching one colour with another. */
+  public ReplaceColor replaceColor() { return replaceColor; }
+  /** @param value Makes pixels matching a colour transparent. @return these options */
+  public ImageTransformOptions makeTransparent(MakeTransparent value) { makeTransparent = value; return this; }
+  /** @return Makes pixels matching a colour transparent. */
+  public MakeTransparent makeTransparent() { return makeTransparent; }
+  /** @param value Fades one edge of the image smoothly to transparent. @return these options */
+  public ImageTransformOptions gradientFade(GradientFade value) { gradientFade = value; return this; }
+  /** @return Fades one edge of the image smoothly to transparent. */
+  public GradientFade gradientFade() { return gradientFade; }
   /** @param value Draws a drop shadow behind the image. @return these options */
   public ImageTransformOptions shadow(DropShadow value) { shadow = value; return this; }
   /** @return Draws a drop shadow behind the image. */

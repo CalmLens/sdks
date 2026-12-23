@@ -130,6 +130,16 @@ TRANSFORM_OPTIONS_SCHEMA: Dict[str, Any] = json.loads("""
     "blur": {
       "type": "number"
     },
+    "blurFaces": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 250
+    },
+    "pixelateFaces": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+    },
     "redact": {
       "type": "object",
       "properties": {
@@ -222,6 +232,40 @@ TRANSFORM_OPTIONS_SCHEMA: Dict[str, Any] = json.loads("""
     "gamma": {
       "type": "number"
     },
+    "hue": {
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180
+    },
+    "vibrance": {
+      "type": "number",
+      "minimum": -100,
+      "maximum": 100
+    },
+    "vignette": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "pixelate": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+    },
+    "autoTone": {
+      "type": "string",
+      "enum": [
+        "improve",
+        "color",
+        "contrast",
+        "brightness"
+      ]
+    },
+    "angle": {
+      "type": "number",
+      "minimum": -360,
+      "maximum": 360
+    },
     "radius": {
       "oneOf": [
         {
@@ -263,6 +307,87 @@ TRANSFORM_OPTIONS_SCHEMA: Dict[str, Any] = json.loads("""
         "dark",
         "light"
       ]
+    },
+    "colorize": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "string"
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "color"
+      ]
+    },
+    "outline": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "color": {
+          "type": "string"
+        }
+      }
+    },
+    "replaceColor": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "tolerance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "makeTransparent": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "string"
+        },
+        "tolerance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "gradientFade": {
+      "type": "object",
+      "properties": {
+        "strength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "top",
+            "bottom",
+            "left",
+            "right"
+          ]
+        }
+      }
     },
     "shadow": {
       "type": "object",
@@ -502,6 +627,17 @@ TRANSFORM_OPTIONS_SCHEMA: Dict[str, Any] = json.loads("""
             "type": "number",
             "minimum": 0,
             "maximum": 1
+          },
+          "blend": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "multiply",
+              "screen",
+              "overlay",
+              "darken",
+              "lighten"
+            ]
           },
           "tile": {
             "type": "boolean"

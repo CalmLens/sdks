@@ -7048,6 +7048,11 @@ const TRANSFORM_COLOUR_KEYS: &[&str] = &[
     "tint",
     "duotone.dark",
     "duotone.light",
+    "colorize.color",
+    "outline.color",
+    "replaceColor.from",
+    "replaceColor.to",
+    "makeTransparent.color",
     "shadow.color",
     "trim.border.color",
     "overlays.*.color",
@@ -7403,6 +7408,9 @@ pub struct ImageOverlay {
     /// The layer's opacity, 0 to 1: 1 if unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opacity: Option<f64>,
+    /// Blend mode for compositing the layer: `normal` if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blend: Option<ImageOverlayBlendMode>,
     /// Repeats the layer across the whole image, from its position.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tile: Option<bool>,
@@ -7477,6 +7485,11 @@ impl ImageOverlay {
     /// The layer's opacity, 0 to 1: 1 if unset.
     pub fn opacity(mut self, value: f64) -> Self {
         self.opacity = Some(value);
+        self
+    }
+    /// Blend mode for compositing the layer: `normal` if unset.
+    pub fn blend(mut self, value: impl Into<ImageOverlayBlendMode>) -> Self {
+        self.blend = Some(value.into());
         self
     }
     /// Repeats the layer across the whole image, from its position.
@@ -7585,6 +7598,168 @@ impl ImageDuotone {
             dark: dark.into(),
             light: light.into(),
         }
+    }
+}
+
+/// Blends the image towards a colour.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ImageColorize {
+    /// Target colour.
+    pub color: String,
+    /// Blend strength percentage, 0 to 100: 50 if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strength: Option<f64>,
+}
+impl ImageColorize {
+    /// Blends towards `color`.
+    pub fn new(color: impl Into<String>) -> Self {
+        Self {
+            color: color.into(),
+            strength: None,
+        }
+    }
+    /// Blend strength percentage, 0 to 100: 50 if unset.
+    pub fn strength(mut self, value: f64) -> Self {
+        self.strength = Some(value);
+        self
+    }
+}
+
+/// Draws an outline around opaque areas of the image.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ImageOutline {
+    /// Outline width in pixels, 1 to 100, before `dpr`: 5 if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<f64>,
+    /// Outline colour: `#000000` if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+}
+impl ImageOutline {
+    /// Options with nothing set; set them with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Outline width in pixels, 1 to 100, before `dpr`: 5 if unset.
+    pub fn width(mut self, value: f64) -> Self {
+        self.width = Some(value);
+        self
+    }
+    /// Outline colour: `#000000` if unset.
+    pub fn color(mut self, value: impl Into<String>) -> Self {
+        self.color = Some(value.into());
+        self
+    }
+}
+
+/// Replaces pixels matching one colour with another.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ImageReplaceColor {
+    /// Source colour to replace.
+    pub from: String,
+    /// Replacement colour.
+    pub to: String,
+    /// Colour match tolerance percentage, 0 to 100: 20 if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tolerance: Option<f64>,
+}
+impl ImageReplaceColor {
+    /// Replaces pixels matching `from` with `to`.
+    pub fn new(from: impl Into<String>, to: impl Into<String>) -> Self {
+        Self {
+            from: from.into(),
+            to: to.into(),
+            tolerance: None,
+        }
+    }
+    /// Colour match tolerance percentage, 0 to 100: 20 if unset.
+    pub fn tolerance(mut self, value: f64) -> Self {
+        self.tolerance = Some(value);
+        self
+    }
+}
+
+/// Makes pixels matching a colour transparent.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ImageMakeTransparent {
+    /// Colour to make transparent; top-left pixel colour if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    /// Colour match tolerance percentage, 0 to 100: 10 if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tolerance: Option<f64>,
+}
+impl ImageMakeTransparent {
+    /// Options with nothing set; set them with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Colour to make transparent; top-left pixel colour if unset.
+    pub fn color(mut self, value: impl Into<String>) -> Self {
+        self.color = Some(value.into());
+        self
+    }
+    /// Colour match tolerance percentage, 0 to 100: 10 if unset.
+    pub fn tolerance(mut self, value: f64) -> Self {
+        self.tolerance = Some(value);
+        self
+    }
+}
+
+/// Fades one edge of the image smoothly to transparent.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ImageGradientFade {
+    /// Fade span percentage, 0 to 100: 50 if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strength: Option<f64>,
+    /// Edge to fade: `bottom` if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direction: Option<ImageGradientFadeDirection>,
+}
+impl ImageGradientFade {
+    /// Options with nothing set; set them with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Fade span percentage, 0 to 100: 50 if unset.
+    pub fn strength(mut self, value: f64) -> Self {
+        self.strength = Some(value);
+        self
+    }
+    /// Edge to fade: `bottom` if unset.
+    pub fn direction(mut self, value: impl Into<ImageGradientFadeDirection>) -> Self {
+        self.direction = Some(value.into());
+        self
     }
 }
 
@@ -7985,9 +8160,37 @@ string_enum! {
 }
 
 string_enum! {
+    /// Automatic tone or colour correction.
+    ImageAutoTone {
+        /// Balances contrast, colour cast and vibrance.
+        Improve = "improve",
+        /// Balances colour cast.
+        Color = "color",
+        /// Stretches tonal contrast.
+        Contrast = "contrast",
+        /// Adjusts overall brightness.
+        Brightness = "brightness",
+    }
+}
+
+string_enum! {
     ImageRadiusMode {
         /// Circular or pill mask using half the shorter side.
         Max = "max",
+    }
+}
+
+string_enum! {
+    /// Edge to fade: `bottom` if unset.
+    ImageGradientFadeDirection {
+        /// Fade the top edge.
+        Top = "top",
+        /// Fade the bottom edge.
+        Bottom = "bottom",
+        /// Fade the left edge.
+        Left = "left",
+        /// Fade the right edge.
+        Right = "right",
     }
 }
 
@@ -8086,6 +8289,24 @@ string_enum! {
     }
 }
 
+string_enum! {
+    /// Blend mode for compositing the layer: `normal` if unset.
+    ImageOverlayBlendMode {
+        /// Normal alpha compositing.
+        Normal = "normal",
+        /// Multiplies colours.
+        Multiply = "multiply",
+        /// Brightens by screening colours.
+        Screen = "screen",
+        /// Combines multiply and screen.
+        Overlay = "overlay",
+        /// Keeps the darker pixel.
+        Darken = "darken",
+        /// Keeps the lighter pixel.
+        Lighten = "lighten",
+    }
+}
+
 /// Image transform options; set only what you need.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -8142,6 +8363,12 @@ pub struct ImageTransformOptions {
     /// The blur radius.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blur: Option<f64>,
+    /// Detects faces and blurs each with this radius, 1 to 250.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blur_faces: Option<u32>,
+    /// Detects faces and pixelates each into blocks of this many pixels, 1 to 200.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pixelate_faces: Option<u32>,
     /// Blurs regions found when the image was processed, before any other option applies. Text needs OCR and faces need face detection. Missing results are rejected. Detection can miss regions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub redact: Option<ImageRedaction>,
@@ -8175,6 +8402,24 @@ pub struct ImageTransformOptions {
     /// The gamma.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gamma: Option<f64>,
+    /// Hue rotation in degrees, -180 to 180.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hue: Option<f64>,
+    /// Selective saturation adjustment on less-saturated colours, -100 to 100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vibrance: Option<f64>,
+    /// Darkens the edges radially, 0 to 100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vignette: Option<f64>,
+    /// Pixelates the image into square blocks of this many pixels, 1 to 200.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pixelate: Option<u32>,
+    /// Automatic tone or colour correction.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_tone: Option<ImageAutoTone>,
+    /// Arbitrary clockwise rotation in degrees, -360 to 360, expanding the canvas to fit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub angle: Option<f64>,
     /// Corner radius in pixels, 1 to 10,000 after `dpr`, or `max` for a circular or pill mask.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub radius: Option<ImageRadius>,
@@ -8193,6 +8438,21 @@ pub struct ImageTransformOptions {
     /// Maps luminance from `dark` (shadows) to `light` (highlights).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duotone: Option<ImageDuotone>,
+    /// Blends the image towards a colour.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub colorize: Option<ImageColorize>,
+    /// Draws an outline around opaque areas of the image.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outline: Option<ImageOutline>,
+    /// Replaces pixels matching one colour with another.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replace_color: Option<ImageReplaceColor>,
+    /// Makes pixels matching a colour transparent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub make_transparent: Option<ImageMakeTransparent>,
+    /// Fades one edge of the image smoothly to transparent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gradient_fade: Option<ImageGradientFade>,
     /// Draws a drop shadow behind the image.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shadow: Option<ImageDropShadow>,
@@ -8313,6 +8573,16 @@ impl ImageTransformOptions {
         self.blur = Some(value);
         self
     }
+    /// Detects faces and blurs each with this radius, 1 to 250.
+    pub fn blur_faces(mut self, value: u32) -> Self {
+        self.blur_faces = Some(value);
+        self
+    }
+    /// Detects faces and pixelates each into blocks of this many pixels, 1 to 200.
+    pub fn pixelate_faces(mut self, value: u32) -> Self {
+        self.pixelate_faces = Some(value);
+        self
+    }
     /// Blurs regions found when the image was processed, before any other option applies. Text needs OCR and faces need face detection. Missing results are rejected. Detection can miss regions.
     pub fn redact(mut self, value: impl Into<ImageRedaction>) -> Self {
         self.redact = Some(value.into());
@@ -8368,6 +8638,36 @@ impl ImageTransformOptions {
         self.gamma = Some(value);
         self
     }
+    /// Hue rotation in degrees, -180 to 180.
+    pub fn hue(mut self, value: f64) -> Self {
+        self.hue = Some(value);
+        self
+    }
+    /// Selective saturation adjustment on less-saturated colours, -100 to 100.
+    pub fn vibrance(mut self, value: f64) -> Self {
+        self.vibrance = Some(value);
+        self
+    }
+    /// Darkens the edges radially, 0 to 100.
+    pub fn vignette(mut self, value: f64) -> Self {
+        self.vignette = Some(value);
+        self
+    }
+    /// Pixelates the image into square blocks of this many pixels, 1 to 200.
+    pub fn pixelate(mut self, value: u32) -> Self {
+        self.pixelate = Some(value);
+        self
+    }
+    /// Automatic tone or colour correction.
+    pub fn auto_tone(mut self, value: impl Into<ImageAutoTone>) -> Self {
+        self.auto_tone = Some(value.into());
+        self
+    }
+    /// Arbitrary clockwise rotation in degrees, -360 to 360, expanding the canvas to fit.
+    pub fn angle(mut self, value: f64) -> Self {
+        self.angle = Some(value);
+        self
+    }
     /// Corner radius in pixels, 1 to 10,000 after `dpr`, or `max` for a circular or pill mask.
     pub fn radius(mut self, value: impl Into<ImageRadius>) -> Self {
         self.radius = Some(value.into());
@@ -8396,6 +8696,31 @@ impl ImageTransformOptions {
     /// Maps luminance from `dark` (shadows) to `light` (highlights).
     pub fn duotone(mut self, value: impl Into<ImageDuotone>) -> Self {
         self.duotone = Some(value.into());
+        self
+    }
+    /// Blends the image towards a colour.
+    pub fn colorize(mut self, value: impl Into<ImageColorize>) -> Self {
+        self.colorize = Some(value.into());
+        self
+    }
+    /// Draws an outline around opaque areas of the image.
+    pub fn outline(mut self, value: impl Into<ImageOutline>) -> Self {
+        self.outline = Some(value.into());
+        self
+    }
+    /// Replaces pixels matching one colour with another.
+    pub fn replace_color(mut self, value: impl Into<ImageReplaceColor>) -> Self {
+        self.replace_color = Some(value.into());
+        self
+    }
+    /// Makes pixels matching a colour transparent.
+    pub fn make_transparent(mut self, value: impl Into<ImageMakeTransparent>) -> Self {
+        self.make_transparent = Some(value.into());
+        self
+    }
+    /// Fades one edge of the image smoothly to transparent.
+    pub fn gradient_fade(mut self, value: impl Into<ImageGradientFade>) -> Self {
+        self.gradient_fade = Some(value.into());
         self
     }
     /// Draws a drop shadow behind the image.
