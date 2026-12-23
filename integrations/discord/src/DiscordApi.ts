@@ -25,12 +25,17 @@ export class DiscordApi {
     },
   ) {}
 
-  /** Deletes a message. Needs Manage Messages in its channel. One already gone counts as done. */
-  async deleteMessage(channelId: string, messageId: string, reason: string) {
+  /**
+   * Deletes a message. Needs Manage Messages in its channel. One already gone counts as done:
+   * `false` says it was.
+   */
+  async deleteMessage(channelId: string, messageId: string, reason: string): Promise<boolean> {
     try {
       await this.#send("DELETE", `/channels/${channelId}/messages/${messageId}`, { reason });
+      return true;
     } catch (error) {
-      if (!(error instanceof DiscordApiError && error.status === 404)) throw error;
+      if (error instanceof DiscordApiError && error.status === 404) return false;
+      throw error;
     }
   }
 
@@ -46,12 +51,28 @@ export class DiscordApi {
     return { id: channel.id, type: channel.type, parentId: channel.parent_id ?? null };
   }
 
-  /** Times a member out until `until`, at most 28 days ahead. Needs Moderate Members. */
-  timeOut(guildId: string, userId: string, until: Date, reason: string) {
-    return this.#send("PATCH", `/guilds/${guildId}/members/${userId}`, {
-      reason,
-      body: { communication_disabled_until: until.toISOString() },
-    });
+  /**
+   * Times a member out until `until`, at most 28 days ahead. Needs Moderate Members and a role
+   * above theirs. `refused` is a member Discord doesn't let the bot time out, such as the owner or
+   * an administrator; `gone` one who has left.
+   */
+  async timeOut(
+    guildId: string,
+    userId: string,
+    until: Date,
+    reason: string,
+  ): Promise<"timed-out" | "refused" | "gone"> {
+    try {
+      await this.#send("PATCH", `/guilds/${guildId}/members/${userId}`, {
+        reason,
+        body: { communication_disabled_until: until.toISOString() },
+      });
+      return "timed-out";
+    } catch (error) {
+      if (error instanceof DiscordApiError && error.status === 403) return "refused";
+      if (error instanceof DiscordApiError && error.status === 404) return "gone";
+      throw error;
+    }
   }
 
   /** Posts a message to a channel, mentioning nobody. */

@@ -1142,6 +1142,7 @@ type T_shared_60 = {
   key: "platform";
   value:
     | "discord"
+    | "slack"
     | "twitch"
     | "youtube-live"
     | "kick"

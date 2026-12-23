@@ -347,4 +347,76 @@ describe("Discord bot", () => {
     await handle(create({ id: "gone", content: "forbidden" }));
     expect(removals).toEqual(["gone"]);
   });
+
+  test("a later decision deletes the message, times its author out and reports it", async () => {
+    const removals: unknown[] = [];
+    const { handle, calmlens, requests } = setup({
+      timeoutSeconds: 60,
+      channels: { t1: { type: 11, parent_id: "c1" } },
+      onRemoved: ({ message, threadId, channelId, timedOutUntil }) => {
+        removals.push({ id: message.id, threadId, channelId, timedOutUntil });
+      },
+    });
+    const later = {
+      guildId: "g1",
+      channelId: "t1",
+      messageId: "m9",
+      authorId: "u1",
+      assetId: "ast_1",
+    };
+
+    expect(await handle.applyDecision({ ...later, decision: "allowed" })).toBe(false);
+    expect(requests).toEqual([]);
+
+    expect(await handle.applyDecision({ ...later, decision: "blocked" })).toBe(true);
+    expect(calmlens.calls).toHaveLength(0);
+    expect(
+      requests
+        .filter(({ method }) => method !== "GET")
+        .map(({ method, path }) => `${method} ${path}`),
+    ).toEqual([
+      "DELETE /channels/t1/messages/m9",
+      "PATCH /guilds/g1/members/u1",
+      "POST /channels/log-channel/messages",
+    ]);
+    expect(removals).toEqual([
+      { id: "m9", threadId: "t1", channelId: "c1", timedOutUntil: new Date(NOW + 60_000) },
+    ]);
+  });
+
+  test("a later decision does nothing more about a message already gone", async () => {
+    const removals: string[] = [];
+    const { handle, requests } = setup({
+      timeoutSeconds: 60,
+      responses: [new Response(JSON.stringify({ code: 10008 }), { status: 404 })],
+      onRemoved: ({ message }) => {
+        removals.push(message.id);
+      },
+    });
+    expect(
+      await handle.applyDecision({
+        guildId: "g1",
+        channelId: "c1",
+        messageId: "gone",
+        authorId: "u1",
+        assetId: "ast_1",
+        decision: "blocked",
+      }),
+    ).toBe(false);
+    expect(requests).toHaveLength(1);
+    expect(removals).toEqual([]);
+  });
+
+  test("still records a removal whose author Discord won't let the bot time out", async () => {
+    const removals: unknown[] = [];
+    const { handle } = setup({
+      timeoutSeconds: 60,
+      responses: [new Response(null, { status: 204 }), new Response("{}", { status: 403 })],
+      onRemoved: ({ message, timedOutUntil }) => {
+        removals.push({ id: message.id, timedOutUntil });
+      },
+    });
+    await handle(create({ id: "by-owner", content: "forbidden" }));
+    expect(removals).toEqual([{ id: "by-owner", timedOutUntil: null }]);
+  });
 });

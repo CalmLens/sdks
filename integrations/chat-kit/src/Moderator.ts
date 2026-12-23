@@ -195,7 +195,7 @@ export class Moderator {
       // Still being classified after the wait, or failed: the failure mode decides.
       return { ...base, ...this.#failureAction() };
     }
-    if (this.#removes(decision)) {
+    if (this.removes(decision)) {
       return { ...base, action: "remove", reason: "decision" };
     }
     if (memoryAssetId) this.#memory.remember(message.conversationId, memoryAssetId);
@@ -207,8 +207,8 @@ export class Moderator {
     this.#memory.forget(conversationId);
   }
 
-  #removes(decision: string): boolean {
-    // A decision this version doesn't know is treated as not allowed.
+  /** Whether a decision removes a message. One this version doesn't know does. */
+  removes(decision: string): boolean {
     return (
       (this.#settings.removeDecisions as ReadonlySet<string>).has(decision) ||
       !(DECISIONS as readonly string[]).includes(decision)

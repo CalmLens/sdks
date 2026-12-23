@@ -26604,6 +26604,7 @@
           "type": "string",
           "enum": [
             "discord",
+            "slack",
             "twitch",
             "youtube-live",
             "kick",

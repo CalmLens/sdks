@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "Preserve",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    // The chat moderation core from source, so bundlers resolve it without this package's
+    // node_modules (the CalmLens backend bundles this package for the hosted bot).
+    "paths": {
+      "@calmlens/chat-kit": ["../chat-kit/src/index.ts"],
+      "calmlens": ["./node_modules/calmlens/esm/index.d.ts"],
+      "calmlens/server": ["./node_modules/calmlens/esm/server.d.ts"]
+    },
+    "types": ["bun"]
+  },
+  "include": ["src", "tests"]
+}

@@ -476,7 +476,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        package: [chat-kit, stream-chat, sendbird, discord, telegram]
+        package: [chat-kit, stream-chat, sendbird, discord, slack, telegram]
     defaults:
       run:
         working-directory: integrations/${{ matrix.package }}
