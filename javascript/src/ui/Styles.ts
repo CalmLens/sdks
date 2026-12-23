@@ -170,7 +170,8 @@ export const ASSET_STYLES = `
 [data-cl-part="asset-file"] { position: absolute; inset: 0; display: grid; place-items: center; }
 [data-cl-widget="asset"]:not([data-cl-sized])[data-cl-kind="file"], [data-cl-widget="asset"]:not([data-cl-sized])[data-cl-kind="pending"] { min-height: 160px; }
 [data-cl-widget="asset"][data-cl-kind="audio"] { background: none; display: grid; gap: 8px; }
-[data-cl-widget="asset"][data-cl-kind="audio"] [data-cl-part="asset-content"] { position: static; height: auto; }
+/* The browser's own height for its player: Chrome gives audio no height with auto. */
+[data-cl-widget="asset"][data-cl-kind="audio"] [data-cl-part="asset-content"] { position: static; height: revert; }
 /* Audio's waveform: the preview still, with the played part of its peaks in the accent colour. */
 [data-cl-part="asset-waveform"] {
   position: relative; height: var(--calmlens-waveform-height, 64px); border-radius: var(--calmlens-media-radius, 0);
