@@ -279,6 +279,34 @@ func dispatchGenerated(
       try noOptions(rest)
       try await client.domains.delete(domainId, requestOptions: requestOptions)
       return .void
+    case "shareLinks.list":
+      let rest = args
+      let options = try decodeOptions(ShareLinksListOptions.self, rest)
+      return returned(try await client.shareLinks.list(options, requestOptions: requestOptions))
+    case "shareLinks.iterate":
+      let rest = args
+      let options = try decodeOptions(ShareLinksListOptions.self, rest)
+      return .items(try await collect(client.shareLinks.iterate(options, requestOptions: requestOptions), stopAfter: stopAfter))
+    case "shareLinks.create":
+      let rest = args
+      let options = try decodeOptions(ShareLinksCreateOptions.self, rest)
+      return returned(try await client.shareLinks.create(options, requestOptions: requestOptions))
+    case "shareLinks.retrieve":
+      var rest = args
+      let shareLinkId = try take(&rest, "shareLinkId")
+      try noOptions(rest)
+      return returned(try await client.shareLinks.retrieve(shareLinkId, requestOptions: requestOptions))
+    case "shareLinks.update":
+      var rest = args
+      let shareLinkId = try take(&rest, "shareLinkId")
+      let options = try decodeOptions(ShareLinksUpdateOptions.self, rest)
+      return returned(try await client.shareLinks.update(shareLinkId, options, requestOptions: requestOptions))
+    case "shareLinks.delete":
+      var rest = args
+      let shareLinkId = try take(&rest, "shareLinkId")
+      try noOptions(rest)
+      try await client.shareLinks.delete(shareLinkId, requestOptions: requestOptions)
+      return .void
     case "hashLists.list":
       let rest = args
       let options = try decodeOptions(HashListsListOptions.self, rest)

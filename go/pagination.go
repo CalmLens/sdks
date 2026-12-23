@@ -341,6 +341,19 @@ func (s *DomainsService) ListAll(options ListDomainsOptions) *Iterator[CustomDom
 	})
 }
 
+// ListAll iterates over every share link of the project, or of options.FolderID, starting at
+// options.Cursor.
+func (s *ShareLinksService) ListAll(options ListShareLinksOptions) *Iterator[ShareLink] {
+	return newIterator(options.Cursor, func(ctx context.Context, cursor string) ([]ShareLink, string, bool, error) {
+		options.Cursor = cursor
+		page, err := s.List(ctx, options)
+		if err != nil {
+			return nil, "", false, err
+		}
+		return page.Items, cursorOf(page.NextCursor), page.HasMore, nil
+	})
+}
+
 // ListAll iterates over every discussion thread of the project, starting at options.Cursor.
 func (s *ThreadsService) ListAll(options ListThreadsOptions) *Iterator[DiscussionThread] {
 	return newIterator(options.Cursor, func(ctx context.Context, cursor string) ([]DiscussionThread, string, bool, error) {

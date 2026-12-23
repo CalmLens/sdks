@@ -1,10 +1,11 @@
 import "./esm-EXxDXn3p.js";
-import { t as PUBLIC_ERROR_CODES } from "./PublicErrorCodes-2sTSLuFH.js";
+import { t as PUBLIC_ERROR_CODES } from "./PublicErrorCodes-CqVr_Z3Z.js";
 import "./ZodUtils-CvOgVkQa.js";
-import "./Ids-C_WHrin2.js";
+import "./Ids-CXPtaPkt.js";
 import "./LazySchema-DaupBqqA.js";
 import "./Messages-CAx0COI8.js";
-import "./SharedConstants-BacHYme9.js";
+import { a as SHARE_PAGE_DOMAIN, n as DOMAIN, t as CONTENT_DOMAIN } from "./SharedConstants-DD6w05YH.js";
+import "./Page-DnNq-9Zq.js";
 import "zod";
 // packages/shared/src/CustomDomain.ts
 /**
@@ -18,7 +19,11 @@ import "zod";
 const CUSTOM_DOMAINS_MAX_PER_PROJECT = 10;
 new RegExp(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.){2,}[a-z]{2,63}$`);
 /** Whether `hostname` is one of CalmLens's own, which no customer can claim. */
-const isCalmLensHostname = (hostname) => hostname === "calmlens.com" || hostname.endsWith(`.calmlens.com`);
+const isCalmLensHostname = (hostname) => [
+	DOMAIN,
+	CONTENT_DOMAIN,
+	SHARE_PAGE_DOMAIN
+].some((domain) => hostname === domain || hostname.endsWith(`.${domain}`));
 PUBLIC_ERROR_CODES.CURSOR_INVALID, PUBLIC_ERROR_CODES.PROJECT_NOT_FOUND;
 PUBLIC_ERROR_CODES.PROJECT_NOT_FOUND, PUBLIC_ERROR_CODES.CUSTOM_DOMAIN_HOSTNAME_TAKEN, PUBLIC_ERROR_CODES.CUSTOM_DOMAIN_LIMIT_REACHED, PUBLIC_ERROR_CODES.CUSTOM_DOMAIN_UNAVAILABLE;
 PUBLIC_ERROR_CODES.CUSTOM_DOMAIN_NOT_FOUND;

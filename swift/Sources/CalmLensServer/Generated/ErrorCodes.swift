@@ -256,6 +256,12 @@ public enum ErrorCodes {
   public static let sessionTokenExpired = "session-token/expired"
   /// HTTP 401.
   public static let sessionTokenInvalid = "session-token/invalid"
+  /// HTTP 400.
+  public static let shareLinkExpiryInvalid = "share-link/expiry-invalid"
+  /// HTTP 409.
+  public static let shareLinkLimitReached = "share-link/limit-reached"
+  /// HTTP 404.
+  public static let shareLinkNotFound = "share-link/not-found"
   /// HTTP 403.
   public static let signedUrlExpired = "signed-url/expired"
   /// HTTP 403.
@@ -480,6 +486,9 @@ public enum ErrorCodes {
     "server/internal-error": 500,
     "session-token/expired": 401,
     "session-token/invalid": 401,
+    "share-link/expiry-invalid": 400,
+    "share-link/limit-reached": 409,
+    "share-link/not-found": 404,
     "signed-url/expired": 403,
     "signed-url/invalid": 403,
     "signed-url/not-granted": 403,

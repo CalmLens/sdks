@@ -3265,6 +3265,108 @@
     }
   },
   {
+    "code": "share-link/not-found",
+    "status": 404,
+    "kind": "not-found",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-share-link-not-found"
+      },
+      "body": {
+        "code": "share-link/not-found",
+        "message": "Share link not found. It may have been deleted.",
+        "traceId": "trace-error",
+        "requestId": "req-share-link-not-found",
+        "details": {
+          "reason": "share_link_not_found"
+        }
+      }
+    },
+    "expected": {
+      "code": "share-link/not-found",
+      "status": 404,
+      "requestId": "req-share-link-not-found",
+      "retryAfter": null,
+      "details": {
+        "reason": "share_link_not_found"
+      }
+    }
+  },
+  {
+    "code": "share-link/expiry-invalid",
+    "status": 400,
+    "kind": "bad-request",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-share-link-expiry-invalid"
+      },
+      "body": {
+        "code": "share-link/expiry-invalid",
+        "message": "A share link's `expiresAt` must be in the future.",
+        "traceId": "trace-error",
+        "requestId": "req-share-link-expiry-invalid",
+        "details": {
+          "reason": "share_link_expiry_invalid"
+        }
+      }
+    },
+    "expected": {
+      "code": "share-link/expiry-invalid",
+      "status": 400,
+      "requestId": "req-share-link-expiry-invalid",
+      "retryAfter": null,
+      "details": {
+        "reason": "share_link_expiry_invalid"
+      }
+    }
+  },
+  {
+    "code": "share-link/limit-reached",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-share-link-limit-reached"
+      },
+      "body": {
+        "code": "share-link/limit-reached",
+        "message": "This project has the most share links it can have. Delete ones you no longer use.",
+        "traceId": "trace-error",
+        "requestId": "req-share-link-limit-reached",
+        "details": {
+          "reason": "share_link_limit_reached"
+        }
+      }
+    },
+    "expected": {
+      "code": "share-link/limit-reached",
+      "status": 409,
+      "requestId": "req-share-link-limit-reached",
+      "retryAfter": null,
+      "details": {
+        "reason": "share_link_limit_reached"
+      }
+    }
+  },
+  {
     "code": "project/origin-not-allowed",
     "status": 403,
     "kind": "permission-denied",

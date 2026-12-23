@@ -447,6 +447,37 @@ class AsyncDomains:
         return await _run(lambda: self._sync.delete(domain_id=domain_id, options=options))
 
 
+class AsyncShareLinks:
+    """``client.share_links`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.ShareLinks`, awaitable."""
+
+    def __init__(self, sync: _client.ShareLinks):
+        self._sync = sync
+
+    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, folder_id: str = _UNSET, options: RequestOptions | None = None) -> ShareLinkPage:
+        """Like :meth:`calmlens.client.ShareLinks.list`, awaitable."""
+        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, folder_id=folder_id, options=options))
+
+    def iter(self, *, page_size: int = _UNSET, folder_id: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[ShareLink]:
+        """Like :meth:`calmlens.client.ShareLinks.iter`, for ``async for``."""
+        return _aiter(lambda: self._sync.iter(page_size=page_size, folder_id=folder_id, options=options))
+
+    async def create(self, *, folder_id: str = _UNSET, asset_ids: List[str] = _UNSET, include_subfolders: bool = _UNSET, title: str = _UNSET, message: str = _UNSET, allow_download: bool = _UNSET, max_downloads: int | None = _UNSET, notify_creator: bool = _UNSET, password: str = _UNSET, expires_at: int | None = _UNSET, options: RequestOptions | None = None) -> ShareLink:
+        """Like :meth:`calmlens.client.ShareLinks.create`, awaitable."""
+        return await _run(lambda: self._sync.create(folder_id=folder_id, asset_ids=asset_ids, include_subfolders=include_subfolders, title=title, message=message, allow_download=allow_download, max_downloads=max_downloads, notify_creator=notify_creator, password=password, expires_at=expires_at, options=options))
+
+    async def retrieve(self, *, share_link_id: str, options: RequestOptions | None = None) -> ShareLink:
+        """Like :meth:`calmlens.client.ShareLinks.retrieve`, awaitable."""
+        return await _run(lambda: self._sync.retrieve(share_link_id=share_link_id, options=options))
+
+    async def update(self, *, share_link_id: str, title: str | None = _UNSET, message: str | None = _UNSET, allow_download: bool = _UNSET, max_downloads: int | None = _UNSET, notify_creator: bool = _UNSET, password: str | None = _UNSET, expires_at: int | None = _UNSET, options: RequestOptions | None = None) -> ShareLink:
+        """Like :meth:`calmlens.client.ShareLinks.update`, awaitable."""
+        return await _run(lambda: self._sync.update(share_link_id=share_link_id, title=title, message=message, allow_download=allow_download, max_downloads=max_downloads, notify_creator=notify_creator, password=password, expires_at=expires_at, options=options))
+
+    async def delete(self, *, share_link_id: str, options: RequestOptions | None = None) -> None:
+        """Like :meth:`calmlens.client.ShareLinks.delete`, awaitable."""
+        return await _run(lambda: self._sync.delete(share_link_id=share_link_id, options=options))
+
+
 class AsyncThreads:
     """``client.threads`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.Threads`, awaitable."""
 
@@ -752,6 +783,7 @@ class AsyncCalmLensServerClient:
         self.authors = AsyncAuthors(sync.authors)
         self.projects, self.discussions = AsyncProjects(sync.projects), AsyncDiscussions(sync.discussions)
         self.domains = AsyncDomains(sync.domains)
+        self.share_links = AsyncShareLinks(sync.share_links)
         self.threads = AsyncThreads(sync.threads)
         self.posts = AsyncPosts(sync.posts)
         self.policies, self.lenses = AsyncPolicies(sync.policies), AsyncLenses(sync.lenses)

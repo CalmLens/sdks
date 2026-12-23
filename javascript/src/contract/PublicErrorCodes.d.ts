@@ -101,6 +101,9 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly CUSTOM_DOMAIN_HOSTNAME_TAKEN: RequestErrorCode;
   readonly CUSTOM_DOMAIN_LIMIT_REACHED: RequestErrorCode;
   readonly CUSTOM_DOMAIN_UNAVAILABLE: RequestErrorCode;
+  readonly SHARE_LINK_NOT_FOUND: RequestErrorCode;
+  readonly SHARE_LINK_EXPIRY_INVALID: RequestErrorCode;
+  readonly SHARE_LINK_LIMIT_REACHED: RequestErrorCode;
   readonly PROJECT_ORIGIN_NOT_ALLOWED: RequestErrorCode;
   readonly CLIENT_TOKEN_REQUIRED: RequestErrorCode;
   readonly CLIENT_TOKEN_INVALID: RequestErrorCode;

@@ -5456,6 +5456,532 @@
       ]
     },
     {
+      "name": "share links open a folder or chosen assets, change, and stop once deleted",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "folders.create",
+          "args": {
+            "name": "Sports day"
+          },
+          "save": "folder",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "relay.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            }
+          },
+          "save": "asset",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "shareLinks.create",
+          "args": {
+            "folderId": {
+              "$ref": "folder.id"
+            },
+            "title": "  Sports day ",
+            "password": "relay-1932"
+          },
+          "save": "folderLink",
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "id": {
+                "$id": "shr"
+              },
+              "projectId": "project-1",
+              "status": "active",
+              "title": "Sports day",
+              "message": null,
+              "folderId": {
+                "$ref": "folder.id"
+              },
+              "includeSubfolders": true,
+              "assetIds": null,
+              "allowDownload": true,
+              "maxDownloads": null,
+              "notifyCreator": false,
+              "viewCount": 0,
+              "downloadCount": 0,
+              "lastViewedAt": null,
+              "passwordProtected": true
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.create",
+          "args": {
+            "assetIds": [
+              {
+                "$ref": "asset.id"
+              },
+              {
+                "$ref": "asset.id"
+              }
+            ],
+            "allowDownload": false,
+            "expiresAt": null
+          },
+          "save": "assetLink",
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "title": null,
+              "folderId": null,
+              "includeSubfolders": false,
+              "assetIds.length": 1,
+              "assetIds.0": {
+                "$ref": "asset.id"
+              },
+              "allowDownload": false,
+              "passwordProtected": false,
+              "expiresAt": null
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.list",
+          "args": {},
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 2,
+              "items.0.id": {
+                "$ref": "assetLink.id"
+              },
+              "items.1.id": {
+                "$ref": "folderLink.id"
+              },
+              "hasMore": false,
+              "nextCursor": null
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.list",
+          "args": {
+            "folderId": {
+              "$ref": "folder.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.id": {
+                "$ref": "folderLink.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.update",
+          "args": {
+            "shareLinkId": {
+              "$ref": "folderLink.id"
+            },
+            "title": null,
+            "message": "Photos from the afternoon.",
+            "password": null,
+            "allowDownload": false
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "url": {
+                "$ref": "folderLink.url"
+              },
+              "title": null,
+              "message": "Photos from the afternoon.",
+              "allowDownload": false,
+              "passwordProtected": false,
+              "expiresAt": {
+                "$ref": "folderLink.expiresAt"
+              }
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.retrieve",
+          "args": {
+            "shareLinkId": {
+              "$ref": "folderLink.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "title": null,
+              "message": "Photos from the afternoon."
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.create",
+          "args": {
+            "folderId": {
+              "$ref": "folder.id"
+            },
+            "maxDownloads": 25,
+            "notifyCreator": true
+          },
+          "save": "limitedLink",
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "maxDownloads": 25,
+              "notifyCreator": false,
+              "downloadCount": 0
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.update",
+          "args": {
+            "shareLinkId": {
+              "$ref": "limitedLink.id"
+            },
+            "maxDownloads": 1000000,
+            "notifyCreator": true
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "maxDownloads": 1000000,
+              "notifyCreator": false
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.update",
+          "args": {
+            "shareLinkId": {
+              "$ref": "limitedLink.id"
+            },
+            "title": "Sports day"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "title": "Sports day",
+              "maxDownloads": 1000000
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.update",
+          "args": {
+            "shareLinkId": {
+              "$ref": "limitedLink.id"
+            },
+            "maxDownloads": null
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "maxDownloads": null
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.retrieve",
+          "args": {
+            "shareLinkId": {
+              "$ref": "limitedLink.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "maxDownloads": null,
+              "notifyCreator": false
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.update",
+          "args": {
+            "shareLinkId": {
+              "$ref": "folderLink.id"
+            },
+            "expiresAt": 1
+          },
+          "expect": {
+            "error": {
+              "code": "share-link/expiry-invalid",
+              "status": 400,
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.delete",
+          "args": {
+            "shareLinkId": {
+              "$ref": "folderLink.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "shareLinks.retrieve",
+          "args": {
+            "shareLinkId": {
+              "$ref": "folderLink.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "share-link/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.update",
+          "args": {
+            "shareLinkId": {
+              "$ref": "folderLink.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "share-link/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.delete",
+          "args": {
+            "shareLinkId": {
+              "$ref": "folderLink.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "share-link/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "share links refuse unknown content, a past expiry and requests that don't fit the API's schema",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "shareLinks.create",
+          "args": {
+            "folderId": "fldr_00000000000000000000"
+          },
+          "expect": {
+            "error": {
+              "code": "folder/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.create",
+          "args": {
+            "assetIds": [
+              "asset_00000000000000000000"
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "asset/not-found",
+              "status": 404,
+              "details": {
+                "assetIds": [
+                  "asset_00000000000000000000"
+                ]
+              },
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.list",
+          "args": {
+            "folderId": "fldr_00000000000000000000"
+          },
+          "expect": {
+            "error": {
+              "code": "folder/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "folders.create",
+          "args": {
+            "name": "Sports day"
+          },
+          "save": "folder",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "shareLinks.create",
+          "args": {
+            "folderId": {
+              "$ref": "folder.id"
+            },
+            "expiresAt": 1
+          },
+          "expect": {
+            "error": {
+              "code": "share-link/expiry-invalid",
+              "status": 400,
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.create",
+          "args": {
+            "title": "Nothing to share"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "Send either folderId or assetIds",
+              "details": {
+                "issues": [
+                  {
+                    "path": "",
+                    "message": "Send either folderId or assetIds",
+                    "code": "validation/invalid-value"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.create",
+          "args": {
+            "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+            "assetIds": [
+              "asset_e5Gm2Rk8XqT3wLp9VbN4"
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "Send either folderId or assetIds",
+              "details": {
+                "issues": [
+                  {
+                    "path": "",
+                    "message": "Send either folderId or assetIds",
+                    "code": "validation/invalid-value"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.create",
+          "args": {
+            "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+            "password": "short"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "password: Use a password of at least 6 characters",
+              "details": {
+                "issues": [
+                  {
+                    "path": "password",
+                    "message": "Use a password of at least 6 characters",
+                    "code": "validation/too-small"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.create",
+          "args": {
+            "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+            "maxDownloads": 0
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "maxDownloads: Too small: expected number to be >=1",
+              "details": {
+                "issues": [
+                  {
+                    "path": "maxDownloads",
+                    "message": "Too small: expected number to be >=1",
+                    "code": "validation/too-small"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.create",
+          "args": {
+            "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+            "maxDownloads": 1000001
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "maxDownloads: Too big: expected number to be <=1000000",
+              "details": {
+                "issues": [
+                  {
+                    "path": "maxDownloads",
+                    "message": "Too big: expected number to be <=1000000",
+                    "code": "validation/too-big"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "a thread key can be reused across namespaces without mixing the discussions",
       "mock": {},
       "steps": [
@@ -21467,6 +21993,41 @@
           "args": {
             "failure": "transport-error",
             "operation": "domains.delete"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "shareLinks.list"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "shareLinks.create"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "shareLinks.retrieve"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "shareLinks.update"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "shareLinks.delete"
           }
         },
         {

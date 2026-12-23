@@ -182,7 +182,9 @@ final class MockServerClient
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'authors.list',
         'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'authors.export', 'authors.deleteAvatar', 'authors.updateProfile', 'authors.endSessions',
         'discussions.import', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
-        'domains.update', 'domains.delete', 'threads.list', 'threads.each', 'threads.retrieve',
+        'domains.update', 'domains.delete',
+        'shareLinks.list', 'shareLinks.each', 'shareLinks.create', 'shareLinks.retrieve', 'shareLinks.update', 'shareLinks.delete',
+        'threads.list', 'threads.each', 'threads.retrieve',
         'threads.update', 'posts.list', 'posts.each', 'posts.retrieve', 'posts.update', 'hashLists.list', 'hashLists.each',
         'hashLists.retrieve', 'hashLists.create', 'hashLists.update', 'hashLists.delete', 'hashLists.listEntries', 'hashLists.eachEntry',
         'hashLists.addEntry', 'hashLists.removeEntry', 'policies.list', 'policies.each', 'policies.retrieve', 'policies.create',
@@ -228,6 +230,8 @@ final class MockServerClient
     public array $authors = [];
     /** @var array<string, array> Custom domains by ID, oldest first, as the API returns them. */
     public array $domains = [];
+    /** @var array<string, array> Share links by ID, oldest first: the API's fields but `status`, worked out when read. */
+    public array $shareLinks = [];
     /** @var array<string, array> Discussion threads by ID, oldest first: the API's fields but `postCount`, counted when read. */
     public array $threads = [];
     /**
@@ -1079,6 +1083,8 @@ final class MockServerClient
                 'GET posts' => ['posts.list', 'posts.each'],
                 'GET domains' => ['domains.list', 'domains.each'],
                 'POST domains' => ['domains.create'],
+                'GET share-links' => ['shareLinks.list', 'shareLinks.each'],
+                'POST share-links' => ['shareLinks.create'],
                 'GET hash-lists' => ['hashLists.list', 'hashLists.each'],
                 'POST hash-lists' => ['hashLists.create'],
                 'GET policy' => ['policies.retrieveAssigned'],
@@ -1128,6 +1134,10 @@ final class MockServerClient
         if ($resource === 'domains' && isset($parts[1]) && !isset($parts[2])) {
             $name = ['GET' => 'retrieve', 'PATCH' => 'update', 'DELETE' => 'delete'][$method] ?? null;
             return $name === null ? [] : ["domains.$name"];
+        }
+        if ($resource === 'share-links' && isset($parts[1]) && !isset($parts[2])) {
+            $name = ['GET' => 'retrieve', 'PATCH' => 'update', 'DELETE' => 'delete'][$method] ?? null;
+            return $name === null ? [] : ["shareLinks.$name"];
         }
         if (in_array($resource, ['threads', 'posts'], true) && isset($parts[1]) && count($parts) <= 3) {
             $name = match ($resource) {
@@ -1635,6 +1645,8 @@ final class MockServerClient
                 $route === 'GET posts' => $this->listPosts($this->projectId, $query),
                 $route === 'GET domains' => $this->listDomains($query),
                 $route === 'POST domains' => $this->createDomain($json),
+                $route === 'GET share-links' => $this->listShareLinks($query),
+                $route === 'POST share-links' => $this->createShareLink($json),
                 $route === 'GET hash-lists' => $this->page($this->hashLists, $query, $this->projectId . '/hash-lists'),
                 $route === 'POST hash-lists' => $this->createHashList($json),
                 $route === 'GET policy' => $this->toPolicy($this->policy($this->ensurePolicies())),
@@ -1675,6 +1687,9 @@ final class MockServerClient
         }
         if (($parts[0] ?? null) === 'domains' && isset($parts[1]) && !isset($parts[2])) {
             return $this->domainRoute($method, $parts[1], $json);
+        }
+        if (($parts[0] ?? null) === 'share-links' && isset($parts[1]) && !isset($parts[2])) {
+            return $this->shareLinkRoute($method, $parts[1], $json);
         }
         if (($parts[0] ?? null) === 'threads' && isset($parts[1]) && !isset($parts[2])) {
             return $this->threadRoute($method, $parts[1], $json);
@@ -3301,24 +3316,7 @@ final class MockServerClient
      */
     private function batch(array $json): array
     {
-        $ids = $json['assetIds'] ?? null;
-        if (!is_array($ids) || !array_is_list($ids)) {
-            self::invalidMember('validation/invalid-type', '', $json, 'assetIds');
-        }
-        if (count($ids) < 1) {
-            self::invalid('validation/too-small', 'assetIds', $ids);
-        }
-        if (count($ids) > Assets::MAX_BATCH_ASSETS) {
-            self::invalid('validation/too-big', 'assetIds', $ids);
-        }
-        foreach ($ids as $index => $id) {
-            if (!is_string($id)) {
-                self::invalid('validation/invalid-type', "assetIds.$index", $id);
-            }
-            if (!preg_match(self::ASSET_ID_PATTERN, $id)) {
-                self::invalid('validation/invalid-format', "assetIds.$index", $id);
-            }
-        }
+        $ids = self::checkAssetIds($json, Assets::MAX_BATCH_ASSETS);
         $operation = $json['operation'] ?? null;
         if (!in_array($operation, Assets::BATCH_OPERATIONS, true)) {
             self::invalidMember('validation/invalid-value', '', $json, 'operation');
@@ -5165,6 +5163,197 @@ final class MockServerClient
             }
         }
         self::size($query, 'pageSize', self::DEFAULT_PAGE_SIZE, self::MAX_PAGE_SIZE);
+    }
+
+    /**
+     * A body's `assetIds`: one to `$max` asset IDs.
+     *
+     * @return list<string>
+     */
+    private static function checkAssetIds(array $json, int $max): array
+    {
+        $ids = $json['assetIds'] ?? null;
+        if (!is_array($ids) || !array_is_list($ids)) {
+            self::invalidMember('validation/invalid-type', '', $json, 'assetIds');
+        }
+        if (count($ids) < 1) {
+            self::invalid('validation/too-small', 'assetIds', $ids);
+        }
+        if (count($ids) > $max) {
+            self::invalid('validation/too-big', 'assetIds', $ids);
+        }
+        foreach ($ids as $index => $id) {
+            if (!is_string($id)) {
+                self::invalid('validation/invalid-type', "assetIds.$index", $id);
+            }
+            if (!preg_match(self::ASSET_ID_PATTERN, $id)) {
+                self::invalid('validation/invalid-format', "assetIds.$index", $id);
+            }
+        }
+        return $ids;
+    }
+
+    // Share links, like the API's (ShareLinks.ts). The mock serves no share pages: `url` is a link
+    // of the API's shape that opens nothing.
+
+    /** The most share links a project has, and the most assets one shares, like the API's. */
+    private const SHARE_LINKS_MAX_PER_PROJECT = 1000;
+    private const SHARE_LINK_MAX_ASSETS = 100;
+    private const SHARE_LINK_DEFAULT_LIFETIME_MS = 7 * 24 * 60 * 60_000;
+    private const SHARE_LINK_MAX_DOWNLOAD_LIMIT = 1_000_000;
+    private const SHARE_LINK_SETTINGS = ['title', 'message', 'allowDownload', 'maxDownloads', 'notifyCreator', 'password', 'expiresAt'];
+
+    private function shareLink(string $shareLinkId): array
+    {
+        return $this->shareLinks[$shareLinkId] ?? self::fail(ErrorCodes::SHARE_LINK_NOT_FOUND, null, 'Share link not found.');
+    }
+
+    private function toShareLink(array $link): array
+    {
+        $expired = $link['expiresAt'] !== null && $link['expiresAt'] <= ($this->now)();
+        return [...$link, 'status' => $expired ? 'expired' : 'active'];
+    }
+
+    /** The settings a new link and an update share. Only an update takes `null` for the text and password. */
+    private static function checkShareLinkSettings(array $json, bool $nullable): array
+    {
+        $settings = [];
+        foreach (['title' => 120, 'message' => 1000] as $field => $max) {
+            if (array_key_exists($field, $json)) {
+                $settings[$field] = $nullable && $json[$field] === null ? null : self::checkString($json[$field], $field, 1, $max);
+            }
+        }
+        if (array_key_exists('allowDownload', $json)) {
+            if (!is_bool($json['allowDownload'])) {
+                self::invalid('validation/invalid-type', 'allowDownload', $json['allowDownload']);
+            }
+            $settings['allowDownload'] = $json['allowDownload'];
+        }
+        if (array_key_exists('maxDownloads', $json)) {
+            $settings['maxDownloads'] = $json['maxDownloads'] === null
+                ? null
+                : self::checkInteger($json['maxDownloads'], 'maxDownloads', 1, self::SHARE_LINK_MAX_DOWNLOAD_LIMIT);
+        }
+        // Checked but not kept: an API key has nobody to email.
+        if (array_key_exists('notifyCreator', $json) && !is_bool($json['notifyCreator'])) {
+            self::invalid('validation/invalid-type', 'notifyCreator', $json['notifyCreator']);
+        }
+        if (array_key_exists('password', $json)) {
+            $password = $json['password'];
+            if (!($nullable && $password === null)) {
+                if (!is_string($password)) {
+                    self::invalid('validation/invalid-type', 'password', $password);
+                }
+                if (mb_strlen($password) < 6) {
+                    self::invalid('validation/too-small', 'password', $password);
+                }
+                if (mb_strlen($password) > 128) {
+                    self::invalid('validation/too-big', 'password', $password);
+                }
+            }
+            $settings['passwordProtected'] = $password !== null;
+        }
+        if (array_key_exists('expiresAt', $json)) {
+            $settings['expiresAt'] = $json['expiresAt'] === null ? null : self::checkInteger($json['expiresAt'], 'expiresAt', 1, 2 ** 53 - 1);
+        }
+        return $settings;
+    }
+
+    private function requireFutureExpiry(array $settings): void
+    {
+        if (isset($settings['expiresAt']) && $settings['expiresAt'] <= ($this->now)()) {
+            self::fail(ErrorCodes::SHARE_LINK_EXPIRY_INVALID, null, 'The expiry has passed.');
+        }
+    }
+
+    /** `GET /projects/:projectId/share-links`: newest first, or only a folder's with `folderId`. */
+    private function listShareLinks(array $query): array
+    {
+        self::checkCursorQuery($query, ['folderId']);
+        $folderId = $query['folderId'] ?? null;
+        if ($folderId !== null) {
+            if (!preg_match('/^fldr_[0-9A-Za-z]{20}$/D', $folderId)) {
+                self::invalid('validation/invalid-format', 'folderId', $folderId);
+            }
+            $this->folder($folderId);
+        }
+        $links = array_filter($this->shareLinks, static fn (array $link): bool => $folderId === null || $link['folderId'] === $folderId);
+        return $this->page(array_map($this->toShareLink(...), $links), $query, "share-links:{$this->projectId}:$folderId");
+    }
+
+    /**
+     * `POST /projects/:projectId/share-links`: shares one of the project's folders, or up to 100 of
+     * its assets, for seven days unless `expiresAt` says otherwise.
+     */
+    private function createShareLink(array $json): array
+    {
+        self::rejectUnknownKeys($json, '', ['folderId', 'includeSubfolders', 'assetIds', ...self::SHARE_LINK_SETTINGS]);
+        $folderId = $json['folderId'] ?? null;
+        if (array_key_exists('folderId', $json)) {
+            if (!is_string($folderId)) {
+                self::invalid('validation/invalid-type', 'folderId', $folderId);
+            }
+            if (!preg_match('/^fldr_[0-9A-Za-z]{20}$/D', $folderId)) {
+                self::invalid('validation/invalid-format', 'folderId', $folderId);
+            }
+        }
+        if (array_key_exists('includeSubfolders', $json) && !is_bool($json['includeSubfolders'])) {
+            self::invalid('validation/invalid-type', 'includeSubfolders', $json['includeSubfolders']);
+        }
+        $assetIds = array_key_exists('assetIds', $json)
+            ? array_values(array_unique(self::checkAssetIds($json, self::SHARE_LINK_MAX_ASSETS)))
+            : null;
+        $settings = self::checkShareLinkSettings($json, false);
+        if (($folderId === null) === ($assetIds === null)) {
+            self::invalid('validation/invalid-value', '', $json);
+        }
+        if ($folderId !== null) {
+            $this->folder($folderId);
+        }
+        $missing = array_values(array_filter($assetIds ?? [], function (string $id): bool {
+            $asset = $this->assets[$id] ?? null;
+            return $asset === null || ($asset['trashedAt'] ?? null) !== null || ($asset['parentId'] ?? null) !== null;
+        }));
+        if ($missing !== []) {
+            self::fail(ErrorCodes::ASSET_NOT_FOUND, null, 'Asset not found', ['assetIds' => $missing]);
+        }
+        $this->requireFutureExpiry($settings);
+        if (count($this->shareLinks) >= self::SHARE_LINKS_MAX_PER_PROJECT) {
+            self::fail(ErrorCodes::SHARE_LINK_LIMIT_REACHED, null, 'The project has the most share links it can have.',
+                ['limit' => self::SHARE_LINKS_MAX_PER_PROJECT]);
+        }
+        $now = ($this->now)();
+        $id = ($this->createId)('shr');
+        $this->shareLinks[$id] = ['id' => $id, 'projectId' => $this->projectId,
+            'url' => 'https://mock.calmlens.page/' . substr($id, strlen('shr_')), 'title' => null, 'message' => null,
+            'folderId' => $folderId, 'includeSubfolders' => $folderId !== null && ($json['includeSubfolders'] ?? true),
+            'assetIds' => $assetIds, 'allowDownload' => true, 'maxDownloads' => null, 'notifyCreator' => false,
+            'viewCount' => 0, 'downloadCount' => 0, 'lastViewedAt' => null, 'passwordProtected' => false,
+            'expiresAt' => $now + self::SHARE_LINK_DEFAULT_LIFETIME_MS, 'createdAt' => $now, 'updatedAt' => $now, ...$settings];
+        // Like the API, a new link is 201 Created.
+        $this->status = 201;
+        return $this->toShareLink($this->shareLinks[$id]);
+    }
+
+    /** GET, PATCH and DELETE /share-links/:shareLinkId, like the API. */
+    private function shareLinkRoute(string $method, string $shareLinkId, array $json): ?array
+    {
+        switch ($method) {
+            case 'GET':
+                return $this->toShareLink($this->shareLink($shareLinkId));
+            case 'PATCH':
+                self::rejectUnknownKeys($json, '', self::SHARE_LINK_SETTINGS);
+                $settings = self::checkShareLinkSettings($json, true);
+                $link = $this->shareLink($shareLinkId);
+                $this->requireFutureExpiry($settings);
+                return $this->toShareLink($this->shareLinks[$shareLinkId] = [...$link, ...$settings, 'updatedAt' => ($this->now)()]);
+            case 'DELETE':
+                // The page stops opening; its assets stay.
+                $this->shareLink($shareLinkId);
+                unset($this->shareLinks[$shareLinkId]);
+                return null;
+        }
+        throw new \LogicException("MockServerClient does not emulate $method for a share link; enqueue a response for it");
     }
 
     // Custom domains, like the API's (CustomDomains.ts). The mock has no edge provider: a new

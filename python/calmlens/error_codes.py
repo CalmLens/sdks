@@ -96,6 +96,9 @@ CUSTOM_DOMAIN_NOT_FOUND = "custom-domain/not-found"
 CUSTOM_DOMAIN_HOSTNAME_TAKEN = "custom-domain/hostname-taken"
 CUSTOM_DOMAIN_LIMIT_REACHED = "custom-domain/limit-reached"
 CUSTOM_DOMAIN_UNAVAILABLE = "custom-domain/unavailable"
+SHARE_LINK_NOT_FOUND = "share-link/not-found"
+SHARE_LINK_EXPIRY_INVALID = "share-link/expiry-invalid"
+SHARE_LINK_LIMIT_REACHED = "share-link/limit-reached"
 PROJECT_ORIGIN_NOT_ALLOWED = "project/origin-not-allowed"
 CLIENT_TOKEN_REQUIRED = "client-token/required"
 CLIENT_TOKEN_INVALID = "client-token/invalid"
@@ -285,6 +288,9 @@ STATUS_BY_CODE: dict[str, int] = {
     "custom-domain/hostname-taken": 409,
     "custom-domain/limit-reached": 409,
     "custom-domain/unavailable": 503,
+    "share-link/not-found": 404,
+    "share-link/expiry-invalid": 400,
+    "share-link/limit-reached": 409,
     "project/origin-not-allowed": 403,
     "client-token/required": 401,
     "client-token/invalid": 401,

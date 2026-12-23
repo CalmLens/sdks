@@ -108,6 +108,16 @@ module CalmLens
       'projects.retrieveSettings' => %w[].freeze,
       'projects.retrieveUsage' => %w[period].freeze,
       'projects.updateSettings' => %w[revision searchIndexingBudgetUnits settings].freeze,
+      'shareLinks.create' => %w[
+        allowDownload assetIds expiresAt folderId includeSubfolders maxDownloads message notifyCreator
+        password title
+      ].freeze,
+      'shareLinks.delete' => %w[shareLinkId].freeze,
+      'shareLinks.list' => %w[cursor folderId pageSize].freeze,
+      'shareLinks.retrieve' => %w[shareLinkId].freeze,
+      'shareLinks.update' => %w[
+        allowDownload expiresAt maxDownloads message notifyCreator password shareLinkId title
+      ].freeze,
       'text.classify' => %w[
         altText authorId context externalId externalUrl folderId metadata name overwrite parentId
         processingOptions tags text uploaderId visibility
@@ -155,6 +165,8 @@ module CalmLens
       'lenses.create' => %w[description transform].freeze,
       'lenses.update' => %w[description transform].freeze,
       'metadataFields.update' => %w[description].freeze,
+      'shareLinks.create' => %w[expiresAt maxDownloads].freeze,
+      'shareLinks.update' => %w[expiresAt maxDownloads message password title].freeze,
       'text.classify' => %w[
         altText authorId context externalId folderId metadata overwrite parentId processingOptions tags
         uploaderId visibility

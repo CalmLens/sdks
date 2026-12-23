@@ -70,6 +70,7 @@ final class MockState: @unchecked Sendable {
   let hashLists = J.object()
   let hashListEntries = J.object()
   let domains = J.object()
+  let shareLinks = J.object()
   let threads = J.object()
   let posts = J.object()
 }
@@ -1246,6 +1247,7 @@ final class FakeAPI: @unchecked Sendable {
     case "folders": return reply(try folder(method, parts, json))
     case "hash-lists": return reply(try hashList(method, parts, query, json))
     case "domains": return reply(try domain(method, parts, json))
+    case "share-links": return reply(try shareLink(method, parts, json))
     case "threads": return reply(try thread(method, parts, json))
     case "posts": return reply(try post(method, parts, json))
     case "policies": return reply(try policies(method, parts, query, json))
@@ -1273,6 +1275,8 @@ final class FakeAPI: @unchecked Sendable {
     if get && route(rest, ["folders"]) { return reply(try folderPage(query)) }
     if method == "POST" && route(rest, ["folders"]) { return reply(try createFolder(json)) }
     if rest.first == "authors" || route(rest, ["domains"]) { return try projectPeople(method, parts, query, json) }
+    if get && route(rest, ["share-links"]) { return reply(try listShareLinks(query)) }
+    if method == "POST" && route(rest, ["share-links"]) { return try createShareLink(json) }
     if method == "POST" && route(rest, ["discussion-imports"]) { return reply(try importDiscussions(projectId, json)) }
     if get && route(rest, ["threads"]) { return reply(try listThreads(projectId, query)) }
     if get && route(rest, ["posts"]) { return reply(try listPosts(projectId, query)) }
@@ -1382,10 +1386,11 @@ final class FakeAPI: @unchecked Sendable {
     return respond(202, ["batchId": J(batchId), "status": "queued", "assetCount": J(items.count)])
   }
 
-  func checkBatchIds(_ ids: J?) throws {
+  /// A body's `assetIds`: one to `max` asset IDs.
+  func checkBatchIds(_ ids: J?, max: Int = 500) throws {
     guard let ids, let items = ids.array else { try invalid("validation/invalid-type", "assetIds", ids) }
     if items.isEmpty { try invalid("validation/too-small", "assetIds", ids) }
-    if items.count > 500 { try invalid("validation/too-big", "assetIds", ids) }
+    if items.count > max { try invalid("validation/too-big", "assetIds", ids) }
     for (index, id) in items.enumerated() {
       guard let text = id.string else { try invalid("validation/invalid-type", "assetIds.\(index)", id) }
       if !matches(text, Self.assetIdPattern) { try invalid("validation/invalid-format", "assetIds.\(index)", id) }

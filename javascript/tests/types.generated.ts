@@ -1239,13 +1239,34 @@ type T_shared_69 = {
 type T_shared_70 = {
   id: string;
   projectId: string;
+  url: string;
+  status: "active" | "expired";
+  title: string | null;
+  message: string | null;
+  folderId: string | null;
+  includeSubfolders: boolean;
+  assetIds: string[] | null;
+  allowDownload: boolean;
+  maxDownloads: number | null;
+  notifyCreator: boolean;
+  viewCount: number;
+  downloadCount: number;
+  lastViewedAt: number | null;
+  passwordProtected: boolean;
+  expiresAt: number | null;
+  createdAt: number;
+  updatedAt?: number;
+};
+type T_shared_71 = {
+  id: string;
+  projectId: string;
   name: string;
   description?: string | null;
   action: "flag" | "block";
   createdAt: number;
   updatedAt?: number;
 };
-type T_shared_71 = {
+type T_shared_72 = {
   id: string;
   projectId: string;
   hashListId: string;
@@ -1255,46 +1276,46 @@ type T_shared_71 = {
   assetId?: string | null;
   createdAt: number;
 };
-type T_shared_75 = {
+type T_shared_76 = {
   allowances: T_shared_18[];
   restrictions: T_shared_18[];
   action: "allow" | "limit" | "age-restrict" | "block" | "purge";
 };
-type T_shared_74 = {
-  sexual: T_shared_75;
-  violence: T_shared_75;
-  "self-harm": T_shared_75;
-  harassment: T_shared_75;
-  hate: T_shared_75;
-  "criminal-activity": T_shared_75;
-  "personal-information": T_shared_75;
-  profanity: T_shared_75;
-  spam: T_shared_75;
+type T_shared_75 = {
+  sexual: T_shared_76;
+  violence: T_shared_76;
+  "self-harm": T_shared_76;
+  harassment: T_shared_76;
+  hate: T_shared_76;
+  "criminal-activity": T_shared_76;
+  "personal-information": T_shared_76;
+  profanity: T_shared_76;
+  spam: T_shared_76;
 };
-type T_shared_73 = { categorySettings: T_shared_74 };
-type T_shared_76 = {
+type T_shared_74 = { categorySettings: T_shared_75 };
+type T_shared_77 = {
   id: "general-community" | "children-platform" | "education-support" | "wholesome-community";
   version: number;
   latestVersion: number;
   mode: "live" | "pinned" | "copy";
 };
-type T_shared_72 = {
+type T_shared_73 = {
   id: string;
   name: string;
   description: string;
-  settings: T_shared_73;
+  settings: T_shared_74;
   revision: number;
-  preset: T_shared_76 | null;
+  preset: T_shared_77 | null;
   projectIds: string[];
   createdAt: number;
   updatedAt?: number;
 };
-type T_shared_77 = {
+type T_shared_78 = {
   allowances?: T_shared_18[] | null;
   restrictions?: T_shared_18[] | null;
   action?: ("allow" | "limit" | "age-restrict" | "block" | "purge") | null;
 };
-type T_shared_80 = {
+type T_shared_81 = {
   ocr?: { enabled: boolean } | null;
   personDetection?: { enabled: boolean } | null;
   faceDetection?: { enabled: boolean; ageEstimation?: boolean } | null;
@@ -1302,12 +1323,12 @@ type T_shared_80 = {
   streaming?: { enabled: boolean; maxResolution?: "1080p" | "1440p" | "2160p" } | null;
   autoTagging?: { enabled: boolean } | null;
 };
-type T_shared_79 = {
+type T_shared_80 = {
   retainContent?: boolean | null;
   storeSensitiveMetadata?: boolean | null;
-  features?: T_shared_80 | null;
+  features?: T_shared_81 | null;
 };
-type T_shared_78 = {
+type T_shared_79 = {
   id: string;
   projectId: string;
   createdByUserId?: string | null;
@@ -1321,34 +1342,34 @@ type T_shared_78 = {
   folderId?: string | null;
   policyId?: string | null;
   visibility: "public" | "private";
-  processingOptions?: T_shared_79 | null;
+  processingOptions?: T_shared_80 | null;
   revealDecision: boolean;
   allowOverwrite: boolean;
   dailyUploadLimit?: number | null;
   createdAt: number;
   updatedAt?: number;
 };
-type T_shared_83 = {
+type T_shared_84 = {
   allowedSamplePercent: number;
   restrictedSamplePercent: number;
   uncertaintyMarginPercent: number;
   reviewMissingEvidence: boolean;
 };
-type T_shared_84 = {
+type T_shared_85 = {
   enabled: boolean;
   strikes: number;
   windowDays: number;
   status: "watched" | "suspended";
   durationDays: number;
 };
-type T_shared_86 = {
+type T_shared_87 = {
   enabled: boolean;
   uploads: number;
   windowMinutes: number;
   effect: "strike" | "watch";
   durationDays: number;
 };
-type T_shared_87 = {
+type T_shared_88 = {
   enabled: boolean;
   copies: number;
   windowHours: number;
@@ -1356,8 +1377,8 @@ type T_shared_87 = {
   effect: "strike" | "watch";
   durationDays: number;
 };
-type T_shared_85 = { velocity: T_shared_86; repetition: T_shared_87 };
-type T_shared_88 = {
+type T_shared_86 = { velocity: T_shared_87; repetition: T_shared_88 };
+type T_shared_89 = {
   enabled: boolean;
   signIn: { sso: boolean; email: boolean };
   premoderation: "off" | "new-authors" | "all";
@@ -1370,15 +1391,15 @@ type T_shared_88 = {
   closeAfterDays: number | null;
   branding: boolean;
 };
-type T_shared_90 = { primary: string | null; surface: string | null };
-type T_shared_89 = {
+type T_shared_91 = { primary: string | null; surface: string | null };
+type T_shared_90 = {
   colorScheme: "auto" | "light" | "dark";
-  light: T_shared_90;
-  dark: T_shared_90;
+  light: T_shared_91;
+  dark: T_shared_91;
   radius: number | null;
   fontFamily: string | null;
 };
-type T_shared_82 = {
+type T_shared_83 = {
   retainContent: boolean;
   blockUnmoderatedAssets: boolean;
   trashRetentionDays: number;
@@ -1388,25 +1409,25 @@ type T_shared_82 = {
   autoTaggingEnabled: boolean;
   aiMediaSearchEnabled: boolean;
   remoteUrlRule: { mode: "allow" | "deny"; domains: string[] } | null;
-  humanReview: T_shared_83;
-  authorRules: T_shared_84;
-  authorSignals: T_shared_85;
+  humanReview: T_shared_84;
+  authorRules: T_shared_85;
+  authorSignals: T_shared_86;
   origins: string[];
   defaultFolderId: string | null;
   humanCheck: "off" | "invisible" | "always";
   allowUploadsFromAnyOrigin: boolean;
   nativeApps: boolean;
-  discussions: T_shared_88;
-  theme: T_shared_89;
+  discussions: T_shared_89;
+  theme: T_shared_90;
 };
-type T_shared_81 = {
+type T_shared_82 = {
   projectId: string;
   revision: number;
   avatarUploaderId: string | null;
   attachmentUploaderId: string | null;
-  settings: T_shared_82;
+  settings: T_shared_83;
 };
-type T_shared_92 = {
+type T_shared_93 = {
   id: string;
   title: string;
   description?: string;
@@ -1414,7 +1435,7 @@ type T_shared_92 = {
   icon: "tag" | "hash" | "user" | "folder" | "layers" | "photo" | "link";
   color: string;
 };
-type T_shared_91 = { projectId: string; revision: number; fields: T_shared_92[] };
+type T_shared_92 = { projectId: string; revision: number; fields: T_shared_93[] };
 
 export function checkTypes(): void {
   noMismatches<
@@ -4437,6 +4458,89 @@ export function checkTypes(): void {
   >();
   noMismatches<
     InputDifferences<
+      Options<CalmLensServerClient["shareLinks"]["list"]>,
+      { cursor?: string; pageSize?: number; folderId?: string },
+      "shareLinks.list options $"
+    >
+  >();
+  noMismatches<
+    Differences<
+      Result<CalmLensServerClient["shareLinks"]["list"]>,
+      { items: T_shared_70[]; nextCursor: string | null; hasMore: boolean },
+      "shareLinks.list result $"
+    >
+  >();
+  noMismatches<
+    InputDifferences<
+      Options<CalmLensServerClient["shareLinks"]["create"]>,
+      {
+        folderId?: string;
+        includeSubfolders?: boolean;
+        assetIds?: string[];
+        title?: string;
+        message?: string;
+        allowDownload?: boolean;
+        maxDownloads?: number | null;
+        notifyCreator?: boolean;
+        password?: string;
+        expiresAt?: number | null;
+      },
+      "shareLinks.create options $"
+    >
+  >();
+  noMismatches<
+    Differences<
+      Result<CalmLensServerClient["shareLinks"]["create"]>,
+      T_shared_70,
+      "shareLinks.create result $"
+    >
+  >();
+  noMismatches<
+    InputDifferences<
+      Options<CalmLensServerClient["shareLinks"]["retrieve"]>,
+      { shareLinkId: string },
+      "shareLinks.retrieve options $"
+    >
+  >();
+  noMismatches<
+    Differences<
+      Result<CalmLensServerClient["shareLinks"]["retrieve"]>,
+      T_shared_70,
+      "shareLinks.retrieve result $"
+    >
+  >();
+  noMismatches<
+    Differences<
+      Options<CalmLensServerClient["shareLinks"]["update"]>,
+      {
+        shareLinkId: string;
+        title?: string | null;
+        message?: string | null;
+        allowDownload?: boolean;
+        maxDownloads?: number | null;
+        notifyCreator?: boolean;
+        password?: string | null;
+        expiresAt?: number | null;
+      },
+      "shareLinks.update options $"
+    >
+  >();
+  noMismatches<
+    Differences<
+      Result<CalmLensServerClient["shareLinks"]["update"]>,
+      T_shared_70,
+      "shareLinks.update result $"
+    >
+  >();
+  noMismatches<
+    InputDifferences<
+      Options<CalmLensServerClient["shareLinks"]["delete"]>,
+      { shareLinkId: string },
+      "shareLinks.delete options $"
+    >
+  >();
+  noMismatches<
+    InputDifferences<
       Options<CalmLensServerClient["hashLists"]["list"]>,
       { cursor?: string; pageSize?: number; sort?: string },
       "hashLists.list options $"
@@ -4445,7 +4549,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["hashLists"]["list"]>,
-      { items: T_shared_70[]; nextCursor: string | null; hasMore: boolean },
+      { items: T_shared_71[]; nextCursor: string | null; hasMore: boolean },
       "hashLists.list result $"
     >
   >();
@@ -4459,7 +4563,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["hashLists"]["retrieve"]>,
-      T_shared_70,
+      T_shared_71,
       "hashLists.retrieve result $"
     >
   >();
@@ -4473,7 +4577,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["hashLists"]["create"]>,
-      T_shared_70,
+      T_shared_71,
       "hashLists.create result $"
     >
   >();
@@ -4487,7 +4591,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["hashLists"]["update"]>,
-      T_shared_70,
+      T_shared_71,
       "hashLists.update result $"
     >
   >();
@@ -4508,7 +4612,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["hashLists"]["listEntries"]>,
-      { items: T_shared_71[]; nextCursor: string | null; hasMore: boolean },
+      { items: T_shared_72[]; nextCursor: string | null; hasMore: boolean },
       "hashLists.listEntries result $"
     >
   >();
@@ -4528,7 +4632,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["hashLists"]["addEntry"]>,
-      T_shared_71,
+      T_shared_72,
       "hashLists.addEntry result $"
     >
   >();
@@ -4549,7 +4653,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["policies"]["list"]>,
-      { items: T_shared_72[]; nextCursor: string | null; hasMore: boolean },
+      { items: T_shared_73[]; nextCursor: string | null; hasMore: boolean },
       "policies.list result $"
     >
   >();
@@ -4563,7 +4667,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["policies"]["retrieve"]>,
-      T_shared_72,
+      T_shared_73,
       "policies.retrieve result $"
     >
   >();
@@ -4573,7 +4677,7 @@ export function checkTypes(): void {
       {
         name?: string;
         description?: string;
-        settings?: T_shared_73;
+        settings?: T_shared_74;
         presetId?:
           | "general-community"
           | "children-platform"
@@ -4586,7 +4690,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["policies"]["create"]>,
-      T_shared_72,
+      T_shared_73,
       "policies.create result $"
     >
   >();
@@ -4600,15 +4704,15 @@ export function checkTypes(): void {
         description?: string;
         settings?: {
           categorySettings?: {
-            sexual?: T_shared_77 | null;
-            violence?: T_shared_77 | null;
-            "self-harm"?: T_shared_77 | null;
-            harassment?: T_shared_77 | null;
-            hate?: T_shared_77 | null;
-            "criminal-activity"?: T_shared_77 | null;
-            "personal-information"?: T_shared_77 | null;
-            profanity?: T_shared_77 | null;
-            spam?: T_shared_77 | null;
+            sexual?: T_shared_78 | null;
+            violence?: T_shared_78 | null;
+            "self-harm"?: T_shared_78 | null;
+            harassment?: T_shared_78 | null;
+            hate?: T_shared_78 | null;
+            "criminal-activity"?: T_shared_78 | null;
+            "personal-information"?: T_shared_78 | null;
+            profanity?: T_shared_78 | null;
+            spam?: T_shared_78 | null;
           } | null;
         };
       },
@@ -4618,7 +4722,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["policies"]["update"]>,
-      T_shared_72,
+      T_shared_73,
       "policies.update result $"
     >
   >();
@@ -4632,7 +4736,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["policies"]["reset"]>,
-      T_shared_72,
+      T_shared_73,
       "policies.reset result $"
     >
   >();
@@ -4646,7 +4750,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["policies"]["upgrade"]>,
-      T_shared_72,
+      T_shared_73,
       "policies.upgrade result $"
     >
   >();
@@ -4660,7 +4764,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["policies"]["setAutomaticUpdates"]>,
-      T_shared_72,
+      T_shared_73,
       "policies.setAutomaticUpdates result $"
     >
   >();
@@ -4674,7 +4778,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["policies"]["retrieveAssigned"]>,
-      T_shared_72,
+      T_shared_73,
       "policies.retrieveAssigned result $"
     >
   >();
@@ -4688,7 +4792,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["policies"]["assign"]>,
-      T_shared_72,
+      T_shared_73,
       "policies.assign result $"
     >
   >();
@@ -4702,7 +4806,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["uploaders"]["list"]>,
-      { items: T_shared_78[]; nextCursor: string | null; hasMore: boolean },
+      { items: T_shared_79[]; nextCursor: string | null; hasMore: boolean },
       "uploaders.list result $"
     >
   >();
@@ -4716,7 +4820,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["uploaders"]["retrieve"]>,
-      T_shared_78,
+      T_shared_79,
       "uploaders.retrieve result $"
     >
   >();
@@ -4733,7 +4837,7 @@ export function checkTypes(): void {
         folderId?: string | null;
         policyId?: string | null;
         visibility?: "public" | "private";
-        processingOptions?: T_shared_79 | null;
+        processingOptions?: T_shared_80 | null;
         revealDecision?: boolean;
         allowOverwrite?: boolean;
         dailyUploadLimit?: number | null;
@@ -4744,7 +4848,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["uploaders"]["create"]>,
-      T_shared_78,
+      T_shared_79,
       "uploaders.create result $"
     >
   >();
@@ -4762,7 +4866,7 @@ export function checkTypes(): void {
         folderId?: string | null;
         policyId?: string | null;
         visibility?: "public" | "private";
-        processingOptions?: (T_shared_79 | null) | null;
+        processingOptions?: (T_shared_80 | null) | null;
         revealDecision?: boolean;
         allowOverwrite?: boolean;
         dailyUploadLimit?: number | null;
@@ -4773,7 +4877,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["uploaders"]["update"]>,
-      T_shared_78,
+      T_shared_79,
       "uploaders.update result $"
     >
   >();
@@ -4792,7 +4896,7 @@ export function checkTypes(): void {
           folderId?: string | null;
           policyId?: string | null;
           visibility?: "public" | "private";
-          processingOptions?: T_shared_79 | null;
+          processingOptions?: T_shared_80 | null;
           revealDecision?: boolean;
           allowOverwrite?: boolean;
           dailyUploadLimit?: number | null;
@@ -4804,7 +4908,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["uploaders"]["ensure"]>,
-      { uploaders: T_shared_78[] },
+      { uploaders: T_shared_79[] },
       "uploaders.ensure result $"
     >
   >();
@@ -4818,7 +4922,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["projects"]["retrieveSettings"]>,
-      T_shared_81,
+      T_shared_82,
       "projects.retrieveSettings result $"
     >
   >();
@@ -4843,15 +4947,15 @@ export function checkTypes(): void {
             uncertaintyMarginPercent?: number;
             reviewMissingEvidence?: boolean;
           };
-          authorRules?: T_shared_84;
-          authorSignals?: T_shared_85;
+          authorRules?: T_shared_85;
+          authorSignals?: T_shared_86;
           origins?: string[];
           defaultFolderId?: string | null;
           humanCheck?: "off" | "invisible" | "always";
           allowUploadsFromAnyOrigin?: boolean;
           nativeApps?: boolean;
-          discussions?: T_shared_88;
-          theme?: T_shared_89;
+          discussions?: T_shared_89;
+          theme?: T_shared_90;
         };
         searchIndexingBudgetUnits?: number;
       },
@@ -4861,7 +4965,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["projects"]["replaceSettings"]>,
-      T_shared_81,
+      T_shared_82,
       "projects.replaceSettings result $"
     >
   >();
@@ -4944,7 +5048,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["projects"]["updateSettings"]>,
-      T_shared_81,
+      T_shared_82,
       "projects.updateSettings result $"
     >
   >();
@@ -4988,7 +5092,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["metadataFields"]["list"]>,
-      T_shared_91,
+      T_shared_92,
       "metadataFields.list result $"
     >
   >();
@@ -5002,7 +5106,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["metadataFields"]["retrieve"]>,
-      T_shared_92,
+      T_shared_93,
       "metadataFields.retrieve result $"
     >
   >();
@@ -5024,7 +5128,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["metadataFields"]["create"]>,
-      T_shared_92,
+      T_shared_93,
       "metadataFields.create result $"
     >
   >();
@@ -5046,7 +5150,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["metadataFields"]["update"]>,
-      T_shared_92,
+      T_shared_93,
       "metadataFields.update result $"
     >
   >();
@@ -5070,7 +5174,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["metadataFields"]["ensure"]>,
-      T_shared_91,
+      T_shared_92,
       "metadataFields.ensure result $"
     >
   >();

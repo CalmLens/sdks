@@ -197,6 +197,12 @@ const (
 	CodeCustomDomainLimitReached ErrorCode = "custom-domain/limit-reached"
 	// CodeCustomDomainUnavailable is returned with HTTP 503.
 	CodeCustomDomainUnavailable ErrorCode = "custom-domain/unavailable"
+	// CodeShareLinkNotFound is returned with HTTP 404.
+	CodeShareLinkNotFound ErrorCode = "share-link/not-found"
+	// CodeShareLinkExpiryInvalid is returned with HTTP 400.
+	CodeShareLinkExpiryInvalid ErrorCode = "share-link/expiry-invalid"
+	// CodeShareLinkLimitReached is returned with HTTP 409.
+	CodeShareLinkLimitReached ErrorCode = "share-link/limit-reached"
 	// CodeProjectOriginNotAllowed is returned with HTTP 403.
 	CodeProjectOriginNotAllowed ErrorCode = "project/origin-not-allowed"
 	// CodeClientTokenRequired is returned with HTTP 401.
@@ -452,6 +458,9 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeCustomDomainHostnameTaken:         409,
 	CodeCustomDomainLimitReached:          409,
 	CodeCustomDomainUnavailable:           503,
+	CodeShareLinkNotFound:                 404,
+	CodeShareLinkExpiryInvalid:            400,
+	CodeShareLinkLimitReached:             409,
 	CodeProjectOriginNotAllowed:           403,
 	CodeClientTokenRequired:               401,
 	CodeClientTokenInvalid:                401,

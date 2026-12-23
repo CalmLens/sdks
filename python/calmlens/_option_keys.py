@@ -24,6 +24,8 @@ NULLABLE_OPTION_KEYS: Dict[str, FrozenSet[str]] = {
     "lenses.create": frozenset({"description", "transform"}),
     "lenses.update": frozenset({"description", "transform"}),
     "metadataFields.update": frozenset({"description"}),
+    "shareLinks.create": frozenset({"expiresAt", "maxDownloads"}),
+    "shareLinks.update": frozenset({"expiresAt", "maxDownloads", "message", "password", "title"}),
     "text.classify": frozenset({"altText", "authorId", "context", "externalId", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "tags", "uploaderId", "visibility"}),
     "threads.update": frozenset({"premoderation", "title", "url"}),
     "uploaders.create": frozenset({"allowedContentTypes", "dailyUploadLimit", "folderId", "maxSizeInBytes", "policyId", "processingOptions"}),

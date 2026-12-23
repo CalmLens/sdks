@@ -51,6 +51,8 @@ module CalmLens
   class ProjectSettingsResource < Model; end
   class ProjectUsage < Model; end
   class QualifierResult < Model; end
+  class ShareLink < Model; end
+  class ShareLinkPage < Page; end
   class SignedAssetUrl < Model; end
   class SimilarAsset < Model; end
   class SimilarAssets < ItemList; end
@@ -579,6 +581,34 @@ module CalmLens
     all_score: ["allScore", nil],
     likelihood: ["likelihood", nil],
     reason: ["reason", nil]
+  )
+
+  ShareLink.declare(
+    id: ["id", nil],
+    project_id: ["projectId", nil],
+    url: ["url", nil],
+    status: ["status", nil],
+    title: ["title", nil],
+    message: ["message", nil],
+    folder_id: ["folderId", nil],
+    include_subfolders: ["includeSubfolders", nil],
+    asset_ids: ["assetIds", [:array, nil]],
+    allow_download: ["allowDownload", nil],
+    max_downloads: ["maxDownloads", nil],
+    notify_creator: ["notifyCreator", nil],
+    view_count: ["viewCount", nil],
+    download_count: ["downloadCount", nil],
+    last_viewed_at: ["lastViewedAt", nil],
+    password_protected: ["passwordProtected", nil],
+    expires_at: ["expiresAt", nil],
+    created_at: ["createdAt", nil],
+    updated_at: ["updatedAt", nil]
+  )
+
+  ShareLinkPage.declare(
+    items: ["items", [:array, [:model, "CalmLens::ShareLink"]]],
+    next_cursor: ["nextCursor", nil],
+    has_more: ["hasMore", nil]
   )
 
   SignedAssetUrl.declare(

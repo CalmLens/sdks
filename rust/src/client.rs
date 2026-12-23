@@ -726,6 +726,10 @@ impl ServerClient {
     pub fn domains(&self) -> DomainsClient<'_> {
         DomainsClient(self)
     }
+    /// Share link operations: pages that show a folder or chosen assets to anyone with the link.
+    pub fn share_links(&self) -> ShareLinksClient<'_> {
+        ShareLinksClient(self)
+    }
     /// Discussion thread operations: one thread per key.
     pub fn threads(&self) -> ThreadsClient<'_> {
         ThreadsClient(self)
@@ -2856,6 +2860,100 @@ impl DomainsClient<'_> {
             .call_empty(
                 self.0
                     .prepare_for("domains.delete", Method::DELETE, &path, &[])?,
+            )
+            .await
+    }
+}
+
+/// Share link operations. Get it from [`ServerClient::share_links`].
+///
+/// A share link is a page that shows a folder, or chosen assets, to anyone with the link. It
+/// shows only content that passed moderation. Send its `url` to people, and delete the link to
+/// stop sharing.
+#[derive(Debug, Clone, Copy)]
+pub struct ShareLinksClient<'a>(&'a ServerClient);
+impl ShareLinksClient<'_> {
+    fn path(share_link_id: &str) -> Result<String> {
+        Ok(format!("/share-links/{}", id(share_link_id)?))
+    }
+    /// One page of the project's share links, newest first. Pass the page's `next_cursor` as
+    /// `cursor` for the next page.
+    pub async fn list(&self, options: ListShareLinks) -> Result<ShareLinkPage> {
+        let mut query = Query::default();
+        query.opt("cursor", options.cursor.as_ref());
+        query.opt("pageSize", options.page_size);
+        query.opt("folderId", options.folder_id.as_ref());
+        let request = self.0.prepare_for(
+            "shareLinks.list",
+            Method::GET,
+            &self.0.project_path("share-links")?,
+            &query.0,
+        )?;
+        self.0.call(request).await
+    }
+    /// Every share link of the project from `options.cursor` on, ending and failing like
+    /// [`AssetsClient::iterate`].
+    pub fn iterate(&self, options: ListShareLinks) -> BoxStream<'static, Result<ShareLink>> {
+        let client = self.0.clone();
+        paginate(
+            options,
+            |options| options.cursor.clone(),
+            move |options| {
+                let client = client.clone();
+                async move {
+                    let page = client.share_links().list(options.clone()).await?;
+                    let next =
+                        next_cursor(&page.items, page.has_more, &page.next_cursor).map(|cursor| {
+                            ListShareLinks {
+                                cursor: Some(cursor),
+                                ..options
+                            }
+                        });
+                    Ok((page.items, next))
+                }
+            },
+        )
+    }
+    /// Shares a folder or chosen assets, for seven days unless the options say otherwise. A
+    /// project has at most 1,000 share links (`share-link/limit-reached`).
+    pub async fn create(&self, options: CreateShareLink) -> Result<ShareLink> {
+        let request = self
+            .0
+            .prepare_for(
+                "shareLinks.create",
+                Method::POST,
+                &self.0.project_path("share-links")?,
+                &[],
+            )?
+            .json(&options)?;
+        self.0.call(request).await
+    }
+    /// Retrieves a share link, with its current status.
+    pub async fn retrieve(&self, options: ShareLinkId) -> Result<ShareLink> {
+        let path = Self::path(&options.share_link_id)?;
+        self.0
+            .call(
+                self.0
+                    .prepare_for("shareLinks.retrieve", Method::GET, &path, &[])?,
+            )
+            .await
+    }
+    /// Changes a share link's text, downloads, password or expiry. Its URL stays the same.
+    pub async fn update(&self, options: UpdateShareLink) -> Result<ShareLink> {
+        let path = Self::path(&options.share_link_id)?;
+        let request = self
+            .0
+            .prepare_for("shareLinks.update", Method::PATCH, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
+    }
+    /// Stops sharing: the page and its files no longer open. The assets stay.
+    pub async fn delete(&self, options: ShareLinkId) -> Result<()> {
+        let path = Self::path(&options.share_link_id)?;
+        self.0
+            .call_empty(
+                self.0
+                    .prepare_for("shareLinks.delete", Method::DELETE, &path, &[])?,
             )
             .await
     }

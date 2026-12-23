@@ -791,6 +791,63 @@ extension CalmLensServerClient.Projects {
   }
 }
 
+extension CalmLensServerClient.ShareLinks {
+  /// Get a page of the project's share links, newest first. With access to one folder only, pass its `folderId`.
+  /// `GET /share-links`
+  public func list(_ options: ShareLinksListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> ShareLinkPage {
+    try await client.send(
+      "shareLinks.list", method: "GET", path: "/projects/\(try client.projectSegment())/share-links",
+      options: options, query: ["cursor", "pageSize", "folderId"], body: false,
+      requestOptions: requestOptions)
+  }
+
+  /// Every item of `list`, fetching each page as the loop reaches it.
+  public func iterate(_ options: ShareLinksListOptions = .init(), requestOptions: RequestOptions = .init()) -> CalmLensPages<ShareLink> {
+    CalmLensPages(firstCursor: options.cursor) { cursor in
+      var options = options
+      options.cursor = cursor
+      let page = try await self.list(options, requestOptions: requestOptions)
+      return (page.items, page.nextCursor, page.hasMore)
+    }
+  }
+
+  /// Create a page that shares chosen assets, or a folder, with anyone who has its link. It shows only content that passed moderation.
+  /// `POST /share-links`
+  public func create(_ options: ShareLinksCreateOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> ShareLink {
+    try await client.send(
+      "shareLinks.create", method: "POST", path: "/projects/\(try client.projectSegment())/share-links",
+      options: options, query: [], body: true,
+      requestOptions: requestOptions)
+  }
+
+  /// Get a share link by ID.
+  /// `GET /share-links/:shareLinkId`
+  public func retrieve(_ shareLinkId: String, requestOptions: RequestOptions = .init()) async throws -> ShareLink {
+    try await client.send(
+      "shareLinks.retrieve", method: "GET", path: "/share-links/\(try PathSegment.encode(shareLinkId))",
+      options: NoOptions(), query: [], body: false,
+      requestOptions: requestOptions)
+  }
+
+  /// Change a share link's heading, message, password, expiry, downloads or emails.
+  /// `PATCH /share-links/:shareLinkId`
+  public func update(_ shareLinkId: String, _ options: ShareLinksUpdateOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> ShareLink {
+    try await client.send(
+      "shareLinks.update", method: "PATCH", path: "/share-links/\(try PathSegment.encode(shareLinkId))",
+      options: options, query: [], body: true,
+      requestOptions: requestOptions)
+  }
+
+  /// Stop sharing: the page and the files opened from it stop working within a minute. The assets stay in the project.
+  /// `DELETE /share-links/:shareLinkId`
+  public func delete(_ shareLinkId: String, requestOptions: RequestOptions = .init()) async throws {
+    try await client.send(
+      "shareLinks.delete", method: "DELETE", path: "/share-links/\(try PathSegment.encode(shareLinkId))",
+      options: NoOptions(), query: [], body: false,
+      requestOptions: requestOptions, as: EmptyResponse.self).discard()
+  }
+}
+
 extension CalmLensServerClient.Threads {
   /// Get a page of a project's discussion threads, newest first.
   /// `GET /threads`

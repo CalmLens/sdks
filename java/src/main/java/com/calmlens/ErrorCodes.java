@@ -217,6 +217,12 @@ public final class ErrorCodes {
   public static final String CUSTOM_DOMAIN_LIMIT_REACHED = "custom-domain/limit-reached";
   /** {@code custom-domain/unavailable} (HTTP 503). */
   public static final String CUSTOM_DOMAIN_UNAVAILABLE = "custom-domain/unavailable";
+  /** {@code share-link/not-found} (HTTP 404). */
+  public static final String SHARE_LINK_NOT_FOUND = "share-link/not-found";
+  /** {@code share-link/expiry-invalid} (HTTP 400). */
+  public static final String SHARE_LINK_EXPIRY_INVALID = "share-link/expiry-invalid";
+  /** {@code share-link/limit-reached} (HTTP 409). */
+  public static final String SHARE_LINK_LIMIT_REACHED = "share-link/limit-reached";
   /** {@code project/origin-not-allowed} (HTTP 403). */
   public static final String PROJECT_ORIGIN_NOT_ALLOWED = "project/origin-not-allowed";
   /** {@code client-token/required} (HTTP 401). */
@@ -494,6 +500,9 @@ public final class ErrorCodes {
       Map.entry(CUSTOM_DOMAIN_HOSTNAME_TAKEN, 409),
       Map.entry(CUSTOM_DOMAIN_LIMIT_REACHED, 409),
       Map.entry(CUSTOM_DOMAIN_UNAVAILABLE, 503),
+      Map.entry(SHARE_LINK_NOT_FOUND, 404),
+      Map.entry(SHARE_LINK_EXPIRY_INVALID, 400),
+      Map.entry(SHARE_LINK_LIMIT_REACHED, 409),
       Map.entry(PROJECT_ORIGIN_NOT_ALLOWED, 403),
       Map.entry(CLIENT_TOKEN_REQUIRED, 401),
       Map.entry(CLIENT_TOKEN_INVALID, 401),

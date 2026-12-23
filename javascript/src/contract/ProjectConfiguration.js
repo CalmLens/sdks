@@ -1,5 +1,5 @@
 import "./esm-EXxDXn3p.js";
-import { t as EXAMPLE_IDS } from "./Ids-C_WHrin2.js";
+import { t as EXAMPLE_IDS } from "./Ids-CXPtaPkt.js";
 import { n as DEFAULT_SITE_THEME_PALETTE } from "./SiteTheme-Nrg5W0XV.js";
 EXAMPLE_IDS.upl, EXAMPLE_IDS.proj, EXAMPLE_IDS.user;
 /** Restores `null` values on nested nullable fields after RFC 7396 `applyMergePatch`. */

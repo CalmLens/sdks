@@ -149,7 +149,7 @@ fn is_visible(status: &Value) -> bool {
     status == "published" || status == "limited"
 }
 
-fn utf16_len(text: &str) -> usize {
+pub(super) fn utf16_len(text: &str) -> usize {
     text.encode_utf16().count()
 }
 
@@ -237,7 +237,7 @@ pub(super) fn check_string(
 }
 
 /// An integer field of `min` to `max`.
-fn check_integer(value: Option<&Value>, path: &str, min: f64, max: f64) -> Outcome<()> {
+pub(super) fn check_integer(value: Option<&Value>, path: &str, min: f64, max: f64) -> Outcome<()> {
     if !is_integer(value) {
         return Err(validation(IssueCode::InvalidType, path, value));
     }

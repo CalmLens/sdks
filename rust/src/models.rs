@@ -10556,6 +10556,388 @@ impl UpdateCustomDomain {
 }
 
 string_enum! {
+    /// Whether a share link still opens.
+    ShareLinkStatus {
+        /// The link opens.
+        Active = "active",
+        /// Its `expires_at` has passed.
+        Expired = "expired",
+    }
+}
+
+/// A page that shows a folder, or chosen assets, to anyone who has its `url`. It shows only
+/// content that passed moderation.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ShareLink {
+    /// The share link ID.
+    pub id: String,
+    /// The project whose content the link shares.
+    pub project_id: String,
+    /// The page to send to people.
+    pub url: String,
+    /// `Active` while the link opens, `Expired` once `expires_at` has passed.
+    pub status: ShareLinkStatus,
+    /// The page's heading.
+    #[serde(default)]
+    pub title: Option<String>,
+    /// A message shown under the heading.
+    #[serde(default)]
+    pub message: Option<String>,
+    /// The shared folder, whose current contents the page shows; `None` for chosen assets.
+    #[serde(default)]
+    pub folder_id: Option<String>,
+    /// Whether a shared folder's subfolders open too.
+    pub include_subfolders: bool,
+    /// The shared assets; `None` for a folder.
+    #[serde(default)]
+    pub asset_ids: Option<Vec<String>>,
+    /// Whether visitors can download the uploaded files.
+    pub allow_download: bool,
+    /// How many downloads the link allows; `None` for no limit. The page still opens once they are used.
+    #[serde(default)]
+    pub max_downloads: Option<u64>,
+    /// Whether the link's creator is emailed when it is first opened and first downloaded from.
+    /// Always `false` for a link created with an API key.
+    pub notify_creator: bool,
+    /// How many times the page has been opened.
+    pub view_count: u64,
+    /// How many downloads visitors have started.
+    pub download_count: u64,
+    /// When the page was last opened, in milliseconds since the Unix epoch; `None` if it hasn't been.
+    #[serde(default)]
+    pub last_viewed_at: Option<u64>,
+    /// Whether the page asks for a password.
+    pub password_protected: bool,
+    /// When the link stops opening, in milliseconds since the Unix epoch; `None` for never.
+    #[serde(default)]
+    pub expires_at: Option<u64>,
+    /// Milliseconds since the Unix epoch.
+    pub created_at: u64,
+    /// Milliseconds since the Unix epoch.
+    #[serde(default)]
+    pub updated_at: Option<u64>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<ShareLink, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+impl ShareLink {
+    /// An active link with `id` and `url`, e.g. for a mock response.
+    pub fn new(id: impl Into<String>, url: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            url: url.into(),
+            status: ShareLinkStatus::Active,
+            allow_download: true,
+            ..Self::default()
+        }
+    }
+}
+
+/// A page of a project's share links, newest first.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ShareLinkPage {
+    /// The links on this page.
+    #[serde(default)]
+    pub items: Vec<ShareLink>,
+    /// The cursor for the next page, or None.
+    #[serde(default)]
+    pub next_cursor: Option<String>,
+    /// Whether another page follows.
+    pub has_more: bool,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<ShareLinkPage, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+
+responded_models!(ShareLink, ShareLinkPage);
+
+/// Options for one page of a project's share links, newest first.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ListShareLinks {
+    /// The previous page's `next_cursor`; omit for the first page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+    /// Links per page, 1 to 100 (the API's default is 50).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_size: Option<u32>,
+    /// Only links to this folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder_id: Option<String>,
+}
+impl ListShareLinks {
+    /// Options with nothing set; set them with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// The previous page's `next_cursor`; omit for the first page.
+    pub fn cursor(mut self, value: impl Into<String>) -> Self {
+        self.cursor = Some(value.into());
+        self
+    }
+    /// Links per page, 1 to 100 (the API's default is 50).
+    pub fn page_size(mut self, value: u32) -> Self {
+        self.page_size = Some(value);
+        self
+    }
+    /// Only links to this folder.
+    pub fn folder_id(mut self, value: impl Into<String>) -> Self {
+        self.folder_id = Some(value.into());
+        self
+    }
+}
+
+/// Options for sharing a folder ([`CreateShareLink::folder`]) or chosen assets
+/// ([`CreateShareLink::assets`]).
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CreateShareLink {
+    /// The folder to share.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder_id: Option<String>,
+    /// Whether the folder's subfolders open too (the API's default is `true`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub include_subfolders: Option<bool>,
+    /// The assets to share, up to 100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asset_ids: Option<Vec<String>>,
+    /// The page's heading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// A message shown under the heading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    /// Whether visitors can download the uploaded files (the API's default is `true`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_download: Option<bool>,
+    /// How many downloads the link allows, up to 1,000,000: no limit when missing or `Patch::Null`.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub max_downloads: Patch<u64>,
+    /// Ignored with an API key, which has nobody to email.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notify_creator: Option<bool>,
+    /// A password the page asks for, of 6 to 128 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password: Option<String>,
+    /// When the link stops opening, in milliseconds since the Unix epoch: seven days from now when
+    /// missing, never with `Patch::Null`.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub expires_at: Patch<u64>,
+}
+impl CreateShareLink {
+    /// Shares folder `folder_id`, including files added to it later.
+    pub fn folder(folder_id: impl Into<String>) -> Self {
+        Self {
+            folder_id: Some(folder_id.into()),
+            ..Self::default()
+        }
+    }
+    /// Shares up to 100 assets.
+    pub fn assets(asset_ids: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        Self {
+            asset_ids: Some(asset_ids.into_iter().map(Into::into).collect()),
+            ..Self::default()
+        }
+    }
+    /// Whether the folder's subfolders open too.
+    pub fn include_subfolders(mut self, value: bool) -> Self {
+        self.include_subfolders = Some(value);
+        self
+    }
+    /// The page's heading.
+    pub fn title(mut self, value: impl Into<String>) -> Self {
+        self.title = Some(value.into());
+        self
+    }
+    /// A message shown under the heading.
+    pub fn message(mut self, value: impl Into<String>) -> Self {
+        self.message = Some(value.into());
+        self
+    }
+    /// Whether visitors can download the uploaded files.
+    pub fn allow_download(mut self, value: bool) -> Self {
+        self.allow_download = Some(value);
+        self
+    }
+    /// How many downloads the link allows, up to 1,000,000.
+    pub fn max_downloads(mut self, value: u64) -> Self {
+        self.max_downloads = Patch::Value(value);
+        self
+    }
+    /// Ignored with an API key, which has nobody to email.
+    pub fn notify_creator(mut self, value: bool) -> Self {
+        self.notify_creator = Some(value);
+        self
+    }
+    /// A password the page asks for, of 6 to 128 characters.
+    pub fn password(mut self, value: impl Into<String>) -> Self {
+        self.password = Some(value.into());
+        self
+    }
+    /// When the link stops opening, in milliseconds since the Unix epoch.
+    pub fn expires_at(mut self, value: u64) -> Self {
+        self.expires_at = Patch::Value(value);
+        self
+    }
+    /// Keeps the link open until it is deleted, instead of for seven days.
+    pub fn never_expires(mut self) -> Self {
+        self.expires_at = Patch::Null;
+        self
+    }
+}
+
+/// Identifies a share link.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ShareLinkId {
+    /// The share link ID.
+    pub share_link_id: String,
+}
+impl ShareLinkId {
+    /// Identifies share link `share_link_id`.
+    pub fn new(share_link_id: impl Into<String>) -> Self {
+        Self {
+            share_link_id: share_link_id.into(),
+        }
+    }
+}
+impl From<&str> for ShareLinkId {
+    fn from(value: &str) -> Self {
+        Self::new(value)
+    }
+}
+impl From<String> for ShareLinkId {
+    fn from(value: String) -> Self {
+        Self::new(value)
+    }
+}
+impl From<&String> for ShareLinkId {
+    fn from(value: &String) -> Self {
+        Self::new(value)
+    }
+}
+
+/// Changes to a share link. Fields left out stay; `Patch::Null` removes the title, message,
+/// download limit, password or expiry.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct UpdateShareLink {
+    /// The share link ID.
+    #[serde(skip_serializing)]
+    pub share_link_id: String,
+    /// The page's heading.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub title: Patch<String>,
+    /// The message shown under the heading.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub message: Patch<String>,
+    /// Whether visitors can download the uploaded files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_download: Option<bool>,
+    /// How many downloads the link allows, up to 1,000,000, counting those already made.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub max_downloads: Patch<u64>,
+    /// Whether to email the link's creator. Stays `false` for a link created with an API key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notify_creator: Option<bool>,
+    /// The password the page asks for. Everyone must enter a new one again.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub password: Patch<String>,
+    /// When the link stops opening, in milliseconds since the Unix epoch.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub expires_at: Patch<u64>,
+}
+impl UpdateShareLink {
+    /// Options with `share_link_id`; set the changes with the methods below, or a field to
+    /// `Patch::Null` to clear it.
+    pub fn new(share_link_id: impl Into<String>) -> Self {
+        Self {
+            share_link_id: share_link_id.into(),
+            title: Patch::Missing,
+            message: Patch::Missing,
+            allow_download: None,
+            max_downloads: Patch::Missing,
+            notify_creator: None,
+            password: Patch::Missing,
+            expires_at: Patch::Missing,
+        }
+    }
+    /// The page's heading.
+    pub fn title(mut self, value: impl Into<String>) -> Self {
+        self.title = Patch::Value(value.into());
+        self
+    }
+    /// The message shown under the heading.
+    pub fn message(mut self, value: impl Into<String>) -> Self {
+        self.message = Patch::Value(value.into());
+        self
+    }
+    /// Whether visitors can download the uploaded files.
+    pub fn allow_download(mut self, value: bool) -> Self {
+        self.allow_download = Some(value);
+        self
+    }
+    /// How many downloads the link allows, up to 1,000,000, counting those already made.
+    pub fn max_downloads(mut self, value: u64) -> Self {
+        self.max_downloads = Patch::Value(value);
+        self
+    }
+    /// Whether to email the link's creator. Stays `false` for a link created with an API key.
+    pub fn notify_creator(mut self, value: bool) -> Self {
+        self.notify_creator = Some(value);
+        self
+    }
+    /// The password the page asks for.
+    pub fn password(mut self, value: impl Into<String>) -> Self {
+        self.password = Patch::Value(value.into());
+        self
+    }
+    /// When the link stops opening, in milliseconds since the Unix epoch.
+    pub fn expires_at(mut self, value: u64) -> Self {
+        self.expires_at = Patch::Value(value);
+        self
+    }
+}
+
+string_enum! {
     /// The status an imported post keeps.
     DiscussionImportStatus {
         /// Shown.

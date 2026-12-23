@@ -31,6 +31,8 @@ import type {
   PolicyPage,
   ProjectSettingsResource,
   ProjectUsage,
+  ShareLink,
+  ShareLinkPage,
   UploadedAsset,
   Uploader,
   UploaderDefinition,
@@ -106,6 +108,14 @@ import {
   MAX_IMAGE_UPLOAD_BYTES,
   normalizeUploadMimeType,
 } from "../contract/SharedConstants.js";
+import {
+  SHARE_LINK_DEFAULT_LIFETIME_MS,
+  SHARE_LINK_MAX_ASSETS,
+  SHARE_LINK_MAX_DOWNLOAD_LIMIT,
+  SHARE_LINK_PASSWORD_MAX_LENGTH,
+  SHARE_LINK_PASSWORD_MIN_LENGTH,
+  SHARE_LINKS_MAX_PER_PROJECT,
+} from "../contract/ShareLink.js";
 import {
   DEFAULT_SITE_THEME,
   type ProjectTheme,
@@ -202,6 +212,11 @@ const MOCK_OPERATIONS = [
   "domains.retrieve",
   "domains.update",
   "domains.delete",
+  "shareLinks.list",
+  "shareLinks.create",
+  "shareLinks.retrieve",
+  "shareLinks.update",
+  "shareLinks.delete",
   "threads.list",
   "threads.retrieve",
   "threads.update",
@@ -1321,6 +1336,27 @@ type MockImportLine = {
 
 const DOMAIN_CREATE_KEYS: readonly string[] = ["hostname", "cloudinaryPaths"];
 const DOMAIN_UPDATE_KEYS: readonly string[] = ["cloudinaryPaths"];
+const SHARE_LINK_CREATE_KEYS: readonly string[] = [
+  "folderId",
+  "includeSubfolders",
+  "assetIds",
+  "title",
+  "message",
+  "allowDownload",
+  "maxDownloads",
+  "notifyCreator",
+  "password",
+  "expiresAt",
+];
+const SHARE_LINK_UPDATE_KEYS: readonly string[] = [
+  "title",
+  "message",
+  "allowDownload",
+  "maxDownloads",
+  "notifyCreator",
+  "password",
+  "expiresAt",
+];
 /** A custom domain's hostname: a subdomain, ending in an alphabetic top-level domain (CustomDomain.ts). */
 const DOMAIN_HOSTNAME_PATTERN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}$/;
 const DOMAIN_HOSTNAME_MAX_LENGTH = 253;
@@ -1687,6 +1723,8 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
         return ["posts.list"];
       case "domains":
         return method === "GET" ? ["domains.list"] : ["domains.create"];
+      case "share-links":
+        return method === "GET" ? ["shareLinks.list"] : ["shareLinks.create"];
       case "hash-lists":
         return method === "GET" ? ["hashLists.list"] : ["hashLists.create"];
       case "policy":
@@ -1770,6 +1808,13 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
       : method === "PATCH"
         ? ["domains.update"]
         : ["domains.delete"];
+  }
+  if (root === "share-links" && segments.length === 2) {
+    return method === "GET"
+      ? ["shareLinks.retrieve"]
+      : method === "PATCH"
+        ? ["shareLinks.update"]
+        : ["shareLinks.delete"];
   }
   if (root === "lenses" && segments[1] !== undefined) {
     return method === "GET"
@@ -1890,6 +1935,7 @@ const SUCCESS_STATUS: Partial<Record<MockCalmLensOperation, number>> = {
   "folders.create": 201,
   "hashLists.create": 201,
   "domains.create": 201,
+  "shareLinks.create": 201,
   "policies.create": 201,
   "uploaders.create": 201,
   "metadataFields.create": 201,
@@ -2893,6 +2939,10 @@ export class MockCalmLensApi {
           return [200, this.listDomains(request.query)];
         case "POST domains":
           return [201, this.createDomain(this.json(request))];
+        case "GET share-links":
+          return [200, await this.listShareLinks(request.query)];
+        case "POST share-links":
+          return [201, await this.createShareLink(this.json(request))];
         case "GET hash-lists":
           return [200, this.listHashLists(request.query)];
         case "POST hash-lists":
@@ -3016,6 +3066,16 @@ export class MockCalmLensApi {
           return [200, this.updateDomain(id, this.json(request))];
         case "DELETE":
           return [200, this.deleteDomain(id)];
+      }
+    }
+    if (root === "share-links" && id !== undefined && action === undefined) {
+      switch (method) {
+        case "GET":
+          return [200, this.toShareLink(this.findShareLink(id))];
+        case "PATCH":
+          return [200, this.updateShareLink(id, this.json(request))];
+        case "DELETE":
+          return [200, this.deleteShareLink(id)];
       }
     }
     if (root === "lenses" && id !== undefined && action === undefined) {
@@ -3757,6 +3817,173 @@ export class MockCalmLensApi {
   private deleteDomain(domainId: string): Record<string, never> {
     this.findDomain(domainId);
     this.domains.delete(domainId);
+    return {};
+  }
+
+  // ---- Share links ---------------------------------------------------------------------------
+  // Links live in memory, as ShareLinks.ts keeps them. The mock serves no share pages: `url` is a
+  // link of the API's shape that opens nothing.
+
+  private readonly shareLinks = new Map<string, Omit<ShareLink, "status">>();
+
+  private findShareLink(shareLinkId: string) {
+    const link = this.shareLinks.get(shareLinkId);
+    if (!link) throw fail(API_ERROR_CODES.SHARE_LINK_NOT_FOUND);
+    return link;
+  }
+
+  private toShareLink(link: Omit<ShareLink, "status">): ShareLink {
+    const expired = link.expiresAt !== null && link.expiresAt <= this.now();
+    return { ...link, status: expired ? "expired" : "active" };
+  }
+
+  /** The settings a new link and an update share. Only an update takes `null` for the text and password. */
+  private checkShareLinkSettings(body: Record<string, unknown>, nullable: boolean) {
+    const text = (path: string, min: number, max: number) => {
+      const value = body[path];
+      if (value === undefined || (nullable && value === null)) return value;
+      return checkString(value, path, min, max);
+    };
+    const title = text("title", 1, 120);
+    const message = text("message", 1, 1000);
+    const { allowDownload, maxDownloads, notifyCreator, password, expiresAt } = body;
+    if (allowDownload !== undefined && typeof allowDownload !== "boolean")
+      throw invalidField("validation/invalid-type", "allowDownload", allowDownload);
+    if (maxDownloads !== undefined && maxDownloads !== null)
+      checkInteger(maxDownloads, "maxDownloads", 1, SHARE_LINK_MAX_DOWNLOAD_LIMIT);
+    // Checked but not kept: an API key has nobody to email.
+    if (notifyCreator !== undefined && typeof notifyCreator !== "boolean")
+      throw invalidField("validation/invalid-type", "notifyCreator", notifyCreator);
+    if (password !== undefined && !(nullable && password === null)) {
+      if (typeof password !== "string")
+        throw invalidField("validation/invalid-type", "password", password);
+      if (password.length < SHARE_LINK_PASSWORD_MIN_LENGTH)
+        throw invalidField("validation/too-small", "password", password);
+      if (password.length > SHARE_LINK_PASSWORD_MAX_LENGTH)
+        throw invalidField("validation/too-big", "password", password);
+    }
+    return {
+      ...(title !== undefined && { title }),
+      ...(message !== undefined && { message }),
+      ...(allowDownload !== undefined && { allowDownload }),
+      ...(maxDownloads !== undefined && { maxDownloads: maxDownloads as number | null }),
+      ...(password !== undefined && { passwordProtected: password !== null }),
+      ...(expiresAt !== undefined && {
+        expiresAt:
+          expiresAt === null
+            ? null
+            : checkInteger(expiresAt, "expiresAt", 1, Number.MAX_SAFE_INTEGER),
+      }),
+    };
+  }
+
+  private requireFutureExpiry(expiresAt: number | null | undefined) {
+    if (typeof expiresAt === "number" && expiresAt <= this.now())
+      throw fail(API_ERROR_CODES.SHARE_LINK_EXPIRY_INVALID);
+  }
+
+  /** `GET /projects/:projectId/share-links`: newest first, or only a folder's with `folderId`. */
+  private async listShareLinks(query: URLSearchParams): Promise<ShareLinkPage> {
+    const page = this.cursorPageQuery(query, ["folderId"]);
+    const folderId = query.get("folderId") ?? undefined;
+    await this.checkProjectFolderId(folderId, "folderId");
+    const links = [...this.shareLinks.values()]
+      .filter((link) => folderId === undefined || link.folderId === folderId)
+      .map((link) => this.toShareLink(link));
+    return createPage(links, page, {
+      scope: `share-links:${this.projectId}:${folderId ?? ""}`,
+      fail: this.pageFailure,
+    });
+  }
+
+  /**
+   * `POST /projects/:projectId/share-links`: shares one of the project's folders, or up to 100 of
+   * its assets, for seven days unless `expiresAt` says otherwise.
+   */
+  private async createShareLink(body: Record<string, unknown>): Promise<ShareLink> {
+    rejectUnknownKeys(body, "", SHARE_LINK_CREATE_KEYS);
+    const { folderId, includeSubfolders, assetIds } = body;
+    if (folderId !== undefined && typeof folderId !== "string")
+      throw invalidField("validation/invalid-type", "folderId", folderId);
+    if (folderId !== undefined && !isId(folderId, "fldr"))
+      throw invalidField("validation/invalid-format", "folderId", folderId);
+    if (includeSubfolders !== undefined && typeof includeSubfolders !== "boolean")
+      throw invalidField("validation/invalid-type", "includeSubfolders", includeSubfolders);
+    if (assetIds !== undefined) {
+      if (!Array.isArray(assetIds))
+        throw invalidField("validation/invalid-type", "assetIds", assetIds);
+      if (assetIds.length === 0) throw invalidField("validation/too-small", "assetIds", assetIds);
+      if (assetIds.length > SHARE_LINK_MAX_ASSETS)
+        throw invalidField("validation/too-big", "assetIds", assetIds);
+      assetIds.forEach((assetId: unknown, index) => {
+        if (typeof assetId !== "string")
+          throw invalidField("validation/invalid-type", `assetIds.${index}`, assetId);
+        if (!isId(assetId, "asset"))
+          throw invalidField("validation/invalid-format", `assetIds.${index}`, assetId);
+      });
+    }
+    const settings = this.checkShareLinkSettings(body, false);
+    if ((folderId !== undefined) === (assetIds !== undefined))
+      throw invalidField("validation/invalid-value", "", body);
+
+    const ids = assetIds && [...new Set(assetIds as string[])];
+    if (folderId !== undefined) await this.findOwnFolder(folderId);
+    if (ids) {
+      const found = await Promise.all(ids.map((id) => this.databaseStorage.getAsset(id)));
+      const missing = ids.filter((_, index) => {
+        const asset = found[index];
+        return !asset || asset.projectId !== this.projectId || asset.trashedAt || asset.parentId;
+      });
+      if (missing.length > 0)
+        throw fail(API_ERROR_CODES.ASSET_NOT_FOUND, { details: { assetIds: missing } });
+    }
+    this.requireFutureExpiry(settings.expiresAt);
+    if (this.shareLinks.size >= SHARE_LINKS_MAX_PER_PROJECT)
+      throw fail(API_ERROR_CODES.SHARE_LINK_LIMIT_REACHED, {
+        details: { limit: SHARE_LINKS_MAX_PER_PROJECT },
+      });
+    const now = this.now();
+    const id = this.createId("shr");
+    const link: Omit<ShareLink, "status"> = {
+      id,
+      projectId: this.projectId,
+      url: `https://mock.calmlens.page/${id.slice("shr_".length)}`,
+      title: null,
+      message: null,
+      folderId: folderId ?? null,
+      includeSubfolders: folderId !== undefined && (includeSubfolders ?? true),
+      assetIds: ids ?? null,
+      allowDownload: true,
+      maxDownloads: null,
+      notifyCreator: false,
+      viewCount: 0,
+      downloadCount: 0,
+      lastViewedAt: null,
+      passwordProtected: false,
+      expiresAt: now + SHARE_LINK_DEFAULT_LIFETIME_MS,
+      createdAt: now,
+      updatedAt: now,
+      ...settings,
+    };
+    this.shareLinks.set(id, link);
+    return this.toShareLink(link);
+  }
+
+  /** `PATCH /share-links/:shareLinkId`: changes only what the body holds. */
+  private updateShareLink(shareLinkId: string, body: Record<string, unknown>): ShareLink {
+    rejectUnknownKeys(body, "", SHARE_LINK_UPDATE_KEYS);
+    const settings = this.checkShareLinkSettings(body, true);
+    const link = this.findShareLink(shareLinkId);
+    this.requireFutureExpiry(settings.expiresAt);
+    const updated = { ...link, ...settings, updatedAt: this.now() };
+    this.shareLinks.set(shareLinkId, updated);
+    return this.toShareLink(updated);
+  }
+
+  /** `DELETE /share-links/:shareLinkId`: the page stops opening; its assets stay. */
+  private deleteShareLink(shareLinkId: string): Record<string, never> {
+    this.findShareLink(shareLinkId);
+    this.shareLinks.delete(shareLinkId);
     return {};
   }
 

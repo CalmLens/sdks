@@ -851,6 +851,81 @@
       }
     },
     {
+      "id": "shareLinks.list",
+      "kind": "method",
+      "description": "Get a page of the project's share links, newest first. With access to one folder only, pass its `folderId`.",
+      "names": {
+        "javascript": "shareLinks.list",
+        "python": "share_links.list",
+        "go": "ShareLinks.List",
+        "rust": "share_links().list",
+        "java": "shareLinks().list",
+        "ruby": "share_links.list",
+        "php": "shareLinks->list",
+        "swift": "shareLinks.list"
+      }
+    },
+    {
+      "id": "shareLinks.create",
+      "kind": "method",
+      "description": "Create a page that shares chosen assets, or a folder, with anyone who has its link. It shows only content that passed moderation.",
+      "names": {
+        "javascript": "shareLinks.create",
+        "python": "share_links.create",
+        "go": "ShareLinks.Create",
+        "rust": "share_links().create",
+        "java": "shareLinks().create",
+        "ruby": "share_links.create",
+        "php": "shareLinks->create",
+        "swift": "shareLinks.create"
+      }
+    },
+    {
+      "id": "shareLinks.retrieve",
+      "kind": "method",
+      "description": "Get a share link by ID",
+      "names": {
+        "javascript": "shareLinks.retrieve",
+        "python": "share_links.retrieve",
+        "go": "ShareLinks.Retrieve",
+        "rust": "share_links().retrieve",
+        "java": "shareLinks().retrieve",
+        "ruby": "share_links.retrieve",
+        "php": "shareLinks->retrieve",
+        "swift": "shareLinks.retrieve"
+      }
+    },
+    {
+      "id": "shareLinks.update",
+      "kind": "method",
+      "description": "Change a share link's heading, message, password, expiry, downloads or emails",
+      "names": {
+        "javascript": "shareLinks.update",
+        "python": "share_links.update",
+        "go": "ShareLinks.Update",
+        "rust": "share_links().update",
+        "java": "shareLinks().update",
+        "ruby": "share_links.update",
+        "php": "shareLinks->update",
+        "swift": "shareLinks.update"
+      }
+    },
+    {
+      "id": "shareLinks.delete",
+      "kind": "method",
+      "description": "Stop sharing: the page and the files opened from it stop working within a minute. The assets stay in the project.",
+      "names": {
+        "javascript": "shareLinks.delete",
+        "python": "share_links.delete",
+        "go": "ShareLinks.Delete",
+        "rust": "share_links().delete",
+        "java": "shareLinks().delete",
+        "ruby": "share_links.delete",
+        "php": "shareLinks->delete",
+        "swift": "shareLinks.delete"
+      }
+    },
+    {
       "id": "hashLists.list",
       "kind": "method",
       "description": "Get a page of a project's hash lists, newest first",
@@ -1658,6 +1733,21 @@
         "ruby": "domains.list",
         "php": "domains->each",
         "swift": "domains.iterate"
+      }
+    },
+    {
+      "id": "shareLinks.iterate",
+      "kind": "method",
+      "description": "Iterates every share link of the project across pages.",
+      "names": {
+        "javascript": "shareLinks.list",
+        "python": "share_links.iter",
+        "go": "ShareLinks.ListAll",
+        "rust": "share_links().iterate",
+        "java": "shareLinks().iterate",
+        "ruby": "share_links.list",
+        "php": "shareLinks->each",
+        "swift": "shareLinks.iterate"
       }
     },
     {
@@ -3487,6 +3577,27 @@
       "retryable": true,
       "local": false,
       "kind": "server"
+    },
+    {
+      "code": "share-link/not-found",
+      "status": 404,
+      "retryable": false,
+      "local": false,
+      "kind": "not-found"
+    },
+    {
+      "code": "share-link/expiry-invalid",
+      "status": 400,
+      "retryable": false,
+      "local": false,
+      "kind": "bad-request"
+    },
+    {
+      "code": "share-link/limit-reached",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
     },
     {
       "code": "project/origin-not-allowed",

@@ -407,6 +407,32 @@ module CalmLens
     def likelihood: () -> likelihood?
     def reason: () -> not_evaluated_reason?
   end
+  class ShareLink < Model
+    def id: () -> String
+    def project_id: () -> String
+    def url: () -> String
+    def status: () -> ("active" | "expired")
+    def title: () -> String?
+    def message: () -> String?
+    def folder_id: () -> String?
+    def include_subfolders: () -> bool
+    def asset_ids: () -> Array[String]?
+    def allow_download: () -> bool
+    def max_downloads: () -> Integer?
+    def notify_creator: () -> bool
+    def view_count: () -> Integer
+    def download_count: () -> Integer
+    def last_viewed_at: () -> Integer?
+    def password_protected: () -> bool
+    def expires_at: () -> Integer?
+    def created_at: () -> Integer
+    def updated_at: () -> Integer?
+  end
+  class ShareLinkPage < Page[ShareLink]
+    def items: () -> Array[ShareLink]
+    def next_cursor: () -> String?
+    def has_more: () -> bool
+  end
   class SignedAssetUrl < Model
     def url: () -> String
     def expires_at: () -> Integer

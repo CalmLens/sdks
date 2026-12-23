@@ -54,7 +54,7 @@ from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, Bun
                     DiscussionImportLineParams,
                     DiscussionImportResult, DiscussionPostPage, DiscussionPremoderation, DiscussionSettingsParams, DiscussionPostStatus, SiteThemeParams,
                     DiscussionThread, DiscussionThreadPage, DiscussionThreadStatus,
-                    CustomDomain, CustomDomainPage,
+                    CustomDomain, CustomDomainPage, ShareLink, ShareLinkPage,
                     PolicySettings, LensPage, AssetTimelineSegment, EnsureUploadersResponse,
                     MetadataField, MetadataFieldDefinition, MetadataFieldIcon, MetadataFieldsResource, MetadataFieldType,
                     MetadataInput,
@@ -1556,6 +1556,7 @@ class CalmLensServerClient:
         self.client_tokens, self.authors = ClientTokens(self), Authors(self)
         self.projects, self.discussions = Projects(self), Discussions(self)
         self.domains = Domains(self)
+        self.share_links = ShareLinks(self)
         self.threads, self.posts = Threads(self), Posts(self)
         self.policies, self.lenses = Policies(self), Lenses(self)
         self.uploaders = Uploaders(self)
@@ -3150,6 +3151,71 @@ class Domains:
         """Stop serving assets from a domain and remove its certificate. The assets stay."""
         merged = _merge("domains.delete", domain_id=domain_id)
         self._c._request("DELETE", self._path(merged.get("domainId")))
+
+
+@_resource("shareLinks")
+class ShareLinks:
+    """``client.share_links``: pages that show a folder, or chosen assets, to anyone with the
+    link. They show only content that passed moderation. Send a link's ``url`` to people, and
+    delete the link to stop sharing."""
+
+    def __init__(self, client: CalmLensServerClient):
+        self._c = client
+
+    @staticmethod
+    def _path(share_link_id: object) -> str:
+        return "/share-links/" + _id(share_link_id, "shareLinkId")
+
+    def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, folder_id: str = _UNSET,
+             options: RequestOptions | None = None) -> ShareLinkPage:
+        """One page of the project's share links, newest first, or only a folder's with
+        ``folder_id``; pass the previous page's ``nextCursor`` as ``cursor`` for the next."""
+        query = _merge("shareLinks.list", cursor=cursor, page_size=page_size, folder_id=folder_id)
+        return _page(ShareLinkPage,
+                     lambda cursor: self._c._request("GET", self._c._project("share-links"), query=_at_cursor(query, cursor)),
+                     query.get("cursor"))
+
+    def iter(self, *, page_size: int = _UNSET, folder_id: str = _UNSET,
+             options: RequestOptions | None = None) -> Iterator[ShareLink]:
+        """Yield every share link of the project (or of a folder, ``folder_id``), requesting pages lazily."""
+        return _lazy(lambda: self.list(page_size=page_size, folder_id=folder_id).auto_paging_iter())
+
+    def create(self, *, folder_id: str = _UNSET, asset_ids: List[str] = _UNSET, include_subfolders: bool = _UNSET,
+               title: str = _UNSET, message: str = _UNSET, allow_download: bool = _UNSET,
+               max_downloads: int | None = _UNSET, notify_creator: bool = _UNSET, password: str = _UNSET,
+               expires_at: int | None = _UNSET, options: RequestOptions | None = None) -> ShareLink:
+        """Share a folder (``folder_id``) or up to 100 assets (``asset_ids``): pass one of the two.
+        The link opens for seven days unless ``expires_at`` (milliseconds since the Unix epoch)
+        says otherwise; ``None`` keeps it open until it is deleted. ``max_downloads`` limits how many
+        downloads it allows, up to 1,000,000. ``notify_creator`` is ignored with an API key, which has
+        nobody to email."""
+        merged = _merge("shareLinks.create", folder_id=folder_id, asset_ids=asset_ids,
+                        include_subfolders=include_subfolders, title=title, message=message,
+                        allow_download=allow_download, max_downloads=max_downloads,
+                        notify_creator=notify_creator, password=password, expires_at=expires_at)
+        return _load(ShareLink, self._c._request("POST", self._c._project("share-links"), body=merged))
+
+    def retrieve(self, *, share_link_id: str, options: RequestOptions | None = None) -> ShareLink:
+        """Fetch a share link with its current status."""
+        merged = _merge("shareLinks.retrieve", share_link_id=share_link_id)
+        return _load(ShareLink, self._c._request("GET", self._path(merged.get("shareLinkId"))))
+
+    def update(self, *, share_link_id: str, title: str | None = _UNSET, message: str | None = _UNSET,
+               allow_download: bool = _UNSET, max_downloads: int | None = _UNSET,
+               notify_creator: bool = _UNSET, password: str | None = _UNSET,
+               expires_at: int | None = _UNSET, options: RequestOptions | None = None) -> ShareLink:
+        """Change a link's text, downloads, password or expiry; options left out stay, and ``None``
+        removes the title, message, download limit, password or expiry. Its URL stays the same."""
+        merged = _merge("shareLinks.update", share_link_id=share_link_id, title=title, message=message,
+                        allow_download=allow_download, max_downloads=max_downloads,
+                        notify_creator=notify_creator, password=password, expires_at=expires_at)
+        return _load(ShareLink, self._c._request("PATCH", self._path(merged.get("shareLinkId")),
+                                                 body=_without(merged, "shareLinkId")))
+
+    def delete(self, *, share_link_id: str, options: RequestOptions | None = None) -> None:
+        """Stop sharing: the page and its files no longer open. The assets stay."""
+        merged = _merge("shareLinks.delete", share_link_id=share_link_id)
+        self._c._request("DELETE", self._path(merged.get("shareLinkId")))
 
 
 @_resource("threads")

@@ -98,6 +98,7 @@ An asset is settled once `classification.status` is `completed` or `failed`; whi
 - [Build CDN URLs, sign URLs and stream content](https://calmlens.com/docs/sdk/php/reference#cdn-urls-and-transforms),
   with [viewer claims](https://calmlens.com/docs/sdk/php/reference#viewer-claims) for age-restricted
   content and [named lenses](https://calmlens.com/docs/sdk/php/reference#lenses).
+- [Share a folder or a set of files](https://calmlens.com/docs/guides/share-links) as a moderated page with `shareLinks`, with an expiry, a password and downloads you control,
 - [Verify and parse webhooks](https://calmlens.com/docs/sdk/php/reference#webhooks); see also the
   [webhooks guide](https://calmlens.com/docs/guides/webhooks).
 - [Sign client tokens](https://calmlens.com/docs/sdk/php/reference#client-tokens) for

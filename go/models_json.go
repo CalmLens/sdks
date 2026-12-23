@@ -312,6 +312,16 @@ func (m *CustomDomainPage) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *ShareLink) UnmarshalJSON(data []byte) error {
+	type plain ShareLink
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *ShareLinkPage) UnmarshalJSON(data []byte) error {
+	type plain ShareLinkPage
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *DecisionPolicy) UnmarshalJSON(data []byte) error {
 	type plain DecisionPolicy
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -785,6 +795,10 @@ func (m CustomDomain) String() string { return showModel(m) }
 func (m CustomDomainDNSRecord) String() string { return showModel(m) }
 
 func (m CustomDomainPage) String() string { return showModel(m) }
+
+func (m ShareLink) String() string { return showModel(m) }
+
+func (m ShareLinkPage) String() string { return showModel(m) }
 
 func (m DecisionPolicy) String() string { return showModel(m) }
 

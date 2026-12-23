@@ -178,6 +178,13 @@ client.domains.update(domain.id, cloudinary_paths: false).status
 client.domains.retrieve(domain.id).problems
 client.domains.list(page_size: 10).auto_paging_each.map(&:hostname)
 client.domains.delete(domain.id)
+share_link = client.share_links.create(folder_id: 'fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P', password: 'relay-1932', expires_at: nil,
+                                       max_downloads: 25, notify_creator: true)
+client.share_links.update(share_link.id, title: nil, password: nil, allow_download: false, max_downloads: nil).url
+share_link.last_viewed_at&.succ
+client.share_links.retrieve(share_link.id).status
+client.share_links.list(folder_id: share_link.folder_id).auto_paging_each.map(&:url)
+client.share_links.delete(share_link.id)
 
 hash_list = client.hash_lists.create(name: 'Removed images', action: 'block', description: nil)
 client.hash_lists.update(hash_list.id, action: 'flag', description: nil)

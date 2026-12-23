@@ -15,8 +15,8 @@ use calmlens::testing::{
 use calmlens::{
     AssetsClient, AuthorsClient, CdnClient, ClientTokensClient, DiscussionsClient, DomainsClient,
     ErrorCode, EventsClient, FoldersClient, HashListsClient, LensesClient, MetadataFieldsClient,
-    PoliciesClient, PostsClient, ProjectsClient, ServerClient, TextClient, ThreadsClient,
-    UploadersClient,
+    PoliciesClient, PostsClient, ProjectsClient, ServerClient, ShareLinksClient, TextClient,
+    ThreadsClient, UploadersClient,
 };
 use common::{compare_typed, fixture, input, invoke, iterator, typed, whole_numbers};
 use futures_util::FutureExt;
@@ -1986,6 +1986,12 @@ fn references() -> BTreeSet<&'static str> {
         "domains().retrieve" => ServerClient::domains, DomainsClient::retrieve;
         "domains().update" => ServerClient::domains, DomainsClient::update;
         "domains().delete" => ServerClient::domains, DomainsClient::delete;
+        "share_links().list" => ServerClient::share_links, ShareLinksClient::list;
+        "share_links().iterate" => ServerClient::share_links, ShareLinksClient::iterate;
+        "share_links().create" => ServerClient::share_links, ShareLinksClient::create;
+        "share_links().retrieve" => ServerClient::share_links, ShareLinksClient::retrieve;
+        "share_links().update" => ServerClient::share_links, ShareLinksClient::update;
+        "share_links().delete" => ServerClient::share_links, ShareLinksClient::delete;
         "threads().list" => ServerClient::threads, ThreadsClient::list;
         "threads().iterate" => ServerClient::threads, ThreadsClient::iterate;
         "threads().retrieve" => ServerClient::threads, ThreadsClient::retrieve;

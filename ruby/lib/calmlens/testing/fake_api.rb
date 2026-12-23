@@ -44,11 +44,12 @@ module CalmLens
     # @!attribute hash_lists [Hash{String => Hash}] hash lists by ID.
     # @!attribute hash_list_entries [Hash{String => Hash}] hash list entries by ID.
     # @!attribute domains [Hash{String => Hash}] custom domains by ID.
+    # @!attribute share_links [Hash{String => Hash}] share links by ID, without their `status`.
     # @!attribute threads [Hash{String => Hash}] discussion threads by ID, without their counts.
     # @!attribute posts [Hash{String => Hash}] discussion posts by ID, with their `authorId` and the
     #   source `importId` of an imported one.
     State = Struct.new(:assets, :folders, :content, :events, :lenses, :uploads, :idempotency, :authors, :hash_lists,
-                       :hash_list_entries, :domains, :threads, :posts, keyword_init: true)
+                       :hash_list_entries, :domains, :share_links, :threads, :posts, keyword_init: true)
 
     # A stateful stand-in for the CalmLens API and CDN. It stores assets and folders, applies
     # filters and sorting, serves stored bytes, and answers errors with the API's codes, statuses,
@@ -111,6 +112,13 @@ module CalmLens
       DOMAIN_UPDATE_KEYS = %w[cloudinaryPaths].freeze
       DOMAIN_HOSTNAME_PATTERN = /\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}\z/
       DOMAIN_HOSTNAME_MAX_LENGTH = 253
+      # A share link's limits (ShareLink.ts), and the fields its create and update bodies take.
+      SHARE_LINKS_MAX_PER_PROJECT = 1000
+      SHARE_LINK_MAX_ASSETS = 100
+      SHARE_LINK_DEFAULT_LIFETIME_MS = 7 * 24 * 60 * 60_000
+      SHARE_LINK_MAX_DOWNLOAD_LIMIT = 1_000_000
+      SHARE_LINK_UPDATE_KEYS = %w[title message allowDownload maxDownloads notifyCreator password expiresAt].freeze
+      SHARE_LINK_CREATE_KEYS = (%w[folderId includeSubfolders assetIds] + SHARE_LINK_UPDATE_KEYS).freeze
       # What every domain's CNAME record points to (customDomainCnameTarget).
       DOMAIN_CNAME_TARGET = 'domains.calmlens.com'
       # The longest project origin, page URL, thread title, thread key, import source ID, author
@@ -298,7 +306,7 @@ module CalmLens
         @moderate = moderate
         @grants = grants
         @state = State.new(assets: {}, folders: {}, content: {}, events: [], lenses: {}, uploads: {}, idempotency: {},
-                           authors: {}, hash_lists: {}, hash_list_entries: {}, domains: {}, threads: {},
+                           authors: {}, hash_lists: {}, hash_list_entries: {}, domains: {}, share_links: {}, threads: {},
                            posts: {})
         # Stored policies (the API's shape without `projectIds` and `preset.latestVersion`, plus their
         # reset `baseline`) and the one the project moderates with.
@@ -1137,6 +1145,7 @@ module CalmLens
                when 'folders' then folder(method, parts, json)
                when 'hash-lists' then hash_list(method, parts, query, json)
                when 'domains' then domain(method, parts, json)
+               when 'share-links' then share_link(method, parts, json)
                when 'threads' then discussion_thread(method, parts, json)
                when 'posts' then discussion_post(method, parts, json)
                when 'policies' then policies(method, parts, query, json)
@@ -1159,7 +1168,7 @@ module CalmLens
         in ['POST', ['lenses']] then create_lens(json)
         in ['GET', ['folders']] then folder_page(query)
         in ['POST', ['folders']] then create_folder(json)
-        in [_, ['authors', *] | ['domains' | 'discussion-imports' | 'threads' | 'posts']]
+        in [_, ['authors', *] | ['domains' | 'share-links' | 'discussion-imports' | 'threads' | 'posts']]
           project_people(method, parts, query, json)
         in ['GET', ['hash-lists']] then page(project_hash_lists, query, JSON.generate([@project_id]))
         in ['POST', ['hash-lists']] then create_hash_list(json)
@@ -1174,7 +1183,7 @@ module CalmLens
         end
       end
 
-      # Comments, authors and domains.
+      # Comments, authors, domains and share links.
       def project_people(method, parts, query, json)
         case [method, parts[2..]]
         in ['POST', ['discussion-imports']] then import_discussions(@project_id, json)
@@ -1191,6 +1200,8 @@ module CalmLens
         in ['DELETE', ['authors', String => author_id, 'sessions']] then find_author(author_id) && {}
         in ['GET', ['domains']] then list_domains(query)
         in ['POST', ['domains']] then create_domain(json)
+        in ['GET', ['share-links']] then list_share_links(query)
+        in ['POST', ['share-links']] then create_share_link(json)
         else route_not_found!(method, parts)
         end
       end
@@ -1294,10 +1305,10 @@ module CalmLens
         respond(202, { 'batchId' => batch_id, 'status' => 'queued', 'assetCount' => items.size })
       end
 
-      def check_batch_ids(ids)
+      def check_batch_ids(ids, max = 500)
         invalid!('validation/invalid-type', 'assetIds', ids) unless ids.is_a?(Array)
         invalid!('validation/too-small', 'assetIds', ids) if ids.empty?
-        invalid!('validation/too-big', 'assetIds', ids) if ids.size > 500
+        invalid!('validation/too-big', 'assetIds', ids) if ids.size > max
         ids.each_with_index do |id, index|
           invalid!('validation/invalid-type', "assetIds.#{index}", id) unless id.is_a?(String)
           invalid!('validation/invalid-format', "assetIds.#{index}", id) unless id.match?(ASSET_ID_PATTERN)
@@ -4063,6 +4074,141 @@ module CalmLens
       def delete_domain(domain_id)
         find_domain(domain_id)
         @state.domains.delete(domain_id)
+        {}
+      end
+
+      # Share links, like ShareLinks.ts. They live in memory; the mock serves no share pages, so
+      # `url` is a link of the API's shape that opens nothing.
+
+      def find_share_link(id) = @state.share_links[id] || fail!(ErrorCodes::SHARE_LINK_NOT_FOUND)
+
+      def show_share_link(link)
+        expired = link['expiresAt'] && link['expiresAt'] <= @now.call
+        link.merge('status' => expired ? 'expired' : 'active')
+      end
+
+      # The settings a new link and an update share. Only an update takes null for the text and password.
+      def check_share_link_settings(json, nullable:)
+        settings = {}
+        { 'title' => 120, 'message' => 1000 }.each do |field, max|
+          next unless json.key?(field)
+
+          settings[field] = nullable && json[field].nil? ? nil : check_text(json[field], field, 1, max)
+        end
+        if json.key?('allowDownload')
+          settings['allowDownload'] = json['allowDownload']
+          invalid!('validation/invalid-type', 'allowDownload', json['allowDownload']) unless boolean?(json['allowDownload'])
+        end
+        check_share_link_downloads(json, settings)
+        if json.key?('password')
+          check_share_link_password(json['password']) unless nullable && json['password'].nil?
+          settings['passwordProtected'] = !json['password'].nil?
+        end
+        settings['expiresAt'] = json['expiresAt'] && check_integer(json['expiresAt'], 'expiresAt', 1, (2**53) - 1) if json.key?('expiresAt')
+        settings
+      end
+
+      # The download limit, null for none. `notifyCreator` is checked but not kept: an API key has nobody to email.
+      def check_share_link_downloads(json, settings)
+        if json.key?('maxDownloads')
+          limit = json['maxDownloads']
+          settings['maxDownloads'] = limit.nil? ? nil : check_integer(limit, 'maxDownloads', 1, SHARE_LINK_MAX_DOWNLOAD_LIMIT)
+        end
+        return if !json.key?('notifyCreator') || boolean?(json['notifyCreator'])
+
+        invalid!('validation/invalid-type', 'notifyCreator', json['notifyCreator'])
+      end
+
+      def check_share_link_password(password)
+        invalid!('validation/invalid-type', 'password', password) unless password.is_a?(String)
+        invalid!('validation/too-small', 'password', password) if js_length(password) < 6
+        invalid!('validation/too-big', 'password', password) if js_length(password) > 128
+      end
+
+      def require_future_expiry(settings)
+        expires_at = settings['expiresAt']
+        fail!(ErrorCodes::SHARE_LINK_EXPIRY_INVALID) if expires_at && expires_at <= @now.call
+      end
+
+      # `GET /projects/:projectId/share-links`: newest first, or only a folder's with `folderId`.
+      def list_share_links(query)
+        check_list_query(query, %w[folderId])
+        folder_id = check_project_folder_id(query['folderId'], 'folderId')
+        links = @state.share_links.values.select { |link| folder_id.nil? || link['folderId'] == folder_id }
+        page(links.map { |link| show_share_link(link) }, query, "share-links:#{@project_id}:#{folder_id}")
+      end
+
+      # `POST /projects/:projectId/share-links`: shares one of the project's folders, or up to 100 of
+      # its assets, for seven days unless `expiresAt` says otherwise.
+      def create_share_link(json)
+        invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
+        reject_unknown_keys(json, '', SHARE_LINK_CREATE_KEYS)
+        target = share_link_target(json)
+        settings = check_share_link_settings(json, nullable: false)
+        invalid!('validation/invalid-value', '', json) if json.key?('folderId') == json.key?('assetIds')
+        check_share_link_content(target)
+        require_future_expiry(settings)
+        if @state.share_links.size >= SHARE_LINKS_MAX_PER_PROJECT
+          fail!(ErrorCodes::SHARE_LINK_LIMIT_REACHED, details: { 'limit' => SHARE_LINKS_MAX_PER_PROJECT })
+        end
+        now = @now.call
+        id = @create_id.call('shr')
+        link = { 'id' => id, 'projectId' => @project_id, 'url' => "https://mock.calmlens.page/#{id.delete_prefix('shr_')}",
+                 'title' => nil, 'message' => nil, **target, 'allowDownload' => true, 'maxDownloads' => nil,
+                 'notifyCreator' => false, 'viewCount' => 0, 'downloadCount' => 0, 'lastViewedAt' => nil, 'passwordProtected' => false,
+                 'expiresAt' => now + SHARE_LINK_DEFAULT_LIFETIME_MS, 'createdAt' => now, 'updatedAt' => now, **settings }
+        @state.share_links[id] = link
+        respond(201, deep_copy(show_share_link(link)))
+      end
+
+      # What a new link shares, checked as the API's schema checks it.
+      def share_link_target(json)
+        folder_id, include_subfolders, asset_ids = json.values_at('folderId', 'includeSubfolders', 'assetIds')
+        if json.key?('folderId')
+          invalid!('validation/invalid-type', 'folderId', folder_id) unless folder_id.is_a?(String)
+          invalid!('validation/invalid-format', 'folderId', folder_id) unless folder_id.match?(/\Afldr_[0-9A-Za-z]{20}\z/)
+        end
+        if json.key?('includeSubfolders') && !boolean?(include_subfolders)
+          invalid!('validation/invalid-type', 'includeSubfolders', include_subfolders)
+        end
+        check_batch_ids(asset_ids, SHARE_LINK_MAX_ASSETS) if json.key?('assetIds')
+        { 'folderId' => folder_id, 'includeSubfolders' => !folder_id.nil? && include_subfolders != false,
+          'assetIds' => asset_ids&.uniq }
+      end
+
+      # The shared folder, or every shared asset, must exist outside the trash; a child is shared with its parent.
+      def check_share_link_content(target)
+        return check_folder(target['folderId']) if target['folderId']
+
+        found = project_assets.reject { |item| item['trashedAt'] || item['parentId'] }.map { |item| item['id'] }
+        missing = target['assetIds'] - found
+        fail!(ErrorCodes::ASSET_NOT_FOUND, details: { 'assetIds' => missing }) if missing.any?
+      end
+
+      def share_link(method, parts, json)
+        case [method, parts[2..]]
+        in ['GET', []] then show_share_link(find_share_link(parts[1]))
+        in ['PATCH', []] then update_share_link(parts[1], json)
+        in ['DELETE', []] then delete_share_link(parts[1])
+        else route_not_found!(method, parts)
+        end
+      end
+
+      # `PATCH /share-links/:shareLinkId`: changes only what the body holds.
+      def update_share_link(id, json)
+        invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
+        reject_unknown_keys(json, '', SHARE_LINK_UPDATE_KEYS)
+        settings = check_share_link_settings(json, nullable: true)
+        link = find_share_link(id)
+        require_future_expiry(settings)
+        link.merge!(settings, 'updatedAt' => @now.call)
+        show_share_link(link)
+      end
+
+      # `DELETE /share-links/:shareLinkId`: the page stops opening; its assets stay.
+      def delete_share_link(id)
+        find_share_link(id)
+        @state.share_links.delete(id)
         {}
       end
 

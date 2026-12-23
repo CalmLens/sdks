@@ -55,6 +55,9 @@ pub fn iterator(
         }
         "folders.iterate" => stream(input(options).map(|o| values(client.folders().iterate(o)))),
         "domains.iterate" => stream(input(options).map(|o| values(client.domains().iterate(o)))),
+        "shareLinks.iterate" => {
+            stream(input(options).map(|o| values(client.share_links().iterate(o))))
+        }
         "threads.iterate" => stream(input(options).map(|o| values(client.threads().iterate(o)))),
         "posts.iterate" => stream(input(options).map(|o| values(client.posts().iterate(o)))),
         "hashLists.iterate" => {
@@ -102,7 +105,7 @@ pub async fn invoke(
     options: Value,
 ) -> calmlens::Result<Value> {
     match operation.split_once('.').map(|(resource, _)| resource) {
-        Some("discussions" | "domains" | "threads" | "posts") => {
+        Some("discussions" | "domains" | "shareLinks" | "threads" | "posts") => {
             invoke_discussions(client, operation, options).await
         }
         _ => invoke_operation(client, operation, options).await,
@@ -122,6 +125,11 @@ fn invoke_discussions<'a>(
         "domains.retrieve" => call!(client.domains().retrieve(input(options)?)),
         "domains.update" => call!(client.domains().update(input(options)?)),
         "domains.delete" => call!(client.domains().delete(input(options)?)),
+        "shareLinks.list" => call!(client.share_links().list(input(options)?)),
+        "shareLinks.create" => call!(client.share_links().create(input(options)?)),
+        "shareLinks.retrieve" => call!(client.share_links().retrieve(input(options)?)),
+        "shareLinks.update" => call!(client.share_links().update(input(options)?)),
+        "shareLinks.delete" => call!(client.share_links().delete(input(options)?)),
         "threads.list" => call!(client.threads().list(input(options)?)),
         "threads.retrieve" => call!(client.threads().retrieve(input(options)?)),
         "threads.update" => call!(client.threads().update(input(options)?)),

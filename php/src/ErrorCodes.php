@@ -108,6 +108,9 @@ final class ErrorCodes
     public const CUSTOM_DOMAIN_HOSTNAME_TAKEN = 'custom-domain/hostname-taken';
     public const CUSTOM_DOMAIN_LIMIT_REACHED = 'custom-domain/limit-reached';
     public const CUSTOM_DOMAIN_UNAVAILABLE = 'custom-domain/unavailable';
+    public const SHARE_LINK_NOT_FOUND = 'share-link/not-found';
+    public const SHARE_LINK_EXPIRY_INVALID = 'share-link/expiry-invalid';
+    public const SHARE_LINK_LIMIT_REACHED = 'share-link/limit-reached';
     public const PROJECT_ORIGIN_NOT_ALLOWED = 'project/origin-not-allowed';
     public const CLIENT_TOKEN_REQUIRED = 'client-token/required';
     public const CLIENT_TOKEN_INVALID = 'client-token/invalid';
@@ -285,6 +288,9 @@ final class ErrorCodes
         'custom-domain/hostname-taken' => 409,
         'custom-domain/limit-reached' => 409,
         'custom-domain/unavailable' => 503,
+        'share-link/not-found' => 404,
+        'share-link/expiry-invalid' => 400,
+        'share-link/limit-reached' => 409,
         'project/origin-not-allowed' => 403,
         'client-token/required' => 401,
         'client-token/invalid' => 401,

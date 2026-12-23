@@ -36,6 +36,7 @@ declare const ID_PREFIXES: {
   readonly author: "athr";
   readonly discussionImport: "dimp";
   readonly customDomain: "dom";
+  readonly shareLink: "shr";
   readonly connection: "cnx";
 };
 type IdKind = keyof typeof ID_PREFIXES;

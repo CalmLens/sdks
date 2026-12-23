@@ -193,6 +193,7 @@ type MockServerClient struct {
 	cdnPath         string
 	lenses          map[string]calmlens.JSON
 	domains         map[string]calmlens.JSON
+	shareLinks      map[string]calmlens.JSON
 	policies        policyStore
 	config          configurationStore
 	uploads         map[string]*upload
@@ -1326,7 +1327,7 @@ func NewServerClient(options Options) (*MockServerClient, error) {
 	if images.Content == nil {
 		images.Content = map[string]*StoredContent{}
 	}
-	mock := &MockServerClient{DatabaseStorage: db, ImageStorage: images, options: options, lenses: map[string]calmlens.JSON{}, domains: map[string]calmlens.JSON{}, uploads: map[string]*upload{}, replays: map[string]replay{}, servedURLs: map[string]servedURL{}, perceptualHashes: map[string]declaredHash{}, pendingReviews: map[string]calmlens.JSON{}, earlyReports: map[string]calmlens.JSON{}, moderatedAt: map[string]int64{}, entryOrder: map[string]int{}, sequences: map[string]int64{}, processingOptions: map[string]calmlens.JSON{}, config: newConfigurationStore()}
+	mock := &MockServerClient{DatabaseStorage: db, ImageStorage: images, options: options, lenses: map[string]calmlens.JSON{}, domains: map[string]calmlens.JSON{}, shareLinks: map[string]calmlens.JSON{}, uploads: map[string]*upload{}, replays: map[string]replay{}, servedURLs: map[string]servedURL{}, perceptualHashes: map[string]declaredHash{}, pendingReviews: map[string]calmlens.JSON{}, earlyReports: map[string]calmlens.JSON{}, moderatedAt: map[string]int64{}, entryOrder: map[string]int{}, sequences: map[string]int64{}, processingOptions: map[string]calmlens.JSON{}, config: newConfigurationStore()}
 	client, err := calmlens.NewServerClient(calmlens.Options{IgnoreEnvironment: true, AppInfo: options.AppInfo, Logger: options.Logger, OnAttempt: options.OnAttempt, APIKey: options.APIKey, ProjectID: options.ProjectID, BaseURL: options.BaseURL, CDNBaseURL: options.CDNBaseURL, Timeout: options.Timeout, UploadTimeout: options.UploadTimeout, MaxRetries: options.MaxRetries, MaxResponseBytes: options.MaxResponseBytes, PartSizeBytes: options.PartSizeBytes, HTTPClient: &http.Client{Transport: transport{mock}}})
 	if err != nil {
 		return nil, err
@@ -1675,6 +1676,10 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"domains.list", "domains.iterate"}
 		case route == "domains":
 			return []string{"domains.create"}
+		case route == "share-links" && method == "GET":
+			return []string{"shareLinks.list", "shareLinks.iterate"}
+		case route == "share-links":
+			return []string{"shareLinks.create"}
 		case route == "uploaders" && method == "GET":
 			return []string{"uploaders.list", "uploaders.iterate"}
 		case route == "uploaders" && method == "POST":
@@ -1753,6 +1758,12 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"domains.update"}
 	case parts[0] == "domains" && len(parts) == 2:
 		return []string{"domains.delete"}
+	case parts[0] == "share-links" && len(parts) == 2 && method == "GET":
+		return []string{"shareLinks.retrieve"}
+	case parts[0] == "share-links" && len(parts) == 2 && method == "PATCH":
+		return []string{"shareLinks.update"}
+	case parts[0] == "share-links" && len(parts) == 2:
+		return []string{"shareLinks.delete"}
 	case parts[0] == "lenses" && method == "GET":
 		return []string{"lenses.retrieve"}
 	case parts[0] == "lenses" && method == "PATCH":
@@ -1857,6 +1868,7 @@ var mockOperations = []string{
 	"authors.retrieve", "authors.update", "authors.delete", "authors.listSignals", "authors.export", "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions",
 	"discussions.import",
 	"domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
+	"shareLinks.list", "shareLinks.iterate", "shareLinks.create", "shareLinks.retrieve", "shareLinks.update", "shareLinks.delete",
 	"threads.list", "threads.iterate", "threads.retrieve", "threads.update",
 	"posts.list", "posts.iterate", "posts.retrieve", "posts.update",
 	"hashLists.list",
@@ -1899,7 +1911,7 @@ func (m *MockServerClient) jsonResponse(req *http.Request, header http.Header, r
 // Adding a hash list entry sets its own status.
 func successStatus(operations []string) int {
 	switch {
-	case contains(operations, "folders.create"), contains(operations, "hashLists.create"), contains(operations, "policies.create"), contains(operations, "lenses.create"), contains(operations, "domains.create"), contains(operations, "uploaders.create"), contains(operations, "metadataFields.create"):
+	case contains(operations, "folders.create"), contains(operations, "hashLists.create"), contains(operations, "policies.create"), contains(operations, "lenses.create"), contains(operations, "domains.create"), contains(operations, "shareLinks.create"), contains(operations, "uploaders.create"), contains(operations, "metadataFields.create"):
 		return http.StatusCreated
 	case contains(operations, "assets.batch"):
 		return http.StatusAccepted
@@ -2383,6 +2395,10 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 			return m.listDomains(q)
 		case route == "domains" && method == "POST":
 			return m.createDomain(body, now)
+		case route == "share-links" && method == "GET":
+			return m.listShareLinks(q, now)
+		case route == "share-links" && method == "POST":
+			return m.createShareLink(body, now)
 		case route == "assets" && method == "GET":
 			return m.listAssets(q)
 		case route == "assets/search" && method == "GET":
@@ -2420,6 +2436,8 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 		return m.uploaderRoute(method, id, suffix, body, now)
 	case "domains":
 		return m.domainRoute(method, id, suffix, body, now)
+	case "share-links":
+		return m.shareLinkRoute(method, id, suffix, body, now)
 	case "threads":
 		return m.threadRoute(method, id, suffix, body)
 	case "posts":
@@ -4260,6 +4278,30 @@ var batchArguments = map[calmlens.AssetBatchOperation]string{
 	calmlens.AssetBatchOperationUpdateMetadata: "metadata",
 }
 
+// checkAssetIDs checks a body's assetIds: one to most asset IDs.
+func checkAssetIDs(body calmlens.JSON, most int) ([]any, error) {
+	ids, ok := body["assetIds"].([]any)
+	if !ok {
+		return nil, validation("validation/invalid-type", "assetIds", field(body, "assetIds"))
+	}
+	if len(ids) < 1 {
+		return nil, validation("validation/too-small", "assetIds", ids)
+	}
+	if len(ids) > most {
+		return nil, validation("validation/too-big", "assetIds", ids)
+	}
+	for index, id := range ids {
+		value, isString := id.(string)
+		if !isString {
+			return nil, validation("validation/invalid-type", fmt.Sprintf("assetIds.%d", index), id)
+		}
+		if !assetIDPattern.MatchString(value) {
+			return nil, validation("validation/invalid-format", fmt.Sprintf("assetIds.%d", index), value)
+		}
+	}
+	return ids, nil
+}
+
 // folderIDPattern is the folder ID form the API's schema accepts.
 var folderIDPattern = regexp.MustCompile(`^fldr_[0-9A-Za-z]{20}$`)
 
@@ -4335,24 +4377,9 @@ func checkBatchArguments(body calmlens.JSON) error {
 // auto-tag and the edits record no event. Each event carries the batch's batch-id
 // fact, and the response its batch_ ID. Mock assets carry no safety holds, so none is skipped.
 func (m *MockServerClient) batchAssets(body calmlens.JSON, now int64) (any, error) {
-	ids, ok := body["assetIds"].([]any)
-	if !ok {
-		return nil, validation("validation/invalid-type", "assetIds", field(body, "assetIds"))
-	}
-	if len(ids) < 1 {
-		return nil, validation("validation/too-small", "assetIds", ids)
-	}
-	if len(ids) > calmlens.AssetBatchMaxAssets {
-		return nil, validation("validation/too-big", "assetIds", ids)
-	}
-	for index, id := range ids {
-		value, isString := id.(string)
-		if !isString {
-			return nil, validation("validation/invalid-type", fmt.Sprintf("assetIds.%d", index), id)
-		}
-		if !assetIDPattern.MatchString(value) {
-			return nil, validation("validation/invalid-format", fmt.Sprintf("assetIds.%d", index), value)
-		}
+	ids, err := checkAssetIDs(body, calmlens.AssetBatchMaxAssets)
+	if err != nil {
+		return nil, err
 	}
 	operation := calmlens.AssetBatchOperation(text(body["operation"]))
 	switch operation {

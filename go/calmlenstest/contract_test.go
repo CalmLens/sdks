@@ -1020,6 +1020,18 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = m.Domains.Update(ctx, decode[calmlens.UpdateDomainOptions](t, args))
 	case "domains.delete":
 		err = m.Domains.Delete(ctx, decode[calmlens.DomainIDOptions](t, args))
+	case "shareLinks.list":
+		result, err = m.ShareLinks.List(ctx, decode[calmlens.ListShareLinksOptions](t, args))
+	case "shareLinks.iterate":
+		result, err = collect(ctx, m.ShareLinks.ListAll(decode[calmlens.ListShareLinksOptions](t, args)))
+	case "shareLinks.create":
+		result, err = m.ShareLinks.Create(ctx, decode[calmlens.CreateShareLinkOptions](t, args))
+	case "shareLinks.retrieve":
+		result, err = m.ShareLinks.Retrieve(ctx, decode[calmlens.ShareLinkIDOptions](t, args))
+	case "shareLinks.update":
+		result, err = m.ShareLinks.Update(ctx, decode[calmlens.UpdateShareLinkOptions](t, args))
+	case "shareLinks.delete":
+		err = m.ShareLinks.Delete(ctx, decode[calmlens.ShareLinkIDOptions](t, args))
 	case "discussions.import":
 		result, err = m.Discussions.Import(ctx, decode[calmlens.ImportDiscussionsOptions](t, args))
 	case "threads.list":

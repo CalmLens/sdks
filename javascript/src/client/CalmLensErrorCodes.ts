@@ -98,6 +98,9 @@ export const API_ERROR_CODES = {
   CUSTOM_DOMAIN_HOSTNAME_TAKEN: "custom-domain/hostname-taken",
   CUSTOM_DOMAIN_LIMIT_REACHED: "custom-domain/limit-reached",
   CUSTOM_DOMAIN_UNAVAILABLE: "custom-domain/unavailable",
+  SHARE_LINK_NOT_FOUND: "share-link/not-found",
+  SHARE_LINK_EXPIRY_INVALID: "share-link/expiry-invalid",
+  SHARE_LINK_LIMIT_REACHED: "share-link/limit-reached",
   PROJECT_ORIGIN_NOT_ALLOWED: "project/origin-not-allowed",
   CLIENT_TOKEN_REQUIRED: "client-token/required",
   CLIENT_TOKEN_INVALID: "client-token/invalid",
@@ -570,6 +573,18 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "custom-domain/unavailable": {
     status: 503,
     message: "Custom domains can't be set up right now. Try again later.",
+  },
+  "share-link/not-found": {
+    status: 404,
+    message: "Share link not found. It may have been deleted.",
+  },
+  "share-link/expiry-invalid": {
+    status: 400,
+    message: "A share link's `expiresAt` must be in the future.",
+  },
+  "share-link/limit-reached": {
+    status: 409,
+    message: "This project has the most share links it can have. Delete ones you no longer use.",
   },
   "project/origin-not-allowed": {
     status: 403,

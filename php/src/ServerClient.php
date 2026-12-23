@@ -39,6 +39,7 @@ final class ServerClient
     public readonly Projects $projects;
     public readonly Discussions $discussions;
     public readonly Domains $domains;
+    public readonly ShareLinks $shareLinks;
     public readonly Threads $threads;
     public readonly Posts $posts;
     public readonly HashLists $hashLists;
@@ -127,6 +128,7 @@ final class ServerClient
         $this->projects = new Projects($this->session);
         $this->discussions = new Discussions($this->session);
         $this->domains = new Domains($this->session);
+        $this->shareLinks = new ShareLinks($this->session);
         $this->threads = new Threads($this->session);
         $this->posts = new Posts($this->session);
         $this->hashLists = new HashLists($this->session);

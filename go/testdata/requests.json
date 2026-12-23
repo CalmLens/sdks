@@ -5941,6 +5941,536 @@
     "response": {}
   },
   {
+    "operation": "shareLinks.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "shr-1",
+          "projectId": "proj-1",
+          "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+          "status": "active",
+          "title": "Sports day",
+          "message": "Photos from the afternoon.",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null,
+          "allowDownload": true,
+          "maxDownloads": 25,
+          "notifyCreator": true,
+          "viewCount": 12,
+          "downloadCount": 3,
+          "lastViewedAt": 1760000400000,
+          "passwordProtected": true,
+          "expiresAt": 1790000000000,
+          "createdAt": 1760000000000,
+          "updatedAt": 1760000500000
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    }
+  },
+  {
+    "operation": "shareLinks.list",
+    "options": {
+      "cursor": "opaque+/cursor=",
+      "pageSize": 20,
+      "folderId": "folder/1 é"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {
+        "cursor": "opaque+/cursor=",
+        "pageSize": "20",
+        "folderId": "folder/1 é"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "shr-1",
+          "projectId": "proj-1",
+          "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+          "status": "active",
+          "title": "Sports day",
+          "message": "Photos from the afternoon.",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null,
+          "allowDownload": true,
+          "maxDownloads": 25,
+          "notifyCreator": true,
+          "viewCount": 12,
+          "downloadCount": 3,
+          "lastViewedAt": 1760000400000,
+          "passwordProtected": true,
+          "expiresAt": 1790000000000,
+          "createdAt": 1760000000000,
+          "updatedAt": 1760000500000
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    }
+  },
+  {
+    "operation": "shareLinks.create",
+    "options": {
+      "folderId": "folder-1"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": {
+        "folderId": "folder-1"
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "shareLinks.create",
+    "options": {
+      "folderId": "folder-1",
+      "includeSubfolders": false,
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "allowDownload": false,
+      "password": "relay-1932",
+      "expiresAt": null
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": {
+        "folderId": "folder-1",
+        "includeSubfolders": false,
+        "title": "Sports day",
+        "message": "Photos from the afternoon.",
+        "allowDownload": false,
+        "password": "relay-1932",
+        "expiresAt": null
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "shareLinks.create",
+    "options": {
+      "folderId": "folder-1",
+      "maxDownloads": 25,
+      "notifyCreator": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": {
+        "folderId": "folder-1",
+        "maxDownloads": 25,
+        "notifyCreator": true
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "shareLinks.create",
+    "options": {
+      "folderId": "folder-1",
+      "maxDownloads": null,
+      "notifyCreator": false
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": {
+        "folderId": "folder-1",
+        "maxDownloads": null,
+        "notifyCreator": false
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "shareLinks.create",
+    "options": {
+      "assetIds": [
+        "asset-1",
+        "asset-2"
+      ],
+      "expiresAt": 1790000000000
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": {
+        "assetIds": [
+          "asset-1",
+          "asset-2"
+        ],
+        "expiresAt": 1790000000000
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "shareLinks.retrieve",
+    "options": {
+      "shareLinkId": "shr/1 é"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/share-links/shr%2F1%20%C3%A9",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "expired",
+      "title": null,
+      "message": null,
+      "folderId": null,
+      "includeSubfolders": false,
+      "assetIds": [
+        "asset-1",
+        "asset-2"
+      ],
+      "allowDownload": true,
+      "maxDownloads": null,
+      "notifyCreator": false,
+      "viewCount": 0,
+      "downloadCount": 0,
+      "lastViewedAt": null,
+      "passwordProtected": false,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "shareLinks.update",
+    "options": {
+      "shareLinkId": "shr-1",
+      "allowDownload": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/share-links/shr-1",
+      "query": {},
+      "body": {
+        "allowDownload": false
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "shareLinks.update",
+    "options": {
+      "shareLinkId": "shr-1",
+      "maxDownloads": 25,
+      "notifyCreator": true
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/share-links/shr-1",
+      "query": {},
+      "body": {
+        "maxDownloads": 25,
+        "notifyCreator": true
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "shareLinks.update",
+    "options": {
+      "shareLinkId": "shr-1",
+      "maxDownloads": null,
+      "notifyCreator": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/share-links/shr-1",
+      "query": {},
+      "body": {
+        "maxDownloads": null,
+        "notifyCreator": false
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "shareLinks.update",
+    "options": {
+      "shareLinkId": "shr-1",
+      "title": null,
+      "message": null,
+      "password": null,
+      "expiresAt": null
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/share-links/shr-1",
+      "query": {},
+      "body": {
+        "title": null,
+        "message": null,
+        "password": null,
+        "expiresAt": null
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "shareLinks.update",
+    "options": {
+      "shareLinkId": "shr-1",
+      "title": "Sports day",
+      "message": "New photos added.",
+      "password": "relay-1933",
+      "expiresAt": 1790000000000
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/share-links/shr-1",
+      "query": {},
+      "body": {
+        "title": "Sports day",
+        "message": "New photos added.",
+        "password": "relay-1933",
+        "expiresAt": 1790000000000
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "shareLinks.delete",
+    "options": {
+      "shareLinkId": "shr-1"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/share-links/shr-1",
+      "query": {},
+      "body": null
+    },
+    "response": {}
+  },
+  {
     "operation": "threads.list",
     "options": {},
     "request": {
@@ -153151,6 +153681,312 @@
     "fullModel": true
   },
   {
+    "operation": "shareLinks.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "url": "example",
+          "status": "active",
+          "title": "example",
+          "message": "example",
+          "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+          "includeSubfolders": true,
+          "assetIds": [
+            "asset_e5Gm2Rk8XqT3wLp9VbN4"
+          ],
+          "allowDownload": true,
+          "maxDownloads": 1,
+          "notifyCreator": true,
+          "viewCount": 1,
+          "downloadCount": 1,
+          "lastViewedAt": 1,
+          "passwordProtected": true,
+          "expiresAt": 1,
+          "createdAt": 1767225600000,
+          "updatedAt": 1767225900000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "shareLinks.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "url": "example",
+          "status": "expired",
+          "title": "example",
+          "message": "example",
+          "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+          "includeSubfolders": true,
+          "assetIds": [
+            "asset_e5Gm2Rk8XqT3wLp9VbN4"
+          ],
+          "allowDownload": true,
+          "maxDownloads": 1,
+          "notifyCreator": true,
+          "viewCount": 1,
+          "downloadCount": 1,
+          "lastViewedAt": 1,
+          "passwordProtected": true,
+          "expiresAt": 1,
+          "createdAt": 1767225600000,
+          "updatedAt": 1767225900000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "shareLinks.create",
+    "options": {
+      "folderId": "folder-1"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": {
+        "folderId": "folder-1"
+      }
+    },
+    "response": {
+      "id": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "url": "example",
+      "status": "active",
+      "title": "example",
+      "message": "example",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "includeSubfolders": true,
+      "assetIds": [
+        "asset_e5Gm2Rk8XqT3wLp9VbN4"
+      ],
+      "allowDownload": true,
+      "maxDownloads": 1,
+      "notifyCreator": true,
+      "viewCount": 1,
+      "downloadCount": 1,
+      "lastViewedAt": 1,
+      "passwordProtected": true,
+      "expiresAt": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "shareLinks.create",
+    "options": {
+      "folderId": "folder-1"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": {
+        "folderId": "folder-1"
+      }
+    },
+    "response": {
+      "id": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "url": "example",
+      "status": "expired",
+      "title": "example",
+      "message": "example",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "includeSubfolders": true,
+      "assetIds": [
+        "asset_e5Gm2Rk8XqT3wLp9VbN4"
+      ],
+      "allowDownload": true,
+      "maxDownloads": 1,
+      "notifyCreator": true,
+      "viewCount": 1,
+      "downloadCount": 1,
+      "lastViewedAt": 1,
+      "passwordProtected": true,
+      "expiresAt": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "shareLinks.retrieve",
+    "options": {
+      "shareLinkId": "shr/1 é"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/share-links/shr%2F1%20%C3%A9",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "url": "example",
+      "status": "active",
+      "title": "example",
+      "message": "example",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "includeSubfolders": true,
+      "assetIds": [
+        "asset_e5Gm2Rk8XqT3wLp9VbN4"
+      ],
+      "allowDownload": true,
+      "maxDownloads": 1,
+      "notifyCreator": true,
+      "viewCount": 1,
+      "downloadCount": 1,
+      "lastViewedAt": 1,
+      "passwordProtected": true,
+      "expiresAt": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "shareLinks.retrieve",
+    "options": {
+      "shareLinkId": "shr/1 é"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/share-links/shr%2F1%20%C3%A9",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "url": "example",
+      "status": "expired",
+      "title": "example",
+      "message": "example",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "includeSubfolders": true,
+      "assetIds": [
+        "asset_e5Gm2Rk8XqT3wLp9VbN4"
+      ],
+      "allowDownload": true,
+      "maxDownloads": 1,
+      "notifyCreator": true,
+      "viewCount": 1,
+      "downloadCount": 1,
+      "lastViewedAt": 1,
+      "passwordProtected": true,
+      "expiresAt": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "shareLinks.update",
+    "options": {
+      "shareLinkId": "shr-1",
+      "allowDownload": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/share-links/shr-1",
+      "query": {},
+      "body": {
+        "allowDownload": false
+      }
+    },
+    "response": {
+      "id": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "url": "example",
+      "status": "active",
+      "title": "example",
+      "message": "example",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "includeSubfolders": true,
+      "assetIds": [
+        "asset_e5Gm2Rk8XqT3wLp9VbN4"
+      ],
+      "allowDownload": true,
+      "maxDownloads": 1,
+      "notifyCreator": true,
+      "viewCount": 1,
+      "downloadCount": 1,
+      "lastViewedAt": 1,
+      "passwordProtected": true,
+      "expiresAt": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "shareLinks.update",
+    "options": {
+      "shareLinkId": "shr-1",
+      "allowDownload": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/share-links/shr-1",
+      "query": {},
+      "body": {
+        "allowDownload": false
+      }
+    },
+    "response": {
+      "id": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "url": "example",
+      "status": "expired",
+      "title": "example",
+      "message": "example",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "includeSubfolders": true,
+      "assetIds": [
+        "asset_e5Gm2Rk8XqT3wLp9VbN4"
+      ],
+      "allowDownload": true,
+      "maxDownloads": 1,
+      "notifyCreator": true,
+      "viewCount": 1,
+      "downloadCount": 1,
+      "lastViewedAt": 1,
+      "passwordProtected": true,
+      "expiresAt": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
     "operation": "threads.list",
     "options": {},
     "request": {
@@ -192534,6 +193370,1118 @@
     "response": {},
     "inputContract": {
       "field": "domainId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "shareLinks.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "shr-1",
+          "projectId": "proj-1",
+          "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+          "status": "active",
+          "title": "Sports day",
+          "message": "Photos from the afternoon.",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null,
+          "allowDownload": true,
+          "maxDownloads": 25,
+          "notifyCreator": true,
+          "viewCount": 12,
+          "downloadCount": 3,
+          "lastViewedAt": 1760000400000,
+          "passwordProtected": true,
+          "expiresAt": 1790000000000,
+          "createdAt": 1760000000000,
+          "updatedAt": 1760000500000
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": []
+    }
+  },
+  {
+    "operation": "shareLinks.list",
+    "options": {
+      "cursor": "example"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {
+        "cursor": "example"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "shr-1",
+          "projectId": "proj-1",
+          "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+          "status": "active",
+          "title": "Sports day",
+          "message": "Photos from the afternoon.",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null,
+          "allowDownload": true,
+          "maxDownloads": 25,
+          "notifyCreator": true,
+          "viewCount": 12,
+          "downloadCount": 3,
+          "lastViewedAt": 1760000400000,
+          "passwordProtected": true,
+          "expiresAt": 1790000000000,
+          "createdAt": 1760000000000,
+          "updatedAt": 1760000500000
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "cursor",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "shareLinks.list",
+    "options": {
+      "pageSize": 1
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {
+        "pageSize": "1"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "shr-1",
+          "projectId": "proj-1",
+          "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+          "status": "active",
+          "title": "Sports day",
+          "message": "Photos from the afternoon.",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null,
+          "allowDownload": true,
+          "maxDownloads": 25,
+          "notifyCreator": true,
+          "viewCount": 12,
+          "downloadCount": 3,
+          "lastViewedAt": 1760000400000,
+          "passwordProtected": true,
+          "expiresAt": 1790000000000,
+          "createdAt": 1760000000000,
+          "updatedAt": 1760000500000
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "pageSize",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "shareLinks.list",
+    "options": {
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {
+        "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "shr-1",
+          "projectId": "proj-1",
+          "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+          "status": "active",
+          "title": "Sports day",
+          "message": "Photos from the afternoon.",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null,
+          "allowDownload": true,
+          "maxDownloads": 25,
+          "notifyCreator": true,
+          "viewCount": 12,
+          "downloadCount": 3,
+          "lastViewedAt": 1760000400000,
+          "passwordProtected": true,
+          "expiresAt": 1790000000000,
+          "createdAt": 1760000000000,
+          "updatedAt": 1760000500000
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "folderId",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "shareLinks.create",
+    "options": {},
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": {}
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": []
+    }
+  },
+  {
+    "operation": "shareLinks.create",
+    "options": {
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": {
+        "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "folderId",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "shareLinks.create",
+    "options": {
+      "folderId": "folder-1",
+      "includeSubfolders": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": {
+        "folderId": "folder-1",
+        "includeSubfolders": true
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "includeSubfolders",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "shareLinks.create",
+    "options": {
+      "folderId": "folder-1",
+      "assetIds": [
+        "asset_e5Gm2Rk8XqT3wLp9VbN4"
+      ]
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": {
+        "folderId": "folder-1",
+        "assetIds": [
+          "asset_e5Gm2Rk8XqT3wLp9VbN4"
+        ]
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "assetIds",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "shareLinks.create",
+    "options": {
+      "folderId": "folder-1",
+      "title": "example"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": {
+        "folderId": "folder-1",
+        "title": "example"
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "title",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "shareLinks.create",
+    "options": {
+      "folderId": "folder-1",
+      "message": "example"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": {
+        "folderId": "folder-1",
+        "message": "example"
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "message",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "shareLinks.create",
+    "options": {
+      "folderId": "folder-1",
+      "allowDownload": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": {
+        "folderId": "folder-1",
+        "allowDownload": true
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "allowDownload",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "shareLinks.create",
+    "options": {
+      "folderId": "folder-1",
+      "maxDownloads": 1
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": {
+        "folderId": "folder-1",
+        "maxDownloads": 1
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "maxDownloads",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "shareLinks.create",
+    "options": {
+      "folderId": "folder-1",
+      "notifyCreator": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": {
+        "folderId": "folder-1",
+        "notifyCreator": true
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "notifyCreator",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "shareLinks.create",
+    "options": {
+      "folderId": "folder-1",
+      "password": "example"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": {
+        "folderId": "folder-1",
+        "password": "example"
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "password",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "shareLinks.create",
+    "options": {
+      "folderId": "folder-1",
+      "expiresAt": 1
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": {
+        "folderId": "folder-1",
+        "expiresAt": 1
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "expiresAt",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "shareLinks.retrieve",
+    "options": {
+      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "expired",
+      "title": null,
+      "message": null,
+      "folderId": null,
+      "includeSubfolders": false,
+      "assetIds": [
+        "asset-1",
+        "asset-2"
+      ],
+      "allowDownload": true,
+      "maxDownloads": null,
+      "notifyCreator": false,
+      "viewCount": 0,
+      "downloadCount": 0,
+      "lastViewedAt": null,
+      "passwordProtected": false,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "shareLinkId"
+      ]
+    }
+  },
+  {
+    "operation": "shareLinks.retrieve",
+    "options": {
+      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "expired",
+      "title": null,
+      "message": null,
+      "folderId": null,
+      "includeSubfolders": false,
+      "assetIds": [
+        "asset-1",
+        "asset-2"
+      ],
+      "allowDownload": true,
+      "maxDownloads": null,
+      "notifyCreator": false,
+      "viewCount": 0,
+      "downloadCount": 0,
+      "lastViewedAt": null,
+      "passwordProtected": false,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "shareLinkId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "shareLinks.update",
+    "options": {
+      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": {}
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "shareLinkId"
+      ]
+    }
+  },
+  {
+    "operation": "shareLinks.update",
+    "options": {
+      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "allowDownload": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": {
+        "allowDownload": false
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "shareLinkId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "shareLinks.update",
+    "options": {
+      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "allowDownload": false,
+      "title": "example"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": {
+        "allowDownload": false,
+        "title": "example"
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "title",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "shareLinks.update",
+    "options": {
+      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "allowDownload": false,
+      "message": "example"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": {
+        "allowDownload": false,
+        "message": "example"
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "message",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "shareLinks.update",
+    "options": {
+      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "allowDownload": true
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": {
+        "allowDownload": true
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "allowDownload",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "shareLinks.update",
+    "options": {
+      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "allowDownload": false,
+      "maxDownloads": 1
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": {
+        "allowDownload": false,
+        "maxDownloads": 1
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "maxDownloads",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "shareLinks.update",
+    "options": {
+      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "allowDownload": false,
+      "notifyCreator": true
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": {
+        "allowDownload": false,
+        "notifyCreator": true
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "notifyCreator",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "shareLinks.update",
+    "options": {
+      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "allowDownload": false,
+      "password": "example"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": {
+        "allowDownload": false,
+        "password": "example"
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "password",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "shareLinks.update",
+    "options": {
+      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "allowDownload": false,
+      "expiresAt": 1
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": {
+        "allowDownload": false,
+        "expiresAt": 1
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "expiresAt",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "shareLinks.delete",
+    "options": {
+      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": null
+    },
+    "response": {},
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "shareLinkId"
+      ]
+    }
+  },
+  {
+    "operation": "shareLinks.delete",
+    "options": {
+      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": null
+    },
+    "response": {},
+    "inputContract": {
+      "field": "shareLinkId",
       "location": "params"
     }
   },

@@ -206,6 +206,10 @@ impl ServerClient {
     pub fn domains(&self) -> DomainsClient<'_> {
         DomainsClient(self)
     }
+    /// Share link operations. See [`crate::ShareLinksClient`].
+    pub fn share_links(&self) -> ShareLinksClient<'_> {
+        ShareLinksClient(self)
+    }
     /// Author thread operations. See [`crate::ThreadsClient`].
     pub fn threads(&self) -> ThreadsClient<'_> {
         ThreadsClient(self)
@@ -457,6 +461,29 @@ impl DomainsClient<'_> {
     /// iterator is read.
     pub fn iterate(&self, options: ListCustomDomains) -> Iter<Result<CustomDomain>> {
         self.0.iter(self.0.client.domains().iterate(options))
+    }
+}
+
+/// Share link operations. See [`crate::ShareLinksClient`].
+#[derive(Debug, Clone, Copy)]
+pub struct ShareLinksClient<'a>(&'a ServerClient);
+blocking_methods!(ShareLinksClient => share_links {
+    /// See [`crate::ShareLinksClient::list`].
+    fn list(options: ListShareLinks) -> Result<ShareLinkPage>;
+    /// See [`crate::ShareLinksClient::create`].
+    fn create(options: CreateShareLink) -> Result<ShareLink>;
+    /// See [`crate::ShareLinksClient::retrieve`].
+    fn retrieve(options: ShareLinkId) -> Result<ShareLink>;
+    /// See [`crate::ShareLinksClient::update`].
+    fn update(options: UpdateShareLink) -> Result<ShareLink>;
+    /// See [`crate::ShareLinksClient::delete`].
+    fn delete(options: ShareLinkId) -> Result<()>;
+});
+impl ShareLinksClient<'_> {
+    /// Every share link of the project from `options.cursor` on, fetching pages as the iterator
+    /// is read.
+    pub fn iterate(&self, options: ListShareLinks) -> Iter<Result<ShareLink>> {
+        self.0.iter(self.0.client.share_links().iterate(options))
     }
 }
 

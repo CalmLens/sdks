@@ -43,7 +43,7 @@ import java.util.function.LongSupplier;
  * encoding, retries, error mapping) whose transport answers from an in-memory API, and records
  * every request it receives.
  *
- * <p>The in-memory API keeps assets, folders, authors, platform settings with comment threads, comments and readers, custom domains, hash lists, policies, lenses, events and content: uploads create assets you can
+ * <p>The in-memory API keeps assets, folders, authors, platform settings with comment threads, comments and readers, custom domains, share links, hash lists, policies, lenses, events and content: uploads create assets you can
  * retrieve, list (RSQL filters such as {@code classification.moderation.decision==blocked} or
  * {@code folderId==...}, {@code sort} and cursor paging), search, update, move and delete, and the CDN serves their
  * stored bytes. The project starts on the organisation's own General preset policy; presets have one release whose
@@ -342,6 +342,8 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     public final Map<String, Map<String, JsonObject>> authors = new LinkedHashMap<>();
     /** Custom domains by ID. */
     public final Map<String, JsonObject> domains = new LinkedHashMap<>();
+    /** Share links by ID, without their {@code status}, which depends on the clock. */
+    public final Map<String, JsonObject> shareLinks = new LinkedHashMap<>();
     /** Discussion threads by ID, without their counts, which are counted when read. */
     public final Map<String, JsonObject> threads = new LinkedHashMap<>();
     /**

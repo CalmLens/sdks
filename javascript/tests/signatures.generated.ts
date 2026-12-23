@@ -342,6 +342,40 @@ export function checkSignatures(client: CalmLensServerClient): void {
   // @ts-expect-error domains.delete requires domainId
   void client.domains.delete({});
   void client.domains.delete({"domainId":"dom_8Vt4Xm2Rk9Lq7Wb3Np5C"});
+  void client.shareLinks.list({});
+  void client.shareLinks.list({"cursor":"example"});
+  void client.shareLinks.list({"pageSize":1});
+  void client.shareLinks.list({"folderId":"fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"});
+  void client.shareLinks.create({});
+  void client.shareLinks.create({"folderId":"fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"});
+  void client.shareLinks.create({"folderId":"folder-1","includeSubfolders":true});
+  void client.shareLinks.create({"folderId":"folder-1","assetIds":["asset_e5Gm2Rk8XqT3wLp9VbN4"]});
+  void client.shareLinks.create({"folderId":"folder-1","title":"example"});
+  void client.shareLinks.create({"folderId":"folder-1","message":"example"});
+  void client.shareLinks.create({"folderId":"folder-1","allowDownload":true});
+  void client.shareLinks.create({"folderId":"folder-1","maxDownloads":1});
+  void client.shareLinks.create({"folderId":"folder-1","notifyCreator":true});
+  void client.shareLinks.create({"folderId":"folder-1","password":"example"});
+  void client.shareLinks.create({"folderId":"folder-1","expiresAt":1});
+  void client.shareLinks.retrieve({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"});
+  // @ts-expect-error shareLinks.retrieve requires shareLinkId
+  void client.shareLinks.retrieve({});
+  void client.shareLinks.retrieve({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"});
+  void client.shareLinks.update({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"});
+  // @ts-expect-error shareLinks.update requires shareLinkId
+  void client.shareLinks.update({});
+  void client.shareLinks.update({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":false});
+  void client.shareLinks.update({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":false,"title":"example"});
+  void client.shareLinks.update({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":false,"message":"example"});
+  void client.shareLinks.update({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":true});
+  void client.shareLinks.update({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":false,"maxDownloads":1});
+  void client.shareLinks.update({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":false,"notifyCreator":true});
+  void client.shareLinks.update({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":false,"password":"example"});
+  void client.shareLinks.update({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":false,"expiresAt":1});
+  void client.shareLinks.delete({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"});
+  // @ts-expect-error shareLinks.delete requires shareLinkId
+  void client.shareLinks.delete({});
+  void client.shareLinks.delete({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"});
   void client.threads.list({});
   void client.threads.list({"cursor":"example"});
   void client.threads.list({"pageSize":1});

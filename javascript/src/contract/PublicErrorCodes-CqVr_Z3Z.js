@@ -765,6 +765,21 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "Custom domains can't be set up right now. Try again later.",
 		status: 503
 	}),
+	SHARE_LINK_NOT_FOUND: new ErrorCode({
+		id: "share-link/not-found",
+		defaultMessage: "Share link not found. It may have been deleted.",
+		status: 404
+	}),
+	SHARE_LINK_EXPIRY_INVALID: new ErrorCode({
+		id: "share-link/expiry-invalid",
+		defaultMessage: "A share link's `expiresAt` must be in the future.",
+		status: 400
+	}),
+	SHARE_LINK_LIMIT_REACHED: new ErrorCode({
+		id: "share-link/limit-reached",
+		defaultMessage: "This project has the most share links it can have. Delete ones you no longer use.",
+		status: 409
+	}),
 	PROJECT_ORIGIN_NOT_ALLOWED: new ErrorCode({
 		id: "project/origin-not-allowed",
 		defaultMessage: "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, under Platforms in the portal.",

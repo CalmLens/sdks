@@ -45,6 +45,8 @@ module CalmLens
     attr_reader :discussions
     # @return [Domains]
     attr_reader :domains
+    # @return [ShareLinks]
+    attr_reader :share_links
     # @return [Threads]
     attr_reader :threads
     # @return [Posts]
@@ -258,6 +260,7 @@ module CalmLens
       @projects = Projects.new(@session)
       @discussions = Discussions.new(@session)
       @domains = Domains.new(@session)
+      @share_links = ShareLinks.new(@session)
       @threads = Threads.new(@session)
       @posts = Posts.new(@session)
       @hash_lists = HashLists.new(@session)

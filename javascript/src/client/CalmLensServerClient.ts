@@ -63,6 +63,7 @@ import type {
   CreateLensOptions,
   CreateMetadataFieldOptions,
   CreatePolicyOptions,
+  CreateShareLinkOptions,
   CreateUploaderOptions,
   CustomDomain,
   CustomDomainIdOptions,
@@ -113,6 +114,7 @@ import type {
   ListHashListsOptions,
   ListLensesOptions,
   ListPoliciesOptions,
+  ListShareLinksOptions,
   ListUploadersOptions,
   MetadataField,
   MetadataFieldIdOptions,
@@ -136,6 +138,9 @@ import type {
   RetryAssetOptions,
   RollbackAssetOptions,
   SetPolicyAutomaticUpdatesOptions,
+  ShareLink,
+  ShareLinkIdOptions,
+  ShareLinkPage,
   SignAssetUrlOptions,
   SignClientTokenOptions,
   SignedAssetUrl,
@@ -154,6 +159,7 @@ import type {
   UpdateMetadataFieldOptions,
   UpdatePolicyOptions,
   UpdateProjectSettingsOptions,
+  UpdateShareLinkOptions,
   UpdateUploaderOptions,
   UpgradePolicyOptions,
   UploadAssetPartOptions,
@@ -1512,6 +1518,72 @@ export default class CalmLensServerClient {
       ): Promise<void> => {
         const { domainId } = checked("domains.delete", options);
         await this.#send("domains.delete", requestOptions, "DELETE", domainPath(domainId));
+      },
+    };
+  }
+
+  /**
+   * Share links are pages that show a folder, or chosen assets, to anyone with the link. They show
+   * only content that passed moderation. Send the returned `url` to people, and delete the link to
+   * stop sharing.
+   */
+  get shareLinks() {
+    const linkPath = (shareLinkId: unknown) =>
+      `/share-links/${requireId(shareLinkId, "Share link ID")}`;
+    return {
+      /** Lists the project's share links, newest first. */
+      list: (
+        options: ListShareLinksOptions = {},
+        requestOptions?: RequestOptions,
+      ): ListPromise<ShareLinkPage> =>
+        this.#paginate("shareLinks.list", options, requestOptions, (query) =>
+          this.#send("shareLinks.list", requestOptions, "GET", `${this.#projectPath}/share-links`, {
+            query,
+          }),
+        ),
+
+      /** Shares a folder or chosen assets. The link opens for seven days unless `expiresAt` is set. */
+      create: async (
+        options: CreateShareLinkOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<ShareLink>> =>
+        this.#send(
+          "shareLinks.create",
+          requestOptions,
+          "POST",
+          `${this.#projectPath}/share-links`,
+          {
+            body: checked("shareLinks.create", options),
+          },
+        ),
+
+      /** Gets a share link with its current status. */
+      retrieve: async (
+        options: ShareLinkIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<ShareLink>> => {
+        const { shareLinkId } = checked("shareLinks.retrieve", options);
+        return this.#send("shareLinks.retrieve", requestOptions, "GET", linkPath(shareLinkId));
+      },
+
+      /** Changes a link's text, downloads, password or expiry. Its URL stays the same. */
+      update: async (
+        options: UpdateShareLinkOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<ShareLink>> => {
+        const { shareLinkId, ...body } = checked("shareLinks.update", options);
+        return this.#send("shareLinks.update", requestOptions, "PATCH", linkPath(shareLinkId), {
+          body,
+        });
+      },
+
+      /** Stops sharing: the page and its files no longer open. The assets stay. */
+      delete: async (
+        options: ShareLinkIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<void> => {
+        const { shareLinkId } = checked("shareLinks.delete", options);
+        await this.#send("shareLinks.delete", requestOptions, "DELETE", linkPath(shareLinkId));
       },
     };
   }

@@ -40,6 +40,7 @@ const ID_PREFIXES = {
 	author: "athr",
 	discussionImport: "dimp",
 	customDomain: "dom",
+	shareLink: "shr",
 	connection: "cnx"
 };
 const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
@@ -115,6 +116,7 @@ const EXAMPLE_IDS = {
 	athr: "athr_3Lq8Xm4Rk9Vt2Wb7Np5C",
 	dimp: "dimp_6Rk2Xm9Lq4Vt7Wb3Np8C",
 	dom: "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+	shr: "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
 	cnx: "cnx_5Rk8Xm3Lq7Vt2Wb9Np4C"
 };
 /**

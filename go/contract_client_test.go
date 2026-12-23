@@ -540,6 +540,18 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return fixtureCall{}, c.Domains.Delete(ctx, into[DomainIDOptions](t, args))
 	case "discussions.import":
 		return one(c.Discussions.Import(ctx, into[ImportDiscussionsOptions](t, args)))
+	case "shareLinks.list":
+		return one(c.ShareLinks.List(ctx, into[ListShareLinksOptions](t, args)))
+	case "shareLinks.iterate":
+		return collect(ctx, c.ShareLinks.ListAll(into[ListShareLinksOptions](t, args)))
+	case "shareLinks.create":
+		return one(c.ShareLinks.Create(ctx, into[CreateShareLinkOptions](t, args)))
+	case "shareLinks.retrieve":
+		return one(c.ShareLinks.Retrieve(ctx, into[ShareLinkIDOptions](t, args)))
+	case "shareLinks.update":
+		return one(c.ShareLinks.Update(ctx, into[UpdateShareLinkOptions](t, args)))
+	case "shareLinks.delete":
+		return fixtureCall{}, c.ShareLinks.Delete(ctx, into[ShareLinkIDOptions](t, args))
 	case "threads.list":
 		return one(c.Threads.List(ctx, into[ListThreadsOptions](t, args)))
 	case "threads.iterate":

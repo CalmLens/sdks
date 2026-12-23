@@ -59,7 +59,7 @@ __all__ = [
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
     "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorAvatar", "AuthorProfile", "Author", "AuthorPage", "UploadAuthor",
     "AuthorSignalKind", "AuthorSignalOutcome", "AuthorSignal", "AuthorSignalList", "HumanCheckMode",
-    "DiscussionPremoderation", "DiscussionSort", "DiscussionThreadStatus", "DiscussionPostStatus", "DiscussionImportStatus", "PostAttachmentType", "SiteColorScheme", "SiteThemePalette", "SiteTheme", "DiscussionSignIn", "DiscussionSettings", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "DiscussionSignInParams", "SiteThemePaletteParams", "SiteThemeParams", "DiscussionSettingsParams", "DiscussionSignInPatch", "DiscussionSettingsPatch", "SiteThemePalettePatch", "SiteThemePatch", "DiscussionImportThreadParams", "DiscussionImportAuthorParams", "DiscussionImportAttachmentParams", "DiscussionImportLineParams", "DiscussionImportFailure", "DiscussionImportResult", "DiscussionThread", "DiscussionThreadPage", "PostAuthor", "PostAttachment", "DiscussionPost", "DiscussionPostPage", "ExportedPost", "ExportedLike", "AuthorExport", "SignClientTokenReadOptions", "SignClientTokenUploadOptions", "SignClientTokenAuthorOptions", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
+    "DiscussionPremoderation", "DiscussionSort", "DiscussionThreadStatus", "DiscussionPostStatus", "DiscussionImportStatus", "PostAttachmentType", "SiteColorScheme", "SiteThemePalette", "SiteTheme", "DiscussionSignIn", "DiscussionSettings", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "ShareLinkStatus", "ShareLink", "ShareLinkPage", "DiscussionSignInParams", "SiteThemePaletteParams", "SiteThemeParams", "DiscussionSettingsParams", "DiscussionSignInPatch", "DiscussionSettingsPatch", "SiteThemePalettePatch", "SiteThemePatch", "DiscussionImportThreadParams", "DiscussionImportAuthorParams", "DiscussionImportAttachmentParams", "DiscussionImportLineParams", "DiscussionImportFailure", "DiscussionImportResult", "DiscussionThread", "DiscussionThreadPage", "PostAuthor", "PostAttachment", "DiscussionPost", "DiscussionPostPage", "ExportedPost", "ExportedLike", "AuthorExport", "SignClientTokenReadOptions", "SignClientTokenUploadOptions", "SignClientTokenAuthorOptions", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
@@ -2046,6 +2046,55 @@ class CustomDomain(CalmLensObject):
 class CustomDomainPage(ListObject[CustomDomain]):
     """One page of the project's custom domains, newest first."""
     items: List[CustomDomain]
+    has_more: bool
+    next_cursor: Optional[str]
+
+
+#: ``active`` while the link opens, ``expired`` once ``expires_at`` has passed.
+ShareLinkStatus = Literal["active", "expired"]
+
+
+class ShareLink(CalmLensObject):
+    """A page that shows a folder, or chosen assets, to anyone who has its ``url``. It shows only
+    content that passed moderation."""
+    id: str
+    project_id: str
+    #: The page to send to people.
+    url: str
+    status: Union[ShareLinkStatus, str]
+    #: The page's heading.
+    title: Optional[str]
+    #: A message shown under the heading.
+    message: Optional[str]
+    #: The shared folder, whose current contents the page shows; ``None`` for chosen assets.
+    folder_id: Optional[str]
+    #: Whether a shared folder's subfolders open too.
+    include_subfolders: bool
+    #: The shared assets; ``None`` for a folder.
+    asset_ids: Optional[List[str]]
+    #: Whether visitors can download the uploaded files.
+    allow_download: bool
+    #: How many downloads the link allows; ``None`` for no limit. The page still opens once they are used.
+    max_downloads: Optional[int]
+    #: Whether the link's creator is emailed when it is first opened and first downloaded from; always
+    #: ``False`` for a link created with an API key.
+    notify_creator: bool
+    #: How many times the page has been opened.
+    view_count: int
+    #: How many downloads visitors have started.
+    download_count: int
+    #: When the page was last opened, in milliseconds since the Unix epoch; ``None`` if it hasn't been.
+    last_viewed_at: Optional[int]
+    password_protected: bool
+    #: When the link stops opening, in milliseconds since the Unix epoch; ``None`` for never.
+    expires_at: Optional[int]
+    created_at: int
+    updated_at: Optional[int]
+
+
+class ShareLinkPage(ListObject[ShareLink]):
+    """One page of the project's share links, newest first."""
+    items: List[ShareLink]
     has_more: bool
     next_cursor: Optional[str]
 

@@ -987,6 +987,15 @@ _DOMAIN_HOSTNAME = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a
 _DOMAIN_HOSTNAME_MAX_LENGTH = 253
 #: What every domain's CNAME record points to (CustomDomains.ts, customDomainCnameTarget).
 _DOMAIN_CNAME_TARGET = "domains.calmlens.com"
+#: A share link's limits (ShareLink.ts), and the fields its requests take.
+_SHARE_LINKS_MAX_PER_PROJECT = 1000
+_SHARE_LINK_MAX_ASSETS = 100
+_SHARE_LINK_DEFAULT_LIFETIME_MS = 7 * 24 * 60 * 60_000
+_SHARE_LINK_MAX_DOWNLOAD_LIMIT = 1_000_000
+_SHARE_LINK_CREATE_KEYS = ("folderId", "includeSubfolders", "assetIds", "title", "message", "allowDownload",
+                           "maxDownloads", "notifyCreator", "password", "expiresAt")
+_SHARE_LINK_UPDATE_KEYS = ("title", "message", "allowDownload", "maxDownloads", "notifyCreator", "password",
+                           "expiresAt")
 _DISCUSSION_PREMODERATIONS = ("off", "new-authors", "all")
 _DISCUSSION_SORTS = ("newest", "oldest", "top")
 _POST_STATUSES = ("published", "limited", "pending", "removed", "deleted")
@@ -1048,6 +1057,8 @@ _OPERATIONS = frozenset({
     "hashLists.update", "hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
     "hashLists.removeEntry", "discussions.import",
     "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
+    "shareLinks.list", "shareLinks.iterate", "shareLinks.create", "shareLinks.retrieve", "shareLinks.update",
+    "shareLinks.delete",
     "threads.list", "threads.iterate", "threads.retrieve",
     "threads.update", "posts.list", "posts.iterate", "posts.retrieve", "posts.update",
     "policies.list", "policies.iterate", "policies.retrieve", "policies.create",
@@ -2226,6 +2237,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         # Custom domains by ID. The mock has no edge provider: a new domain waits for its DNS
         # record (``pending-dns``) and is never checked, so it stays there.
         self._domains: dict[str, dict[str, Any]] = {}
+        # Share links by ID, without their ``status``.
+        self._share_links: dict[str, dict[str, Any]] = {}
         self._threads: dict[str, dict[str, Any]] = {}
         self._posts: dict[str, dict[str, Any]] = {}
         self.database_storage = options.get("database_storage") or InMemoryMockDatabaseStorage()
@@ -2901,6 +2914,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return ["threads.list", "threads.iterate"]
             if route == "domains":
                 return ["domains.list", "domains.iterate"] if method == "GET" else ["domains.create"]
+            if route == "share-links":
+                return ["shareLinks.list", "shareLinks.iterate"] if method == "GET" else ["shareLinks.create"]
             if len(parts) == 5 and parts[2] == "authors":
                 return {"signals": ["authors.listSignals"], "export": ["authors.export"],
                         "avatar": ["authors.deleteAvatar"], "profile": ["authors.updateProfile"],
@@ -2953,6 +2968,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return [] if suffix else ["uploaders." + by_method.get(method, "")]
         if resource == "domains":
             return [] if suffix else ["domains." + by_method.get(method, "")]
+        if resource == "share-links":
+            return [] if suffix else ["shareLinks." + by_method.get(method, "")]
         if resource == "folders":
             return ["folders.move"] if suffix == "move" else ["folders." + by_method.get(method, "")]
         if resource == "hash-lists":
@@ -3118,6 +3135,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             # Like the API: a new folder or hash list is 201 Created, a queued batch 202 Accepted,
             # and deletes answer 200 with an empty object.
             status = {"folders.create": 201, "hashLists.create": 201, "domains.create": 201, "policies.create": 201,
+                      "shareLinks.create": 201,
                       "lenses.create": 201, "uploaders.create": 201, "metadataFields.create": 201,
                       "assets.batch": 202}.get(operation, 200)
             if isinstance(result, _Answer):
@@ -3194,6 +3212,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if method == "GET":
                 return self._domain(identifier)
             return self._update_domain(identifier, body) if method == "PATCH" else self._delete_domain(identifier)
+        if resource == "share-links":
+            if suffix or method not in ("GET", "PATCH", "DELETE"):
+                raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
+            if method == "GET":
+                return self._share_link_view(self._share_link(identifier))
+            return (self._update_share_link(identifier, body) if method == "PATCH"
+                    else self._delete_share_link(identifier))
         if resource == "lenses" and not suffix:
             return self._dispatch_lens(method, identifier, body)
         if resource == "uploaders":
@@ -3302,6 +3327,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if len(parts) > 1 or method not in ("GET", "POST"):
                 raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
             return self._list_domains(query) if method == "GET" else self._create_domain(body)
+        if resource == "share-links":
+            if len(parts) > 1 or method not in ("GET", "POST"):
+                raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
+            return self._list_share_links(query) if method == "GET" else self._create_share_link(body)
         if resource == "hash-lists":
             if method == "GET":
                 lists = [h for h in self.database_storage.hash_lists.values()
@@ -4823,6 +4852,145 @@ class MockCalmLensServerClient(CalmLensServerClient):
         """``DELETE /domains/:domainId``: the domain stops serving; its assets stay."""
         self._domain(domain_id)
         del self._domains[domain_id]
+
+    # Share links live in memory, as ShareLinks.ts keeps them. The mock serves no share pages:
+    # ``url`` is a link of the API's shape that opens nothing.
+
+    def _share_link(self, share_link_id: str) -> dict[str, Any]:
+        link = self._share_links.get(share_link_id)
+        if link is None:
+            raise _Failure(error_codes.SHARE_LINK_NOT_FOUND)
+        return link
+
+    def _share_link_view(self, link: dict[str, Any]) -> dict[str, Any]:
+        expired = link["expiresAt"] is not None and link["expiresAt"] <= self.now()
+        return {**link, "status": "expired" if expired else "active"}
+
+    @staticmethod
+    def _check_share_link_settings(body: dict[str, Any], nullable: bool) -> dict[str, Any]:
+        """The settings a new link and an update share. Only an update takes ``null`` for the text
+        and password."""
+        settings: dict[str, Any] = {}
+        for field, most in (("title", 120), ("message", 1000)):
+            if field in body:
+                empty = nullable and body[field] is None
+                settings[field] = None if empty else _check_string(body[field], field, 1, most)
+        if "allowDownload" in body:
+            if not isinstance(body["allowDownload"], bool):
+                raise _invalid_field("validation/invalid-type", "allowDownload", body["allowDownload"])
+            settings["allowDownload"] = body["allowDownload"]
+        if "maxDownloads" in body:
+            limit = body["maxDownloads"]
+            settings["maxDownloads"] = (None if limit is None
+                                        else _check_integer(limit, "maxDownloads", 1, _SHARE_LINK_MAX_DOWNLOAD_LIMIT))
+        # Checked but not kept: an API key has nobody to email.
+        if "notifyCreator" in body and not isinstance(body["notifyCreator"], bool):
+            raise _invalid_field("validation/invalid-type", "notifyCreator", body["notifyCreator"])
+        if "password" in body:
+            password = body["password"]
+            if not (nullable and password is None):
+                if not isinstance(password, str):
+                    raise _invalid_field("validation/invalid-type", "password", password)
+                if _js_length(password) < 6:
+                    raise _invalid_field("validation/too-small", "password", password)
+                if _js_length(password) > 128:
+                    raise _invalid_field("validation/too-big", "password", password)
+            settings["passwordProtected"] = password is not None
+        if "expiresAt" in body:
+            expires_at = body["expiresAt"]
+            settings["expiresAt"] = (None if expires_at is None
+                                     else _check_integer(expires_at, "expiresAt", 1, 2 ** 53 - 1))
+        return settings
+
+    def _require_future_expiry(self, settings: dict[str, Any]) -> None:
+        expires_at = settings.get("expiresAt")
+        if expires_at is not None and expires_at <= self.now():
+            raise _Failure(error_codes.SHARE_LINK_EXPIRY_INVALID)
+
+    def _list_share_links(self, query: dict[str, Any]) -> dict[str, Any]:
+        """``GET /projects/:projectId/share-links``: newest first, or only a folder's with ``folderId``."""
+        self._cursor_page_query(query, ("folderId",))
+        folder_id = query.get("folderId")
+        if folder_id is not None:
+            if not _FOLDER_ID_PATTERN.fullmatch(folder_id):
+                raise _invalid_field("validation/invalid-format", "folderId", folder_id)
+            self._folder(folder_id)
+        links = [self._share_link_view(link) for link in self._share_links.values()
+                 if folder_id is None or link["folderId"] == folder_id]
+        return self._page(links, query, f"share-links:{self.project_id}:{folder_id or ''}")
+
+    def _create_share_link(self, body: dict[str, Any]) -> dict[str, Any]:
+        """``POST /projects/:projectId/share-links``: shares one of the project's folders, or up to
+        100 of its assets, for seven days unless ``expiresAt`` says otherwise."""
+        _reject_unknown_keys(body, "", _SHARE_LINK_CREATE_KEYS)
+        folder_id = body.get("folderId", _ABSENT)
+        if folder_id is not _ABSENT:
+            if not isinstance(folder_id, str):
+                raise _invalid_field("validation/invalid-type", "folderId", folder_id)
+            if not _FOLDER_ID_PATTERN.fullmatch(folder_id):
+                raise _invalid_field("validation/invalid-format", "folderId", folder_id)
+        include_subfolders = body.get("includeSubfolders", True)
+        if not isinstance(include_subfolders, bool):
+            raise _invalid_field("validation/invalid-type", "includeSubfolders", include_subfolders)
+        asset_ids = body.get("assetIds", _ABSENT)
+        if asset_ids is not _ABSENT:
+            if not isinstance(asset_ids, list):
+                raise _invalid_field("validation/invalid-type", "assetIds", asset_ids)
+            if not asset_ids:
+                raise _invalid_field("validation/too-small", "assetIds", asset_ids)
+            if len(asset_ids) > _SHARE_LINK_MAX_ASSETS:
+                raise _invalid_field("validation/too-big", "assetIds", asset_ids)
+            for index, asset_id in enumerate(asset_ids):
+                if not isinstance(asset_id, str):
+                    raise _invalid_field("validation/invalid-type", f"assetIds.{index}", asset_id)
+                if not _ASSET_ID_PATTERN.fullmatch(asset_id):
+                    raise _invalid_field("validation/invalid-format", f"assetIds.{index}", asset_id)
+        settings = self._check_share_link_settings(body, False)
+        if (folder_id is _ABSENT) == (asset_ids is _ABSENT):
+            raise _invalid_field("validation/invalid-value", "", body)
+        shared: list[str] | None = None
+        if folder_id is not _ABSENT:
+            self._folder(folder_id)
+        else:
+            shared = list(dict.fromkeys(asset_ids))
+            missing = [asset_id for asset_id in shared if not self._can_share_asset(asset_id)]
+            if missing:
+                raise _Failure(error_codes.ASSET_NOT_FOUND, details={"assetIds": missing})
+        self._require_future_expiry(settings)
+        if len(self._share_links) >= _SHARE_LINKS_MAX_PER_PROJECT:
+            raise _Failure(error_codes.SHARE_LINK_LIMIT_REACHED, details={"limit": _SHARE_LINKS_MAX_PER_PROJECT})
+        now = self.now()
+        link_id = self.create_id("shr")
+        link: dict[str, Any] = {
+            "id": link_id, "projectId": self.project_id,
+            "url": f"https://mock.calmlens.page/{link_id[len('shr_'):]}",
+            "title": None, "message": None, "folderId": None if folder_id is _ABSENT else folder_id,
+            "includeSubfolders": folder_id is not _ABSENT and include_subfolders, "assetIds": shared,
+            "allowDownload": True, "maxDownloads": None, "notifyCreator": False, "viewCount": 0,
+            "downloadCount": 0, "lastViewedAt": None, "passwordProtected": False,
+            "expiresAt": now + _SHARE_LINK_DEFAULT_LIFETIME_MS,
+            "createdAt": now, "updatedAt": now, **settings}
+        self._share_links[link_id] = link
+        return self._share_link_view(link)
+
+    def _can_share_asset(self, asset_id: str) -> bool:
+        asset = self.database_storage.assets.get(asset_id)
+        return bool(asset and asset["projectId"] == self.project_id and not asset.get("trashedAt")
+                    and not asset.get("parentId"))
+
+    def _update_share_link(self, share_link_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        """``PATCH /share-links/:shareLinkId``: changes only what the body holds."""
+        _reject_unknown_keys(body, "", _SHARE_LINK_UPDATE_KEYS)
+        settings = self._check_share_link_settings(body, True)
+        link = self._share_link(share_link_id)
+        self._require_future_expiry(settings)
+        link.update(settings, updatedAt=self.now())
+        return self._share_link_view(link)
+
+    def _delete_share_link(self, share_link_id: str) -> None:
+        """``DELETE /share-links/:shareLinkId``: the page stops opening; its assets stay."""
+        self._share_link(share_link_id)
+        del self._share_links[share_link_id]
 
     def _import_discussions(self, project_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """``POST /projects/:projectId/discussion-imports``, line by line in order, like DiscussionServerApi.ts:

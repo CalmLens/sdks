@@ -306,6 +306,7 @@ final class MockApi {
       "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions",
       "discussions.import",
       "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
+      "shareLinks.list", "shareLinks.iterate", "shareLinks.create", "shareLinks.retrieve", "shareLinks.update", "shareLinks.delete",
       "threads.list", "threads.iterate", "threads.retrieve", "threads.update",
       "posts.list", "posts.iterate", "posts.retrieve", "posts.update",
       "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update", "hashLists.delete",
@@ -407,6 +408,8 @@ final class MockApi {
         case "GET posts" -> Set.of("posts.list", "posts.iterate");
         case "GET domains" -> Set.of("domains.list", "domains.iterate");
         case "POST domains" -> Set.of("domains.create");
+        case "GET share-links" -> Set.of("shareLinks.list", "shareLinks.iterate");
+        case "POST share-links" -> Set.of("shareLinks.create");
         case "GET hash-lists" -> Set.of("hashLists.list", "hashLists.iterate");
         case "POST hash-lists" -> Set.of("hashLists.create");
         case "GET policy" -> Set.of("policies.retrieveAssigned");
@@ -470,6 +473,9 @@ final class MockApi {
       case "domains GET " -> Set.of("domains.retrieve");
       case "domains PATCH " -> Set.of("domains.update");
       case "domains DELETE " -> Set.of("domains.delete");
+      case "share-links GET " -> Set.of("shareLinks.retrieve");
+      case "share-links PATCH " -> Set.of("shareLinks.update");
+      case "share-links DELETE " -> Set.of("shareLinks.delete");
       case "threads GET " -> Set.of("threads.retrieve");
       case "threads PATCH " -> Set.of("threads.update");
       case "posts GET " -> Set.of("posts.retrieve");
@@ -938,6 +944,8 @@ final class MockApi {
         case "GET posts": return listPosts(q);
         case "GET domains": return listDomains(q);
         case "POST domains": return createDomain(body, now);
+        case "GET share-links": return listShareLinks(q, now);
+        case "POST share-links": return createShareLink(body, now);
         case "GET hash-lists": return page(projectHashLists(), q, Json.write(new JsonPrimitive(projectId + "/hash-lists")), null);
         case "POST hash-lists": return createHashList(body, now);
         case "GET policy": return toPolicy(policy(ensurePolicies()));
@@ -1010,6 +1018,7 @@ final class MockApi {
       if (parts.get(0).equals("folders")) return folderRoute(method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("hash-lists")) return hashListRoute(method, parts.get(1), suffix, q, body, now);
       if (parts.get(0).equals("domains") && parts.size() == 2) return domainRoute(method, parts.get(1), body, now);
+      if (parts.get(0).equals("share-links") && parts.size() == 2) return shareLinkRoute(method, parts.get(1), body, now);
       if (List.of("threads", "posts").contains(parts.get(0))) return discussionRoute(parts.get(0), method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("policies")) return policyRoute(method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("lenses") && parts.size() == 2) return lensRoute(method, parts.get(1), body);
@@ -2748,18 +2757,7 @@ final class MockApi {
    * record no event. Mock assets carry no safety holds, so none is skipped.
    */
   private JsonElement batch(JsonObject body, long now) throws Failure {
-    JsonElement idsElement = body == null ? null : body.get("assetIds");
-    if (idsElement == null || !idsElement.isJsonArray()) throw Failure.validation("validation/invalid-type", "assetIds", idsElement);
-    JsonArray ids = idsElement.getAsJsonArray();
-    if (ids.size() < 1) throw Failure.validation("validation/too-small", "assetIds", ids);
-    if (ids.size() > CalmLensServerClient.ASSET_BATCH_MAX_ASSETS) throw Failure.validation("validation/too-big", "assetIds", ids);
-    java.util.LinkedHashSet<String> unique = new java.util.LinkedHashSet<>();
-    for (int index = 0; index < ids.size(); index++) {
-      JsonElement id = ids.get(index);
-      if (!id.isJsonPrimitive() || !id.getAsJsonPrimitive().isString()) throw Failure.validation("validation/invalid-type", "assetIds." + index, id);
-      if (!ASSET_ID_PATTERN.matcher(id.getAsString()).matches()) throw Failure.validation("validation/invalid-format", "assetIds." + index, id);
-      unique.add(id.getAsString());
-    }
+    java.util.LinkedHashSet<String> unique = checkAssetIds(body, CalmLensServerClient.ASSET_BATCH_MAX_ASSETS);
     String operation = str(body, "operation");
     if (operation == null || !BATCH_OPERATIONS.contains(operation)) throw Failure.validation("validation/invalid-value", "operation", body.get("operation"));
     JsonElement tags = body.get("tags"), folderId = body.get("folderId"), metadata = body.get("metadata"), visibility = body.get("visibility");
@@ -4582,6 +4580,191 @@ final class MockApi {
         return null;
       }
       default: throw unsupported(method, "/domains/" + id);
+    }
+  }
+
+  // ------------------------------------------------------------------ Share links
+  // Links live in memory, as ShareLinks.ts keeps them. The mock serves no share pages: a link's
+  // url has the API's shape and opens nothing.
+
+  /** The most share links a project has (SHARE_LINKS_MAX_PER_PROJECT) and assets a link shares (SHARE_LINK_MAX_ASSETS). */
+  private static final int SHARE_LINKS_MAX_PER_PROJECT = 1_000, SHARE_LINK_MAX_ASSETS = 100;
+  /** How long a link opens without an expiresAt (SHARE_LINK_DEFAULT_LIFETIME_MS). */
+  private static final long SHARE_LINK_DEFAULT_LIFETIME_MS = 7L * 24 * 60 * 60 * 1000;
+  private static final long MAX_SAFE_INTEGER = 9_007_199_254_740_991L;
+  /** The most downloads a link can be limited to (SHARE_LINK_MAX_DOWNLOAD_LIMIT). */
+  private static final int SHARE_LINK_MAX_DOWNLOAD_LIMIT = 1_000_000;
+  private static final List<String> SHARE_LINK_UPDATE_KEYS =
+      List.of("title", "message", "allowDownload", "maxDownloads", "notifyCreator", "password", "expiresAt");
+  private static final List<String> SHARE_LINK_CREATE_KEYS =
+      List.of("folderId", "includeSubfolders", "assetIds", "title", "message", "allowDownload", "maxDownloads", "notifyCreator", "password", "expiresAt");
+
+  /** A body's {@code assetIds}: one to {@code max} asset IDs, each kept once. */
+  private static java.util.LinkedHashSet<String> checkAssetIds(JsonObject body, int max) throws Failure {
+    JsonElement idsElement = body == null ? null : body.get("assetIds");
+    if (idsElement == null || !idsElement.isJsonArray()) throw Failure.validation("validation/invalid-type", "assetIds", idsElement);
+    JsonArray ids = idsElement.getAsJsonArray();
+    if (ids.size() < 1) throw Failure.validation("validation/too-small", "assetIds", ids);
+    if (ids.size() > max) throw Failure.validation("validation/too-big", "assetIds", ids);
+    java.util.LinkedHashSet<String> unique = new java.util.LinkedHashSet<>();
+    for (int index = 0; index < ids.size(); index++) {
+      JsonElement id = ids.get(index);
+      if (!id.isJsonPrimitive() || !id.getAsJsonPrimitive().isString()) throw Failure.validation("validation/invalid-type", "assetIds." + index, id);
+      if (!ASSET_ID_PATTERN.matcher(id.getAsString()).matches()) throw Failure.validation("validation/invalid-format", "assetIds." + index, id);
+      unique.add(id.getAsString());
+    }
+    return unique;
+  }
+
+  private JsonObject shareLink(String shareLinkId) throws Failure {
+    JsonObject link = storage.shareLinks.get(shareLinkId);
+    if (link == null || !projectId.equals(str(link, "projectId"))) throw new Failure(ErrorCodes.SHARE_LINK_NOT_FOUND, "Share link not found");
+    return link;
+  }
+
+  private static boolean isSet(JsonElement value) { return value != null && !value.isJsonNull(); }
+
+  /** A stored link with its status now. */
+  private static JsonObject showShareLink(JsonObject link, long now) {
+    JsonObject shown = link.deepCopy();
+    boolean expired = isSet(link.get("expiresAt")) && link.get("expiresAt").getAsLong() <= now;
+    shown.addProperty("status", expired ? "expired" : "active");
+    return shown;
+  }
+
+  private static void checkBoolean(JsonObject body, String key) throws Failure {
+    JsonElement value = body.get(key);
+    if (value != null && !(value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()))
+      throw Failure.validation("validation/invalid-type", key, value);
+  }
+
+  private static void checkShareFolderId(JsonElement folderId) throws Failure {
+    if (!isString(folderId)) throw Failure.validation("validation/invalid-type", "folderId", folderId);
+    if (!FOLDER_ID_PATTERN.matcher(folderId.getAsString()).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "folderId", folderId);
+  }
+
+  /** The settings a new link and an update share. Only an update takes null for the text and password. */
+  private static JsonObject checkShareLinkSettings(JsonObject body, boolean nullable) throws Failure {
+    JsonObject settings = new JsonObject();
+    for (String key : List.of("title", "message")) {
+      JsonElement text = body.get(key);
+      if (text == null) continue;
+      settings.add(key, nullable && text.isJsonNull() ? text : new JsonPrimitive(checkString(text, key, 1, key.equals("title") ? 120 : 1_000)));
+    }
+    checkBoolean(body, "allowDownload");
+    if (body.has("allowDownload")) settings.add("allowDownload", body.get("allowDownload"));
+    JsonElement limit = body.get("maxDownloads");
+    if (limit != null)
+      settings.add("maxDownloads", limit.isJsonNull() ? limit : new JsonPrimitive(checkInteger(limit, "maxDownloads", 1, SHARE_LINK_MAX_DOWNLOAD_LIMIT)));
+    // Checked but not kept: an API key has nobody to email.
+    checkBoolean(body, "notifyCreator");
+    JsonElement password = body.get("password");
+    if (password != null) {
+      if (!(nullable && password.isJsonNull())) {
+        if (!isString(password)) throw Failure.validation("validation/invalid-type", "password", password);
+        int length = password.getAsString().length();
+        if (length < 6) throw Failure.validation("validation/too-small", "password", password);
+        if (length > 128) throw Failure.validation("validation/too-big", "password", password);
+      }
+      settings.addProperty("passwordProtected", !password.isJsonNull());
+    }
+    JsonElement expiresAt = body.get("expiresAt");
+    if (expiresAt != null)
+      settings.add("expiresAt", expiresAt.isJsonNull() ? expiresAt : new JsonPrimitive(checkInteger(expiresAt, "expiresAt", 1, MAX_SAFE_INTEGER)));
+    return settings;
+  }
+
+  private static void requireFutureExpiry(JsonObject settings, long now) throws Failure {
+    if (isSet(settings.get("expiresAt")) && settings.get("expiresAt").getAsLong() <= now)
+      throw new Failure(ErrorCodes.SHARE_LINK_EXPIRY_INVALID, "The expiry has passed");
+  }
+
+  /** GET /projects/:projectId/share-links: newest first, or only a folder's with {@code folderId}. */
+  private JsonObject listShareLinks(JsonObject q, long now) throws Failure {
+    checkCursorQuery(q, List.of("folderId"));
+    String folderId = str(q, "folderId");
+    if (q.has("folderId")) {
+      checkShareFolderId(q.get("folderId"));
+      folder(folderId);
+    }
+    List<JsonObject> links = storage.shareLinks.values().stream()
+        .filter(link -> projectId.equals(str(link, "projectId")) && (folderId == null || folderId.equals(str(link, "folderId"))))
+        .collect(Collectors.toCollection(ArrayList::new));
+    return newestFirst(links, q, "share-links:" + projectId + ":" + (folderId == null ? "" : folderId), link -> showShareLink(link, now));
+  }
+
+  /** Whether the asset can be shared: it exists outside the trash, and isn't a child, which is shared with its parent. */
+  private boolean canShareAsset(String assetId) {
+    JsonObject asset = storage.assets.get(assetId);
+    return asset != null && projectId.equals(str(asset, "projectId")) && !isTrashed(asset) && !isSet(asset.get("parentId"));
+  }
+
+  /**
+   * POST /projects/:projectId/share-links: shares one of the project's folders, or up to 100 of its
+   * assets, for seven days unless {@code expiresAt} says otherwise.
+   */
+  private JsonObject createShareLink(JsonObject body, long now) throws Failure {
+    rejectUnknownKeys(body, "", SHARE_LINK_CREATE_KEYS);
+    JsonElement folderId = body.get("folderId");
+    if (folderId != null) checkShareFolderId(folderId);
+    checkBoolean(body, "includeSubfolders");
+    java.util.LinkedHashSet<String> assetIds = body.has("assetIds") ? checkAssetIds(body, SHARE_LINK_MAX_ASSETS) : null;
+    JsonObject settings = checkShareLinkSettings(body, false);
+    if ((folderId == null) == (assetIds == null)) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "", body);
+    if (folderId != null) folder(folderId.getAsString());
+    if (assetIds != null) {
+      List<String> missing = assetIds.stream().filter(id -> !canShareAsset(id)).collect(Collectors.toList());
+      if (!missing.isEmpty()) throw Failure.of(ErrorCodes.ASSET_NOT_FOUND, Map.of("assetIds", missing));
+    }
+    requireFutureExpiry(settings, now);
+    if (storage.shareLinks.values().stream().filter(link -> projectId.equals(str(link, "projectId"))).count() >= SHARE_LINKS_MAX_PER_PROJECT)
+      throw Failure.of(ErrorCodes.SHARE_LINK_LIMIT_REACHED, Map.of("limit", SHARE_LINKS_MAX_PER_PROJECT));
+    JsonObject link = new JsonObject();
+    String linkId = createId("shr");
+    link.addProperty("id", linkId);
+    link.addProperty("projectId", projectId);
+    link.addProperty("url", "https://mock.calmlens.page/" + linkId.replaceFirst("^shr_", ""));
+    link.add("title", JsonNull.INSTANCE);
+    link.add("message", JsonNull.INSTANCE);
+    link.add("folderId", folderId == null ? JsonNull.INSTANCE : folderId);
+    link.addProperty("includeSubfolders", folderId != null && (!body.has("includeSubfolders") || body.get("includeSubfolders").getAsBoolean()));
+    JsonArray shared = new JsonArray();
+    if (assetIds != null) assetIds.forEach(shared::add);
+    link.add("assetIds", assetIds == null ? JsonNull.INSTANCE : shared);
+    link.addProperty("allowDownload", true);
+    link.add("maxDownloads", JsonNull.INSTANCE);
+    link.addProperty("notifyCreator", false);
+    link.addProperty("viewCount", 0);
+    link.addProperty("downloadCount", 0);
+    link.add("lastViewedAt", JsonNull.INSTANCE);
+    link.addProperty("passwordProtected", false);
+    link.addProperty("expiresAt", now + SHARE_LINK_DEFAULT_LIFETIME_MS);
+    link.addProperty("createdAt", now);
+    link.addProperty("updatedAt", now);
+    settings.entrySet().forEach(setting -> link.add(setting.getKey(), setting.getValue()));
+    storage.shareLinks.put(linkId, link);
+    created = true;
+    return showShareLink(link, now);
+  }
+
+  private JsonElement shareLinkRoute(String method, String id, JsonObject body, long now) throws Failure, IOException {
+    switch (method) {
+      case "GET": return showShareLink(shareLink(id), now);
+      case "PATCH": {
+        rejectUnknownKeys(body, "", SHARE_LINK_UPDATE_KEYS);
+        JsonObject settings = checkShareLinkSettings(body, true);
+        JsonObject link = shareLink(id);
+        requireFutureExpiry(settings, now);
+        settings.entrySet().forEach(setting -> link.add(setting.getKey(), setting.getValue()));
+        link.addProperty("updatedAt", now);
+        return showShareLink(link, now);
+      }
+      case "DELETE": {
+        shareLink(id);
+        storage.shareLinks.remove(id);
+        return null;
+      }
+      default: throw unsupported(method, "/share-links/" + id);
     }
   }
 

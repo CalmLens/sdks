@@ -86,6 +86,8 @@ Treat a status you don't recognise, and a failed request, as not allowed.
 - Serve assets from hostnames of your own: `client.domains` (`list`, `iter`, `create`, `retrieve`, `update`,
   `delete`). Add a new domain's `verification_record` (TXT) and `dns_record` (CNAME) at your DNS
   provider; it becomes `active` once both are found and its certificate is issued.
+- [Share a folder or a set of files](https://calmlens.com/docs/guides/share-links) as a moderated page with
+  `client.share_links`, with an expiry, a password and downloads you control.
 - [Deliver content through the CDN](https://calmlens.com/docs/sdk/python/reference#cdn) with
   [lenses and transforms](https://calmlens.com/docs/sdk/python/reference#lenses), signed URLs and
   [viewer claims](https://calmlens.com/docs/sdk/python/reference#viewer-claims).
