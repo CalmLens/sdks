@@ -699,6 +699,7 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
 
     useIsomorphicLayoutEffect(() => {
       session.adoptFailedImage(imageRef.current);
+      if (session.adoptFailedMedia(media.current)) return;
       if (session.adoptLoadedMedia(media.current)) {
         setLoad({ key: loadKey, state: "loaded", instant: false });
       }

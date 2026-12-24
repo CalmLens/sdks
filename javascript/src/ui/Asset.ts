@@ -651,6 +651,16 @@ export class AssetSession {
     });
   }
 
+  /** Server-rendered media may have fired error before hydration, such as for an expired URL. */
+  adoptFailedMedia(media?: HTMLMediaElement | null): boolean {
+    if (!media?.error || this.#refreshing) return false;
+    this.mediaFailed(
+      { position: media.currentTime || 0, playing: !media.paused && !media.ended },
+      new Error(media.error.message || "Failed to load media"),
+    );
+    return true;
+  }
+
   /** Server-rendered media may have fired loadedmetadata before hydration. */
   adoptLoadedMedia(media?: HTMLMediaElement | null): boolean {
     if (!media || media.readyState < media.HAVE_METADATA) return false;

@@ -784,12 +784,13 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
     onMounted(() => {
       mounted.value = true;
       session.adoptFailedImage(image.value);
+      const mediaFailed = session.adoptFailedMedia(media.value);
       loadStartedAt = performance.now();
       // An image that loaded before hydration or from the browser cache shows without fading.
       if (isImageReady(image.value)) {
         instant.value = true;
         load.value = "loaded";
-      } else if (session.adoptLoadedMedia(media.value)) {
+      } else if (!mediaFailed && session.adoptLoadedMedia(media.value)) {
         load.value = "loaded";
       }
     });

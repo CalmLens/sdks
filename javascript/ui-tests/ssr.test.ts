@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
-import { within } from "@testing-library/dom";
+import { waitFor, within } from "@testing-library/dom";
 import { act, createElement } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
@@ -94,6 +94,65 @@ for (const { name, render } of renderers) {
     });
   });
 }
+
+describe("a player that failed before hydration", () => {
+  const VIDEO = info("video", {
+    rendered: { kind: "video", format: "video/mp4", width: 640, height: 360 },
+  });
+  const fresh = SRC.replace("sig_grant", "sig_fresh");
+  const html = serverRender({ CalmLensAsset: { src: SRC, info: VIDEO } }).CalmLensAsset;
+
+  for (const [index, framework] of ["React", "Vue", "Svelte"].entries()) {
+    it(`${framework} asks for a fresh URL once and resumes where it was`, async () => {
+      const target = document.body.appendChild(parse(html[index]));
+      const failed = target.querySelector("video") as HTMLVideoElement;
+      // The browser fired `error` already: only the element's state still says so.
+      Object.defineProperties(failed, {
+        error: { value: { code: 2, message: "expired" } },
+        readyState: { value: 1 },
+        currentTime: { value: 10, writable: true },
+        paused: { value: true },
+      });
+      let refreshes = 0;
+      const props = {
+        src: SRC,
+        info: VIDEO,
+        onExpired: async () => {
+          refreshes++;
+          return fresh;
+        },
+      };
+      let cleanup: () => unknown;
+      if (framework === "React") {
+        const root = hydrateRoot(target, createElement(react.CalmLensAsset, props));
+        cleanup = () => root.unmount();
+      } else if (framework === "Vue") {
+        const app = createSSRApp({ render: () => h(vue.CalmLensAsset, props) });
+        app.mount(target);
+        cleanup = () => app.unmount();
+      } else {
+        const instance = hydrate(svelte.CalmLensAsset as Component<Record<string, unknown>>, {
+          target,
+          props,
+          recover: false,
+        });
+        cleanup = () => unmount(instance);
+      }
+      try {
+        const player = () => target.querySelector("video") as HTMLVideoElement;
+        await waitFor(() => expect(player().getAttribute("src")).toBe(`${fresh}/rendered`));
+        expect(refreshes).toBe(1);
+        const resumed = player();
+        resumed.currentTime = 0;
+        resumed.dispatchEvent(new Event("loadedmetadata"));
+        expect(resumed.currentTime).toBe(10);
+      } finally {
+        await cleanup();
+        target.remove();
+      }
+    });
+  }
+});
 
 function serverRender(fixtures: Record<string, unknown>) {
   const result = Bun.spawnSync({
