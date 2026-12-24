@@ -44,5 +44,22 @@
       "now": 1765000000000
     },
     "token": "clct_eyJ2IjoxLCJwIjoicHJval94IiwiayI6ImNsc2tfdGVzdF8wMDAiLCJlIjoxNzY1MDAzNjAwMDAwLCJhIjp7InUiOiJ3cC11c2VyLTEiLCJuIjoiYWRtaW4iLCJhIjoiaHR0cHM6Ly9leGFtcGxlLmNvbS9hLnBuZyJ9fQ.1dfa284bc29039f11ea939f6d48f6eaf981f889838be7f5a16a466c0316a6af2"
+  },
+  {
+    "name": "verified buyer of a product",
+    "input": {
+      "apiKey": "clsk_live_4f7a9c2e1b8d4f60a3e5c7b9d1f2a4c6",
+      "projectId": "proj_x",
+      "author": {
+        "id": "wp-user-7",
+        "name": "Sam",
+        "email": "sam@example.com",
+        "verified": [
+          "14"
+        ]
+      },
+      "now": 1765000000000
+    },
+    "token": "clct_eyJ2IjoxLCJwIjoicHJval94IiwiayI6ImNsc2tfbGl2ZV80ZjciLCJlIjoxNzY1MDAwNjAwMDAwLCJhIjp7InUiOiJ3cC11c2VyLTciLCJuIjoiU2FtIiwibSI6InNhbUBleGFtcGxlLmNvbSIsInYiOlsiMTQiXX19.e3b6881e7a5f98fbae9d2ef5f807d0c43ba60c602949ec454f37a7f178a14329"
   }
 ]

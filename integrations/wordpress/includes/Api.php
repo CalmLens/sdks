@@ -116,20 +116,53 @@ final class Api
      */
     public function postCounts(string $projectId, array $threadKeys, string $origin): array
     {
-        $query = implode('&', array_map(static fn (string $key) => 'thread=' . rawurlencode($key), $threadKeys));
-        $response = $this->request(
-            'GET',
-            '/discussions/' . rawurlencode($projectId) . '/post-counts?' . $query,
-            null,
-            ['Origin' => $origin],
-            false,
-            self::COUNTS_TIMEOUT,
-        );
+        $response = $this->threadCounts($projectId, $threadKeys, $origin);
         $counts = [];
         foreach (is_array($response['counts'] ?? null) ? $response['counts'] : [] as $key => $count) {
             $counts[(string) $key] = (int) $count;
         }
         return $counts;
+    }
+
+    /**
+     * The star ratings of review threads, from the same endpoint.
+     *
+     * @param list<string> $threadKeys at most `COUNTS_MAX_THREADS`.
+     * @return array<int, array{count: int, average: float, counts: array<int, int>}> by thread key (a
+     *         product ID), with only the stars some review gave in `counts`, as WooCommerce keeps them.
+     */
+    public function reviewRatings(string $projectId, array $threadKeys, string $origin): array
+    {
+        $response = $this->threadCounts($projectId, $threadKeys, $origin, Reviews::THREAD_NAMESPACE);
+        $ratings = [];
+        foreach (is_array($response['ratings'] ?? null) ? $response['ratings'] : [] as $key => $summary) {
+            $counts = [];
+            foreach (is_array($summary['counts'] ?? null) ? $summary['counts'] : [] as $stars => $count) {
+                if ((int) $count > 0) {
+                    $counts[(int) $stars] = (int) $count;
+                }
+            }
+            $ratings[(int) $key] = [
+                'count' => (int) ($summary['count'] ?? 0),
+                'average' => (float) ($summary['average'] ?? 0),
+                'counts' => $counts,
+            ];
+        }
+        return $ratings;
+    }
+
+    /** @param list<string> $threadKeys */
+    private function threadCounts(string $projectId, array $threadKeys, string $origin, ?string $namespace = null): array
+    {
+        $query = implode('&', array_map(static fn (string $key) => 'thread=' . rawurlencode($key), $threadKeys));
+        return $this->request(
+            'GET',
+            '/discussions/' . rawurlencode($projectId) . '/post-counts?' . $query . ($namespace === null ? '' : '&namespace=' . rawurlencode($namespace)),
+            null,
+            ['Origin' => $origin],
+            false,
+            self::COUNTS_TIMEOUT,
+        );
     }
 
     private function request(string $method, string $path, ?array $body = null, array $headers = [], bool $apiKey = true, int $timeout = 30): array

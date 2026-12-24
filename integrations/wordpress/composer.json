@@ -10,6 +10,7 @@
     "ext-mbstring": "*"
   },
   "require-dev": {
+    "php-stubs/woocommerce-stubs": "^11.3",
     "php-stubs/wordpress-stubs": "^7.2",
     "php-stubs/wp-cli-stubs": "^3.0",
     "phpstan/phpstan": "^2.1",

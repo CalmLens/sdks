@@ -32,22 +32,16 @@ final class Plugin
         return 'wp-user-' . $userId;
     }
 
-    /** Whether a post is a WooCommerce product, whose reviews (star ratings, verified buyers) stay WooCommerce's. */
-    public static function isShopProduct(?\WP_Post $post): bool
-    {
-        return $post !== null && $post->post_type === 'product' && class_exists('WooCommerce', false);
-    }
-
     /**
-     * Whether CalmLens Comments replaces the post's comment area. Not on a WooCommerce product,
-     * whose review form a comment thread can't stand in for. Not on a private or draft post,
+     * Whether CalmLens Comments replaces the post's comment area. On a WooCommerce
+     * product, only when the shop shows CalmLens Reviews. Not on a private or draft post,
      * whose thread anyone with its key could read, or on a password-protected post until the
      * visitor enters its password, as WordPress's own comment area does. Closed published posts
      * stay active when they have comments so visitors still see the CalmLens thread.
      */
     public static function isActiveFor(?\WP_Post $post): bool
     {
-        $active = $post !== null && !self::isShopProduct($post) && Settings::hasProject() && post_type_supports($post->post_type, 'comments')
+        $active = $post !== null && (!Reviews::isProduct($post) || Reviews::isEnabled()) && Settings::hasProject() && post_type_supports($post->post_type, 'comments')
             && is_post_publicly_viewable($post) && !post_password_required($post)
             && (comments_open($post) || (int) get_comments_number($post) > 0);
         /**
@@ -55,8 +49,8 @@ final class Plugin
          *
          * @param bool     $active Whether it does: the project is set, the post's comments are open
          *                         (or it is closed with comments) and the visitor can read the post
-         *                         because it is public and any password it has was entered. Never
-         *                         for a WooCommerce product.
+         *                         because it is public and any password it has was entered. For
+         *                         a WooCommerce product, CalmLens Reviews are also turned on.
          * @param ?WP_Post $post   The post.
          */
         return (bool) apply_filters('calmlens_comments_active', $active, $post);
@@ -65,6 +59,18 @@ final class Plugin
     public static function enqueue(): void
     {
         if (is_singular() && self::isActiveFor(get_post())) {
+            self::enqueueFor(get_post());
+        }
+    }
+
+    /** Loads the script and stylesheet of the post's element. */
+    public static function enqueueFor(\WP_Post $post): void
+    {
+        if (Reviews::isProduct($post)) {
+            wp_enqueue_script_module('calmlens-reviews', Settings::reviewsScriptUrl(), [], null);
+            // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- the service versions the file in its address (/v1/).
+            wp_enqueue_style('calmlens-reviews', Settings::reviewsStyleUrl(), [], null);
+        } else {
             wp_enqueue_script_module('calmlens-comments', Settings::scriptUrl(), [], null);
             // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- the service versions the file in its address (/v1/).
             wp_enqueue_style('calmlens-comments', Settings::styleUrl(), [], null);
@@ -84,8 +90,8 @@ final class Plugin
     }
 
     /**
-     * The `<calmlens-comments>` element for a post, and a script that gives it `getToken`: a
-     * sign-in token for a signed-in user, or nothing for a visitor. Nothing signs out a reader the
+     * The `<calmlens-comments>` element for a post, or `<calmlens-reviews>` for a product, and a
+     * script that gives it `getToken`: a sign-in token for a signed-in user, or nothing for a visitor. Nothing signs out a reader the
      * widget signed in from WordPress and ends their comment session, so after a WordPress logout
      * the next person on the browser can't comment as them.
      */
@@ -111,10 +117,14 @@ final class Plugin
         foreach ($attributes as $name => $value) {
             $html .= ' ' . esc_attr((string) $name) . '="' . esc_attr((string) $value) . '"';
         }
-        // The widget replaces this line once its script loads.
-        $loading = '<p class="calmlens-comments-loading">' . esc_html__('Loading comments…', 'calmlens-comments') . '</p>';
-        return '<div id="comments" class="comments-area calmlens-comments-area"><calmlens-comments' . $html . '>' . $loading . '</calmlens-comments>'
-            . self::elementScript(self::clientToken()) . '</div>';
+        $product = Reviews::isProduct($post);
+        $tag = $product ? 'calmlens-reviews' : 'calmlens-comments';
+        // Removed once the widget's script loads (`elementScript`).
+        $loading = '<p class="calmlens-comments-loading">'
+            . ($product ? esc_html__('Loading reviews…', 'calmlens-comments') : esc_html__('Loading comments…', 'calmlens-comments')) . '</p>';
+        // WooCommerce's rating links go to #reviews.
+        return '<div id="' . ($product ? 'reviews' : 'comments') . '" class="comments-area calmlens-comments-area"><' . $tag . $html . '>' . $loading . '</' . $tag . '>'
+            . self::elementScript(self::clientToken($product ? $post : null), $tag) . '</div>';
     }
 
     /** How long the page waits for the widget's script before saying the comments couldn't load. */
@@ -126,14 +136,17 @@ final class Plugin
      * can't be reached, the loading line says so instead of waiting forever. JSON_HEX_TAG keeps a
      * token from closing the script early.
      */
-    private static function elementScript(?string $token): string
+    private static function elementScript(?string $token, string $tag): string
     {
         $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR;
         $value = json_encode($token, $flags);
-        $failed = json_encode(__('The comments couldn’t load. Reload the page to try again.', 'calmlens-comments'), $flags);
+        $failed = json_encode($tag === 'calmlens-reviews'
+            ? __('The reviews couldn’t load. Reload the page to try again.', 'calmlens-comments')
+            : __('The comments couldn’t load. Reload the page to try again.', 'calmlens-comments'), $flags);
         return wp_get_inline_script_tag(
-            "(e=>{e.getToken=async()=>$value;setTimeout(()=>{const l=e.querySelector('.calmlens-comments-loading');"
-            . "if(l&&!customElements.get('calmlens-comments'))l.textContent=$failed},"
+            "(e=>{e.getToken=async()=>$value;const l=e.querySelector('.calmlens-comments-loading');"
+            . "customElements.whenDefined('$tag').then(()=>l.remove());"
+            . "setTimeout(()=>{if(!customElements.get('$tag'))l.textContent=$failed},"
             . self::LOAD_TIMEOUT_MS . ")})(document.currentScript.previousElementSibling);"
         );
     }
@@ -141,9 +154,10 @@ final class Plugin
     /**
      * A token that signs the current WordPress user in to the comments, or null for a visitor who
      * isn't signed in (or when the `calmlens_comments_author` filter returns null). A page that
-     * carries one is marked not to be cached, so no other visitor gets it.
+     * carries one is marked not to be cached, so no other visitor gets it. On a product, it says
+     * whether they bought it.
      */
-    public static function clientToken(): ?string
+    public static function clientToken(?\WP_Post $product = null): ?string
     {
         if (!is_user_logged_in() || Settings::apiKey() === '') {
             return null;
@@ -177,6 +191,7 @@ final class Plugin
             'name' => ImportLine::truncate(trim((string) ($author['name'] ?? '')), ImportLine::NAME_MAX_LENGTH),
             'avatarUrl' => isset($author['avatarUrl']) ? (string) $author['avatarUrl'] : null,
             'email' => isset($author['email']) ? (string) $author['email'] : null,
+            'verified' => $product !== null && Reviews::isVerifiedBuyer($user, $product) ? [(string) $product->ID] : [],
         ], self::TOKEN_TTL_SECONDS);
     }
 
@@ -195,7 +210,7 @@ final class Plugin
     }
 
     /** The site's origin, which the counts endpoint checks against the project's origins. */
-    private static function origin(): string
+    public static function origin(): string
     {
         $parts = wp_parse_url(home_url());
         return $parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '');
@@ -203,7 +218,7 @@ final class Plugin
 
     public static function commentsNumber(int|string $count, int $postId): int|string
     {
-        if (is_admin() || !Settings::hasProject() || self::isShopProduct(get_post($postId))) {
+        if (is_admin() || !Settings::hasProject() || Reviews::isProduct(get_post($postId))) {
             return $count;
         }
         return self::counts()->get($postId, (int) $count);
@@ -213,7 +228,7 @@ final class Plugin
     public static function primeCounts(array $posts, \WP_Query $query): array
     {
         if (!is_admin() && count($posts) > 1 && Settings::hasProject()) {
-            $counted = array_filter($posts, static fn ($post) => !self::isShopProduct($post instanceof \WP_Post ? $post : get_post((int) $post)));
+            $counted = array_filter($posts, static fn ($post) => !Reviews::isProduct($post instanceof \WP_Post ? $post : get_post((int) $post)));
             if (count($counted) > 1) {
                 self::counts()->prime(array_values(array_map(static fn ($post) => (int) ($post->ID ?? $post), $counted)));
             }
@@ -250,6 +265,10 @@ final class Plugin
                 $result = Settings::api()->importDiscussions(Settings::projectId(), $lines, $classify, $update);
                 // The posts' cached counts are from before their comments arrived.
                 self::counts()->forget(array_map(static fn (array $line) => (string) $line['thread']['key'], $lines));
+                $reviews = array_filter($lines, static fn (array $line) => isset($line['thread']['namespace']));
+                if ($reviews !== []) {
+                    Reviews::forget(array_values(array_map(static fn (array $line) => (string) $line['thread']['key'], $reviews)));
+                }
                 return $result;
             },
             static fn () => get_option(Settings::IMPORT_STATE, null),

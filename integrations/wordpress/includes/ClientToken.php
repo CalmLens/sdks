@@ -20,7 +20,8 @@ final class ClientToken
     private const SIGNING_CONTEXT = 'calmlens-client-token:v1:';
 
     /**
-     * @param array{id: string, name?: ?string, avatarUrl?: ?string, email?: ?string} $author
+     * @param array{id: string, name?: ?string, avatarUrl?: ?string, email?: ?string, verified?: list<string>} $author `verified` lists the review threads
+     *        the author is a verified buyer in.
      * @param ?int $now milliseconds since the Unix epoch; the current time when null.
      */
     public static function sign(
@@ -41,6 +42,9 @@ final class ClientToken
         }
         if (($author['email'] ?? '') !== '') {
             $authorClaims['m'] = $author['email'];
+        }
+        if (($author['verified'] ?? []) !== []) {
+            $authorClaims['v'] = $author['verified'];
         }
         $claims = [
             'v' => 1,

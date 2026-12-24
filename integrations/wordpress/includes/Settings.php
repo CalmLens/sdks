@@ -12,6 +12,8 @@ final class Settings
     public const PROJECT_ID = 'calmlens_comments_project_id';
     public const API_KEY = 'calmlens_comments_api_key';
     public const IMPORT_STATE = 'calmlens_comments_import';
+    /** Whether WooCommerce products show CalmLens Reviews. */
+    public const REVIEWS = 'calmlens_comments_reviews';
 
     public static function projectId(): string
     {
@@ -60,6 +62,18 @@ final class Settings
     public static function styleUrl(): string
     {
         return defined('CALMLENS_COMMENTS_STYLE_URL') ? (string) constant('CALMLENS_COMMENTS_STYLE_URL') : CALMLENS_COMMENTS_DEFAULT_STYLE_URL;
+    }
+
+    /** The reviews element's script: `CALMLENS_COMMENTS_REVIEWS_SCRIPT_URL` when defined, such as in wp-config.php. */
+    public static function reviewsScriptUrl(): string
+    {
+        return defined('CALMLENS_COMMENTS_REVIEWS_SCRIPT_URL') ? (string) constant('CALMLENS_COMMENTS_REVIEWS_SCRIPT_URL') : CALMLENS_COMMENTS_DEFAULT_REVIEWS_SCRIPT_URL;
+    }
+
+    /** The reviews element's stylesheet: `CALMLENS_COMMENTS_REVIEWS_STYLE_URL` when defined, such as in wp-config.php. */
+    public static function reviewsStyleUrl(): string
+    {
+        return defined('CALMLENS_COMMENTS_REVIEWS_STYLE_URL') ? (string) constant('CALMLENS_COMMENTS_REVIEWS_STYLE_URL') : CALMLENS_COMMENTS_DEFAULT_REVIEWS_STYLE_URL;
     }
 
     public static function api(): Api

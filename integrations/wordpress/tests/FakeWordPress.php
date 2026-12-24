@@ -13,6 +13,8 @@ namespace CalmLens\WordPress\Tests {
         public static array $posts = [];
         /** @var list<\WP_Comment> */
         public static array $comments = [];
+        /** @var array<int, array<string, string>> */
+        public static array $commentMeta = [];
         /** Whether the visitor entered the password of password-protected posts. */
         public static bool $passwordEntered = false;
         /** The signed-in user's ID, or 0 for a visitor. */
@@ -42,6 +44,7 @@ namespace CalmLens\WordPress\Tests {
             self::$options = ['calmlens_comments_project_id' => 'proj_abc'];
             self::$posts = [];
             self::$comments = [];
+            self::$commentMeta = [];
             self::$passwordEntered = false;
             self::$userId = 0;
             self::$avatarUrl = null;
@@ -68,11 +71,12 @@ namespace CalmLens\WordPress\Tests {
             return self::$posts[$id] = $post;
         }
 
-        public static function comment(int $id, int $postId): void
+        public static function comment(int $id, int $postId, int $parent = 0): void
         {
             $comment = new \WP_Comment();
             $comment->comment_ID = (string) $id;
             $comment->comment_post_ID = (string) $postId;
+            $comment->comment_parent = (string) $parent;
             $comment->comment_author = 'Ada';
             $comment->comment_author_email = 'ada@example.com';
             $comment->comment_content = "Comment $id";

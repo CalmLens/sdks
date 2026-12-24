@@ -25,7 +25,11 @@ define('CALMLENS_COMMENTS_DEFAULT_SCRIPT_URL', 'https://cdn.calmlens.com/v1/embe
 /** The element's stylesheet, which it needs on the page; define CALMLENS_COMMENTS_STYLE_URL to load another. */
 define('CALMLENS_COMMENTS_DEFAULT_STYLE_URL', 'https://cdn.calmlens.com/v1/embed/comments.css');
 
-foreach (['Api', 'ClientToken', 'CommentCounts', 'ImportLine', 'Importer', 'Privacy', 'Settings', 'Plugin', 'WordPressComments', 'Admin'] as $calmlens_class) {
+/** The `<calmlens-reviews>` element's script and stylesheet, for WooCommerce products. */
+define('CALMLENS_COMMENTS_DEFAULT_REVIEWS_SCRIPT_URL', 'https://cdn.calmlens.com/v1/embed/reviews.js');
+define('CALMLENS_COMMENTS_DEFAULT_REVIEWS_STYLE_URL', 'https://cdn.calmlens.com/v1/embed/reviews.css');
+
+foreach (['Api', 'ClientToken', 'CommentCounts', 'ImportLine', 'Importer', 'Privacy', 'Settings', 'Reviews', 'Plugin', 'WordPressComments', 'Admin'] as $calmlens_class) {
     require_once CALMLENS_COMMENTS_DIR . 'includes/' . $calmlens_class . '.php';
 }
 
@@ -34,7 +38,10 @@ register_activation_hook(__FILE__, static function (): void {
     add_option(CalmLens\WordPress\Settings::API_KEY, '', '', false);
 });
 
+register_deactivation_hook(__FILE__, [CalmLens\WordPress\Reviews::class, 'deactivate']);
+
 CalmLens\WordPress\Plugin::register();
+CalmLens\WordPress\Reviews::register();
 if (is_admin()) {
     CalmLens\WordPress\Admin::register();
 }

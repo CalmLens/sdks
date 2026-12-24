@@ -9,7 +9,7 @@ if (!defined('WP_UNINSTALL_PLUGIN')) {
 
 $calmlens_cleanup = static function (): void {
     global $wpdb;
-    foreach (['calmlens_comments_project_id', 'calmlens_comments_api_key', 'calmlens_comments_import'] as $option) {
+    foreach (['calmlens_comments_project_id', 'calmlens_comments_api_key', 'calmlens_comments_import', 'calmlens_comments_reviews'] as $option) {
         delete_option($option);
     }
     // WordPress has no function that deletes transients by prefix.

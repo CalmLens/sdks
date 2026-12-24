@@ -10,7 +10,7 @@ if (!defined('ABSPATH')) {
 final class WordPressComments
 {
     /**
-     * Every comment (not pingbacks, trackbacks or notes) with its status (`comment_approved`), so
+     * Every comment, and product review when CalmLens shows them (not pingbacks, trackbacks or notes), with its status (`comment_approved`), so
      * spam and replies to it are left out.
      *
      * @return list<array{id: int, parent: int, status: string}>
@@ -21,7 +21,10 @@ final class WordPressComments
         // An import reads every comment's place in its thread once; get_comments() would load each whole comment.
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         $rows = $wpdb->get_results(
-            "SELECT comment_ID, comment_parent, comment_approved FROM {$wpdb->comments} WHERE comment_type IN ('', 'comment')",
+            $wpdb->prepare(
+                "SELECT comment_ID, comment_parent, comment_approved FROM {$wpdb->comments} WHERE comment_type IN ('', 'comment', %s)",
+                Reviews::isEnabled() ? 'review' : 'comment',
+            ),
             ARRAY_N,
         );
         return array_map(static fn (array $row) => [
@@ -43,7 +46,7 @@ final class WordPressComments
             'status' => ['approve', 'hold', 'trash', 'post-trashed'],
             'number' => 0,
             'no_found_rows' => true,
-            'update_comment_meta_cache' => false,
+            'update_comment_meta_cache' => Reviews::isEnabled(),
         ]);
         $byId = [];
         foreach ($comments as $comment) {
@@ -58,7 +61,7 @@ final class WordPressComments
                 continue;
             }
             $name = trim((string) $comment->comment_author);
-            $lines[] = ImportLine::build([
+            $line = ImportLine::build([
                 'id' => $id,
                 'parent' => (int) $comment->comment_parent,
                 'postId' => (int) $post->ID,
@@ -73,18 +76,23 @@ final class WordPressComments
                 'title' => (string) $post->post_title,
                 'status' => comments_open($post) ? 'open' : 'closed',
             ]);
+            if (Reviews::isProduct($post)) {
+                $line['thread']['namespace'] = Reviews::THREAD_NAMESPACE;
+                $line += Reviews::importFields($id, (int) $comment->comment_parent);
+            }
+            $lines[] = $line;
         }
         return $lines;
     }
 
     /**
      * Whether a post's comments are imported: only a public post without a password, since the
-     * import sends its title and link and its comments become a thread anyone can read. Not a
-     * WooCommerce product, whose reviews stay in WooCommerce.
+     * import sends its title and link and its comments become a thread anyone can read. A
+     * WooCommerce product's reviews only when the shop shows CalmLens Reviews.
      */
     public static function isImportable(\WP_Post $post): bool
     {
-        return !Plugin::isShopProduct($post) && $post->post_password === '' && is_post_publicly_viewable($post);
+        return (!Reviews::isProduct($post) || Reviews::isEnabled()) && $post->post_password === '' && is_post_publicly_viewable($post);
     }
 
     /** When the comment was posted, in milliseconds since the Unix epoch. */

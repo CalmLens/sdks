@@ -60,6 +60,15 @@ final class Admin
                 'sanitize_callback' => [self::class, 'sanitizeApiKey'],
             ]);
         }
+        // Registered only with WooCommerce, whose field the page then shows: saving without the field would turn it off.
+        if (Reviews::hasWooCommerce()) {
+            register_setting(self::GROUP, Settings::REVIEWS, [
+                'type' => 'boolean',
+                'default' => false,
+                'show_in_rest' => false,
+                'sanitize_callback' => static fn (mixed $value): string => empty($value) ? '' : '1',
+            ]);
+        }
     }
 
     public static function sanitizeProjectId(mixed $value): string
@@ -153,6 +162,18 @@ final class Admin
                             <?php endif; ?>
                         </td>
                     </tr>
+                    <?php if (Reviews::hasWooCommerce()) : ?>
+                        <tr>
+                            <th scope="row"><?php esc_html_e('Product reviews', 'calmlens-comments'); ?></th>
+                            <td>
+                                <label><input type="checkbox" id="calmlens-reviews" name="<?php echo esc_attr(Settings::REVIEWS); ?>" value="1" <?php checked((bool) get_option(Settings::REVIEWS, false)); ?> /> <?php esc_html_e('Show CalmLens Reviews on WooCommerce products', 'calmlens-comments'); ?></label>
+                                <p class="description"><?php esc_html_e('Products show moderated reviews from CalmLens in place of WooCommerce\'s, and their star ratings follow. Save, then import to bring your existing reviews across. Turning this off puts WooCommerce\'s reviews and ratings back.', 'calmlens-comments'); ?></p>
+                                <?php if (!Reviews::isSupported()) : ?>
+                                    <p class="description"><strong><?php esc_html_e('Products keep WooCommerce\'s reviews with this shop\'s settings. Under WooCommerce → Settings → Products, turn on reviews and star ratings, and turn off "Reviews can only be left by verified owners": CalmLens labels verified buyers but takes reviews from anyone.', 'calmlens-comments'); ?></strong></p>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endif; ?>
                 </table>
                 <?php submit_button(); ?>
             </form>

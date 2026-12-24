@@ -21,6 +21,8 @@ You choose the policy: start from a built-in one, such as General or Kids, and a
 * **Comment counts:** your theme's comment counts come from CalmLens, cached for a few minutes. If CalmLens can't be reached, pages show WordPress's own counts for a few minutes rather than waiting on it.
 * **Import:** send the existing comments on your public posts to CalmLens with a button on the settings page or with WP-CLI (`wp calmlens-comments import`). Approved comments are published, held ones arrive removed for a moderator to restore, trashed ones as deleted placeholders that keep their replies in place, and spam is left out. A batch that doesn't go through is sent again in smaller batches, and an import that stops carries on from where it stopped. Comments imported before are skipped, or with the update option take their current text and status. Comments longer than CalmLens's 5,000 characters are cut, and the import lists them.
 
+* **WooCommerce reviews:** optionally show moderated CalmLens Reviews on products, with stars and verified buyers.
+
 Comments posted to WordPress's own comment form are refused while CalmLens shows a post's comments, since that form is no longer on the page.
 
 = What you need =
@@ -58,7 +60,9 @@ Use the `calmlens_comments_active` filter, which receives whether CalmLens Comme
 
 = Does it replace WooCommerce product reviews? =
 
-No. Products keep WooCommerce's own reviews, star ratings and review counts, and the import leaves them out. Your shop's blog posts show CalmLens threads as usual.
+Only if you turn on **Show CalmLens Reviews on WooCommerce products** in the settings. Buyers are then marked as verified, and **Import comments** brings your existing reviews with their stars. WooCommerce's ratings follow CalmLens's: when a product's page is viewed, at most every few minutes, and daily for every product.
+
+WooCommerce's own reviews are never changed, and turning the setting or the plugin off brings them and their ratings back. Shops where only verified owners can leave reviews keep WooCommerce's reviews.
 
 = Does logging out of WordPress sign the reader out of the comments? =
 
@@ -70,7 +74,7 @@ The page carries a sign-in token for that user, so the plugin defines `DONOTCACH
 
 = Can I load the comments script from somewhere else? =
 
-Define `CALMLENS_COMMENTS_SCRIPT_URL` in `wp-config.php`, and `CALMLENS_COMMENTS_STYLE_URL` for its stylesheet. `CALMLENS_COMMENTS_API_URL` changes the API's address in the same way, and `CALMLENS_COMMENTS_API_KEY` sets the API key in `wp-config.php` instead of storing it in the database.
+Define `CALMLENS_COMMENTS_SCRIPT_URL` in `wp-config.php`, and `CALMLENS_COMMENTS_STYLE_URL` for its stylesheet (`CALMLENS_COMMENTS_REVIEWS_SCRIPT_URL` and `CALMLENS_COMMENTS_REVIEWS_STYLE_URL` for reviews). `CALMLENS_COMMENTS_API_URL` changes the API's address in the same way, and `CALMLENS_COMMENTS_API_KEY` sets the API key in `wp-config.php` instead of storing it in the database.
 
 = What happens to my comments if I deactivate the plugin? =
 
@@ -93,6 +97,7 @@ This plugin connects to CalmLens (https://calmlens.com), which hosts and moderat
 * What a reader writes, and the email address they sign in with if they have no WordPress account, goes from their browser to CalmLens.
 * Before a reader posts or signs in by email, CalmLens can check they are a person with Cloudflare Turnstile, which loads from `challenges.cloudflare.com` in the reader's browser. Your CalmLens project's settings can turn the check before posting off.
 * Comment counts are fetched from `api.calmlens.com` by your server with the post IDs.
+* If you show CalmLens Reviews on WooCommerce products, product pages load the reviews script, a signed-in customer's token says whether they bought the product, your server fetches ratings with the product IDs, and the import sends your reviews.
 * The connection test and the import send requests to `api.calmlens.com` with your API key; the import sends your comments as described above.
 * When you use WordPress's personal data export or erasure tools, your server sends the person's email address to `api.calmlens.com` to find, export or erase their comments.
 * Requests from your server name the plugin's version and your site's address.

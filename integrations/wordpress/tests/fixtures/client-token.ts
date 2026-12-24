@@ -38,6 +38,12 @@ const cases = [
     author: { id: "wp-user-1", name: "admin", avatarUrl: "https://example.com/a.png" },
     expiresInSeconds: 86_400,
   },
+  {
+    name: "verified buyer of a product",
+    apiKey: "clsk_live_4f7a9c2e1b8d4f60a3e5c7b9d1f2a4c6",
+    projectId: "proj_x",
+    author: { id: "wp-user-7", name: "Sam", email: "sam@example.com", verified: ["14"] },
+  },
 ];
 
 const fixtures = [];
@@ -60,6 +66,7 @@ for (const { name, ...input } of cases) {
           ...(input.author.name === undefined ? {} : { n: input.author.name }),
           ...(input.author.avatarUrl ? { a: input.author.avatarUrl } : {}),
           ...(input.author.email ? { m: input.author.email } : {}),
+          ...(input.author.verified ? { v: input.author.verified } : {}),
         },
       },
       input.apiKey,
