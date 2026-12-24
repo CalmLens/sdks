@@ -7,7 +7,7 @@ export const TRANSFORM_OPTIONS_SCHEMA = {
   properties: {
     format: {
       type: "string",
-      enum: ["auto", "jpg", "png", "webp", "avif", "gif", "pdf", "mp4"],
+      enum: ["auto", "jpg", "png", "webp", "avif", "gif", "pdf", "mp4", "mp3", "m4a"],
     },
     time: {
       type: "number",
@@ -40,6 +40,26 @@ export const TRANSFORM_OPTIONS_SCHEMA = {
       type: "number",
       minimum: 0,
       maximum: 10,
+    },
+    volume: {
+      type: "number",
+      minimum: 0,
+      maximum: 5,
+    },
+    normalizeAudio: {
+      type: "boolean",
+    },
+    audioBitrate: {
+      type: "integer",
+      minimum: 32,
+      maximum: 320,
+    },
+    playback: {
+      type: "string",
+      enum: ["reverse", "boomerang"],
+    },
+    captions: {
+      type: "boolean",
     },
     sprite: {
       oneOf: [
@@ -99,6 +119,9 @@ export const TRANSFORM_OPTIONS_SCHEMA = {
       minimum: 1,
       maximum: 10000,
     },
+    aspectRatio: {
+      type: "string",
+    },
     dpr: {
       type: "number",
       minimum: 1,
@@ -109,6 +132,10 @@ export const TRANSFORM_OPTIONS_SCHEMA = {
     },
     background: {
       type: "string",
+    },
+    padFill: {
+      type: "string",
+      enum: ["blur", "auto"],
     },
     blur: {
       type: "number",
@@ -374,6 +401,11 @@ export const TRANSFORM_OPTIONS_SCHEMA = {
             y: {
               type: "number",
             },
+            zoom: {
+              type: "number",
+              minimum: 1,
+              maximum: 10,
+            },
           },
           required: ["mode"],
         },
@@ -467,6 +499,11 @@ export const TRANSFORM_OPTIONS_SCHEMA = {
             type: "integer",
             minimum: 4,
             maximum: 400,
+          },
+          maxWidth: {
+            type: "number",
+            minimum: 0.05,
+            maximum: 1,
           },
           color: {
             type: "string",

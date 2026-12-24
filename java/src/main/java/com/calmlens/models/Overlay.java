@@ -16,6 +16,7 @@ public final class Overlay {
   private String color;
   private String strokeColor;
   private Double strokeWidth;
+  private Double maxWidth;
   private String background;
   private ImageRadius radius;
   private Integer rotate;
@@ -99,6 +100,10 @@ public final class Overlay {
   public Overlay strokeWidth(Double value) { strokeWidth = value; return this; }
   /** @return Outline width in pixels around overlay text, before {@code dpr}. */
   public Double strokeWidth() { return strokeWidth; }
+  /** @param value The most of the image's width the text takes, 0.05 to 1: longer lines wrap between words. @return this layer */
+  public Overlay maxWidth(Double value) { maxWidth = value; return this; }
+  /** @return The most of the image's width the text takes, 0.05 to 1. */
+  public Double maxWidth() { return maxWidth; }
   /** @param value Corner radius in pixels for an image layer or text background box, before {@code dpr}, or {@code max}. @return this layer */
   public Overlay radius(ImageRadius value) { radius = value; return this; }
   /** @param pixels corner radius in pixels @return this layer */

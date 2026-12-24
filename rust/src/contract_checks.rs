@@ -5,7 +5,7 @@
 use serde_json::{Map, Value};
 use std::sync::OnceLock;
 
-use crate::models::{is_transform_colour_key, is_transform_index};
+use crate::models::{is_transform_colour_key, is_transform_index, is_transform_text_key};
 use crate::transform_schema::TRANSFORM_OPTIONS_SCHEMA;
 
 fn schema() -> &'static Value {
@@ -370,6 +370,9 @@ fn is_option_name(name: &str) -> bool {
 
 /// A selector value as the CDN reads it.
 fn selector_value(key: &str, text: String) -> Value {
+    if is_transform_text_key(key) {
+        return Value::String(text);
+    }
     let hex = matches!(text.len(), 3 | 4 | 6 | 8) && text.bytes().all(|b| b.is_ascii_hexdigit());
     if is_transform_colour_key(key) && hex {
         return Value::String(format!("#{}", text.to_ascii_lowercase()));

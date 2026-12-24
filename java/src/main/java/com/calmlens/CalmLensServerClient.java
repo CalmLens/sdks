@@ -113,6 +113,8 @@ public final class CalmLensServerClient implements AutoCloseable {
   private static String appendAssetLocation(String assetUrl, JsonObject o, Object transform) { return CdnUrls.appendAssetLocation(assetUrl, o, transform); }
   private static final Pattern TRANSFORM_OPTION_NAME = CdnUrls.TRANSFORM_OPTION_NAME;
   private static final Set<String> TRANSFORM_COLOUR_KEYS = CdnUrls.TRANSFORM_COLOUR_KEYS;
+  /** Options that are text even when it reads as a number, such as {@code aspectRatio=1.5}. */
+  private static final Set<String> TRANSFORM_TEXT_KEYS = Set.of("overlays.*.text", "pages", "aspectRatio");
   private static final Pattern HEX_COLOUR = CdnUrls.HEX_COLOUR;
   private static final Pattern TRANSFORM_INDEX_PART = CdnUrls.TRANSFORM_INDEX_PART;
   private static String transformColourKey(String key) { return CdnUrls.transformColourKey(key); }
@@ -1101,7 +1103,8 @@ public final class CalmLensServerClient implements AutoCloseable {
       if (separator != -1) {
         String text = decodeSelectorText(entry.substring(separator + 1), fail);
         if (text.isEmpty()) throw fail;
-        if (TRANSFORM_COLOUR_KEYS.contains(transformColourKey(key)) && HEX_COLOUR.matcher("#" + text).matches()) value = new JsonPrimitive("#" + text.toLowerCase(Locale.ROOT));
+        if (TRANSFORM_TEXT_KEYS.contains(transformColourKey(key))) value = new JsonPrimitive(text);
+        else if (TRANSFORM_COLOUR_KEYS.contains(transformColourKey(key)) && HEX_COLOUR.matcher("#" + text).matches()) value = new JsonPrimitive("#" + text.toLowerCase(Locale.ROOT));
         else if (SELECTOR_NUMBER.matcher(text).matches()) value = new JsonPrimitive(new java.math.BigDecimal(text));
         else if (text.equals("true") || text.equals("false")) value = new JsonPrimitive(text.equals("true"));
         else value = new JsonPrimitive(text);

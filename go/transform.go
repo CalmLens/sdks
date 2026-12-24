@@ -35,12 +35,32 @@ const (
 	ImageFormatPDF = "pdf"
 	// ImageFormatMP4: MP4 video (video only).
 	ImageFormatMP4 = "mp4"
+	// ImageFormatMp3: MP3 audio: an audio file, or a video's soundtrack.
+	ImageFormatMp3 = "mp3"
+	// ImageFormatM4a: AAC audio in M4A: an audio file, or a video's soundtrack.
+	ImageFormatM4a = "m4a"
+)
+
+// ImagePlayback values: untyped string constants for ImageTransformOptions.
+const (
+	// ImagePlaybackReverse: Plays backwards.
+	ImagePlaybackReverse = "reverse"
+	// ImagePlaybackBoomerang: Plays forwards, then backwards.
+	ImagePlaybackBoomerang = "boomerang"
 )
 
 // ImageWidthMode values: untyped string constants for ImageTransformOptions.
 const (
 	// ImageWidthModeAuto: Choose a responsive width.
 	ImageWidthModeAuto = "auto"
+)
+
+// ImagePadFill values: untyped string constants for ImageTransformOptions.
+const (
+	// ImagePadFillBlur: A blurred copy of the image.
+	ImagePadFillBlur = "blur"
+	// ImagePadFillAuto: The commonest colour along the image's edges.
+	ImagePadFillAuto = "auto"
 )
 
 // ImageQuality values: untyped string constants for ImageTransformOptions.
@@ -234,36 +254,50 @@ const (
 type ImageTransformOptions struct {
 	// Format: The output format. auto, or leaving it out, serves the best format the browser accepts.
 	Format string `json:"format,omitempty"`
-	// Time: Start time or frame position in seconds on a video, 0 or more.
+	// Time: Start time in seconds on audio or video, or a video's frame position, 0 or more.
 	Time *float64 `json:"time,omitempty"`
-	// Duration: Length of a video clip or animated GIF in seconds, 0.1 to 30.
+	// Duration: Length of an audio or video clip or animated GIF in seconds, 0.1 to 30.
 	Duration *float64 `json:"duration,omitempty"`
 	// Audio: Whether a video clip keeps its soundtrack (false mutes it).
 	Audio *bool `json:"audio,omitempty"`
 	// Fps: Frames per second for a video clip or animated GIF, 1 to 60.
 	Fps *float64 `json:"fps,omitempty"`
-	// Speed: Playback speed multiplier for a video clip or animated GIF, 0.25 to 4.
+	// Speed: Playback speed multiplier for audio, a video clip or animated GIF, 0.25 to 4.
 	Speed *float64 `json:"speed,omitempty"`
 	// FadeIn: Seconds to fade in video and audio from black or silence, 0 to 10.
 	FadeIn *float64 `json:"fadeIn,omitempty"`
 	// FadeOut: Seconds to fade out video and audio to black or silence, 0 to 10.
 	FadeOut *float64 `json:"fadeOut,omitempty"`
+	// Volume: Volume multiplier for audio or a video's soundtrack, 0 to 5: 0.5 halves it and 1 leaves it unchanged.
+	Volume *float64 `json:"volume,omitempty"`
+	// NormalizeAudio: Brings audio or a video's soundtrack to a consistent loudness of -16 LUFS, before volume applies.
+	NormalizeAudio *bool `json:"normalizeAudio,omitempty"`
+	// AudioBitrate: Bitrate of audio or a video's soundtrack in kilobits a second, 32 to 320: 128 if unset.
+	AudioBitrate *int `json:"audioBitrate,omitempty"`
+	// Playback: Plays an audio or video clip or animated GIF backwards, or forwards then backwards. Takes up to 10 seconds: 5 if duration is unset.
+	Playback string `json:"playback,omitempty"`
+	// Captions: Draws a video's captions, made from its speech, onto the picture of an MP4 or animated WebP.
+	Captions *bool `json:"captions,omitempty"`
 	// Sprite: Generates a contact-sheet thumbnail sprite PNG of a video preview: true for a 5x5 grid or an object setting grid layout and tile width.
 	Sprite *ImageSprite `json:"sprite,omitempty"`
 	// Page: Draws one page of a PDF or rendered document (1-based) as an image.
 	Page *int `json:"page,omitempty"`
-	// Pages: Selects PDF pages to extract into a PDF, such as 1-3 or 1-3,5 (1-based, up to 200 pages).
+	// Pages: Selects PDF pages to extract into a PDF, in the order given, such as 1-3,5 (1-based, up to 200 pages). last is the last page, 5- runs from page 5 to the last, and last-1 reverses the document.
 	Pages string `json:"pages,omitempty"`
 	// Width: Width in pixels, 1 to 10,000 after dpr, or auto to choose a width from browser hints.
 	Width any `json:"width,omitempty"`
 	// Height: The height in pixels, 1 to 10,000 after dpr.
 	Height *int `json:"height,omitempty"`
+	// AspectRatio: Width to height, such as 16:9 or 1.5. Sets the side you leave out; with neither side, keeps the largest crop of that shape, up to 16 megapixels. Without a fit, crops without enlarging.
+	AspectRatio string `json:"aspectRatio,omitempty"`
 	// Dpr: The pixel density, 1 to 3: multiplies the width, height and border width.
 	Dpr *float64 `json:"dpr,omitempty"`
 	// Anim: false serves the first frame of an animated GIF or WebP.
 	Anim *bool `json:"anim,omitempty"`
 	// Background: The background colour, such as #ffffff, for padding and transparency.
 	Background string `json:"background,omitempty"`
+	// PadFill: What fills the space fit=pad adds, instead of background.
+	PadFill string `json:"padFill,omitempty"`
 	// Blur: The blur radius.
 	Blur *float64 `json:"blur,omitempty"`
 	// BlurFaces: Detects faces and blurs each with this radius, 1 to 250.
@@ -332,7 +366,7 @@ type ImageTransformOptions struct {
 	Segment string `json:"segment,omitempty"`
 	// Gravity: Where to keep when cropping: a side, face, auto, or a point.
 	Gravity *ImageGravity `json:"gravity,omitempty"`
-	// Rotate: The clockwise rotation in degrees.
+	// Rotate: The clockwise rotation in degrees. With pages or format: pdf, turns the PDF's pages.
 	Rotate *int `json:"rotate,omitempty"`
 	// Saturation: The saturation factor.
 	Saturation *float64 `json:"saturation,omitempty"`
@@ -383,7 +417,8 @@ type ImageBorder struct {
 // watermark, or Text. Gravity places it (ImageOverlayGravity* values), X and Y offset it in pixels,
 // Scale sizes an image against the base image's width, and Tile repeats it across the image (with
 // Gap pixels between tiles). Text takes Font (ImageOverlayFont* values), Bold, Align
-// (ImageOverlayTextAlign* values), Size in pixels, Color, StrokeColor, StrokeWidth and Background.
+// (ImageOverlayTextAlign* values), Size in pixels, Color, StrokeColor, StrokeWidth, Background and
+// MaxWidth (the fraction of the image's width beyond which lines wrap between words).
 // Radius rounds corners of an image layer or text background box, and Rotate rotates the layer.
 type ImageOverlay struct {
 	Asset       string       `json:"asset,omitempty"`
@@ -395,6 +430,7 @@ type ImageOverlay struct {
 	Color       string       `json:"color,omitempty"`
 	StrokeColor string       `json:"strokeColor,omitempty"`
 	StrokeWidth *float64     `json:"strokeWidth,omitempty"`
+	MaxWidth    *float64     `json:"maxWidth,omitempty"`
 	Background  string       `json:"background,omitempty"`
 	Radius      *ImageRadius `json:"radius,omitempty"`
 	Rotate      *int         `json:"rotate,omitempty"`
@@ -526,15 +562,16 @@ func (s *ImageSprite) UnmarshalJSON(data []byte) error {
 
 // ImageGravity chooses the focal point when cropping. Set Side for a named position ("face",
 // "left", "right", "top", "bottom", "center", "auto" or "entropy"), or Mode ("remainder" or
-// "box-center") with X and Y for a point.
+// "box-center") with X and Y for a point, and Zoom to crop 1 to 10 times closer to it.
 type ImageGravity struct {
 	Side string
 	Mode string
 	X    *float64
 	Y    *float64
+	Zoom *float64
 }
 
-// MarshalJSON encodes Side as a string, or Mode, X and Y as an object.
+// MarshalJSON encodes Side as a string, or Mode, X, Y and Zoom as an object.
 func (g ImageGravity) MarshalJSON() ([]byte, error) {
 	if g.Side != "" {
 		return json.Marshal(g.Side)
@@ -543,7 +580,8 @@ func (g ImageGravity) MarshalJSON() ([]byte, error) {
 		Mode string   `json:"mode"`
 		X    *float64 `json:"x,omitempty"`
 		Y    *float64 `json:"y,omitempty"`
-	}{g.Mode, g.X, g.Y})
+		Zoom *float64 `json:"zoom,omitempty"`
+	}{g.Mode, g.X, g.Y, g.Zoom})
 }
 
 // UnmarshalJSON decodes the string or object form.
@@ -556,9 +594,10 @@ func (g *ImageGravity) UnmarshalJSON(data []byte) error {
 		Mode string   `json:"mode"`
 		X    *float64 `json:"x"`
 		Y    *float64 `json:"y"`
+		Zoom *float64 `json:"zoom"`
 	}
 	err := json.Unmarshal(data, &point)
-	g.Mode, g.X, g.Y = point.Mode, point.X, point.Y
+	g.Mode, g.X, g.Y, g.Zoom = point.Mode, point.X, point.Y, point.Zoom
 	return err
 }
 
@@ -644,6 +683,10 @@ var (
 	// transformIndexPart is a list item's index in a selector key (overlays.0.asset): no leading zeros.
 	transformIndexPart = regexp.MustCompile(`^(?:0|[1-9][0-9]{0,2})$`)
 )
+
+// transformTextKeys are the options that are text even when it reads as a number, such as
+// aspectRatio=1.5.
+var transformTextKeys = map[string]bool{"overlays.*.text": true, "pages": true, "aspectRatio": true}
 
 // transformColourKey is the key as transformColourKeys writes it: a list item's index as "*".
 func transformColourKey(key string) string {
@@ -1015,6 +1058,8 @@ func parseTransformSelector(selector string) (lens string, options map[string]an
 				return "", nil, false
 			}
 			switch {
+			case transformTextKeys[transformColourKey(key)]:
+				value = decoded
 			case transformColourKeys[transformColourKey(key)] && hexColour.MatchString("#"+decoded):
 				value = "#" + strings.ToLower(decoded)
 			case transformNumberText.MatchString(decoded):

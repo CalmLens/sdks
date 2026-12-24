@@ -133,6 +133,8 @@ module CalmLens
     end
 
     NUMBER = /\A-?(?:0|[1-9]\d*)(?:\.\d+)?\z/
+    # Options that are text even when it reads as a number, such as `aspectRatio=1.5`.
+    TEXT_KEYS = %w[overlays.*.text pages aspectRatio].freeze
     LENS = /\A[a-z0-9-]{1,50}\z/
 
     # Reads a CDN selector, the path text after the resource as sent (still percent-encoded), as the
@@ -199,7 +201,7 @@ module CalmLens
     end
 
     def selector_value(key, text)
-      return text if text.empty?
+      return text if text.empty? || TEXT_KEYS.include?(Transforms.colour_key(key))
       if Transforms::COLOUR_KEYS.include?(Transforms.colour_key(key)) && Transforms::HEX_COLOUR.match?("##{text}")
         return "##{text.downcase}"
       end

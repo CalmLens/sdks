@@ -184,6 +184,9 @@ final class Transforms
         }
     }
 
+    /** Options that are text even when it reads as a number, such as `aspectRatio=1.5`. */
+    private const TEXT_KEYS = ['overlays.*.text', 'pages', 'aspectRatio'];
+
     /** Polish, Czech/Slovak, Turkish, Hungarian, Romanian, Baltic, Croatian/Slovenian, and OE ligatures. */
     private const LATIN_EXT_A_CHARACTERS = 'ĀāĂăĄąĆćČčĎďĒēĘęĚěĞğĪīİıŁłŃńŇňŌōŐőŒœŘřŚśŞşŠšŤťŪūŮůŰűŹźŻżŽž';
 
@@ -308,6 +311,7 @@ final class Transforms
                     return null;
                 }
                 $value = match (true) {
+                    in_array(self::colourKey($key), self::TEXT_KEYS, true) => $text,
                     in_array(self::colourKey($key), self::COLOUR_KEYS, true) && preg_match(self::HEX_COLOUR, "#$text") === 1 => '#' . strtolower($text),
                     preg_match('/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/D', $text) === 1 => 0 + $text,
                     $text === 'true', $text === 'false' => $text === 'true',

@@ -22,16 +22,16 @@ import java.util.Objects;
 public final class Gravity {
   private final String position;
   private final String mode;
-  private final Double x, y;
+  private final Double x, y, zoom;
 
-  private Gravity(String position, String mode, Double x, Double y) { this.position = position; this.mode = mode; this.x = x; this.y = y; }
+  private Gravity(String position, String mode, Double x, Double y, Double zoom) { this.position = position; this.mode = mode; this.x = x; this.y = y; this.zoom = zoom; }
 
   /**
    * @param position {@code face}, {@code left}, {@code right}, {@code top}, {@code bottom}, {@code
    *     center}, {@code auto} or {@code entropy}
    * @return a named gravity
    */
-  public static Gravity position(String position) { return new Gravity(Objects.requireNonNull(position, "position"), null, null, null); }
+  public static Gravity position(String position) { return new Gravity(Objects.requireNonNull(position, "position"), null, null, null, null); }
 
   /**
    * @param mode {@code remainder} (fractions of the space left after resizing) or {@code box-center}
@@ -40,7 +40,17 @@ public final class Gravity {
    * @param y vertical position from 0 to 1, or null
    * @return a point gravity
    */
-  public static Gravity point(String mode, Double x, Double y) { return new Gravity(null, Objects.requireNonNull(mode, "mode"), x, y); }
+  public static Gravity point(String mode, Double x, Double y) { return point(mode, x, y, null); }
+
+  /**
+   * @param mode {@code remainder} (fractions of the space left after resizing) or {@code box-center}
+   *     (the crop box's centre as fractions of the image)
+   * @param x horizontal position from 0 to 1, or null
+   * @param y vertical position from 0 to 1, or null
+   * @param zoom how much closer to crop on the point, 1 to 10, when the fit crops to a size, or null
+   * @return a point gravity
+   */
+  public static Gravity point(String mode, Double x, Double y, Double zoom) { return new Gravity(null, Objects.requireNonNull(mode, "mode"), x, y, zoom); }
 
   /** @return the named position, or null for a point */
   public String position() { return position; }
@@ -50,12 +60,14 @@ public final class Gravity {
   public Double x() { return x; }
   /** @return the point's vertical position, or null */
   public Double y() { return y; }
+  /** @return how much closer to crop on the point, or null */
+  public Double zoom() { return zoom; }
 
   @Override public boolean equals(Object other) {
-    return other instanceof Gravity g && Objects.equals(g.position, position) && Objects.equals(g.mode, mode) && Objects.equals(g.x, x) && Objects.equals(g.y, y);
+    return other instanceof Gravity g && Objects.equals(g.position, position) && Objects.equals(g.mode, mode) && Objects.equals(g.x, x) && Objects.equals(g.y, y) && Objects.equals(g.zoom, zoom);
   }
-  @Override public int hashCode() { return Objects.hash(position, mode, x, y); }
-  @Override public String toString() { return position != null ? position : "{mode=" + mode + ", x=" + x + ", y=" + y + "}"; }
+  @Override public int hashCode() { return Objects.hash(position, mode, x, y, zoom); }
+  @Override public String toString() { return position != null ? position : "{mode=" + mode + ", x=" + x + ", y=" + y + ", zoom=" + zoom + "}"; }
 
   static final class Adapter extends TypeAdapter<Gravity> {
     @Override public void write(JsonWriter out, Gravity value) throws IOException {
@@ -65,6 +77,7 @@ public final class Gravity {
       out.name("mode").value(value.mode);
       if (value.x != null) out.name("x").value(value.x);
       if (value.y != null) out.name("y").value(value.y);
+      if (value.zoom != null) out.name("zoom").value(value.zoom);
       out.endObject();
     }
 
@@ -72,7 +85,7 @@ public final class Gravity {
       if (in.peek() == JsonToken.NULL) { in.nextNull(); return null; }
       if (in.peek() == JsonToken.STRING) return position(in.nextString());
       JsonObject object = JsonParser.parseReader(in).getAsJsonObject();
-      return point(object.get("mode").getAsString(), number(object, "x"), number(object, "y"));
+      return point(object.get("mode").getAsString(), number(object, "x"), number(object, "y"), number(object, "zoom"));
     }
   }
 

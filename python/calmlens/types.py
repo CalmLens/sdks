@@ -1646,6 +1646,8 @@ class ImageTransformGravityPoint(_ImageTransformGravityPointRequired, total=Fals
     x: float
     #: The vertical position, 0 to 1.
     y: float
+    #: How much closer to crop on the point, 1 to 10: 2 keeps half the width and height. Applies when `fit` crops to a size.
+    zoom: float
 
 
 class ImageTransformTrimBorder(TypedDict, total=False):
@@ -1676,7 +1678,7 @@ class ImageTransformTrim(TypedDict, total=False):
 
 class ImageTransformOverlay(TypedDict, total=False):
     """A layer drawn over the image: an image asset (`asset`) or text (`text`)."""
-    #: The ID of an image asset of the same project to draw, such as a logo. It must be public and allowed by moderation. Give `asset` or `text`.
+    #: The ID of an image asset of the same project to draw, such as a logo, or `ext:` and its external ID. It must be public and allowed by moderation. Give `asset` or `text`.
     asset: str
     #: Text to draw, up to 100 characters and 10 lines (`\n`): European Latin letters, digits, spaces and common punctuation and symbols.
     text: str
@@ -1688,6 +1690,8 @@ class ImageTransformOverlay(TypedDict, total=False):
     align: Literal["left", "center", "right"]
     #: The text's size in pixels, 4 to 400, before `dpr`: 32 if unset.
     size: int
+    #: The most of the image's width the text takes, 0.05 to 1. Longer lines wrap between words, and the text shrinks if one word is too wide.
+    maxWidth: float
     #: The text colour: white if unset.
     color: str
     #: Outline colour around overlay text.
@@ -1721,37 +1725,51 @@ class ImageTransformOverlay(TypedDict, total=False):
 class ImageTransformOptions(TypedDict, total=False):
     """Image transform options, applied in one pass."""
     #: The output format. `auto`, or leaving it out, serves the best format the browser accepts.
-    format: Literal["auto", "jpg", "png", "webp", "avif", "gif", "pdf", "mp4"]
-    #: Start time or frame position in seconds on a video, 0 or more.
+    format: Literal["auto", "jpg", "png", "webp", "avif", "gif", "pdf", "mp4", "mp3", "m4a"]
+    #: Start time in seconds on audio or video, or a video's frame position, 0 or more.
     time: float
-    #: Length of a video clip or animated GIF in seconds, 0.1 to 30.
+    #: Length of an audio or video clip or animated GIF in seconds, 0.1 to 30.
     duration: float
     #: Whether a video clip keeps its soundtrack (`false` mutes it).
     audio: bool
     #: Frames per second for a video clip or animated GIF, 1 to 60.
     fps: float
-    #: Playback speed multiplier for a video clip or animated GIF, 0.25 to 4.
+    #: Playback speed multiplier for audio, a video clip or animated GIF, 0.25 to 4.
     speed: float
     #: Seconds to fade in video and audio from black or silence, 0 to 10.
     fadeIn: float
     #: Seconds to fade out video and audio to black or silence, 0 to 10.
     fadeOut: float
+    #: Volume multiplier for audio or a video's soundtrack, 0 to 5: 0.5 halves it and 1 leaves it unchanged.
+    volume: float
+    #: Brings audio or a video's soundtrack to a consistent loudness of -16 LUFS, before `volume` applies.
+    normalizeAudio: bool
+    #: Bitrate of audio or a video's soundtrack in kilobits a second, 32 to 320: 128 if unset.
+    audioBitrate: int
+    #: Plays an audio or video clip or animated GIF backwards, or forwards then backwards. Takes up to 10 seconds: 5 if `duration` is unset.
+    playback: Literal["reverse", "boomerang"]
+    #: Draws a video's captions, made from its speech, onto the picture of an MP4 or animated WebP.
+    captions: bool
     #: Generates a contact-sheet thumbnail sprite PNG of a video preview: `true` for a 5x5 grid or an object setting grid layout and tile width.
     sprite: Union[bool, ImageTransformSpriteOptions]
     #: Draws one page of a PDF or rendered document (1-based) as an image.
     page: int
-    #: Selects PDF pages to extract into a PDF, such as `1-3` or `1-3,5` (1-based, up to 200 pages).
+    #: Selects PDF pages to extract into a PDF, in the order given, such as `1-3,5` (1-based, up to 200 pages). `last` is the last page, `5-` runs from page 5 to the last, and `last-1` reverses the document.
     pages: str
     #: Width in pixels, 1 to 10,000 after `dpr`, or `auto` to choose a width from browser hints.
     width: Union[int, Literal["auto"]]
     #: The height in pixels, 1 to 10,000 after `dpr`.
     height: int
+    #: Width to height, such as `16:9` or `1.5`. Sets the side you leave out; with neither side, keeps the largest crop of that shape, up to 16 megapixels. Without a `fit`, crops without enlarging.
+    aspectRatio: str
     #: The pixel density, 1 to 3: multiplies the width, height and border width.
     dpr: float
     #: `false` serves the first frame of an animated GIF or WebP.
     anim: bool
     #: The background colour, such as `#ffffff`, for padding and transparency.
     background: str
+    #: What fills the space `fit=pad` adds, instead of `background`.
+    padFill: Literal["blur", "auto"]
     #: The blur radius.
     blur: float
     #: Detects faces and blurs each with this radius, 1 to 250.
@@ -1820,7 +1838,7 @@ class ImageTransformOptions(TypedDict, total=False):
     segment: Literal["foreground"]
     #: Where to keep when cropping: a side, `face`, `auto`, or a point.
     gravity: Union[Literal["face", "left", "right", "top", "bottom", "center", "auto", "entropy"], ImageTransformGravityPoint]
-    #: The clockwise rotation in degrees.
+    #: The clockwise rotation in degrees. With `pages` or `format: pdf`, turns the PDF's pages.
     rotate: Literal[0, 90, 180, 270]
     #: The saturation factor.
     saturation: float

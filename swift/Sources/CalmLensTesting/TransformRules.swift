@@ -4,7 +4,7 @@ import Foundation
 /// The selector rules every SDK writes transforms by (Ruby `Transforms`), as the mock CDN reads them.
 private enum MockTransforms {
   // Options that hold colours, written as hex without `#` in a selector.
-  static let colourKeys = ["background", "border.color", "tint", "duotone.dark", "duotone.light", "shadow.color", "trim.border.color", "overlays.*.color", "overlays.*.strokeColor", "overlays.*.background"]
+  static let colourKeys = ["background", "border.color", "tint", "duotone.dark", "duotone.light", "colorize.color", "outline.color", "replaceColor.from", "replaceColor.to", "makeTransparent.color", "shadow.color", "trim.border.color", "overlays.*.color", "overlays.*.strokeColor", "overlays.*.background"]
   static let optionName = #"\A[a-z][a-zA-Z0-9]*\z"#
   static let hexColour = #"\A#((?:[0-9A-Fa-f]{3}){1,2}|(?:[0-9A-Fa-f]{4}){1,2})\z"#
   /// A list item's index in a selector key (`overlays.0.asset`): no leading zeros.
@@ -237,8 +237,11 @@ enum TransformRules {
     target[parts[parts.count - 1]] = value
   }
 
+  /// Options that are text even when it reads as a number, such as `aspectRatio=1.5`.
+  static let textKeys: Set<String> = ["overlays.*.text", "pages", "aspectRatio"]
+
   static func selectorValue(_ key: String, _ text: String) -> J {
-    if text.isEmpty { return J(text) }
+    if text.isEmpty || textKeys.contains(MockTransforms.colourKey(key)) { return J(text) }
     if MockTransforms.colourKeys.contains(MockTransforms.colourKey(key)) && transformMatches("#\(text)", MockTransforms.hexColour) {
       return J("#\(text.lowercased())")
     }

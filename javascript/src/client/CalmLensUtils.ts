@@ -302,6 +302,8 @@ const HEX_COLOUR = /^#((?:[0-9a-f]{3}){1,2}|(?:[0-9a-f]{4}){1,2})$/i;
 /** A list item's index in a selector key (`overlays.0.asset`): no leading zeros. */
 const TRANSFORM_INDEX_PART = /^(?:0|[1-9]\d{0,2})$/;
 
+/** Options that are text even when it reads as a number, such as `aspectRatio=1.5`. */
+const TRANSFORM_TEXT_KEYS = new Set(["overlays.*.text", "pages", "aspectRatio"]);
 /** The key as TRANSFORM_COLOUR_KEYS writes it: a list item's index as `*`. */
 const transformColourKey = (key: string): string =>
   key
@@ -520,8 +522,9 @@ export const parseTransformSelector = (
     if (separator !== -1) {
       const text = decode(entry.slice(separator + 1));
       if (text === "") throw fail();
-      value =
-        TRANSFORM_COLOUR_KEYS.has(transformColourKey(key)) && HEX_COLOUR.test(`#${text}`)
+      value = TRANSFORM_TEXT_KEYS.has(transformColourKey(key))
+        ? text
+        : TRANSFORM_COLOUR_KEYS.has(transformColourKey(key)) && HEX_COLOUR.test(`#${text}`)
           ? `#${text.toLowerCase()}`
           : /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(text)
             ? Number(text)

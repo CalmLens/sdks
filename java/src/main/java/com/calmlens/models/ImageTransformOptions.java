@@ -27,14 +27,21 @@ public final class ImageTransformOptions {
   private Double speed;
   private Double fadeIn;
   private Double fadeOut;
+  private Double volume;
+  private Boolean normalizeAudio;
+  private Integer audioBitrate;
+  private String playback;
+  private Boolean captions;
   private Sprite sprite;
   private Integer page;
   private String pages;
   private ImageWidth width;
   private Integer height;
+  private String aspectRatio;
   private Double dpr;
   private Boolean anim;
   private String background;
+  private String padFill;
   private Double blur;
   private Integer blurFaces;
   private Integer pixelateFaces;
@@ -85,13 +92,13 @@ public final class ImageTransformOptions {
   public ImageTransformOptions format(String value) { format = value; return this; }
   /** @return The output format. auto, or leaving it out, serves the best format the browser accepts. */
   public String format() { return format; }
-  /** @param value Start time or frame position in seconds on a video, 0 or more. @return these options */
+  /** @param value Start time in seconds on audio or video, or a video's frame position, 0 or more. @return these options */
   public ImageTransformOptions time(Double value) { time = value; return this; }
-  /** @return Start time or frame position in seconds on a video, 0 or more. */
+  /** @return Start time in seconds on audio or video, or a video's frame position, 0 or more. */
   public Double time() { return time; }
-  /** @param value Length of a video clip or animated GIF in seconds, 0.1 to 30. @return these options */
+  /** @param value Length of an audio or video clip or animated GIF in seconds, 0.1 to 30. @return these options */
   public ImageTransformOptions duration(Double value) { duration = value; return this; }
-  /** @return Length of a video clip or animated GIF in seconds, 0.1 to 30. */
+  /** @return Length of an audio or video clip or animated GIF in seconds, 0.1 to 30. */
   public Double duration() { return duration; }
   /** @param value Whether a video clip keeps its soundtrack (false mutes it). @return these options */
   public ImageTransformOptions audio(Boolean value) { audio = value; return this; }
@@ -101,9 +108,9 @@ public final class ImageTransformOptions {
   public ImageTransformOptions fps(Double value) { fps = value; return this; }
   /** @return Frames per second for a video clip or animated GIF, 1 to 60. */
   public Double fps() { return fps; }
-  /** @param value Playback speed multiplier for a video clip or animated GIF, 0.25 to 4. @return these options */
+  /** @param value Playback speed multiplier for audio, a video clip or animated GIF, 0.25 to 4. @return these options */
   public ImageTransformOptions speed(Double value) { speed = value; return this; }
-  /** @return Playback speed multiplier for a video clip or animated GIF, 0.25 to 4. */
+  /** @return Playback speed multiplier for audio, a video clip or animated GIF, 0.25 to 4. */
   public Double speed() { return speed; }
   /** @param value Seconds to fade in video and audio from black or silence, 0 to 10. @return these options */
   public ImageTransformOptions fadeIn(Double value) { fadeIn = value; return this; }
@@ -113,6 +120,26 @@ public final class ImageTransformOptions {
   public ImageTransformOptions fadeOut(Double value) { fadeOut = value; return this; }
   /** @return Seconds to fade out video and audio to black or silence, 0 to 10. */
   public Double fadeOut() { return fadeOut; }
+  /** @param value Volume multiplier for audio or a video's soundtrack, 0 to 5: 0.5 halves it and 1 leaves it unchanged. @return these options */
+  public ImageTransformOptions volume(Double value) { volume = value; return this; }
+  /** @return Volume multiplier for audio or a video's soundtrack, 0 to 5: 0.5 halves it and 1 leaves it unchanged. */
+  public Double volume() { return volume; }
+  /** @param value Brings audio or a video's soundtrack to a consistent loudness of -16 LUFS, before volume applies. @return these options */
+  public ImageTransformOptions normalizeAudio(Boolean value) { normalizeAudio = value; return this; }
+  /** @return Brings audio or a video's soundtrack to a consistent loudness of -16 LUFS, before volume applies. */
+  public Boolean normalizeAudio() { return normalizeAudio; }
+  /** @param value Bitrate of audio or a video's soundtrack in kilobits a second, 32 to 320: 128 if unset. @return these options */
+  public ImageTransformOptions audioBitrate(Integer value) { audioBitrate = value; return this; }
+  /** @return Bitrate of audio or a video's soundtrack in kilobits a second, 32 to 320: 128 if unset. */
+  public Integer audioBitrate() { return audioBitrate; }
+  /** @param value Plays an audio or video clip or animated GIF backwards, or forwards then backwards. Takes up to 10 seconds: 5 if duration is unset. @return these options */
+  public ImageTransformOptions playback(String value) { playback = value; return this; }
+  /** @return Plays an audio or video clip or animated GIF backwards, or forwards then backwards. Takes up to 10 seconds: 5 if duration is unset. */
+  public String playback() { return playback; }
+  /** @param value Draws a video's captions, made from its speech, onto the picture of an MP4 or animated WebP. @return these options */
+  public ImageTransformOptions captions(Boolean value) { captions = value; return this; }
+  /** @return Draws a video's captions, made from its speech, onto the picture of an MP4 or animated WebP. */
+  public Boolean captions() { return captions; }
   /** @param value Generates a contact-sheet thumbnail sprite PNG of a video preview: true for a 5x5 grid or an object setting grid layout and tile width. @return these options */
   public ImageTransformOptions sprite(Sprite value) { sprite = value; return this; }
   /** @return Generates a contact-sheet thumbnail sprite PNG of a video preview: true for a 5x5 grid or an object setting grid layout and tile width. */
@@ -121,9 +148,9 @@ public final class ImageTransformOptions {
   public ImageTransformOptions page(Integer value) { page = value; return this; }
   /** @return Draws one page of a PDF or rendered document (1-based) as an image. */
   public Integer page() { return page; }
-  /** @param value Selects PDF pages to extract into a PDF, such as 1-3 or 1-3,5 (1-based, up to 200 pages). @return these options */
+  /** @param value Selects PDF pages to extract into a PDF, in the order given, such as 1-3,5 (1-based, up to 200 pages). last is the last page, 5- runs from page 5 to the last, and last-1 reverses the document. @return these options */
   public ImageTransformOptions pages(String value) { pages = value; return this; }
-  /** @return Selects PDF pages to extract into a PDF, such as 1-3 or 1-3,5 (1-based, up to 200 pages). */
+  /** @return Selects PDF pages to extract into a PDF, in the order given, such as 1-3,5 (1-based, up to 200 pages). last is the last page, 5- runs from page 5 to the last, and last-1 reverses the document. */
   public String pages() { return pages; }
   /** @param value Width in pixels, 1 to 10,000 after dpr, or auto to choose a width from browser hints. @return these options */
   public ImageTransformOptions width(ImageWidth value) { width = value; return this; }
@@ -133,6 +160,10 @@ public final class ImageTransformOptions {
   public ImageTransformOptions height(Integer value) { height = value; return this; }
   /** @return The height in pixels, 1 to 10,000 after dpr. */
   public Integer height() { return height; }
+  /** @param value Width to height, such as 16:9 or 1.5. Sets the side you leave out; with neither side, keeps the largest crop of that shape, up to 16 megapixels. Without a fit, crops without enlarging. @return these options */
+  public ImageTransformOptions aspectRatio(String value) { aspectRatio = value; return this; }
+  /** @return Width to height, such as 16:9 or 1.5. Sets the side you leave out; with neither side, keeps the largest crop of that shape, up to 16 megapixels. Without a fit, crops without enlarging. */
+  public String aspectRatio() { return aspectRatio; }
   /** @param value The pixel density, 1 to 3: multiplies the width, height and border width. @return these options */
   public ImageTransformOptions dpr(Double value) { dpr = value; return this; }
   /** @return The pixel density, 1 to 3: multiplies the width, height and border width. */
@@ -145,6 +176,10 @@ public final class ImageTransformOptions {
   public ImageTransformOptions background(String value) { background = value; return this; }
   /** @return The background colour, such as #ffffff, for padding and transparency. */
   public String background() { return background; }
+  /** @param value What fills the space fit=pad adds, instead of background. @return these options */
+  public ImageTransformOptions padFill(String value) { padFill = value; return this; }
+  /** @return What fills the space fit=pad adds, instead of background. */
+  public String padFill() { return padFill; }
   /** @param value The blur radius. @return these options */
   public ImageTransformOptions blur(Double value) { blur = value; return this; }
   /** @return The blur radius. */
@@ -281,9 +316,9 @@ public final class ImageTransformOptions {
   public ImageTransformOptions gravity(Gravity value) { gravity = value; return this; }
   /** @return Where to keep when cropping: a side, face, auto, or a point. */
   public Gravity gravity() { return gravity; }
-  /** @param value The clockwise rotation in degrees. @return these options */
+  /** @param value The clockwise rotation in degrees. With pages or format: pdf, turns the PDF's pages. @return these options */
   public ImageTransformOptions rotate(Integer value) { rotate = value; return this; }
-  /** @return The clockwise rotation in degrees. */
+  /** @return The clockwise rotation in degrees. With pages or format: pdf, turns the PDF's pages. */
   public Integer rotate() { return rotate; }
   /** @param value The saturation factor. @return these options */
   public ImageTransformOptions saturation(Double value) { saturation = value; return this; }

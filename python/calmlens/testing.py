@@ -1771,6 +1771,10 @@ def _decode_selector_text(text: str) -> str:
         raise _InvalidSelector(text) from None
 
 
+# Options that are text even when it reads as a number, such as ``aspectRatio=1.5``.
+_SELECTOR_TEXT_KEYS = frozenset({"overlays.*.text", "pages", "aspectRatio"})
+
+
 def _parse_transform_selector(selector: str) -> tuple[str | None, dict[str, Any] | None]:
     """Read a CDN selector, the path after the resource as sent (still percent-encoded), as the CDN
     does: an optional first ``@lens``, then ``key=value`` options with dotted keys for nested ones
@@ -1804,7 +1808,9 @@ def _parse_transform_selector(selector: str) -> tuple[str | None, dict[str, Any]
             text = _decode_selector_text(text)
             if text == "":
                 raise _InvalidSelector(selector)
-            if _transform_colour_key(key) in IMAGE_TRANSFORM_COLOUR_KEYS and _HEX_COLOUR.fullmatch("#" + text):
+            if _transform_colour_key(key) in _SELECTOR_TEXT_KEYS:
+                value = text
+            elif _transform_colour_key(key) in IMAGE_TRANSFORM_COLOUR_KEYS and _HEX_COLOUR.fullmatch("#" + text):
                 value = "#" + text.lower()
             elif _SELECTOR_NUMBER.fullmatch(text):
                 value = float(text) if "." in text else int(text)

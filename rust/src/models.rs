@@ -7068,13 +7068,23 @@ pub(crate) fn is_transform_index(part: &str) -> bool {
         && (part == "0" || !part.starts_with('0'))
 }
 
-/// Whether `key` holds a colour, matching `TRANSFORM_COLOUR_KEYS` with a list item's index as `*`.
-pub(crate) fn is_transform_colour_key(key: &str) -> bool {
+/// `key` with a list item's index as `*`.
+fn transform_key_pattern(key: &str) -> String {
     let key: Vec<&str> = key
         .split('.')
         .map(|part| if is_transform_index(part) { "*" } else { part })
         .collect();
-    TRANSFORM_COLOUR_KEYS.contains(&key.join(".").as_str())
+    key.join(".")
+}
+
+/// Whether `key` holds a colour, matching `TRANSFORM_COLOUR_KEYS` with a list item's index as `*`.
+pub(crate) fn is_transform_colour_key(key: &str) -> bool {
+    TRANSFORM_COLOUR_KEYS.contains(&transform_key_pattern(key).as_str())
+}
+
+/// Whether `key`'s value is text even when it reads as a number, such as `aspectRatio=1.5`.
+pub(crate) fn is_transform_text_key(key: &str) -> bool {
+    ["overlays.*.text", "pages", "aspectRatio"].contains(&transform_key_pattern(key).as_str())
 }
 
 /// Whether `name` is a transform option name: a lower-case letter, then letters and digits.
@@ -7278,6 +7288,9 @@ pub struct GravityPoint {
     /// The vertical position from 0 to 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub y: Option<f64>,
+    /// How much closer to crop on the point, 1 to 10, when `fit` crops to a size: 1 if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zoom: Option<f64>,
 }
 impl GravityPoint {
     /// Every field empty, for the constructors to fill in.
@@ -7287,6 +7300,7 @@ impl GravityPoint {
             mode: Default::default(),
             x: Default::default(),
             y: Default::default(),
+            zoom: Default::default(),
         }
     }
 }
@@ -7297,11 +7311,17 @@ impl GravityPoint {
             mode: mode.into(),
             x: Default::default(),
             y: Default::default(),
+            zoom: Default::default(),
         }
     }
     /// The horizontal position from 0 to 1.
     pub fn x(mut self, value: f64) -> Self {
         self.x = Some(value);
+        self
+    }
+    /// How much closer to crop on the point, 1 to 10, when `fit` crops to a size.
+    pub fn zoom(mut self, value: f64) -> Self {
+        self.zoom = Some(value);
         self
     }
     /// The vertical position from 0 to 1.
@@ -7382,6 +7402,9 @@ pub struct ImageOverlay {
     /// Outline width in pixels around overlay text, before `dpr`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stroke_width: Option<f64>,
+    /// The most of the image's width the text takes, 0.05 to 1: longer lines wrap between words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_width: Option<f64>,
     /// Draws a box of this colour, such as `#00000080`, behind the text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<String>,
@@ -7510,6 +7533,11 @@ impl ImageOverlay {
     /// Outline width in pixels around overlay text, before `dpr`.
     pub fn stroke_width(mut self, value: f64) -> Self {
         self.stroke_width = Some(value);
+        self
+    }
+    /// The most of the image's width the text takes, 0.05 to 1: longer lines wrap between words.
+    pub fn max_width(mut self, value: f64) -> Self {
+        self.max_width = Some(value);
         self
     }
     /// Corner radius in pixels for an image layer or text background box, before `dpr`, or `max`.
@@ -8081,12 +8109,36 @@ string_enum! {
         Pdf = "pdf",
         /// MP4 video (video only).
         Mp4 = "mp4",
+        /// MP3 audio: an audio file, or a video's soundtrack.
+        Mp3 = "mp3",
+        /// AAC audio in M4A: an audio file, or a video's soundtrack.
+        M4a = "m4a",
+    }
+}
+
+string_enum! {
+    /// Plays an audio or video clip or animated GIF backwards, or forwards then backwards. Takes up to 10 seconds: 5 if `duration` is unset.
+    ImagePlayback {
+        /// Plays backwards.
+        Reverse = "reverse",
+        /// Plays forwards, then backwards.
+        Boomerang = "boomerang",
     }
 }
 
 string_enum! {
     ImageWidthMode {
         /// Choose a responsive width.
+        Auto = "auto",
+    }
+}
+
+string_enum! {
+    /// What fills the space `fit=pad` adds, instead of `background`.
+    ImagePadFill {
+        /// A blurred copy of the image.
+        Blur = "blur",
+        /// The commonest colour along the image's edges.
         Auto = "auto",
     }
 }
@@ -8315,10 +8367,10 @@ pub struct ImageTransformOptions {
     /// The output format. `auto`, or leaving it out, serves the best format the browser accepts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<ImageFormat>,
-    /// Start time or frame position in seconds on a video, 0 or more.
+    /// Start time in seconds on audio or video, or a video's frame position, 0 or more.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time: Option<f64>,
-    /// Length of a video clip or animated GIF in seconds, 0.1 to 30.
+    /// Length of an audio or video clip or animated GIF in seconds, 0.1 to 30.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration: Option<f64>,
     /// Whether a video clip keeps its soundtrack (`false` mutes it).
@@ -8327,7 +8379,7 @@ pub struct ImageTransformOptions {
     /// Frames per second for a video clip or animated GIF, 1 to 60.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fps: Option<f64>,
-    /// Playback speed multiplier for a video clip or animated GIF, 0.25 to 4.
+    /// Playback speed multiplier for audio, a video clip or animated GIF, 0.25 to 4.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speed: Option<f64>,
     /// Seconds to fade in video and audio from black or silence, 0 to 10.
@@ -8336,13 +8388,28 @@ pub struct ImageTransformOptions {
     /// Seconds to fade out video and audio to black or silence, 0 to 10.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fade_out: Option<f64>,
+    /// Volume multiplier for audio or a video's soundtrack, 0 to 5: 0.5 halves it and 1 leaves it unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume: Option<f64>,
+    /// Brings audio or a video's soundtrack to a consistent loudness of -16 LUFS, before `volume` applies.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normalize_audio: Option<bool>,
+    /// Bitrate of audio or a video's soundtrack in kilobits a second, 32 to 320: 128 if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_bitrate: Option<u32>,
+    /// Plays an audio or video clip or animated GIF backwards, or forwards then backwards. Takes up to 10 seconds: 5 if `duration` is unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub playback: Option<ImagePlayback>,
+    /// Draws a video's captions, made from its speech, onto the picture of an MP4 or animated WebP.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub captions: Option<bool>,
     /// Generates a contact-sheet thumbnail sprite PNG of a video preview: `true` for a 5x5 grid or an object setting grid layout and tile width.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sprite: Option<ImageSprite>,
     /// Draws one page of a PDF or rendered document (1-based) as an image.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page: Option<u32>,
-    /// Selects PDF pages to extract into a PDF, such as `1-3` or `1-3,5` (1-based, up to 200 pages).
+    /// Selects PDF pages to extract into a PDF, in the order given, such as `1-3,5` (1-based, up to 200 pages). `last` is the last page, `5-` runs from page 5 to the last, and `last-1` reverses the document.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pages: Option<String>,
     /// Width in pixels, 1 to 10,000 after `dpr`, or `auto` to choose a width from browser hints.
@@ -8351,6 +8418,9 @@ pub struct ImageTransformOptions {
     /// The height in pixels, 1 to 10,000 after `dpr`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub height: Option<u32>,
+    /// Width to height, such as `16:9` or `1.5`. Sets the side you leave out; with neither side, keeps the largest crop of that shape, up to 16 megapixels. Without a `fit`, crops without enlarging.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aspect_ratio: Option<String>,
     /// The pixel density, 1 to 3: multiplies the width, height and border width.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dpr: Option<f64>,
@@ -8360,6 +8430,9 @@ pub struct ImageTransformOptions {
     /// The background colour, such as `#ffffff`, for padding and transparency.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<String>,
+    /// What fills the space `fit=pad` adds, instead of `background`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pad_fill: Option<ImagePadFill>,
     /// The blur radius.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blur: Option<f64>,
@@ -8462,7 +8535,7 @@ pub struct ImageTransformOptions {
     /// Where to keep when cropping: a side, `face`, `auto`, or a point.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gravity: Option<Gravity>,
-    /// The clockwise rotation in degrees.
+    /// The clockwise rotation in degrees. With `pages` or `format: pdf`, turns the PDF's pages.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rotate: Option<u32>,
     /// The saturation factor.
@@ -8493,12 +8566,12 @@ impl ImageTransformOptions {
         self.format = Some(value.into());
         self
     }
-    /// Start time or frame position in seconds on a video, 0 or more.
+    /// Start time in seconds on audio or video, or a video's frame position, 0 or more.
     pub fn time(mut self, value: f64) -> Self {
         self.time = Some(value);
         self
     }
-    /// Length of a video clip or animated GIF in seconds, 0.1 to 30.
+    /// Length of an audio or video clip or animated GIF in seconds, 0.1 to 30.
     pub fn duration(mut self, value: f64) -> Self {
         self.duration = Some(value);
         self
@@ -8513,7 +8586,7 @@ impl ImageTransformOptions {
         self.fps = Some(value);
         self
     }
-    /// Playback speed multiplier for a video clip or animated GIF, 0.25 to 4.
+    /// Playback speed multiplier for audio, a video clip or animated GIF, 0.25 to 4.
     pub fn speed(mut self, value: f64) -> Self {
         self.speed = Some(value);
         self
@@ -8528,6 +8601,31 @@ impl ImageTransformOptions {
         self.fade_out = Some(value);
         self
     }
+    /// Volume multiplier for audio or a video's soundtrack, 0 to 5: 0.5 halves it and 1 leaves it unchanged.
+    pub fn volume(mut self, value: f64) -> Self {
+        self.volume = Some(value);
+        self
+    }
+    /// Brings audio or a video's soundtrack to a consistent loudness of -16 LUFS, before `volume` applies.
+    pub fn normalize_audio(mut self, value: bool) -> Self {
+        self.normalize_audio = Some(value);
+        self
+    }
+    /// Bitrate of audio or a video's soundtrack in kilobits a second, 32 to 320: 128 if unset.
+    pub fn audio_bitrate(mut self, value: u32) -> Self {
+        self.audio_bitrate = Some(value);
+        self
+    }
+    /// Plays an audio or video clip or animated GIF backwards, or forwards then backwards. Takes up to 10 seconds: 5 if `duration` is unset.
+    pub fn playback(mut self, value: impl Into<ImagePlayback>) -> Self {
+        self.playback = Some(value.into());
+        self
+    }
+    /// Draws a video's captions, made from its speech, onto the picture of an MP4 or animated WebP.
+    pub fn captions(mut self, value: bool) -> Self {
+        self.captions = Some(value);
+        self
+    }
     /// Generates a contact-sheet thumbnail sprite PNG of a video preview: `true` for a 5x5 grid or an object setting grid layout and tile width.
     pub fn sprite(mut self, value: impl Into<ImageSprite>) -> Self {
         self.sprite = Some(value.into());
@@ -8538,7 +8636,7 @@ impl ImageTransformOptions {
         self.page = Some(value);
         self
     }
-    /// Selects PDF pages to extract into a PDF, such as `1-3` or `1-3,5` (1-based, up to 200 pages).
+    /// Selects PDF pages to extract into a PDF, in the order given, such as `1-3,5` (1-based, up to 200 pages). `last` is the last page, `5-` runs from page 5 to the last, and `last-1` reverses the document.
     pub fn pages(mut self, value: impl Into<String>) -> Self {
         self.pages = Some(value.into());
         self
@@ -8551,6 +8649,11 @@ impl ImageTransformOptions {
     /// The height in pixels, 1 to 10,000 after `dpr`.
     pub fn height(mut self, value: u32) -> Self {
         self.height = Some(value);
+        self
+    }
+    /// Width to height, such as `16:9` or `1.5`. Sets the side you leave out; with neither side, keeps the largest crop of that shape, up to 16 megapixels. Without a `fit`, crops without enlarging.
+    pub fn aspect_ratio(mut self, value: impl Into<String>) -> Self {
+        self.aspect_ratio = Some(value.into());
         self
     }
     /// The pixel density, 1 to 3: multiplies the width, height and border width.
@@ -8566,6 +8669,11 @@ impl ImageTransformOptions {
     /// The background colour, such as `#ffffff`, for padding and transparency.
     pub fn background(mut self, value: impl Into<String>) -> Self {
         self.background = Some(value.into());
+        self
+    }
+    /// What fills the space `fit=pad` adds, instead of `background`.
+    pub fn pad_fill(mut self, value: impl Into<ImagePadFill>) -> Self {
+        self.pad_fill = Some(value.into());
         self
     }
     /// The blur radius.
@@ -8738,7 +8846,7 @@ impl ImageTransformOptions {
         self.gravity = Some(value.into());
         self
     }
-    /// The clockwise rotation in degrees.
+    /// The clockwise rotation in degrees. With `pages` or `format: pdf`, turns the PDF's pages.
     pub fn rotate(mut self, value: u32) -> Self {
         self.rotate = Some(value);
         self
