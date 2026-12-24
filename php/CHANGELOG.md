@@ -1,5 +1,27 @@
 # @calmlens/sdk-php
 
+## 0.63.0
+
+### Minor Changes
+
+- 7880f53: Record a decision on a post with `posts.decide`, as `assets.decide` does for an asset, and say why with a `reason` such as `fake` or `off-topic`. A removed post has the reason, categories and note in `removal`. `posts.update` no longer takes `status`: call `posts.decide` to take a post down or bring it back.
+
+  Policies can hide strong swear words with profanity's `mask` setting. `content.maskedText`, `maskedBody` and `maskedTitle` are the text to show other people, beside the original. The comments and reviews widgets show the hidden words only to the author.
+- a6ef9eb: Uploads and uploaders can require a number of faces with `faceDetection.require`, such as exactly one in a profile picture. The face detection result says whether an image meets it (`requirement`, `unmetReason`), an image that doesn't isn't delivered and sends `asset.requirement-not-met`, and the upload widgets ask for a different picture. The offline mocks apply the rule too.
+- fb62d97: Image transforms take `aspectRatio`, `padFill` and a gravity point's `zoom`, and text overlays take `maxWidth`. Videos and audio take `playback`, `captions`, `audioBitrate` and `normalizeAudio`, and the `mp3` and `m4a` formats. The offline mocks read `aspectRatio`, `pages` and overlay text as text when they look like numbers.
+- 89f25c8: Image transforms take `hue`, `vibrance`, `vignette`, `pixelate`, `autoTone`, `angle`, `blurFaces`, `pixelateFaces`, `colorize`, `outline`, `replaceColor`, `makeTransparent` and `gradientFade`, and overlays take a `blend` mode.
+- 2359d43: Image overlays take a `width` in pixels, instead of `scale`.
+- 789aaa0: The CalmLens Comments WordPress plugin can email WooCommerce customers after an order is completed to ask for reviews. The email's links let them review as verified buyers without an account. Turn on "Review request" under WooCommerce → Settings → Emails.
+- 6af6afd: Share links, in preview: list, create, retrieve, update and delete pages that show a folder or a set of files to anyone with the link, with an expiry, a password and downloads you control. The mock clients keep share links in memory.
+- 0d2eae4: Overlays take `start` and `end`, the seconds of a delivered video or animated GIF between which they show.
+- 6ebf7ee: The CalmLens Comments WordPress plugin can show CalmLens Reviews on WooCommerce products: moderated reviews with star ratings and verified buyers, an import of existing reviews, and WooCommerce ratings that follow. Turn it on under Settings → CalmLens Comments.
+
+### Patch Changes
+
+- ee79901: The Flarum, phpBB and XenForo add-ons are now called CalmLens. Flarum's package is `calmlens/flarum`, which replaces `calmlens/flarum-moderation` and keeps its settings. phpBB's extension is `calmlens/calmlens` and XenForo's add-on is `CalmLens/CalmLens`: note your settings and uninstall the older CalmLens moderation add-on before you install them.
+- 1bd07c2: The CalmLens Comments WordPress plugin passes WordPress.org's Plugin Check, and its readme covers what the service costs, what happens to comments on deactivation and where the source is. On WooCommerce shops, products now keep their own reviews and star ratings. The settings page says that CalmLens shows a "Comments by CalmLens" link and how to turn it off.
+- 44e30a4: The WordPress plugin is now called CalmLens and installs in a `calmlens` folder, from `calmlens-<version>.zip`. Its settings, filters, constants and `wp calmlens-comments` command keep their names. To move from an earlier version, note your project ID and API key, install and activate CalmLens, then deactivate CalmLens Comments. Deleting CalmLens Comments removes the saved settings, so enter them again afterwards.
+
 ## 0.62.1
 
 ### Patch Changes
