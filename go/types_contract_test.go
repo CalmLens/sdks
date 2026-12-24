@@ -57,9 +57,9 @@ var sharedEnums = map[string][]string{
 	"PersonDetectionResult.Status": {"partial"},
 	// A regional decision only ever restricts.
 	"RegionalDecision.Status": {"allowed"},
-	// A moderator only removes or restores a post, and an import brings in published, removed
-	// or deleted posts.
-	"UpdatePostOptions.Status":    {"limited", "pending", "deleted"},
+	// A post can't be purged.
+	"DecidePostOptions.Decision": {"purged"},
+	// An import brings in published, removed or deleted posts.
 	"DiscussionImportLine.Status": {"limited", "pending"},
 	// An upload only names its type to create a bundle; CalmLens types any other from its content.
 	"SubmitAssetOptions.Type": {"image", "video", "audio", "plaintext-document", "multimedia-document", "website", "file"},
@@ -75,6 +75,13 @@ var enumExtras = map[string]map[string]string{}
 // "<Type>.<Field>", with the switch. Go keeps them so the SDK works once the feature is on.
 var switchedOff = map[string]string{
 	"AssetClassification.AIGeneratedDetection": "ENABLE_AI_GENERATED_DETECTION",
+}
+
+// oneCategoryFields lists fields only one category's settings have, keyed by "<Type>.<Field>", with
+// the category: Go shares one type between every category, as they are the values of a map.
+var oneCategoryFields = map[string]string{
+	"CategoryPolicySettings.Mask":      "profanity",
+	"CategoryPolicySettingsPatch.Mask": "profanity",
 }
 
 // sdkOnlyFields lists option fields the schema lacks because they have a Go-native form, keyed by
@@ -394,6 +401,9 @@ func (w *typeWalker) object(t reflect.Type, owner string, properties map[string]
 		key := t.Name() + "." + f.goName
 		if _, ok := switchedOff[key]; ok {
 			w.used["switched "+key] = true
+			continue
+		}
+		if category, ok := oneCategoryFields[key]; ok && !strings.HasSuffix(path, "."+category) {
 			continue
 		}
 		if _, ok := sdkOnlyFields[key]; ok && w.options {

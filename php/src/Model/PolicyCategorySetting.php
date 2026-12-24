@@ -11,7 +11,7 @@ use CalmLens\CalmLensObject;
  * @property-read list<PolicyRule> $restrictions
  * @property-read self::ACTION_* $action
  */
-final class PolicyCategorySetting extends CalmLensObject
+class PolicyCategorySetting extends CalmLensObject
 {
     public const ACTION_ALLOW = 'allow';
     public const ACTION_LIMIT = 'limit';

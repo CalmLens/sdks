@@ -377,7 +377,7 @@ public final class MockServerClient: @unchecked Sendable {
       "domains": ["list", "create", "retrieve", "update", "delete"],
       "shareLinks": ["list", "create", "retrieve", "update", "delete"],
       "threads": ["list", "retrieve", "update"],
-      "posts": ["list", "retrieve", "update"],
+      "posts": ["list", "retrieve", "update", "decide"],
       "hashLists": ["list", "retrieve", "create", "update", "delete", "listEntries", "addEntry", "removeEntry"],
       "policies": ["list", "retrieve", "retrieveAssigned", "create", "update", "reset", "upgrade", "setAutomaticUpdates", "delete", "assign"],
       "lenses": ["ensure", "list", "create", "retrieve", "update", "delete"],

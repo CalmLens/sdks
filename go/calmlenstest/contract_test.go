@@ -1050,6 +1050,10 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = m.Posts.Retrieve(ctx, decode[calmlens.PostIDOptions](t, args))
 	case "posts.update":
 		result, err = m.Posts.Update(ctx, decode[calmlens.UpdatePostOptions](t, args))
+	case "posts.decide":
+		options := decode[calmlens.DecidePostOptions](t, args)
+		options.PostID, _ = args["postId"].(string)
+		result, err = m.Posts.Decide(ctx, options)
 	case "hashLists.list":
 		result, err = m.HashLists.List(ctx, decode[calmlens.ListHashListsOptions](t, args))
 	case "hashLists.retrieve":

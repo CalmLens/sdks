@@ -99,6 +99,7 @@ final class MockServerClient
 {
     /** What `decide` accepts: a reviewer's decision. */
     public const DECISIONS = ['allowed', 'limited', 'age-restricted', 'blocked', 'purged'];
+    private const DECISION_REASONS = ['fake', 'off-topic', 'duplicate', 'misleading', 'legal', 'other'];
     /** The ThumbHash the mock gives every processed asset's preview, standing in for one computed from its pixels. */
     public const THUMBHASH = '1QcSHQRnh493V4dIh4eXh1h4kJUI';
     /** Audio and video formats browsers play as uploaded, so the API serves them as stored. */
@@ -185,7 +186,7 @@ final class MockServerClient
         'domains.update', 'domains.delete',
         'shareLinks.list', 'shareLinks.each', 'shareLinks.create', 'shareLinks.retrieve', 'shareLinks.update', 'shareLinks.delete',
         'threads.list', 'threads.each', 'threads.retrieve',
-        'threads.update', 'posts.list', 'posts.each', 'posts.retrieve', 'posts.update', 'hashLists.list', 'hashLists.each',
+        'threads.update', 'posts.list', 'posts.each', 'posts.retrieve', 'posts.update', 'posts.decide', 'hashLists.list', 'hashLists.each',
         'hashLists.retrieve', 'hashLists.create', 'hashLists.update', 'hashLists.delete', 'hashLists.listEntries', 'hashLists.eachEntry',
         'hashLists.addEntry', 'hashLists.removeEntry', 'policies.list', 'policies.each', 'policies.retrieve', 'policies.create',
         'policies.update', 'policies.reset', 'policies.upgrade', 'policies.setAutomaticUpdates', 'policies.delete',
@@ -898,7 +899,7 @@ final class MockServerClient
         $asset = self::withHistory($asset, $decided);
         $moderation = &$asset['classification']['moderation'];
         $moderation['decidedBy'] = 'reviewer';
-        $moderation['review'] = array_intersect_key($decided, array_flip(['decision', 'categories', 'note', 'at', 'actor', 'reviewId', 'appealId']));
+        $moderation['review'] = array_intersect_key($decided, array_flip(['decision', 'categories', 'reason', 'note', 'at', 'actor', 'reviewId', 'appealId']));
         $moderation['flaggedCategories'] = $decided['categories'];
         unset($moderation);
         return $asset;
@@ -909,10 +910,10 @@ final class MockServerClient
      * reviewer in the queue.
      */
     private function decidedEntry(int $at, string $decision, ?string $previous, bool $applied, ?string $note, array $categories,
-        ?string $reviewId, array $actor = self::API_KEY_ACTOR): array
+        ?string $reviewId, array $actor = self::API_KEY_ACTOR, ?string $reason = null): array
     {
         return self::historyEntry('decided', $at, $actor) + ['decision' => $decision, 'previousDecision' => $previous,
-            'applied' => $applied, 'note' => $note, 'categories' => $categories, 'reviewId' => $reviewId, 'appealId' => null];
+            'applied' => $applied, 'note' => $note, 'categories' => $categories, ...($reason === null ? [] : ['reason' => $reason]), 'reviewId' => $reviewId, 'appealId' => null];
     }
 
     /**
@@ -1143,7 +1144,7 @@ final class MockServerClient
         if (in_array($resource, ['threads', 'posts'], true) && isset($parts[1]) && count($parts) <= 3) {
             $name = match ($resource) {
                 'threads' => ['GET ' => ['threads.retrieve'], 'PATCH ' => ['threads.update']],
-                default => ['GET ' => ['posts.retrieve'], 'PATCH ' => ['posts.update']],
+                default => ['GET ' => ['posts.retrieve'], 'PATCH ' => ['posts.update'], 'POST decisions' => ['posts.decide']],
             };
             return $name[$method . ' ' . $suffix] ?? [];
         }
@@ -1697,6 +1698,9 @@ final class MockServerClient
         }
         if (($parts[0] ?? null) === 'posts' && isset($parts[1]) && !isset($parts[2])) {
             return $this->postRoute($method, $parts[1], $json);
+        }
+        if ($method === 'POST' && ($parts[0] ?? null) === 'posts' && isset($parts[1]) && array_slice($parts, 2) === ['decisions']) {
+            return $this->decidePost($parts[1], $json);
         }
         if (($parts[0] ?? null) !== 'assets' || !isset($parts[1])) {
             throw new \LogicException("MockServerClient does not emulate $method /" . implode('/', $parts) . '; enqueue a response for it');
@@ -2296,14 +2300,14 @@ final class MockServerClient
                 'safetyHold' => null, 'format' => $mime === '' ? null : $mime, 'extension' => null, 'sizeInBytes' => $size,
                 // The mock decodes nothing, so the file's own details are unknown.
                 'checksums' => null, 'width' => null, 'height' => null, 'durationSeconds' => null, 'pageCount' => null,
-                'perceptualHash' => null, 'perceptualHashQuality' => null, 'metadata' => null, 'extractedText' => null,
+                'perceptualHash' => null, 'perceptualHashQuality' => null, 'metadata' => null, 'extractedText' => null, 'maskedText' => null,
                 // Like the API, the rendered file and preview come with processing.
                 ...self::NO_RENDERING],
             'upload' => ['status' => $final ? 'completed' : 'uploading', 'updatedAt' => $now, 'partsReceived' => $final ? null : 1],
             'classification' => ['status' => $final ? 'processing' : 'queued', 'failureReason' => null, 'updatedAt' => $now, 'completedAt' => null,
                 // The mock analyses nothing in sections, and never reads test inputs.
                 'progress' => null, 'testInput' => false,
-                'moderation' => ['decision' => null, 'history' => [], 'decidedBy' => null, 'flaggedCategories' => [],
+                'moderation' => ['decision' => null, 'history' => [], 'decidedBy' => null, 'flaggedCategories' => [], 'masked' => false,
                     'automated' => null, 'review' => null, 'pendingReview' => null, 'regions' => [], 'raw' => null,
                     'timeline' => null],
                 // Like the API, a feature's result is null until it has run.
@@ -3142,24 +3146,7 @@ final class MockServerClient
      */
     private function reviewerDecision(array $asset, array $json): array
     {
-        $decision = $json['decision'] ?? null;
-        if (!is_string($decision) || !in_array($decision, self::DECISIONS, true)) {
-            self::invalidMember('validation/invalid-value', '', $json, 'decision');
-        }
-        if (!is_string($json['note'] ?? null)) {
-            self::invalidMember('validation/invalid-type', '', $json, 'note');
-        }
-        $note = trim($json['note']);
-        if ($note === '') {
-            self::invalid('validation/too-small', 'note', $note);
-        }
-        if (mb_strlen($note) > 1499) {
-            self::invalid('validation/too-big', 'note', $note);
-        }
-        if ($decision === 'purged' && ($json['confirmPurge'] ?? null) !== true) {
-            self::invalidMember('validation/invalid-value', '', $json, 'confirmPurge');
-        }
-        $categories = self::decisionCategories($json['categories'] ?? null, $decision);
+        [$decision, $note, $categories, $reason] = self::readDecision($json, self::DECISIONS);
         if ($asset['upload']['status'] === 'uploading' || $asset['classification']['status'] === 'processing') {
             self::fail(ErrorCodes::ASSET_PROCESSING);
         }
@@ -3178,8 +3165,8 @@ final class MockServerClient
             $asset['classification']['moderation']['pendingReview'] = null;
             unset($this->pendingReviews[$asset['id']]);
             $asset = $this->assets[$asset['id']] = self::withHistory($asset,
-                $this->decidedEntry(($this->now)(), $decision, $status, false, $note, $categories, $waiting['id']));
-            $this->reviewCompleted($asset, $waiting['id'], $decision, false, $categories, $note);
+                $this->decidedEntry(($this->now)(), $decision, $status, false, $note, $categories, $waiting['id'], reason: $reason));
+            $this->reviewCompleted($asset, $waiting['id'], $decision, false, $categories, $note, reason: $reason);
             return $this->settleVersion($asset);
         }
         if (!$restrictive && $status === 'purged') {
@@ -3190,7 +3177,8 @@ final class MockServerClient
         // Like the API: an app's own decision settles a review the asset is waiting for.
         $asset['classification']['moderation']['pendingReview'] = null;
         unset($this->pendingReviews[$asset['id']]);
-        $asset = self::withReview($asset, $this->decidedEntry(($this->now)(), $decision, $status, true, $note, $categories, $waiting['id'] ?? null));
+        $asset = self::withReview($asset, $this->decidedEntry(($this->now)(), $decision, $status, true, $note, $categories, $waiting['id'] ?? null,
+            reason: $reason));
         $asset = $this->assets[$asset['id']] = $this->touch($asset);
         if ($decision === 'purged') {
             $asset = $this->requestedRemoval($asset, historyReason: 'policy');
@@ -3201,14 +3189,48 @@ final class MockServerClient
         if ($categories !== []) {
             $facts[] = ['key' => 'reviewer-categories', 'value' => $categories];
         }
+        if ($reason !== null) {
+            $facts[] = ['key' => 'reason', 'value' => $reason];
+        }
         $facts[] = ['key' => 'note', 'value' => $note];
         $event = self::decisionEvent($asset, $decision);
         $this->enqueueEvent(['type' => $event['type'], 'severity' => $event['severity'],
             'title' => $event['type'], 'assetId' => $asset['id'], 'facts' => [...$event['facts'], ...$facts]]);
         if ($waiting !== null) {
-            $this->reviewCompleted($asset, $waiting['id'], $decision, true, $categories, $note);
+            $this->reviewCompleted($asset, $waiting['id'], $decision, true, $categories, $note, reason: $reason);
         }
         return $this->settleVersion($asset);
+    }
+
+    /**
+     * A decision on an asset or a post as the API's schema reads it. Allowing records no
+     * categories or reason.
+     *
+     * @param list<string> $decisions
+     * @return array{string, string, list<string>, ?string}
+     */
+    private static function readDecision(array $json, array $decisions): array
+    {
+        $decision = $json['decision'] ?? null;
+        if (!is_string($decision) || !in_array($decision, $decisions, true)) {
+            self::invalidMember('validation/invalid-value', '', $json, 'decision');
+        }
+        if (!is_string($json['note'] ?? null)) {
+            self::invalidMember('validation/invalid-type', '', $json, 'note');
+        }
+        $note = trim($json['note']);
+        if ($note === '') {
+            self::invalid('validation/too-small', 'note', $note);
+        }
+        if (mb_strlen($note) > 1499) {
+            self::invalid('validation/too-big', 'note', $note);
+        }
+        if ($decision === 'purged' && ($json['confirmPurge'] ?? null) !== true) {
+            self::invalidMember('validation/invalid-value', '', $json, 'confirmPurge');
+        }
+        $categories = self::decisionCategories($json['categories'] ?? null, $decision);
+        $reason = array_key_exists('reason', $json) ? self::checkEnum($json['reason'], 'reason', self::DECISION_REASONS) : null;
+        return [$decision, $note, $categories, $decision === 'allowed' ? null : $reason];
     }
 
     /**
@@ -3241,7 +3263,7 @@ final class MockServerClient
      * API key's, or a reviewer's in the queue, whose name the mock doesn't know.
      */
     private function reviewCompleted(array $asset, string $reviewId, string $decision, bool $applied, array $categories, ?string $note,
-        array $actor = self::API_KEY_ACTOR): void
+        array $actor = self::API_KEY_ACTOR, ?string $reason = null): void
     {
         $byKey = $actor === self::API_KEY_ACTOR;
         $facts = [self::nameFact($asset), ['key' => 'asset-type', 'value' => $asset['type']], ['key' => 'review-id', 'value' => $reviewId],
@@ -3249,6 +3271,9 @@ final class MockServerClient
             ['key' => 'reviewer-name', 'value' => $byKey ? self::API_KEY_REVIEWER_NAME : null]];
         if ($categories !== []) {
             $facts[] = ['key' => 'reviewer-categories', 'value' => $categories];
+        }
+        if ($reason !== null) {
+            $facts[] = ['key' => 'reason', 'value' => $reason];
         }
         $facts[] = ['key' => 'note', 'value' => $note];
         $this->enqueueEvent(['type' => 'asset.review-completed', 'severity' => 'low', 'assetId' => $asset['id'], 'actor' => $actor, 'facts' => $facts]);
@@ -3746,7 +3771,7 @@ final class MockServerClient
     {
         unset($this->content[$asset['id']]);
         $asset['context'] = null;
-        $asset['content'] = ['status' => 'removed', 'removalReason' => $reason, 'updatedAt' => ($this->now)(), 'extractedText' => null,
+        $asset['content'] = ['status' => 'removed', 'removalReason' => $reason, 'updatedAt' => ($this->now)(), 'extractedText' => null, 'maskedText' => null,
             'metadata' => null, ...self::NO_RENDERING] + $asset['content'];
         return $asset;
     }
@@ -4557,6 +4582,11 @@ final class MockServerClient
                 || !in_array($asset['classification']['moderation']['decision'] ?? null, ['blocked', 'purged'], true)) {
                 continue;
             }
+            // A reviewer's reason alone, except a fake, is about the content rather than the author.
+            $review = $asset['classification']['moderation']['review'] ?? null;
+            if (($review['reason'] ?? 'fake') !== 'fake' && $review['categories'] === []) {
+                continue;
+            }
             $strikes++;
             $last = max($last ?? 0, $asset['updatedAt'] ?? $asset['createdAt']);
         }
@@ -4687,7 +4717,7 @@ final class MockServerClient
                 $now = ($this->now)();
                 foreach ($this->posts as $id => $post) {
                     if ($post['authorId'] === $authorId && $post['status'] !== 'deleted') {
-                        $this->posts[$id] = ['status' => 'deleted', 'body' => '', 'removedBy' => null, 'updatedAt' => $now] + $post;
+                        $this->posts[$id] = ['status' => 'deleted', 'body' => '', 'removedBy' => null, 'removal' => null, 'updatedAt' => $now] + $post;
                     }
                 }
                 return null;
@@ -5549,7 +5579,7 @@ final class MockServerClient
                 'depth' => $parent === null ? 0 : $parent['depth'] + 1, 'authorId' => $authorId, 'body' => $line['status'] === 'deleted' ? '' : $line['body'],
                 'title' => $line['status'] === 'deleted' ? null : $line['title'], 'rating' => $line['rating'],
                 'verified' => $line['status'] !== 'deleted' && $line['verified'],
-                'status' => $line['status'], 'removedBy' => $line['status'] === 'removed' ? 'moderator' : null, 'featured' => false,
+                'status' => $line['status'], 'removedBy' => $line['status'] === 'removed' ? 'moderator' : null, 'removal' => null, 'featured' => false,
                 'likes' => 0, 'source' => 'imported', 'importId' => $line['id'], 'createdAt' => $line['createdAt'], 'editedAt' => null,
                 'revision' => 1, 'updatedAt' => ($this->now)()];
             $this->posts[$post['id']] = $post;
@@ -5583,6 +5613,7 @@ final class MockServerClient
             default => $post['removedBy'],
         };
         $this->posts[$post['id']] = ['status' => $status, 'body' => $body, 'removedBy' => $removedBy,
+            'removal' => $status === 'deleted' ? null : $post['removal'],
             'revision' => $post['revision'] + 1, 'updatedAt' => ($this->now)()] + $post;
         return true;
     }
@@ -5803,7 +5834,9 @@ final class MockServerClient
                 'avatarUrl' => null],
             'body' => $post['body'], 'title' => $post['title'] ?? null, 'rating' => $post['rating'] ?? null,
             'verified' => (bool) ($post['verified'] ?? false), 'attachments' => [], 'status' => $post['status'],
-            'removedBy' => $post['removedBy'], 'assetId' => null,
+            'removedBy' => $post['removedBy'], 'removal' => $post['removal'], 'assetId' => null,
+            // The mock masks no words.
+            'maskedBody' => null, 'maskedTitle' => null,
             'featured' => $post['featured'], 'likes' => $post['likes'], 'replyCount' => $replies, 'source' => $post['source'],
             'createdAt' => $post['createdAt'], 'editedAt' => $post['editedAt'], 'revision' => $post['revision']];
     }
@@ -5834,8 +5867,7 @@ final class MockServerClient
     }
 
     /**
-     * GET and PATCH /posts/:postId, like the API: `featured` features it; `removed` takes it
-     * down as a moderator, and `published` restores only a post a moderator took down.
+     * GET and PATCH /posts/:postId, like the API: `featured` features it.
      */
     private function postRoute(string $method, string $postId, array $json): array
     {
@@ -5845,31 +5877,21 @@ final class MockServerClient
         if ($method !== 'PATCH') {
             throw new \LogicException("MockServerClient does not emulate $method on a post; enqueue a response for it");
         }
-        self::rejectUnknownKeys($json, '', ['featured', 'status', 'revision']);
+        self::rejectUnknownKeys($json, '', ['featured', 'revision']);
         if (array_key_exists('featured', $json) && !is_bool($json['featured'])) {
             self::invalid('validation/invalid-type', 'featured', $json['featured']);
         }
-        $status = array_key_exists('status', $json) ? self::checkEnum($json['status'], 'status', ['removed', 'published']) : null;
         $revision = self::checkPositiveRevision($json);
         $post = $this->post($postId);
         if ($revision !== null && $revision !== $post['revision']) {
             self::fail(ErrorCodes::POST_CHANGED);
         }
-        [$nextStatus, $removedBy, $statusChanged] = match (true) {
-            $status === 'removed' && $post['status'] !== 'deleted' => ['removed', 'moderator', true],
-            $status === 'published' && $post['removedBy'] === 'moderator' => ['published', null, true],
-            default => [$post['status'], $post['removedBy'], false],
-        };
-        if (($json['featured'] ?? null) === true && !self::isVisibleStatus($nextStatus)) {
+        if (($json['featured'] ?? null) === true && !self::isVisibleStatus($post['status'])) {
             self::fail(ErrorCodes::POST_NOT_VISIBLE);
         }
         $wasFeatured = $post['featured'];
-        if (array_key_exists('featured', $json) || $statusChanged) {
-            if (array_key_exists('featured', $json)) {
-                $post['featured'] = $json['featured'];
-            }
-            $post = ['status' => $nextStatus, 'removedBy' => $removedBy, 'revision' => $post['revision'] + 1,
-                'updatedAt' => ($this->now)()] + $post;
+        if (array_key_exists('featured', $json)) {
+            $post = ['featured' => $json['featured'], 'revision' => $post['revision'] + 1, 'updatedAt' => ($this->now)()] + $post;
             $this->posts[$postId] = $post;
         }
         if ($post['featured'] !== $wasFeatured) {
@@ -5886,6 +5908,28 @@ final class MockServerClient
             ]);
         }
         return $this->toPost($post);
+    }
+
+    /**
+     * `POST /posts/:postId/decisions`: the mock's posts are imported without an asset, so the
+     * decision is kept on the post itself.
+     */
+    private function decidePost(string $postId, array $json): array
+    {
+        [$decision, $note, $categories, $reason] = self::readDecision($json, array_values(array_diff(self::DECISIONS, ['purged'])));
+        $post = $this->post($postId);
+        if ($post['status'] === 'deleted') {
+            self::fail(ErrorCodes::POST_NOT_FOUND, null, 'Post not found.');
+        }
+        $status = ['allowed' => 'published', 'limited' => 'limited'][$decision] ?? 'removed';
+        if ($status === $post['status']) {
+            self::fail(ErrorCodes::ASSET_DECISION_UNCHANGED);
+        }
+        $removed = $status === 'removed';
+        $this->posts[$postId] = ['status' => $status, 'removedBy' => $removed ? 'moderator' : null,
+            'removal' => $removed ? ['reason' => $reason, 'categories' => $categories, 'note' => $note] : null,
+            'revision' => $post['revision'] + 1, 'updatedAt' => ($this->now)()] + $post;
+        return $this->toPost($this->posts[$postId]);
     }
 
     /** GET, PATCH and DELETE /hash-lists/:id and its entries, like the API. Deleting a list deletes its entries. */

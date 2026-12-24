@@ -1,7 +1,7 @@
 package com.calmlens.models;
 
 /**
- * Why a {@code review-requested} entry joined the human review queue ({@code sampled}, {@code uncertain}, {@code reported} or {@code held}), or why a {@code content-removed} entry's content was deleted ({@code policy} or {@code requested}). A value this SDK version doesn't know decodes as {@link #UNKNOWN}; the model's {@link
+ * Why a {@code review-requested} entry joined the human review queue ({@code sampled}, {@code uncertain}, {@code reported} or {@code held}), or why a {@code content-removed} entry's content was deleted ({@code policy} or {@code requested}), or why the reviewer restricted the asset in a {@code decided} entry, one of {@link DecisionReason}'s values. A value this SDK version doesn't know decodes as {@link #UNKNOWN}; the model's {@link
  * CalmLensObject#getRawJsonObject()} still has it.
  */
 public enum AssetHistoryReason implements ApiEnum {
@@ -17,6 +17,18 @@ public enum AssetHistoryReason implements ApiEnum {
   POLICY("policy"),
   /** Deleted on request. */
   REQUESTED("requested"),
+  /** Fake, such as a review by someone who wasn't a customer. */
+  FAKE("fake"),
+  /** Not about the subject. */
+  OFF_TOPIC("off-topic"),
+  /** Posted before. */
+  DUPLICATE("duplicate"),
+  /** Misleading. */
+  MISLEADING("misleading"),
+  /** Removed for a legal reason. */
+  LEGAL("legal"),
+  /** Another reason, which the note gives. */
+  OTHER("other"),
   /** A value this SDK version doesn't know. It can't be sent. */
   UNKNOWN(null);
 

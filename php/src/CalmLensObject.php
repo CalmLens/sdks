@@ -18,9 +18,10 @@ abstract class CalmLensObject implements \ArrayAccess, \Countable, \IteratorAggr
 {
     /**
      * The fields whose values are objects: a class name, `[class]` for a list of them, or
-     * `['*' => class]` for a record of them keyed by name.
+     * `['*' => class]` for a record of them keyed by name, with a name of its own for a key whose
+     * class differs.
      *
-     * @var array<string, class-string<CalmLensObject>|array{class-string<CalmLensObject>}|array{'*': class-string<CalmLensObject>}>
+     * @var array<string, class-string<CalmLensObject>|array{class-string<CalmLensObject>}|array{'*': class-string<CalmLensObject>, ...<string, class-string<CalmLensObject>>}>
      */
     protected const FIELDS = [];
 
@@ -63,7 +64,11 @@ abstract class CalmLensObject implements \ArrayAccess, \Countable, \IteratorAggr
             return $field::constructFrom($value);
         }
         $item = $field[0] ?? $field['*'];
-        return array_map(fn (mixed $entry) => self::convert($item, $entry), $value);
+        $converted = [];
+        foreach ($value as $key => $entry) {
+            $converted[$key] = self::convert(is_string($key) ? $field[$key] ?? $item : $item, $entry);
+        }
+        return $converted;
     }
 
     /**

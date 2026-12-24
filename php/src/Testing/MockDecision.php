@@ -258,7 +258,7 @@ final class MockDecision
                 'settings' => ['action' => self::ACTIONS[$status], 'allowances' => [], 'restrictions' => []]], $evaluated),
             'flaggedCategories' => $flagged];
         return ['raw' => ['categories' => $categories, 'hashMatches' => []],
-            'decidedBy' => 'automated', 'flaggedCategories' => $flagged, 'automated' => $automated, 'review' => null,
+            'decidedBy' => 'automated', 'flaggedCategories' => $flagged, 'masked' => false, 'automated' => $automated, 'review' => null,
             'pendingReview' => $this->pendingReview === null ? null : ['requestedAt' => $requestedAt] + $this->pendingReview,
             // The mock analyses no audio or video, so a decision has no findings timeline.
             'regions' => $this->regions, 'timeline' => null];

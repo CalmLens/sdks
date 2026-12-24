@@ -645,7 +645,7 @@ func (m *MockServerClient) importDiscussions(projectID string, body calmlens.JSO
 		post := calmlens.JSON{
 			"id": m.options.CreateID("post"), "projectId": projectID, "threadId": thread["id"], "parentId": nil, "depth": int64(0),
 			"authorId": author["authorId"], "body": line.body, "title": line.postTitle, "rating": rating, "verified": line.verified,
-			"status": line.status, "removedBy": nil, "featured": false,
+			"status": line.status, "removedBy": nil, "removal": nil, "featured": false,
 			"likes": int64(0), "source": "imported", "importId": line.id, "createdAt": line.createdAt, "editedAt": nil, "updatedAt": now,
 			"revision": int64(1),
 		}
@@ -696,7 +696,7 @@ func updateImportedPost(post calmlens.JSON, line importLine, now int64) bool {
 			post["removedBy"] = "moderator"
 		}
 	case "deleted":
-		post["removedBy"] = nil
+		post["removedBy"], post["removal"] = nil, nil
 	}
 	post["status"], post["body"], post["updatedAt"] = status, body, now
 	post["revision"] = int64(number(post["revision"])) + 1
@@ -975,8 +975,9 @@ func (m *MockServerClient) toPost(post calmlens.JSON) calmlens.JSON {
 			replies++
 		}
 	}
-	view := calmlens.JSON{"author": author, "assetId": nil, "attachments": []any{}, "replyCount": replies}
-	for _, key := range []string{"id", "projectId", "threadId", "parentId", "depth", "body", "title", "rating", "verified", "status", "removedBy", "featured", "likes", "source", "createdAt", "editedAt", "revision"} {
+	// The mock masks no words.
+	view := calmlens.JSON{"author": author, "assetId": nil, "maskedBody": nil, "maskedTitle": nil, "attachments": []any{}, "replyCount": replies}
+	for _, key := range []string{"id", "projectId", "threadId", "parentId", "depth", "body", "title", "rating", "verified", "status", "removedBy", "removal", "featured", "likes", "source", "createdAt", "editedAt", "revision"} {
 		view[key] = post[key]
 	}
 	return view
@@ -1028,25 +1029,54 @@ func (m *MockServerClient) postRoute(method, id, suffix string, body calmlens.JS
 		return m.toPost(post), nil
 	case method == "PATCH" && suffix == "":
 		return m.updatePost(id, body, now)
+	case method == "POST" && suffix == "decisions":
+		return m.decidePost(id, body, now)
 	}
 	return nil, errUnknownRoute
 }
 
-// updatePost features a post; status removed takes it down as a moderator, and published
-// restores only a post a moderator took down.
+// decidePost answers POST /posts/:postId/decisions: the mock's posts are imported without an asset,
+// so the decision is kept on the post itself.
+func (m *MockServerClient) decidePost(id string, body calmlens.JSON, now int64) (any, error) {
+	decision, note, categories, reason, err := readDecision(body, postDecisions)
+	if err != nil {
+		return nil, err
+	}
+	post, err := m.findPost(id)
+	if err != nil {
+		return nil, err
+	}
+	if post["status"] == "deleted" {
+		return nil, fail(calmlens.CodePostNotFound)
+	}
+	status := "removed"
+	switch decision {
+	case OutcomeAllowed:
+		status = "published"
+	case OutcomeLimited:
+		status = "limited"
+	}
+	if status == post["status"] {
+		return nil, fail(calmlens.CodeAssetDecisionUnchanged)
+	}
+	post["status"], post["removedBy"], post["removal"] = status, nil, nil
+	if status == "removed" {
+		post["removedBy"] = "moderator"
+		post["removal"] = calmlens.JSON{"reason": reason, "categories": categories, "note": note}
+	}
+	post["revision"] = int64(number(post["revision"])) + 1
+	post["updatedAt"] = now
+	return m.toPost(post), nil
+}
+
+// updatePost features a post or stops featuring it.
 func (m *MockServerClient) updatePost(id string, body calmlens.JSON, now int64) (any, error) {
-	if err := rejectUnknownKeys(body, "", []string{"featured", "status", "revision"}); err != nil {
+	if err := rejectUnknownKeys(body, "", []string{"featured", "revision"}); err != nil {
 		return nil, err
 	}
 	featured, hasFeatured := body["featured"]
 	if _, isBool := featured.(bool); hasFeatured && !isBool {
 		return nil, validation("validation/invalid-type", "featured", featured)
-	}
-	status, hasStatus := body["status"]
-	if hasStatus {
-		if err := checkEnum(status, "status", []string{"removed", "published"}); err != nil {
-			return nil, err
-		}
 	}
 	revision, hasRevision := body["revision"]
 	if hasRevision {
@@ -1061,20 +1091,12 @@ func (m *MockServerClient) updatePost(id string, body calmlens.JSON, now int64) 
 	if hasRevision && number(revision) != number(post["revision"]) {
 		return nil, fail(calmlens.CodePostChanged)
 	}
+	if featured == true && !isVisiblePost(post) {
+		return nil, fail(calmlens.CodePostNotVisible)
+	}
 	previousFeatured := post["featured"] == true
-	changed := hasFeatured
 	if hasFeatured {
 		post["featured"] = featured
-	}
-	switch {
-	case status == "removed" && post["status"] != "deleted":
-		post["status"], post["removedBy"] = "removed", "moderator"
-		changed = true
-	case status == "published" && post["removedBy"] == "moderator":
-		post["status"], post["removedBy"] = "published", nil
-		changed = true
-	}
-	if changed {
 		post["revision"] = int64(number(post["revision"])) + 1
 		post["updatedAt"] = now
 	}
@@ -1172,7 +1194,7 @@ func (m *MockServerClient) deleteAuthor(authorID string, now int64) (any, error)
 	}
 	for _, post := range m.DatabaseStorage.Posts {
 		if post["projectId"] == m.options.ProjectID && post["authorId"] == authorID && post["status"] != "deleted" {
-			post["status"], post["body"], post["removedBy"], post["updatedAt"] = "deleted", "", nil, now
+			post["status"], post["body"], post["removedBy"], post["removal"], post["updatedAt"] = "deleted", "", nil, nil, now
 		}
 	}
 	return calmlens.JSON{}, nil

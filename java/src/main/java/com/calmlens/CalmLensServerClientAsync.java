@@ -1225,6 +1225,20 @@ public final class CalmLensServerClientAsync {
      * @return the result, or the exception the call throws
      */
     public CompletableFuture<DiscussionPost> update(String postId, DiscussionPostUpdateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.posts().update(postId, params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.PostService#decide(String, DiscussionPostDecideParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<DiscussionPost> decide(String postId, DiscussionPostDecideParams params) { return run(() -> sync.posts().decide(postId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.PostService#decide(String, DiscussionPostDecideParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<DiscussionPost> decide(String postId, DiscussionPostDecideParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.posts().decide(postId, params, requestOptions)); }
   }
 
   /** {@link CalmLensServerClient.HashListService}, asynchronous. */

@@ -1,14 +1,33 @@
 import { n as metaStore } from "./esm-EXxDXn3p.js";
 import { i as docPropertyInfo, n as saneStringField, r as updatedAtField, t as createdAtField } from "./ZodUtils-CvOgVkQa.js";
-import { n as idField, o as primaryIdField, t as EXAMPLE_IDS } from "./Ids-CXPtaPkt.js";
 import { t as lazySchema } from "./LazySchema-DaupBqqA.js";
+import { i as ASSET_TYPE_SCHEMA, n as ASSET_FAILURE_REASON_SCHEMA, r as ASSET_MODERATION_STATUS_SCHEMA, s as ASSET_MODERATION_DECISION_SCHEMA, t as ASSET_CLASSIFICATION_STATUS_SCHEMA } from "./Asset-DPoGiPIG.js";
+import { n as idField, o as primaryIdField, t as EXAMPLE_IDS } from "./Ids-CXPtaPkt.js";
 import { t as msg } from "./Messages-CAx0COI8.js";
 import { t as JURISDICTION_SCHEMA } from "./Jurisdiction-DkJIou_e.js";
 import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CRBcFHLU.js";
 import { t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
-import { i as ASSET_TYPE_SCHEMA, n as ASSET_FAILURE_REASON_SCHEMA, r as ASSET_MODERATION_STATUS_SCHEMA, s as ASSET_MODERATION_DECISION_SCHEMA, t as ASSET_CLASSIFICATION_STATUS_SCHEMA } from "./Asset-DWLzf1tS.js";
-import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-BMYlTI4D.js";
+import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-rrD1hZlt.js";
 import * as zod from "zod";
+// packages/shared/src/Actor.ts
+/**
+* Who did something: a `user` (a person in the portal, or an assistant's key acting for the person
+* who approved it), an `api-key` of its own, `automated` moderation, or CalmLens itself (`system`).
+*/
+const ACTOR_TYPES = [
+	"user",
+	"api-key",
+	"automated",
+	"system"
+];
+const ACTOR_TYPE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(ACTOR_TYPES));
+const ACTOR_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.object({
+	type: ACTOR_TYPE_SCHEMA,
+	id: zod.string().nullable().describe("The user's or API key's ID. `null` for `automated` and `system`, and when the ID was not recorded.")
+}).strict().meta(metaStore([docPropertyInfo({
+	description: "Who did it: a `user` (or an assistant acting for one), an `api-key`, `automated` moderation or CalmLens itself (`system`).",
+	namedType: "Actor"
+})])));
 // packages/shared/src/HashList.ts
 /**
 * What a match does: `flag` reports it on the asset and in an event without changing the
@@ -53,29 +72,24 @@ const UNMET_REQUIREMENT_REASONS = [
 	"not-evaluated"
 ];
 const UNMET_REQUIREMENT_REASON_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(UNMET_REQUIREMENT_REASONS));
+// packages/shared/src/AssetHistory.ts
+/**
+* Why a reviewer restricted an asset when no category says it: grounds a site's own rules cover,
+* such as a fake review. Kept only for a restricting decision.
+*/
+const DECISION_REASONS = [
+	"fake",
+	"off-topic",
+	"duplicate",
+	"misleading",
+	"legal",
+	"other"
+];
+const DECISION_REASON_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(DECISION_REASONS));
 // packages/shared/src/ModerationContext.ts
 const MODERATION_AUTHOR_ID_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.string().min(1).max(256).meta(metaStore([docPropertyInfo({
 	description: `Your identifier for who wrote the content, up to 256 characters. CalmLens only compares it with the author IDs in \`context\`, to tell which posts share a speaker, so any stable opaque value works. See [Threaded moderation](/docs/guides/threaded-moderation).`,
 	placeholder: "user-123"
-})])));
-// packages/shared/src/Actor.ts
-/**
-* Who did something: a `user` (a person in the portal, or an assistant's key acting for the person
-* who approved it), an `api-key` of its own, `automated` moderation, or CalmLens itself (`system`).
-*/
-const ACTOR_TYPES = [
-	"user",
-	"api-key",
-	"automated",
-	"system"
-];
-const ACTOR_TYPE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(ACTOR_TYPES));
-const ACTOR_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.object({
-	type: ACTOR_TYPE_SCHEMA,
-	id: zod.string().nullable().describe("The user's or API key's ID. `null` for `automated` and `system`, and when the ID was not recorded.")
-}).strict().meta(metaStore([docPropertyInfo({
-	description: "Who did it: a `user` (or an assistant acting for one), an `api-key`, `automated` moderation or CalmLens itself (`system`).",
-	namedType: "Actor"
 })])));
 // packages/shared/src/Author.ts
 /**
@@ -303,6 +317,22 @@ const reviewerCategoriesField = field(() => zod.array(zod.enum(CLASSIFICATION_CA
 	display: "list",
 	valueLabels: CATEGORY_LABELS
 });
+/** The reasons a reviewer can give, as people read them. */
+const DECISION_REASON_LABELS = {
+	fake: msg("Fake"),
+	"off-topic": msg("Off-topic"),
+	duplicate: msg("Duplicate content"),
+	misleading: msg("Misleading"),
+	legal: msg("Legal request"),
+	other: msg("Other")
+};
+/** Why a reviewer restricted the asset (`reason` in `decide-asset`). */
+const decisionReasonField = field(() => DECISION_REASON_SCHEMA.optional(), {
+	label: msg("Reason"),
+	description: "Why the reviewer restricted the asset, such as `fake` or `off-topic`, when they gave a reason. Absent otherwise.",
+	display: "enum",
+	valueLabels: DECISION_REASON_LABELS
+});
 const flaggedCategoriesSchema = /* @__PURE__ */ lazySchema(() => zod.array(zod.enum(CLASSIFICATION_CATEGORIES)));
 /** Set on the events of an asset batch operation (`POST /assets/batch`). */
 const batchIdField = field(() => idField("batch").optional(), {
@@ -427,6 +457,7 @@ const MODERATION_OUTCOME_FIELDS = {
 	flaggedCategories: field(() => flaggedCategoriesSchema.optional(), FLAGGED_CATEGORIES_INFO),
 	reviewerName: reviewerNameField,
 	reviewerCategories: reviewerCategoriesField,
+	reason: decisionReasonField,
 	note: field(() => zod.string().nullish(), {
 		label: msg("Note"),
 		description: "The reviewer's note, or `null`.",
@@ -1145,6 +1176,7 @@ const ASSET_REVIEW_COMPLETED = defineEventType({
 		}),
 		reviewerName: reviewerNameField,
 		reviewerCategories: reviewerCategoriesField,
+		reason: decisionReasonField,
 		note: field(() => zod.string().nullable(), {
 			label: msg("Note"),
 			description: "The reviewer's note, or null.",
@@ -1705,12 +1737,24 @@ const POST_REMOVED = defineEventType({
 		...postFields,
 		removedBy: field(() => zod.enum(["moderation", "moderator"]), {
 			label: msg("Removed by"),
-			description: "`moderation` when its moderation decision took it down, `moderator` for a member or API key.",
+			description: "`moderation` when automated moderation took it down, `moderator` for a member or API key.",
 			display: "enum",
 			valueLabels: {
 				moderation: msg("Moderation"),
 				moderator: msg("Moderator")
 			}
+		}),
+		removalReason: field(() => DECISION_REASON_SCHEMA.optional(), {
+			label: msg("Reason"),
+			description: "Why a member or API key took the post down, such as `fake` or `off-topic`, when their decision gave a reason. Absent otherwise.",
+			display: "enum",
+			valueLabels: DECISION_REASON_LABELS
+		}),
+		removalCategories: field(() => zod.array(zod.enum(CLASSIFICATION_CATEGORIES)).optional(), {
+			label: msg("Reviewer's categories"),
+			description: "The categories a member or API key said the post breaks, when their decision named any. Absent otherwise.",
+			display: "list",
+			valueLabels: CATEGORY_LABELS
 		}),
 		postCount: postCountField,
 		postCountSequence: postCountSequenceField

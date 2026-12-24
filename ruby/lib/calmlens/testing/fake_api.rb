@@ -92,6 +92,7 @@ module CalmLens
       DEFAULT_PAGE_SIZE = 50
       MAX_PAGE_SIZE = 100
       REVIEW_DECISIONS = %w[allowed limited age-restricted blocked purged].freeze
+      DECISION_REASONS = %w[fake off-topic duplicate misleading legal other].freeze
       MODERATION_STATUSES = (%w[pending] + REVIEW_DECISIONS).freeze
       # The statuses an author can have (Author.ts, AUTHOR_STATUSES).
       AUTHOR_STATUSES = %w[active watched suspended banned].freeze
@@ -587,14 +588,15 @@ module CalmLens
       # history entry and the `review` that repeats it, then (for `purged`) the content removal, its entry and its event, then
       # `asset.<decision>`. A decision through the API (`by_api_key`) is the API key's and settles a
       # waiting review, sending `asset.review-completed`; the test hook's is a reviewer's (a `user`).
-      def record_decision(item, decision, note, by_api_key, categories = [])
+      def record_decision(item, decision, note, by_api_key, categories = [], reason = nil)
         moderation = item['classification']['moderation']
         previous = moderation['decision']
         waiting = pending_review_of(item)
         apply_outcome(item, decision, 'requested')
         now = @now.call
-        # Allowing records no categories.
-        categories = decision == 'allowed' ? [] : categories.uniq
+        # Allowing records no categories or reason.
+        categories = [] if decision == 'allowed'
+        given = reason && decision != 'allowed' ? { 'reason' => reason } : {}
         actor = by_api_key ? API_KEY_ACTOR : REVIEWER_ACTOR
         history_actor = by_api_key ? API_KEY_HISTORY_ACTOR : REVIEWER_HISTORY_ACTOR
         # Like the API: the human review queue's decision settles its review, and so does the app's own
@@ -603,10 +605,10 @@ module CalmLens
         @pending_reviews.delete(item['id']) unless by_api_key
         append_history(item, { 'type' => 'decided', 'at' => now, 'actor' => deep_copy(history_actor), 'decision' => decision,
                                'previousDecision' => previous, 'applied' => true, 'note' => note, 'categories' => categories,
-                               'reviewId' => waiting&.fetch('id'), 'appealId' => nil })
-        # Like the API: the applied decision is the reviewer's, and its categories say why it applies.
+                               **given, 'reviewId' => waiting&.fetch('id'), 'appealId' => nil })
+        # The applied decision is the reviewer's, and its categories say why it applies.
         moderation.merge!('decidedBy' => 'reviewer', 'flaggedCategories' => categories.dup,
-                          'review' => { 'decision' => decision, 'categories' => categories.dup, 'note' => note, 'at' => now,
+                          'review' => { 'decision' => decision, 'categories' => categories.dup, **given, 'note' => note, 'at' => now,
                                         'actor' => deep_copy(history_actor), 'reviewId' => waiting&.fetch('id'),
                                         'appealId' => nil })
         if decision == 'purged'
@@ -615,25 +617,28 @@ module CalmLens
         end
         facts = [{ 'key' => 'asset-type', 'value' => item['type'] }, asset_name_fact(item)]
         facts << { 'key' => 'reviewer-name', 'value' => API_KEY_REVIEWER_NAME } if by_api_key
-        facts << { 'key' => 'reviewer-categories', 'value' => categories } unless categories.empty?
-        facts << { 'key' => 'note', 'value' => note }
+        facts.concat(decision_facts(categories, given['reason'], note))
         type, severity, leading = decision_event(item, decision)
         add_event('type' => type, 'severity' => severity, 'title' => type, 'assetId' => item['id'],
                   'actor' => deep_copy(actor), 'facts' => leading + facts)
-        review_completed(item, waiting, decision, true, categories, note) if by_api_key && waiting
+        review_completed(item, waiting, decision, true, categories, note, reason: given['reason']) if by_api_key && waiting
         settle_version(item)
+      end
+
+      def decision_facts(categories, reason, note)
+        [({ 'key' => 'reviewer-categories', 'value' => categories } unless categories.empty?),
+         ({ 'key' => 'reason', 'value' => reason } if reason), { 'key' => 'note', 'value' => note }].compact
       end
 
       # Settles a waiting review like the API, with `asset.review-completed`: by the API key, or by a
       # reviewer in the queue, who has no name in the mock.
-      def review_completed(item, review, decision, applied, categories, note, by_reviewer: false)
+      def review_completed(item, review, decision, applied, categories, note, by_reviewer: false, reason: nil)
         @pending_reviews.delete(item['id'])
         facts = [asset_name_fact(item), { 'key' => 'asset-type', 'value' => item['type'] },
                  { 'key' => 'review-id', 'value' => review['id'] }, { 'key' => 'decision', 'value' => decision },
                  { 'key' => 'applied-to-asset', 'value' => applied },
                  { 'key' => 'reviewer-name', 'value' => by_reviewer ? nil : API_KEY_REVIEWER_NAME }]
-        facts << { 'key' => 'reviewer-categories', 'value' => categories } unless categories.empty?
-        facts << { 'key' => 'note', 'value' => note }
+        facts.concat(decision_facts(categories, reason, note))
         add_event('type' => 'asset.review-completed', 'severity' => 'low', 'assetId' => item['id'], 'facts' => facts,
                   'actor' => deep_copy(by_reviewer ? REVIEWER_ACTOR : API_KEY_ACTOR))
       end
@@ -714,17 +719,7 @@ module CalmLens
       # `POST /assets/:id/decisions` as the API validates and applies it, with the API key as its
       # events' actor. An asset still uploading or processing is refused with `asset/processing`.
       def decide_request(item, json)
-        decision = json['decision']
-        invalid!('validation/invalid-value', 'decision', MockValidation.at(json, 'decision')) unless REVIEW_DECISIONS.include?(decision)
-        note = MockValidation.at(json, 'note')
-        invalid!('validation/invalid-type', 'note', note) unless note.is_a?(String)
-        note = note.strip
-        invalid!('validation/too-small', 'note', note) if note.empty?
-        invalid!('validation/too-big', 'note', note) if note.length > MAX_DECISION_NOTE_LENGTH
-        categories = decision_categories(json)
-        if decision == 'purged' && json['confirmPurge'] != true
-          invalid!('validation/invalid-value', 'confirmPurge', MockValidation.at(json, 'confirmPurge'))
-        end
+        decision, note, categories, reason = read_decision(json, REVIEW_DECISIONS)
         processing = item['upload']['status'] == 'uploading' || item['classification']['status'] == 'processing'
         fail!(ErrorCodes::ASSET_PROCESSING) if processing
         status = item['classification']['moderation']['decision']
@@ -735,17 +730,37 @@ module CalmLens
           waiting = pending_review_of(item)
           fail!(ErrorCodes::ASSET_DECISION_UNCHANGED) unless waiting
           recorded = decision == 'allowed' ? [] : categories.uniq
+          reason = nil if decision == 'allowed'
           item['classification']['moderation']['pendingReview'] = nil
           append_history(item, { 'type' => 'decided', 'at' => @now.call, 'actor' => deep_copy(API_KEY_HISTORY_ACTOR),
                                  'decision' => decision, 'previousDecision' => decision, 'applied' => false, 'note' => note,
-                                 'categories' => recorded, 'reviewId' => waiting['id'], 'appealId' => nil })
-          review_completed(item, waiting, decision, false, recorded, note)
+                                 'categories' => recorded, **(reason ? { 'reason' => reason } : {}),
+                                 'reviewId' => waiting['id'], 'appealId' => nil })
+          review_completed(item, waiting, decision, false, recorded, note, reason: reason)
           return item
         end
         fail!(ErrorCodes::ASSET_CONTENT_PURGED) if status == 'purged' && decision != 'blocked'
 
-        record_decision(item, decision, note, true, categories)
+        record_decision(item, decision, note, true, categories, reason)
         item
+      end
+
+      # A decision on an asset or a post as the API's schema reads it: the decision, note,
+      # categories and reason.
+      def read_decision(json, decisions)
+        decision = json['decision']
+        invalid!('validation/invalid-value', 'decision', MockValidation.at(json, 'decision')) unless decisions.include?(decision)
+        note = MockValidation.at(json, 'note')
+        invalid!('validation/invalid-type', 'note', note) unless note.is_a?(String)
+        note = note.strip
+        invalid!('validation/too-small', 'note', note) if note.empty?
+        invalid!('validation/too-big', 'note', note) if note.length > MAX_DECISION_NOTE_LENGTH
+        categories = decision_categories(json)
+        check_enum(json['reason'], 'reason', DECISION_REASONS) if json.key?('reason')
+        if decision == 'purged' && json['confirmPurge'] != true
+          invalid!('validation/invalid-value', 'confirmPurge', MockValidation.at(json, 'confirmPurge'))
+        end
+        [decision, note, categories, json['reason']]
       end
 
       # A decision's `categories` as the API's schema reads them: known categories, each once.
@@ -2355,7 +2370,7 @@ module CalmLens
                          # the API, the rendered file and preview come with processing.
                          'sizeInBytes' => size, 'checksums' => nil, 'width' => nil, 'height' => nil,
                          'durationSeconds' => nil, 'pageCount' => nil, 'perceptualHash' => nil,
-                         'perceptualHashQuality' => nil, 'metadata' => nil, 'extractedText' => nil, **NO_RENDERING },
+                         'perceptualHashQuality' => nil, 'metadata' => nil, 'extractedText' => nil, 'maskedText' => nil, **NO_RENDERING },
           # Like the API, only an open upload counts the parts received.
           'upload' => { 'status' => open ? 'uploading' : 'completed', 'updatedAt' => now, 'partsReceived' => open ? 1 : nil },
           'classification' => { 'status' => open ? 'queued' : 'processing', 'failureReason' => nil, 'updatedAt' => now,
@@ -2364,7 +2379,7 @@ module CalmLens
                                 # Like the API, moderation's results are null until it decides, and a
                                 # feature's result is null until it has run.
                                 'moderation' => { 'decision' => nil, 'history' => [], 'decidedBy' => nil,
-                                                  'flaggedCategories' => [], 'automated' => nil, 'review' => nil,
+                                                  'flaggedCategories' => [], 'masked' => false, 'automated' => nil, 'review' => nil,
                                                   'pendingReview' => nil, 'regions' => [],
                                                   'raw' => nil, 'timeline' => nil },
                                 'ocr' => nil, 'linkDetection' => nil }
@@ -3144,7 +3159,7 @@ module CalmLens
         if remove
           forget_content(asset)
           content.merge!('status' => 'removed', 'removalReason' => purge ? purge_reason : 'retention', 'updatedAt' => now,
-                         'extractedText' => nil, 'metadata' => nil, **NO_RENDERING)
+                         'extractedText' => nil, 'maskedText' => nil, 'metadata' => nil, **NO_RENDERING)
         end
         asset['upload'].merge!('status' => 'completed', 'updatedAt' => now)
         update_classification(asset['classification'], processing, moderation, now)
@@ -3340,7 +3355,7 @@ module CalmLens
         else
           now = @now.call
           content.merge!('status' => 'removed', 'removalReason' => 'requested', 'updatedAt' => now, 'extractedText' => nil,
-                         'metadata' => nil, **NO_RENDERING)
+                         'maskedText' => nil, 'metadata' => nil, **NO_RENDERING)
           item['updatedAt'] = now
         end
         lifecycle_event('asset.content-removed', item, batch_id: batch_id)
@@ -3667,6 +3682,10 @@ module CalmLens
           next unless stored && item['parentId'].nil? && item['createdAt'] >= stored['createdAt']
           next unless %w[blocked purged].include?(item.dig('classification', 'moderation', 'decision'))
 
+          # A reviewer's reason alone, except a fake, is about the content rather than the author.
+          review = item.dig('classification', 'moderation', 'review')
+          next if review && ![nil, 'fake'].include?(review['reason']) && review['categories'].empty?
+
           stored['strikes'] += 1
           stored['lastStrikeAt'] = [stored['lastStrikeAt'] || 0, item['updatedAt'] || item['createdAt']].max
         end
@@ -3722,7 +3741,7 @@ module CalmLens
         @state.posts.each_value do |post|
           next if post['authorId'] != author_id || post['status'] == 'deleted'
 
-          post.merge!('status' => 'deleted', 'body' => '', 'removedBy' => nil, 'updatedAt' => now)
+          post.merge!('status' => 'deleted', 'body' => '', 'removedBy' => nil, 'removal' => nil, 'updatedAt' => now)
         end
         {}
       end
@@ -4390,7 +4409,7 @@ module CalmLens
 
         case status
         when 'removed' then post['removedBy'] ||= 'moderator'
-        when 'deleted' then post['removedBy'] = nil
+        when 'deleted' then post.merge!('removedBy' => nil, 'removal' => nil)
         end
         post.merge!('status' => status, 'body' => text, 'revision' => post['revision'] + 1, 'updatedAt' => @now.call)
       end
@@ -4404,7 +4423,7 @@ module CalmLens
                  'title' => deleted ? nil : line['title'], 'rating' => line['rating'],
                  'verified' => !deleted && line['verified'],
                  'status' => line['status'],
-                 'removedBy' => line['status'] == 'removed' ? 'moderator' : nil, 'featured' => false, 'likes' => 0,
+                 'removedBy' => line['status'] == 'removed' ? 'moderator' : nil, 'removal' => nil, 'featured' => false, 'likes' => 0,
                  'source' => 'imported', 'importId' => line['id'], 'createdAt' => line['createdAt'], 'editedAt' => nil,
                  'revision' => 1, 'updatedAt' => @now.call }
         @state.posts[post['id']] = post
@@ -4559,7 +4578,9 @@ module CalmLens
                         'avatarUrl' => nil },
           'body' => post['body'], 'title' => post['title'], 'rating' => post['rating'],
           'verified' => post['verified'] ? true : false, 'attachments' => [], 'status' => post['status'],
-          'removedBy' => post['removedBy'], 'assetId' => nil,
+          'removedBy' => post['removedBy'], 'removal' => deep_copy(post['removal']), 'assetId' => nil,
+          # The mock masks no words.
+          'maskedBody' => nil, 'maskedTitle' => nil,
           'featured' => post['featured'], 'likes' => post['likes'], 'replyCount' => replies,
           'source' => post['source'], 'createdAt' => post['createdAt'], 'editedAt' => post['editedAt'],
           'revision' => post['revision'] }
@@ -4581,6 +4602,8 @@ module CalmLens
       end
 
       def discussion_post(method, parts, json)
+        return decide_post(parts[1], json) if method == 'POST' && parts.size == 3 && parts[2] == 'decisions'
+
         route_not_found!(method, parts) unless parts.size == 2
         case method
         when 'GET' then show_post(find_post(parts[1]))
@@ -4589,13 +4612,11 @@ module CalmLens
         end
       end
 
-      # `PATCH /posts/:postId`: `featured` features it; `removed` takes it down as a moderator,
-      # and `published` restores only a post a moderator took down.
+      # `PATCH /posts/:postId`: `featured` features it.
       def update_post(post_id, json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', %w[featured status revision])
+        reject_unknown_keys(json, '', %w[featured revision])
         invalid!('validation/invalid-type', 'featured', json['featured']) if json.key?('featured') && !boolean?(json['featured'])
-        check_enum(json['status'], 'status', %w[removed published]) if json.key?('status')
         revision = check_positive_revision(json)
         post = find_post(post_id)
         fail!(ErrorCodes::POST_CHANGED) if revision && revision != post['revision']
@@ -4604,25 +4625,26 @@ module CalmLens
       end
 
       def apply_post_update(post, json)
-        next_status, removed_by, status_changed = next_post_status(post, json['status'])
-        fail!(ErrorCodes::POST_NOT_VISIBLE) if json['featured'] == true && !visible_post?('status' => next_status)
+        fail!(ErrorCodes::POST_NOT_VISIBLE) if json['featured'] == true && !visible_post?(post)
 
         was_featured = post['featured']
-        if json.key?('featured') || status_changed
-          post['featured'] = json['featured'] if json.key?('featured')
-          post.merge!('status' => next_status, 'removedBy' => removed_by, 'revision' => post['revision'] + 1, 'updatedAt' => @now.call)
-        end
+        post.merge!('featured' => json['featured'], 'revision' => post['revision'] + 1, 'updatedAt' => @now.call) if json.key?('featured')
         record_post_feature_event(post) if post['featured'] != was_featured
       end
 
-      def next_post_status(post, status)
-        if status == 'removed' && post['status'] != 'deleted'
-          ['removed', 'moderator', true]
-        elsif status == 'published' && post['removedBy'] == 'moderator'
-          ['published', nil, true]
-        else
-          [post['status'], post['removedBy'], false]
-        end
+      # `POST /posts/:postId/decisions`: the mock's posts are imported without an asset, so the
+      # decision is kept on the post itself.
+      def decide_post(post_id, json)
+        decision, note, categories, reason = read_decision(json, REVIEW_DECISIONS - ['purged'])
+        post = find_post(post_id)
+        fail!(ErrorCodes::POST_NOT_FOUND) if post['status'] == 'deleted'
+        status = { 'allowed' => 'published', 'limited' => 'limited' }.fetch(decision, 'removed')
+        fail!(ErrorCodes::ASSET_DECISION_UNCHANGED) if status == post['status']
+        removed = status == 'removed'
+        post.merge!('status' => status, 'removedBy' => removed ? 'moderator' : nil,
+                    'removal' => removed ? { 'reason' => reason, 'categories' => categories, 'note' => note } : nil,
+                    'revision' => post['revision'] + 1, 'updatedAt' => @now.call)
+        show_post(post)
       end
 
       def record_post_feature_event(post)

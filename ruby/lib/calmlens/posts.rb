@@ -29,16 +29,29 @@ module CalmLens
       end
     end
 
-    # Features a post, takes it down (`status: 'removed'`) or restores one a moderator removed
-    # (`status: 'published'`).
+    # Features a post, or stops featuring it.
     # @param post_id [String]
     # @option options [Boolean] :featured
-    # @option options [String] :status `removed` or `published`
     # @option options [Integer] :revision current revision to refuse stale updates (`post/changed`)
     # @return [DiscussionPost]
     def update(post_id, **options)
       call(with_ids(options, post_id: post_id), __method__) do |api, request|
         build(DiscussionPost, request('PATCH', post_path(api), body: without(api, 'postId'), request_options: request))
+      end
+    end
+
+    # Takes a post down, limits it or brings it back, by recording a reviewer's decision on its
+    # asset as {Assets#decide} does. The post's `status` follows the decision.
+    # @param post_id [String]
+    # @option options [String] :decision `allowed`, `limited`, `age-restricted` or `blocked`
+    # @option options [String] :note why, 1 to 1499 characters
+    # @option options [Array<String>] :categories the categories the decision is about, each once
+    # @option options [String] :reason why, when no category says it: `fake`, `off-topic`,
+    #   `duplicate`, `misleading`, `legal` or `other`
+    # @return [DiscussionPost]
+    def decide(post_id, **options)
+      call(with_ids(options, post_id: post_id), __method__) do |api, request|
+        build(DiscussionPost, request('POST', "#{post_path(api)}/decisions", body: without(api, 'postId'), request_options: request))
       end
     end
 

@@ -40,6 +40,7 @@ module CalmLens
   # served like `allowed` but marked so your app reduces its reach (`limited`), only through signed
   # URLs or API keys (`age-restricted`), not served (`blocked`), or not served with the stored
   # content deleted (`purged`).
+  type decision_reason = "fake" | "off-topic" | "duplicate" | "misleading" | "legal" | "other"
   type asset_moderation_decision = "allowed" | "limited" | "age-restricted" | "blocked" | "purged"
   type asset_moderation_status = "pending" | asset_moderation_decision
   # Whether CalmLens holds the content: only until processing finishes, retained, or deleted.
@@ -637,6 +638,13 @@ module CalmLens
     allowances: Array[policy_rule_input],
     restrictions: Array[policy_rule_input]
   }
+  # Profanity's settings: `mask` hides strong swear words in text from the people it is shown to.
+  type profanity_policy_settings_input = {
+    action: flagged_content_action,
+    allowances: Array[policy_rule_input],
+    restrictions: Array[policy_rule_input],
+    ?mask: bool
+  }
   type policy_settings_input = PolicySettings | {
     category_settings: {
       sexual: category_policy_settings_input,
@@ -646,7 +654,7 @@ module CalmLens
       hate: category_policy_settings_input,
       :"criminal-activity" => category_policy_settings_input,
       :"personal-information" => category_policy_settings_input,
-      profanity: category_policy_settings_input,
+      profanity: profanity_policy_settings_input,
       spam: category_policy_settings_input
     }
   }
@@ -657,6 +665,12 @@ module CalmLens
     ?allowances: Array[policy_rule_input]?,
     ?restrictions: Array[policy_rule_input]?
   }
+  type profanity_policy_settings_patch = {
+    ?action: flagged_content_action?,
+    ?allowances: Array[policy_rule_input]?,
+    ?restrictions: Array[policy_rule_input]?,
+    ?mask: bool?
+  }
   type policy_settings_patch = {
     ?category_settings: {
       ?sexual: category_policy_settings_patch?,
@@ -666,7 +680,7 @@ module CalmLens
       ?hate: category_policy_settings_patch?,
       ?:"criminal-activity" => category_policy_settings_patch?,
       ?:"personal-information" => category_policy_settings_patch?,
-      ?profanity: category_policy_settings_patch?,
+      ?profanity: profanity_policy_settings_patch?,
       ?spam: category_policy_settings_patch?
     }?
   }

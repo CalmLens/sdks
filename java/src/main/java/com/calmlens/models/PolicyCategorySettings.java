@@ -2,6 +2,7 @@ package com.calmlens.models;
 
 import com.calmlens.internal.Required;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * What a policy does with one category.
@@ -10,6 +11,7 @@ public final class PolicyCategorySettings extends CalmLensObject {
   @Required private PolicyAction action;
   @Required private List<PolicyRuleSnapshot> allowances;
   @Required private List<PolicyRuleSnapshot> restrictions;
+  private Boolean mask;
 
   private PolicyCategorySettings() {}
 
@@ -21,4 +23,7 @@ public final class PolicyCategorySettings extends CalmLensObject {
 
   /** @return conditions that act on matching content; they outweigh allowances; send an empty list for none */
   public List<PolicyRuleSnapshot> getRestrictions() { return required(restrictions, "restrictions"); }
+
+  /** @return profanity only: whether strong swear words in text are hidden from the people it is shown to; empty for other categories and when unset */
+  public Optional<Boolean> getMask() { return Optional.ofNullable(mask); }
 }

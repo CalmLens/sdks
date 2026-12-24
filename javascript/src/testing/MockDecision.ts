@@ -332,6 +332,8 @@ export class MockDecision {
         ),
         flaggedCategories: [...flaggedCategories],
       },
+      // The mock masks no words.
+      masked: false,
       review: null,
       pendingReview: this.#pendingReview ? { requestedAt, ...this.#pendingReview } : null,
       regions: structuredClone(this.#regions),

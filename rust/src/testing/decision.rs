@@ -543,6 +543,8 @@ impl MockDecision {
         // The mock analyses no audio or video, so a decision has no findings timeline.
         report.insert("timeline".into(), Value::Null);
         report.insert("flaggedCategories".into(), flagged);
+        // The mock masks no words.
+        report.insert("masked".into(), false.into());
         Some(report)
     }
 }

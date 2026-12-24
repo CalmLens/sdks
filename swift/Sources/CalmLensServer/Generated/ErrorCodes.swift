@@ -56,6 +56,8 @@ public enum ErrorCodes {
   public static let assetNotReviewable = "asset/not-reviewable"
   /// HTTP 409.
   public static let assetNotTrashed = "asset/not-trashed"
+  /// HTTP 403.
+  public static let assetOriginalMasked = "asset/original-masked"
   /// HTTP 409.
   public static let assetProcessing = "asset/processing"
   /// HTTP 403.
@@ -224,8 +226,6 @@ public enum ErrorCodes {
   public static let postParentNotFound = "post/parent-not-found"
   /// HTTP 429.
   public static let postRateLimited = "post/rate-limited"
-  /// HTTP 409.
-  public static let postRemovedByModeration = "post/removed-by-moderation"
   /// HTTP 404.
   public static let projectNotFound = "project/not-found"
   /// HTTP 403.
@@ -386,6 +386,7 @@ public enum ErrorCodes {
     "asset/not-retryable": 409,
     "asset/not-reviewable": 409,
     "asset/not-trashed": 409,
+    "asset/original-masked": 403,
     "asset/processing": 409,
     "asset/regional-evidence-required": 403,
     "asset/review-changed": 409,
@@ -470,7 +471,6 @@ public enum ErrorCodes {
     "post/not-visible": 409,
     "post/parent-not-found": 422,
     "post/rate-limited": 429,
-    "post/removed-by-moderation": 409,
     "project/not-found": 404,
     "project/origin-not-allowed": 403,
     "project/platform-settings-changed": 409,

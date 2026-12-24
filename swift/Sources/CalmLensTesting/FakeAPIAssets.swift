@@ -829,6 +829,8 @@ extension FakeAPI {
       ("sizeInBytes", J(size)), ("checksums", .null), ("width", .null), ("height", .null),
       ("durationSeconds", .null), ("pageCount", .null), ("perceptualHash", .null),
       ("perceptualHashQuality", .null), ("metadata", .null), ("extractedText", .null),
+      // The mock masks no words.
+      ("maskedText", .null),
     ]).merge(J(FakeAPI.noRendering))
     return [
       "content": content,
@@ -842,7 +844,7 @@ extension FakeAPI {
         // null until it has run.
         "moderation": [
           "decision": .null, "history": [], "decidedBy": .null,
-          "flaggedCategories": [], "automated": .null, "review": .null,
+          "flaggedCategories": [], "masked": false, "automated": .null, "review": .null,
           "pendingReview": .null, "regions": [],
           "raw": .null, "timeline": .null,
         ],
@@ -1707,7 +1709,7 @@ extension FakeAPI {
       forgetContent(asset)
       content.merge([
         ("status", "removed"), ("removalReason", J(purge ? purgeReason : "retention")), ("updatedAt", J(now)),
-        ("extractedText", .null), ("metadata", .null),
+        ("extractedText", .null), ("maskedText", .null), ("metadata", .null),
       ])
       content.merge(J(FakeAPI.noRendering))
     }
@@ -1923,7 +1925,7 @@ extension FakeAPI {
     } else {
       let now = now()
       content.merge([
-        ("status", "removed"), ("removalReason", "requested"), ("updatedAt", J(now)), ("extractedText", .null),
+        ("status", "removed"), ("removalReason", "requested"), ("updatedAt", J(now)), ("extractedText", .null), ("maskedText", .null),
         ("metadata", .null),
       ])
       content.merge(J(FakeAPI.noRendering))

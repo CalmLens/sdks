@@ -11,6 +11,8 @@ use CalmLens\Model\DiscussionPost;
  *
  * @phpstan-import-type RequestOptions from Types
  * @phpstan-import-type PostStatus from Types
+ * @phpstan-import-type Category from Types
+ * @phpstan-import-type DecisionReason from Types
  */
 final class Posts extends Resource
 {
@@ -61,10 +63,9 @@ final class Posts extends Resource
     }
 
     /**
-     * Features a post (`featured`), takes it down (`status` `removed`) or restores one a
-     * moderator took down (`status` `published`).
+     * Features a post (`featured`), or stops featuring it.
      *
-     * @param array{postId: string, featured?: bool, status?: 'removed'|'published', revision?: int} $params
+     * @param array{postId: string, featured?: bool, revision?: int} $params
      * @param RequestOptions $requestOptions
      * @return DiscussionPost
      */
@@ -73,5 +74,23 @@ final class Posts extends Resource
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
         $path = $this->path($api, 'posts', 'postId');
         return $this->model(DiscussionPost::class, $this->session->request('PATCH', $path, body: (object) $api, options: $request));
+    }
+
+    /**
+     * Takes a post down, limits it or brings it back, by recording a reviewer's decision on its
+     * asset as `Assets::decide` does. The post's `status` follows the decision.
+     *
+     * @param array{
+     *     postId: string, decision: 'allowed'|'limited'|'age-restricted'|'blocked', note: string,
+     *     categories?: list<Category>, reason?: DecisionReason,
+     * } $params
+     * @param RequestOptions $requestOptions
+     * @return DiscussionPost
+     */
+    public function decide(array $params, array $requestOptions = []): DiscussionPost
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $path = $this->path($api, 'posts', 'postId') . '/decisions';
+        return $this->model(DiscussionPost::class, $this->session->request('POST', $path, body: (object) $api, options: $request));
     }
 }

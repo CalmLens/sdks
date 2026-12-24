@@ -157,6 +157,9 @@ public struct Comment: Sendable, Equatable, Identifiable {
   public var title: String?
   /// The text, or nil for a removed or deleted placeholder.
   public var body: String?
+  /// Whether some of its words are hidden from other people. Its author's own `title` and `body` keep
+  /// them; everyone else's have them replaced.
+  public var masked: Bool
   /// Star rating (`1`–`5`) for a top-level review, or nil for a comment or reply.
   public var rating: Int?
   /// Whether the author held a verified claim for this thread when posting.
@@ -185,6 +188,7 @@ public struct Comment: Sendable, Equatable, Identifiable {
     authorAvatarURL = author.string("avatarUrl")
     title = o.string("title")
     body = o.string("body")
+    masked = o.bool("masked")
     rating = o.number("rating").map { Int($0) }
     verified = o.bool("verified")
     attachments = try o.array("attachments").compactMap(\.object).map(CommentAttachment.init)
@@ -197,6 +201,21 @@ public struct Comment: Sendable, Equatable, Identifiable {
     createdAt = o.number("createdAt") ?? 0
     editedAt = o.number("editedAt")
     replies = try o.array("replies").compactMap(\.object).map(Comment.init)
+  }
+
+  /// This comment updated by a live message. The message goes to every reader, so it says nothing of
+  /// whose comment it is or who likes it, and a masked one lacks its author's own words: the text
+  /// the author was given stays, unless the comment was edited since.
+  package func updated(live arrived: Comment) -> Comment {
+    var updated = arrived
+    if own, arrived.masked, arrived.editedAt == editedAt {
+      updated.title = title
+      updated.body = body
+    }
+    updated.liked = liked
+    updated.own = own
+    updated.replies = replies
+    return updated
   }
 }
 

@@ -601,6 +601,16 @@ type PostAuthor struct {
 	AvatarURL *string `json:"avatarUrl"`
 }
 
+// PostRemoval is why a person removed a post, as their decision recorded it.
+type PostRemoval struct {
+	responseJSON
+	// Reason is nil when the decision gave no reason.
+	Reason *DecisionReason `json:"reason"`
+	// Categories are those the decision said the post breaks.
+	Categories []Category `json:"categories"`
+	Note       *string    `json:"note"`
+}
+
 // DiscussionPost is a post on a project's thread, in any status.
 type DiscussionPost struct {
 	responseJSON
@@ -619,6 +629,14 @@ type DiscussionPost struct {
 	Status   PostStatus `json:"status"`
 	// RemovedBy is what took a removed post down, nil otherwise.
 	RemovedBy *PostRemovedBy `json:"removedBy"`
+	// Removal is why, for a post a person or API key removed.
+	Removal *PostRemoval `json:"removal"`
+	// MaskedBody is the text other people read, with strong swear words replaced with ****, when
+	// the policy masks them: show it instead of Body to everyone but the author. It is nil when
+	// nothing in the post is masked.
+	MaskedBody *string `json:"maskedBody"`
+	// MaskedTitle is the title other people read, like MaskedBody.
+	MaskedTitle *string `json:"maskedTitle"`
 	// AssetID is the upload CalmLens moderated the post as, nil for one it didn't.
 	AssetID *string `json:"assetId"`
 	// Attachments are the post's pictures and videos, moderated with its text as one bundle.
@@ -660,15 +678,12 @@ type PostIDOptions struct {
 	Params `json:"-"`
 }
 
-// UpdatePostOptions features a post, or changes its Status: PostStatusRemoved takes it
-// down, and PostStatusPublished restores one a moderator took down. Fields left unset are
-// unchanged. Send the Revision you last read to refuse the update with CodePostChanged if the post
+// UpdatePostOptions features a post or stops featuring it. Fields left unset are unchanged. Send the Revision you last read to refuse the update with CodePostChanged if the post
 // changed since.
 type UpdatePostOptions struct {
-	PostID   string      `json:"postId"`
-	Featured *bool       `json:"featured"`
-	Status   *PostStatus `json:"status"`
-	Revision *int        `json:"revision"`
+	PostID   string `json:"postId"`
+	Featured *bool  `json:"featured"`
+	Revision *int   `json:"revision"`
 	Params   `json:"-"`
 }
 
@@ -678,13 +693,24 @@ func (o UpdatePostOptions) MarshalJSON() ([]byte, error) {
 	if o.Featured != nil {
 		body["featured"] = *o.Featured
 	}
-	if o.Status != nil {
-		body["status"] = *o.Status
-	}
 	if o.Revision != nil {
 		body["revision"] = *o.Revision
 	}
 	return json.Marshal(body)
+}
+
+// DecidePostOptions records a reviewer's decision on a post with PostsService.Decide. Decision is
+// ModerationDecisionAllowed, ...Limited, ...AgeRestricted or ...Blocked; Note (1 to 1499
+// characters after trimming) says why.
+type DecidePostOptions struct {
+	PostID   string             `json:"-"`
+	Decision ModerationDecision `json:"decision"`
+	Note     string             `json:"note"`
+	// Categories are those the reviewer says the post breaks, each at most once.
+	Categories []Category `json:"categories,omitempty"`
+	// Reason is why, when no category says it.
+	Reason DecisionReason `json:"reason,omitempty"`
+	Params `json:"-"`
 }
 
 // ---- Services -------------------------------------------------------------------------------
@@ -801,22 +827,30 @@ func (s *PostsService) Retrieve(ctx context.Context, options PostIDOptions) (*Di
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
-	return s.postRequest(ctx, "GET", options.PostID, nil)
+	return s.postRequest(ctx, "GET", options.PostID, "", nil)
 }
 
-// Update features a post, takes it down (PostStatusRemoved) or restores one a moderator
-// took down (PostStatusPublished). Taking it down doesn't change its upload's decision or
-// give its author a strike.
+// Update features a post, or stops featuring it.
 func (s *PostsService) Update(ctx context.Context, options UpdatePostOptions) (*DiscussionPost, error) {
 	ctx, paramsErr := withCall(ctx, "posts.update", options.Params)
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
-	return s.postRequest(ctx, "PATCH", options.PostID, options)
+	return s.postRequest(ctx, "PATCH", options.PostID, "", options)
 }
 
-func (s *PostsService) postRequest(ctx context.Context, method, id string, body any) (*DiscussionPost, error) {
-	path, err := resourcePath("posts", id, "")
+// Decide takes a post down, limits it or brings it back, by recording a reviewer's decision on its
+// asset as AssetsService.Decide does. The post's Status follows the decision.
+func (s *PostsService) Decide(ctx context.Context, options DecidePostOptions) (*DiscussionPost, error) {
+	ctx, paramsErr := withCall(ctx, "posts.decide", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	return s.postRequest(ctx, "POST", options.PostID, "/decisions", options)
+}
+
+func (s *PostsService) postRequest(ctx context.Context, method, id, suffix string, body any) (*DiscussionPost, error) {
+	path, err := resourcePath("posts", id, suffix)
 	if err != nil {
 		return nil, err
 	}

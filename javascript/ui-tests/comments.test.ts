@@ -72,6 +72,7 @@ const messages = {
   limited: "msg:limited",
   pendingNote: "msg:pending-note",
   limitedNote: "msg:limited-note",
+  maskedNote: "msg:masked-note",
   refused: "msg:refused",
   editRefused: "msg:edit-refused",
   posted: "msg:posted",
@@ -1226,6 +1227,35 @@ describe("<calmlens-comments>", () => {
       );
       expect(within(other).queryByRole("button", { name: "msg:report" })).toBeNull();
       expect(within(other).queryByRole("button", { name: "msg:edit" })).toBeNull();
+    });
+
+    it("keeps the author's own words when their masked comment arrives live, until it is edited", async () => {
+      const mine = comment("cmt_mine", { own: true, body: "Well, shit", masked: true });
+      const api = serve({ "GET /posts": () => page([mine]) });
+      const element = mountElement(api);
+      await within(element).findByText("msg:masked-note");
+      await waitFor(() => expect(FakeSocket.latest).toBeInstanceOf(FakeSocket));
+
+      // Every reader gets the same message, with the words masked.
+      const live = { ...mine, own: false, body: "Well, ****", likes: 2 };
+      FakeSocket.latest!.send({ type: "post", post: live });
+      await within(element).findByText("2");
+      expect(within(element).getByText("Well, shit")).toBeInstanceOf(HTMLElement);
+
+      // An edit from another tab: this one only has its masked text.
+      FakeSocket.latest!.send({
+        type: "post",
+        post: { ...live, body: "Oh, ****", editedAt: Date.UTC(2026, 11, 3) },
+      });
+      await within(element).findByText("Oh, ****");
+
+      // Without the words it is unmasked for everyone.
+      FakeSocket.latest!.send({
+        type: "post",
+        post: { ...live, body: "Oh, well", masked: undefined, editedAt: Date.UTC(2026, 11, 4) },
+      });
+      await within(element).findByText("Oh, well");
+      expect(within(element).queryByText("msg:masked-note")).toBeNull();
     });
 
     it("sends the page URL and title in the form the API accepts", async () => {

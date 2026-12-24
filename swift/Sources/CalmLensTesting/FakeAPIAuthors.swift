@@ -40,9 +40,14 @@ extension FakeAPI {
     return stored
   }
 
-  /// Whether an asset's current decision blocks or purges it, a strike against its author.
+  /// Whether an asset's current decision blocks or purges it, a strike against its author. A
+  /// reviewer's reason alone, except a fake, is about the content rather than the author.
   private func authorStrike(_ item: J) -> Bool {
-    ["blocked", "purged"].contains(item.dig("classification", "moderation", "decision").string ?? "")
+    let moderation = item["classification"]["moderation"]
+    guard ["blocked", "purged"].contains(moderation["decision"].string ?? "") else { return false }
+    let review = moderation["review"]
+    guard let reason = review["reason"].string else { return true }
+    return reason == "fake" || !review["categories"].items.isEmpty
   }
 
   /// Counts every author's strikes from the project's uploads, as the API keeps them.
@@ -126,7 +131,7 @@ extension FakeAPI {
     let time = now()
     for post in state.posts.values {
       if post["authorId"].string != authorId || post["status"].string == "deleted" { continue }
-      post.merge([("status", J("deleted")), ("body", J("")), ("removedBy", .null), ("updatedAt", J(time))])
+      post.merge([("status", J("deleted")), ("body", J("")), ("removedBy", .null), ("removal", .null), ("updatedAt", J(time))])
     }
     return J.object()
   }

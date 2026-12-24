@@ -43,7 +43,7 @@ __all__ = [
     "SimilarAsset", "SimilarAssets", "SimilarAssetsMode", "SimilarAssetsStatus", "AutoTaggingFeatureOptions", "AutoTaggingFeatureParams", "AutoTaggingStatus",
     "DeleteAssetResult",
     "BinaryData", "BoundingBox", "CategoryResult", "CdnResource", "CdnTransform", "Checksums",
-    "ClassificationCategories", "ClassificationCategory", "ModerationCategory", "Content", "DetectedFace", "DetectedPerson", "EvaluatedCategoryResult",
+    "ClassificationCategories", "ClassificationCategory", "ModerationCategory", "DecisionReason", "PostRemoval", "Content", "DetectedFace", "DetectedPerson", "EvaluatedCategoryResult",
     "EvaluatedFaceDetectionResult", "EvaluatedPersonDetectionResult", "EvaluatedQualifierResult", "Event", "EventFact", "EventResource", "EventResourceKind", "EventFactKey", "EventFactValue",
     "EventSeverity", "EventType", "KnownEventType", "KnownPolicyPresetId", "ModerationSource", "EventsPage",
     "ExtractedText", "FaceDetectionFeatureOptions", "FaceDetectionRequirement", "FaceDetectionResult", "FileMetadata", "FileMetadataLocation", "Folder",
@@ -59,7 +59,7 @@ __all__ = [
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
     "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorAvatar", "AuthorProfile", "Author", "AuthorPage", "UploadAuthor",
     "AuthorSignalKind", "AuthorSignalOutcome", "AuthorSignal", "AuthorSignalList", "HumanCheckMode",
-    "DiscussionPremoderation", "DiscussionSort", "DiscussionThreadStatus", "DiscussionPostStatus", "DiscussionImportStatus", "PostAttachmentType", "SiteColorScheme", "SiteThemePalette", "SiteTheme", "DiscussionSignIn", "DiscussionSettings", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "ShareLinkStatus", "ShareLink", "ShareLinkPage", "DiscussionSignInParams", "SiteThemePaletteParams", "SiteThemeParams", "DiscussionSettingsParams", "DiscussionSignInPatch", "DiscussionSettingsPatch", "SiteThemePalettePatch", "SiteThemePatch", "DiscussionImportThreadParams", "DiscussionImportAuthorParams", "DiscussionImportAttachmentParams", "DiscussionImportLineParams", "DiscussionImportFailure", "DiscussionImportResult", "DiscussionThread", "DiscussionThreadPage", "PostAuthor", "PostAttachment", "DiscussionPost", "DiscussionPostPage", "ExportedPost", "ExportedLike", "AuthorExport", "SignClientTokenReadOptions", "SignClientTokenUploadOptions", "SignClientTokenAuthorOptions", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
+    "DiscussionPremoderation", "DiscussionSort", "DiscussionThreadStatus", "DiscussionPostStatus", "DiscussionImportStatus", "PostAttachmentType", "SiteColorScheme", "SiteThemePalette", "SiteTheme", "DiscussionSignIn", "DiscussionSettings", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "ShareLinkStatus", "ShareLink", "ShareLinkPage", "DiscussionSignInParams", "SiteThemePaletteParams", "SiteThemeParams", "DiscussionSettingsParams", "DiscussionSignInPatch", "DiscussionSettingsPatch", "SiteThemePalettePatch", "SiteThemePatch", "DiscussionImportThreadParams", "DiscussionImportAuthorParams", "DiscussionImportAttachmentParams", "DiscussionImportLineParams", "DiscussionImportFailure", "DiscussionImportResult", "DiscussionThread", "DiscussionThreadPage", "PostAuthor", "PostAttachment", "DiscussionPost", "DiscussionPostPage", "ExportedPost", "ExportedLike", "AuthorExport", "SignClientTokenReadOptions", "SignClientTokenUploadOptions", "SignClientTokenAuthorOptions", "PolicyPresetId", "CategoryPolicySettings", "ProfanityPolicySettings", "ProfanityPolicySettingsParams", "ProfanityPolicySettingsPatch", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
@@ -121,6 +121,8 @@ SafetyHoldReason = Union[Literal["suspected-illegal-content"], str]
 ModerationCategory = Literal["sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity",
                              "personal-information", "profanity", "spam"]
 #: Moderation categories in ``report.categories``. New categories may be added.
+#: Why a reviewer restricts an asset or post that breaks no category.
+DecisionReason = Literal["fake", "off-topic", "duplicate", "misleading", "legal", "other"]
 ClassificationCategory = Union[ModerationCategory, str]
 #: How likely content matches a category or label. New values may be added.
 Likelihood = Union[Literal["very-unlikely", "unlikely", "possible", "likely", "very-likely"], str]
@@ -200,7 +202,7 @@ EventFactKey = Union[Literal[
     "automated-status", "region", "rule", "status", "note", "previous-status", "failure-reason",
     "completed-sections", "total-sections", "batch-id", "review-reason", "uncertain-categories", "child-asset",
     "child-status", "review-id", "decision", "applied-to-asset", "reviewer-name", "reviewer-categories",
-    "reporter-id", "hash-list-id",
+    "reporter-id", "removal-reason", "removal-categories", "hash-list-id",
     "hash-list-name", "distance", "match-action",
     "limit", "used", "organisation-id", "reason", "resumes-at", "uploader-id", "uploader-name", "daily-limit",
     "member-user-id", "member-name", "role", "previous-role", "invitee-email", "previous-organisation-id",
@@ -996,6 +998,8 @@ class AssetHistoryDecided(CalmLensObject):
     note: Optional[str]
     #: The categories the reviewer said the asset breaks; empty when they picked none.
     categories: List[ClassificationCategory]
+    #: Why the reviewer restricted the asset, when they gave a reason.
+    reason: Optional[Union[DecisionReason, str]]
     #: The queued review it settled, or ``None``.
     review_id: Optional[str]
     #: The appeal it resolved, or ``None``.
@@ -1104,6 +1108,8 @@ class AssetReviewDecision(CalmLensObject):
     decision: AssetModerationDecision
     #: The categories the reviewer said the asset breaks; empty when they picked none.
     categories: List[ClassificationCategory]
+    #: Why the reviewer restricted the asset, when they gave a reason.
+    reason: Optional[Union[DecisionReason, str]]
     note: Optional[str]
     #: When it was decided, in Unix milliseconds.
     at: int
@@ -1139,6 +1145,9 @@ class AssetModeration(CalmLensObject):
     #: For audio and video, a summary of the findings timeline; ``None`` for other assets, before
     #: there are findings and while a safety or copyright hold withholds the content.
     timeline: Optional[AssetModerationTimeline]
+    #: Whether strong swear words in a text asset are hidden from the people it is shown to, because
+    #: the policy masks them; ``content.masked_text`` has them replaced with ``****``.
+    masked: bool
 
 
 class ClassificationProgress(CalmLensObject):
@@ -1202,6 +1211,9 @@ class AssetContent(CalmLensObject):
     #: none, for other asset types, once the content is removed and while the asset is held.
     metadata: Optional[FileMetadata]
     extracted_text: Optional[ExtractedText]
+    #: The text to show other people, with each masked word replaced with ``****``; ``extracted_text``
+    #: keeps the original. ``None`` when nothing is masked.
+    masked_text: Optional[str]
     #: The displayable file, served at the ``rendered`` resource: an image, a PDF, or browser-safe
     #: video or audio. ``None`` when the asset has none, once the content is removed and while the
     #: asset is held.
@@ -1455,6 +1467,12 @@ class CategoryPolicySettings(CalmLensObject):
     restrictions: List[PolicyRuleSnapshot]
 
 
+class ProfanityPolicySettings(CategoryPolicySettings):
+    """What a policy does with profanity."""
+    #: Whether strong swear words in text are hidden from the people it is shown to.
+    mask: Optional[bool]
+
+
 class CategoryPolicySettingsParams(TypedDict):
     """What a policy does with one category: ``action`` when its policy score reaches 0.5,
     ``allowances`` that let covered content through or act on it more softly, and
@@ -1462,6 +1480,12 @@ class CategoryPolicySettingsParams(TypedDict):
     action: ModerationAction
     allowances: List[PolicyRuleSnapshotParams]
     restrictions: List[PolicyRuleSnapshotParams]
+
+
+class ProfanityPolicySettingsParams(CategoryPolicySettingsParams, total=False):
+    """What a policy does with profanity."""
+    #: Whether to hide strong swear words in text from the people it is shown to.
+    mask: bool
 
 
 class CategorySettings(CalmLensObject):
@@ -1474,7 +1498,7 @@ class CategorySettings(CalmLensObject):
     hate: CategoryPolicySettings
     criminal_activity: CategoryPolicySettings
     personal_information: CategoryPolicySettings
-    profanity: CategoryPolicySettings
+    profanity: ProfanityPolicySettings
     spam: CategoryPolicySettings
 
 
@@ -1483,7 +1507,7 @@ CategorySettingsParams = TypedDict("CategorySettingsParams", {
     "sexual": CategoryPolicySettingsParams, "violence": CategoryPolicySettingsParams,
     "self-harm": CategoryPolicySettingsParams, "harassment": CategoryPolicySettingsParams,
     "hate": CategoryPolicySettingsParams, "criminal-activity": CategoryPolicySettingsParams,
-    "personal-information": CategoryPolicySettingsParams, "profanity": CategoryPolicySettingsParams,
+    "personal-information": CategoryPolicySettingsParams, "profanity": ProfanityPolicySettingsParams,
     "spam": CategoryPolicySettingsParams})
 
 
@@ -1510,12 +1534,18 @@ class CategoryPolicySettingsPatch(TypedDict, total=False):
     restrictions: Optional[List[PolicyRuleSnapshotParams]]
 
 
+class ProfanityPolicySettingsPatch(CategoryPolicySettingsPatch, total=False):
+    """Changes to the profanity settings."""
+    #: Whether to hide strong swear words in text from the people it is shown to.
+    mask: Optional[bool]
+
+
 #: Changes to some categories' settings, keyed by the API's category names.
 CategorySettingsPatch = TypedDict("CategorySettingsPatch", {
     "sexual": Optional[CategoryPolicySettingsPatch], "violence": Optional[CategoryPolicySettingsPatch],
     "self-harm": Optional[CategoryPolicySettingsPatch], "harassment": Optional[CategoryPolicySettingsPatch],
     "hate": Optional[CategoryPolicySettingsPatch], "criminal-activity": Optional[CategoryPolicySettingsPatch],
-    "personal-information": Optional[CategoryPolicySettingsPatch], "profanity": Optional[CategoryPolicySettingsPatch],
+    "personal-information": Optional[CategoryPolicySettingsPatch], "profanity": Optional[ProfanityPolicySettingsPatch],
     "spam": Optional[CategoryPolicySettingsPatch]}, total=False)
 
 
@@ -2411,6 +2441,15 @@ class PostAttachment(CalmLensObject):
     preview_url: str
 
 
+class PostRemoval(CalmLensObject):
+    """Why a person removed a post, as their decision recorded it."""
+    #: Why, when the decision gave a reason.
+    reason: Optional[Union[DecisionReason, str]]
+    #: The categories the decision said the post breaks; empty when it named none.
+    categories: List[ClassificationCategory]
+    note: Optional[str]
+
+
 class DiscussionPost(CalmLensObject):
     id: str
     project_id: str
@@ -2419,8 +2458,14 @@ class DiscussionPost(CalmLensObject):
     depth: int
     author: PostAuthor
     body: str
+    #: The text other people read, with strong swear words replaced with ``****``, when the policy
+    #: masks them: show it instead of ``body`` to everyone but the author. ``None`` when nothing in the
+    #: post is masked.
+    masked_body: Optional[str]
     #: Optional review headline.
     title: Optional[str]
+    #: The title other people read, like ``masked_body``.
+    masked_title: Optional[str]
     #: Optional star rating (1 to 5).
     rating: Optional[int]
     #: Whether the author was verified for this review.
@@ -2430,6 +2475,8 @@ class DiscussionPost(CalmLensObject):
     status: Union[DiscussionPostStatus, str]
     #: Who removed it (``moderation`` or ``moderator``), while it is removed.
     removed_by: Optional[Union[Literal["moderation", "moderator"], str]]
+    #: For a post a person or API key removed: why, from their decision.
+    removal: Optional[PostRemoval]
     #: The upload it was moderated as.
     asset_id: Optional[str]
     featured: bool

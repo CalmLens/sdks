@@ -114,6 +114,8 @@ error_codes! {
     IdempotencyRequestInProgress = "idempotency/request-in-progress", 409;
     /// `asset/no-rendered-version` (HTTP 404): This asset has no such resource: text and spreadsheets have no rendered version or preview, and documents, audio and video get theirs once processing makes them. Check the asset's `content.rendered` and `content.preview`, or request its original resource instead.
     AssetNoRenderedVersion = "asset/no-rendered-version", 404;
+    /// `asset/original-masked` (HTTP 403): Words in this text are masked, so its original is available only to your project's API keys and the portal. Request its rendered resource instead.
+    AssetOriginalMasked = "asset/original-masked", 403;
     /// `asset/not-found` (HTTP 404): Asset not found
     AssetNotFound = "asset/not-found", 404;
     /// `asset/not-available` (HTTP 403): This asset isn't available to this viewer: it may still be uploading or awaiting moderation, or its delivery is blocked or restricted.
@@ -230,8 +232,6 @@ error_codes! {
     PostAlreadyReviewed = "post/already-reviewed", 409;
     /// `post/edit-refused` (HTTP 422): Moderation refused this edit, so the post keeps its earlier text. `details.categories` lists the categories it broke.
     PostEditRefused = "post/edit-refused", 422;
-    /// `post/removed-by-moderation` (HTTP 409): Moderation removed this post, so its status follows its upload's decision. Allow the upload (`details.assetId`) with a reviewer decision to bring the post back.
-    PostRemovedByModeration = "post/removed-by-moderation", 409;
     /// `post/not-visible` (HTTP 409): Only published or limited posts can be featured.
     PostNotVisible = "post/not-visible", 409;
     /// `post/rate-limited` (HTTP 429): You're posting too quickly. Wait a minute and try again.

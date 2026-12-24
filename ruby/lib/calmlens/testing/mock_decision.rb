@@ -284,7 +284,7 @@ module CalmLens
       flagged = evaluated.reject { |_, value| action(value) == 'allow' }.map(&:first)
       { 'raw' => { 'categories' => MockClassification::CATEGORIES.to_h { |category| [category, category_report(category)] },
                    'hashMatches' => [] },
-        'decidedBy' => 'automated', 'flaggedCategories' => flagged.dup, 'review' => nil,
+        'decidedBy' => 'automated', 'flaggedCategories' => flagged.dup, 'masked' => false, 'review' => nil,
         'automated' => {
           'decision' => @status,
           'categories' => evaluated.to_h { |category, value| [category, policy_result(value)] },

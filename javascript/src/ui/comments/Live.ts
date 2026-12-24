@@ -1,4 +1,22 @@
-import type { DiscussionLiveMessage } from "./Api";
+import type { DiscussionLiveMessage, WidgetPost } from "./Api";
+
+/**
+ * A post the widget shows, updated by a live message. The message goes to every reader, so it says
+ * nothing of whose post it is, and a masked one lacks its author's own words: the text the author
+ * was given stays, unless the post was edited since.
+ */
+export const mergeLivePost = (existing: WidgetPost, incoming: WidgetPost): WidgetPost => {
+  const keepsText =
+    existing.own && Boolean(incoming.masked) && existing.editedAt === incoming.editedAt;
+  return {
+    ...incoming,
+    ...(keepsText && { body: existing.body, title: existing.title }),
+    masked: incoming.masked,
+    liked: existing.liked,
+    own: existing.own,
+    replies: existing.replies,
+  };
+};
 
 const PERMANENT_CLOSE_CODES = new Set([1008, 4401, 4403, 4404]);
 const MAX_CONSECUTIVE_FAILURES = 8;

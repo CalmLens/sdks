@@ -17,7 +17,7 @@ use CalmLens\CalmLensObject;
  *   `uncertainCategories`.
  * - `reported`: `reviewId`, `note` and your `reporterId`.
  * - `decided`: `decision`, `previousDecision`, whether it was `applied`, `note`, the reviewer's
- *   `categories`, `reviewId` and `appealId`.
+ *   `categories` and `reason` (when they gave one), `reviewId` and `appealId`.
  * - `content-removed`: `reason` (`policy` for a purge, or `requested`).
  *
  * @property-read self::TYPE_* $type
@@ -57,6 +57,12 @@ final class AssetHistoryEntry extends CalmLensObject
     public const REASON_HELD = 'held';
     public const REASON_POLICY = 'policy';
     public const REASON_REQUESTED = 'requested';
+    public const REASON_FAKE = 'fake';
+    public const REASON_OFF_TOPIC = 'off-topic';
+    public const REASON_DUPLICATE = 'duplicate';
+    public const REASON_MISLEADING = 'misleading';
+    public const REASON_LEGAL = 'legal';
+    public const REASON_OTHER = 'other';
 
     protected const FIELDS = [
         'actor' => AssetHistoryActor::class,

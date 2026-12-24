@@ -824,8 +824,19 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
     return json({ items: page.items });
   });
   route("PATCH", "/api/comments/:commentId", async (match, request, calmlens) => {
-    const change = await body<{ status?: "published" | "removed"; featured?: boolean }>(request);
-    return json(await calmlens.posts.update({ postId: param(match, "commentId"), ...change }));
+    const { featured } = await body<{ featured: boolean }>(request);
+    return json(await calmlens.posts.update({ postId: param(match, "commentId"), featured }));
+  });
+  route("POST", "/api/comments/:commentId/decisions", async (match, request, calmlens) => {
+    const { decision } = await body<{ decision: "allowed" | "blocked" }>(request);
+    return json(
+      await calmlens.posts.decide({
+        postId: param(match, "commentId"),
+        decision,
+        note: "Decided in the kitchen sink example",
+        ...(decision === "blocked" && { reason: "off-topic" }),
+      }),
+    );
   });
 
   // ---- Authors: status, strikes, bans and signals

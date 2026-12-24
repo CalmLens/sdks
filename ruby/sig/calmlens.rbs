@@ -275,7 +275,7 @@ module CalmLens
     def update: (String asset_id, ?name: String, ?external_id: String?, ?external_url: String?, ?metadata: metadata_input?, ?tags: Array[String]?, ?visibility: asset_visibility?, ?auto_tags: Array[String]?, ?alt_text: String?, ?request_options: request_options) -> Asset
     def classify_features: (String asset_id, features: { ?person_detection: { enabled: bool }?, ?face_detection: { enabled: bool, ?age_estimation: bool }? }, ?request_options: request_options) -> Asset
     def retry: (String asset_id, ?request_options: request_options) -> Asset
-    def decide: (String asset_id, decision: "allowed" | "limited" | "age-restricted" | "blocked" | "purged", note: String, ?categories: Array[classification_category], ?confirm_purge: true, ?request_options: request_options) -> Asset
+    def decide: (String asset_id, decision: "allowed" | "limited" | "age-restricted" | "blocked" | "purged", note: String, ?categories: Array[classification_category], ?reason: decision_reason, ?confirm_purge: true, ?request_options: request_options) -> Asset
     def request_review: (String asset_id, ?note: String, ?reporter_id: String, ?request_options: request_options) -> AssetReviewRequest
     def remove_content: (String asset_id, ?request_options: request_options) -> Asset
     def delete: (String asset_id, ?permanent: bool, ?request_options: request_options) -> DeleteAssetResult
@@ -359,7 +359,8 @@ module CalmLens
   class Posts < Resource
     def list: (?cursor: String, ?page_size: Integer, ?thread_id: String, ?author_id: String, ?status: discussion_post_status, ?request_options: request_options) -> DiscussionPostPage
     def retrieve: (String post_id, ?request_options: request_options) -> DiscussionPost
-    def update: (String post_id, ?featured: bool, ?status: "removed" | "published", ?revision: Integer, ?request_options: request_options) -> DiscussionPost
+    def update: (String post_id, ?featured: bool, ?revision: Integer, ?request_options: request_options) -> DiscussionPost
+    def decide: (String post_id, decision: "allowed" | "limited" | "age-restricted" | "blocked", note: String, ?categories: Array[classification_category], ?reason: decision_reason, ?request_options: request_options) -> DiscussionPost
   end
 
   class HashLists < Resource

@@ -192,7 +192,8 @@ export function CommentsPage() {
         note={
           <>
             <code>posts.list</code> reads the project's discussion posts with their status, and{" "}
-            <code>posts.update</code> removes, restores or features one.
+            <code>posts.decide</code> removes or restores one, with a reason.{" "}
+            <code>posts.update</code> features one.
           </>
         }
       >
@@ -209,9 +210,9 @@ export function CommentsPage() {
                 <Action
                   label="Restore"
                   onRun={async () => {
-                    await call(`/api/comments/${comment.id}`, {
-                      method: "PATCH",
-                      json: { status: "published" },
+                    await call(`/api/comments/${comment.id}/decisions`, {
+                      method: "POST",
+                      json: { decision: "allowed" },
                     });
                     comments.reload();
                   }}
@@ -221,9 +222,9 @@ export function CommentsPage() {
                   label="Remove"
                   kind="danger"
                   onRun={async () => {
-                    await call(`/api/comments/${comment.id}`, {
-                      method: "PATCH",
-                      json: { status: "removed" },
+                    await call(`/api/comments/${comment.id}/decisions`, {
+                      method: "POST",
+                      json: { decision: "blocked" },
                     });
                     comments.reload();
                   }}

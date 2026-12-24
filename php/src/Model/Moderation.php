@@ -16,6 +16,7 @@ use CalmLens\CalmLensObject;
  * @property-read list<AssetHistoryEntry> $history
  * @property-read null|self::DECIDED_BY_* $decidedBy
  * @property-read list<Category::*> $flaggedCategories
+ * @property-read bool $masked whether strong swear words are hidden from the people it is shown to; `content->maskedText` has them replaced
  * @property-read null|AutomatedModeration $automated
  * @property-read null|ReviewDecision $review
  * @property-read null|PendingReview $pendingReview

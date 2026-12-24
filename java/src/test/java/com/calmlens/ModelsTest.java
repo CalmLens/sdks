@@ -25,7 +25,7 @@ class ModelsTest {
   private static String asset(String extra) {
     return "{\"id\":\"asset-1\",\"name\":\"photo.png\",\"projectId\":\"project-1\",\"type\":\"image\",\"metadata\":{},\"parentPages\":[],"
         + "\"createdAt\":1700000000000,\"tags\":[\"a\"],\"autoTags\":[],\"altText\":null,\"visibility\":\"private\",\"upload\":{\"status\":\"completed\"},"
-        + "\"classification\":{\"status\":\"completed\",\"testInput\":false,\"moderation\":{\"decision\":\"allowed\",\"history\":[],\"flaggedCategories\":[],\"regions\":[]}},"
+        + "\"classification\":{\"status\":\"completed\",\"testInput\":false,\"moderation\":{\"decision\":\"allowed\",\"history\":[],\"flaggedCategories\":[],\"masked\":false,\"regions\":[]}},"
         + "\"content\":{\"status\":\"stored\"},\"sequence\":0" + extra + "}";
   }
 
@@ -231,7 +231,7 @@ class ModelsTest {
     assertEquals(Map.of("field", "identifier"), top.getDetails());
     assertEquals(Map.of("field", "identifier"), assertThrows(InvalidResponseException.class, lens::validate).getDetails());
     // A required field of a nested model, too.
-    String noModeration = asset("").replace(",\"moderation\":{\"decision\":\"allowed\",\"history\":[],\"flaggedCategories\":[],\"regions\":[]}", "");
+    String noModeration = asset("").replace(",\"moderation\":{\"decision\":\"allowed\",\"history\":[],\"flaggedCategories\":[],\"masked\":false,\"regions\":[]}", "");
     Asset asset = Json.GSON.fromJson(noModeration, Asset.class);
     InvalidResponseException nested = assertThrows(InvalidResponseException.class, () -> asset.getClassification().getModeration());
     assertEquals(Map.of("field", "moderation"), nested.getDetails());

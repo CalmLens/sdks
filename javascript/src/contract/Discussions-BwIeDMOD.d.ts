@@ -170,6 +170,8 @@ declare const DISCUSSION_POST_SCHEMA: zod.ZodObject<{
   }, zod.core.$strip>;
   body: zod.ZodString;
   title: zod.ZodNullable<zod.ZodString>;
+  maskedBody: zod.ZodNullable<zod.ZodString>;
+  maskedTitle: zod.ZodNullable<zod.ZodString>;
   rating: zod.ZodNullable<zod.ZodNumber>;
   verified: zod.ZodBoolean;
   status: zod.ZodEnum<{
@@ -183,6 +185,28 @@ declare const DISCUSSION_POST_SCHEMA: zod.ZodObject<{
     moderation: "moderation";
     moderator: "moderator";
   }>>;
+  removal: zod.ZodNullable<zod.ZodObject<{
+    reason: zod.ZodNullable<zod.ZodEnum<{
+      duplicate: "duplicate";
+      fake: "fake";
+      legal: "legal";
+      misleading: "misleading";
+      "off-topic": "off-topic";
+      other: "other";
+    }>>;
+    categories: zod.ZodArray<zod.ZodEnum<{
+      "criminal-activity": "criminal-activity";
+      harassment: "harassment";
+      hate: "hate";
+      "personal-information": "personal-information";
+      profanity: "profanity";
+      "self-harm": "self-harm";
+      sexual: "sexual";
+      spam: "spam";
+      violence: "violence";
+    }>>;
+    note: zod.ZodNullable<zod.ZodString>;
+  }, zod.core.$strict>>;
   assetId: zod.ZodNullable<zod.ZodString>;
   attachments: zod.ZodArray<zod.ZodObject<{
     assetId: zod.ZodString;
@@ -223,6 +247,7 @@ interface WidgetPost {
   replyCount: number;
   createdAt: number;
   editedAt: number | null;
+  masked?: boolean;
   removedCategories?: ClassificationCategory[];
   replies?: WidgetPost[];
 }
@@ -321,10 +346,6 @@ declare const PATCH_DISCUSSION_THREAD_BODY_SCHEMA: zod.ZodObject<{
 type PatchDiscussionThreadBody = zod.infer<typeof PATCH_DISCUSSION_THREAD_BODY_SCHEMA>;
 declare const PATCH_DISCUSSION_POST_BODY_SCHEMA: zod.ZodObject<{
   featured: zod.ZodOptional<zod.ZodBoolean>;
-  status: zod.ZodOptional<zod.ZodEnum<{
-    published: "published";
-    removed: "removed";
-  }>>;
   revision: zod.ZodOptional<zod.ZodNumber>;
 }, zod.core.$strict>;
 type PatchDiscussionPostBody = zod.infer<typeof PATCH_DISCUSSION_POST_BODY_SCHEMA>;

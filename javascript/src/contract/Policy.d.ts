@@ -4877,6 +4877,7 @@ declare const POLICY_SCHEMA: zod.ZodObject<{
           limit: "limit";
           purge: "purge";
         }>;
+        mask: zod.ZodOptional<zod.ZodBoolean>;
       }, zod.core.$strict>;
       spam: zod.ZodObject<{
         allowances: zod.ZodArray<zod.ZodObject<{
@@ -10418,6 +10419,7 @@ declare const POST_POLICY_BODY_SCHEMA: zod.ZodObject<{
           limit: "limit";
           purge: "purge";
         }>;
+        mask: zod.ZodOptional<zod.ZodBoolean>;
       }, zod.core.$strict>;
       spam: zod.ZodObject<{
         allowances: zod.ZodArray<zod.ZodObject<{
@@ -11185,6 +11187,7 @@ declare const PATCH_POLICY_BODY_SCHEMA: zod.ZodObject<{
           action: "age-restrict" | "allow" | "block" | "limit" | "purge";
         }[] | null | undefined;
         action?: "age-restrict" | "allow" | "block" | "limit" | "purge" | null | undefined;
+        mask?: boolean | null | undefined;
       } | null | undefined;
       spam?: {
         allowances?: {
@@ -11336,6 +11339,7 @@ declare const PATCH_POLICY_BODY_SCHEMA: zod.ZodObject<{
           action: "age-restrict" | "allow" | "block" | "limit" | "purge";
         }[] | null | undefined;
         action?: "age-restrict" | "allow" | "block" | "limit" | "purge" | null | undefined;
+        mask?: boolean | null | undefined;
       } | null | undefined;
       spam?: {
         allowances?: {

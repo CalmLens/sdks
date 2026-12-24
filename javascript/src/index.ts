@@ -118,6 +118,7 @@ export type {
   CustomDomainPage,
   CustomDomainStatus,
   DecideAssetOptions,
+  DecideDiscussionPostOptions,
   DeleteAssetOptions,
   DeleteAssetResult,
   DeleteMetadataFieldOptions,

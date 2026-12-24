@@ -247,6 +247,11 @@ func dispatchGenerated(
       let postId = try take(&rest, "postId")
       let options = try decodeOptions(PostsUpdateOptions.self, rest)
       return returned(try await client.posts.update(postId, options, requestOptions: requestOptions))
+    case "posts.decide":
+      var rest = args
+      let postId = try take(&rest, "postId")
+      let options = try decodeOptions(PostsDecideOptions.self, rest)
+      return returned(try await client.posts.decide(postId, options, requestOptions: requestOptions))
     case "discussions.import":
       let rest = args
       let options = try decodeOptions(DiscussionsImportOptions.self, rest)

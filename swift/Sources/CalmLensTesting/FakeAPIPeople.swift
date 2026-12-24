@@ -155,7 +155,7 @@ extension FakeAPI {
 
     switch status {
     case "removed": if !post["removedBy"].truthy { post["removedBy"] = J("moderator") }
-    case "deleted": post["removedBy"] = .null
+    case "deleted": post.merge([("removedBy", .null), ("removal", .null)])
     default: break
     }
     return post.merge([("status", J(status)), ("body", J(text)), ("revision", J((post["revision"].int ?? 0) + 1)), ("updatedAt", J(now()))])
@@ -171,7 +171,7 @@ extension FakeAPI {
       ("authorId", author["authorId"]), ("body", deleted ? J("") : line["body"]),
       ("title", deleted ? .null : line["title"]), ("rating", line["rating"]), ("verified", J(!deleted && (line["verified"].bool ?? false))),
       ("status", J(status)),
-      ("removedBy", status == "removed" ? J("moderator") : .null), ("featured", J(false)), ("likes", J(0)),
+      ("removedBy", status == "removed" ? J("moderator") : .null), ("removal", .null), ("featured", J(false)), ("likes", J(0)),
       ("source", J("imported")), ("importId", line["id"]), ("createdAt", line["createdAt"]), ("editedAt", .null),
       ("revision", J(1)), ("updatedAt", J(now())),
     ])
@@ -346,6 +346,8 @@ extension FakeAPI {
       ])),
       ("body", post["body"]), ("title", post["title"]), ("rating", post["rating"]), ("verified", J(post["verified"].bool ?? false)),
       ("attachments", J.array()), ("status", post["status"]), ("removedBy", post["removedBy"]),
+      // The mock masks no words.
+      ("removal", post["removal"]), ("maskedBody", .null), ("maskedTitle", .null),
       ("assetId", .null),
       ("featured", post["featured"]), ("likes", post["likes"]), ("replyCount", J(replies)),
       ("source", post["source"]), ("createdAt", post["createdAt"]), ("editedAt", post["editedAt"]),
@@ -374,6 +376,7 @@ extension FakeAPI {
   }
 
   func post(_ method: String, _ parts: [String], _ json: J) throws -> J {
+    if method == "POST", parts.count == 3, parts[2] == "decisions" { return try decidePost(parts[1], json) }
     if parts.count != 2 { try routeNotFound(method, parts) }
     switch method {
     case "GET": return showPost(try findPost(parts[1]))
@@ -382,25 +385,35 @@ extension FakeAPI {
     }
   }
 
-  /// `PATCH /posts/:postId`: `featured` features it; `removed` takes it down as a moderator,
-  /// and `published` restores only a post a moderator took down.
+  /// `POST /posts/:postId/decisions`: the mock's posts are imported without an asset, so the decision
+  /// is kept on the post itself.
+  func decidePost(_ postId: String, _ json: J) throws -> J {
+    let sent = try readDecision(json, Self.postDecisions)
+    let post = try findPost(postId)
+    if post["status"].string == "deleted" { try fail(ErrorCodes.postNotFound) }
+    let status = ["allowed": "published", "limited": "limited"][sent.decision] ?? "removed"
+    if post["status"].string == status { try fail(ErrorCodes.assetDecisionUnchanged) }
+    let removed = status == "removed"
+    let removal: J = ["reason": J(sent.reason), "categories": J(sent.categories), "note": J(sent.note)]
+    post.merge([
+      ("status", J(status)), ("removedBy", removed ? J("moderator") : .null), ("removal", removed ? removal : .null),
+      ("revision", J((post["revision"].int ?? 0) + 1)), ("updatedAt", J(now())),
+    ])
+    return showPost(post)
+  }
+
+  /// `PATCH /posts/:postId`: `featured` features it.
   func updatePost(_ postId: String, _ json: J) throws -> J {
     if !json.isObject { try invalid("validation/invalid-type", "", json) }
-    try rejectUnknownKeys(json, "", ["featured", "status", "revision"])
+    try rejectUnknownKeys(json, "", ["featured", "revision"])
     if json.has("featured") && !boolean(json["featured"]) { try invalid("validation/invalid-type", "featured", json["featured"]) }
-    if json.has("status") { try checkEnum(json["status"], "status", ["removed", "published"]) }
     let revision = json.has("revision") ? try checkInteger(json["revision"], "revision", 1, Int.max) : nil
     let post = try findPost(postId)
     if let revision, revision != post["revision"].int { try fail(ErrorCodes.postChanged) }
     let wasFeatured = post["featured"].bool == true
-    let hasChanges = json.has("featured") || json.has("status")
-    if json.has("featured") { post["featured"] = json["featured"] }
-    if json["status"].string == "removed" && post["status"].string != "deleted" {
-      post.merge([("status", J("removed")), ("removedBy", J("moderator"))])
-    } else if json["status"].string == "published" && post["removedBy"].string == "moderator" {
-      post.merge([("status", J("published")), ("removedBy", .null)])
-    }
-    if hasChanges {
+    if json["featured"].bool == true && !visiblePost(post) { try fail(ErrorCodes.postNotVisible) }
+    if json.has("featured") {
+      post["featured"] = json["featured"]
       post["revision"] = J((post["revision"].int ?? 0) + 1)
       post["updatedAt"] = J(now())
     }

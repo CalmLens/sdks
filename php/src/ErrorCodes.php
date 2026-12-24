@@ -69,6 +69,7 @@ final class ErrorCodes
     public const IDEMPOTENCY_KEY_REUSED = 'idempotency/key-reused';
     public const IDEMPOTENCY_REQUEST_IN_PROGRESS = 'idempotency/request-in-progress';
     public const ASSET_NO_RENDERED_VERSION = 'asset/no-rendered-version';
+    public const ASSET_ORIGINAL_MASKED = 'asset/original-masked';
     public const ASSET_NOT_FOUND = 'asset/not-found';
     public const ASSET_NOT_AVAILABLE = 'asset/not-available';
     public const PROJECT_NOT_FOUND = 'project/not-found';
@@ -127,7 +128,6 @@ final class ErrorCodes
     public const POST_PARENT_NOT_FOUND = 'post/parent-not-found';
     public const POST_ALREADY_REVIEWED = 'post/already-reviewed';
     public const POST_EDIT_REFUSED = 'post/edit-refused';
-    public const POST_REMOVED_BY_MODERATION = 'post/removed-by-moderation';
     public const POST_NOT_VISIBLE = 'post/not-visible';
     public const POST_RATE_LIMITED = 'post/rate-limited';
     public const AUTHOR_SESSION_REQUIRED = 'author/session-required';
@@ -249,6 +249,7 @@ final class ErrorCodes
         'idempotency/key-reused' => 409,
         'idempotency/request-in-progress' => 409,
         'asset/no-rendered-version' => 404,
+        'asset/original-masked' => 403,
         'asset/not-found' => 404,
         'asset/not-available' => 403,
         'project/not-found' => 404,
@@ -307,7 +308,6 @@ final class ErrorCodes
         'post/parent-not-found' => 422,
         'post/already-reviewed' => 409,
         'post/edit-refused' => 422,
-        'post/removed-by-moderation' => 409,
         'post/not-visible' => 409,
         'post/rate-limited' => 429,
         'author/session-required' => 401,

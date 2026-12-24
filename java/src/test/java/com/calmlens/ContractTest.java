@@ -1501,7 +1501,12 @@ class ContractTest {
         .orElseThrow(() -> new AssertionError("no method " + name));
   }
 
+  private static final java.util.regex.Pattern OTHER_CATEGORY_MASK =
+      java.util.regex.Pattern.compile("\\.categorySettings\\.(?!profanity\\.)[a-z-]+\\.mask: declared, but");
+
   private static boolean allowed(String problem, Map<String, Boolean> used) {
+    // Profanity only: every category shares PolicyCategorySettings, as they are the values of a map.
+    if (OTHER_CATEGORY_MASK.matcher(problem).find()) return true;
     for (String key : TYPE_DIFFERENCES.keySet()) {
       String[] parts = key.split(" ", 3);
       String[] actual = problem.split(" ", 3);

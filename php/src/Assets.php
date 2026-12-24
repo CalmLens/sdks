@@ -49,6 +49,7 @@ use Psr\Http\Message\StreamInterface;
  *
  * @phpstan-import-type AssetContextParams from Types
  * @phpstan-import-type Category from Types
+ * @phpstan-import-type DecisionReason from Types
  * @phpstan-import-type FaceRequirementParams from Types
  * @phpstan-import-type MetadataInput from Types
  * @phpstan-import-type MetadataValue from Types
@@ -354,14 +355,15 @@ final class Assets extends Resource
     /**
      * Records a reviewer's decision: `decision` (`allowed`, `limited`, `age-restricted`, `blocked`
      * or `purged`) becomes the moderation status, and a `decided` entry with the required `note`
-     * and any `categories` the reviewer says the asset breaks (each once) is added to
+     * and any `categories` the reviewer says the asset breaks (each once), or a `reason` when no
+     * category says why, is added to
      * `classification.moderation.history`. An asset still pending moderation can only be blocked or
      * purged; purging deletes the stored content and needs `'confirmPurge' => true` and the
      * `assets:delete` permission.
      *
      * @param array{
      *     assetId: string, decision: 'allowed'|'limited'|'age-restricted'|'blocked'|'purged', note: string,
-     *     confirmPurge?: true, categories?: list<Category>,
+     *     confirmPurge?: true, categories?: list<Category>, reason?: DecisionReason,
      * } $params
      * @param RequestOptions $requestOptions
      * @return Asset

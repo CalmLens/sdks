@@ -68,6 +68,8 @@ export interface ReviewsMessages {
   loadMore: string;
   edited: string;
   pending: string;
+  /** Shown to its author under a review with words other people see as `****`. */
+  maskedNote: string;
   removedPlaceholder: string;
   deletedPlaceholder: string;
   featured: string;
@@ -149,6 +151,7 @@ export const DEFAULT_REVIEWS_MESSAGES: ReviewsMessages = {
   loadMore: "Load more reviews",
   edited: "Edited",
   pending: "Pending approval",
+  maskedNote: "Some words are hidden from other people.",
   removedPlaceholder: "This review was removed.",
   deletedPlaceholder: "This review was deleted.",
   featured: "Featured",

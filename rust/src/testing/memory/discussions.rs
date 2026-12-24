@@ -757,7 +757,10 @@ fn update_imported_post(post: &mut Value, line: &ImportLine, now: u64) -> bool {
     }
     match status.as_str() {
         "removed" if post["removedBy"].is_null() => post["removedBy"] = "moderator".into(),
-        "deleted" => post["removedBy"] = Value::Null,
+        "deleted" => {
+            post["removedBy"] = Value::Null;
+            post["removal"] = Value::Null;
+        }
         _ => {}
     }
     post["status"] = status.into();
@@ -920,6 +923,7 @@ impl Backend {
                 "verified": if deleted { false } else { line.verified },
                 "status": line.status,
                 "removedBy": if line.status == "removed" { "moderator".into() } else { Value::Null },
+                "removal": null,
                 "featured": false,
                 "likes": 0,
                 "source": "imported",
@@ -1260,6 +1264,10 @@ impl Backend {
             "attachments": [],
             "status": post["status"],
             "removedBy": post["removedBy"],
+            "removal": post["removal"],
+            // The mock masks no words.
+            "maskedBody": null,
+            "maskedTitle": null,
             "assetId": null,
             "featured": post["featured"],
             "likes": post["likes"],
@@ -1343,17 +1351,12 @@ impl Backend {
         }
     }
 
-    /// `PATCH /posts/:postId`: `featured` features it; `removed` takes it down as a moderator,
-    /// and `published` restores only a post a moderator took down.
+    /// `PATCH /posts/:postId`: `featured` features it.
     fn update_post(&mut self, post_id: &str, body: Map<String, Value>, now: u64) -> Outcome<Value> {
-        reject_unknown_keys(&body, "", &["featured", "status", "revision"])?;
+        reject_unknown_keys(&body, "", &["featured", "revision"])?;
         let featured = body.get("featured");
         if featured.is_some_and(|featured| !featured.is_boolean()) {
             return Err(validation(IssueCode::InvalidType, "featured", featured));
-        }
-        let status = body.get("status");
-        if status.is_some() {
-            check_enum(status, "status", &["removed", "published"])?;
         }
         let revision = body.get("revision");
         if revision.is_some() {
@@ -1368,24 +1371,14 @@ impl Backend {
             ));
         }
         let previous_featured = post["featured"].as_bool().unwrap_or(false);
-        let mut changed = featured.is_some();
+        if featured == Some(&Value::Bool(true)) && !is_visible(&post["status"]) {
+            return Err(fail(
+                ErrorCode::PostNotVisible,
+                "Only a post readers can see can be featured",
+            ));
+        }
         if let Some(featured) = featured {
             post["featured"] = featured.clone();
-        }
-        match status.and_then(Value::as_str) {
-            Some("removed") if post["status"] != "deleted" => {
-                post["status"] = "removed".into();
-                post["removedBy"] = "moderator".into();
-                changed = true;
-            }
-            Some("published") if post["removedBy"] == "moderator" => {
-                post["status"] = "published".into();
-                post["removedBy"] = Value::Null;
-                changed = true;
-            }
-            _ => {}
-        }
-        if changed {
             post["revision"] = (post["revision"].as_u64().unwrap_or_default() + 1).into();
             post["updatedAt"] = now.into();
         }
@@ -1396,6 +1389,50 @@ impl Backend {
         } else if !now_featured && previous_featured {
             self.record_post_feature_event("post.unfeatured", &post, now);
         }
+        Ok(self.post_json(&post))
+    }
+
+    /// `POST /posts/:postId/decisions`: the mock's posts are imported without an asset, so the
+    /// decision is kept on the post itself.
+    pub(super) fn decide_post(
+        &mut self,
+        post_id: &str,
+        body: &Map<String, Value>,
+        now: u64,
+    ) -> Outcome<Value> {
+        let (decision, note, categories, reason) =
+            super::read_decision(body, super::POST_DECISIONS)?;
+        let index = self.post_index(post_id)?;
+        let post = &mut self.discussions.posts[index];
+        if post["status"] == "deleted" {
+            return Err(fail(ErrorCode::PostNotFound, "Post not found"));
+        }
+        let status = match decision.as_str() {
+            "allowed" => "published",
+            "limited" => "limited",
+            _ => "removed",
+        };
+        if post["status"] == status {
+            return Err(fail(
+                ErrorCode::AssetDecisionUnchanged,
+                "The post already has this status",
+            ));
+        }
+        let removed = status == "removed";
+        post["status"] = status.into();
+        post["removedBy"] = if removed {
+            "moderator".into()
+        } else {
+            Value::Null
+        };
+        post["removal"] = if removed {
+            json!({"reason": reason, "categories": categories, "note": note})
+        } else {
+            Value::Null
+        };
+        post["revision"] = (post["revision"].as_u64().unwrap_or_default() + 1).into();
+        post["updatedAt"] = now.into();
+        let post = post.clone();
         Ok(self.post_json(&post))
     }
 
@@ -1488,6 +1525,7 @@ impl Backend {
             post["status"] = "deleted".into();
             post["body"] = "".into();
             post["removedBy"] = Value::Null;
+            post["removal"] = Value::Null;
             post["updatedAt"] = now.into();
         }
     }

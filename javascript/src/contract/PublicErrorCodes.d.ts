@@ -62,6 +62,7 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly IDEMPOTENCY_KEY_REUSED: RequestErrorCode;
   readonly IDEMPOTENCY_REQUEST_IN_PROGRESS: RequestErrorCode;
   readonly ASSET_NO_RENDERED_VERSION: RequestErrorCode;
+  readonly ASSET_ORIGINAL_MASKED: RequestErrorCode;
   readonly ASSET_NOT_FOUND: RequestErrorCode;
   readonly ASSET_NOT_AVAILABLE: RequestErrorCode;
   readonly PROJECT_NOT_FOUND: RequestErrorCode;
@@ -120,7 +121,6 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly POST_PARENT_NOT_FOUND: RequestErrorCode;
   readonly POST_ALREADY_REVIEWED: RequestErrorCode;
   readonly POST_EDIT_REFUSED: RequestErrorCode;
-  readonly POST_REMOVED_BY_MODERATION: RequestErrorCode;
   readonly POST_NOT_VISIBLE: RequestErrorCode;
   readonly POST_RATE_LIMITED: RequestErrorCode;
   readonly AUTHOR_SESSION_REQUIRED: RequestErrorCode;

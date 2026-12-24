@@ -665,6 +665,246 @@
       ]
     },
     {
+      "name": "a masked comment shows its author their own words, also after a live update",
+      "view": "comments",
+      "props": {
+        "projectId": "proj_ui",
+        "thread": "article-ui",
+        "authorToken": "clct_ui"
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/v1/discussions/proj_ui/sessions/sso",
+            "json": {
+              "token": "clct_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "session": "clas_ui",
+              "expiresAt": 4102444800000,
+              "author": {
+                "authorId": "user-1",
+                "name": "Reader",
+                "avatar": null,
+                "email": null,
+                "replyEmails": false,
+                "publishedPosts": 0,
+                "createdAt": 1765000000000,
+                "lastSeenAt": 1765000000000
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/discussions/proj_ui/posts",
+            "query": [
+              [
+                "thread",
+                "article-ui"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer clas_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "thread": {
+                "threadId": "thr_ui",
+                "status": "open",
+                "postCount": 2,
+                "settings": {
+                  "branding": false,
+                  "signIn": {
+                    "sso": true,
+                    "email": false
+                  },
+                  "reactions": true,
+                  "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
+                  "sort": "newest",
+                  "theme": {
+                    "colorScheme": "light",
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
+                    "radius": 8,
+                    "fontFamily": null
+                  },
+                  "font": null,
+                  "humanCheck": "off"
+                }
+              },
+              "posts": [
+                {
+                  "id": "cmt_masked",
+                  "parentId": null,
+                  "depth": 0,
+                  "author": {
+                    "authorId": "athr_reader",
+                    "name": "Reader",
+                    "avatarUrl": null
+                  },
+                  "body": "Well, damn",
+                  "attachments": [],
+                  "status": "published",
+                  "featured": false,
+                  "likes": 0,
+                  "liked": false,
+                  "own": true,
+                  "replyCount": 0,
+                  "createdAt": 1765000000000,
+                  "editedAt": null,
+                  "masked": true
+                },
+                {
+                  "id": "cmt_1",
+                  "parentId": null,
+                  "depth": 0,
+                  "author": {
+                    "authorId": "athr_ada",
+                    "name": "Ada",
+                    "avatarUrl": null
+                  },
+                  "body": "Oh, ****",
+                  "attachments": [],
+                  "status": "published",
+                  "featured": false,
+                  "likes": 0,
+                  "liked": false,
+                  "own": false,
+                  "replyCount": 0,
+                  "createdAt": 1765000000000,
+                  "editedAt": null,
+                  "masked": true
+                }
+              ],
+              "nextCursor": null
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "expect": {
+            "id": "comment.cmt_masked.body",
+            "text": {
+              "literal": "Well, damn"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "comment.cmt_masked.note",
+            "text": {
+              "message": "comments.maskedNote"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "comment.cmt_1.body",
+            "text": {
+              "literal": "Oh, ****"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "comment.cmt_1.note",
+            "exists": false
+          }
+        },
+        {
+          "live": {
+            "path": "/v1/discussions/proj_ui/live",
+            "query": [
+              [
+                "thread",
+                "article-ui"
+              ]
+            ],
+            "message": {
+              "type": "post",
+              "post": {
+                "id": "cmt_masked",
+                "parentId": null,
+                "depth": 0,
+                "author": {
+                  "authorId": "athr_reader",
+                  "name": "Reader",
+                  "avatarUrl": null
+                },
+                "body": "Well, ****",
+                "attachments": [],
+                "status": "published",
+                "featured": false,
+                "likes": 0,
+                "liked": false,
+                "own": false,
+                "replyCount": 0,
+                "createdAt": 1765000000000,
+                "editedAt": null,
+                "masked": true
+              }
+            }
+          }
+        },
+        {
+          "live": {
+            "path": "/v1/discussions/proj_ui/live",
+            "query": [
+              [
+                "thread",
+                "article-ui"
+              ]
+            ],
+            "message": {
+              "type": "count",
+              "postCount": 5
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "comments.count",
+            "text": {
+              "message": "comments.commentCount",
+              "values": {
+                "count": 5
+              }
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "comment.cmt_masked.body",
+            "text": {
+              "literal": "Well, damn"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "comment.cmt_masked.edit",
+            "exists": true
+          }
+        }
+      ]
+    },
+    {
       "name": "a post moderation refused keeps its text with a notice and isn't shown or counted",
       "view": "comments",
       "props": {

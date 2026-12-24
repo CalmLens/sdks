@@ -175,6 +175,7 @@ export const REVIEW_RULES = `
 [data-cl-part="review-body"] {
   margin: 0; font-size: 0.9375em; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
 }
+[data-cl-part="review-note"] { margin: 0; font-size: 0.875em; color: var(--calmlens-muted); }
 [data-cl-part="review-attachments"] {
   display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 4px;
 }

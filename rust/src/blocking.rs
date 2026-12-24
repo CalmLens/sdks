@@ -515,6 +515,8 @@ blocking_methods!(PostsClient => posts {
     fn retrieve(options: PostId) -> Result<DiscussionPost>;
     /// See [`crate::PostsClient::update`].
     fn update(options: UpdatePost) -> Result<DiscussionPost>;
+    /// See [`crate::PostsClient::decide`].
+    fn decide(options: DecidePost) -> Result<DiscussionPost>;
 });
 impl PostsClient<'_> {
     /// Every post of a project from `options.cursor` on, fetching pages as the iterator is read.

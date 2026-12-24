@@ -55,7 +55,7 @@ public final class AssetHistoryEntry extends CalmLensObject {
   /** @return {@code review-requested}: the queued review's ID; {@code reported}: the queued review the report joined; {@code decided}: the queued review the decision settled, or null; empty for other types */
   public Optional<String> getReviewId() { return Optional.ofNullable(reviewId); }
 
-  /** @return {@code review-requested}: why it joined the human review queue; {@code content-removed}: why the stored content was deleted; empty for other types */
+  /** @return {@code review-requested}: why it joined the human review queue; {@code content-removed}: why the stored content was deleted; {@code decided}: why the reviewer restricted the asset, when they gave a reason; empty otherwise */
   public Optional<AssetHistoryReason> getReason() { return Optional.ofNullable(reason); }
 
   /** @return {@code review-requested}: the categories that made the decision uncertain, empty for a sampled or reported asset; empty for other types */

@@ -79,6 +79,7 @@ module CalmLens
       'asset.uploaded' => 'event_type',
       'asset-name' => 'event_fact_key',
       'sexual' => 'event_fact_list_item',
+      'sampled' => 'asset_history_reason',
       'website_ingestion' => 'usage_meter'
     }.freeze
     LONG_ENUM = 10

@@ -122,6 +122,7 @@ import type {
   PostFolderBody,
   PostHashListBody,
   PostHashListEntryBody,
+  PostPostDecisionBody,
 } from "../contract/PublicApiSchemas.js";
 import type {
   GetShareLinksResponse,
@@ -1250,6 +1251,8 @@ export interface DiscussionPostIdOptions {
   postId: string;
 }
 export type UpdateDiscussionPostOptions = PatchDiscussionPostBody & DiscussionPostIdOptions;
+/** A reviewer's decision for `posts.decide`. */
+export type DecideDiscussionPostOptions = PostPostDecisionBody & DiscussionPostIdOptions;
 /** The signed-in reader as the comments widget sees them, and what its export gives them. */
 export type { HashList, HashListEntry, WidgetAuthor, WidgetAuthorExport };
 /** `hashLists.list` options: a page of the project's hash lists, newest first unless `sort` says otherwise. */

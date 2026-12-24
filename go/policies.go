@@ -107,6 +107,9 @@ type CategoryPolicySettings struct {
 	// Restrictions act on at least one matching qualifying instance. They outweigh allowances.
 	// Nil is sent as an empty list.
 	Restrictions []PolicyRule `json:"restrictions"`
+	// Mask, for CategoryProfanity only, is whether strong swear words in text are hidden from the
+	// people it is shown to. Nil is the policy's default, off.
+	Mask *bool `json:"mask,omitempty"`
 }
 
 // MarshalJSON encodes nil Allowances and Restrictions as empty lists.
@@ -197,6 +200,9 @@ type CategoryPolicySettingsPatch struct {
 	Action       Patch[ModerationAction]
 	Allowances   Patch[[]PolicyRule]
 	Restrictions Patch[[]PolicyRule]
+	// Mask, for CategoryProfanity only, hides strong swear words in text from the people it is
+	// shown to.
+	Mask Patch[bool]
 }
 
 // MarshalJSON encodes only the fields that are set; null removes a field.
@@ -205,6 +211,7 @@ func (p CategoryPolicySettingsPatch) MarshalJSON() ([]byte, error) {
 	p.Action.put(body, "action")
 	p.Allowances.put(body, "allowances")
 	p.Restrictions.put(body, "restrictions")
+	p.Mask.put(body, "mask")
 	return json.Marshal(body)
 }
 

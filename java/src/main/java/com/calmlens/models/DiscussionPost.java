@@ -18,11 +18,14 @@ public final class DiscussionPost extends CalmLensObject {
   @Required private Integer depth;
   @Required private DiscussionPostAuthor author;
   @Required private String body;
+  private String maskedBody;
   private String title;
+  private String maskedTitle;
   private Integer rating;
   @Required private Boolean verified;
   @Required private DiscussionPostStatus status;
   private DiscussionPostRemovedBy removedBy;
+  private DiscussionPostRemoval removal;
   private String assetId;
   @Required private List<DiscussionPostAttachment> attachments;
   @Required private Boolean featured;
@@ -56,8 +59,14 @@ public final class DiscussionPost extends CalmLensObject {
   /** @return the text; empty once deleted */
   public String getBody() { return required(body, "body"); }
 
+  /** @return the text other people read, with strong swear words replaced with {@code ****}, when the policy masks them: show it instead of {@code body} to everyone but the author; empty when nothing in the post is masked */
+  public Optional<String> getMaskedBody() { return Optional.ofNullable(maskedBody); }
+
   /** @return optional review headline; empty when unset or deleted */
   public Optional<String> getTitle() { return Optional.ofNullable(title); }
+
+  /** @return the title other people read, like {@link #getMaskedBody()}; empty when nothing in the post is masked or it has no title */
+  public Optional<String> getMaskedTitle() { return Optional.ofNullable(maskedTitle); }
 
   /** @return optional star rating (1 to 5); empty when unset */
   public Optional<Integer> getRating() { return Optional.ofNullable(rating); }
@@ -70,6 +79,9 @@ public final class DiscussionPost extends CalmLensObject {
 
   /** @return who took a removed post down; empty unless removed */
   public Optional<DiscussionPostRemovedBy> getRemovedBy() { return Optional.ofNullable(removedBy); }
+
+  /** @return why, for a post a person or API key removed; empty otherwise */
+  public Optional<DiscussionPostRemoval> getRemoval() { return Optional.ofNullable(removal); }
 
   /** @return the post's upload, which moderation decided; empty without one */
   public Optional<String> getAssetId() { return Optional.ofNullable(assetId); }

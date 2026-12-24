@@ -119,6 +119,8 @@ const (
 	CodeIdempotencyRequestInProgress ErrorCode = "idempotency/request-in-progress"
 	// CodeAssetNoRenderedVersion is returned with HTTP 404.
 	CodeAssetNoRenderedVersion ErrorCode = "asset/no-rendered-version"
+	// CodeAssetOriginalMasked is returned with HTTP 403.
+	CodeAssetOriginalMasked ErrorCode = "asset/original-masked"
 	// CodeAssetNotFound is returned with HTTP 404.
 	CodeAssetNotFound ErrorCode = "asset/not-found"
 	// CodeAssetNotAvailable is returned with HTTP 403.
@@ -235,8 +237,6 @@ const (
 	CodePostAlreadyReviewed ErrorCode = "post/already-reviewed"
 	// CodePostEditRefused is returned with HTTP 422.
 	CodePostEditRefused ErrorCode = "post/edit-refused"
-	// CodePostRemovedByModeration is returned with HTTP 409.
-	CodePostRemovedByModeration ErrorCode = "post/removed-by-moderation"
 	// CodePostNotVisible is returned with HTTP 409.
 	CodePostNotVisible ErrorCode = "post/not-visible"
 	// CodePostRateLimited is returned with HTTP 429.
@@ -419,6 +419,7 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeIdempotencyKeyReused:              409,
 	CodeIdempotencyRequestInProgress:      409,
 	CodeAssetNoRenderedVersion:            404,
+	CodeAssetOriginalMasked:               403,
 	CodeAssetNotFound:                     404,
 	CodeAssetNotAvailable:                 403,
 	CodeProjectNotFound:                   404,
@@ -477,7 +478,6 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodePostParentNotFound:                422,
 	CodePostAlreadyReviewed:               409,
 	CodePostEditRefused:                   422,
-	CodePostRemovedByModeration:           409,
 	CodePostNotVisible:                    409,
 	CodePostRateLimited:                   429,
 	CodeAuthorSessionRequired:             401,

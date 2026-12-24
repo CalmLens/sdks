@@ -476,6 +476,10 @@ private struct ReviewRow: View {
       if review.status == "pending" {
         Text(messages["pending"]).font(.footnote).foregroundStyle(style.muted)
       }
+      if review.own && review.masked && review.status != "removed" && review.status != "deleted" {
+        Text(messages["maskedNote"]).font(.footnote).foregroundStyle(style.muted)
+          .accessibilityIdentifier("review.\(id).masked-note")
+      }
       if review.status != "removed" && review.status != "deleted" {
         HStack(spacing: 12) {
           if thread.reactions {
@@ -907,13 +911,7 @@ final class ReviewsModel: ObservableObject {
       if viewerReview?.id == id { viewerReview = nil }
     case .post(let arrived):
       if let _ = reviews.firstIndex(where: { $0.id == arrived.id }) {
-        replace(arrived.id) { shown in
-          var updated = arrived
-          updated.liked = shown.liked
-          updated.own = shown.own
-          updated.replies = shown.replies
-          shown = updated
-        }
+        replace(arrived.id) { $0 = $0.updated(live: arrived) }
       } else if arrived.parentId == nil && (arrived.status == "published" || arrived.status == "limited") {
         reviews.insert(arrived, at: 0)
       }

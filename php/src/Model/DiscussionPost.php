@@ -17,12 +17,16 @@ use CalmLens\CalmLensObject;
  * @property-read int $depth
  * @property-read PostAuthor $author
  * @property-read string $body
+ * @property-read null|string $maskedBody the text other people read when the policy hides swear words: show it
+ *     instead of `body` to everyone but the author. Null when nothing in the post is masked.
  * @property-read null|string $title
+ * @property-read null|string $maskedTitle the title other people read, like `maskedBody`
  * @property-read null|int $rating
  * @property-read bool $verified
  * @property-read list<PostAttachment> $attachments its pictures and videos, moderated with its text as one bundle
  * @property-read self::STATUS_* $status
  * @property-read null|self::REMOVED_BY_* $removedBy
+ * @property-read null|PostRemoval $removal why, for a post a person or API key removed
  * @property-read null|string $assetId
  * @property-read bool $featured
  * @property-read int $likes
@@ -46,6 +50,7 @@ final class DiscussionPost extends CalmLensObject
 
     protected const FIELDS = [
         'author' => PostAuthor::class,
+        'removal' => PostRemoval::class,
         'attachments' => [PostAttachment::class],
     ];
 }

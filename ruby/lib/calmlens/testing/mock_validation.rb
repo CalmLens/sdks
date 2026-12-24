@@ -83,7 +83,8 @@ module CalmLens
         'GET projects/*/threads' => 'threads.list',
         'GET projects/*/posts' => 'posts.list',
         'PATCH threads/*' => 'threads.update',
-        'PATCH posts/*' => 'posts.update'
+        'PATCH posts/*' => 'posts.update',
+        'POST posts/*/decisions' => 'posts.decide'
       }.freeze
 
       module_function

@@ -17,7 +17,7 @@ module CalmLens
         altText authorId content context externalId externalUrl folderId isFinal metadata name overwrite
         parentId part processingOptions sizeInBytes tags totalSizeInBytes type uploaderId url visibility
       ].freeze,
-      'assets.decide' => %w[assetId categories confirmPurge decision note].freeze,
+      'assets.decide' => %w[assetId categories confirmPurge decision note reason].freeze,
       'assets.delete' => %w[assetId permanent].freeze,
       'assets.each' => %w[accept cursor filter folderId pageSize sort trashed uploaderId].freeze,
       'assets.eachChild' => %w[assetId cursor pageSize sort].freeze,
@@ -101,9 +101,10 @@ module CalmLens
       'policies.setAutomaticUpdates' => %w[enabled policyId presetVersion revision].freeze,
       'policies.update' => %w[description name policyId revision settings].freeze,
       'policies.upgrade' => %w[policyId presetVersion revision].freeze,
+      'posts.decide' => %w[categories decision note postId reason].freeze,
       'posts.list' => %w[authorId cursor pageSize status threadId].freeze,
       'posts.retrieve' => %w[postId].freeze,
-      'posts.update' => %w[featured postId revision status].freeze,
+      'posts.update' => %w[featured postId revision].freeze,
       'projects.replaceSettings' => %w[revision searchIndexingBudgetUnits settings].freeze,
       'projects.retrieveSettings' => %w[].freeze,
       'projects.retrieveUsage' => %w[period].freeze,

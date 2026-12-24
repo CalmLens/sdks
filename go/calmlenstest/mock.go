@@ -607,7 +607,7 @@ func (m *MockServerClient) Decide(assetID, decision string) (*calmlens.Asset, er
 	}
 	review := m.pendingReviewOf(a)
 	if review == nil {
-		m.recordReview(a, decision, nil, nil)
+		m.recordReview(a, decision, nil, nil, nil)
 		return m.toAsset(a)
 	}
 	// Like the review queue (HumanReviewApi.ts): agreeing with the asset's decision, or deciding one
@@ -615,13 +615,13 @@ func (m *MockServerClient) Decide(assetID, decision string) (*calmlens.Asset, er
 	status := section(section(a, "classification"), "moderation")["decision"]
 	applied := decision == OutcomePurged || (status != nil && status != decision)
 	if applied {
-		m.recordReview(a, decision, nil, nil)
+		m.recordReview(a, decision, nil, nil, nil)
 	} else {
 		m.settleReview(a)
-		m.recordDecided(a, mockReviewerActor, decision, status, false, nil, []any{}, review)
+		m.recordDecided(a, mockReviewerActor, decision, status, false, nil, []any{}, nil, review)
 		m.settleVersion(a)
 	}
-	m.recordReviewCompleted(a, mockReviewerActor, review, decision, applied, nil, []any{})
+	m.recordReviewCompleted(a, mockReviewerActor, review, decision, applied, nil, []any{}, nil)
 	return m.toAsset(a)
 }
 
@@ -703,7 +703,7 @@ func (m *MockServerClient) toAsset(a calmlens.JSON) (*calmlens.Asset, error) {
 // asset.review-completed when a decision through the API settled a waiting review. note is the reviewer's note, or nil
 // for the Decide test hook. A decision through the API (with its note) is the mock API key's; the
 // Decide test hook's is a reviewer's, whose user ID the mock doesn't know.
-func (m *MockServerClient) recordReview(a calmlens.JSON, decision string, note any, categories []any) {
+func (m *MockServerClient) recordReview(a calmlens.JSON, decision string, note any, categories []any, reason any) {
 	moderation := section(section(a, "classification"), "moderation")
 	previous := moderation["decision"]
 	review := m.pendingReviewOf(a)
@@ -718,7 +718,7 @@ func (m *MockServerClient) recordReview(a calmlens.JSON, decision string, note a
 	if categories == nil {
 		categories = []any{}
 	}
-	m.recordDecided(a, actor, decision, previous, true, note, categories, review)
+	m.recordDecided(a, actor, decision, previous, true, note, categories, reason, review)
 	if decision == OutcomePurged {
 		m.appendHistory(a, calmlens.JSON{"type": string(calmlens.AssetHistoryContentRemoved), "at": m.options.Now(), "actor": historyActor(actor), "reason": "policy"})
 		m.recordLifecycleEvent(string(calmlens.EventAssetContentRemoved), a, actor, "")
@@ -731,16 +731,19 @@ func (m *MockServerClient) recordReview(a calmlens.JSON, decision string, note a
 	if len(categories) > 0 {
 		facts = append(facts, calmlens.JSON{"key": string(calmlens.FactReviewerCategories), "value": categories})
 	}
+	if reason != nil {
+		facts = append(facts, calmlens.JSON{"key": string(calmlens.FactReason), "value": reason})
+	}
 	m.addDecisionEvent(decision, a, actor, facts)
 	if review != nil && note != nil {
-		m.recordReviewCompleted(a, actor, review, decision, true, note, categories)
+		m.recordReviewCompleted(a, actor, review, decision, true, note, categories, reason)
 	}
 	m.settleVersion(a)
 }
 
 // recordDecided adds a reviewer's decided entry to the asset's history: the review it settled,
 // if any, and whether it changed the decision.
-func (m *MockServerClient) recordDecided(a calmlens.JSON, actor calmlens.Actor, decision string, previous any, applied bool, note any, categories []any, review calmlens.JSON) {
+func (m *MockServerClient) recordDecided(a calmlens.JSON, actor calmlens.Actor, decision string, previous any, applied bool, note any, categories []any, reason any, review calmlens.JSON) {
 	var reviewID any
 	if review != nil {
 		reviewID = review["id"]
@@ -749,6 +752,9 @@ func (m *MockServerClient) recordDecided(a calmlens.JSON, actor calmlens.Actor, 
 		"type": string(calmlens.AssetHistoryDecided), "at": m.options.Now(), "actor": historyActor(actor),
 		"decision": decision, "previousDecision": previous, "applied": applied, "note": note,
 		"categories": categories, "reviewId": reviewID, "appealId": nil,
+	}
+	if reason != nil {
+		entry["reason"] = reason
 	}
 	m.appendHistory(a, entry)
 	if !applied {
@@ -759,14 +765,18 @@ func (m *MockServerClient) recordDecided(a calmlens.JSON, actor calmlens.Actor, 
 	moderation := section(section(a, "classification"), "moderation")
 	moderation["decidedBy"] = string(calmlens.ModerationDeciderReviewer)
 	moderation["flaggedCategories"] = categories
-	moderation["review"] = calmlens.JSON{
+	applies := calmlens.JSON{
 		"decision": decision, "categories": categories, "note": note, "at": entry["at"],
 		"actor": entry["actor"], "reviewId": reviewID, "appealId": nil,
 	}
+	if reason != nil {
+		applies["reason"] = reason
+	}
+	moderation["review"] = applies
 }
 
 // recordReviewCompleted records asset.review-completed for a settled review, like the API.
-func (m *MockServerClient) recordReviewCompleted(a calmlens.JSON, actor calmlens.Actor, review calmlens.JSON, decision string, applied bool, note any, categories []any) {
+func (m *MockServerClient) recordReviewCompleted(a calmlens.JSON, actor calmlens.Actor, review calmlens.JSON, decision string, applied bool, note any, categories []any, reason any) {
 	facts := []any{
 		assetNameFact(a),
 		calmlens.JSON{"key": string(calmlens.FactAssetType), "value": a["type"]},
@@ -779,6 +789,9 @@ func (m *MockServerClient) recordReviewCompleted(a calmlens.JSON, actor calmlens
 	}
 	if len(categories) > 0 {
 		facts = append(facts, calmlens.JSON{"key": string(calmlens.FactReviewerCategories), "value": categories})
+	}
+	if reason != nil {
+		facts = append(facts, calmlens.JSON{"key": string(calmlens.FactReason), "value": reason})
 	}
 	m.addEvent(string(calmlens.EventAssetReviewCompleted), string(calmlens.SeverityLow), a, actor, facts)
 }
@@ -867,40 +880,9 @@ func (m *MockServerClient) decideAsset(id string, body calmlens.JSON) (any, erro
 	if !assetIDPattern.MatchString(id) {
 		return nil, validation("validation/invalid-format", "assetId", id)
 	}
-	decision := text(body["decision"])
-	switch decision {
-	case OutcomeAllowed, OutcomeLimited, OutcomeAgeRestricted, OutcomeBlocked, OutcomePurged:
-	default:
-		return nil, validation("validation/invalid-value", "decision", field(body, "decision"))
-	}
-	note, isText := body["note"].(string)
-	note = strings.TrimSpace(note)
-	switch {
-	case !isText:
-		return nil, validation("validation/invalid-type", "note", field(body, "note"))
-	case note == "":
-		return nil, validation("validation/too-small", "note", note)
-	case len(utf16.Encode([]rune(note))) > maxDecisionNote:
-		return nil, validation("validation/too-big", "note", note)
-	}
-	var categories []any
-	if raw, given := body["categories"]; given {
-		list, isList := raw.([]any)
-		if !isList {
-			return nil, validation("validation/invalid-type", "categories", raw)
-		}
-		for i, category := range list {
-			if !slices.Contains(mockCategories, text(category)) {
-				return nil, validation("validation/invalid-value", "categories."+strconv.Itoa(i), category)
-			}
-			if slices.Index(list, category) != i {
-				return nil, validation("validation/invalid-value", "categories", raw)
-			}
-		}
-		categories = list
-	}
-	if decision == OutcomePurged && body["confirmPurge"] != true {
-		return nil, validation("validation/invalid-value", "confirmPurge", field(body, "confirmPurge"))
+	decision, note, categories, reason, err := readDecision(body, append([]string{OutcomePurged}, postDecisions...))
+	if err != nil {
+		return nil, err
 	}
 	a, err := m.asset(id)
 	if err != nil {
@@ -920,18 +902,68 @@ func (m *MockServerClient) decideAsset(id string, body calmlens.JSON) (any, erro
 		// the review.
 		review := m.pendingReviewOf(a)
 		m.settleReview(a)
-		if categories == nil {
-			categories = []any{}
-		}
-		m.recordDecided(a, mockAPIKeyActor(), decision, status, false, note, categories, review)
-		m.recordReviewCompleted(a, mockAPIKeyActor(), review, decision, false, note, categories)
+		m.recordDecided(a, mockAPIKeyActor(), decision, status, false, note, categories, reason, review)
+		m.recordReviewCompleted(a, mockAPIKeyActor(), review, decision, false, note, categories, reason)
 		m.settleVersion(a)
 		return a, nil
 	case decision != OutcomeBlocked && decision != OutcomePurged && contentPurged(a):
 		return nil, fail(calmlens.CodeAssetContentPurged)
 	}
-	m.recordReview(a, decision, note, categories)
+	m.recordReview(a, decision, note, categories, reason)
 	return a, nil
+}
+
+// postDecisions are the decisions a post can be given: every one but a purge.
+var postDecisions = []string{OutcomeAllowed, OutcomeLimited, OutcomeAgeRestricted, OutcomeBlocked}
+
+var decisionReasons = []string{"fake", "off-topic", "duplicate", "misleading", "legal", "other"}
+
+// readDecision reads a decision on an asset or a post as the API's schema does. Allowing records
+// no categories or reason, and reason is nil without one.
+func readDecision(body calmlens.JSON, decisions []string) (decision, note string, categories []any, reason any, err error) {
+	decision = text(body["decision"])
+	if !slices.Contains(decisions, decision) {
+		return "", "", nil, nil, validation("validation/invalid-value", "decision", field(body, "decision"))
+	}
+	raw, isText := body["note"].(string)
+	note = strings.TrimSpace(raw)
+	switch {
+	case !isText:
+		return "", "", nil, nil, validation("validation/invalid-type", "note", field(body, "note"))
+	case note == "":
+		return "", "", nil, nil, validation("validation/too-small", "note", note)
+	case len(utf16.Encode([]rune(note))) > maxDecisionNote:
+		return "", "", nil, nil, validation("validation/too-big", "note", note)
+	}
+	categories = []any{}
+	if raw, given := body["categories"]; given {
+		list, isList := raw.([]any)
+		if !isList {
+			return "", "", nil, nil, validation("validation/invalid-type", "categories", raw)
+		}
+		for i, category := range list {
+			if !slices.Contains(mockCategories, text(category)) {
+				return "", "", nil, nil, validation("validation/invalid-value", "categories."+strconv.Itoa(i), category)
+			}
+			if slices.Index(list, category) != i {
+				return "", "", nil, nil, validation("validation/invalid-value", "categories", raw)
+			}
+		}
+		categories = list
+	}
+	if raw, given := body["reason"]; given {
+		if err := checkEnum(raw, "reason", decisionReasons); err != nil {
+			return "", "", nil, nil, err
+		}
+		reason = raw
+	}
+	if decision == OutcomePurged && body["confirmPurge"] != true {
+		return "", "", nil, nil, validation("validation/invalid-value", "confirmPurge", field(body, "confirmPurge"))
+	}
+	if decision == OutcomeAllowed {
+		return decision, note, []any{}, nil, nil
+	}
+	return decision, note, categories, reason, nil
 }
 
 // settleReview settles a review the asset is waiting for: its pendingReview becomes null and the
@@ -1791,6 +1823,8 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"threads.update"}
 	case parts[0] == "posts" && method == "GET":
 		return []string{"posts.retrieve"}
+	case parts[0] == "posts" && suffix == "decisions":
+		return []string{"posts.decide"}
 	case parts[0] == "posts":
 		return []string{"posts.update"}
 	}
@@ -1865,7 +1899,7 @@ var mockOperations = []string{
 	"domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
 	"shareLinks.list", "shareLinks.iterate", "shareLinks.create", "shareLinks.retrieve", "shareLinks.update", "shareLinks.delete",
 	"threads.list", "threads.iterate", "threads.retrieve", "threads.update",
-	"posts.list", "posts.iterate", "posts.retrieve", "posts.update",
+	"posts.list", "posts.iterate", "posts.retrieve", "posts.update", "posts.decide",
 	"hashLists.list",
 	"hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update",
 	"hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
@@ -3055,7 +3089,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		"format": nil, "extension": nil, "sizeInBytes": nil, "checksums": nil,
 		// The mock decodes nothing, so the file's own details are unknown.
 		"width": nil, "height": nil, "durationSeconds": nil, "pageCount": nil,
-		"perceptualHash": nil, "perceptualHashQuality": nil, "metadata": nil, "extractedText": nil,
+		"perceptualHash": nil, "perceptualHashQuality": nil, "metadata": nil, "extractedText": nil, "maskedText": nil,
 		// Like the API, the rendered file and preview come with processing; the mock transcribes
 		// nothing, so it makes no captions.
 		"rendered": nil, "hls": nil, "captions": nil, "preview": nil,
@@ -3065,7 +3099,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	classification := calmlens.JSON{"status": string(calmlens.ClassificationStatusProcessing), "failureReason": nil, "updatedAt": now, "completedAt": nil, "progress": nil,
 		"testInput": false, "moderation": calmlens.JSON{"decision": nil, "history": []any{},
 			// Like the API, moderation's findings are null until moderation decides.
-			"decidedBy": nil, "flaggedCategories": []any{}, "automated": nil, "review": nil, "pendingReview": nil, "raw": nil,
+			"decidedBy": nil, "flaggedCategories": []any{}, "masked": false, "automated": nil, "review": nil, "pendingReview": nil, "raw": nil,
 			"regions": []any{}, "timeline": nil},
 		// Like the API, a feature's result is null until it has run.
 		"ocr": nil, "linkDetection": nil}
@@ -4262,6 +4296,7 @@ func (m *MockServerClient) removeContent(a calmlens.JSON, reason string, now int
 	content["removalReason"] = reason
 	content["updatedAt"] = now
 	content["extractedText"] = nil
+	content["maskedText"] = nil
 	content["metadata"] = nil
 	clearRendering(content)
 }
@@ -6235,6 +6270,13 @@ func (m *MockServerClient) authorStrikes() map[string][2]int64 {
 		decision := text(asJSON(section(a, "classification")["moderation"])["decision"])
 		if author == nil || number(a["createdAt"]) < number(author["createdAt"]) || (decision != string(calmlens.ModerationDecisionBlocked) && decision != string(calmlens.ModerationDecisionPurged)) {
 			continue
+		}
+		// A reviewer's reason alone, except a fake, is about the content rather than the author.
+		review := asJSON(asJSON(section(a, "classification")["moderation"])["review"])
+		if reason := text(review["reason"]); reason != "" && reason != string(calmlens.DecisionReasonFake) {
+			if categories, _ := review["categories"].([]any); len(categories) == 0 {
+				continue
+			}
 		}
 		at := int64(number(a["createdAt"]))
 		if updated, ok := asNumber(a["updatedAt"]); ok {

@@ -1,4 +1,4 @@
-import { D as RatingSummary, k as WidgetPost } from "./Discussions-BkOD65FM.js";
+import { D as RatingSummary, k as WidgetPost } from "./Discussions-BwIeDMOD.js";
 /** The header the email sign-in's Turnstile token travels in. */
 export declare const DISCUSSION_WIDGET_TURNSTILE_HEADER = "x-turnstile-token";
 export declare const discussionWidgetPaths: (projectId: string) => {

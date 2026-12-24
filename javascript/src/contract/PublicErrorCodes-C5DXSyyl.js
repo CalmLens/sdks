@@ -570,6 +570,11 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "This asset has no such resource: text and spreadsheets have no rendered version or preview, and documents, audio and video get theirs once processing makes them. Check the asset's `content.rendered` and `content.preview`, or request its original resource instead.",
 		status: 404
 	}),
+	ASSET_ORIGINAL_MASKED: new ErrorCode({
+		id: "asset/original-masked",
+		defaultMessage: "Words in this text are masked, so its original is available only to your project's API keys and the portal. Request its rendered resource instead.",
+		status: 403
+	}),
 	ASSET_NOT_FOUND: new ErrorCode({
 		id: "asset/not-found",
 		defaultMessage: "Asset not found",
@@ -859,11 +864,6 @@ const PUBLIC_ERROR_CODES = {
 		id: "post/edit-refused",
 		defaultMessage: "Moderation refused this edit, so the post keeps its earlier text. `details.categories` lists the categories it broke.",
 		status: 422
-	}),
-	POST_REMOVED_BY_MODERATION: new ErrorCode({
-		id: "post/removed-by-moderation",
-		defaultMessage: "Moderation removed this post, so its status follows its upload's decision. Allow the upload (`details.assetId`) with a reviewer decision to bring the post back.",
-		status: 409
 	}),
 	POST_NOT_VISIBLE: new ErrorCode({
 		id: "post/not-visible",

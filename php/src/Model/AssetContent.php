@@ -23,6 +23,8 @@ use CalmLens\CalmLensObject;
  * @property-read null|int $perceptualHashQuality
  * @property-read null|ContentMetadata $metadata
  * @property-read null|ExtractedText $extractedText
+ * @property-read null|string $maskedText the text to show other people, with each masked word replaced with `****`;
+ *     `extractedText` keeps the original
  * @property-read null|RenderedFile $rendered
  * @property-read null|HlsStream $hls
  * @property-read null|Captions $captions

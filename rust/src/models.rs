@@ -3079,6 +3079,9 @@ pub struct DecideAsset {
     /// `reviewer-categories`. Empty sends none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub categories: Vec<ClassificationCategory>,
+    /// Why, when no category says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<DecisionReason>,
     /// Must be `true` to purge: purging permanently deletes the stored content.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub confirm_purge: bool,
@@ -3092,6 +3095,7 @@ impl DecideAsset {
             decision: Default::default(),
             note: Default::default(),
             categories: Default::default(),
+            reason: Default::default(),
             confirm_purge: Default::default(),
         }
     }
@@ -3103,6 +3107,11 @@ impl DecideAsset {
         value: impl IntoIterator<Item = impl Into<ClassificationCategory>>,
     ) -> Self {
         self.categories = value.into_iter().map(Into::into).collect();
+        self
+    }
+    /// Why, when no category says it.
+    pub fn reason(mut self, value: impl Into<DecisionReason>) -> Self {
+        self.reason = Some(value.into());
         self
     }
     /// Must be `true` to purge: purging permanently deletes the stored content.
@@ -3123,6 +3132,7 @@ impl DecideAsset {
             decision: decision.into(),
             note: note.into(),
             categories: Vec::new(),
+            reason: None,
             confirm_purge: false,
         }
     }
@@ -4736,7 +4746,8 @@ string_enum! {
 string_enum! {
     /// Why an [`AssetHistoryEntry`] happened: for `review-requested`, why the asset joined the
     /// queue (`sampled`, `uncertain`, `reported` or `held`); for `content-removed`, why the
-    /// content was deleted (`policy` for a purge, `requested` on request).
+    /// content was deleted (`policy` for a purge, `requested` on request); for `decided`, why the
+    /// reviewer restricted it, one of [`DecisionReason`]'s values.
     AssetHistoryReason {
         /// Sampled by the project's sample rate.
         Sampled = "sampled",
@@ -4750,6 +4761,36 @@ string_enum! {
         Policy = "policy",
         /// Removed on request.
         Requested = "requested",
+        /// Fake, such as a review by someone who wasn't a customer.
+        Fake = "fake",
+        /// Not about the subject.
+        OffTopic = "off-topic",
+        /// Posted before.
+        Duplicate = "duplicate",
+        /// Misleading.
+        Misleading = "misleading",
+        /// Removed for a legal reason.
+        Legal = "legal",
+        /// Another reason, which the note gives.
+        Other = "other",
+    }
+}
+
+string_enum! {
+    /// Why a reviewer restricts an asset or post, when no moderation category says it.
+    DecisionReason {
+        /// Fake, such as a review by someone who wasn't a customer.
+        Fake = "fake",
+        /// Not about the subject.
+        OffTopic = "off-topic",
+        /// Posted before.
+        Duplicate = "duplicate",
+        /// Misleading.
+        Misleading = "misleading",
+        /// Removed for a legal reason.
+        Legal = "legal",
+        /// Another reason, which the note gives.
+        Other = "other",
     }
 }
 
@@ -4829,7 +4870,7 @@ pub struct AssetHistoryEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub review_id: Option<String>,
     /// `review-requested`: why the asset joined the queue; `content-removed`: why the content
-    /// was deleted.
+    /// was deleted; `decided`: why the reviewer restricted the asset, when they gave a reason.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<AssetHistoryReason>,
     /// `reported`: the report's note; `decided`: the reviewer's note.
@@ -4961,6 +5002,9 @@ pub struct AssetReviewDecision {
     /// The categories the reviewer said the asset breaks (empty when they picked none).
     #[serde(default)]
     pub categories: Vec<ClassificationCategory>,
+    /// Why, when the reviewer gave a reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<DecisionReason>,
     /// The reviewer's note.
     #[serde(default)]
     pub note: Option<String>,
@@ -5085,6 +5129,9 @@ pub struct AssetModeration {
     /// decision is in force, otherwise [`AssetAutomatedModeration::flagged_categories`].
     #[serde(default)]
     pub flagged_categories: Vec<ClassificationCategory>,
+    /// Whether strong swear words in a text asset are hidden from the people it is shown to;
+    /// [`AssetContent::masked_text`] has them replaced.
+    pub masked: bool,
     /// What automated moderation decided; `None` until it decides. A later applied review takes
     /// precedence in `decision`.
     #[serde(default)]
@@ -5176,6 +5223,10 @@ pub struct AssetContent {
     /// Text extracted from the content.
     #[serde(default)]
     pub extracted_text: Option<ExtractedText>,
+    /// The text to show other people, with each masked word replaced with `****`;
+    /// `extracted_text` keeps the original. `None` when nothing is masked.
+    #[serde(default)]
+    pub masked_text: Option<String>,
     /// The displayable file, served at the rendered resource: an image, a PDF, or browser-safe
     /// video or audio. `None` when the asset has none (text, spreadsheets and other files, or
     /// media not yet made browser-safe), once the content is removed and while the asset is held.
@@ -6197,6 +6248,10 @@ string_enum! {
         AttachmentCount = "attachment-count",
         /// The `removed-by` fact.
         RemovedBy = "removed-by",
+        /// The `removal-reason` fact.
+        RemovalReason = "removal-reason",
+        /// The `removal-categories` fact.
+        RemovalCategories = "removal-categories",
         /// The `imported` fact.
         Imported = "imported",
         /// The `skipped` fact.
@@ -12179,12 +12234,16 @@ string_enum! {
 }
 
 string_enum! {
-    /// A moderator's change to a post's status.
-    PostModeratorStatus {
+    /// A reviewer's decision on a post.
+    PostDecision {
+        /// Show the post.
+        Allowed = "allowed",
+        /// Show the post below the others.
+        Limited = "limited",
+        /// Take the post down; its content is only for people confirmed as adults.
+        AgeRestricted = "age-restricted",
         /// Take the post down.
-        Removed = "removed",
-        /// Restore a post a moderator took down.
-        Published = "published",
+        Blocked = "blocked",
     }
 }
 
@@ -12237,6 +12296,29 @@ pub struct PostAuthor {
     pub avatar_url: Option<String>,
 }
 
+/// Why a person removed a post, as their decision recorded it.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct PostRemoval {
+    /// Why, when the decision gave a reason.
+    #[serde(default)]
+    pub reason: Option<DecisionReason>,
+    /// The categories the decision said the post breaks (empty when it named none).
+    #[serde(default)]
+    pub categories: Vec<ClassificationCategory>,
+    /// The decision's note.
+    #[serde(default)]
+    pub note: Option<String>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<PostRemoval, _>")]
+    pub extra: HashMap<String, Value>,
+}
+
 /// A discussion post, in any status.
 #[cfg_attr(
     feature = "strict-contract",
@@ -12261,9 +12343,17 @@ pub struct DiscussionPost {
     pub author: PostAuthor,
     /// The text.
     pub body: String,
+    /// The text other people read, with strong swear words replaced with `****`, when the policy
+    /// masks them: show it instead of `body` to everyone but the author. `None` when nothing in
+    /// the post is masked.
+    #[serde(default)]
+    pub masked_body: Option<String>,
     /// Optional review headline.
     #[serde(default)]
     pub title: Option<String>,
+    /// The title other people read, like `masked_body`.
+    #[serde(default)]
+    pub masked_title: Option<String>,
     /// Optional star rating (1 to 5).
     #[serde(default)]
     pub rating: Option<u8>,
@@ -12274,6 +12364,9 @@ pub struct DiscussionPost {
     /// Who took it down, or None.
     #[serde(default)]
     pub removed_by: Option<PostRemovedBy>,
+    /// Why, for a post a person or API key removed.
+    #[serde(default)]
+    pub removal: Option<PostRemoval>,
     /// The upload that holds its text and attachments for moderation, or None.
     #[serde(default)]
     pub asset_id: Option<String>,
@@ -12427,8 +12520,7 @@ impl From<&String> for PostId {
     }
 }
 
-/// A moderator's changes to a post: feature it, take it down, or restore one a moderator
-/// took down. Taking it down doesn't change its upload's decision or give its author a strike.
+/// Changes to a post for [`PostsClient::update`](crate::PostsClient::update).
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -12443,9 +12535,6 @@ pub struct UpdatePost {
     /// Feature the post, or stop featuring it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub featured: Option<bool>,
-    /// `Removed` takes it down; `Published` restores one a moderator took down.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub status: Option<PostModeratorStatus>,
     /// The post's `revision` you last read; the update is refused with `post/changed` if the
     /// post changed since.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -12457,7 +12546,6 @@ impl UpdatePost {
         Self {
             post_id: post_id.into(),
             featured: None,
-            status: None,
             revision: None,
         }
     }
@@ -12466,14 +12554,62 @@ impl UpdatePost {
         self.featured = Some(value);
         self
     }
-    /// `Removed` takes it down; `Published` restores one a moderator took down.
-    pub fn status(mut self, value: impl Into<PostModeratorStatus>) -> Self {
-        self.status = Some(value.into());
-        self
-    }
     /// The post's `revision` you last read.
     pub fn revision(mut self, value: u64) -> Self {
         self.revision = Some(value);
+        self
+    }
+}
+
+/// A reviewer's decision on a post for [`PostsClient::decide`](crate::PostsClient::decide).
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct DecidePost {
+    /// The post ID.
+    #[serde(skip_serializing)]
+    pub post_id: String,
+    /// The decision to record. The post's `status` follows it.
+    pub decision: PostDecision,
+    /// Why the reviewer made this decision, 1 to 1499 characters after trimming.
+    pub note: String,
+    /// The categories the reviewer says the post breaks, each at most once. Empty sends none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub categories: Vec<ClassificationCategory>,
+    /// Why, when no category says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<DecisionReason>,
+}
+impl DecidePost {
+    /// Records `decision` on post `post_id` with `note`.
+    pub fn new(
+        post_id: impl Into<String>,
+        decision: impl Into<PostDecision>,
+        note: impl Into<String>,
+    ) -> Self {
+        Self {
+            post_id: post_id.into(),
+            decision: decision.into(),
+            note: note.into(),
+            categories: Vec::new(),
+            reason: None,
+        }
+    }
+    /// The categories the reviewer says the post breaks.
+    pub fn categories(
+        mut self,
+        value: impl IntoIterator<Item = impl Into<ClassificationCategory>>,
+    ) -> Self {
+        self.categories = value.into_iter().map(Into::into).collect();
+        self
+    }
+    /// Why, when no category says it.
+    pub fn reason(mut self, value: impl Into<DecisionReason>) -> Self {
+        self.reason = Some(value.into());
         self
     }
 }
@@ -13286,6 +13422,9 @@ pub struct CategoryPolicySettingsPatch {
     /// The category's restrictions, replacing the current list.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub restrictions: Patch<Vec<PolicyRule>>,
+    /// Profanity only: whether to hide strong swear words in text from the people it is shown to.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub mask: Patch<bool>,
 }
 impl CategoryPolicySettingsPatch {
     /// A patch that changes nothing yet; set its members with the methods below.
@@ -13307,6 +13446,11 @@ impl CategoryPolicySettingsPatch {
         self.restrictions = Patch::Value(value.into());
         self
     }
+    /// Profanity only: whether to hide strong swear words in text from the people it is shown to.
+    pub fn mask(mut self, value: bool) -> Self {
+        self.mask = Patch::Value(value);
+        self
+    }
 }
 impl From<CategoryPolicySettings> for CategoryPolicySettingsPatch {
     /// A patch that sets the category's action, allowances and restrictions.
@@ -13315,6 +13459,7 @@ impl From<CategoryPolicySettings> for CategoryPolicySettingsPatch {
             action: Patch::Value(settings.action),
             allowances: Patch::Value(settings.allowances),
             restrictions: Patch::Value(settings.restrictions),
+            mask: settings.mask.map_or(Patch::Missing, Patch::Value),
         }
     }
 }
@@ -13344,6 +13489,10 @@ pub struct CategoryPolicySettings {
     /// allowances.
     #[serde(default)]
     pub restrictions: Vec<PolicyRule>,
+    /// Profanity only: whether strong swear words in text are hidden from the people it is shown
+    /// to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mask: Option<bool>,
     /// Fields this SDK version does not know.
     #[serde(
         flatten,

@@ -419,6 +419,9 @@ private fun CommentItem(
     if (comment.status() == "pending") {
       Text(messages["pendingNote"], Modifier.testTag("comment.$id.note"), style = MaterialTheme.typography.bodySmall)
     }
+    if (comment.own() && comment.masked() && !removed) {
+      Text(messages["maskedNote"], Modifier.testTag("comment.$id.note"), style = MaterialTheme.typography.bodySmall)
+    }
     if (!removed) {
       Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (thread.reactions()) {
@@ -762,12 +765,8 @@ internal class CommentsState(
       "post" -> {
         val arrived = message.post()
         if (find(arrived.id()) != null) {
-          // Keep what this reader knows: their own like, whether it's theirs, and the replies loaded.
-          replace(arrived.id()) { shown ->
-            Comment(arrived.id(), arrived.parentId(), arrived.depth(), arrived.authorId(), arrived.authorName(), arrived.authorAvatarUrl(),
-              arrived.body(), arrived.attachments(), arrived.status(), arrived.featured(), arrived.likes(), shown.liked(), shown.own(),
-              arrived.replyCount(), arrived.createdAt(), arrived.editedAt(), shown.replies())
-          }
+          // Keep what this reader knows: their own like and words, whether it's theirs, and the replies loaded.
+          replace(arrived.id()) { it.withLive(arrived) }
         } else if (isVisible(arrived)) {
           insert(arrived)
         }

@@ -1,6 +1,6 @@
 import "./esm-EXxDXn3p.js";
-import "./index.browser-CuPFTM1E.js";
 import { t as lazySchema } from "./LazySchema-DaupBqqA.js";
+import "./index.browser-CuPFTM1E.js";
 import * as zod from "zod";
 // packages/shared/src/AssetModerationDecision.ts
 /**

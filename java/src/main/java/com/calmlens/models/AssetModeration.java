@@ -12,6 +12,7 @@ public final class AssetModeration extends CalmLensObject {
   @Required private List<AssetHistoryEntry> history;
   private ModerationDecider decidedBy;
   @Required private List<ModerationCategory> flaggedCategories;
+  @Required private Boolean masked;
   private AssetAutomatedModeration automated;
   private AssetReviewDecision review;
   private AssetPendingReview pendingReview;
@@ -32,6 +33,9 @@ public final class AssetModeration extends CalmLensObject {
 
   /** @return the categories the decision in force applies for: the reviewer's categories when a reviewer's decision is in force, otherwise {@link AssetAutomatedModeration#getFlaggedCategories()} */
   public List<ModerationCategory> getFlaggedCategories() { return required(flaggedCategories, "flaggedCategories"); }
+
+  /** @return whether strong swear words in a text asset are hidden from the people it is shown to; {@link AssetContent#getMaskedText()} has them replaced */
+  public boolean getMasked() { return required(masked, "masked"); }
 
   /** @return what automated moderation decided; empty until it decides */
   public Optional<AssetAutomatedModeration> getAutomated() { return Optional.ofNullable(automated); }

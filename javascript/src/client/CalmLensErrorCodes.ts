@@ -59,6 +59,7 @@ export const API_ERROR_CODES = {
   IDEMPOTENCY_KEY_REUSED: "idempotency/key-reused",
   IDEMPOTENCY_REQUEST_IN_PROGRESS: "idempotency/request-in-progress",
   ASSET_NO_RENDERED_VERSION: "asset/no-rendered-version",
+  ASSET_ORIGINAL_MASKED: "asset/original-masked",
   ASSET_NOT_FOUND: "asset/not-found",
   ASSET_NOT_AVAILABLE: "asset/not-available",
   PROJECT_NOT_FOUND: "project/not-found",
@@ -117,7 +118,6 @@ export const API_ERROR_CODES = {
   POST_PARENT_NOT_FOUND: "post/parent-not-found",
   POST_ALREADY_REVIEWED: "post/already-reviewed",
   POST_EDIT_REFUSED: "post/edit-refused",
-  POST_REMOVED_BY_MODERATION: "post/removed-by-moderation",
   POST_NOT_VISIBLE: "post/not-visible",
   POST_RATE_LIMITED: "post/rate-limited",
   AUTHOR_SESSION_REQUIRED: "author/session-required",
@@ -418,6 +418,10 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 404,
     message: "This asset has no such resource: text and spreadsheets have no rendered version or preview, and documents, audio and video get theirs once processing makes them. Check the asset's `content.rendered` and `content.preview`, or request its original resource instead.",
   },
+  "asset/original-masked": {
+    status: 403,
+    message: "Words in this text are masked, so its original is available only to your project's API keys and the portal. Request its rendered resource instead.",
+  },
   "asset/not-found": {
     status: 404,
     message: "Asset not found",
@@ -649,10 +653,6 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "post/edit-refused": {
     status: 422,
     message: "Moderation refused this edit, so the post keeps its earlier text. `details.categories` lists the categories it broke.",
-  },
-  "post/removed-by-moderation": {
-    status: 409,
-    message: "Moderation removed this post, so its status follows its upload's decision. Allow the upload (`details.assetId`) with a reviewer decision to bring the post back.",
   },
   "post/not-visible": {
     status: 409,

@@ -11,12 +11,14 @@ public final class PolicyCategorySettingsParams extends ApiParams {
   @Required private final @Nullable PolicyAction action;
   @Required private final @Nullable List<PolicyRuleParams> allowances;
   @Required private final @Nullable List<PolicyRuleParams> restrictions;
+  private final @Nullable Boolean mask;
 
   private PolicyCategorySettingsParams(Builder builder) {
     super(builder);
     this.action = builder.action;
     this.allowances = builder.allowances;
     this.restrictions = builder.restrictions;
+    this.mask = builder.mask;
   }
 
   /** @return a builder with nothing set */
@@ -31,11 +33,15 @@ public final class PolicyCategorySettingsParams extends ApiParams {
   /** @return rules that tighten it; empty when unset */
   public java.util.Optional<List<PolicyRuleParams>> getRestrictions() { return java.util.Optional.ofNullable(restrictions); }
 
+  /** @return profanity only: whether to hide strong swear words in text from the people it is shown to; empty when unset */
+  public java.util.Optional<Boolean> getMask() { return java.util.Optional.ofNullable(mask); }
+
   /** Builds {@link PolicyCategorySettingsParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable PolicyAction action;
     private @Nullable List<PolicyRuleParams> allowances;
     private @Nullable List<PolicyRuleParams> restrictions;
+    private @Nullable Boolean mask;
 
     private Builder() {}
 
@@ -56,6 +62,12 @@ public final class PolicyCategorySettingsParams extends ApiParams {
      * @return this builder
      */
     public Builder setRestrictions(@Nullable List<PolicyRuleParams> value) { this.restrictions = value == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(value)); return this; }
+
+    /**
+     * @param value profanity only: whether to hide strong swear words in text from the people it is shown to; null unsets it
+     * @return this builder
+     */
+    public Builder setMask(@Nullable Boolean value) { this.mask = value; return this; }
 
     /**
      * @return the params

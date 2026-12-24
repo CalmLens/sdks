@@ -369,7 +369,7 @@ const (
 //   - AssetHistoryReported: ReviewID (the review the report joined), Note and ReporterID.
 //   - AssetHistoryDecided: Decision, PreviousDecision, Applied (false when the decision was
 //     confirmed without changing it), Note, Categories (those the reviewer said it breaks),
-//     ReviewID and AppealID.
+//     Reason (a DecisionReason, when they gave one), ReviewID and AppealID.
 //   - AssetHistoryContentRemoved: Reason ("policy" for a purge or "requested").
 type AssetHistoryEntry struct {
 	responseJSON
@@ -385,7 +385,8 @@ type AssetHistoryEntry struct {
 	// Source is what made the automated decision, one of the DecisionSource constants.
 	Source     *DecisionSource `json:"source,omitempty"`
 	Categories []Category      `json:"categories,omitempty"`
-	// Reason is why the asset joined the queue, or why its content was removed.
+	// Reason is why the asset joined the queue, why its content was removed or why a reviewer
+	// restricted it.
 	Reason              *AssetHistoryReason `json:"reason,omitempty"`
 	UncertainCategories []Category          `json:"uncertainCategories,omitempty"`
 	ReviewID            *string             `json:"reviewId,omitempty"`
@@ -396,7 +397,8 @@ type AssetHistoryEntry struct {
 }
 
 // AssetHistoryReason is why an asset joined the review queue (sampled, uncertain, reported or
-// held when it arrived) or why its content was removed (policy or requested).
+// held when it arrived), why its content was removed (policy or requested) or why a reviewer
+// restricted it.
 type AssetHistoryReason string
 
 const (
@@ -406,6 +408,26 @@ const (
 	AssetHistoryReasonHeld      AssetHistoryReason = "held"
 	AssetHistoryReasonPolicy    AssetHistoryReason = "policy"
 	AssetHistoryReasonRequested AssetHistoryReason = "requested"
+	// The reasons of an AssetHistoryDecided entry are the DecisionReason values.
+	AssetHistoryReasonFake       AssetHistoryReason = "fake"
+	AssetHistoryReasonOffTopic   AssetHistoryReason = "off-topic"
+	AssetHistoryReasonDuplicate  AssetHistoryReason = "duplicate"
+	AssetHistoryReasonMisleading AssetHistoryReason = "misleading"
+	AssetHistoryReasonLegal      AssetHistoryReason = "legal"
+	AssetHistoryReasonOther      AssetHistoryReason = "other"
+)
+
+// DecisionReason is why a reviewer restricts an asset or post, when no moderation category says it.
+type DecisionReason string
+
+// Reasons for a reviewer's decision.
+const (
+	DecisionReasonFake       DecisionReason = "fake"
+	DecisionReasonOffTopic   DecisionReason = "off-topic"
+	DecisionReasonDuplicate  DecisionReason = "duplicate"
+	DecisionReasonMisleading DecisionReason = "misleading"
+	DecisionReasonLegal      DecisionReason = "legal"
+	DecisionReasonOther      DecisionReason = "other"
 )
 
 // AssetHistoryActor is who did what an AssetHistoryEntry records.
@@ -434,6 +456,9 @@ type AssetModeration struct {
 	// FlaggedCategories are the categories the decision in force applies for: the reviewer's
 	// categories when a reviewer's decision is in force, otherwise Automated.FlaggedCategories.
 	FlaggedCategories []Category `json:"flaggedCategories"`
+	// Masked is whether strong swear words in a text asset are hidden from the people it is shown
+	// to; AssetContent.MaskedText has them replaced.
+	Masked bool `json:"masked"`
 	// Automated is what automated moderation decided; nil until it decides. A later applied
 	// review takes precedence in Decision.
 	Automated *AssetAutomatedModeration `json:"automated"`
@@ -485,7 +510,9 @@ type AssetReviewDecision struct {
 	responseJSON
 	Decision   ModerationDecision `json:"decision"`
 	Categories []Category         `json:"categories"`
-	Note       *string            `json:"note"`
+	// Reason is why, when the reviewer gave a reason.
+	Reason *DecisionReason `json:"reason,omitempty"`
+	Note   *string         `json:"note"`
 	// At is when the reviewer decided, in unix milliseconds.
 	At       int64             `json:"at"`
 	Actor    AssetHistoryActor `json:"actor"`
@@ -596,6 +623,9 @@ type AssetContent struct {
 	// asset is held.
 	Metadata      *FileMetadata  `json:"metadata"`
 	ExtractedText *ExtractedText `json:"extractedText"`
+	// MaskedText is the text to show other people, with each masked word replaced with ****;
+	// ExtractedText keeps the original. It is nil when nothing is masked.
+	MaskedText *string `json:"maskedText"`
 	// Rendered is the displayable file CalmLens serves at ResourceRendered; nil when the asset
 	// has none (yet), once the content is removed and while a safety hold is on.
 	Rendered *AssetRendered `json:"rendered"`
@@ -1417,8 +1447,10 @@ type DecideAssetOptions struct {
 	Note     string             `json:"note"`
 	// Categories are those the reviewer says the asset breaks, each at most once. They are kept
 	// in the asset's history and sent as the decision event's reviewer-categories fact.
-	Categories   []Category `json:"categories,omitempty"`
-	ConfirmPurge bool       `json:"confirmPurge,omitempty"`
+	Categories []Category `json:"categories,omitempty"`
+	// Reason is why, when no category says it.
+	Reason       DecisionReason `json:"reason,omitempty"`
+	ConfirmPurge bool           `json:"confirmPurge,omitempty"`
 	Params       `json:"-"`
 }
 

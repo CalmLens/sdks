@@ -296,7 +296,7 @@ class MockDecision:
                     for qualifier, some in qualifiers}
         flagged = [category for category, value in evaluated if action(value) != "allow"]
         return {"raw": {"categories": categories, "hashMatches": []},
-            "decidedBy": "automated", "flaggedCategories": list(flagged), "review": None,
+            "decidedBy": "automated", "flaggedCategories": list(flagged), "masked": False, "review": None,
             "automated": {"decision": status, "categories": {category: {
                 "score": value, "action": action(value),
                 "source": {"kind": "default" if value >= 0.5 else "below-threshold"},
@@ -923,6 +923,7 @@ _MOCK_THUMBHASH = "1QcSHQRnh493V4dIh4eXh1h4kJUI"
 _MAX_SEARCH_LIMIT = 20
 _MAX_SEARCH_QUERY_LENGTH = 200
 _REVIEW_DECISIONS = ("allowed", "limited", "age-restricted", "blocked", "purged")
+_DECISION_REASONS = ("fake", "off-topic", "duplicate", "misleading", "legal", "other")
 _MAX_DECISION_NOTE_LENGTH = 1499
 #: The ID of every mock API key, as the ``id`` of the ``actor`` and ``decidedBy`` its requests
 #: record, where CalmLens gives your key's own ID.
@@ -1060,7 +1061,7 @@ _OPERATIONS = frozenset({
     "shareLinks.list", "shareLinks.iterate", "shareLinks.create", "shareLinks.retrieve", "shareLinks.update",
     "shareLinks.delete",
     "threads.list", "threads.iterate", "threads.retrieve",
-    "threads.update", "posts.list", "posts.iterate", "posts.retrieve", "posts.update",
+    "threads.update", "posts.list", "posts.iterate", "posts.retrieve", "posts.update", "posts.decide",
     "policies.list", "policies.iterate", "policies.retrieve", "policies.create",
     "policies.update", "policies.reset", "policies.upgrade", "policies.setAutomaticUpdates", "policies.delete",
     "policies.retrieveAssigned", "policies.assign", "lenses.list", "lenses.iterate", "lenses.create",
@@ -2656,7 +2657,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 value["sequence"] = self._asset_event_sequences.get(value["id"], 0)
 
     def _record_decision(self, record: dict[str, Any], decision: str, note: str | None, by_api_key: bool,
-                         categories: list[str] | None = None) -> None:
+                         categories: list[str] | None = None, reason: str | None = None) -> None:
         """Apply a reviewer's decision like ``decideAssetManually`` in the API: the status, a
         ``decided`` history entry and the ``review`` that repeats it, then (for ``purged``) the content removal, its history entry and
         its event, then ``asset.<decision>``. A decision through the API is the API key's and
@@ -2668,8 +2669,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
         waiting = self._pending_review_of(record)
         self._apply_outcome(record, decision, "requested")
         now = self.now()
-        # Allowing records no categories.
+        # Allowing records no categories or reason.
         categories = [] if decision == "allowed" else list(dict.fromkeys(categories or []))
+        reason = None if decision == "allowed" else reason
+        given = {"reason": reason} if reason else {}
         actor = _MOCK_API_KEY_ACTOR if by_api_key else _MOCK_REVIEWER_ACTOR
         history_actor = _MOCK_API_KEY_HISTORY_ACTOR if by_api_key else _MOCK_REVIEWER_HISTORY_ACTOR
         # Like the API: the human review queue's decision settles its review, and so does the app's
@@ -2681,11 +2684,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
             self._pending_reviews.pop(record["id"], None)
         entry = {"type": "decided", "at": now, "actor": dict(history_actor), "decision": decision,
                  "previousDecision": previous, "applied": True, "note": note, "categories": categories,
-                 "reviewId": waiting["id"] if waiting else None, "appealId": None}
+                 **given, "reviewId": waiting["id"] if waiting else None, "appealId": None}
         self._append_history(record, entry)
         # Like the API: the applied decision is the reviewer's, and its categories say why it applies.
         moderation.update(decidedBy="reviewer", flaggedCategories=list(categories), review={
-            "decision": decision, "categories": list(categories), "note": note, "at": now,
+            "decision": decision, "categories": list(categories), **given, "note": note, "at": now,
             "actor": dict(history_actor), "reviewId": entry["reviewId"], "appealId": None})
         if decision == "purged":
             self._append_history(record, {"type": "content-removed", "at": now, "actor": dict(history_actor),
@@ -2700,13 +2703,15 @@ class MockCalmLensServerClient(CalmLensServerClient):
                                 "url": f"https://calmlens.com/go/asset/{record['id']}"},
                                *([{"key": "reviewer-name", "value": _API_KEY_REVIEWER_NAME}] if by_api_key else []),
                                *([{"key": "reviewer-categories", "value": categories}] if categories else []),
+                               *([{"key": "reason", "value": reason}] if reason else []),
                                {"key": "note", "value": note}]))
         if by_api_key and waiting is not None:
-            self._review_completed(record, waiting, decision, True, categories, note)
+            self._review_completed(record, waiting, decision, True, categories, note, reason=reason)
         self._settle_version(record)
 
     def _review_completed(self, record: dict[str, Any], review: dict[str, Any], decision: str, applied: bool,
-                          categories: list[str], note: str | None, by_reviewer: bool = False) -> None:
+                          categories: list[str], note: str | None, by_reviewer: bool = False,
+                          reason: str | None = None) -> None:
         """Settle the waiting review like the API, with ``asset.review-completed``: by the API key,
         or by a reviewer in the queue, who has no name in the mock."""
         self._pending_reviews.pop(record["id"], None)
@@ -2716,13 +2721,15 @@ class MockCalmLensServerClient(CalmLensServerClient):
             {"key": "review-id", "value": review["id"]}, {"key": "decision", "value": decision},
             {"key": "applied-to-asset", "value": applied}, {"key": "reviewer-name", "value": None if by_reviewer else _API_KEY_REVIEWER_NAME},
             *([{"key": "reviewer-categories", "value": categories}] if categories else []),
+            *([{"key": "reason", "value": reason}] if reason else []),
             {"key": "note", "value": note}])
 
-    def _decide_request(self, asset: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
-        """``POST /assets/:id/decisions`` as the API validates and applies it. An asset still
-        uploading or processing is refused with ``asset/processing``."""
+    @staticmethod
+    def _read_decision(body: dict[str, Any], decisions: Sequence[str]) -> tuple[str, str, list[str] | None, str | None]:
+        """A decision on an asset or a post as the API's schema reads it: the decision, note,
+        categories and reason."""
         decision = body.get("decision", _ABSENT)
-        if decision not in _REVIEW_DECISIONS:
+        if decision not in decisions:
             raise _invalid_field("validation/invalid-value", "decision", decision)
         note = body.get("note", _ABSENT)
         if not isinstance(note, str):
@@ -2743,8 +2750,17 @@ class MockCalmLensServerClient(CalmLensServerClient):
                     raise _invalid_field("validation/invalid-value", f"categories.{index}", category)
             if len(set(categories)) != len(categories):
                 raise _invalid_field("validation/invalid-value", "categories", categories)
+        reason = body.get("reason", _ABSENT)
+        if reason is not _ABSENT:
+            _check_enum(reason, "reason", _DECISION_REASONS)
         if decision == "purged" and body.get("confirmPurge") is not True:
             raise _invalid_field("validation/invalid-value", "confirmPurge", body.get("confirmPurge", _ABSENT))
+        return decision, note, categories, None if reason is _ABSENT else reason
+
+    def _decide_request(self, asset: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
+        """``POST /assets/:id/decisions`` as the API validates and applies it. An asset still
+        uploading or processing is refused with ``asset/processing``."""
+        decision, note, categories, reason = self._read_decision(body, _REVIEW_DECISIONS)
         if asset["upload"]["status"] == "uploading" or asset["classification"]["status"] == "processing":
             raise _Failure(error_codes.ASSET_PROCESSING)
         status = asset["classification"]["moderation"]["decision"]
@@ -2757,17 +2773,18 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if waiting is None:
                 raise _Failure(error_codes.ASSET_DECISION_UNCHANGED)
             recorded = [] if decision == "allowed" else list(dict.fromkeys(categories or []))
+            reason = None if decision == "allowed" else reason
             asset["classification"]["moderation"]["pendingReview"] = None
             self._append_history(asset, {
                 "type": "decided", "at": self.now(), "actor": dict(_MOCK_API_KEY_HISTORY_ACTOR),
                 "decision": decision, "previousDecision": decision, "applied": False, "note": note,
-                "categories": recorded, "reviewId": waiting["id"], "appealId": None})
-            self._review_completed(asset, waiting, decision, False, recorded, note)
+                "categories": recorded, **({"reason": reason} if reason else {}), "reviewId": waiting["id"], "appealId": None})
+            self._review_completed(asset, waiting, decision, False, recorded, note, reason=reason)
             self._settle_version(asset)
             return asset
         if status == "purged" and decision != "blocked":
             raise _Failure(error_codes.ASSET_CONTENT_PURGED)
-        self._record_decision(asset, decision, note, True, categories)
+        self._record_decision(asset, decision, note, True, categories, reason)
         return asset
 
     def _external_id_holder(self, external_id: str, except_id: str | None = None) -> dict[str, Any] | None:
@@ -3015,6 +3032,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                     return ["hashLists.listEntries", "hashLists.iterateEntries"] if method == "GET" else ["hashLists.addEntry"]
                 return []
             return ["hashLists." + by_method.get(method, "")]
+        if resource == "posts" and suffix == "decisions":
+            return ["posts.decide"] if method == "POST" else []
         if resource in ("threads", "posts"):
             return [] if suffix else [f"{resource}." + by_method.get(method, "")]
         if resource != "assets":
@@ -3664,7 +3683,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                         "width": None, "height": None, "durationSeconds": None, "pageCount": None,
                         "perceptualHash": None, "perceptualHashQuality": None, "metadata": None,
                         # Like the API, the rendered file and preview come with processing.
-                        "extractedText": None, **_NO_RENDERING},
+                        "extractedText": None, "maskedText": None, **_NO_RENDERING},
             "upload": {"status": "completed" if final else "uploading", "updatedAt": now,
                        "partsReceived": None if final else 1},
             # An open bundle waits until it is completed.
@@ -3674,7 +3693,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                                "completedAt": None, "progress": None, "testInput": False,
                                # Like the API, every moderation field is null until moderation decides.
                                "moderation": {"decision": None, "history": [], "decidedBy": None,
-                                              "flaggedCategories": [], "automated": None, "review": None,
+                                              "flaggedCategories": [], "masked": False, "automated": None, "review": None,
                                               "pendingReview": None, "regions": [],
                                               "raw": None, "timeline": None},
                                # A feature's result is null until it has run.
@@ -4274,7 +4293,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if remove:
             self.image_storage.content.pop(asset["id"], None)
             content.update(status="removed", removalReason=purge_reason if purge else "retention", updatedAt=now,
-                           extractedText=None, metadata=None, **_NO_RENDERING)
+                           extractedText=None, maskedText=None, metadata=None, **_NO_RENDERING)
             asset["context"] = None
         asset["classification"].update(status=status, updatedAt=now, completedAt=now if decided else None,
                                        failureReason="processing-error" if outcome == "failed" else None)
@@ -4746,7 +4765,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if content["status"] == "removed":
             content.update(_NO_RENDERING)
         else:
-            content.update(status="removed", removalReason="requested", updatedAt=now, extractedText=None,
+            content.update(status="removed", removalReason="requested", updatedAt=now, extractedText=None, maskedText=None,
                            metadata=None, **_NO_RENDERING)
             asset["context"] = None
             asset["updatedAt"] = now
@@ -4824,6 +4843,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._post_view(self._post(identifier))
         if route == "PATCH posts/":
             return self._update_post(identifier, body)
+        if route == "POST posts/decisions":
+            return self._decide_post(identifier, body)
         raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
 
     def _site_folder_id(self, folder_id: Any, path: str = "settings.defaultFolderId") -> str | None:
@@ -5067,6 +5088,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                     "rating": line["rating"],
                     "verified": False if line["status"] == "deleted" else line["verified"],
                     "status": line["status"], "removedBy": "moderator" if line["status"] == "removed" else None,
+                    "removal": None,
                     "featured": False, "likes": 0, "source": "imported", "importId": line["id"],
                     "createdAt": line["createdAt"], "editedAt": None, "revision": 1, "updatedAt": self.now()}
             self._posts[post["id"]] = post
@@ -5090,6 +5112,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             post["removedBy"] = post["removedBy"] or "moderator"
         elif status == "deleted":
             post["removedBy"] = None
+            post["removal"] = None
         post.update(status=status, body=text, revision=post["revision"] + 1, updatedAt=self.now())
         return True
 
@@ -5234,7 +5257,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
                            "avatarUrl": None},
                 "body": post["body"], "title": post.get("title"), "rating": post.get("rating"),
                 "verified": bool(post.get("verified", False)), "attachments": [], "status": post["status"],
-                "removedBy": post["removedBy"],
+                "removedBy": post["removedBy"], "removal": copy.deepcopy(post["removal"]),
+                # The mock masks no words.
+                "maskedBody": None, "maskedTitle": None,
                 "assetId": None, "featured": post["featured"], "likes": post["likes"], "replyCount": replies,
                 "source": post["source"], "createdAt": post["createdAt"], "editedAt": post["editedAt"],
                 "revision": post["revision"]}
@@ -5258,32 +5283,37 @@ class MockCalmLensServerClient(CalmLensServerClient):
         page["items"] = [self._post_view(post) for post in page["items"]]
         return page
 
+    def _decide_post(self, post_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        """``POST /posts/:postId/decisions``: the mock's posts are imported without an asset, so the
+        decision is kept on the post itself."""
+        decision, note, categories, reason = self._read_decision(
+            body, [option for option in _REVIEW_DECISIONS if option != "purged"])
+        post = self._post(post_id)
+        if post["status"] == "deleted":
+            raise _Failure(error_codes.POST_NOT_FOUND)
+        status = {"allowed": "published", "limited": "limited"}.get(decision, "removed")
+        if status == post["status"]:
+            raise _Failure(error_codes.ASSET_DECISION_UNCHANGED)
+        removed = status == "removed"
+        post.update(status=status, removedBy="moderator" if removed else None,
+                    removal={"reason": reason, "categories": list(categories or []), "note": note} if removed else None,
+                    revision=post["revision"] + 1, updatedAt=self.now())
+        return self._post_view(post)
+
     def _update_post(self, post_id: str, body: dict[str, Any]) -> dict[str, Any]:
-        """``PATCH /posts/:postId``: ``featured`` features it; ``removed`` takes it down as a
-        moderator, and ``published`` restores only a post a moderator took down."""
-        _reject_unknown_keys(body, "", ("featured", "status", "revision"))
+        """``PATCH /posts/:postId``: ``featured`` features it."""
+        _reject_unknown_keys(body, "", ("featured", "revision"))
         if "featured" in body and not isinstance(body["featured"], bool):
             raise _invalid_field("validation/invalid-type", "featured", body["featured"])
-        status = body.get("status", _ABSENT)
-        if status is not _ABSENT:
-            _check_enum(status, "status", ("removed", "published"))
         revision = self._check_positive_revision(body)
         post = self._post(post_id)
         if revision is not None and revision != post["revision"]:
             raise _Failure(error_codes.POST_CHANGED)
-        next_status, removed_by = post["status"], post["removedBy"]
-        status_changed = False
-        if status == "removed" and post["status"] != "deleted":
-            next_status, removed_by, status_changed = "removed", "moderator", True
-        elif status == "published" and post["removedBy"] == "moderator":
-            next_status, removed_by, status_changed = "published", None, True
-        if body.get("featured") is True and next_status not in ("published", "limited"):
+        if body.get("featured") is True and post["status"] not in ("published", "limited"):
             raise _Failure(error_codes.POST_NOT_VISIBLE)
         was_featured = post["featured"]
-        if "featured" in body or status_changed:
-            if "featured" in body:
-                post["featured"] = body["featured"]
-            post.update(status=next_status, removedBy=removed_by, revision=post["revision"] + 1, updatedAt=self.now())
+        if "featured" in body:
+            post.update(featured=body["featured"], revision=post["revision"] + 1, updatedAt=self.now())
         if post["featured"] != was_featured:
             thread = self._threads.get(post["threadId"])
             self._record_event(
@@ -5336,7 +5366,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         now = self.now()
         for post in self._posts.values():
             if post["authorId"] == author_id and post["status"] != "deleted":
-                post.update(status="deleted", body="", removedBy=None, updatedAt=now)
+                post.update(status="deleted", body="", removedBy=None, removal=None, updatedAt=now)
 
     # Hash lists: kept in memory for the mock's lifetime. Uploads aren't matched against them.
 
@@ -5376,6 +5406,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
             decision = asset["classification"]["moderation"]["decision"]
             if owner is None or asset.get("parentId") or asset["createdAt"] < owner["createdAt"] \
                     or decision not in ("blocked", "purged"):
+                continue
+            # A reviewer's reason alone, except a fake, is about the content rather than the author.
+            review = asset["classification"]["moderation"].get("review") or {}
+            if review.get("reason") not in (None, "fake") and not review["categories"]:
                 continue
             owner["strikes"] += 1
             owner["lastStrikeAt"] = max(owner["lastStrikeAt"] or 0, asset.get("updatedAt") or asset["createdAt"])

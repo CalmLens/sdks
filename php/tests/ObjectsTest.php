@@ -150,7 +150,7 @@ final class ObjectsTest extends TestCase
 
     /**
      * A model's `FIELDS` names exactly the nested model of each property its docblock types as one:
-     * a class, a `list` of them, or an array keyed by name.
+     * a class, a `list` of them, or an array keyed by name (`*`, with the keys whose class differs).
      */
     #[DataProvider('models')]
     public function testFieldsMatchThePropertyDocblocks(string $class): void
@@ -183,6 +183,16 @@ final class ObjectsTest extends TestCase
                 $item = self::nestedModel(end($member->genericTypes), $scope, $resolver);
                 if ($item !== null) {
                     return $member->type->name === 'list' ? [$item] : ['*' => $item];
+                }
+            }
+            if ($member instanceof PHPStan\PhpDocParser\Ast\Type\ArrayShapeNode) {
+                $items = [];
+                foreach ($member->items as $entry) {
+                    $items[trim((string) $entry->keyName, "'")] = self::nestedModel($entry->valueType, $scope, $resolver);
+                }
+                $shared = reset($items);
+                if ($shared !== null && $shared !== false) {
+                    return ['*' => $shared] + array_filter($items, fn (mixed $item) => $item !== $shared);
                 }
             }
         }

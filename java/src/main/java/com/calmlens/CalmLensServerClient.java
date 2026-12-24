@@ -3834,18 +3834,35 @@ public final class CalmLensServerClient implements AutoCloseable {
       return c.decode(c.json("GET", "/posts/" + id(postId), null, null), DiscussionPost.class);
     }
 
-    /** @param postId the post @param params whether it is featured, and {@code removed} to take it down or {@code published} to restore one a moderator took down @return the post */
+    /** @param postId the post @param params whether it is featured @return the post */
     public DiscussionPost update(String postId, DiscussionPostUpdateParams params) { return update(postId, params, null); }
 
     /**
      * @param postId the post
-     * @param params whether it is featured, and {@code removed} to take it down or {@code published} to restore one a moderator took down
+     * @param params whether it is featured
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the post
      */
     public DiscussionPost update(String postId, DiscussionPostUpdateParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "posts.update");
       return c.decode(c.json("PATCH", "/posts/" + id(postId), null, encode(required(params))), DiscussionPost.class);
+    }
+
+    /** Takes a post down, limits it or brings it back, by recording a reviewer's decision on its asset as {@link AssetService#decide(String, AssetDecideParams)} does. @param postId the post @param params the decision and why @return the post, whose status follows the decision */
+    public DiscussionPost decide(String postId, DiscussionPostDecideParams params) { return decide(postId, params, null); }
+
+    /**
+     * Takes a post down, limits it or brings it back, by recording a reviewer's decision on its asset
+     * as {@link AssetService#decide(String, AssetDecideParams)} does.
+     *
+     * @param postId the post
+     * @param params the decision and why
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the post, whose status follows the decision
+     */
+    public DiscussionPost decide(String postId, DiscussionPostDecideParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "posts.decide");
+      return c.decode(c.json("POST", "/posts/" + id(postId) + "/decisions", null, encode(required(params))), DiscussionPost.class);
     }
   }
 

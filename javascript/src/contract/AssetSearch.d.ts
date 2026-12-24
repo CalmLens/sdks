@@ -1,4 +1,4 @@
-import { f as AssetModerationStatus } from "./Asset-Begf_7BG.js";
+import { f as AssetModerationStatus } from "./Asset-BA_S4qLB.js";
 import * as zod from "zod";
 declare const ASSET_SEARCH_MATCH_FIELD_SCHEMA: zod.ZodEnum<{
   altText: "altText";
@@ -275,6 +275,14 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
             sexual: "sexual";
             spam: "spam";
             violence: "violence";
+          }>>;
+          reason: zod.ZodOptional<zod.ZodEnum<{
+            duplicate: "duplicate";
+            fake: "fake";
+            legal: "legal";
+            misleading: "misleading";
+            "off-topic": "off-topic";
+            other: "other";
           }>>;
           reviewId: zod.ZodNullable<zod.ZodString>;
           appealId: zod.ZodNullable<zod.ZodString>;
@@ -1025,6 +1033,14 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
             sexual: "sexual";
             spam: "spam";
             violence: "violence";
+          }>>;
+          reason: zod.ZodOptional<zod.ZodEnum<{
+            duplicate: "duplicate";
+            fake: "fake";
+            legal: "legal";
+            misleading: "misleading";
+            "off-topic": "off-topic";
+            other: "other";
           }>>;
           reviewId: zod.ZodNullable<zod.ZodString>;
           appealId: zod.ZodNullable<zod.ZodString>;
@@ -5768,6 +5784,7 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
             }>;
           }, zod.core.$strict>>;
         }, zod.core.$strict>>;
+        masked: zod.ZodBoolean;
         timeline: zod.ZodNullable<zod.ZodObject<{
           segmentCount: zod.ZodNumber;
         }, zod.core.$strip>>;
@@ -5998,6 +6015,7 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
         type: zod.ZodLiteral<"document">;
         id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
       }, zod.core.$strip>], "type">>;
+      maskedText: zod.ZodNullable<zod.ZodString>;
       rendered: zod.ZodNullable<zod.ZodObject<{
         kind: zod.ZodEnum<{
           audio: "audio";

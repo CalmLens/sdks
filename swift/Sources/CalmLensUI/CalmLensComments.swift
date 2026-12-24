@@ -274,6 +274,9 @@ struct CommentRow: View {
       if comment.status == "pending" {
         Text(messages["pendingNote"]).font(.footnote).foregroundStyle(style.muted).accessibilityIdentifier("comment.\(id).note")
       }
+      if comment.own && comment.masked && comment.status != "removed" && comment.status != "deleted" {
+        Text(messages["maskedNote"]).font(.footnote).foregroundStyle(style.muted).accessibilityIdentifier("comment.\(id).note")
+      }
       if comment.status != "removed" && comment.status != "deleted" { actions }
       if model.confirmingDelete == id {
         HStack {
@@ -664,14 +667,9 @@ final class CommentsModel: ObservableObject {
     case .removed(let id): remove(id, status: "removed")
     case .post(let arrived):
       if find(arrived.id) != nil {
-        // Keep what this reader knows: their own like, whether it's theirs, and the replies loaded.
-        replace(arrived.id) { shown in
-          var updated = arrived
-          updated.liked = shown.liked
-          updated.own = shown.own
-          updated.replies = shown.replies
-          shown = updated
-        }
+        // Keep what this reader knows: their own like and words, whether it's theirs, and the replies
+        // loaded.
+        replace(arrived.id) { $0 = $0.updated(live: arrived) }
       } else if Self.isVisible(arrived) {
         insert(arrived)
       }
@@ -973,6 +971,7 @@ final class CommentsModel: ObservableObject {
     guard let edited = await attempt({ try await $0.edit(postId: id, body: body) }) else { return }
     replace(id) {
       $0.body = edited.body
+      $0.masked = edited.masked
       $0.status = edited.status
       $0.editedAt = edited.editedAt
     }

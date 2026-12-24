@@ -25,6 +25,16 @@ use std::{collections::BTreeSet, future::Future};
 /// Rust fields with no schema property, as `(type, field, reason)`.
 const SDK_FIELDS: &[(&str, &str, &str)] = &[
     (
+        "CategoryPolicySettings",
+        "mask",
+        "Profanity only: every category shares the type, as they are the values of a map.",
+    ),
+    (
+        "CategoryPolicySettingsPatch",
+        "mask",
+        "Profanity only: every category shares the type, as they are the values of a map.",
+    ),
+    (
         "FaceDetectionOptions",
         "require",
         "Uploads and uploader settings only: `assets.classifyFeatures` shares the type and refuses it.",
@@ -176,6 +186,7 @@ fn declared(client: &ServerClient, name: &str) -> Option<Declared> {
         "posts().list" => op(|o| async move { c.posts().list(o).await }),
         "posts().retrieve" => op(|o| async move { c.posts().retrieve(o).await }),
         "posts().update" => op(|o| async move { c.posts().update(o).await }),
+        "posts().decide" => op(|o| async move { c.posts().decide(o).await }),
         "hash_lists().list" => op(|o| async move { c.hash_lists().list(o).await }),
         "hash_lists().retrieve" => op(|o| async move { c.hash_lists().retrieve(o).await }),
         "hash_lists().create" => op(|o| async move { c.hash_lists().create(o).await }),

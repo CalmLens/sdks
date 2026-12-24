@@ -2000,6 +2000,7 @@ fn references() -> BTreeSet<&'static str> {
         "posts().iterate" => ServerClient::posts, PostsClient::iterate;
         "posts().retrieve" => ServerClient::posts, PostsClient::retrieve;
         "posts().update" => ServerClient::posts, PostsClient::update;
+        "posts().decide" => ServerClient::posts, PostsClient::decide;
         "hash_lists().list" => ServerClient::hash_lists, HashListsClient::list;
         "hash_lists().retrieve" => ServerClient::hash_lists, HashListsClient::retrieve;
         "hash_lists().create" => ServerClient::hash_lists, HashListsClient::create;

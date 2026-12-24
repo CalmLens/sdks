@@ -354,6 +354,14 @@ declare const ASSET_MODERATION_SCHEMA: zod.ZodObject<{
       spam: "spam";
       violence: "violence";
     }>>;
+    reason: zod.ZodOptional<zod.ZodEnum<{
+      duplicate: "duplicate";
+      fake: "fake";
+      legal: "legal";
+      misleading: "misleading";
+      "off-topic": "off-topic";
+      other: "other";
+    }>>;
     reviewId: zod.ZodNullable<zod.ZodString>;
     appealId: zod.ZodNullable<zod.ZodString>;
   }, zod.core.$strict>, zod.ZodObject<{
@@ -1103,6 +1111,14 @@ declare const ASSET_MODERATION_SCHEMA: zod.ZodObject<{
       sexual: "sexual";
       spam: "spam";
       violence: "violence";
+    }>>;
+    reason: zod.ZodOptional<zod.ZodEnum<{
+      duplicate: "duplicate";
+      fake: "fake";
+      legal: "legal";
+      misleading: "misleading";
+      "off-topic": "off-topic";
+      other: "other";
     }>>;
     reviewId: zod.ZodNullable<zod.ZodString>;
     appealId: zod.ZodNullable<zod.ZodString>;
@@ -5846,6 +5862,7 @@ declare const ASSET_MODERATION_SCHEMA: zod.ZodObject<{
       }>;
     }, zod.core.$strict>>;
   }, zod.core.$strict>>;
+  masked: zod.ZodBoolean;
   timeline: zod.ZodNullable<zod.ZodObject<{
     segmentCount: zod.ZodNumber;
   }, zod.core.$strip>>;
@@ -6013,6 +6030,14 @@ declare const ASSET_CLASSIFICATION_SCHEMA: zod.ZodObject<{
         sexual: "sexual";
         spam: "spam";
         violence: "violence";
+      }>>;
+      reason: zod.ZodOptional<zod.ZodEnum<{
+        duplicate: "duplicate";
+        fake: "fake";
+        legal: "legal";
+        misleading: "misleading";
+        "off-topic": "off-topic";
+        other: "other";
       }>>;
       reviewId: zod.ZodNullable<zod.ZodString>;
       appealId: zod.ZodNullable<zod.ZodString>;
@@ -6763,6 +6788,14 @@ declare const ASSET_CLASSIFICATION_SCHEMA: zod.ZodObject<{
         sexual: "sexual";
         spam: "spam";
         violence: "violence";
+      }>>;
+      reason: zod.ZodOptional<zod.ZodEnum<{
+        duplicate: "duplicate";
+        fake: "fake";
+        legal: "legal";
+        misleading: "misleading";
+        "off-topic": "off-topic";
+        other: "other";
       }>>;
       reviewId: zod.ZodNullable<zod.ZodString>;
       appealId: zod.ZodNullable<zod.ZodString>;
@@ -11506,6 +11539,7 @@ declare const ASSET_CLASSIFICATION_SCHEMA: zod.ZodObject<{
         }>;
       }, zod.core.$strict>>;
     }, zod.core.$strict>>;
+    masked: zod.ZodBoolean;
     timeline: zod.ZodNullable<zod.ZodObject<{
       segmentCount: zod.ZodNumber;
     }, zod.core.$strip>>;
@@ -11737,6 +11771,7 @@ declare const ASSET_CONTENT_SCHEMA: zod.ZodObject<{
     type: zod.ZodLiteral<"document">;
     id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
   }, zod.core.$strip>], "type">>;
+  maskedText: zod.ZodNullable<zod.ZodString>;
   rendered: zod.ZodNullable<zod.ZodObject<{
     kind: zod.ZodEnum<{
       audio: "audio";
@@ -12011,6 +12046,14 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
           sexual: "sexual";
           spam: "spam";
           violence: "violence";
+        }>>;
+        reason: zod.ZodOptional<zod.ZodEnum<{
+          duplicate: "duplicate";
+          fake: "fake";
+          legal: "legal";
+          misleading: "misleading";
+          "off-topic": "off-topic";
+          other: "other";
         }>>;
         reviewId: zod.ZodNullable<zod.ZodString>;
         appealId: zod.ZodNullable<zod.ZodString>;
@@ -12761,6 +12804,14 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
           sexual: "sexual";
           spam: "spam";
           violence: "violence";
+        }>>;
+        reason: zod.ZodOptional<zod.ZodEnum<{
+          duplicate: "duplicate";
+          fake: "fake";
+          legal: "legal";
+          misleading: "misleading";
+          "off-topic": "off-topic";
+          other: "other";
         }>>;
         reviewId: zod.ZodNullable<zod.ZodString>;
         appealId: zod.ZodNullable<zod.ZodString>;
@@ -17504,6 +17555,7 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
           }>;
         }, zod.core.$strict>>;
       }, zod.core.$strict>>;
+      masked: zod.ZodBoolean;
       timeline: zod.ZodNullable<zod.ZodObject<{
         segmentCount: zod.ZodNumber;
       }, zod.core.$strip>>;
@@ -17734,6 +17786,7 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
       type: zod.ZodLiteral<"document">;
       id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
     }, zod.core.$strip>], "type">>;
+    maskedText: zod.ZodNullable<zod.ZodString>;
     rendered: zod.ZodNullable<zod.ZodObject<{
       kind: zod.ZodEnum<{
         audio: "audio";

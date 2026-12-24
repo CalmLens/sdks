@@ -68,6 +68,7 @@ module CalmLens
   class AuthorExport::Like < Model; end
   class AuthorExport::Post < Model; end
   class CategoryPolicyScore::Source < Model; end
+  class CategorySettings::Profanity < Model; end
   class Classification::FaceDetection < Model; end
   class Classification::LinkDetection < Model; end
   class Classification::Ocr < Model; end
@@ -76,6 +77,7 @@ module CalmLens
   class CustomDomain::DnsRecord < Model; end
   class DiscussionImportResult::Failed < Model; end
   class DiscussionPost::Author < Model; end
+  class DiscussionPost::Removal < Model; end
   class DiscussionSettings::SignIn < Model; end
   class DiscussionThread::RatingSummary < Model; end
   class Event::Actor < Model; end
@@ -296,7 +298,7 @@ module CalmLens
     hate: ["hate", [:model, "CalmLens::CategoryPolicySettings"]],
     criminal_activity: ["criminal-activity", [:model, "CalmLens::CategoryPolicySettings"]],
     personal_information: ["personal-information", [:model, "CalmLens::CategoryPolicySettings"]],
-    profanity: ["profanity", [:model, "CalmLens::CategoryPolicySettings"]],
+    profanity: ["profanity", [:model, "CalmLens::CategorySettings::Profanity"]],
     spam: ["spam", [:model, "CalmLens::CategoryPolicySettings"]]
   )
 
@@ -354,10 +356,13 @@ module CalmLens
     author: ["author", [:model, "CalmLens::DiscussionPost::Author"]],
     body: ["body", nil],
     title: ["title", nil],
+    masked_body: ["maskedBody", nil],
+    masked_title: ["maskedTitle", nil],
     rating: ["rating", nil],
     verified: ["verified", nil],
     status: ["status", nil],
     removed_by: ["removedBy", nil],
+    removal: ["removal", [:model, "CalmLens::DiscussionPost::Removal"]],
     asset_id: ["assetId", nil],
     attachments: ["attachments", [:array, [:model, "CalmLens::PostAttachment"]]],
     featured: ["featured", nil],
@@ -522,6 +527,7 @@ module CalmLens
     pending_review: ["pendingReview", [:model, "CalmLens::Moderation::PendingReview"]],
     regions: ["regions", [:array, [:model, "CalmLens::Moderation::Region"]]],
     raw: ["raw", [:model, "CalmLens::Moderation::Raw"]],
+    masked: ["masked", nil],
     timeline: ["timeline", [:model, "CalmLens::Moderation::Timeline"]]
   )
 
@@ -688,6 +694,7 @@ module CalmLens
     perceptual_hash_quality: ["perceptualHashQuality", nil],
     metadata: ["metadata", [:model, "CalmLens::Asset::Content::FileMetadata"]],
     extracted_text: ["extractedText", [:model, "CalmLens::Asset::Content::ExtractedText"]],
+    masked_text: ["maskedText", nil],
     rendered: ["rendered", [:model, "CalmLens::Asset::Content::Rendered"]],
     hls: ["hls", [:model, "CalmLens::Asset::Content::Hls"]],
     captions: ["captions", [:model, "CalmLens::Asset::Content::Captions"]],
@@ -734,6 +741,13 @@ module CalmLens
     kind: ["kind", nil],
     indexes: ["indexes", [:array, nil]],
     condition_score: ["conditionScore", nil]
+  )
+
+  CategorySettings::Profanity.declare(
+    allowances: ["allowances", [:array, [:model, "CalmLens::PolicyRule"]]],
+    restrictions: ["restrictions", [:array, [:model, "CalmLens::PolicyRule"]]],
+    action: ["action", nil],
+    mask: ["mask", nil]
   )
 
   Classification::FaceDetection.declare(
@@ -783,6 +797,12 @@ module CalmLens
     author_id: ["authorId", nil],
     name: ["name", nil],
     avatar_url: ["avatarUrl", nil]
+  )
+
+  DiscussionPost::Removal.declare(
+    reason: ["reason", nil],
+    categories: ["categories", [:array, nil]],
+    note: ["note", nil]
   )
 
   DiscussionSettings::SignIn.declare(
@@ -871,6 +891,7 @@ module CalmLens
   Moderation::Review.declare(
     decision: ["decision", nil],
     categories: ["categories", [:array, nil]],
+    reason: ["reason", nil],
     note: ["note", nil],
     at: ["at", nil],
     actor: ["actor", [:model, "CalmLens::Moderation::History::Actor"]],

@@ -61,7 +61,7 @@ from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, Bun
                     ProjectSettingsResource, ProjectUsage, UsagePeriod,
                     PublicProjectSettingsInput, Uploader, UploaderAccess, UploaderDefinition, UploaderPage,
                     ViewerClaims, Visibility, ModerationContextParams, PolicySettingsParams, PolicySettingsPatch,
-                    PublicProjectSettingsPatch, ClassificationCategory, ModerationCategory,
+                    PublicProjectSettingsPatch, ClassificationCategory, DecisionReason, ModerationCategory,
                     ProcessingParams, SimilarAssets, SimilarAssetsMode)
 from .webhooks import parse_webhook_event, verify_webhook_signature
 
@@ -2786,18 +2786,18 @@ class Assets:
 
     def decide(self, *, asset_id: str,
                decision: Literal["allowed", "limited", "age-restricted", "blocked", "purged"],
-               note: str, categories: List[ModerationCategory] = _UNSET, confirm_purge: Literal[True] = _UNSET,
-               options: RequestOptions | None = None) -> Asset:
+               note: str, categories: List[ModerationCategory] = _UNSET, reason: DecisionReason = _UNSET,
+               confirm_purge: Literal[True] = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Record a reviewer's decision, replacing the policy's: ``classification.moderation.decision``
         becomes ``decision``, a ``decided`` entry with ``note`` and ``categories`` (those the reviewer
-        says the asset breaks, each once) joins ``classification.moderation.history`` and the
+        says the asset breaks, each once) and ``reason`` (why, when no category says it) joins ``classification.moderation.history`` and the
         matching ``asset.<status>`` event is sent with the API key as its ``actor``. The same status
         while a review waits is recorded without changing it, and settles the review. An asset still
         pending moderation can only be ``blocked`` or ``purged``. Purging needs ``confirm_purge=True``
         and the ``assets:delete`` permission, and permanently deletes the stored content. Retried
         safely with ``options={"idempotency_key": ...}``; not retried without one."""
         merged = _merge("assets.decide", asset_id=asset_id, decision=decision, note=note, categories=categories,
-                        confirm_purge=confirm_purge)
+                        reason=reason, confirm_purge=confirm_purge)
         path = "/assets/" + _id(merged.get("assetId"), "assetId") + "/decisions"
         return _load(Asset, self._c._request("POST", path, body={k: v for k, v in merged.items() if k != "assetId"}))
 
@@ -3306,12 +3306,21 @@ class Posts:
         merged = _merge("posts.retrieve", post_id=post_id)
         return _load(DiscussionPost, self._c._request("GET", self._path(merged.get("postId"))))
 
-    def update(self, *, post_id: str, featured: bool = _UNSET, status: Literal["removed", "published"] = _UNSET,
-               revision: int = _UNSET, options: RequestOptions | None = None) -> DiscussionPost:
-        """Feature a post, take it down (``status="removed"``) or restore one a moderator
-        removed (``status="published"``)."""
-        merged = _merge("posts.update", post_id=post_id, featured=featured, status=status, revision=revision)
+    def update(self, *, post_id: str, featured: bool = _UNSET, revision: int = _UNSET,
+               options: RequestOptions | None = None) -> DiscussionPost:
+        """Feature a post, or stop featuring it."""
+        merged = _merge("posts.update", post_id=post_id, featured=featured, revision=revision)
         return _load(DiscussionPost, self._c._request("PATCH", self._path(merged.get("postId")),
+                                                      body=_without(merged, "postId")))
+
+    def decide(self, *, post_id: str, decision: Literal["allowed", "limited", "age-restricted", "blocked"],
+               note: str, categories: List[ModerationCategory] = _UNSET, reason: DecisionReason = _UNSET,
+               options: RequestOptions | None = None) -> DiscussionPost:
+        """Take a post down, limit it or bring it back, by recording a reviewer's decision on its
+        asset as :meth:`Assets.decide` does. The post's ``status`` follows the decision."""
+        merged = _merge("posts.decide", post_id=post_id, decision=decision, note=note, categories=categories,
+                        reason=reason)
+        return _load(DiscussionPost, self._c._request("POST", self._path(merged.get("postId")) + "/decisions",
                                                       body=_without(merged, "postId")))
 
 

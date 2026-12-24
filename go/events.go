@@ -162,6 +162,8 @@ const (
 	FactPostCountSequence        EventFactKey = "post-count-sequence"
 	FactAttachmentCount          EventFactKey = "attachment-count"
 	FactRemovedBy                EventFactKey = "removed-by"
+	FactRemovalReason            EventFactKey = "removal-reason"
+	FactRemovalCategories        EventFactKey = "removal-categories"
 	FactImported                 EventFactKey = "imported"
 	FactSkipped                  EventFactKey = "skipped"
 	FactFailed                   EventFactKey = "failed"
@@ -508,6 +510,9 @@ type PostFacts struct {
 	ParentID        *string `json:"parent-id,omitempty"`
 	Status          string  `json:"status,omitempty"`
 	RemovedBy       string  `json:"removed-by,omitempty"`
+	// RemovalReason and RemovalCategories, on post.removed, are why a person removed the post.
+	RemovalReason     *DecisionReason `json:"removal-reason,omitempty"`
+	RemovalCategories []Category      `json:"removal-categories,omitempty"`
 	// PostCount is nil on post.featured and post.unfeatured, which don't change the count.
 	PostCount *int64 `json:"post-count,omitempty"`
 	// PostCountSequence is nil on post.featured and post.unfeatured, which don't change the count.

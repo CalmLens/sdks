@@ -232,6 +232,11 @@ func (m *PostAuthor) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *PostRemoval) UnmarshalJSON(data []byte) error {
+	type plain PostRemoval
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *DiscussionImportFailure) UnmarshalJSON(data []byte) error {
 	type plain DiscussionImportFailure
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -770,6 +775,8 @@ func (m DiscussionPost) String() string { return showModel(m) }
 func (m PostAttachment) String() string { return showModel(m) }
 
 func (m PostAuthor) String() string { return showModel(m) }
+
+func (m PostRemoval) String() string { return showModel(m) }
 
 func (m DiscussionImportFailure) String() string { return showModel(m) }
 

@@ -7,11 +7,15 @@ namespace CalmLens\Model;
 use CalmLens\CalmLensObject;
 
 /**
- * @property-read array<Category::*, PolicyCategorySetting> $categorySettings
+ * @property-read array{
+ *     sexual: PolicyCategorySetting, violence: PolicyCategorySetting, 'self-harm': PolicyCategorySetting,
+ *     harassment: PolicyCategorySetting, hate: PolicyCategorySetting, 'criminal-activity': PolicyCategorySetting,
+ *     'personal-information': PolicyCategorySetting, profanity: PolicyProfanitySetting, spam: PolicyCategorySetting,
+ * } $categorySettings
  */
 final class PolicySettings extends CalmLensObject
 {
     protected const FIELDS = [
-        'categorySettings' => ['*' => PolicyCategorySetting::class],
+        'categorySettings' => ['*' => PolicyCategorySetting::class, 'profanity' => PolicyProfanitySetting::class],
     ];
 }

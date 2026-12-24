@@ -170,6 +170,9 @@ final class FakeAPI: @unchecked Sendable {
   static let defaultPageSize = 50
   static let maxPageSize = 100
   static let reviewDecisions = ["allowed", "limited", "age-restricted", "blocked", "purged"]
+  /// The decisions a post can be given: every one but a purge.
+  static let postDecisions = ["allowed", "limited", "age-restricted", "blocked"]
+  static let decisionReasons = ["fake", "off-topic", "duplicate", "misleading", "legal", "other"]
   static let moderationStatuses = ["pending"] + reviewDecisions
   static let authorStatuses = ["active", "watched", "suspended", "banned"]
   static let authorUpdateKeys = ["status", "statusUntil", "reason", "revision"]
@@ -625,31 +628,30 @@ final class FakeAPI: @unchecked Sendable {
 
   /// Applies a reviewer's decision like `decideAssetManually` in the API. A decision through the API
   /// (`byApiKey`) is the API key's and settles a waiting review; the test hook's is a reviewer's.
-  func recordDecision(_ item: J, _ decision: String, _ note: String?, _ byApiKey: Bool, _ categories: [String] = []) throws {
+  func recordDecision(_ item: J, _ decision: String, _ note: String?, _ byApiKey: Bool, _ categories: [String] = [], reason: String? = nil) throws {
     let moderation = item["classification"]["moderation"]
     let previous = moderation["decision"].string
     let waiting = pendingReviewOf(item)
     try applyOutcome(item, decision, "requested")
     let now = self.now()
-    let categories = decision == "allowed" ? [] : unique(categories)
     let actor = byApiKey ? Self.apiKeyActor : Self.reviewerActor
     let historyActor = byApiKey ? Self.apiKeyHistoryActor : Self.reviewerHistoryActor
     moderation["pendingReview"] = .null
     if !byApiKey { pendingReviews.delete(item["id"].string ?? "") }
     appendHistory(
       item,
-      [
+      withReason(reason, [
         "type": "decided", "at": J(now), "actor": historyActor.copy(), "decision": J(decision), "previousDecision": J(previous), "applied": true,
         "note": J(note), "categories": J(categories), "reviewId": waiting?["id"] ?? .null, "appealId": .null,
-      ])
+      ]))
     moderation.merge([
       ("decidedBy", "reviewer"), ("flaggedCategories", J(categories)),
       (
         "review",
-        [
+        withReason(reason, [
           "decision": J(decision), "categories": J(categories), "note": J(note), "at": J(now), "actor": historyActor.copy(),
           "reviewId": waiting?["id"] ?? .null, "appealId": .null,
-        ]
+        ])
       ),
     ])
     if decision == "purged" {
@@ -659,18 +661,19 @@ final class FakeAPI: @unchecked Sendable {
     var facts: [J] = [["key": "asset-type", "value": item["type"]], assetNameFact(item)]
     if byApiKey { facts.append(["key": "reviewer-name", "value": J(Self.apiKeyReviewerName)]) }
     if !categories.isEmpty { facts.append(["key": "reviewer-categories", "value": J(categories)]) }
+    if let reason { facts.append(["key": "reason", "value": J(reason)]) }
     facts.append(["key": "note", "value": J(note)])
     let outcome = decisionEvent(item, decision)
     addEvent([
       "type": J(outcome.type), "severity": J(outcome.severity), "title": J(outcome.type),
       "assetId": item["id"], "actor": actor, "facts": J(outcome.facts + facts),
     ])
-    if byApiKey, let waiting { reviewCompleted(item, waiting, decision, true, categories, note) }
+    if byApiKey, let waiting { reviewCompleted(item, waiting, decision, true, categories, note, reason: reason) }
     settleVersion(item)
   }
 
   /// Settles a waiting review like the API, with `asset.review-completed`.
-  func reviewCompleted(_ item: J, _ review: J, _ decision: String, _ applied: Bool, _ categories: [String], _ note: String?, byReviewer: Bool = false) {
+  func reviewCompleted(_ item: J, _ review: J, _ decision: String, _ applied: Bool, _ categories: [String], _ note: String?, reason: String? = nil, byReviewer: Bool = false) {
     pendingReviews.delete(item["id"].string ?? "")
     var facts: [J] = [
       assetNameFact(item), ["key": "asset-type", "value": item["type"]], ["key": "review-id", "value": review["id"]],
@@ -678,6 +681,7 @@ final class FakeAPI: @unchecked Sendable {
       ["key": "reviewer-name", "value": byReviewer ? .null : J(Self.apiKeyReviewerName)],
     ]
     if !categories.isEmpty { facts.append(["key": "reviewer-categories", "value": J(categories)]) }
+    if let reason { facts.append(["key": "reason", "value": J(reason)]) }
     facts.append(["key": "note", "value": J(note)])
     addEvent([
       "type": "asset.review-completed", "severity": "low", "assetId": item["id"], "facts": J(facts),
@@ -768,10 +772,11 @@ final class FakeAPI: @unchecked Sendable {
     item["classification"]["moderation"]["decision"].string != "purged" && item["content"]["status"].string != "removed"
   }
 
-  /// `POST /assets/:id/decisions` as the API validates and applies it.
-  func decideRequest(_ item: J, _ json: J) throws -> J {
+  /// A reviewer's decision on an asset or a post, as the API's schema reads it: allowing records no
+  /// categories or reason.
+  func readDecision(_ json: J, _ decisions: [String]) throws -> (decision: String, note: String, categories: [String], reason: String?) {
     let decision = json["decision"].string
-    guard let decision, Self.reviewDecisions.contains(decision) else {
+    guard let decision, decisions.contains(decision) else {
       try invalid("validation/invalid-value", "decision", MockValidation.at(json, "decision"))
     }
     guard let rawNote = MockValidation.at(json, "note"), let sent = rawNote.string else {
@@ -784,6 +789,21 @@ final class FakeAPI: @unchecked Sendable {
     if decision == "purged" && json["confirmPurge"].bool != true {
       try invalid("validation/invalid-value", "confirmPurge", MockValidation.at(json, "confirmPurge"))
     }
+    if json.has("reason") { try checkEnum(json["reason"], "reason", Self.decisionReasons) }
+    let allowed = decision == "allowed"
+    return (decision, note, allowed ? [] : categories, allowed ? nil : json["reason"].string)
+  }
+
+  /// A history entry or `review` with its decision's `reason`, which it has only when one was given.
+  private func withReason(_ reason: String?, _ entry: J) -> J {
+    if let reason { entry["reason"] = J(reason) }
+    return entry
+  }
+
+  /// `POST /assets/:id/decisions` as the API validates and applies it.
+  func decideRequest(_ item: J, _ json: J) throws -> J {
+    let sent = try readDecision(json, Self.reviewDecisions)
+    let decision = sent.decision
     let processing = item["upload"]["status"].string == "uploading" || item["classification"]["status"].string == "processing"
     if processing { try fail(ErrorCodes.assetProcessing) }
     let status = item["classification"]["moderation"]["decision"].string
@@ -791,19 +811,18 @@ final class FakeAPI: @unchecked Sendable {
     if status == decision {
       // Agreeing with the decision a queued review waits on settles the review.
       guard let waiting = pendingReviewOf(item) else { try fail(ErrorCodes.assetDecisionUnchanged) }
-      let recorded = decision == "allowed" ? [] : unique(categories)
       item["classification"]["moderation"]["pendingReview"] = .null
       appendHistory(
         item,
-        [
+        withReason(sent.reason, [
           "type": "decided", "at": J(now()), "actor": Self.apiKeyHistoryActor, "decision": J(decision), "previousDecision": J(decision),
-          "applied": false, "note": J(note), "categories": J(recorded), "reviewId": waiting["id"], "appealId": .null,
-        ])
-      reviewCompleted(item, waiting, decision, false, recorded, note)
+          "applied": false, "note": J(sent.note), "categories": J(sent.categories), "reviewId": waiting["id"], "appealId": .null,
+        ]))
+      reviewCompleted(item, waiting, decision, false, sent.categories, sent.note, reason: sent.reason)
       return item
     }
     if status == "purged" && decision != "blocked" { try fail(ErrorCodes.assetContentPurged) }
-    try recordDecision(item, decision, note, true, categories)
+    try recordDecision(item, decision, sent.note, true, sent.categories, reason: sent.reason)
     return item
   }
 

@@ -246,6 +246,8 @@ module CalmLens
     # @option options [String] :note why, 1 to 1499 characters
     # @option options [Array<String>] :categories the categories the decision is about, each once;
     #   an `allowed` decision records none
+    # @option options [String] :reason why, when no category says it: `fake`, `off-topic`,
+    #   `duplicate`, `misleading`, `legal` or `other`
     # @option options [Boolean] :confirm_purge must be true to purge
     # @return [Asset]
     def decide(asset_id, **options)

@@ -223,6 +223,7 @@ const MOCK_OPERATIONS = [
   "posts.list",
   "posts.retrieve",
   "posts.update",
+  "posts.decide",
   "authors.retrieve",
   "authors.update",
   "authors.listSignals",
@@ -1330,6 +1331,54 @@ const checkHashListFields = (body: Record<string, unknown>, create: boolean) => 
     throw invalidField("validation/invalid-value", "action", action);
 };
 
+/** Why a reviewer restricts an asset that breaks no category (AssetHistory.ts). */
+const DECISION_REASONS = [
+  "fake",
+  "off-topic",
+  "duplicate",
+  "misleading",
+  "legal",
+  "other",
+] as const;
+type DecisionReason = (typeof DECISION_REASONS)[number];
+
+/** The body of a decision on an asset or a post, checked as the API's schema does. */
+const readDecision = (body: Record<string, unknown>, decisions: readonly MockReviewDecision[]) => {
+  const { decision, note: rawNote, categories: rawCategories, reason: rawReason } = body;
+  // In the API schema's order: the decision picks the schema, then its note, categories and
+  // purge confirmation.
+  if (!decisions.includes(decision as MockReviewDecision))
+    throw invalidField("validation/invalid-value", "decision", decision);
+  if (typeof rawNote !== "string") throw invalidField("validation/invalid-type", "note", rawNote);
+  const note = rawNote.trim();
+  if (!note) throw invalidField("validation/too-small", "note", note);
+  if (note.length > MAX_DECISION_NOTE_LENGTH)
+    throw invalidField("validation/too-big", "note", note);
+  if (rawCategories !== undefined) {
+    if (!Array.isArray(rawCategories))
+      throw invalidField("validation/invalid-type", "categories", rawCategories);
+    rawCategories.forEach((category, index) => {
+      if (!(CLASSIFICATION_CATEGORIES as readonly unknown[]).includes(category))
+        throw invalidField("validation/invalid-value", `categories.${index}`, category);
+    });
+    if (rawCategories.length > CLASSIFICATION_CATEGORIES.length)
+      throw invalidField("validation/too-big", "categories", rawCategories);
+    if (new Set(rawCategories).size !== rawCategories.length)
+      throw invalidField("validation/invalid-value", "categories", rawCategories);
+  }
+  if (rawReason !== undefined) checkEnum(rawReason, "reason", DECISION_REASONS);
+  if (decision === "purged" && body.confirmPurge !== true)
+    throw invalidField("validation/invalid-value", "confirmPurge", body.confirmPurge);
+  // Like the API, allowing records no categories or reason.
+  const allowed = decision === "allowed";
+  return {
+    decision: decision as MockReviewDecision,
+    note,
+    categories: allowed ? [] : ((rawCategories ?? []) as string[]),
+    reason: allowed ? undefined : (rawReason as DecisionReason | undefined),
+  };
+};
+
 /** A discussion post as the mock keeps it (`StoredDiscussionPost` without fields the mock has no use for). */
 type MockPost = {
   id: string;
@@ -1344,6 +1393,7 @@ type MockPost = {
   verified: boolean;
   status: DiscussionPostStatus;
   removedBy: "moderation" | "moderator" | null;
+  removal: DiscussionPost["removal"];
   featured: boolean;
   likes: number;
   source: "posted" | "imported";
@@ -1900,6 +1950,7 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
   }
   if (root === "threads" && id !== undefined)
     return method === "GET" ? ["threads.retrieve"] : ["threads.update"];
+  if (root === "posts" && action === "decisions") return ["posts.decide"];
   if (root === "posts" && id !== undefined)
     return method === "GET" ? ["posts.retrieve"] : ["posts.update"];
   if (root !== "assets" || id === undefined) return [];
@@ -2420,32 +2471,7 @@ export class MockCalmLensApi {
    * and mock API keys have no name, so the event names the reviewer "An API key".
    */
   private async decideAsset(assetId: string, body: Record<string, unknown>): Promise<Asset> {
-    const { decision, note: rawNote, categories: rawCategories } = body;
-    // In the API schema's order: the decision picks the schema, then its note, categories and
-    // purge confirmation.
-    if (!REVIEW_DECISIONS.includes(decision as MockReviewDecision))
-      throw invalidField("validation/invalid-value", "decision", decision);
-    if (typeof rawNote !== "string") throw invalidField("validation/invalid-type", "note", rawNote);
-    const note = rawNote.trim();
-    if (!note) throw invalidField("validation/too-small", "note", note);
-    if (note.length > MAX_DECISION_NOTE_LENGTH)
-      throw invalidField("validation/too-big", "note", note);
-    if (rawCategories !== undefined) {
-      if (!Array.isArray(rawCategories))
-        throw invalidField("validation/invalid-type", "categories", rawCategories);
-      rawCategories.forEach((category, index) => {
-        if (!(CLASSIFICATION_CATEGORIES as readonly unknown[]).includes(category))
-          throw invalidField("validation/invalid-value", `categories.${index}`, category);
-      });
-      if (rawCategories.length > CLASSIFICATION_CATEGORIES.length)
-        throw invalidField("validation/too-big", "categories", rawCategories);
-      if (new Set(rawCategories).size !== rawCategories.length)
-        throw invalidField("validation/invalid-value", "categories", rawCategories);
-    }
-    if (decision === "purged" && body.confirmPurge !== true)
-      throw invalidField("validation/invalid-value", "confirmPurge", body.confirmPurge);
-    // Like the API (getDecisionCategories), allowing records no categories.
-    const categories = decision === "allowed" ? [] : ((rawCategories ?? []) as string[]);
+    const { decision, note, categories, reason } = readDecision(body, REVIEW_DECISIONS);
     const asset = await this.findOwnAsset(assetId);
     if (asset.upload.status === "uploading" || asset.classification.status === "processing") {
       throw fail(API_ERROR_CODES.ASSET_PROCESSING);
@@ -2478,6 +2504,7 @@ export class MockCalmLensApi {
             applied: false,
             note,
             categories,
+            ...(reason && { reason }),
             reviewId: waiting.id,
             appealId: null,
           } as HistoryEntry,
@@ -2490,6 +2517,7 @@ export class MockCalmLensApi {
         applied: false,
         note,
         categories,
+        reason,
       });
       return this.settleVersion(stored);
     }
@@ -2499,6 +2527,7 @@ export class MockCalmLensApi {
     const stored = await this.recordDecision(asset, decision as MockReviewDecision, {
       note,
       categories,
+      reason,
       reviewId: waiting?.id ?? null,
     });
     if (waiting) {
@@ -2507,6 +2536,7 @@ export class MockCalmLensApi {
         applied: true,
         note,
         categories,
+        reason,
       });
     }
     return stored;
@@ -2519,7 +2549,13 @@ export class MockCalmLensApi {
   private recordReviewCompleted(
     asset: Asset,
     reviewId: string,
-    review: { decision: string; applied: boolean; note: string | null; categories: string[] },
+    review: {
+      decision: string;
+      applied: boolean;
+      note: string | null;
+      categories: string[];
+      reason?: DecisionReason;
+    },
     by: "api-key" | "reviewer" = "api-key",
   ): void {
     this.pushEvent(
@@ -2539,6 +2575,7 @@ export class MockCalmLensApi {
           ...(review.categories.length
             ? [{ key: "reviewer-categories", value: review.categories }]
             : []),
+          ...(review.reason ? [{ key: "reason", value: review.reason }] : []),
           { key: "note", value: review.note },
         ],
       } as MockEventInput,
@@ -2555,7 +2592,12 @@ export class MockCalmLensApi {
   private async recordDecision(
     asset: Asset,
     decision: MockReviewDecision,
-    review?: { note: string; categories: string[]; reviewId: string | null },
+    review?: {
+      note: string;
+      categories: string[];
+      reason?: DecisionReason;
+      reviewId: string | null;
+    },
   ): Promise<Asset> {
     const previousDecision = asset.classification.moderation.decision;
     let decided = await this.applyOutcome(asset, decision, "requested");
@@ -2572,6 +2614,7 @@ export class MockCalmLensApi {
     const reviewed = {
       decision,
       categories: review?.categories ?? [],
+      ...(review?.reason && { reason: review.reason }),
       note: review?.note ?? null,
       at: now,
       actor,
@@ -2594,6 +2637,7 @@ export class MockCalmLensApi {
         applied: true,
         note: reviewed.note,
         categories: [...reviewed.categories],
+        ...(reviewed.reason && { reason: reviewed.reason }),
         reviewId,
         appealId: null,
       } as HistoryEntry,
@@ -2627,6 +2671,7 @@ export class MockCalmLensApi {
           ...(review?.categories.length
             ? [{ key: "reviewer-categories", value: review.categories }]
             : []),
+          ...(review?.reason ? [{ key: "reason", value: review.reason }] : []),
           { key: "note", value: review?.note ?? null },
         ],
       } as MockEventInput,
@@ -3250,6 +3295,8 @@ export class MockCalmLensApi {
       if (method === "GET") return [200, this.toThread(this.findThread(id))];
       if (method === "PATCH") return [200, this.updateThread(id, this.json(request))];
     }
+    if (root === "posts" && id !== undefined && action === "decisions" && method === "POST")
+      return [200, this.decidePost(id, this.json(request))];
     if (root === "posts" && id !== undefined && !action) {
       if (method === "GET") return [200, this.toPost(this.findPost(id))];
       if (method === "PATCH") return [200, this.updatePost(id, this.json(request))];
@@ -3501,6 +3548,9 @@ export class MockCalmLensApi {
       const decision = asset.classification.moderation.decision;
       if (!author || asset.parentId || asset.createdAt < author.createdAt) continue;
       if (decision !== "blocked" && decision !== "purged") continue;
+      // A reviewer's reason alone, except a fake, is about the content rather than the author.
+      const { review } = asset.classification.moderation;
+      if (review?.reason && review.reason !== "fake" && !review.categories.length) continue;
       author.strikes += 1;
       author.lastStrikeAt = Math.max(author.lastStrikeAt ?? 0, asset.updatedAt ?? asset.createdAt);
     }
@@ -3588,6 +3638,7 @@ export class MockCalmLensApi {
         status: "deleted",
         body: "",
         removedBy: null,
+        removal: null,
         updatedAt: now,
         revision: post.revision + 1,
       });
@@ -4119,6 +4170,7 @@ export class MockCalmLensApi {
             : next === "deleted"
               ? null
               : existing.removedBy;
+        if (next !== "removed") existing.removal = null;
         existing.status = next;
         existing.body = text;
         existing.revision += 1;
@@ -4151,6 +4203,7 @@ export class MockCalmLensApi {
         verified: status === "deleted" ? false : line.verified,
         status,
         removedBy: status === "removed" ? "moderator" : null,
+        removal: null,
         featured: false,
         likes: 0,
         source: "imported",
@@ -4356,6 +4409,9 @@ export class MockCalmLensApi {
         avatarUrl: null,
       },
       body: post.body,
+      // The mock masks no words.
+      maskedBody: null,
+      maskedTitle: null,
       title: post.status === "deleted" ? null : post.title,
       rating: post.status === "deleted" ? null : post.rating,
       verified: post.status === "deleted" ? false : post.verified,
@@ -4363,6 +4419,7 @@ export class MockCalmLensApi {
       attachments: [],
       status: post.status,
       removedBy: post.removedBy,
+      removal: post.removal,
       assetId: null,
       featured: post.featured,
       likes: post.likes,
@@ -4399,15 +4456,36 @@ export class MockCalmLensApi {
   }
 
   /**
-   * `PATCH /posts/:postId`: `featured` features it; `removed` takes it down as a moderator,
-   * and `published` restores only a post a moderator took down.
+   * `POST /posts/:postId/decisions`: the mock's posts are imported without an asset, so the
+   * decision is kept on the post itself.
    */
+  private decidePost(postId: string, body: Record<string, unknown>): DiscussionPost {
+    const { decision, note, categories, reason } = readDecision(
+      body,
+      REVIEW_DECISIONS.filter((option) => option !== "purged"),
+    );
+    const post = this.findPost(postId);
+    if (post.status === "deleted") throw fail(API_ERROR_CODES.POST_NOT_FOUND);
+    const status =
+      decision === "allowed" ? "published" : decision === "limited" ? "limited" : "removed";
+    if (status === post.status) throw fail(API_ERROR_CODES.ASSET_DECISION_UNCHANGED);
+    const removed = status === "removed";
+    post.status = status;
+    post.removedBy = removed ? "moderator" : null;
+    post.removal = removed
+      ? ({ reason: reason ?? null, categories, note } as DiscussionPost["removal"])
+      : null;
+    post.revision += 1;
+    post.updatedAt = this.now();
+    return this.toPost(post);
+  }
+
+  /** `PATCH /posts/:postId`: `featured` features it. */
   private updatePost(postId: string, body: Record<string, unknown>): DiscussionPost {
-    rejectUnknownKeys(body, "", ["featured", "status", "revision"]);
-    const { featured, status, revision } = body;
+    rejectUnknownKeys(body, "", ["featured", "revision"]);
+    const { featured, revision } = body;
     if (featured !== undefined && typeof featured !== "boolean")
       throw invalidField("validation/invalid-type", "featured", featured);
-    if (status !== undefined) checkEnum(status, "status", ["removed", "published"]);
     if (revision !== undefined) checkInteger(revision, "revision", 1, Number.MAX_SAFE_INTEGER);
     const post = this.findPost(postId);
     if (revision !== undefined && revision !== post.revision)
@@ -4416,15 +4494,6 @@ export class MockCalmLensApi {
     let changed = false;
     if (typeof featured === "boolean") {
       post.featured = featured;
-      changed = true;
-    }
-    if (status === "removed" && post.status !== "deleted") {
-      post.status = "removed";
-      post.removedBy = "moderator";
-      changed = true;
-    } else if (status === "published" && post.removedBy === "moderator") {
-      post.status = "published";
-      post.removedBy = null;
       changed = true;
     }
     if (changed) {
@@ -5718,6 +5787,7 @@ export class MockCalmLensApi {
           removalReason: "requested",
           updatedAt: now,
           extractedText: null,
+          maskedText: null,
           metadata: null,
           ...NO_RENDERING,
         },
@@ -6111,6 +6181,7 @@ export class MockCalmLensApi {
         perceptualHashQuality: null,
         metadata: null,
         extractedText: null,
+        maskedText: null,
         // Like the API, the rendered file and preview come with processing.
         ...NO_RENDERING,
       },
@@ -6134,6 +6205,7 @@ export class MockCalmLensApi {
           history: [],
           decidedBy: null,
           flaggedCategories: [],
+          masked: false,
           automated: null,
           review: null,
           pendingReview: null,
@@ -7009,6 +7081,7 @@ export class MockCalmLensApi {
             removalReason: purge ? purgeReason : "retention",
             updatedAt: now,
             extractedText: null,
+            maskedText: null,
             metadata: null,
             ...NO_RENDERING,
           }

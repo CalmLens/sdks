@@ -179,6 +179,8 @@ public final class ErrorCodes {
   public static final String ASSET_EXTERNAL_ID_TAKEN = "asset/external-id-taken";
   /** {@code support-ticket/not-found} (HTTP 404). */
   public static final String SUPPORT_TICKET_NOT_FOUND = "support-ticket/not-found";
+  /** {@code asset/original-masked} (HTTP 403): words in the text are masked, so its original needs an API key. */
+  public static final String ASSET_ORIGINAL_MASKED = "asset/original-masked";
   /** {@code asset/duplicate-external-id} (HTTP 409). */
   public static final String ASSET_DUPLICATE_EXTERNAL_ID = "asset/duplicate-external-id";
   /** {@code folder/not-found} (HTTP 404). */
@@ -253,8 +255,6 @@ public final class ErrorCodes {
   public static final String POST_EDIT_REFUSED = "post/edit-refused";
   /** {@code post/parent-not-found} (HTTP 422). */
   public static final String POST_PARENT_NOT_FOUND = "post/parent-not-found";
-  /** {@code post/removed-by-moderation} (HTTP 409). */
-  public static final String POST_REMOVED_BY_MODERATION = "post/removed-by-moderation";
   /** {@code post/not-visible} (HTTP 409). */
   public static final String POST_NOT_VISIBLE = "post/not-visible";
   /** {@code post/rate-limited} (HTTP 429). */
@@ -476,6 +476,7 @@ public final class ErrorCodes {
       Map.entry(ASSET_NOT_RETRYABLE, 409),
       Map.entry(ASSET_CONTENT_UNAVAILABLE, 409),
       Map.entry(ASSET_CONTENT_PURGED, 409),
+      Map.entry(ASSET_ORIGINAL_MASKED, 403),
       Map.entry(ASSET_NOT_REVIEWABLE, 409),
       Map.entry(ASSET_NOT_TRASHED, 409),
       Map.entry(ASSET_VERSION_NOT_RESTORABLE, 409),
@@ -518,7 +519,6 @@ public final class ErrorCodes {
       Map.entry(POST_NOT_OWN, 403),
       Map.entry(POST_EDIT_REFUSED, 422),
       Map.entry(POST_PARENT_NOT_FOUND, 422),
-      Map.entry(POST_REMOVED_BY_MODERATION, 409),
       Map.entry(POST_NOT_VISIBLE, 409),
       Map.entry(POST_RATE_LIMITED, 429),
       Map.entry(POST_ALREADY_REVIEWED, 409),

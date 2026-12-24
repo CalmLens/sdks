@@ -436,7 +436,7 @@ func (d *Decision) report(requestedAt int64) calmlens.JSON {
 		"pendingReview": review,
 		"raw":           calmlens.JSON{"categories": categories, "hashMatches": []any{}},
 		"decidedBy":     string(calmlens.ModerationDeciderAutomated), "review": nil,
-		"flaggedCategories": flagged,
+		"flaggedCategories": flagged, "masked": false,
 		"automated": calmlens.JSON{
 			"decision": d.status, "source": "policy", "rule": nil, "explanationComplete": true,
 			// The mock keeps no policies, so no policy is named.

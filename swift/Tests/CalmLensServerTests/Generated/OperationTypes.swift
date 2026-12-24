@@ -53,6 +53,7 @@ let operationSignatures: [String: (params: [String], options: Any.Type?, result:
   "posts.list": ([], PostsListOptions.self, DiscussionPostPage.self),
   "posts.retrieve": (["postId"], nil, DiscussionPost.self),
   "posts.update": (["postId"], PostsUpdateOptions.self, DiscussionPost.self),
+  "posts.decide": (["postId"], PostsDecideOptions.self, DiscussionPost.self),
   "discussions.import": ([], DiscussionsImportOptions.self, DiscussionImportResult.self),
   "domains.list": ([], DomainsListOptions.self, CustomDomainPage.self),
   "domains.create": ([], DomainsCreateOptions.self, CustomDomain.self),

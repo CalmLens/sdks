@@ -69,6 +69,7 @@ import type {
   CustomDomainIdOptions,
   CustomDomainPage,
   DecideAssetOptions,
+  DecideDiscussionPostOptions,
   DeleteAssetOptions,
   DeleteAssetResult,
   DeleteMetadataFieldOptions,
@@ -1653,16 +1654,27 @@ export default class CalmLensServerClient {
         return this.#send("posts.retrieve", requestOptions, "GET", postPath(postId));
       },
 
-      /**
-       * Features a post, takes it down (`status: "removed"`) or restores one a moderator removed
-       * (`status: "published"`).
-       */
+      /** Features a post, or stops featuring it. */
       update: async (
         options: UpdateDiscussionPostOptions,
         requestOptions?: RequestOptions,
       ): Promise<CalmLensResponse<DiscussionPost>> => {
         const { postId, ...body } = checked("posts.update", options);
         return this.#send("posts.update", requestOptions, "PATCH", postPath(postId), {
+          body,
+        });
+      },
+
+      /**
+       * Takes a post down, limits it or brings it back, by recording a reviewer's decision on its
+       * asset as `assets.decide` does. The post's `status` follows the decision.
+       */
+      decide: async (
+        options: DecideDiscussionPostOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<DiscussionPost>> => {
+        const { postId, ...body } = checked("posts.decide", options);
+        return this.#send("posts.decide", requestOptions, "POST", `${postPath(postId)}/decisions`, {
           body,
         });
       },

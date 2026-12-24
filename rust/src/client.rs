@@ -3087,14 +3087,22 @@ impl PostsClient<'_> {
             )
             .await
     }
-    /// Features a post, takes it down (`Removed`) or restores one a moderator took down
-    /// (`Published`). Taking it down doesn't change its upload's decision or give its author a
-    /// strike.
+    /// Features a post, or stops featuring it.
     pub async fn update(&self, options: UpdatePost) -> Result<DiscussionPost> {
         let path = Self::path(&options.post_id)?;
         let request = self
             .0
             .prepare_for("posts.update", Method::PATCH, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
+    }
+    /// Takes a post down, limits it or brings it back, by recording a reviewer's decision on its
+    /// asset as [`AssetsClient::decide`] does. The post's `status` follows the decision.
+    pub async fn decide(&self, options: DecidePost) -> Result<DiscussionPost> {
+        let path = format!("{}/decisions", Self::path(&options.post_id)?);
+        let request = self
+            .0
+            .prepare_for("posts.decide", Method::POST, &path, &[])?
             .json(&options)?;
         self.0.call(request).await
     }

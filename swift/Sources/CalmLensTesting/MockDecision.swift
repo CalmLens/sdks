@@ -221,7 +221,7 @@ public struct MockDecision: Sendable, Equatable {
           ("categories", J(MockClassification.categories.map { ($0, categoryReport($0)) })), ("hashMatches", J.array()),
         ])
       ),
-      ("decidedBy", "automated"), ("flaggedCategories", J(flagged)), ("review", .null),
+      ("decidedBy", "automated"), ("flaggedCategories", J(flagged)), ("masked", false), ("review", .null),
       (
         "automated",
         J([

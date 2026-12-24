@@ -14,6 +14,7 @@ import java.util.Optional;
 public final class AssetReviewDecision extends CalmLensObject {
   @Required private AssetModerationDecision decision;
   @Required private List<ModerationCategory> categories;
+  private DecisionReason reason;
   private String note;
   @Required @JsonAdapter(EpochMillis.class) private Instant at;
   @Required private AssetHistoryActor actor;
@@ -27,6 +28,9 @@ public final class AssetReviewDecision extends CalmLensObject {
 
   /** @return the categories the reviewer said the asset breaks; empty when they picked none */
   public List<ModerationCategory> getCategories() { return required(categories, "categories"); }
+
+  /** @return why; empty when the reviewer gave no reason */
+  public Optional<DecisionReason> getReason() { return Optional.ofNullable(reason); }
 
   /** @return the reviewer's note; empty when there was none */
   public Optional<String> getNote() { return Optional.ofNullable(note); }

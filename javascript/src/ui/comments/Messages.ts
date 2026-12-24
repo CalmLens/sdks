@@ -55,6 +55,8 @@ export interface CommentsMessages {
   pendingNote: string;
   /** Tooltip on the limited chip and announcement when posting a comment with reduced reach. */
   limitedNote: string;
+  /** Shown to its author under a comment with words other people see as `****`. */
+  maskedNote: string;
   /** Shown when moderation refused a comment just posted. */
   refused: string;
   /** An edit moderation refused: the comment keeps its earlier text. */
@@ -184,6 +186,7 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   limited: "Limited",
   pendingNote: "Only you can see this until it has been checked.",
   limitedNote: "Your comment is shown, but lower down.",
+  maskedNote: "Some words are hidden from other people.",
   refused: "Your comment wasn't posted because it may break the community guidelines.",
   editRefused:
     "Your edit wasn't saved because it may break the community guidelines. Your comment keeps its earlier text.",

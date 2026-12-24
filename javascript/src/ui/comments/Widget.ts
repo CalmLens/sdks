@@ -40,7 +40,7 @@ import {
 } from "./Api";
 import { formatPluralCount } from "./Counts";
 import { type HumanCheck, HumanCheckError, renderHumanCheck } from "./HumanCheck";
-import { subscribeToComments } from "./Live";
+import { mergeLivePost, subscribeToComments } from "./Live";
 import {
   type CommentsMessages,
   commentsErrorMessage,
@@ -817,6 +817,7 @@ class CommentsWidgetView implements CommentsWidget {
         const existing = this.#find(incoming.id);
         if (existing) {
           Object.assign(existing, {
+            masked: undefined,
             ...incoming,
             replies: existing.replies ?? incoming.replies,
           });
@@ -981,12 +982,7 @@ class CommentsWidgetView implements CommentsWidget {
       if (existing) {
         const orderChanged =
           existing.featured !== message.post.featured || existing.status !== message.post.status;
-        Object.assign(existing, {
-          ...message.post,
-          liked: existing.liked,
-          own: existing.own,
-          replies: existing.replies,
-        });
+        Object.assign(existing, mergeLivePost(existing, message.post));
         if (orderChanged && !existing.parentId) this.#sortComments();
       } else {
         const comment = {
@@ -1661,7 +1657,7 @@ class CommentsWidgetView implements CommentsWidget {
     try {
       const updated = await this.#api.editComment(comment.id, body);
       if (this.#isStale(requestKey)) return;
-      Object.assign(comment, { ...updated, replies: comment.replies });
+      Object.assign(comment, { masked: undefined, ...updated, replies: comment.replies });
       this.#drafts.delete(key);
       this.#editing = undefined;
       this.#focusAfterRender = `comment:${comment.id}`;
@@ -3167,6 +3163,11 @@ class CommentsWidgetView implements CommentsWidget {
           ${
             comment.own && comment.status === "pending"
               ? html`<p data-cl-part="comment-note">${m.pendingNote}</p>`
+              : nothing
+          }
+          ${
+            comment.own && comment.masked && !placeholder
+              ? html`<p data-cl-part="comment-note">${m.maskedNote}</p>`
               : nothing
           }
           ${

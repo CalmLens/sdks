@@ -1930,6 +1930,153 @@
       ]
     },
     {
+      "name": "assets.decide keeps the reason, and only a fake or a category strikes the author",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "Great kettle",
+            "authorId": "user-reason"
+          },
+          "save": "review",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.masked": false,
+              "content.maskedText": null
+            }
+          }
+        },
+        {
+          "operation": "assets.decide",
+          "args": {
+            "assetId": {
+              "$ref": "review.id"
+            },
+            "decision": "blocked",
+            "reason": "off-topic",
+            "note": "Wrong shop"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.review.reason": "off-topic",
+              "classification.moderation.history.1.reason": "off-topic"
+            }
+          }
+        },
+        {
+          "operation": "authors.retrieve",
+          "args": {
+            "authorId": "user-reason"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "strikes": 0,
+              "lastStrikeAt": null
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {},
+          "save": "feed",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.decide",
+          "args": {
+            "assetId": {
+              "$ref": "review.id"
+            },
+            "decision": "allowed",
+            "reason": "other",
+            "note": "Fine"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.review.categories": []
+            }
+          }
+        },
+        {
+          "operation": "assets.decide",
+          "args": {
+            "assetId": {
+              "$ref": "review.id"
+            },
+            "decision": "blocked",
+            "reason": "fake",
+            "note": "Posted by the seller"
+          },
+          "save": "faked",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.review.reason": "fake"
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {
+            "cursor": {
+              "$ref": "feed.nextCursor"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 2,
+              "items.0.type": "asset.allowed",
+              "items.1.type": "asset.blocked",
+              "items.1.facts": {
+                "$contains": {
+                  "key": "reason",
+                  "value": "fake"
+                }
+              }
+            }
+          }
+        },
+        {
+          "operation": "authors.retrieve",
+          "args": {
+            "authorId": "user-reason"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "strikes": 1
+            }
+          }
+        },
+        {
+          "operation": "assets.decide",
+          "args": {
+            "assetId": {
+              "$ref": "review.id"
+            },
+            "decision": "blocked",
+            "reason": "bogus",
+            "note": "x"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "kind": "bad-request"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "malformed asset IDs are refused as validation/invalid-request",
       "mock": {},
       "steps": [
@@ -6291,18 +6438,59 @@
           }
         },
         {
-          "operation": "posts.update",
+          "operation": "posts.decide",
           "args": {
             "postId": {
               "$ref": "posts.items.1.id"
             },
-            "status": "removed"
+            "decision": "blocked",
+            "reason": "off-topic",
+            "note": " Wrong shop "
           },
           "expect": {
             "httpStatus": 200,
             "result": {
               "status": "removed",
-              "removedBy": "moderator"
+              "removedBy": "moderator",
+              "removal": {
+                "reason": "off-topic",
+                "categories": [],
+                "note": "Wrong shop"
+              }
+            }
+          }
+        },
+        {
+          "operation": "posts.decide",
+          "args": {
+            "postId": {
+              "$ref": "posts.items.1.id"
+            },
+            "decision": "age-restricted",
+            "note": "Again"
+          },
+          "expect": {
+            "error": {
+              "code": "asset/decision-unchanged",
+              "status": 409,
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "posts.decide",
+          "args": {
+            "postId": {
+              "$ref": "posts.items.3.id"
+            },
+            "decision": "allowed",
+            "note": "Bring it back"
+          },
+          "expect": {
+            "error": {
+              "code": "post/not-found",
+              "status": 404,
+              "kind": "not-found"
             }
           }
         },
@@ -6335,19 +6523,53 @@
           }
         },
         {
-          "operation": "posts.update",
+          "operation": "posts.decide",
           "args": {
             "postId": {
               "$ref": "posts.items.1.id"
             },
-            "status": "published",
-            "featured": true
+            "decision": "limited",
+            "note": "Heated"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "status": "limited",
+              "removedBy": null,
+              "removal": null
+            }
+          }
+        },
+        {
+          "operation": "posts.decide",
+          "args": {
+            "postId": {
+              "$ref": "posts.items.1.id"
+            },
+            "decision": "allowed",
+            "note": "Fine"
           },
           "expect": {
             "httpStatus": 200,
             "result": {
               "status": "published",
               "removedBy": null,
+              "removal": null
+            }
+          }
+        },
+        {
+          "operation": "posts.update",
+          "args": {
+            "postId": {
+              "$ref": "posts.items.1.id"
+            },
+            "featured": true
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "status": "published",
               "featured": true
             }
           }
@@ -21951,6 +22173,13 @@
           "args": {
             "failure": "transport-error",
             "operation": "posts.update"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "posts.decide"
           }
         },
         {

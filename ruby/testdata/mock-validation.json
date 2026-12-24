@@ -123,6 +123,20 @@
       "message": "Each category may appear once"
     },
     {
+      "operation": "assets.decide",
+      "path": "reason",
+      "code": "validation/invalid-value",
+      "value": "bogus",
+      "message": "Invalid option: expected one of \"fake\"|\"off-topic\"|\"duplicate\"|\"misleading\"|\"legal\"|\"other\""
+    },
+    {
+      "operation": "posts.decide",
+      "path": "decision",
+      "code": "validation/invalid-value",
+      "value": "purged",
+      "message": "Invalid option: expected one of \"allowed\"|\"limited\"|\"age-restricted\"|\"blocked\""
+    },
+    {
       "operation": "assets.update",
       "path": "metadata",
       "code": "validation/invalid-value",

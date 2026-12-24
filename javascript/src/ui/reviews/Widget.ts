@@ -31,7 +31,7 @@ import {
   type WidgetPostPage,
 } from "../comments/Api";
 import { HumanCheckError, renderHumanCheck } from "../comments/HumanCheck";
-import { subscribeToComments } from "../comments/Live";
+import { mergeLivePost, subscribeToComments } from "../comments/Live";
 import {
   readAuthorSession,
   readSignedOut,
@@ -471,7 +471,8 @@ export const createReviewsWidget = (
               (!filterVerified || incoming.verified);
             const idx = posts.findIndex((p) => p.id === incoming.id);
             if (idx >= 0) {
-              if (matches) posts = posts.map((p, i) => (i === idx ? { ...p, ...incoming } : p));
+              if (matches)
+                posts = posts.map((p, i) => (i === idx ? mergeLivePost(p, incoming) : p));
               else posts = posts.filter((p) => p.id !== incoming.id);
             } else if (matches && incoming.rating !== null) {
               posts = [incoming, ...posts];
@@ -481,7 +482,10 @@ export const createReviewsWidget = (
               incoming.author.authorId === session.author.authorId &&
               incoming.rating !== null
             ) {
-              viewerReview = { ...incoming, own: true };
+              viewerReview =
+                viewerReview?.id === incoming.id
+                  ? mergeLivePost(viewerReview, incoming)
+                  : { ...incoming, own: true };
             }
           } else {
             posts = posts.map((p) => {
@@ -490,7 +494,7 @@ export const createReviewsWidget = (
               const idx = existing.findIndex((r) => r.id === incoming.id);
               const replies =
                 idx >= 0
-                  ? existing.map((r, i) => (i === idx ? incoming : r))
+                  ? existing.map((r, i) => (i === idx ? mergeLivePost(r, incoming) : r))
                   : [...existing, incoming];
               return { ...p, replies, replyCount: Math.max(p.replyCount, replies.length) };
             });
@@ -1340,6 +1344,11 @@ export const createReviewsWidget = (
           ${visible && post.title ? html`<h3 data-cl-part="review-title">${post.title}</h3>` : nothing}
           ${visible && post.body ? html`<p data-cl-part="review-body">${post.body}</p>` : nothing}
           ${
+            visible && post.own && post.masked
+              ? html`<p data-cl-part="review-note">${messages.maskedNote}</p>`
+              : nothing
+          }
+          ${
             visible && post.attachments.length
               ? html`
                   <div data-cl-part="review-attachments">
@@ -1522,6 +1531,11 @@ export const createReviewsWidget = (
                             <span data-cl-part="review-date">${formatDate(reply.createdAt)}</span>
                           </header>
                           ${reply.body ? html`<p data-cl-part="review-body">${reply.body}</p>` : nothing}
+                          ${
+                            reply.own && reply.masked && reply.body
+                              ? html`<p data-cl-part="review-note">${messages.maskedNote}</p>`
+                              : nothing
+                          }
                         </li>
                       `,
                     )}

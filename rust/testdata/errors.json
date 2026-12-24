@@ -1939,6 +1939,40 @@
     }
   },
   {
+    "code": "asset/original-masked",
+    "status": 403,
+    "kind": "permission-denied",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-asset-original-masked"
+      },
+      "body": {
+        "code": "asset/original-masked",
+        "message": "Words in this text are masked, so its original is available only to your project's API keys and the portal. Request its rendered resource instead.",
+        "traceId": "trace-error",
+        "requestId": "req-asset-original-masked",
+        "details": {
+          "reason": "asset_original_masked"
+        }
+      }
+    },
+    "expected": {
+      "code": "asset/original-masked",
+      "status": 403,
+      "requestId": "req-asset-original-masked",
+      "retryAfter": null,
+      "details": {
+        "reason": "asset_original_masked"
+      }
+    }
+  },
+  {
     "code": "asset/not-found",
     "status": 404,
     "kind": "not-found",
@@ -3908,40 +3942,6 @@
       "retryAfter": null,
       "details": {
         "reason": "post_edit_refused"
-      }
-    }
-  },
-  {
-    "code": "post/removed-by-moderation",
-    "status": 409,
-    "kind": "conflict",
-    "operation": "assets.retrieve",
-    "args": {
-      "assetId": "asset-1"
-    },
-    "response": {
-      "status": 409,
-      "headers": {
-        "content-type": "application/json",
-        "x-request-id": "req-post-removed-by-moderation"
-      },
-      "body": {
-        "code": "post/removed-by-moderation",
-        "message": "Moderation removed this post, so its status follows its upload's decision. Allow the upload (`details.assetId`) with a reviewer decision to bring the post back.",
-        "traceId": "trace-error",
-        "requestId": "req-post-removed-by-moderation",
-        "details": {
-          "reason": "post_removed_by_moderation"
-        }
-      }
-    },
-    "expected": {
-      "code": "post/removed-by-moderation",
-      "status": 409,
-      "requestId": "req-post-removed-by-moderation",
-      "retryAfter": null,
-      "details": {
-        "reason": "post_removed_by_moderation"
       }
     }
   },

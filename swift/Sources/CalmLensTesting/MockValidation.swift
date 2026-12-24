@@ -78,6 +78,7 @@ enum MockValidation {
     ("GET projects/*/posts", "posts.list"),
     ("PATCH threads/*", "threads.update"),
     ("PATCH posts/*", "posts.update"),
+    ("POST posts/*/decisions", "posts.decide"),
   ]
 
   /// The SDK operation whose request `method` sends to the path `parts`, nil for one the table

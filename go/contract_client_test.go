@@ -568,6 +568,10 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Posts.Retrieve(ctx, into[PostIDOptions](t, args)))
 	case "posts.update":
 		return one(c.Posts.Update(ctx, into[UpdatePostOptions](t, args)))
+	case "posts.decide":
+		options := into[DecidePostOptions](t, args)
+		options.PostID, _ = args["postId"].(string)
+		return one(c.Posts.Decide(ctx, options))
 	case "hashLists.list":
 		return one(c.HashLists.List(ctx, into[ListHashListsOptions](t, args)))
 	case "hashLists.retrieve":

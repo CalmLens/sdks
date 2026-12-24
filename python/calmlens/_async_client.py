@@ -212,9 +212,9 @@ class AsyncAssets:
         the next step, leaving the bundle open until it expires."""
         return await _run(lambda: self._sync.create_bundle(name=name, sub_assets=sub_assets, processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id, uploader_id=uploader_id, options=options))
 
-    async def decide(self, *, asset_id: str, decision: Literal["allowed", "limited", "age-restricted", "blocked", "purged"], note: str, categories: List[ModerationCategory] = _UNSET, confirm_purge: Literal[True] = _UNSET, options: RequestOptions | None = None) -> Asset:
+    async def decide(self, *, asset_id: str, decision: Literal["allowed", "limited", "age-restricted", "blocked", "purged"], note: str, categories: List[ModerationCategory] = _UNSET, reason: DecisionReason = _UNSET, confirm_purge: Literal[True] = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.decide`, awaitable."""
-        return await _run(lambda: self._sync.decide(asset_id=asset_id, decision=decision, note=note, categories=categories, confirm_purge=confirm_purge, options=options))
+        return await _run(lambda: self._sync.decide(asset_id=asset_id, decision=decision, note=note, categories=categories, reason=reason, confirm_purge=confirm_purge, options=options))
 
     async def request_review(self, *, asset_id: str, note: str = _UNSET, reporter_id: str = _UNSET, options: RequestOptions | None = None) -> AssetReviewRequest:
         """Like :meth:`calmlens.client.Assets.request_review`, awaitable."""
@@ -519,9 +519,13 @@ class AsyncPosts:
         """Like :meth:`calmlens.client.Posts.retrieve`, awaitable."""
         return await _run(lambda: self._sync.retrieve(post_id=post_id, options=options))
 
-    async def update(self, *, post_id: str, featured: bool = _UNSET, status: Literal["removed", "published"] = _UNSET, revision: int = _UNSET, options: RequestOptions | None = None) -> DiscussionPost:
+    async def update(self, *, post_id: str, featured: bool = _UNSET, revision: int = _UNSET, options: RequestOptions | None = None) -> DiscussionPost:
         """Like :meth:`calmlens.client.Posts.update`, awaitable."""
-        return await _run(lambda: self._sync.update(post_id=post_id, featured=featured, status=status, revision=revision, options=options))
+        return await _run(lambda: self._sync.update(post_id=post_id, featured=featured, revision=revision, options=options))
+
+    async def decide(self, *, post_id: str, decision: Literal["allowed", "limited", "age-restricted", "blocked"], note: str, categories: List[ModerationCategory] = _UNSET, reason: DecisionReason = _UNSET, options: RequestOptions | None = None) -> DiscussionPost:
+        """Like :meth:`calmlens.client.Posts.decide`, awaitable."""
+        return await _run(lambda: self._sync.decide(post_id=post_id, decision=decision, note=note, categories=categories, reason=reason, options=options))
 
 
 class AsyncPolicies:

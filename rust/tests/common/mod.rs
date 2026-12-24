@@ -136,6 +136,7 @@ fn invoke_discussions<'a>(
         "posts.list" => call!(client.posts().list(input(options)?)),
         "posts.retrieve" => call!(client.posts().retrieve(input(options)?)),
         "posts.update" => call!(client.posts().update(input(options)?)),
+        "posts.decide" => call!(client.posts().decide(input(options)?)),
         _ => boxed(move || async move {
             Err(calmlens::Error::new(
                 "sdk/unsupported-operation",

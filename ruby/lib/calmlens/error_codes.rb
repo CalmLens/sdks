@@ -62,6 +62,7 @@ module CalmLens
     IDEMPOTENCY_KEY_REUSED = 'idempotency/key-reused'
     IDEMPOTENCY_REQUEST_IN_PROGRESS = 'idempotency/request-in-progress'
     ASSET_NO_RENDERED_VERSION = 'asset/no-rendered-version'
+    ASSET_ORIGINAL_MASKED = 'asset/original-masked'
     ASSET_NOT_FOUND = 'asset/not-found'
     ASSET_NOT_AVAILABLE = 'asset/not-available'
     PROJECT_NOT_FOUND = 'project/not-found'
@@ -120,7 +121,6 @@ module CalmLens
     POST_PARENT_NOT_FOUND = 'post/parent-not-found'
     POST_ALREADY_REVIEWED = 'post/already-reviewed'
     POST_EDIT_REFUSED = 'post/edit-refused'
-    POST_REMOVED_BY_MODERATION = 'post/removed-by-moderation'
     POST_NOT_VISIBLE = 'post/not-visible'
     POST_RATE_LIMITED = 'post/rate-limited'
     AUTHOR_SESSION_REQUIRED = 'author/session-required'
@@ -242,6 +242,7 @@ module CalmLens
       'idempotency/key-reused' => 409,
       'idempotency/request-in-progress' => 409,
       'asset/no-rendered-version' => 404,
+      'asset/original-masked' => 403,
       'asset/not-found' => 404,
       'asset/not-available' => 403,
       'project/not-found' => 404,
@@ -300,7 +301,6 @@ module CalmLens
       'post/parent-not-found' => 422,
       'post/already-reviewed' => 409,
       'post/edit-refused' => 422,
-      'post/removed-by-moderation' => 409,
       'post/not-visible' => 409,
       'post/rate-limited' => 429,
       'author/session-required' => 401,

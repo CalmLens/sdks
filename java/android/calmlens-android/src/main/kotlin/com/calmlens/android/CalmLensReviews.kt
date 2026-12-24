@@ -572,6 +572,9 @@ private fun ReviewItem(
       color = if (review.status() == "removed" || review.status() == "deleted") style.mutedColor() else style.textColor(),
       modifier = Modifier.testTag("review.$id.body"),
     )
+    if (review.own() && review.masked() && review.status() != "removed" && review.status() != "deleted") {
+      Text(messages["maskedNote"], Modifier.testTag("review.$id.masked-note"), fontSize = 12.sp, color = style.mutedColor())
+    }
     if (review.status() != "removed" && review.status() != "deleted") {
       FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (thread.reactions()) {
@@ -951,13 +954,7 @@ internal class ReviewsState(
         val arrived = message.post()
         val index = reviews.indexOfFirst { it.id() == arrived.id() }
         if (index >= 0) {
-          val shown = reviews[index]
-          reviews[index] = Comment(
-            arrived.id(), arrived.parentId(), arrived.depth(), arrived.authorId(), arrived.authorName(), arrived.authorAvatarUrl(),
-            arrived.title(), arrived.body(), arrived.rating(), arrived.verified(), arrived.attachments(), arrived.status(),
-            arrived.featured(), arrived.likes(), shown.liked(), shown.own(), arrived.replyCount(), arrived.createdAt(),
-            arrived.editedAt(), shown.replies(),
-          )
+          reviews[index] = reviews[index].withLive(arrived)
         } else if (arrived.parentId() == null && isVisible(arrived)) {
           reviews.add(0, arrived)
         }

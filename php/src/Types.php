@@ -18,16 +18,30 @@ namespace CalmLens;
  *     sexual: PolicyCategorySettingParams, violence: PolicyCategorySettingParams, 'self-harm': PolicyCategorySettingParams,
  *     harassment: PolicyCategorySettingParams, hate: PolicyCategorySettingParams,
  *     'criminal-activity': PolicyCategorySettingParams, 'personal-information': PolicyCategorySettingParams,
- *     profanity: PolicyCategorySettingParams, spam: PolicyCategorySettingParams,
+ *     profanity: PolicyProfanitySettingParams, spam: PolicyCategorySettingParams,
  * }
  * @phpstan-type Category 'sexual'|'violence'|'self-harm'|'harassment'|'hate'|'criminal-activity'
  *     |'personal-information'|'profanity'|'spam'
- * @phpstan-type PolicySettingsPatchParams array{categorySettings?: array<Category, PolicyCategorySettingPatchParams|null>|null}
+ * @phpstan-type DecisionReason 'fake'|'off-topic'|'duplicate'|'misleading'|'legal'|'other'
+ * @phpstan-type PolicySettingsPatchParams array{categorySettings?: array{
+ *     sexual?: PolicyCategorySettingPatchParams|null, violence?: PolicyCategorySettingPatchParams|null,
+ *     'self-harm'?: PolicyCategorySettingPatchParams|null, harassment?: PolicyCategorySettingPatchParams|null,
+ *     hate?: PolicyCategorySettingPatchParams|null, 'criminal-activity'?: PolicyCategorySettingPatchParams|null,
+ *     'personal-information'?: PolicyCategorySettingPatchParams|null, profanity?: PolicyProfanitySettingPatchParams|null,
+ *     spam?: PolicyCategorySettingPatchParams|null,
+ * }|null}
  * @phpstan-type PolicyCategorySettingPatchParams array{
  *     allowances?: list<PolicyRuleParams>|null, restrictions?: list<PolicyRuleParams>|null, action?: PolicyAction|null,
  * }
+ * @phpstan-type PolicyProfanitySettingPatchParams array{
+ *     allowances?: list<PolicyRuleParams>|null, restrictions?: list<PolicyRuleParams>|null, action?: PolicyAction|null,
+ *     mask?: bool|null,
+ * }
  * @phpstan-type PolicyCategorySettingParams array{
  *     allowances: list<PolicyRuleParams>, restrictions: list<PolicyRuleParams>, action: PolicyAction,
+ * }
+ * @phpstan-type PolicyProfanitySettingParams array{
+ *     allowances: list<PolicyRuleParams>, restrictions: list<PolicyRuleParams>, action: PolicyAction, mask?: bool,
  * }
  * @phpstan-type ProcessingOptionsParams array{
  *     retainContent?: ?bool, storeSensitiveMetadata?: ?bool, features?: ?ProcessingFeaturesParams,

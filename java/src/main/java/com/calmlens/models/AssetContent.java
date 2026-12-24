@@ -26,6 +26,7 @@ public final class AssetContent extends CalmLensObject {
   private Integer perceptualHashQuality;
   private FileMetadata metadata;
   private ExtractedText extractedText;
+  private String maskedText;
   private AssetRendered rendered;
   private AssetHls hls;
   private AssetCaptions captions;
@@ -80,6 +81,9 @@ public final class AssetContent extends CalmLensObject {
 
   /** @return text extracted from the content; empty when the API sends none */
   public Optional<ExtractedText> getExtractedText() { return Optional.ofNullable(extractedText); }
+
+  /** @return the text to show other people, with each masked word replaced with {@code ****}; {@code extractedText} keeps the original. Empty when nothing is masked */
+  public Optional<String> getMaskedText() { return Optional.ofNullable(maskedText); }
 
   /** @return the displayable file the CDN's {@code rendered} resource serves; null when the asset has none (text, spreadsheets, other files, before processing makes one, once the content is removed and while a safety hold is on); empty when the API sends none */
   public Optional<AssetRendered> getRendered() { return Optional.ofNullable(rendered); }

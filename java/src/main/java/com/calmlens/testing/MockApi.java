@@ -308,7 +308,7 @@ final class MockApi {
       "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
       "shareLinks.list", "shareLinks.iterate", "shareLinks.create", "shareLinks.retrieve", "shareLinks.update", "shareLinks.delete",
       "threads.list", "threads.iterate", "threads.retrieve", "threads.update",
-      "posts.list", "posts.iterate", "posts.retrieve", "posts.update",
+      "posts.list", "posts.iterate", "posts.retrieve", "posts.update", "posts.decide",
       "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update", "hashLists.delete",
       "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry", "hashLists.removeEntry",
       "policies.list", "policies.iterate", "policies.retrieve", "policies.create", "policies.update", "policies.reset",
@@ -480,6 +480,7 @@ final class MockApi {
       case "threads PATCH " -> Set.of("threads.update");
       case "posts GET " -> Set.of("posts.retrieve");
       case "posts PATCH " -> Set.of("posts.update");
+      case "posts POST decisions" -> Set.of("posts.decide");
       default -> Set.of();
     };
   }
@@ -1539,6 +1540,8 @@ final class MockApi {
     for (String unknown : List.of("width", "height", "durationSeconds", "pageCount", "perceptualHash", "perceptualHashQuality", "metadata"))
       content.add(unknown, JsonNull.INSTANCE);
     content.add("extractedText", JsonNull.INSTANCE);
+    // The mock masks no words.
+    content.add("maskedText", JsonNull.INSTANCE);
     // Like the API, the rendered file and preview come with processing.
     withoutRendering(content);
     asset.add("content", content);
@@ -1555,6 +1558,7 @@ final class MockApi {
     for (String undecided : List.of("decidedBy", "automated", "review", "pendingReview"))
       moderation.add(undecided, JsonNull.INSTANCE);
     moderation.add("flaggedCategories", new JsonArray());
+    moderation.addProperty("masked", false);
     moderation.add("regions", new JsonArray());
     moderation.add("raw", JsonNull.INSTANCE);
     moderation.add("timeline", JsonNull.INSTANCE);
@@ -3148,6 +3152,9 @@ final class MockApi {
   }
 
   private static final Set<String> DECISIONS = Set.of("allowed", "limited", "age-restricted", "blocked", "purged");
+  /** The decisions a post can be given: every one but a purge. */
+  private static final Set<String> POST_DECISIONS = Set.of("allowed", "limited", "age-restricted", "blocked");
+  private static final List<String> DECISION_REASONS = List.of("fake", "off-topic", "duplicate", "misleading", "legal", "other");
   private static final int MAX_DECISION_NOTE_LENGTH = 1499;
   private static final int MAX_REPORTER_ID_LENGTH = 256;
 
@@ -3162,15 +3169,9 @@ final class MockApi {
    * asset.review-completed}. Categories are kept for restricting decisions, each once.
    */
   private JsonObject decide(JsonObject asset, JsonObject body, long now) throws Failure {
-    String decision = str(body, "decision");
-    if (decision == null || !DECISIONS.contains(decision)) throw Failure.validation("validation/invalid-value", "decision", body.get("decision"));
-    JsonElement rawNote = body.get("note");
-    if (rawNote == null || !rawNote.isJsonPrimitive() || !rawNote.getAsJsonPrimitive().isString()) throw Failure.validation("validation/invalid-type", "note", rawNote);
-    String note = rawNote.getAsString().strip();
-    if (note.isEmpty()) throw Failure.validation("validation/too-small", "note", rawNote);
-    if (note.length() > MAX_DECISION_NOTE_LENGTH) throw Failure.validation("validation/too-big", "note", rawNote);
-    if (decision.equals("purged") && !bool(body, "confirmPurge")) throw Failure.validation("validation/invalid-value", "confirmPurge", body.get("confirmPurge"));
-    JsonArray categories = decisionCategories(body.get("categories"), decision);
+    Review sent = reviewOf(body, DECISIONS);
+    String decision = sent.decision(), note = sent.note(), reason = sent.reason();
+    JsonArray categories = sent.categories();
     if ("uploading".equals(str(asset.getAsJsonObject("upload"), "status"))
         || "processing".equals(str(asset.getAsJsonObject("classification"), "status")))
       throw new Failure(ErrorCodes.ASSET_PROCESSING);
@@ -3184,8 +3185,8 @@ final class MockApi {
       if (waiting == null) throw new Failure(ErrorCodes.ASSET_DECISION_UNCHANGED);
       moderation.add("pendingReview", JsonNull.INSTANCE);
       settleReview(asset);
-      addHistory(asset, decidedEntry(now, decision, status, false, note, categories, str(waiting, "id")));
-      reviewCompleted(asset, str(waiting, "id"), decision, false, categories, note);
+      addHistory(asset, decidedEntry(now, decision, status, false, note, categories, reason, str(waiting, "id")));
+      reviewCompleted(asset, str(waiting, "id"), decision, false, categories, reason, note);
       return asset;
     }
     if (!decision.equals("purged") && !decision.equals("blocked") && "purged".equals(status)) throw new Failure(ErrorCodes.ASSET_CONTENT_PURGED);
@@ -3195,7 +3196,7 @@ final class MockApi {
     moderation.add("pendingReview", JsonNull.INSTANCE);
     settleReview(asset);
     String reviewId = waiting == null ? null : str(waiting, "id");
-    JsonObject entry = decidedEntry(now, decision, status, true, note, categories, reviewId);
+    JsonObject entry = decidedEntry(now, decision, status, true, note, categories, reason, reviewId);
     addHistory(asset, entry);
     applyReview(moderation, entry);
     asset.addProperty("updatedAt", now);
@@ -3206,10 +3207,29 @@ final class MockApi {
         EventFact.of("asset-name", name, "https://calmlens.com/go/asset/" + str(asset, "id")),
         EventFact.of("reviewer-name", MockCalmLensServerClient.MOCK_API_KEY_REVIEWER_NAME, null)));
     if (!categories.isEmpty()) facts.add(EventFact.of("reviewer-categories", categoryList(categories), null));
+    if (reason != null) facts.add(EventFact.of("reason", reason, null));
     facts.add(EventFact.of("note", note, null));
     recordDecisionEvent(decision, API_KEY_ACTOR, asset, facts);
-    if (reviewId != null) reviewCompleted(asset, reviewId, decision, true, categories, note);
+    if (reviewId != null) reviewCompleted(asset, reviewId, decision, true, categories, reason, note);
     return asset;
+  }
+
+  /** A reviewer's decision, as the API reads it: allowing keeps no categories or reason. */
+  private record Review(String decision, String note, JsonArray categories, String reason) {}
+
+  private static Review reviewOf(JsonObject body, Set<String> decisions) throws Failure {
+    String decision = str(body, "decision");
+    if (decision == null || !decisions.contains(decision)) throw Failure.validation("validation/invalid-value", "decision", body.get("decision"));
+    JsonElement rawNote = body.get("note");
+    if (rawNote == null || !rawNote.isJsonPrimitive() || !rawNote.getAsJsonPrimitive().isString()) throw Failure.validation("validation/invalid-type", "note", rawNote);
+    String note = rawNote.getAsString().strip();
+    if (note.isEmpty()) throw Failure.validation("validation/too-small", "note", rawNote);
+    if (note.length() > MAX_DECISION_NOTE_LENGTH) throw Failure.validation("validation/too-big", "note", rawNote);
+    if (decision.equals("purged") && !bool(body, "confirmPurge")) throw Failure.validation("validation/invalid-value", "confirmPurge", body.get("confirmPurge"));
+    JsonArray categories = decisionCategories(body.get("categories"), decision);
+    JsonElement reason = body.get("reason");
+    if (reason != null) checkEnum(reason, "reason", DECISION_REASONS);
+    return new Review(decision, note, categories, reason == null || decision.equals("allowed") ? null : reason.getAsString());
   }
 
   /**
@@ -3238,13 +3258,14 @@ final class MockApi {
   }
 
   /** A reviewer's {@code decided} history entry by the mock's API key. */
-  private static JsonObject decidedEntry(long now, String decision, String previous, boolean applied, String note, JsonArray categories, String reviewId) {
+  private static JsonObject decidedEntry(long now, String decision, String previous, boolean applied, String note, JsonArray categories, String reason, String reviewId) {
     JsonObject entry = historyEntry("decided", now, API_KEY_ACTOR);
     entry.addProperty("decision", decision);
     entry.add("previousDecision", nullable(previous));
     entry.addProperty("applied", applied);
     entry.add("note", nullable(note));
     entry.add("categories", categories.deepCopy());
+    if (reason != null) entry.addProperty("reason", reason);
     entry.add("reviewId", nullable(reviewId));
     entry.add("appealId", JsonNull.INSTANCE);
     return entry;
@@ -3259,26 +3280,28 @@ final class MockApi {
     JsonObject review = new JsonObject();
     for (String field : List.of("decision", "categories", "note", "at", "actor", "reviewId", "appealId"))
       review.add(field, decided.get(field).deepCopy());
+    if (decided.has("reason")) review.add("reason", decided.get("reason"));
     moderation.addProperty("decidedBy", "reviewer");
     moderation.add("review", review);
     moderation.add("flaggedCategories", decided.get("categories").deepCopy());
   }
 
   /** {@code asset.review-completed} for a queued review the API key's decision settled (ReviewCompletedEvent.ts). */
-  private void reviewCompleted(JsonObject asset, String reviewId, String decision, boolean applied, JsonArray categories, String note) {
-    reviewCompleted(asset, reviewId, decision, applied, categories, note, API_KEY_ACTOR);
+  private void reviewCompleted(JsonObject asset, String reviewId, String decision, boolean applied, JsonArray categories, String reason, String note) {
+    reviewCompleted(asset, reviewId, decision, applied, categories, reason, note, API_KEY_ACTOR);
   }
 
   /**
    * {@code asset.review-completed} for a queued review settled by {@code actor}: the API key, or a
    * reviewer in the queue, whose name the mock doesn't know.
    */
-  void reviewCompleted(JsonObject asset, String reviewId, String decision, boolean applied, JsonArray categories, String note, JsonObject actor) {
+  void reviewCompleted(JsonObject asset, String reviewId, String decision, boolean applied, JsonArray categories, String reason, String note, JsonObject actor) {
     Object reviewer = actor == API_KEY_ACTOR ? MockCalmLensServerClient.MOCK_API_KEY_REVIEWER_NAME : null;
     List<EventFact> facts = new ArrayList<>(java.util.Arrays.asList(assetNameFact(asset), EventFact.of("asset-type", str(asset, "type"), null),
         EventFact.of("review-id", reviewId, null), EventFact.of("decision", decision, null),
         EventFact.of("applied-to-asset", applied, null), EventFact.of("reviewer-name", reviewer, null)));
     if (!categories.isEmpty()) facts.add(EventFact.of("reviewer-categories", categoryList(categories), null));
+    if (reason != null) facts.add(EventFact.of("reason", reason, null));
     facts.add(EventFact.of("note", note, null));
     recordEvent("asset.review-completed", "low", actor, asset, facts);
   }
@@ -4303,8 +4326,12 @@ final class MockApi {
       String authorId = str(asset, "authorId");
       JsonObject author = authorId == null ? null : authors.get(authorId);
       if (author == null || str(asset, "parentId") != null || asset.get("createdAt").getAsLong() < author.get("createdAt").getAsLong()) continue;
-      String decision = str(asset.getAsJsonObject("classification").getAsJsonObject("moderation"), "decision");
+      JsonObject moderation = asset.getAsJsonObject("classification").getAsJsonObject("moderation");
+      String decision = str(moderation, "decision");
       if (!"blocked".equals(decision) && !"purged".equals(decision)) continue;
+      // A reviewer's reason alone, except a fake, is about the content rather than the author.
+      if (moderation.get("review") instanceof JsonObject review && review.has("reason") && !"fake".equals(str(review, "reason"))
+          && review.getAsJsonArray("categories").isEmpty()) continue;
       author.addProperty("strikes", author.get("strikes").getAsInt() + 1);
       JsonElement updated = asset.get("updatedAt");
       long at = updated != null && !updated.isJsonNull() ? updated.getAsLong() : asset.get("createdAt").getAsLong();
@@ -4398,6 +4425,7 @@ final class MockApi {
       post.addProperty("status", "deleted");
       post.addProperty("body", "");
       post.add("removedBy", JsonNull.INSTANCE);
+      post.add("removal", JsonNull.INSTANCE);
       post.addProperty("updatedAt", now);
     }
   }
@@ -5214,6 +5242,7 @@ final class MockApi {
       post.addProperty("verified", !line.status().equals("deleted") && line.verified());
       post.addProperty("status", line.status());
       post.add("removedBy", line.status().equals("removed") ? new JsonPrimitive("moderator") : JsonNull.INSTANCE);
+      post.add("removal", JsonNull.INSTANCE);
       post.addProperty("featured", false);
       post.addProperty("likes", 0);
       post.addProperty("source", "imported");
@@ -5249,7 +5278,10 @@ final class MockApi {
     if (status.equals(current) && text.equals(str(post, "body"))) return false;
     if (status.equals("removed")) {
       if (post.get("removedBy").isJsonNull()) post.addProperty("removedBy", "moderator");
-    } else if (status.equals("deleted")) post.add("removedBy", JsonNull.INSTANCE);
+    } else if (status.equals("deleted")) {
+      post.add("removedBy", JsonNull.INSTANCE);
+      post.add("removal", JsonNull.INSTANCE);
+    }
     post.addProperty("status", status);
     post.addProperty("body", text);
     post.addProperty("revision", post.get("revision").getAsLong() + 1);
@@ -5421,7 +5453,9 @@ final class MockApi {
     author.addProperty("name", storedAuthor == null || storedAuthor.get("name").isJsonNull() ? "" : str(storedAuthor, "name"));
     author.add("avatarUrl", JsonNull.INSTANCE);
     view.add("author", author);
-    for (String key : List.of("body", "title", "rating", "verified", "status", "removedBy")) view.add(key, post.get(key));
+    for (String key : List.of("body", "title", "rating", "verified", "status", "removedBy", "removal")) view.add(key, post.get(key));
+    // The mock masks no words.
+    for (String key : List.of("maskedBody", "maskedTitle")) view.add(key, JsonNull.INSTANCE);
     view.add("assetId", JsonNull.INSTANCE);
     view.add("attachments", new JsonArray());
     for (String key : List.of("featured", "likes")) view.add(key, post.get(key));
@@ -5448,31 +5482,19 @@ final class MockApi {
         + Objects.requireNonNullElse(authorId, "") + ":" + Objects.requireNonNullElse(status, ""), this::toPost);
   }
 
-  /**
-   * PATCH /posts/:postId: {@code featured} features it; {@code removed} takes it down as a
-   * moderator, and {@code published} restores only a post a moderator took down.
-   */
+  /** PATCH /posts/:postId: {@code featured} features it. */
   private JsonObject updatePost(String postId, JsonObject body, long now) throws Failure {
-    rejectUnknownKeys(body, "", List.of("featured", "status", "revision"));
+    rejectUnknownKeys(body, "", List.of("featured", "revision"));
     JsonElement featured = body.get("featured");
     if (featured != null && !(featured.isJsonPrimitive() && featured.getAsJsonPrimitive().isBoolean()))
       throw Failure.validation("validation/invalid-type", "featured", featured);
-    JsonElement status = body.get("status");
-    if (status != null) checkEnum(status, "status", List.of("removed", "published"));
     Long revision = body.has("revision") ? checkInteger(body.get("revision"), "revision", 1, Long.MAX_VALUE) : null;
     JsonObject post = discussionPost(postId);
     if (revision != null && revision != post.get("revision").getAsLong()) throw new Failure(ErrorCodes.POST_CHANGED);
     boolean wasFeatured = post.get("featured").getAsBoolean();
-    boolean hasChanges = featured != null || status != null;
-    if (featured != null) post.add("featured", featured);
-    if (status != null && status.getAsString().equals("removed") && !"deleted".equals(str(post, "status"))) {
-      post.addProperty("status", "removed");
-      post.addProperty("removedBy", "moderator");
-    } else if (status != null && status.getAsString().equals("published") && "moderator".equals(str(post, "removedBy"))) {
-      post.addProperty("status", "published");
-      post.add("removedBy", JsonNull.INSTANCE);
-    }
-    if (hasChanges) {
+    if (featured != null && featured.getAsBoolean() && !isVisibleStatus(str(post, "status"))) throw new Failure(ErrorCodes.POST_NOT_VISIBLE);
+    if (featured != null) {
+      post.add("featured", featured);
       post.addProperty("revision", post.get("revision").getAsLong() + 1);
       post.addProperty("updatedAt", now);
     }
@@ -5494,12 +5516,44 @@ final class MockApi {
     return toPost(post);
   }
 
+  /**
+   * POST /posts/:postId/decisions: the mock's posts are imported without an asset, so the decision is
+   * kept on the post itself.
+   */
+  private JsonObject decidePost(String postId, JsonObject body, long now) throws Failure {
+    Review sent = reviewOf(body, POST_DECISIONS);
+    JsonObject post = discussionPost(postId);
+    if ("deleted".equals(str(post, "status"))) throw new Failure(ErrorCodes.POST_NOT_FOUND);
+    String status = switch (sent.decision()) {
+      case "allowed" -> "published";
+      case "limited" -> "limited";
+      default -> "removed";
+    };
+    if (status.equals(str(post, "status"))) throw new Failure(ErrorCodes.ASSET_DECISION_UNCHANGED);
+    post.addProperty("status", status);
+    if (status.equals("removed")) {
+      JsonObject removal = new JsonObject();
+      removal.add("reason", nullable(sent.reason()));
+      removal.add("categories", sent.categories());
+      removal.addProperty("note", sent.note());
+      post.addProperty("removedBy", "moderator");
+      post.add("removal", removal);
+    } else {
+      post.add("removedBy", JsonNull.INSTANCE);
+      post.add("removal", JsonNull.INSTANCE);
+    }
+    post.addProperty("revision", post.get("revision").getAsLong() + 1);
+    post.addProperty("updatedAt", now);
+    return toPost(post);
+  }
+
   private JsonElement discussionRoute(String root, String method, String id, String suffix, JsonObject body, long now) throws Failure, IOException {
     switch (root + " " + method + " " + suffix) {
       case "threads GET ": return toThread(discussionThread(id));
       case "threads PATCH ": return updateThread(id, body);
       case "posts GET ": return toPost(discussionPost(id));
       case "posts PATCH ": return updatePost(id, body, now);
+      case "posts POST decisions": return decidePost(id, body, now);
       default: throw unsupported(method, "/" + root + "/" + id + "/" + suffix);
     }
   }

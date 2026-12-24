@@ -490,24 +490,27 @@ public struct AssetsDecideOptions: CalmLensModel {
   public var decision: Moderation.Decision
   public var note: String
   public var categories: [ModerationCategory]?
+  public var reason: Moderation.Review.Reason?
   public var confirmPurge: Bool?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(decision: Moderation.Decision, note: String, categories: [ModerationCategory]? = nil, confirmPurge: Bool? = nil) {
+  public init(decision: Moderation.Decision, note: String, categories: [ModerationCategory]? = nil, reason: Moderation.Review.Reason? = nil, confirmPurge: Bool? = nil) {
     self.decision = decision
     self.note = note
     self.categories = categories
+    self.reason = reason
     self.confirmPurge = confirmPurge
   }
 
-  public static let knownKeys: Set<String> = ["decision", "note", "categories", "confirmPurge"]
+  public static let knownKeys: Set<String> = ["decision", "note", "categories", "reason", "confirmPurge"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
     self.decision = try container.decode(Moderation.Decision.self, forKey: "decision")
     self.note = try container.decode(String.self, forKey: "note")
     self.categories = try container.decodeIfPresent([ModerationCategory].self, forKey: "categories")
+    self.reason = try container.decodeIfPresent(Moderation.Review.Reason.self, forKey: "reason")
     self.confirmPurge = try container.decodeIfPresent(Bool.self, forKey: "confirmPurge")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
@@ -517,6 +520,7 @@ public struct AssetsDecideOptions: CalmLensModel {
     try container.encode(self.decision, forKey: "decision")
     try container.encode(self.note, forKey: "note")
     try container.encodeIfPresent(self.categories, forKey: "categories")
+    try container.encodeIfPresent(self.reason, forKey: "reason")
     try container.encodeIfPresent(self.confirmPurge, forKey: "confirmPurge")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
@@ -1511,14 +1515,14 @@ public struct CategorySettings: CalmLensResult {
   public var hate: CategoryPolicySettings
   public var criminalActivity: CategoryPolicySettings
   public var personalInformation: CategoryPolicySettings
-  public var profanity: CategoryPolicySettings
+  public var profanity: CalmLensServer.CategorySettings.Profanity
   public var spam: CategoryPolicySettings
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(sexual: CategoryPolicySettings, violence: CategoryPolicySettings, selfHarm: CategoryPolicySettings, harassment: CategoryPolicySettings, hate: CategoryPolicySettings, criminalActivity: CategoryPolicySettings, personalInformation: CategoryPolicySettings, profanity: CategoryPolicySettings, spam: CategoryPolicySettings) {
+  public init(sexual: CategoryPolicySettings, violence: CategoryPolicySettings, selfHarm: CategoryPolicySettings, harassment: CategoryPolicySettings, hate: CategoryPolicySettings, criminalActivity: CategoryPolicySettings, personalInformation: CategoryPolicySettings, profanity: CalmLensServer.CategorySettings.Profanity, spam: CategoryPolicySettings) {
     self.sexual = sexual
     self.violence = violence
     self.selfHarm = selfHarm
@@ -1541,7 +1545,7 @@ public struct CategorySettings: CalmLensResult {
     self.hate = try container.decode(CategoryPolicySettings.self, forKey: "hate")
     self.criminalActivity = try container.decode(CategoryPolicySettings.self, forKey: "criminal-activity")
     self.personalInformation = try container.decode(CategoryPolicySettings.self, forKey: "personal-information")
-    self.profanity = try container.decode(CategoryPolicySettings.self, forKey: "profanity")
+    self.profanity = try container.decode(CalmLensServer.CategorySettings.Profanity.self, forKey: "profanity")
     self.spam = try container.decode(CategoryPolicySettings.self, forKey: "spam")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
@@ -1800,10 +1804,13 @@ public struct DiscussionPost: CalmLensResult {
   public var author: DiscussionPost.Author
   public var body: String
   public var title: String?
+  public var maskedBody: String?
+  public var maskedTitle: String?
   public var rating: Int?
   public var verified: Bool
   public var status: AuthorExport.Post.Status
   public var removedBy: DiscussionPost.RemovedBy?
+  public var removal: DiscussionPost.Removal?
   public var assetId: String?
   public var attachments: [AuthorExport.Post.Attachment]
   public var featured: Bool
@@ -1818,7 +1825,7 @@ public struct DiscussionPost: CalmLensResult {
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(id: String, projectId: String, threadId: String, parentId: String? = nil, depth: Int, author: DiscussionPost.Author, body: String, title: String? = nil, rating: Int? = nil, verified: Bool, status: AuthorExport.Post.Status, removedBy: DiscussionPost.RemovedBy? = nil, assetId: String? = nil, attachments: [AuthorExport.Post.Attachment], featured: Bool, likes: Int, replyCount: Int, source: DiscussionPost.Source, createdAt: Int, editedAt: Int? = nil, revision: Int) {
+  public init(id: String, projectId: String, threadId: String, parentId: String? = nil, depth: Int, author: DiscussionPost.Author, body: String, title: String? = nil, maskedBody: String? = nil, maskedTitle: String? = nil, rating: Int? = nil, verified: Bool, status: AuthorExport.Post.Status, removedBy: DiscussionPost.RemovedBy? = nil, removal: DiscussionPost.Removal? = nil, assetId: String? = nil, attachments: [AuthorExport.Post.Attachment], featured: Bool, likes: Int, replyCount: Int, source: DiscussionPost.Source, createdAt: Int, editedAt: Int? = nil, revision: Int) {
     self.id = id
     self.projectId = projectId
     self.threadId = threadId
@@ -1827,10 +1834,13 @@ public struct DiscussionPost: CalmLensResult {
     self.author = author
     self.body = body
     self.title = title
+    self.maskedBody = maskedBody
+    self.maskedTitle = maskedTitle
     self.rating = rating
     self.verified = verified
     self.status = status
     self.removedBy = removedBy
+    self.removal = removal
     self.assetId = assetId
     self.attachments = attachments
     self.featured = featured
@@ -1842,7 +1852,7 @@ public struct DiscussionPost: CalmLensResult {
     self.revision = revision
   }
 
-  public static let knownKeys: Set<String> = ["id", "projectId", "threadId", "parentId", "depth", "author", "body", "title", "rating", "verified", "status", "removedBy", "assetId", "attachments", "featured", "likes", "replyCount", "source", "createdAt", "editedAt", "revision"]
+  public static let knownKeys: Set<String> = ["id", "projectId", "threadId", "parentId", "depth", "author", "body", "title", "maskedBody", "maskedTitle", "rating", "verified", "status", "removedBy", "removal", "assetId", "attachments", "featured", "likes", "replyCount", "source", "createdAt", "editedAt", "revision"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -1854,10 +1864,13 @@ public struct DiscussionPost: CalmLensResult {
     self.author = try container.decode(DiscussionPost.Author.self, forKey: "author")
     self.body = try container.decode(String.self, forKey: "body")
     self.title = try container.decodeIfPresent(String.self, forKey: "title")
+    self.maskedBody = try container.decodeIfPresent(String.self, forKey: "maskedBody")
+    self.maskedTitle = try container.decodeIfPresent(String.self, forKey: "maskedTitle")
     self.rating = try container.decodeIfPresent(Int.self, forKey: "rating")
     self.verified = try container.decode(Bool.self, forKey: "verified")
     self.status = try container.decode(AuthorExport.Post.Status.self, forKey: "status")
     self.removedBy = try container.decodeIfPresent(DiscussionPost.RemovedBy.self, forKey: "removedBy")
+    self.removal = try container.decodeIfPresent(DiscussionPost.Removal.self, forKey: "removal")
     self.assetId = try container.decodeIfPresent(String.self, forKey: "assetId")
     self.attachments = try container.decode([AuthorExport.Post.Attachment].self, forKey: "attachments")
     self.featured = try container.decode(Bool.self, forKey: "featured")
@@ -1880,10 +1893,13 @@ public struct DiscussionPost: CalmLensResult {
     try container.encode(self.author, forKey: "author")
     try container.encode(self.body, forKey: "body")
     try container.encodeOrNull(self.title, forKey: "title")
+    try container.encodeOrNull(self.maskedBody, forKey: "maskedBody")
+    try container.encodeOrNull(self.maskedTitle, forKey: "maskedTitle")
     try container.encodeOrNull(self.rating, forKey: "rating")
     try container.encode(self.verified, forKey: "verified")
     try container.encode(self.status, forKey: "status")
     try container.encodeOrNull(self.removedBy, forKey: "removedBy")
+    try container.encodeOrNull(self.removal, forKey: "removal")
     try container.encodeOrNull(self.assetId, forKey: "assetId")
     try container.encode(self.attachments, forKey: "attachments")
     try container.encode(self.featured, forKey: "featured")
@@ -2298,6 +2314,7 @@ public struct EventFactKey: CalmLensOpenEnum {
   public static let status: Self = "status"
   public static let reviewerName: Self = "reviewer-name"
   public static let reviewerCategories: Self = "reviewer-categories"
+  public static let reason: Self = "reason"
   public static let note: Self = "note"
   public static let childAsset: Self = "child-asset"
   public static let childStatus: Self = "child-status"
@@ -2323,7 +2340,6 @@ public struct EventFactKey: CalmLensOpenEnum {
   public static let limit: Self = "limit"
   public static let used: Self = "used"
   public static let organisationId: Self = "organisation-id"
-  public static let reason: Self = "reason"
   public static let resumesAt: Self = "resumes-at"
   public static let uploaderId: Self = "uploader-id"
   public static let uploaderName: Self = "uploader-name"
@@ -2350,6 +2366,8 @@ public struct EventFactKey: CalmLensOpenEnum {
   public static let postCountSequence: Self = "post-count-sequence"
   public static let attachmentCount: Self = "attachment-count"
   public static let removedBy: Self = "removed-by"
+  public static let removalReason: Self = "removal-reason"
+  public static let removalCategories: Self = "removal-categories"
   public static let imported: Self = "imported"
   public static let skipped: Self = "skipped"
   public static let failed: Self = "failed"
@@ -2382,7 +2400,7 @@ public struct EventFactKey: CalmLensOpenEnum {
   public static let messageUrl: Self = "message-url"
   public static let timedOutUntil: Self = "timed-out-until"
   /// Every value the API documents.
-  public static let allCases: [Self] = [.assetName, .assetType, .fileFormat, .test, .parentAsset, .flaggedCategories, .moderationStatus, .automatedStatus, .region, .rule, .status, .reviewerName, .reviewerCategories, .note, .childAsset, .childStatus, .feature, .unmetReason, .previousStatus, .failureReason, .completedSections, .totalSections, .batchId, .replacedByAssetId, .externalId, .reviewId, .reviewReason, .uncertainCategories, .reporterId, .decision, .appliedToAsset, .hashListId, .hashListName, .distance, .matchAction, .limit, .used, .organisationId, .reason, .resumesAt, .uploaderId, .uploaderName, .dailyLimit, .authorId, .statusUntil, .strikes, .revision, .signal, .outcome, .assetId, .changes, .source, .name, .avatarUrl, .replyEmails, .deletedBy, .threadId, .threadKey, .threadNamespace, .postId, .parentId, .postCount, .postCountSequence, .attachmentCount, .removedBy, .imported, .skipped, .failed, .memberUserId, .memberName, .role, .previousRole, .inviteeEmail, .previousOrganisationId, .previousOrganisationName, .organisationName, .method, .apiKeysRevoked, .connectorsPaused, .keyId, .keyName, .createdByName, .revokedByName, .deletedByName, .connectorId, .connectorName, .connectorType, .consecutiveFailures, .lastError, .connectionId, .platform, .connectionName, .actions, .channelId, .messageUrl, .timedOutUntil]
+  public static let allCases: [Self] = [.assetName, .assetType, .fileFormat, .test, .parentAsset, .flaggedCategories, .moderationStatus, .automatedStatus, .region, .rule, .status, .reviewerName, .reviewerCategories, .reason, .note, .childAsset, .childStatus, .feature, .unmetReason, .previousStatus, .failureReason, .completedSections, .totalSections, .batchId, .replacedByAssetId, .externalId, .reviewId, .reviewReason, .uncertainCategories, .reporterId, .decision, .appliedToAsset, .hashListId, .hashListName, .distance, .matchAction, .limit, .used, .organisationId, .resumesAt, .uploaderId, .uploaderName, .dailyLimit, .authorId, .statusUntil, .strikes, .revision, .signal, .outcome, .assetId, .changes, .source, .name, .avatarUrl, .replyEmails, .deletedBy, .threadId, .threadKey, .threadNamespace, .postId, .parentId, .postCount, .postCountSequence, .attachmentCount, .removedBy, .removalReason, .removalCategories, .imported, .skipped, .failed, .memberUserId, .memberName, .role, .previousRole, .inviteeEmail, .previousOrganisationId, .previousOrganisationName, .organisationName, .method, .apiKeysRevoked, .connectorsPaused, .keyId, .keyName, .createdByName, .revokedByName, .deletedByName, .connectorId, .connectorName, .connectorType, .consecutiveFailures, .lastError, .connectionId, .platform, .connectionName, .actions, .channelId, .messageUrl, .timedOutUntil]
 }
 
 public struct EventPage: CalmLensResult {
@@ -3578,13 +3596,14 @@ public struct Moderation: CalmLensResult {
   public var pendingReview: Moderation.PendingReview?
   public var regions: [Moderation.Region]
   public var raw: Moderation.Raw?
+  public var masked: Bool
   public var timeline: Moderation.Timeline?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(decision: Moderation.Decision? = nil, history: [Moderation.History], decidedBy: Moderation.DecidedBy? = nil, flaggedCategories: [ModerationCategory], automated: Moderation.Automated? = nil, review: Moderation.Review? = nil, pendingReview: Moderation.PendingReview? = nil, regions: [Moderation.Region], raw: Moderation.Raw? = nil, timeline: Moderation.Timeline? = nil) {
+  public init(decision: Moderation.Decision? = nil, history: [Moderation.History], decidedBy: Moderation.DecidedBy? = nil, flaggedCategories: [ModerationCategory], automated: Moderation.Automated? = nil, review: Moderation.Review? = nil, pendingReview: Moderation.PendingReview? = nil, regions: [Moderation.Region], raw: Moderation.Raw? = nil, masked: Bool, timeline: Moderation.Timeline? = nil) {
     self.decision = decision
     self.history = history
     self.decidedBy = decidedBy
@@ -3594,10 +3613,11 @@ public struct Moderation: CalmLensResult {
     self.pendingReview = pendingReview
     self.regions = regions
     self.raw = raw
+    self.masked = masked
     self.timeline = timeline
   }
 
-  public static let knownKeys: Set<String> = ["decision", "history", "decidedBy", "flaggedCategories", "automated", "review", "pendingReview", "regions", "raw", "timeline"]
+  public static let knownKeys: Set<String> = ["decision", "history", "decidedBy", "flaggedCategories", "automated", "review", "pendingReview", "regions", "raw", "masked", "timeline"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -3610,6 +3630,7 @@ public struct Moderation: CalmLensResult {
     self.pendingReview = try container.decodeIfPresent(Moderation.PendingReview.self, forKey: "pendingReview")
     self.regions = try container.decode([Moderation.Region].self, forKey: "regions")
     self.raw = try container.decodeIfPresent(Moderation.Raw.self, forKey: "raw")
+    self.masked = try container.decode(Bool.self, forKey: "masked")
     self.timeline = try container.decodeIfPresent(Moderation.Timeline.self, forKey: "timeline")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
@@ -3625,6 +3646,7 @@ public struct Moderation: CalmLensResult {
     try container.encodeOrNull(self.pendingReview, forKey: "pendingReview")
     try container.encode(self.regions, forKey: "regions")
     try container.encodeOrNull(self.raw, forKey: "raw")
+    try container.encode(self.masked, forKey: "masked")
     try container.encodeOrNull(self.timeline, forKey: "timeline")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
@@ -4177,6 +4199,43 @@ public struct PolicySettings: CalmLensResult {
   }
 }
 
+/// The options of `posts.decide`.
+public struct PostsDecideOptions: CalmLensModel {
+  public var decision: PostsDecideOptions.Decision
+  public var note: String
+  public var categories: [ModerationCategory]?
+  public var reason: Moderation.Review.Reason?
+  /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+  public var additionalFields: [String: JSONValue] = [:]
+
+  public init(decision: PostsDecideOptions.Decision, note: String, categories: [ModerationCategory]? = nil, reason: Moderation.Review.Reason? = nil) {
+    self.decision = decision
+    self.note = note
+    self.categories = categories
+    self.reason = reason
+  }
+
+  public static let knownKeys: Set<String> = ["decision", "note", "categories", "reason"]
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: JSONKey.self)
+    self.decision = try container.decode(PostsDecideOptions.Decision.self, forKey: "decision")
+    self.note = try container.decode(String.self, forKey: "note")
+    self.categories = try container.decodeIfPresent([ModerationCategory].self, forKey: "categories")
+    self.reason = try container.decodeIfPresent(Moderation.Review.Reason.self, forKey: "reason")
+    self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: JSONKey.self)
+    try container.encode(self.decision, forKey: "decision")
+    try container.encode(self.note, forKey: "note")
+    try container.encodeIfPresent(self.categories, forKey: "categories")
+    try container.encodeIfPresent(self.reason, forKey: "reason")
+    try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+  }
+}
+
 /// The options of `posts.list`.
 public struct PostsListOptions: CalmLensModel {
   public var cursor: String?
@@ -4221,23 +4280,20 @@ public struct PostsListOptions: CalmLensModel {
 /// The options of `posts.update`.
 public struct PostsUpdateOptions: CalmLensModel {
   public var featured: Bool?
-  public var status: PostsUpdateOptions.Status?
   public var revision: Int?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(featured: Bool? = nil, status: PostsUpdateOptions.Status? = nil, revision: Int? = nil) {
+  public init(featured: Bool? = nil, revision: Int? = nil) {
     self.featured = featured
-    self.status = status
     self.revision = revision
   }
 
-  public static let knownKeys: Set<String> = ["featured", "status", "revision"]
+  public static let knownKeys: Set<String> = ["featured", "revision"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
     self.featured = try container.decodeIfPresent(Bool.self, forKey: "featured")
-    self.status = try container.decodeIfPresent(PostsUpdateOptions.Status.self, forKey: "status")
     self.revision = try container.decodeIfPresent(Int.self, forKey: "revision")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
@@ -4245,7 +4301,6 @@ public struct PostsUpdateOptions: CalmLensModel {
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: JSONKey.self)
     try container.encodeIfPresent(self.featured, forKey: "featured")
-    try container.encodeIfPresent(self.status, forKey: "status")
     try container.encodeIfPresent(self.revision, forKey: "revision")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
@@ -5536,6 +5591,7 @@ extension Asset {
     public var perceptualHashQuality: Int?
     public var metadata: Asset.Content.FileMetadata?
     public var extractedText: Asset.Content.ExtractedText?
+    public var maskedText: String?
     public var rendered: Asset.Content.Rendered?
     public var hls: Asset.Content.Hls?
     public var captions: Asset.Content.Captions?
@@ -5545,7 +5601,7 @@ extension Asset {
     /// What the API answered to the request that returned this value; it takes no part in comparisons.
     @ResponseMetadata public var lastResponse: LastResponse?
 
-    public init(status: Asset.Content.Status, removalReason: Asset.Content.RemovalReason? = nil, updatedAt: Int? = nil, safetyHold: Asset.Content.SafetyHold? = nil, format: String? = nil, `extension`: String? = nil, sizeInBytes: Int? = nil, checksums: Asset.Content.Checksums? = nil, width: Int? = nil, height: Int? = nil, durationSeconds: Double? = nil, pageCount: Int? = nil, perceptualHash: String? = nil, perceptualHashQuality: Int? = nil, metadata: Asset.Content.FileMetadata? = nil, extractedText: Asset.Content.ExtractedText? = nil, rendered: Asset.Content.Rendered? = nil, hls: Asset.Content.Hls? = nil, captions: Asset.Content.Captions? = nil, preview: Asset.Content.Preview? = nil) {
+    public init(status: Asset.Content.Status, removalReason: Asset.Content.RemovalReason? = nil, updatedAt: Int? = nil, safetyHold: Asset.Content.SafetyHold? = nil, format: String? = nil, `extension`: String? = nil, sizeInBytes: Int? = nil, checksums: Asset.Content.Checksums? = nil, width: Int? = nil, height: Int? = nil, durationSeconds: Double? = nil, pageCount: Int? = nil, perceptualHash: String? = nil, perceptualHashQuality: Int? = nil, metadata: Asset.Content.FileMetadata? = nil, extractedText: Asset.Content.ExtractedText? = nil, maskedText: String? = nil, rendered: Asset.Content.Rendered? = nil, hls: Asset.Content.Hls? = nil, captions: Asset.Content.Captions? = nil, preview: Asset.Content.Preview? = nil) {
       self.status = status
       self.removalReason = removalReason
       self.updatedAt = updatedAt
@@ -5562,13 +5618,14 @@ extension Asset {
       self.perceptualHashQuality = perceptualHashQuality
       self.metadata = metadata
       self.extractedText = extractedText
+      self.maskedText = maskedText
       self.rendered = rendered
       self.hls = hls
       self.captions = captions
       self.preview = preview
     }
 
-    public static let knownKeys: Set<String> = ["status", "removalReason", "updatedAt", "safetyHold", "format", "extension", "sizeInBytes", "checksums", "width", "height", "durationSeconds", "pageCount", "perceptualHash", "perceptualHashQuality", "metadata", "extractedText", "rendered", "hls", "captions", "preview"]
+    public static let knownKeys: Set<String> = ["status", "removalReason", "updatedAt", "safetyHold", "format", "extension", "sizeInBytes", "checksums", "width", "height", "durationSeconds", "pageCount", "perceptualHash", "perceptualHashQuality", "metadata", "extractedText", "maskedText", "rendered", "hls", "captions", "preview"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
@@ -5588,6 +5645,7 @@ extension Asset {
       self.perceptualHashQuality = try container.decodeIfPresent(Int.self, forKey: "perceptualHashQuality")
       self.metadata = try container.decodeIfPresent(Asset.Content.FileMetadata.self, forKey: "metadata")
       self.extractedText = try container.decodeIfPresent(Asset.Content.ExtractedText.self, forKey: "extractedText")
+      self.maskedText = try container.decodeIfPresent(String.self, forKey: "maskedText")
       self.rendered = try container.decodeIfPresent(Asset.Content.Rendered.self, forKey: "rendered")
       self.hls = try container.decodeIfPresent(Asset.Content.Hls.self, forKey: "hls")
       self.captions = try container.decodeIfPresent(Asset.Content.Captions.self, forKey: "captions")
@@ -5613,6 +5671,7 @@ extension Asset {
       try container.encodeOrNull(self.perceptualHashQuality, forKey: "perceptualHashQuality")
       try container.encodeOrNull(self.metadata, forKey: "metadata")
       try container.encodeOrNull(self.extractedText, forKey: "extractedText")
+      try container.encodeOrNull(self.maskedText, forKey: "maskedText")
       try container.encodeOrNull(self.rendered, forKey: "rendered")
       try container.encodeOrNull(self.hls, forKey: "hls")
       try container.encodeOrNull(self.captions, forKey: "captions")
@@ -6141,6 +6200,46 @@ extension CategoryReport {
   }
 }
 
+extension CategorySettings {
+  public struct Profanity: CalmLensResult {
+    public var allowances: [PolicyRule]
+    public var restrictions: [PolicyRule]
+    public var action: CategoryPolicyScore.Action
+    public var mask: Bool?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+    /// What the API answered to the request that returned this value; it takes no part in comparisons.
+    @ResponseMetadata public var lastResponse: LastResponse?
+
+    public init(allowances: [PolicyRule], restrictions: [PolicyRule], action: CategoryPolicyScore.Action, mask: Bool? = nil) {
+      self.allowances = allowances
+      self.restrictions = restrictions
+      self.action = action
+      self.mask = mask
+    }
+
+    public static let knownKeys: Set<String> = ["allowances", "restrictions", "action", "mask"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.allowances = try container.decode([PolicyRule].self, forKey: "allowances")
+      self.restrictions = try container.decode([PolicyRule].self, forKey: "restrictions")
+      self.action = try container.decode(CategoryPolicyScore.Action.self, forKey: "action")
+      self.mask = try container.decodeIfPresent(Bool.self, forKey: "mask")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encode(self.allowances, forKey: "allowances")
+      try container.encode(self.restrictions, forKey: "restrictions")
+      try container.encode(self.action, forKey: "action")
+      try container.encodeIfPresent(self.mask, forKey: "mask", sentNull: additionalFields["mask"] == .null)
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+}
+
 extension Classification {
   public struct FaceDetection: CalmLensResult {
     public var status: QualifierResult.Status
@@ -6466,6 +6565,40 @@ extension DiscussionPost {
       try container.encode(self.authorId, forKey: "authorId")
       try container.encode(self.name, forKey: "name")
       try container.encodeOrNull(self.avatarUrl, forKey: "avatarUrl")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+
+  public struct Removal: CalmLensResult {
+    public var reason: Moderation.Review.Reason?
+    public var categories: [ModerationCategory]
+    public var note: String?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+    /// What the API answered to the request that returned this value; it takes no part in comparisons.
+    @ResponseMetadata public var lastResponse: LastResponse?
+
+    public init(reason: Moderation.Review.Reason? = nil, categories: [ModerationCategory], note: String? = nil) {
+      self.reason = reason
+      self.categories = categories
+      self.note = note
+    }
+
+    public static let knownKeys: Set<String> = ["reason", "categories", "note"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.reason = try container.decodeIfPresent(Moderation.Review.Reason.self, forKey: "reason")
+      self.categories = try container.decode([ModerationCategory].self, forKey: "categories")
+      self.note = try container.decodeIfPresent(String.self, forKey: "note")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeOrNull(self.reason, forKey: "reason")
+      try container.encode(self.categories, forKey: "categories")
+      try container.encodeOrNull(self.note, forKey: "note")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
@@ -7068,6 +7201,7 @@ extension Moderation {
   public struct Review: CalmLensResult {
     public var decision: Moderation.Decision
     public var categories: [ModerationCategory]
+    public var reason: Moderation.Review.Reason?
     public var note: String?
     public var at: Int
     public var actor: Moderation.History.Actor
@@ -7078,9 +7212,10 @@ extension Moderation {
     /// What the API answered to the request that returned this value; it takes no part in comparisons.
     @ResponseMetadata public var lastResponse: LastResponse?
 
-    public init(decision: Moderation.Decision, categories: [ModerationCategory], note: String? = nil, at: Int, actor: Moderation.History.Actor, reviewId: String? = nil, appealId: String? = nil) {
+    public init(decision: Moderation.Decision, categories: [ModerationCategory], reason: Moderation.Review.Reason? = nil, note: String? = nil, at: Int, actor: Moderation.History.Actor, reviewId: String? = nil, appealId: String? = nil) {
       self.decision = decision
       self.categories = categories
+      self.reason = reason
       self.note = note
       self.at = at
       self.actor = actor
@@ -7088,12 +7223,13 @@ extension Moderation {
       self.appealId = appealId
     }
 
-    public static let knownKeys: Set<String> = ["decision", "categories", "note", "at", "actor", "reviewId", "appealId"]
+    public static let knownKeys: Set<String> = ["decision", "categories", "reason", "note", "at", "actor", "reviewId", "appealId"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
       self.decision = try container.decode(Moderation.Decision.self, forKey: "decision")
       self.categories = try container.decode([ModerationCategory].self, forKey: "categories")
+      self.reason = try container.decodeIfPresent(Moderation.Review.Reason.self, forKey: "reason")
       self.note = try container.decodeIfPresent(String.self, forKey: "note")
       self.at = try container.decode(Int.self, forKey: "at")
       self.actor = try container.decode(Moderation.History.Actor.self, forKey: "actor")
@@ -7106,6 +7242,7 @@ extension Moderation {
       var container = encoder.container(keyedBy: JSONKey.self)
       try container.encode(self.decision, forKey: "decision")
       try container.encode(self.categories, forKey: "categories")
+      try container.encodeIfPresent(self.reason, forKey: "reason", sentNull: additionalFields["reason"] == .null)
       try container.encodeOrNull(self.note, forKey: "note")
       try container.encode(self.at, forKey: "at")
       try container.encode(self.actor, forKey: "actor")
@@ -7234,15 +7371,17 @@ extension Policy {
   }
 }
 
-extension PostsUpdateOptions {
+extension PostsDecideOptions {
   /// One of the values below, or a value this version of the SDK doesn't know.
-  public struct Status: CalmLensOpenEnum {
+  public struct Decision: CalmLensOpenEnum {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
-    public static let removed: Self = "removed"
-    public static let published: Self = "published"
+    public static let allowed: Self = "allowed"
+    public static let limited: Self = "limited"
+    public static let ageRestricted: Self = "age-restricted"
+    public static let blocked: Self = "blocked"
     /// Every value the API documents.
-    public static let allCases: [Self] = [.removed, .published]
+    public static let allCases: [Self] = [.allowed, .limited, .ageRestricted, .blocked]
   }
 }
 
@@ -8920,10 +9059,16 @@ extension Moderation.History {
     public static let uncertain: Self = "uncertain"
     public static let reported: Self = "reported"
     public static let held: Self = "held"
+    public static let fake: Self = "fake"
+    public static let offTopic: Self = "off-topic"
+    public static let duplicate: Self = "duplicate"
+    public static let misleading: Self = "misleading"
+    public static let legal: Self = "legal"
+    public static let other: Self = "other"
     public static let policy: Self = "policy"
     public static let requested: Self = "requested"
     /// Every value the API documents.
-    public static let allCases: [Self] = [.sampled, .uncertain, .reported, .held, .policy, .requested]
+    public static let allCases: [Self] = [.sampled, .uncertain, .reported, .held, .fake, .offTopic, .duplicate, .misleading, .legal, .other, .policy, .requested]
   }
 
   /// One of the values below, or a value this version of the SDK doesn't know.
@@ -9025,6 +9170,22 @@ extension Moderation.Region {
   }
 }
 
+extension Moderation.Review {
+  /// One of the values below, or a value this version of the SDK doesn't know.
+  public struct Reason: CalmLensOpenEnum {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public static let fake: Self = "fake"
+    public static let offTopic: Self = "off-topic"
+    public static let duplicate: Self = "duplicate"
+    public static let misleading: Self = "misleading"
+    public static let legal: Self = "legal"
+    public static let other: Self = "other"
+    /// Every value the API documents.
+    public static let allCases: [Self] = [.fake, .offTopic, .duplicate, .misleading, .legal, .other]
+  }
+}
+
 extension PoliciesCreateOptions.Settings {
   public struct CategorySettings: CalmLensModel {
     public var sexual: PoliciesCreateOptions.Settings.CategorySettings.Sexual
@@ -9034,12 +9195,12 @@ extension PoliciesCreateOptions.Settings {
     public var hate: PoliciesCreateOptions.Settings.CategorySettings.Sexual
     public var criminalActivity: PoliciesCreateOptions.Settings.CategorySettings.Sexual
     public var personalInformation: PoliciesCreateOptions.Settings.CategorySettings.Sexual
-    public var profanity: PoliciesCreateOptions.Settings.CategorySettings.Sexual
+    public var profanity: PoliciesCreateOptions.Settings.CategorySettings.Profanity
     public var spam: PoliciesCreateOptions.Settings.CategorySettings.Sexual
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(sexual: PoliciesCreateOptions.Settings.CategorySettings.Sexual, violence: PoliciesCreateOptions.Settings.CategorySettings.Sexual, selfHarm: PoliciesCreateOptions.Settings.CategorySettings.Sexual, harassment: PoliciesCreateOptions.Settings.CategorySettings.Sexual, hate: PoliciesCreateOptions.Settings.CategorySettings.Sexual, criminalActivity: PoliciesCreateOptions.Settings.CategorySettings.Sexual, personalInformation: PoliciesCreateOptions.Settings.CategorySettings.Sexual, profanity: PoliciesCreateOptions.Settings.CategorySettings.Sexual, spam: PoliciesCreateOptions.Settings.CategorySettings.Sexual) {
+    public init(sexual: PoliciesCreateOptions.Settings.CategorySettings.Sexual, violence: PoliciesCreateOptions.Settings.CategorySettings.Sexual, selfHarm: PoliciesCreateOptions.Settings.CategorySettings.Sexual, harassment: PoliciesCreateOptions.Settings.CategorySettings.Sexual, hate: PoliciesCreateOptions.Settings.CategorySettings.Sexual, criminalActivity: PoliciesCreateOptions.Settings.CategorySettings.Sexual, personalInformation: PoliciesCreateOptions.Settings.CategorySettings.Sexual, profanity: PoliciesCreateOptions.Settings.CategorySettings.Profanity, spam: PoliciesCreateOptions.Settings.CategorySettings.Sexual) {
       self.sexual = sexual
       self.violence = violence
       self.selfHarm = selfHarm
@@ -9062,7 +9223,7 @@ extension PoliciesCreateOptions.Settings {
       self.hate = try container.decode(PoliciesCreateOptions.Settings.CategorySettings.Sexual.self, forKey: "hate")
       self.criminalActivity = try container.decode(PoliciesCreateOptions.Settings.CategorySettings.Sexual.self, forKey: "criminal-activity")
       self.personalInformation = try container.decode(PoliciesCreateOptions.Settings.CategorySettings.Sexual.self, forKey: "personal-information")
-      self.profanity = try container.decode(PoliciesCreateOptions.Settings.CategorySettings.Sexual.self, forKey: "profanity")
+      self.profanity = try container.decode(PoliciesCreateOptions.Settings.CategorySettings.Profanity.self, forKey: "profanity")
       self.spam = try container.decode(PoliciesCreateOptions.Settings.CategorySettings.Sexual.self, forKey: "spam")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
@@ -9092,12 +9253,12 @@ extension PoliciesUpdateOptions.Settings {
     public var hate: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>?
     public var criminalActivity: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>?
     public var personalInformation: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>?
-    public var profanity: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>?
+    public var profanity: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Profanity>?
     public var spam: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(sexual: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, violence: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, selfHarm: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, harassment: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, hate: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, criminalActivity: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, personalInformation: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, profanity: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, spam: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil) {
+    public init(sexual: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, violence: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, selfHarm: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, harassment: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, hate: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, criminalActivity: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, personalInformation: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, profanity: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Profanity>? = nil, spam: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil) {
       self.sexual = sexual
       self.violence = violence
       self.selfHarm = selfHarm
@@ -9120,7 +9281,7 @@ extension PoliciesUpdateOptions.Settings {
       self.hate = try container.decodeNullable(PoliciesUpdateOptions.Settings.CategorySettings.Sexual.self, forKey: "hate")
       self.criminalActivity = try container.decodeNullable(PoliciesUpdateOptions.Settings.CategorySettings.Sexual.self, forKey: "criminal-activity")
       self.personalInformation = try container.decodeNullable(PoliciesUpdateOptions.Settings.CategorySettings.Sexual.self, forKey: "personal-information")
-      self.profanity = try container.decodeNullable(PoliciesUpdateOptions.Settings.CategorySettings.Sexual.self, forKey: "profanity")
+      self.profanity = try container.decodeNullable(PoliciesUpdateOptions.Settings.CategorySettings.Profanity.self, forKey: "profanity")
       self.spam = try container.decodeNullable(PoliciesUpdateOptions.Settings.CategorySettings.Sexual.self, forKey: "spam")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
@@ -10410,6 +10571,42 @@ extension Moderation.Raw.HashMatch {
 }
 
 extension PoliciesCreateOptions.Settings.CategorySettings {
+  public struct Profanity: CalmLensModel {
+    public var allowances: [PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]
+    public var restrictions: [PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]
+    public var action: CategoryPolicyScore.Action
+    public var mask: Bool?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(allowances: [PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance], restrictions: [PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance], action: CategoryPolicyScore.Action, mask: Bool? = nil) {
+      self.allowances = allowances
+      self.restrictions = restrictions
+      self.action = action
+      self.mask = mask
+    }
+
+    public static let knownKeys: Set<String> = ["allowances", "restrictions", "action", "mask"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.allowances = try container.decode([PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance].self, forKey: "allowances")
+      self.restrictions = try container.decode([PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance].self, forKey: "restrictions")
+      self.action = try container.decode(CategoryPolicyScore.Action.self, forKey: "action")
+      self.mask = try container.decodeIfPresent(Bool.self, forKey: "mask")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encode(self.allowances, forKey: "allowances")
+      try container.encode(self.restrictions, forKey: "restrictions")
+      try container.encode(self.action, forKey: "action")
+      try container.encodeIfPresent(self.mask, forKey: "mask")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+
   public struct Sexual: CalmLensModel {
     public var allowances: [PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]
     public var restrictions: [PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]
@@ -10444,6 +10641,42 @@ extension PoliciesCreateOptions.Settings.CategorySettings {
 }
 
 extension PoliciesUpdateOptions.Settings.CategorySettings {
+  public struct Profanity: CalmLensModel {
+    public var allowances: Nullable<[PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]>?
+    public var restrictions: Nullable<[PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]>?
+    public var action: Nullable<CategoryPolicyScore.Action>?
+    public var mask: Nullable<Bool>?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(allowances: Nullable<[PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]>? = nil, restrictions: Nullable<[PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]>? = nil, action: Nullable<CategoryPolicyScore.Action>? = nil, mask: Nullable<Bool>? = nil) {
+      self.allowances = allowances
+      self.restrictions = restrictions
+      self.action = action
+      self.mask = mask
+    }
+
+    public static let knownKeys: Set<String> = ["allowances", "restrictions", "action", "mask"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.allowances = try container.decodeNullable([PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance].self, forKey: "allowances")
+      self.restrictions = try container.decodeNullable([PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance].self, forKey: "restrictions")
+      self.action = try container.decodeNullable(CategoryPolicyScore.Action.self, forKey: "action")
+      self.mask = try container.decodeNullable(Bool.self, forKey: "mask")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeNullable(self.allowances, forKey: "allowances")
+      try container.encodeNullable(self.restrictions, forKey: "restrictions")
+      try container.encodeNullable(self.action, forKey: "action")
+      try container.encodeNullable(self.mask, forKey: "mask")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+
   public struct Sexual: CalmLensModel {
     public var allowances: Nullable<[PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]>?
     public var restrictions: Nullable<[PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]>?

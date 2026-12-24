@@ -154,7 +154,8 @@ imported.failed.map(&:code)
 thread = client.threads.list(status: 'open', key: 'article-1').items.first
 client.threads.update(thread.id, status: 'closed', premoderation: nil, title: 'Council votes', url: nil) if thread
 post_item = client.posts.list(status: 'published').auto_paging_each.first
-client.posts.update(post_item.id, featured: true, status: 'removed').removed_by if post_item
+client.posts.update(post_item.id, featured: true).featured if post_item
+client.posts.decide(post_item.id, decision: 'blocked', note: 'Not a customer', reason: 'fake').removal&.reason if post_item
 client.posts.retrieve('post_1').author.name
 client.posts.retrieve('post_1').attachments.map(&:url)
 client.posts.list(author_id: 'athr_1').map(&:body)

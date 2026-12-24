@@ -187,7 +187,7 @@ extension CalmLensServerClient.Assets {
       requestOptions: requestOptions)
   }
 
-  /// Record a reviewer's decision on an asset, replacing the policy's. The asset's `classification.moderation.decision` becomes the decision, the matching `asset.<status>` event is sent with the request's `actor` (the API key, or the person an assistant's key acts for), and the decision, note and categories are added to its `history`. The decision also settles a review the asset is waiting for, as a reviewer's in the queue would: the review leaves the queue, is listed with the reviewed ones under the API key (or the person an assistant's key acts for), and `asset.review-completed` is sent; a decision matching the current status then settles the review, is recorded in the history without changing the decision, and with no review waiting it is refused with `asset/decision-unchanged`. An asset still pending moderation can only be blocked or purged. Purging also needs `assets:delete` and permanently deletes the stored content.
+  /// Record a reviewer's decision on an asset, replacing the policy's. The asset's `classification.moderation.decision` becomes the decision, the matching `asset.<status>` event is sent with the request's `actor` (the API key, or the person an assistant's key acts for), and the decision, note, categories and reason are added to its `history`. The decision also settles a review the asset is waiting for, as a reviewer's in the queue would: the review leaves the queue, is listed with the reviewed ones under the API key (or the person an assistant's key acts for), and `asset.review-completed` is sent; a decision matching the current status then settles the review, is recorded in the history without changing the decision, and with no review waiting it is refused with `asset/decision-unchanged`. An asset still pending moderation can only be blocked or purged. Purging also needs `assets:delete` and permanently deletes the stored content.
   /// `POST /assets/:assetId/decisions`
   public func decide(_ assetId: String, _ options: AssetsDecideOptions, requestOptions: RequestOptions = .init()) async throws -> Asset {
     try await client.send(
@@ -743,11 +743,20 @@ extension CalmLensServerClient.Posts {
       requestOptions: requestOptions)
   }
 
-  /// Feature a post, take it down, or restore one a moderator took down. Taking it down doesn't change its upload's decision or give its author a strike.
+  /// Feature a post, or stop featuring it. To take a post down or bring it back, decide it with `decide-post`.
   /// `PATCH /posts/:postId`
   public func update(_ postId: String, _ options: PostsUpdateOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> DiscussionPost {
     try await client.send(
       "posts.update", method: "PATCH", path: "/posts/\(try PathSegment.encode(postId))",
+      options: options, query: [], body: true,
+      requestOptions: requestOptions)
+  }
+
+  /// Take a post down, limit it or bring it back, by recording a reviewer's decision on its asset. It does what `decide-asset` does: the decision joins the asset's history, settles a review it is waiting for and sends the matching `asset.<status>` event, and the post's `status` follows it. `blocked` and `age-restricted` remove the post, `limited` limits it and `allowed` publishes it. A decision the post already has is refused with `asset/decision-unchanged`. An imported post that was never moderated has no asset, so the decision is kept on the post itself.
+  /// `POST /posts/:postId/decisions`
+  public func decide(_ postId: String, _ options: PostsDecideOptions, requestOptions: RequestOptions = .init()) async throws -> DiscussionPost {
+    try await client.send(
+      "posts.decide", method: "POST", path: "/posts/\(try PathSegment.encode(postId))/decisions",
       options: options, query: [], body: true,
       requestOptions: requestOptions)
   }

@@ -173,7 +173,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `lenses.ensure`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 116] = [
+pub(super) const OPERATIONS: [&str; 117] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -240,6 +240,7 @@ pub(super) const OPERATIONS: [&str; 116] = [
     "posts.iterate",
     "posts.retrieve",
     "posts.update",
+    "posts.decide",
     "hashLists.list",
     "hashLists.iterate",
     "hashLists.retrieve",
@@ -1728,7 +1729,121 @@ fn set_rendering(content: &mut Map<String, Value>, (rendered, preview): (Value, 
 struct ApiReview {
     note: String,
     categories: Vec<String>,
+    reason: Option<String>,
     review_id: Option<String>,
+}
+
+/// `entry` with the reviewer's `reason`, when they gave one.
+fn with_reason(mut entry: Value, reason: Option<&str>) -> Value {
+    if let Some(reason) = reason {
+        entry["reason"] = reason.into();
+    }
+    entry
+}
+
+/// The decisions a post can be given: every one but a purge.
+const POST_DECISIONS: &[&str] = &["allowed", "limited", "age-restricted", "blocked"];
+const ASSET_DECISIONS: &[&str] = &["allowed", "limited", "age-restricted", "blocked", "purged"];
+const DECISION_REASONS: &[&str] = &[
+    "fake",
+    "off-topic",
+    "duplicate",
+    "misleading",
+    "legal",
+    "other",
+];
+
+/// Reads a decision on an asset or a post as the API's schema does: the decision, note, categories
+/// and reason. Allowing records no categories or reason.
+fn read_decision(
+    body: &Map<String, Value>,
+    decisions: &[&str],
+) -> Outcome<(String, String, Vec<String>, Option<String>)> {
+    let decision = body.get("decision").and_then(Value::as_str).unwrap_or("");
+    if !decisions.contains(&decision) {
+        return Err(validation(
+            IssueCode::InvalidValue,
+            "decision",
+            body.get("decision"),
+        ));
+    }
+    let Some(note) = body.get("note").and_then(Value::as_str).map(str::trim) else {
+        return Err(validation(IssueCode::InvalidType, "note", body.get("note")));
+    };
+    if note.is_empty() {
+        return Err(validation(IssueCode::TooSmall, "note", body.get("note")));
+    }
+    // JavaScript counts string length in UTF-16 code units.
+    if note.encode_utf16().count() > 1499 {
+        return Err(validation(IssueCode::TooBig, "note", body.get("note")));
+    }
+    if decision == "purged" && body.get("confirmPurge") != Some(&Value::Bool(true)) {
+        return Err(validation(
+            IssueCode::InvalidValue,
+            "confirmPurge",
+            body.get("confirmPurge"),
+        ));
+    }
+    // Known categories, each listed once; like the API, allowing records none.
+    let categories = match body.get("categories") {
+        None => Vec::new(),
+        Some(Value::Array(listed)) => {
+            let mut categories: Vec<String> = Vec::new();
+            for (index, sent) in listed.iter().enumerate() {
+                let Some(category) = sent
+                    .as_str()
+                    .filter(|category| super::classification::CATEGORIES.contains(category))
+                else {
+                    return Err(validation(
+                        IssueCode::InvalidValue,
+                        &format!("categories.{index}"),
+                        Some(sent),
+                    ));
+                };
+                categories.push(category.to_owned());
+            }
+            if listed.len() > super::classification::CATEGORIES.len() {
+                return Err(validation(
+                    IssueCode::TooBig,
+                    "categories",
+                    body.get("categories"),
+                ));
+            }
+            let mut unique = categories.clone();
+            unique.sort_unstable();
+            unique.dedup();
+            if unique.len() < categories.len() {
+                return Err(validation(
+                    IssueCode::InvalidValue,
+                    "categories",
+                    body.get("categories"),
+                ));
+            }
+            categories
+        }
+        Some(other) => {
+            return Err(validation(
+                IssueCode::InvalidType,
+                "categories",
+                Some(other),
+            ))
+        }
+    };
+    let reason = body.get("reason");
+    if reason.is_some() {
+        discussions::check_enum(reason, "reason", DECISION_REASONS)?;
+    }
+    let (categories, reason) = if decision == "allowed" {
+        (Vec::new(), None)
+    } else {
+        (categories, reason.and_then(Value::as_str))
+    };
+    Ok((
+        decision.to_owned(),
+        note.to_owned(),
+        categories,
+        reason.map(str::to_owned),
+    ))
 }
 
 /// Moves `asset` to `outcome` like the pipeline: a decision completes processing, `purged`
@@ -1850,6 +1965,7 @@ fn apply_outcome(
         );
         stored.insert("updatedAt".into(), now.into());
         stored.insert("extractedText".into(), Value::Null);
+        stored.insert("maskedText".into(), Value::Null);
         stored.insert("metadata".into(), Value::Null);
         set_rendering(stored, (Value::Null, Value::Null));
     } else {
@@ -1877,8 +1993,8 @@ fn apply_outcome(
     );
     let moderation = classification.entry("moderation").or_insert_with(|| {
         json!({
-            "history": [], "decidedBy": null, "flaggedCategories": [], "automated": null,
-            "review": null, "regions": [], "timeline": null,
+            "history": [], "decidedBy": null, "flaggedCategories": [], "masked": false,
+            "automated": null, "review": null, "regions": [], "timeline": null,
         })
     });
     moderation["decision"] = if decided { outcome.into() } else { Value::Null };
@@ -2131,6 +2247,7 @@ impl Backend {
                 queued.map_or(Value::Null, Value::from),
             ),
         };
+        let reason = review.as_ref().and_then(|review| review.reason.as_deref());
         let storage = &mut self.storage;
         let asset = storage.assets.get_mut(asset_id).expect("stored asset");
         let previous = asset["classification"]["moderation"]["decision"].clone();
@@ -2143,15 +2260,21 @@ impl Backend {
         let moderation = &mut asset["classification"]["moderation"];
         moderation["decidedBy"] = "reviewer".into();
         moderation["flaggedCategories"] = json!(categories);
-        moderation["review"] = json!({
-            "decision": decision, "categories": categories, "note": note, "at": now,
-            "actor": history_actor(actor.clone()), "reviewId": review_id, "appealId": null,
-        });
-        let mut entries = vec![json!({
-            "type": "decided", "at": now, "actor": history_actor(actor.clone()),
-            "decision": decision, "previousDecision": previous, "applied": true, "note": note,
-            "categories": categories, "reviewId": review_id, "appealId": null,
-        })];
+        moderation["review"] = with_reason(
+            json!({
+                "decision": decision, "categories": categories, "note": note, "at": now,
+                "actor": history_actor(actor.clone()), "reviewId": review_id, "appealId": null,
+            }),
+            reason,
+        );
+        let mut entries = vec![with_reason(
+            json!({
+                "type": "decided", "at": now, "actor": history_actor(actor.clone()),
+                "decision": decision, "previousDecision": previous, "applied": true, "note": note,
+                "categories": categories, "reviewId": review_id, "appealId": null,
+            }),
+            reason,
+        )];
         if decision == "purged" {
             entries.push(json!({
                 "type": "content-removed", "at": now, "actor": history_actor(actor.clone()),
@@ -2174,6 +2297,9 @@ impl Backend {
         }
         if !categories.is_empty() {
             facts.push(json!({"key": "reviewer-categories", "value": categories}));
+        }
+        if let Some(reason) = reason {
+            facts.push(json!({"key": "reason", "value": reason}));
         }
         facts.push(json!({"key": "note", "value": note}));
         self.push_event(&event_type, severity, &asset, actor, facts.into());
@@ -2202,6 +2328,9 @@ impl Backend {
         if let Some(review) = review.filter(|review| !review.categories.is_empty()) {
             facts.push(json!({"key": "reviewer-categories", "value": review.categories}));
         }
+        if let Some(reason) = review.and_then(|review| review.reason.as_deref()) {
+            facts.push(json!({"key": "reason", "value": reason}));
+        }
         facts.push(json!({"key": "note", "value": review.map(|review| &review.note)}));
         let actor = if review.is_some() {
             api_key_actor()
@@ -2227,87 +2356,10 @@ impl Backend {
                 Some(&Value::String(id.to_owned())),
             ));
         }
-        let decision = body.get("decision").and_then(Value::as_str).unwrap_or("");
-        if !matches!(
-            decision,
-            "allowed" | "limited" | "age-restricted" | "blocked" | "purged"
-        ) {
-            return Err(validation(
-                IssueCode::InvalidValue,
-                "decision",
-                body.get("decision"),
-            ));
-        }
-        let Some(note) = body.get("note").and_then(Value::as_str).map(str::trim) else {
-            return Err(validation(IssueCode::InvalidType, "note", body.get("note")));
-        };
-        if note.is_empty() {
-            return Err(validation(IssueCode::TooSmall, "note", body.get("note")));
-        }
-        // JavaScript counts string length in UTF-16 code units.
-        if note.encode_utf16().count() > 1499 {
-            return Err(validation(IssueCode::TooBig, "note", body.get("note")));
-        }
-        if decision == "purged" && body.get("confirmPurge") != Some(&Value::Bool(true)) {
-            return Err(validation(
-                IssueCode::InvalidValue,
-                "confirmPurge",
-                body.get("confirmPurge"),
-            ));
-        }
-        // Known categories, each listed once; like the API, allowing records none.
-        let categories = match body.get("categories") {
-            None => Vec::new(),
-            Some(Value::Array(listed)) => {
-                let mut categories: Vec<String> = Vec::new();
-                for (index, sent) in listed.iter().enumerate() {
-                    let Some(category) = sent
-                        .as_str()
-                        .filter(|category| super::classification::CATEGORIES.contains(category))
-                    else {
-                        return Err(validation(
-                            IssueCode::InvalidValue,
-                            &format!("categories.{index}"),
-                            Some(sent),
-                        ));
-                    };
-                    categories.push(category.to_owned());
-                }
-                if listed.len() > super::classification::CATEGORIES.len() {
-                    return Err(validation(
-                        IssueCode::TooBig,
-                        "categories",
-                        body.get("categories"),
-                    ));
-                }
-                let mut unique = categories.clone();
-                unique.sort_unstable();
-                unique.dedup();
-                if unique.len() < categories.len() {
-                    return Err(validation(
-                        IssueCode::InvalidValue,
-                        "categories",
-                        body.get("categories"),
-                    ));
-                }
-                categories
-            }
-            Some(other) => {
-                return Err(validation(
-                    IssueCode::InvalidType,
-                    "categories",
-                    Some(other),
-                ))
-            }
-        };
-        let categories = if decision == "allowed" {
-            Vec::new()
-        } else {
-            categories
-        };
+        let (decision, note, categories, reason) = read_decision(&body, ASSET_DECISIONS)?;
         let asset = self.own_asset(id, false)?;
         let status = text(&asset["classification"]["moderation"]["decision"]).to_owned();
-        let undecided = !matches!(decision, "blocked" | "purged");
+        let undecided = !matches!(decision.as_str(), "blocked" | "purged");
         if asset["upload"]["status"] == "uploading"
             || matches!(
                 text(&asset["classification"]["status"]),
@@ -2331,10 +2383,12 @@ impl Backend {
             .pending_review_of(&asset)
             .map(|review| text(&review["id"]).to_owned());
         let review = ApiReview {
-            note: note.to_owned(),
+            note,
             categories,
+            reason,
             review_id: waiting.clone(),
         };
+        let decision = decision.as_str();
         if status == decision {
             // Like the API: agreeing with the decision a queued review waits on settles the
             // review, leaving the decision as it is, recorded in the history and sent as
@@ -2351,12 +2405,15 @@ impl Backend {
             stored["classification"]["moderation"]["pendingReview"] = Value::Null;
             append_history(
                 stored,
-                [json!({
-                    "type": "decided", "at": now, "actor": history_actor(api_key_actor()),
-                    "decision": decision, "previousDecision": decision, "applied": false,
-                    "note": note, "categories": review.categories, "reviewId": review_id,
-                    "appealId": null,
-                })],
+                [with_reason(
+                    json!({
+                        "type": "decided", "at": now, "actor": history_actor(api_key_actor()),
+                        "decision": decision, "previousDecision": decision, "applied": false,
+                        "note": review.note, "categories": review.categories,
+                        "reviewId": review_id, "appealId": null,
+                    }),
+                    review.reason.as_deref(),
+                )],
             );
             let stored = stored.clone();
             self.record_review_completed(&stored, &review_id, decision, false, Some(&review));
@@ -2621,6 +2678,7 @@ impl Backend {
             content.insert("removalReason".into(), "requested".into());
             content.insert("updatedAt".into(), now.into());
             content.insert("extractedText".into(), Value::Null);
+            content.insert("maskedText".into(), Value::Null);
             content.insert("metadata".into(), Value::Null);
             asset["updatedAt"] = now.into();
             append_history(
@@ -3478,6 +3536,11 @@ impl Backend {
             [scope, id] if scope == "share-links" => self.share_link_route(method, id, body, now),
             [scope, id] if scope == "threads" => self.thread_route(method, id, body),
             [scope, id] if scope == "posts" => self.post_route(method, id, body, now),
+            [scope, id, suffix]
+                if scope == "posts" && method == "POST" && suffix == "decisions" =>
+            {
+                self.decide_post(id, &body, now)
+            }
             [scope, id] if scope == "uploaders" && method == "GET" => self.retrieve_uploader(id),
             [scope, id] if scope == "uploaders" && method == "PATCH" => {
                 self.update_uploader(id, &body, now)
@@ -4769,6 +4832,13 @@ impl Backend {
             {
                 continue;
             }
+            // A reviewer's reason alone, except a fake, is about the content rather than the author.
+            let review = &asset["classification"]["moderation"]["review"];
+            if !matches!(review["reason"].as_str(), None | Some("fake"))
+                && review["categories"].as_array().is_some_and(Vec::is_empty)
+            {
+                continue;
+            }
             strikes += 1;
             let at = asset["updatedAt"]
                 .as_u64()
@@ -5666,7 +5736,7 @@ impl Backend {
                 // The mock decodes nothing, so the file's own details are unknown.
                 "width": null, "height": null, "durationSeconds": null, "pageCount": null,
                 "perceptualHash": null, "perceptualHashQuality": null, "metadata": null,
-                "extractedText": null,
+                "extractedText": null, "maskedText": null,
                 // Like the API, the rendered file and preview come with processing.
                 "rendered": null, "hls": null, "preview": null,
             },
@@ -5681,7 +5751,8 @@ impl Backend {
                 "testInput": false,
                 "moderation": {
                     "decision": null, "history": [], "decidedBy": null,
-                    "flaggedCategories": [], "automated": null, "review": null, "regions": [],
+                    "flaggedCategories": [], "masked": false, "automated": null, "review": null,
+                    "regions": [],
                     "raw": null, "timeline": null,
                 },
                 // Like the API, a feature's result is `null` until it has run.
@@ -7113,6 +7184,7 @@ impl Backend {
             ("PATCH", ["threads", _]) => "threads.update",
             ("GET", ["posts", _]) => "posts.retrieve",
             ("PATCH", ["posts", _]) => "posts.update",
+            ("POST", ["posts", _, "decisions"]) => "posts.decide",
             ("GET", ["projects", _, "hash-lists"]) => "hashLists.list",
             ("POST", ["projects", _, "hash-lists"]) => "hashLists.create",
             ("GET", ["hash-lists", _]) => "hashLists.retrieve",
