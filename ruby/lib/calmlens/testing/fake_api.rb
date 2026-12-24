@@ -3538,9 +3538,7 @@ module CalmLens
           invalid!('validation/invalid-type', 'settings.categorySettings', MockValidation.at(settings, 'categorySettings'))
         end
         # Like the API, settings without `ai-safety` allow it.
-        unless categories.key?('ai-safety')
-          categories['ai-safety'] = { 'action' => 'allow', 'allowances' => [], 'restrictions' => [] }
-        end
+        categories['ai-safety'] = { 'action' => 'allow', 'allowances' => [], 'restrictions' => [] } unless categories.key?('ai-safety')
         MockClassification::CATEGORIES.each do |category|
           path = "settings.categorySettings.#{category}"
           value = MockValidation.at(categories, category)

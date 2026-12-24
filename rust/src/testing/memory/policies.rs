@@ -65,9 +65,9 @@ fn check_settings(settings: &mut Value) -> Outcome<()> {
         .get_mut("categorySettings")
         .and_then(Value::as_object_mut)
     {
-        categories.entry("ai-safety").or_insert_with(
-            || json!({ "action": "allow", "allowances": [], "restrictions": [] }),
-        );
+        categories
+            .entry("ai-safety")
+            .or_insert_with(|| json!({ "action": "allow", "allowances": [], "restrictions": [] }));
     }
     let Some(categories) = settings["categorySettings"].as_object() else {
         return Err(validation(

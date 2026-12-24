@@ -196,7 +196,7 @@ func TestInputForSignal(signal string, kind TestInputKind) (TestInput, error) {
 var compactTestAliases = map[string]string{
 	"clean": "cl", "sexual": "sx", "violence": "vi", "self-harm": "sh", "harassment": "ha", "hate": "ht",
 	"criminal-activity": "ca", "personal-information": "pi", "profanity": "pf", "spam": "sp",
-	"ai-safety": "ai",
+	"ai-safety":               "ai",
 	"sexual.involving-minors": "sm", "harassment.insult": "hi", "sexual.adult": "sa",
 	"hate.regional-symbol": "hr", "violence.graphic": "vg",
 }

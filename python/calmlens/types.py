@@ -2255,6 +2255,8 @@ class ShareLink(CalmLensObject):
     #: Whether the link's creator is emailed when it is first opened and first downloaded from; always
     #: ``False`` for a link created with an API key.
     notify_creator: bool
+    #: Whether the page leaves out files flagged for the ``ai-safety`` category.
+    exclude_ai_safety_flagged: bool
     #: How many times the page has been opened.
     view_count: int
     #: How many downloads visitors have started.
