@@ -1,3 +1,14 @@
+## 0.64.0
+
+### Minor Changes
+
+- 0c717b7: `ai-safety` (AI Safety) is a new moderation category, for text that tries to take control of an AI that reads it, with qualifiers for hidden instructions, visible ones and content that only discusses these attacks. You can leave it out of a policy's settings, which allows it. The offline mocks and test inputs know it too.
+- 54a7c1e: `calmlens.config.json` can name its `project`. `calmlens apply` then opens your browser to create that project, or choose it if it exists, and keeps a login for it. `calmlens login --configure` asks for access to change a project's policies, uploaders, lenses, metadata fields and settings, which `plan` and `apply` need.
+
+  `calmlens apply` no longer stops with a revision conflict when a file changes both the project's policy and its settings or metadata fields. The offline mock moves the settings revision when a policy is assigned, as the API does.
+- 0c717b7: `dating-app` (Dating) is a new built-in policy preset, for dating apps whose members are all adults. The offline mocks know it too. The new `personal-information-unstated-contact` qualifier marks contact details that don't say whose they are, which Dating limits.
+- 3729049: Share links take `excludeAiSafetyFlagged`, which leaves files flagged for the `ai-safety` category off the page. Turn it on when an AI will read the page. The offline mocks keep the setting too.
+
 ## 0.63.0
 
 ### Minor Changes
