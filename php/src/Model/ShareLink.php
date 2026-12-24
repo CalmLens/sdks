@@ -26,6 +26,7 @@ use CalmLens\CalmLensObject;
  * @property-read bool $allowDownload
  * @property-read null|int $maxDownloads
  * @property-read bool $notifyCreator
+ * @property-read bool $excludeAiSafetyFlagged
  * @property-read int $viewCount
  * @property-read int $downloadCount
  * @property-read null|int $lastViewedAt

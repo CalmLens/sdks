@@ -33,6 +33,7 @@ declare const SHARE_LINK_SCHEMA: zod.ZodObject<{
   allowDownload: zod.ZodBoolean;
   maxDownloads: zod.ZodNullable<zod.ZodNumber>;
   notifyCreator: zod.ZodBoolean;
+  excludeAiSafetyFlagged: zod.ZodBoolean;
   viewCount: zod.ZodNumber;
   downloadCount: zod.ZodNumber;
   lastViewedAt: zod.ZodNullable<zod.ZodNumber>;
@@ -51,6 +52,7 @@ declare const SHARE_LINK_CREATE_BODY_SCHEMA: zod.ZodObject<{
   allowDownload: zod.ZodOptional<zod.ZodBoolean>;
   maxDownloads: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
   notifyCreator: zod.ZodOptional<zod.ZodBoolean>;
+  excludeAiSafetyFlagged: zod.ZodOptional<zod.ZodBoolean>;
   password: zod.ZodOptional<zod.ZodString>;
   expiresAt: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
 }, zod.core.$strict>;
@@ -61,6 +63,7 @@ declare const SHARE_LINK_UPDATE_BODY_SCHEMA: zod.ZodObject<{
   allowDownload: zod.ZodOptional<zod.ZodBoolean>;
   maxDownloads: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
   notifyCreator: zod.ZodOptional<zod.ZodBoolean>;
+  excludeAiSafetyFlagged: zod.ZodOptional<zod.ZodBoolean>;
   password: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   expiresAt: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
 }, zod.core.$strict>;

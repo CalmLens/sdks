@@ -227,6 +227,7 @@ fn public_signatures(client: &ServerClient) {
     check(|options| async move { client.share_links().create(options).await }, r###"{"folderId":"folder-1","allowDownload":true}"###, |options| { let _ = &options.allow_download; });
     check(|options| async move { client.share_links().create(options).await }, r###"{"folderId":"folder-1","maxDownloads":1}"###, |options| { let _ = &options.max_downloads; });
     check(|options| async move { client.share_links().create(options).await }, r###"{"folderId":"folder-1","notifyCreator":true}"###, |options| { let _ = &options.notify_creator; });
+    check(|options| async move { client.share_links().create(options).await }, r###"{"folderId":"folder-1","excludeAiSafetyFlagged":true}"###, |options| { let _ = &options.exclude_ai_safety_flagged; });
     check(|options| async move { client.share_links().create(options).await }, r###"{"folderId":"folder-1","password":"example"}"###, |options| { let _ = &options.password; });
     check(|options| async move { client.share_links().create(options).await }, r###"{"folderId":"folder-1","expiresAt":1}"###, |options| { let _ = &options.expires_at; });
     check(|options| async move { client.share_links().retrieve(options).await }, r###"{"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"}"###, |options| { let _ = &options.share_link_id; });
@@ -236,6 +237,7 @@ fn public_signatures(client: &ServerClient) {
     check(|options| async move { client.share_links().update(options).await }, r###"{"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":true}"###, |options| { let _ = &options.allow_download; });
     check(|options| async move { client.share_links().update(options).await }, r###"{"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":false,"maxDownloads":1}"###, |options| { let _ = &options.max_downloads; });
     check(|options| async move { client.share_links().update(options).await }, r###"{"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":false,"notifyCreator":true}"###, |options| { let _ = &options.notify_creator; });
+    check(|options| async move { client.share_links().update(options).await }, r###"{"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":false,"excludeAiSafetyFlagged":true}"###, |options| { let _ = &options.exclude_ai_safety_flagged; });
     check(|options| async move { client.share_links().update(options).await }, r###"{"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":false,"password":"example"}"###, |options| { let _ = &options.password; });
     check(|options| async move { client.share_links().update(options).await }, r###"{"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":false,"expiresAt":1}"###, |options| { let _ = &options.expires_at; });
     check(|options| async move { client.share_links().delete(options).await }, r###"{"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"}"###, |options| { let _ = &options.share_link_id; });

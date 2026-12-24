@@ -3182,17 +3182,20 @@ class ShareLinks:
 
     def create(self, *, folder_id: str = _UNSET, asset_ids: List[str] = _UNSET, include_subfolders: bool = _UNSET,
                title: str = _UNSET, message: str = _UNSET, allow_download: bool = _UNSET,
-               max_downloads: int | None = _UNSET, notify_creator: bool = _UNSET, password: str = _UNSET,
+               max_downloads: int | None = _UNSET, notify_creator: bool = _UNSET,
+               exclude_ai_safety_flagged: bool = _UNSET, password: str = _UNSET,
                expires_at: int | None = _UNSET, options: RequestOptions | None = None) -> ShareLink:
         """Share a folder (``folder_id``) or up to 100 assets (``asset_ids``): pass one of the two.
         The link opens for seven days unless ``expires_at`` (milliseconds since the Unix epoch)
         says otherwise; ``None`` keeps it open until it is deleted. ``max_downloads`` limits how many
         downloads it allows, up to 1,000,000. ``notify_creator`` is ignored with an API key, which has
-        nobody to email."""
+        nobody to email. ``exclude_ai_safety_flagged`` leaves out files flagged for the ``ai-safety``
+        category, for pages an AI will read."""
         merged = _merge("shareLinks.create", folder_id=folder_id, asset_ids=asset_ids,
                         include_subfolders=include_subfolders, title=title, message=message,
                         allow_download=allow_download, max_downloads=max_downloads,
-                        notify_creator=notify_creator, password=password, expires_at=expires_at)
+                        notify_creator=notify_creator, exclude_ai_safety_flagged=exclude_ai_safety_flagged,
+                        password=password, expires_at=expires_at)
         return _load(ShareLink, self._c._request("POST", self._c._project("share-links"), body=merged))
 
     def retrieve(self, *, share_link_id: str, options: RequestOptions | None = None) -> ShareLink:
@@ -3202,13 +3205,15 @@ class ShareLinks:
 
     def update(self, *, share_link_id: str, title: str | None = _UNSET, message: str | None = _UNSET,
                allow_download: bool = _UNSET, max_downloads: int | None = _UNSET,
-               notify_creator: bool = _UNSET, password: str | None = _UNSET,
+               notify_creator: bool = _UNSET, exclude_ai_safety_flagged: bool = _UNSET,
+               password: str | None = _UNSET,
                expires_at: int | None = _UNSET, options: RequestOptions | None = None) -> ShareLink:
         """Change a link's text, downloads, password or expiry; options left out stay, and ``None``
         removes the title, message, download limit, password or expiry. Its URL stays the same."""
         merged = _merge("shareLinks.update", share_link_id=share_link_id, title=title, message=message,
                         allow_download=allow_download, max_downloads=max_downloads,
-                        notify_creator=notify_creator, password=password, expires_at=expires_at)
+                        notify_creator=notify_creator, exclude_ai_safety_flagged=exclude_ai_safety_flagged,
+                        password=password, expires_at=expires_at)
         return _load(ShareLink, self._c._request("PATCH", self._path(merged.get("shareLinkId")),
                                                  body=_without(merged, "shareLinkId")))
 

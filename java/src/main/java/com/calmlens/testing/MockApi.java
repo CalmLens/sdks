@@ -4665,9 +4665,9 @@ final class MockApi {
   /** The most downloads a link can be limited to (SHARE_LINK_MAX_DOWNLOAD_LIMIT). */
   private static final int SHARE_LINK_MAX_DOWNLOAD_LIMIT = 1_000_000;
   private static final List<String> SHARE_LINK_UPDATE_KEYS =
-      List.of("title", "message", "allowDownload", "maxDownloads", "notifyCreator", "password", "expiresAt");
+      List.of("title", "message", "allowDownload", "maxDownloads", "notifyCreator", "excludeAiSafetyFlagged", "password", "expiresAt");
   private static final List<String> SHARE_LINK_CREATE_KEYS =
-      List.of("folderId", "includeSubfolders", "assetIds", "title", "message", "allowDownload", "maxDownloads", "notifyCreator", "password", "expiresAt");
+      List.of("folderId", "includeSubfolders", "assetIds", "title", "message", "allowDownload", "maxDownloads", "notifyCreator", "excludeAiSafetyFlagged", "password", "expiresAt");
 
   /** A body's {@code assetIds}: one to {@code max} asset IDs, each kept once. */
   private static java.util.LinkedHashSet<String> checkAssetIds(JsonObject body, int max) throws Failure {
@@ -4728,6 +4728,8 @@ final class MockApi {
       settings.add("maxDownloads", limit.isJsonNull() ? limit : new JsonPrimitive(checkInteger(limit, "maxDownloads", 1, SHARE_LINK_MAX_DOWNLOAD_LIMIT)));
     // Checked but not kept: an API key has nobody to email.
     checkBoolean(body, "notifyCreator");
+    checkBoolean(body, "excludeAiSafetyFlagged");
+    if (body.has("excludeAiSafetyFlagged")) settings.add("excludeAiSafetyFlagged", body.get("excludeAiSafetyFlagged"));
     JsonElement password = body.get("password");
     if (password != null) {
       if (!(nullable && password.isJsonNull())) {
@@ -4804,6 +4806,7 @@ final class MockApi {
     link.addProperty("allowDownload", true);
     link.add("maxDownloads", JsonNull.INSTANCE);
     link.addProperty("notifyCreator", false);
+    link.addProperty("excludeAiSafetyFlagged", false);
     link.addProperty("viewCount", 0);
     link.addProperty("downloadCount", 0);
     link.add("lastViewedAt", JsonNull.INSTANCE);

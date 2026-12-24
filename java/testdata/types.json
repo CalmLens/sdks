@@ -20024,6 +20024,12 @@
               "type": "boolean"
             }
           },
+          "excludeAiSafetyFlagged": {
+            "location": "body",
+            "schema": {
+              "type": "boolean"
+            }
+          },
           "password": {
             "location": "body",
             "schema": {
@@ -20149,6 +20155,12 @@
             }
           },
           "notifyCreator": {
+            "location": "body",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          "excludeAiSafetyFlagged": {
             "location": "body",
             "schema": {
               "type": "boolean"
@@ -28539,6 +28551,9 @@
         "notifyCreator": {
           "type": "boolean"
         },
+        "excludeAiSafetyFlagged": {
+          "type": "boolean"
+        },
         "viewCount": {
           "type": "integer"
         },
@@ -28588,6 +28603,7 @@
         "allowDownload",
         "maxDownloads",
         "notifyCreator",
+        "excludeAiSafetyFlagged",
         "viewCount",
         "downloadCount",
         "lastViewedAt",

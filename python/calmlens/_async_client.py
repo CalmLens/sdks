@@ -461,17 +461,17 @@ class AsyncShareLinks:
         """Like :meth:`calmlens.client.ShareLinks.iter`, for ``async for``."""
         return _aiter(lambda: self._sync.iter(page_size=page_size, folder_id=folder_id, options=options))
 
-    async def create(self, *, folder_id: str = _UNSET, asset_ids: List[str] = _UNSET, include_subfolders: bool = _UNSET, title: str = _UNSET, message: str = _UNSET, allow_download: bool = _UNSET, max_downloads: int | None = _UNSET, notify_creator: bool = _UNSET, password: str = _UNSET, expires_at: int | None = _UNSET, options: RequestOptions | None = None) -> ShareLink:
+    async def create(self, *, folder_id: str = _UNSET, asset_ids: List[str] = _UNSET, include_subfolders: bool = _UNSET, title: str = _UNSET, message: str = _UNSET, allow_download: bool = _UNSET, max_downloads: int | None = _UNSET, notify_creator: bool = _UNSET, exclude_ai_safety_flagged: bool = _UNSET, password: str = _UNSET, expires_at: int | None = _UNSET, options: RequestOptions | None = None) -> ShareLink:
         """Like :meth:`calmlens.client.ShareLinks.create`, awaitable."""
-        return await _run(lambda: self._sync.create(folder_id=folder_id, asset_ids=asset_ids, include_subfolders=include_subfolders, title=title, message=message, allow_download=allow_download, max_downloads=max_downloads, notify_creator=notify_creator, password=password, expires_at=expires_at, options=options))
+        return await _run(lambda: self._sync.create(folder_id=folder_id, asset_ids=asset_ids, include_subfolders=include_subfolders, title=title, message=message, allow_download=allow_download, max_downloads=max_downloads, notify_creator=notify_creator, exclude_ai_safety_flagged=exclude_ai_safety_flagged, password=password, expires_at=expires_at, options=options))
 
     async def retrieve(self, *, share_link_id: str, options: RequestOptions | None = None) -> ShareLink:
         """Like :meth:`calmlens.client.ShareLinks.retrieve`, awaitable."""
         return await _run(lambda: self._sync.retrieve(share_link_id=share_link_id, options=options))
 
-    async def update(self, *, share_link_id: str, title: str | None = _UNSET, message: str | None = _UNSET, allow_download: bool = _UNSET, max_downloads: int | None = _UNSET, notify_creator: bool = _UNSET, password: str | None = _UNSET, expires_at: int | None = _UNSET, options: RequestOptions | None = None) -> ShareLink:
+    async def update(self, *, share_link_id: str, title: str | None = _UNSET, message: str | None = _UNSET, allow_download: bool = _UNSET, max_downloads: int | None = _UNSET, notify_creator: bool = _UNSET, exclude_ai_safety_flagged: bool = _UNSET, password: str | None = _UNSET, expires_at: int | None = _UNSET, options: RequestOptions | None = None) -> ShareLink:
         """Like :meth:`calmlens.client.ShareLinks.update`, awaitable."""
-        return await _run(lambda: self._sync.update(share_link_id=share_link_id, title=title, message=message, allow_download=allow_download, max_downloads=max_downloads, notify_creator=notify_creator, password=password, expires_at=expires_at, options=options))
+        return await _run(lambda: self._sync.update(share_link_id=share_link_id, title=title, message=message, allow_download=allow_download, max_downloads=max_downloads, notify_creator=notify_creator, exclude_ai_safety_flagged=exclude_ai_safety_flagged, password=password, expires_at=expires_at, options=options))
 
     async def delete(self, *, share_link_id: str, options: RequestOptions | None = None) -> None:
         """Like :meth:`calmlens.client.ShareLinks.delete`, awaitable."""

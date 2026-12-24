@@ -20,6 +20,7 @@ public final class ShareLinkCreateParams extends ApiParams {
   private final @Nullable Boolean allowDownload;
   private final @Nullable Patch<Integer> maxDownloads;
   private final @Nullable Boolean notifyCreator;
+  private final @Nullable Boolean excludeAiSafetyFlagged;
   private final @Nullable String password;
   @JsonAdapter(value = PatchEpochMillis.class, nullSafe = false) private final @Nullable Patch<Instant> expiresAt;
 
@@ -33,6 +34,7 @@ public final class ShareLinkCreateParams extends ApiParams {
     this.allowDownload = builder.allowDownload;
     this.maxDownloads = builder.maxDownloads;
     this.notifyCreator = builder.notifyCreator;
+    this.excludeAiSafetyFlagged = builder.excludeAiSafetyFlagged;
     this.password = builder.password;
     this.expiresAt = builder.expiresAt;
   }
@@ -64,6 +66,9 @@ public final class ShareLinkCreateParams extends ApiParams {
   /** @return ignored with an API key, which has nobody to email; empty when unset */
   public java.util.Optional<Boolean> getNotifyCreator() { return java.util.Optional.ofNullable(notifyCreator); }
 
+  /** @return whether to leave out files flagged for the {@code ai-safety} category, for pages an AI will read; empty when unset */
+  public java.util.Optional<Boolean> getExcludeAiSafetyFlagged() { return java.util.Optional.ofNullable(excludeAiSafetyFlagged); }
+
   /** @return a password the page asks for, of 6 to 128 characters; empty when unset */
   public java.util.Optional<String> getPassword() { return java.util.Optional.ofNullable(password); }
 
@@ -89,6 +94,7 @@ public final class ShareLinkCreateParams extends ApiParams {
     private @Nullable Boolean allowDownload;
     private @Nullable Patch<Integer> maxDownloads;
     private @Nullable Boolean notifyCreator;
+    private @Nullable Boolean excludeAiSafetyFlagged;
     private @Nullable String password;
     private @Nullable Patch<Instant> expiresAt;
 
@@ -148,6 +154,12 @@ public final class ShareLinkCreateParams extends ApiParams {
      * @return this builder
      */
     public Builder setNotifyCreator(@Nullable Boolean value) { this.notifyCreator = value; return this; }
+
+    /**
+     * @param value whether to leave out files flagged for the {@code ai-safety} category, for pages an AI will read; null unsets it
+     * @return this builder
+     */
+    public Builder setExcludeAiSafetyFlagged(@Nullable Boolean value) { this.excludeAiSafetyFlagged = value; return this; }
 
     /**
      * @param value a password the page asks for, of 6 to 128 characters; null unsets it

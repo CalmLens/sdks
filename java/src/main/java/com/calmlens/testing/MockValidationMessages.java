@@ -1624,6 +1624,7 @@ final class MockValidationMessages {
       index.put("shareLinks.create assetIds validation/too-small", 117);
       index.put("shareLinks.create assetIds.* validation/invalid-format", 56);
       index.put("shareLinks.create assetIds.* validation/invalid-type", 20);
+      index.put("shareLinks.create excludeAiSafetyFlagged validation/invalid-type", 16);
       index.put("shareLinks.create expiresAt validation/invalid-type", 22);
       index.put("shareLinks.create expiresAt validation/too-small", 118);
       index.put("shareLinks.create folderId validation/invalid-format", 57);
@@ -1654,6 +1655,7 @@ final class MockValidationMessages {
       index.put("shareLinks.update  validation/invalid-type", 18);
       index.put("shareLinks.update  validation/unknown-field", 125);
       index.put("shareLinks.update allowDownload validation/invalid-type", 16);
+      index.put("shareLinks.update excludeAiSafetyFlagged validation/invalid-type", 16);
       index.put("shareLinks.update expiresAt validation/invalid-type", 22);
       index.put("shareLinks.update expiresAt validation/too-small", 118);
       index.put("shareLinks.update maxDownloads validation/invalid-type", 22);
@@ -1802,13 +1804,13 @@ final class MockValidationMessages {
       index.put("uploaders.ensure uploaders.*.processingOptions.features.ocr.enabled validation/invalid-type", 16);
       index.put("uploaders.ensure uploaders.*.processingOptions.features.personDetection validation/invalid-type", 18);
       index.put("uploaders.ensure uploaders.*.processingOptions.features.personDetection validation/unknown-field", 125);
-      index.put("uploaders.ensure uploaders.*.processingOptions.features.personDetection.enabled validation/invalid-type", 16);
-      index.put("uploaders.ensure uploaders.*.processingOptions.features.streaming validation/invalid-type", 18);
     }
   }
 
   private static final class Keys4 {
     static void add(Map<String, Integer> index) {
+      index.put("uploaders.ensure uploaders.*.processingOptions.features.personDetection.enabled validation/invalid-type", 16);
+      index.put("uploaders.ensure uploaders.*.processingOptions.features.streaming validation/invalid-type", 18);
       index.put("uploaders.ensure uploaders.*.processingOptions.features.streaming validation/unknown-field", 125);
       index.put("uploaders.ensure uploaders.*.processingOptions.features.streaming.enabled validation/invalid-type", 16);
       index.put("uploaders.ensure uploaders.*.processingOptions.retainContent validation/invalid-type", 16);

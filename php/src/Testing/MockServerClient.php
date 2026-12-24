@@ -5274,7 +5274,7 @@ final class MockServerClient
     private const SHARE_LINK_MAX_ASSETS = 100;
     private const SHARE_LINK_DEFAULT_LIFETIME_MS = 7 * 24 * 60 * 60_000;
     private const SHARE_LINK_MAX_DOWNLOAD_LIMIT = 1_000_000;
-    private const SHARE_LINK_SETTINGS = ['title', 'message', 'allowDownload', 'maxDownloads', 'notifyCreator', 'password', 'expiresAt'];
+    private const SHARE_LINK_SETTINGS = ['title', 'message', 'allowDownload', 'maxDownloads', 'notifyCreator', 'excludeAiSafetyFlagged', 'password', 'expiresAt'];
 
     private function shareLink(string $shareLinkId): array
     {
@@ -5310,6 +5310,12 @@ final class MockServerClient
         // Checked but not kept: an API key has nobody to email.
         if (array_key_exists('notifyCreator', $json) && !is_bool($json['notifyCreator'])) {
             self::invalid('validation/invalid-type', 'notifyCreator', $json['notifyCreator']);
+        }
+        if (array_key_exists('excludeAiSafetyFlagged', $json)) {
+            if (!is_bool($json['excludeAiSafetyFlagged'])) {
+                self::invalid('validation/invalid-type', 'excludeAiSafetyFlagged', $json['excludeAiSafetyFlagged']);
+            }
+            $settings['excludeAiSafetyFlagged'] = $json['excludeAiSafetyFlagged'];
         }
         if (array_key_exists('password', $json)) {
             $password = $json['password'];
@@ -5400,7 +5406,7 @@ final class MockServerClient
         $this->shareLinks[$id] = ['id' => $id, 'projectId' => $this->projectId,
             'url' => 'https://mock.calmlens.page/' . substr($id, strlen('shr_')), 'title' => null, 'message' => null,
             'folderId' => $folderId, 'includeSubfolders' => $folderId !== null && ($json['includeSubfolders'] ?? true),
-            'assetIds' => $assetIds, 'allowDownload' => true, 'maxDownloads' => null, 'notifyCreator' => false,
+            'assetIds' => $assetIds, 'allowDownload' => true, 'maxDownloads' => null, 'notifyCreator' => false, 'excludeAiSafetyFlagged' => false,
             'viewCount' => 0, 'downloadCount' => 0, 'lastViewedAt' => null, 'passwordProtected' => false,
             'expiresAt' => $now + self::SHARE_LINK_DEFAULT_LIFETIME_MS, 'createdAt' => $now, 'updatedAt' => $now, ...$settings];
         // Like the API, a new link is 201 Created.

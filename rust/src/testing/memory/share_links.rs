@@ -16,7 +16,7 @@ const DEFAULT_LIFETIME_MS: u64 = 7 * 24 * 60 * 60_000;
 const MAX_DOWNLOAD_LIMIT: f64 = 1_000_000.0;
 const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 
-const CREATE_KEYS: [&str; 10] = [
+const CREATE_KEYS: [&str; 11] = [
     "folderId",
     "includeSubfolders",
     "assetIds",
@@ -25,15 +25,17 @@ const CREATE_KEYS: [&str; 10] = [
     "allowDownload",
     "maxDownloads",
     "notifyCreator",
+    "excludeAiSafetyFlagged",
     "password",
     "expiresAt",
 ];
-const UPDATE_KEYS: [&str; 7] = [
+const UPDATE_KEYS: [&str; 8] = [
     "title",
     "message",
     "allowDownload",
     "maxDownloads",
     "notifyCreator",
+    "excludeAiSafetyFlagged",
     "password",
     "expiresAt",
 ];
@@ -97,6 +99,9 @@ fn check_settings(body: &Map<String, Value>, nullable: bool) -> Outcome<Map<Stri
     }
     // Checked but not kept: an API key has nobody to email.
     check_boolean(body, "notifyCreator")?;
+    if let Some(excluded) = check_boolean(body, "excludeAiSafetyFlagged")? {
+        settings.insert("excludeAiSafetyFlagged".to_owned(), excluded.into());
+    }
     if let Some(password) = body.get("password") {
         if !(nullable && password.is_null()) {
             check_password(password)?;
@@ -228,6 +233,7 @@ impl Backend {
             "allowDownload": true,
             "maxDownloads": null,
             "notifyCreator": false,
+            "excludeAiSafetyFlagged": false,
             "viewCount": 0,
             "downloadCount": 0,
             "lastViewedAt": null,

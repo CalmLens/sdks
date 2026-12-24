@@ -44,6 +44,8 @@ type ShareLink struct {
 	// NotifyCreator is whether the link's creator is emailed when it is first opened and first
 	// downloaded from. It is always false for a link created with an API key.
 	NotifyCreator bool `json:"notifyCreator"`
+	// ExcludeAISafetyFlagged is whether the page leaves out files flagged for the ai-safety category.
+	ExcludeAISafetyFlagged bool `json:"excludeAiSafetyFlagged"`
 	// ViewCount counts the times the page has been opened, and DownloadCount the downloads started.
 	ViewCount     int `json:"viewCount"`
 	DownloadCount int `json:"downloadCount"`
@@ -81,19 +83,21 @@ type ListShareLinksOptions struct {
 // two. IncludeSubfolders and AllowDownload are true when nil. The link opens for seven days
 // unless ExpiresAt, in milliseconds since the Unix epoch, says otherwise; Null keeps it open until
 // it is deleted. MaxDownloads limits how many downloads it allows, up to 1,000,000. NotifyCreator is
-// ignored with an API key, which has nobody to email.
+// ignored with an API key, which has nobody to email. ExcludeAISafetyFlagged leaves out files flagged
+// for the ai-safety category, for pages an AI will read.
 type CreateShareLinkOptions struct {
-	FolderID          string       `json:"folderId"`
-	IncludeSubfolders *bool        `json:"includeSubfolders"`
-	AssetIDs          []string     `json:"assetIds"`
-	Title             string       `json:"title"`
-	Message           string       `json:"message"`
-	AllowDownload     *bool        `json:"allowDownload"`
-	MaxDownloads      Patch[int]   `json:"maxDownloads"`
-	NotifyCreator     *bool        `json:"notifyCreator"`
-	Password          string       `json:"password"`
-	ExpiresAt         Patch[int64] `json:"expiresAt"`
-	Params            `json:"-"`
+	FolderID               string       `json:"folderId"`
+	IncludeSubfolders      *bool        `json:"includeSubfolders"`
+	AssetIDs               []string     `json:"assetIds"`
+	Title                  string       `json:"title"`
+	Message                string       `json:"message"`
+	AllowDownload          *bool        `json:"allowDownload"`
+	MaxDownloads           Patch[int]   `json:"maxDownloads"`
+	NotifyCreator          *bool        `json:"notifyCreator"`
+	ExcludeAISafetyFlagged *bool        `json:"excludeAiSafetyFlagged"`
+	Password               string       `json:"password"`
+	ExpiresAt              Patch[int64] `json:"expiresAt"`
+	Params                 `json:"-"`
 }
 
 // MarshalJSON encodes the request body: only the fields that are set.
@@ -119,6 +123,9 @@ func (o CreateShareLinkOptions) MarshalJSON() ([]byte, error) {
 	if o.NotifyCreator != nil {
 		body["notifyCreator"] = *o.NotifyCreator
 	}
+	if o.ExcludeAISafetyFlagged != nil {
+		body["excludeAiSafetyFlagged"] = *o.ExcludeAISafetyFlagged
+	}
 	o.ExpiresAt.put(body, "expiresAt")
 	return json.Marshal(body)
 }
@@ -132,15 +139,16 @@ type ShareLinkIDOptions struct {
 // UpdateShareLinkOptions changes a share link. Fields left unset are unchanged; Null removes the
 // title, message, download limit, password or expiry.
 type UpdateShareLinkOptions struct {
-	ShareLinkID   string        `json:"shareLinkId"`
-	Title         Patch[string] `json:"title"`
-	Message       Patch[string] `json:"message"`
-	AllowDownload *bool         `json:"allowDownload"`
-	MaxDownloads  Patch[int]    `json:"maxDownloads"`
-	NotifyCreator *bool         `json:"notifyCreator"`
-	Password      Patch[string] `json:"password"`
-	ExpiresAt     Patch[int64]  `json:"expiresAt"`
-	Params        `json:"-"`
+	ShareLinkID            string        `json:"shareLinkId"`
+	Title                  Patch[string] `json:"title"`
+	Message                Patch[string] `json:"message"`
+	AllowDownload          *bool         `json:"allowDownload"`
+	MaxDownloads           Patch[int]    `json:"maxDownloads"`
+	NotifyCreator          *bool         `json:"notifyCreator"`
+	ExcludeAISafetyFlagged *bool         `json:"excludeAiSafetyFlagged"`
+	Password               Patch[string] `json:"password"`
+	ExpiresAt              Patch[int64]  `json:"expiresAt"`
+	Params                 `json:"-"`
 }
 
 // MarshalJSON encodes the request body: only the fields that are set, without ShareLinkID.
@@ -154,6 +162,9 @@ func (o UpdateShareLinkOptions) MarshalJSON() ([]byte, error) {
 	o.MaxDownloads.put(body, "maxDownloads")
 	if o.NotifyCreator != nil {
 		body["notifyCreator"] = *o.NotifyCreator
+	}
+	if o.ExcludeAISafetyFlagged != nil {
+		body["excludeAiSafetyFlagged"] = *o.ExcludeAISafetyFlagged
 	}
 	o.Password.put(body, "password")
 	o.ExpiresAt.put(body, "expiresAt")

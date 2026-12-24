@@ -11227,6 +11227,8 @@ pub struct ShareLink {
     /// Whether the link's creator is emailed when it is first opened and first downloaded from.
     /// Always `false` for a link created with an API key.
     pub notify_creator: bool,
+    /// Whether the page leaves out files flagged for the `ai-safety` category.
+    pub exclude_ai_safety_flagged: bool,
     /// How many times the page has been opened.
     pub view_count: u64,
     /// How many downloads visitors have started.
@@ -11366,6 +11368,9 @@ pub struct CreateShareLink {
     /// Ignored with an API key, which has nobody to email.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notify_creator: Option<bool>,
+    /// Leave out files flagged for the `ai-safety` category, for pages an AI will read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exclude_ai_safety_flagged: Option<bool>,
     /// A password the page asks for, of 6 to 128 characters.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub password: Option<String>,
@@ -11417,6 +11422,11 @@ impl CreateShareLink {
     /// Ignored with an API key, which has nobody to email.
     pub fn notify_creator(mut self, value: bool) -> Self {
         self.notify_creator = Some(value);
+        self
+    }
+    /// Leave out files flagged for the `ai-safety` category, for pages an AI will read.
+    pub fn exclude_ai_safety_flagged(mut self, value: bool) -> Self {
+        self.exclude_ai_safety_flagged = Some(value);
         self
     }
     /// A password the page asks for, of 6 to 128 characters.
@@ -11500,6 +11510,9 @@ pub struct UpdateShareLink {
     /// Whether to email the link's creator. Stays `false` for a link created with an API key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notify_creator: Option<bool>,
+    /// Whether to leave out files flagged for the `ai-safety` category.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exclude_ai_safety_flagged: Option<bool>,
     /// The password the page asks for. Everyone must enter a new one again.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub password: Patch<String>,
@@ -11518,6 +11531,7 @@ impl UpdateShareLink {
             allow_download: None,
             max_downloads: Patch::Missing,
             notify_creator: None,
+            exclude_ai_safety_flagged: None,
             password: Patch::Missing,
             expires_at: Patch::Missing,
         }
@@ -11545,6 +11559,11 @@ impl UpdateShareLink {
     /// Whether to email the link's creator. Stays `false` for a link created with an API key.
     pub fn notify_creator(mut self, value: bool) -> Self {
         self.notify_creator = Some(value);
+        self
+    }
+    /// Whether to leave out files flagged for the `ai-safety` category.
+    pub fn exclude_ai_safety_flagged(mut self, value: bool) -> Self {
+        self.exclude_ai_safety_flagged = Some(value);
         self
     }
     /// The password the page asks for.

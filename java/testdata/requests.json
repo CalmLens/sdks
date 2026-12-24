@@ -6176,7 +6176,8 @@
           "passwordProtected": true,
           "expiresAt": 1790000000000,
           "createdAt": 1760000000000,
-          "updatedAt": 1760000500000
+          "updatedAt": 1760000500000,
+          "excludeAiSafetyFlagged": false
         }
       ],
       "hasMore": false,
@@ -6221,7 +6222,8 @@
           "passwordProtected": true,
           "expiresAt": 1790000000000,
           "createdAt": 1760000000000,
-          "updatedAt": 1760000500000
+          "updatedAt": 1760000500000,
+          "excludeAiSafetyFlagged": false
         }
       ],
       "hasMore": false,
@@ -6260,7 +6262,8 @@
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     }
   },
   {
@@ -6307,7 +6310,8 @@
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     }
   },
   {
@@ -6346,7 +6350,8 @@
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     }
   },
   {
@@ -6385,7 +6390,8 @@
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     }
   },
   {
@@ -6428,7 +6434,8 @@
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     }
   },
   {
@@ -6464,7 +6471,8 @@
       "passwordProtected": false,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     }
   },
   {
@@ -6500,7 +6508,8 @@
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     }
   },
   {
@@ -6538,7 +6547,8 @@
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     }
   },
   {
@@ -6576,7 +6586,8 @@
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     }
   },
   {
@@ -6618,7 +6629,8 @@
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     }
   },
   {
@@ -6660,7 +6672,8 @@
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     }
   },
   {
@@ -159801,6 +159814,7 @@
           "allowDownload": true,
           "maxDownloads": 1,
           "notifyCreator": true,
+          "excludeAiSafetyFlagged": true,
           "viewCount": 1,
           "downloadCount": 1,
           "lastViewedAt": 1,
@@ -159841,6 +159855,7 @@
           "allowDownload": true,
           "maxDownloads": 1,
           "notifyCreator": true,
+          "excludeAiSafetyFlagged": true,
           "viewCount": 1,
           "downloadCount": 1,
           "lastViewedAt": 1,
@@ -159883,6 +159898,7 @@
       "allowDownload": true,
       "maxDownloads": 1,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": true,
       "viewCount": 1,
       "downloadCount": 1,
       "lastViewedAt": 1,
@@ -159921,6 +159937,7 @@
       "allowDownload": true,
       "maxDownloads": 1,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": true,
       "viewCount": 1,
       "downloadCount": 1,
       "lastViewedAt": 1,
@@ -159957,6 +159974,7 @@
       "allowDownload": true,
       "maxDownloads": 1,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": true,
       "viewCount": 1,
       "downloadCount": 1,
       "lastViewedAt": 1,
@@ -159993,6 +160011,7 @@
       "allowDownload": true,
       "maxDownloads": 1,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": true,
       "viewCount": 1,
       "downloadCount": 1,
       "lastViewedAt": 1,
@@ -160032,6 +160051,7 @@
       "allowDownload": true,
       "maxDownloads": 1,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": true,
       "viewCount": 1,
       "downloadCount": 1,
       "lastViewedAt": 1,
@@ -160071,6 +160091,7 @@
       "allowDownload": true,
       "maxDownloads": 1,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": true,
       "viewCount": 1,
       "downloadCount": 1,
       "lastViewedAt": 1,
@@ -203459,7 +203480,8 @@
           "passwordProtected": true,
           "expiresAt": 1790000000000,
           "createdAt": 1760000000000,
-          "updatedAt": 1760000500000
+          "updatedAt": 1760000500000,
+          "excludeAiSafetyFlagged": false
         }
       ],
       "hasMore": false,
@@ -203504,7 +203526,8 @@
           "passwordProtected": true,
           "expiresAt": 1790000000000,
           "createdAt": 1760000000000,
-          "updatedAt": 1760000500000
+          "updatedAt": 1760000500000,
+          "excludeAiSafetyFlagged": false
         }
       ],
       "hasMore": false,
@@ -203549,7 +203572,8 @@
           "passwordProtected": true,
           "expiresAt": 1790000000000,
           "createdAt": 1760000000000,
-          "updatedAt": 1760000500000
+          "updatedAt": 1760000500000,
+          "excludeAiSafetyFlagged": false
         }
       ],
       "hasMore": false,
@@ -203594,7 +203618,8 @@
           "passwordProtected": true,
           "expiresAt": 1790000000000,
           "createdAt": 1760000000000,
-          "updatedAt": 1760000500000
+          "updatedAt": 1760000500000,
+          "excludeAiSafetyFlagged": false
         }
       ],
       "hasMore": false,
@@ -203633,7 +203658,8 @@
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "minimal": true,
@@ -203672,7 +203698,8 @@
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "field": "folderId",
@@ -203713,7 +203740,8 @@
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "field": "includeSubfolders",
@@ -203758,7 +203786,8 @@
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "field": "assetIds",
@@ -203799,7 +203828,8 @@
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "field": "title",
@@ -203840,7 +203870,8 @@
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "field": "message",
@@ -203881,7 +203912,8 @@
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "field": "allowDownload",
@@ -203922,7 +203954,8 @@
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "field": "maxDownloads",
@@ -203963,10 +203996,53 @@
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "field": "notifyCreator",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "shareLinks.create",
+    "options": {
+      "folderId": "folder-1",
+      "excludeAiSafetyFlagged": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/share-links",
+      "query": {},
+      "body": {
+        "folderId": "folder-1",
+        "excludeAiSafetyFlagged": true
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
+    },
+    "inputContract": {
+      "field": "excludeAiSafetyFlagged",
       "location": "body"
     }
   },
@@ -204004,7 +204080,8 @@
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "field": "password",
@@ -204045,7 +204122,8 @@
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "field": "expiresAt",
@@ -204085,7 +204163,8 @@
       "passwordProtected": false,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "minimal": true,
@@ -204127,7 +204206,8 @@
       "passwordProtected": false,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "field": "shareLinkId",
@@ -204164,7 +204244,8 @@
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "minimal": true,
@@ -204206,7 +204287,8 @@
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "field": "shareLinkId",
@@ -204248,7 +204330,8 @@
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "field": "title",
@@ -204290,7 +204373,8 @@
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "field": "message",
@@ -204330,7 +204414,8 @@
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "field": "allowDownload",
@@ -204372,7 +204457,8 @@
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "field": "maxDownloads",
@@ -204414,10 +204500,54 @@
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "field": "notifyCreator",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "shareLinks.update",
+    "options": {
+      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "allowDownload": false,
+      "excludeAiSafetyFlagged": true
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": {
+        "allowDownload": false,
+        "excludeAiSafetyFlagged": true
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "folderId": "folder-1",
+      "includeSubfolders": true,
+      "assetIds": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
+    },
+    "inputContract": {
+      "field": "excludeAiSafetyFlagged",
       "location": "body"
     }
   },
@@ -204456,7 +204586,8 @@
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "field": "password",
@@ -204498,7 +204629,8 @@
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000
+      "updatedAt": 1760000500000,
+      "excludeAiSafetyFlagged": false
     },
     "inputContract": {
       "field": "expiresAt",

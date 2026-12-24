@@ -1438,6 +1438,7 @@ const SHARE_LINK_CREATE_KEYS: readonly string[] = [
   "allowDownload",
   "maxDownloads",
   "notifyCreator",
+  "excludeAiSafetyFlagged",
   "password",
   "expiresAt",
 ];
@@ -1447,6 +1448,7 @@ const SHARE_LINK_UPDATE_KEYS: readonly string[] = [
   "allowDownload",
   "maxDownloads",
   "notifyCreator",
+  "excludeAiSafetyFlagged",
   "password",
   "expiresAt",
 ];
@@ -3943,7 +3945,14 @@ export class MockCalmLensApi {
     };
     const title = text("title", 1, 120);
     const message = text("message", 1, 1000);
-    const { allowDownload, maxDownloads, notifyCreator, password, expiresAt } = body;
+    const {
+      allowDownload,
+      maxDownloads,
+      notifyCreator,
+      excludeAiSafetyFlagged,
+      password,
+      expiresAt,
+    } = body;
     if (allowDownload !== undefined && typeof allowDownload !== "boolean")
       throw invalidField("validation/invalid-type", "allowDownload", allowDownload);
     if (maxDownloads !== undefined && maxDownloads !== null)
@@ -3951,6 +3960,12 @@ export class MockCalmLensApi {
     // Checked but not kept: an API key has nobody to email.
     if (notifyCreator !== undefined && typeof notifyCreator !== "boolean")
       throw invalidField("validation/invalid-type", "notifyCreator", notifyCreator);
+    if (excludeAiSafetyFlagged !== undefined && typeof excludeAiSafetyFlagged !== "boolean")
+      throw invalidField(
+        "validation/invalid-type",
+        "excludeAiSafetyFlagged",
+        excludeAiSafetyFlagged,
+      );
     if (password !== undefined && !(nullable && password === null)) {
       if (typeof password !== "string")
         throw invalidField("validation/invalid-type", "password", password);
@@ -3964,6 +3979,7 @@ export class MockCalmLensApi {
       ...(message !== undefined && { message }),
       ...(allowDownload !== undefined && { allowDownload }),
       ...(maxDownloads !== undefined && { maxDownloads: maxDownloads as number | null }),
+      ...(excludeAiSafetyFlagged !== undefined && { excludeAiSafetyFlagged }),
       ...(password !== undefined && { passwordProtected: password !== null }),
       ...(expiresAt !== undefined && {
         expiresAt:
@@ -4053,6 +4069,7 @@ export class MockCalmLensApi {
       allowDownload: true,
       maxDownloads: null,
       notifyCreator: false,
+      excludeAiSafetyFlagged: false,
       viewCount: 0,
       downloadCount: 0,
       lastViewedAt: null,

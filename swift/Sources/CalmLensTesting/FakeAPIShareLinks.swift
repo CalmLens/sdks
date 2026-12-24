@@ -9,7 +9,7 @@ extension FakeAPI {
   /// How long a link opens without an `expiresAt`.
   static let shareLinkDefaultLifetimeMs = 7 * 24 * 60 * 60_000
   static let shareLinkMaxDownloadLimit = 1_000_000
-  static let shareLinkUpdateKeys = ["title", "message", "allowDownload", "maxDownloads", "notifyCreator", "password", "expiresAt"]
+  static let shareLinkUpdateKeys = ["title", "message", "allowDownload", "maxDownloads", "notifyCreator", "excludeAiSafetyFlagged", "password", "expiresAt"]
   static let shareLinkCreateKeys = ["folderId", "includeSubfolders", "assetIds"] + shareLinkUpdateKeys
 
   func findShareLink(_ shareLinkId: String) throws -> J {
@@ -57,6 +57,10 @@ extension FakeAPI {
     }
     // Checked but not kept: an API key has nobody to email.
     try checkShareFlag(json, "notifyCreator")
+    try checkShareFlag(json, "excludeAiSafetyFlagged")
+    if json.has("excludeAiSafetyFlagged") {
+      settings["excludeAiSafetyFlagged"] = json["excludeAiSafetyFlagged"].copy()
+    }
     if json.has("password") {
       let password = json["password"]
       if !(nullable && password.isNull) { try checkSharePassword(password) }
@@ -116,6 +120,7 @@ extension FakeAPI {
       ("includeSubfolders", J(includeSubfolders)),
       ("assetIds", assetIds.map { ids in J(ids.map { J($0) }) } ?? .null),
       ("allowDownload", J(true)), ("maxDownloads", .null), ("notifyCreator", J(false)),
+      ("excludeAiSafetyFlagged", J(false)),
       ("viewCount", J(0)), ("downloadCount", J(0)), ("lastViewedAt", .null), ("passwordProtected", J(false)),
       ("expiresAt", J(time + FakeAPI.shareLinkDefaultLifetimeMs)), ("createdAt", J(time)), ("updatedAt", J(time)),
     ])

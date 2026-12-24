@@ -605,6 +605,7 @@ module CalmLens
     allow_download: ["allowDownload", nil],
     max_downloads: ["maxDownloads", nil],
     notify_creator: ["notifyCreator", nil],
+    exclude_ai_safety_flagged: ["excludeAiSafetyFlagged", nil],
     view_count: ["viewCount", nil],
     download_count: ["downloadCount", nil],
     last_viewed_at: ["lastViewedAt", nil],

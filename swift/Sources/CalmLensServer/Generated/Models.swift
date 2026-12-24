@@ -4609,6 +4609,7 @@ public struct ShareLink: CalmLensResult {
   public var allowDownload: Bool
   public var maxDownloads: Int?
   public var notifyCreator: Bool
+  public var excludeAiSafetyFlagged: Bool
   public var viewCount: Int
   public var downloadCount: Int
   public var lastViewedAt: Int?
@@ -4621,7 +4622,7 @@ public struct ShareLink: CalmLensResult {
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(id: String, projectId: String, url: String, status: ShareLink.Status, title: String? = nil, message: String? = nil, folderId: String? = nil, includeSubfolders: Bool, assetIds: [String]? = nil, allowDownload: Bool, maxDownloads: Int? = nil, notifyCreator: Bool, viewCount: Int, downloadCount: Int, lastViewedAt: Int? = nil, passwordProtected: Bool, expiresAt: Int? = nil, createdAt: Int, updatedAt: Int? = nil) {
+  public init(id: String, projectId: String, url: String, status: ShareLink.Status, title: String? = nil, message: String? = nil, folderId: String? = nil, includeSubfolders: Bool, assetIds: [String]? = nil, allowDownload: Bool, maxDownloads: Int? = nil, notifyCreator: Bool, excludeAiSafetyFlagged: Bool, viewCount: Int, downloadCount: Int, lastViewedAt: Int? = nil, passwordProtected: Bool, expiresAt: Int? = nil, createdAt: Int, updatedAt: Int? = nil) {
     self.id = id
     self.projectId = projectId
     self.url = url
@@ -4634,6 +4635,7 @@ public struct ShareLink: CalmLensResult {
     self.allowDownload = allowDownload
     self.maxDownloads = maxDownloads
     self.notifyCreator = notifyCreator
+    self.excludeAiSafetyFlagged = excludeAiSafetyFlagged
     self.viewCount = viewCount
     self.downloadCount = downloadCount
     self.lastViewedAt = lastViewedAt
@@ -4643,7 +4645,7 @@ public struct ShareLink: CalmLensResult {
     self.updatedAt = updatedAt
   }
 
-  public static let knownKeys: Set<String> = ["id", "projectId", "url", "status", "title", "message", "folderId", "includeSubfolders", "assetIds", "allowDownload", "maxDownloads", "notifyCreator", "viewCount", "downloadCount", "lastViewedAt", "passwordProtected", "expiresAt", "createdAt", "updatedAt"]
+  public static let knownKeys: Set<String> = ["id", "projectId", "url", "status", "title", "message", "folderId", "includeSubfolders", "assetIds", "allowDownload", "maxDownloads", "notifyCreator", "excludeAiSafetyFlagged", "viewCount", "downloadCount", "lastViewedAt", "passwordProtected", "expiresAt", "createdAt", "updatedAt"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -4659,6 +4661,7 @@ public struct ShareLink: CalmLensResult {
     self.allowDownload = try container.decode(Bool.self, forKey: "allowDownload")
     self.maxDownloads = try container.decodeIfPresent(Int.self, forKey: "maxDownloads")
     self.notifyCreator = try container.decode(Bool.self, forKey: "notifyCreator")
+    self.excludeAiSafetyFlagged = try container.decode(Bool.self, forKey: "excludeAiSafetyFlagged")
     self.viewCount = try container.decode(Int.self, forKey: "viewCount")
     self.downloadCount = try container.decode(Int.self, forKey: "downloadCount")
     self.lastViewedAt = try container.decodeIfPresent(Int.self, forKey: "lastViewedAt")
@@ -4683,6 +4686,7 @@ public struct ShareLink: CalmLensResult {
     try container.encode(self.allowDownload, forKey: "allowDownload")
     try container.encodeOrNull(self.maxDownloads, forKey: "maxDownloads")
     try container.encode(self.notifyCreator, forKey: "notifyCreator")
+    try container.encode(self.excludeAiSafetyFlagged, forKey: "excludeAiSafetyFlagged")
     try container.encode(self.viewCount, forKey: "viewCount")
     try container.encode(self.downloadCount, forKey: "downloadCount")
     try container.encodeOrNull(self.lastViewedAt, forKey: "lastViewedAt")
@@ -4738,12 +4742,13 @@ public struct ShareLinksCreateOptions: CalmLensModel {
   public var allowDownload: Bool?
   public var maxDownloads: Nullable<Int>?
   public var notifyCreator: Bool?
+  public var excludeAiSafetyFlagged: Bool?
   public var password: String?
   public var expiresAt: Nullable<Int>?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(folderId: String? = nil, includeSubfolders: Bool? = nil, assetIds: [String]? = nil, title: String? = nil, message: String? = nil, allowDownload: Bool? = nil, maxDownloads: Nullable<Int>? = nil, notifyCreator: Bool? = nil, password: String? = nil, expiresAt: Nullable<Int>? = nil) {
+  public init(folderId: String? = nil, includeSubfolders: Bool? = nil, assetIds: [String]? = nil, title: String? = nil, message: String? = nil, allowDownload: Bool? = nil, maxDownloads: Nullable<Int>? = nil, notifyCreator: Bool? = nil, excludeAiSafetyFlagged: Bool? = nil, password: String? = nil, expiresAt: Nullable<Int>? = nil) {
     self.folderId = folderId
     self.includeSubfolders = includeSubfolders
     self.assetIds = assetIds
@@ -4752,11 +4757,12 @@ public struct ShareLinksCreateOptions: CalmLensModel {
     self.allowDownload = allowDownload
     self.maxDownloads = maxDownloads
     self.notifyCreator = notifyCreator
+    self.excludeAiSafetyFlagged = excludeAiSafetyFlagged
     self.password = password
     self.expiresAt = expiresAt
   }
 
-  public static let knownKeys: Set<String> = ["folderId", "includeSubfolders", "assetIds", "title", "message", "allowDownload", "maxDownloads", "notifyCreator", "password", "expiresAt"]
+  public static let knownKeys: Set<String> = ["folderId", "includeSubfolders", "assetIds", "title", "message", "allowDownload", "maxDownloads", "notifyCreator", "excludeAiSafetyFlagged", "password", "expiresAt"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -4768,6 +4774,7 @@ public struct ShareLinksCreateOptions: CalmLensModel {
     self.allowDownload = try container.decodeIfPresent(Bool.self, forKey: "allowDownload")
     self.maxDownloads = try container.decodeNullable(Int.self, forKey: "maxDownloads")
     self.notifyCreator = try container.decodeIfPresent(Bool.self, forKey: "notifyCreator")
+    self.excludeAiSafetyFlagged = try container.decodeIfPresent(Bool.self, forKey: "excludeAiSafetyFlagged")
     self.password = try container.decodeIfPresent(String.self, forKey: "password")
     self.expiresAt = try container.decodeNullable(Int.self, forKey: "expiresAt")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
@@ -4783,6 +4790,7 @@ public struct ShareLinksCreateOptions: CalmLensModel {
     try container.encodeIfPresent(self.allowDownload, forKey: "allowDownload")
     try container.encodeNullable(self.maxDownloads, forKey: "maxDownloads")
     try container.encodeIfPresent(self.notifyCreator, forKey: "notifyCreator")
+    try container.encodeIfPresent(self.excludeAiSafetyFlagged, forKey: "excludeAiSafetyFlagged")
     try container.encodeIfPresent(self.password, forKey: "password")
     try container.encodeNullable(self.expiresAt, forKey: "expiresAt")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
@@ -4829,22 +4837,24 @@ public struct ShareLinksUpdateOptions: CalmLensModel {
   public var allowDownload: Bool?
   public var maxDownloads: Nullable<Int>?
   public var notifyCreator: Bool?
+  public var excludeAiSafetyFlagged: Bool?
   public var password: Nullable<String>?
   public var expiresAt: Nullable<Int>?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(title: Nullable<String>? = nil, message: Nullable<String>? = nil, allowDownload: Bool? = nil, maxDownloads: Nullable<Int>? = nil, notifyCreator: Bool? = nil, password: Nullable<String>? = nil, expiresAt: Nullable<Int>? = nil) {
+  public init(title: Nullable<String>? = nil, message: Nullable<String>? = nil, allowDownload: Bool? = nil, maxDownloads: Nullable<Int>? = nil, notifyCreator: Bool? = nil, excludeAiSafetyFlagged: Bool? = nil, password: Nullable<String>? = nil, expiresAt: Nullable<Int>? = nil) {
     self.title = title
     self.message = message
     self.allowDownload = allowDownload
     self.maxDownloads = maxDownloads
     self.notifyCreator = notifyCreator
+    self.excludeAiSafetyFlagged = excludeAiSafetyFlagged
     self.password = password
     self.expiresAt = expiresAt
   }
 
-  public static let knownKeys: Set<String> = ["title", "message", "allowDownload", "maxDownloads", "notifyCreator", "password", "expiresAt"]
+  public static let knownKeys: Set<String> = ["title", "message", "allowDownload", "maxDownloads", "notifyCreator", "excludeAiSafetyFlagged", "password", "expiresAt"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -4853,6 +4863,7 @@ public struct ShareLinksUpdateOptions: CalmLensModel {
     self.allowDownload = try container.decodeIfPresent(Bool.self, forKey: "allowDownload")
     self.maxDownloads = try container.decodeNullable(Int.self, forKey: "maxDownloads")
     self.notifyCreator = try container.decodeIfPresent(Bool.self, forKey: "notifyCreator")
+    self.excludeAiSafetyFlagged = try container.decodeIfPresent(Bool.self, forKey: "excludeAiSafetyFlagged")
     self.password = try container.decodeNullable(String.self, forKey: "password")
     self.expiresAt = try container.decodeNullable(Int.self, forKey: "expiresAt")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
@@ -4865,6 +4876,7 @@ public struct ShareLinksUpdateOptions: CalmLensModel {
     try container.encodeIfPresent(self.allowDownload, forKey: "allowDownload")
     try container.encodeNullable(self.maxDownloads, forKey: "maxDownloads")
     try container.encodeIfPresent(self.notifyCreator, forKey: "notifyCreator")
+    try container.encodeIfPresent(self.excludeAiSafetyFlagged, forKey: "excludeAiSafetyFlagged")
     try container.encodeNullable(self.password, forKey: "password")
     try container.encodeNullable(self.expiresAt, forKey: "expiresAt")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)

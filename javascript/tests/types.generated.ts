@@ -1317,6 +1317,7 @@ type T_shared_73 = {
   allowDownload: boolean;
   maxDownloads: number | null;
   notifyCreator: boolean;
+  excludeAiSafetyFlagged: boolean;
   viewCount: number;
   downloadCount: number;
   lastViewedAt: number | null;
@@ -4669,6 +4670,7 @@ export function checkTypes(): void {
         allowDownload?: boolean;
         maxDownloads?: number | null;
         notifyCreator?: boolean;
+        excludeAiSafetyFlagged?: boolean;
         password?: string;
         expiresAt?: number | null;
       },
@@ -4706,6 +4708,7 @@ export function checkTypes(): void {
         allowDownload?: boolean;
         maxDownloads?: number | null;
         notifyCreator?: boolean;
+        excludeAiSafetyFlagged?: boolean;
         password?: string | null;
         expiresAt?: number | null;
       },

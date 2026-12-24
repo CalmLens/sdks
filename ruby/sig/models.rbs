@@ -427,6 +427,7 @@ module CalmLens
     def allow_download: () -> bool
     def max_downloads: () -> Integer?
     def notify_creator: () -> bool
+    def exclude_ai_safety_flagged: () -> bool
     def view_count: () -> Integer
     def download_count: () -> Integer
     def last_viewed_at: () -> Integer?

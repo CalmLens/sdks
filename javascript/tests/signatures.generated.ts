@@ -362,6 +362,7 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.shareLinks.create({"folderId":"folder-1","allowDownload":true});
   void client.shareLinks.create({"folderId":"folder-1","maxDownloads":1});
   void client.shareLinks.create({"folderId":"folder-1","notifyCreator":true});
+  void client.shareLinks.create({"folderId":"folder-1","excludeAiSafetyFlagged":true});
   void client.shareLinks.create({"folderId":"folder-1","password":"example"});
   void client.shareLinks.create({"folderId":"folder-1","expiresAt":1});
   void client.shareLinks.retrieve({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"});
@@ -377,6 +378,7 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.shareLinks.update({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":true});
   void client.shareLinks.update({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":false,"maxDownloads":1});
   void client.shareLinks.update({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":false,"notifyCreator":true});
+  void client.shareLinks.update({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":false,"excludeAiSafetyFlagged":true});
   void client.shareLinks.update({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":false,"password":"example"});
   void client.shareLinks.update({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C","allowDownload":false,"expiresAt":1});
   void client.shareLinks.delete({"shareLinkId":"shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"});

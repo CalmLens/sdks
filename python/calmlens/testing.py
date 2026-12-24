@@ -996,9 +996,9 @@ _SHARE_LINK_MAX_ASSETS = 100
 _SHARE_LINK_DEFAULT_LIFETIME_MS = 7 * 24 * 60 * 60_000
 _SHARE_LINK_MAX_DOWNLOAD_LIMIT = 1_000_000
 _SHARE_LINK_CREATE_KEYS = ("folderId", "includeSubfolders", "assetIds", "title", "message", "allowDownload",
-                           "maxDownloads", "notifyCreator", "password", "expiresAt")
-_SHARE_LINK_UPDATE_KEYS = ("title", "message", "allowDownload", "maxDownloads", "notifyCreator", "password",
-                           "expiresAt")
+                           "maxDownloads", "notifyCreator", "excludeAiSafetyFlagged", "password", "expiresAt")
+_SHARE_LINK_UPDATE_KEYS = ("title", "message", "allowDownload", "maxDownloads", "notifyCreator",
+                           "excludeAiSafetyFlagged", "password", "expiresAt")
 _DISCUSSION_PREMODERATIONS = ("off", "new-authors", "all")
 _DISCUSSION_SORTS = ("newest", "oldest", "top")
 _POST_STATUSES = ("published", "limited", "pending", "removed", "deleted")
@@ -4949,6 +4949,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
         # Checked but not kept: an API key has nobody to email.
         if "notifyCreator" in body and not isinstance(body["notifyCreator"], bool):
             raise _invalid_field("validation/invalid-type", "notifyCreator", body["notifyCreator"])
+        if "excludeAiSafetyFlagged" in body:
+            if not isinstance(body["excludeAiSafetyFlagged"], bool):
+                raise _invalid_field("validation/invalid-type", "excludeAiSafetyFlagged",
+                                     body["excludeAiSafetyFlagged"])
+            settings["excludeAiSafetyFlagged"] = body["excludeAiSafetyFlagged"]
         if "password" in body:
             password = body["password"]
             if not (nullable and password is None):
@@ -5029,8 +5034,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             "url": f"https://mock.calmlens.page/{link_id[len('shr_'):]}",
             "title": None, "message": None, "folderId": None if folder_id is _ABSENT else folder_id,
             "includeSubfolders": folder_id is not _ABSENT and include_subfolders, "assetIds": shared,
-            "allowDownload": True, "maxDownloads": None, "notifyCreator": False, "viewCount": 0,
-            "downloadCount": 0, "lastViewedAt": None, "passwordProtected": False,
+            "allowDownload": True, "maxDownloads": None, "notifyCreator": False,
+            "excludeAiSafetyFlagged": False, "viewCount": 0, "downloadCount": 0, "lastViewedAt": None, "passwordProtected": False,
             "expiresAt": now + _SHARE_LINK_DEFAULT_LIFETIME_MS,
             "createdAt": now, "updatedAt": now, **settings}
         self._share_links[link_id] = link

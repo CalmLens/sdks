@@ -344,9 +344,9 @@ module CalmLens
 
   class ShareLinks < Resource
     def list: (?cursor: String, ?page_size: Integer, ?folder_id: String, ?request_options: request_options) -> ShareLinkPage
-    def create: (?folder_id: String, ?include_subfolders: bool, ?asset_ids: Array[String], ?title: String, ?message: String, ?allow_download: bool, ?max_downloads: Integer?, ?notify_creator: bool, ?password: String, ?expires_at: Integer?, ?request_options: request_options) -> ShareLink
+    def create: (?folder_id: String, ?include_subfolders: bool, ?asset_ids: Array[String], ?title: String, ?message: String, ?allow_download: bool, ?max_downloads: Integer?, ?notify_creator: bool, ?exclude_ai_safety_flagged: bool, ?password: String, ?expires_at: Integer?, ?request_options: request_options) -> ShareLink
     def retrieve: (String share_link_id, ?request_options: request_options) -> ShareLink
-    def update: (String share_link_id, ?title: String?, ?message: String?, ?allow_download: bool, ?max_downloads: Integer?, ?notify_creator: bool, ?password: String?, ?expires_at: Integer?, ?request_options: request_options) -> ShareLink
+    def update: (String share_link_id, ?title: String?, ?message: String?, ?allow_download: bool, ?max_downloads: Integer?, ?notify_creator: bool, ?exclude_ai_safety_flagged: bool, ?password: String?, ?expires_at: Integer?, ?request_options: request_options) -> ShareLink
     def delete: (String share_link_id, ?request_options: request_options) -> nil
   end
 

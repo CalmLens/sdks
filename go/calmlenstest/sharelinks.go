@@ -24,7 +24,7 @@ const (
 )
 
 var (
-	shareLinkUpdateKeys = []string{"title", "message", "allowDownload", "maxDownloads", "notifyCreator", "password", "expiresAt"}
+	shareLinkUpdateKeys = []string{"title", "message", "allowDownload", "maxDownloads", "notifyCreator", "excludeAiSafetyFlagged", "password", "expiresAt"}
 	shareLinkCreateKeys = append([]string{"folderId", "includeSubfolders", "assetIds"}, shareLinkUpdateKeys...)
 )
 
@@ -94,6 +94,12 @@ func checkShareLinkSettings(body calmlens.JSON, nullable bool, settings calmlens
 	// Checked but not kept: an API key has nobody to email.
 	if err := checkBoolean(body, "notifyCreator"); err != nil {
 		return err
+	}
+	if err := checkBoolean(body, "excludeAiSafetyFlagged"); err != nil {
+		return err
+	}
+	if excluded, sent := body["excludeAiSafetyFlagged"]; sent {
+		settings["excludeAiSafetyFlagged"] = excluded
 	}
 	if password, sent := body["password"]; sent {
 		if password != nil || !nullable {
@@ -214,7 +220,7 @@ func (m *MockServerClient) createShareLink(body calmlens.JSON, now int64) (any, 
 	}
 	link := calmlens.JSON{
 		"projectId": m.options.ProjectID, "title": nil, "message": nil, "folderId": nil, "includeSubfolders": false,
-		"assetIds": nil, "allowDownload": true, "maxDownloads": nil, "notifyCreator": false,
+		"assetIds": nil, "allowDownload": true, "maxDownloads": nil, "notifyCreator": false, "excludeAiSafetyFlagged": false,
 		"viewCount": 0, "downloadCount": 0, "lastViewedAt": nil, "passwordProtected": false,
 		"expiresAt": now + shareLinkDefaultLifetimeMs, "createdAt": now, "updatedAt": now,
 	}

@@ -118,7 +118,8 @@ module CalmLens
       SHARE_LINK_MAX_ASSETS = 100
       SHARE_LINK_DEFAULT_LIFETIME_MS = 7 * 24 * 60 * 60_000
       SHARE_LINK_MAX_DOWNLOAD_LIMIT = 1_000_000
-      SHARE_LINK_UPDATE_KEYS = %w[title message allowDownload maxDownloads notifyCreator password expiresAt].freeze
+      SHARE_LINK_UPDATE_KEYS = %w[title message allowDownload maxDownloads notifyCreator excludeAiSafetyFlagged password
+                                  expiresAt].freeze
       SHARE_LINK_CREATE_KEYS = (%w[folderId includeSubfolders assetIds] + SHARE_LINK_UPDATE_KEYS).freeze
       # What every domain's CNAME record points to (customDomainCnameTarget).
       DOMAIN_CNAME_TARGET = 'domains.calmlens.com'
@@ -4164,15 +4165,17 @@ module CalmLens
         settings
       end
 
-      # The download limit, null for none. `notifyCreator` is checked but not kept: an API key has nobody to email.
+      # The download limit, null for none, and what the page leaves out. `notifyCreator` is checked but not
+      # kept: an API key has nobody to email.
       def check_share_link_downloads(json, settings)
         if json.key?('maxDownloads')
           limit = json['maxDownloads']
           settings['maxDownloads'] = limit.nil? ? nil : check_integer(limit, 'maxDownloads', 1, SHARE_LINK_MAX_DOWNLOAD_LIMIT)
         end
-        return if !json.key?('notifyCreator') || boolean?(json['notifyCreator'])
-
-        invalid!('validation/invalid-type', 'notifyCreator', json['notifyCreator'])
+        %w[notifyCreator excludeAiSafetyFlagged].each do |key|
+          invalid!('validation/invalid-type', key, json[key]) if json.key?(key) && !boolean?(json[key])
+        end
+        settings['excludeAiSafetyFlagged'] = json['excludeAiSafetyFlagged'] if json.key?('excludeAiSafetyFlagged')
       end
 
       def check_share_link_password(password)
@@ -4211,7 +4214,8 @@ module CalmLens
         id = @create_id.call('shr')
         link = { 'id' => id, 'projectId' => @project_id, 'url' => "https://mock.calmlens.page/#{id.delete_prefix('shr_')}",
                  'title' => nil, 'message' => nil, **target, 'allowDownload' => true, 'maxDownloads' => nil,
-                 'notifyCreator' => false, 'viewCount' => 0, 'downloadCount' => 0, 'lastViewedAt' => nil, 'passwordProtected' => false,
+                 'notifyCreator' => false, 'excludeAiSafetyFlagged' => false, 'viewCount' => 0, 'downloadCount' => 0,
+                 'lastViewedAt' => nil, 'passwordProtected' => false,
                  'expiresAt' => now + SHARE_LINK_DEFAULT_LIFETIME_MS, 'createdAt' => now, 'updatedAt' => now, **settings }
         @state.share_links[id] = link
         respond(201, deep_copy(show_share_link(link)))

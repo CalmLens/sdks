@@ -29,6 +29,8 @@ module CalmLens
     # @option options [Integer, nil] :max_downloads how many downloads the link allows, 1 to 1,000,000;
     #   nil, the default, for no limit
     # @option options [Boolean] :notify_creator ignored with an API key, which has nobody to email
+    # @option options [Boolean] :exclude_ai_safety_flagged leaves out files flagged for the `ai-safety`
+    #   category, for pages an AI will read
     # @option options [String] :password a password the page asks for
     # @option options [Integer, nil] :expires_at milliseconds since the Unix epoch, seven days from
     #   now by default; nil for never
@@ -56,6 +58,7 @@ module CalmLens
     # @option options [Boolean] :allow_download
     # @option options [Integer, nil] :max_downloads counting the downloads already made
     # @option options [Boolean] :notify_creator
+    # @option options [Boolean] :exclude_ai_safety_flagged
     # @option options [String, nil] :password
     # @option options [Integer, nil] :expires_at
     # @return [ShareLink]

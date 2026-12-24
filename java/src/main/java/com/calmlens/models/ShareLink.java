@@ -24,6 +24,7 @@ public final class ShareLink extends CalmLensObject {
   @Required private Boolean allowDownload;
   private Integer maxDownloads;
   @Required private Boolean notifyCreator;
+  @Required private Boolean excludeAiSafetyFlagged;
   @Required private Integer viewCount;
   @Required private Integer downloadCount;
   @JsonAdapter(EpochMillis.class) private Instant lastViewedAt;
@@ -72,6 +73,9 @@ public final class ShareLink extends CalmLensObject {
    *     created with an API key
    */
   public boolean getNotifyCreator() { return required(notifyCreator, "notifyCreator"); }
+
+  /** @return whether the page leaves out files flagged for the {@code ai-safety} category */
+  public boolean getExcludeAiSafetyFlagged() { return required(excludeAiSafetyFlagged, "excludeAiSafetyFlagged"); }
 
   /** @return how many times the page has been opened */
   public int getViewCount() { return required(viewCount, "viewCount"); }

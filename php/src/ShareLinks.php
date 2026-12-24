@@ -49,6 +49,7 @@ final class ShareLinks extends Resource
      * opens for seven days unless `expiresAt` (milliseconds since the Unix epoch) says otherwise;
      * `null` keeps it open until it is deleted. `maxDownloads` (1 to 1,000,000) limits how many downloads
      * it allows. `notifyCreator` is ignored with an API key, which has nobody to email.
+     * `excludeAiSafetyFlagged` leaves out files flagged for the `ai-safety` category, for pages an AI will read.
      *
      * @param array{
      *     folderId?: string,
@@ -59,6 +60,7 @@ final class ShareLinks extends Resource
      *     allowDownload?: bool,
      *     maxDownloads?: int|null,
      *     notifyCreator?: bool,
+     *     excludeAiSafetyFlagged?: bool,
      *     password?: string,
      *     expiresAt?: int|null,
      * } $params
@@ -93,6 +95,7 @@ final class ShareLinks extends Resource
      *     allowDownload?: bool,
      *     maxDownloads?: int|null,
      *     notifyCreator?: bool,
+     *     excludeAiSafetyFlagged?: bool,
      *     password?: string|null,
      *     expiresAt?: int|null,
      * } $params

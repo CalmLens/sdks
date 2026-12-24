@@ -5760,6 +5760,7 @@
               "allowDownload": true,
               "maxDownloads": null,
               "notifyCreator": false,
+              "excludeAiSafetyFlagged": false,
               "viewCount": 0,
               "downloadCount": 0,
               "lastViewedAt": null,
@@ -5954,6 +5955,53 @@
             "result": {
               "maxDownloads": null,
               "notifyCreator": false
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.create",
+          "args": {
+            "folderId": {
+              "$ref": "folder.id"
+            },
+            "excludeAiSafetyFlagged": true
+          },
+          "save": "agentLink",
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "excludeAiSafetyFlagged": true
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.update",
+          "args": {
+            "shareLinkId": {
+              "$ref": "agentLink.id"
+            },
+            "title": "For the assistant"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "title": "For the assistant",
+              "excludeAiSafetyFlagged": true
+            }
+          }
+        },
+        {
+          "operation": "shareLinks.update",
+          "args": {
+            "shareLinkId": {
+              "$ref": "agentLink.id"
+            },
+            "excludeAiSafetyFlagged": false
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "excludeAiSafetyFlagged": false
             }
           }
         },
