@@ -408,10 +408,10 @@ type ProjectSettings struct {
 	BlockUnmoderatedAssets bool `json:"blockUnmoderatedAssets"`
 	// StoreSensitiveMetadata keeps embedded image metadata (EXIF, XMP and IPTC) on uploads.
 	StoreSensitiveMetadata bool `json:"storeSensitiveMetadata"`
-	// StreamingEnabled (preview) prepares an adaptive stream of audio and video uploads that keep
+	// StreamingEnabled prepares an adaptive stream of audio and video uploads that keep
 	// their content.
 	StreamingEnabled bool `json:"streamingEnabled"`
-	// StreamingMaxResolution (preview) caps new adaptive video streams at 1080p, 1440p or 2160p.
+	// StreamingMaxResolution caps new adaptive video streams at 1080p, 1440p or 2160p.
 	StreamingMaxResolution StreamMaxResolution `json:"streamingMaxResolution"`
 	// AutoTaggingEnabled (preview) tags and describes every upload that keeps its content once
 	// it is allowed, limited or age-restricted, unless the upload's ProcessingFeatures.AutoTagging

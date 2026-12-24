@@ -411,7 +411,7 @@ StreamMaxResolution = Literal["1080p", "1440p", "2160p"]
 
 
 class StreamingFeatureOptions(CalmLensObject):
-    """Preview. Prepare an adaptive stream (HLS) of audio or video once it is decided and made
+    """Prepare an adaptive stream (HLS) of audio or video once it is decided and made
     browser-safe, served at the ``hls`` resource and played by the ``embed`` resource. Needs
     ``retainContent``. Billed per started minute of media; ``enabled: False`` turns it
     off for an upload in a project that streams by default."""
@@ -427,7 +427,7 @@ class _StreamingFeatureParamsRequired(TypedDict):
 
 
 class StreamingFeatureParams(_StreamingFeatureParamsRequired, total=False):
-    """Preview. Prepare an adaptive stream (HLS) of audio or video once it is decided and made
+    """Prepare an adaptive stream (HLS) of audio or video once it is decided and made
     browser-safe, served at the ``hls`` resource and played by the ``embed`` resource. Needs
     ``retainContent``. Billed per started minute of media; ``enabled: False`` turns it
     off for an upload in a project that streams by default."""
@@ -803,7 +803,7 @@ class AssetHlsRendition(CalmLensObject):
 
 
 class AssetHls(CalmLensObject):
-    """Preview. The adaptive stream of audio or video: HLS with fragmented MP4 (CMAF) segments,
+    """The adaptive stream of audio or video: HLS with fragmented MP4 (CMAF) segments,
     served at the ``hls`` resource (``/hls/index.m3u8``) and played by the ``embed`` resource."""
     #: ``preparing`` until the stream is saved, ``ready`` once ``renditions`` lists it,
     #: ``unavailable`` when it won't be prepared: see ``reason``.
@@ -1218,7 +1218,7 @@ class AssetContent(CalmLensObject):
     #: video or audio. ``None`` when the asset has none, once the content is removed and while the
     #: asset is held.
     rendered: Optional[AssetRendered]
-    #: Preview. The adaptive (HLS) stream of video or audio asked for, served at the ``hls`` resource
+    #: The adaptive (HLS) stream of video or audio asked for, served at the ``hls`` resource
     #: and played by the ``embed`` page once its ``status`` is ``ready``. ``None`` when none was asked
     #: for, once the content is removed, while the asset is held and while it is blocked with no
     #: stream prepared.
@@ -2916,10 +2916,10 @@ class PublicProjectSettings(CalmLensObject):
     block_unmoderated_assets: bool
     #: When True, uploaded images keep their embedded metadata (EXIF, XMP and IPTC).
     store_sensitive_metadata: bool
-    #: Preview. Prepare an adaptive stream (HLS) of every audio and video upload that keeps its
+    #: Prepare an adaptive stream (HLS) of every audio and video upload that keeps its
     #: content. Billed per started minute of media.
     streaming_enabled: bool
-    #: Preview. Highest resolution rung new adaptive video streams encode: ``1080p``, ``1440p`` or ``2160p``.
+    #: Highest resolution rung new adaptive video streams encode: ``1080p``, ``1440p`` or ``2160p``.
     streaming_max_resolution: Union[StreamMaxResolution, str]
     #: Preview. Give every upload that keeps its content automatic tags and alt text once it is
     #: allowed. An upload's ``processingOptions.features.autoTagging`` overrides it.

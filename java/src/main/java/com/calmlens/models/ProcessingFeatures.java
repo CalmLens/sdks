@@ -35,7 +35,7 @@ public final class ProcessingFeatures extends CalmLensObject {
   /** @return (preview) read the AI provenance metadata images carry; empty when the API sends none */
   public Optional<FeatureOptions> getAiGeneratedDetection() { return Optional.ofNullable(aiGeneratedDetection); }
 
-  /** @return (preview) prepare an adaptive (HLS) stream of audio or video once it is decided and made browser-safe, served at the {@code hls} resource and played by the {@code embed} page; needs {@code retainContent} and is billed per started minute of media. Left null, the project's streaming setting decides; {@code enabled} false turns it off for this upload; empty when the API sends none */
+  /** @return prepare an adaptive (HLS) stream of audio or video once it is decided and made browser-safe, served at the {@code hls} resource and played by the {@code embed} page; needs {@code retainContent} and is billed per started minute of media. Left null, the project's streaming setting decides; {@code enabled} false turns it off for this upload; empty when the API sends none */
   public Optional<StreamingFeatureOptions> getStreaming() { return Optional.ofNullable(streaming); }
 
   /** @return (preview) give the asset automatic tags and alt text once it is allowed, limited or age-restricted; needs {@code retainContent}. Left null, the project's automatic tagging setting decides; empty when the API sends none */
