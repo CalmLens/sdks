@@ -39,7 +39,7 @@ test("the zip holds the plugin's runtime files in its own folder and no developm
     ])
       assert.ok(files.includes(file), file);
     assert.deepEqual(
-      files.filter((file) => /\/(tests|vendor)\/|composer\.|phpunit|phpstan|README\.md/.test(file)),
+      files.filter((file) => /\/(tests|vendor)\/|composer\.|phpunit|phpstan|README\.md|\.wordpress-org/.test(file)),
       [],
     );
     assert.ok(files.every((file) => file.startsWith("calmlens-comments/")));

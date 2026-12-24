@@ -2,6 +2,10 @@
 
 namespace CalmLens\WordPress;
 
+if (!defined('ABSPATH')) {
+    exit;
+}
+
 /**
  * Sends a site's WordPress comments to CalmLens in batches, parents before their replies, and
  * records its place after every batch, so an import that stops (a timeout, a failed request)

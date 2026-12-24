@@ -21,3 +21,27 @@ The plugin is released with the PHP SDK and takes its version: `scripts/version-
 ```bash
 node scripts/build-wordpress-plugin.mjs dist
 ```
+
+## WordPress.org
+
+[.wordpress-org](.wordpress-org) holds the directory listing's icon, banners and screenshots. They go in the `assets` folder of the plugin's WordPress.org SVN repository, never in the zip; `screenshot-N.png` goes with line N of readme.txt's Screenshots section.
+
+Before submitting or updating, install the built zip on a clean WordPress and run [Plugin Check](https://wordpress.org/plugins/plugin-check/) on it:
+
+```bash
+wp plugin check calmlens-comments
+```
+
+The first submission is the zip, uploaded at https://wordpress.org/plugins/developers/add/ by the WordPress.org account named in readme.txt's `Contributors`. Once it is approved, publish each version with SVN from this directory, with `<zip>` as the built zip's absolute path:
+
+```bash
+svn checkout https://plugins.svn.wordpress.org/calmlens-comments /tmp/calmlens-comments-svn
+unzip -q <zip> -d /tmp/calmlens-comments-build
+rsync -a --delete /tmp/calmlens-comments-build/calmlens-comments/ /tmp/calmlens-comments-svn/trunk/
+rsync -a --delete .wordpress-org/ /tmp/calmlens-comments-svn/assets/
+cd /tmp/calmlens-comments-svn
+svn add --force trunk assets
+svn status   # `svn delete` any file marked "!"
+svn copy trunk tags/<version>
+svn commit -m "Release <version>"
+```

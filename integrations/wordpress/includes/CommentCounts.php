@@ -2,6 +2,10 @@
 
 namespace CalmLens\WordPress;
 
+if (!defined('ABSPATH')) {
+    exit;
+}
+
 /**
  * Posts' comment counts from CalmLens, cached so a page of posts costs at most one request per 50
  * posts every few minutes. The cache is WordPress's transients in the plugin; tests pass their own.

@@ -232,9 +232,9 @@ namespace {
         return $post->post_title;
     }
 
-    function wp_strip_all_tags(string $text): string
+    function sanitize_text_field(string $text): string
     {
-        return strip_tags($text);
+        return trim((string) preg_replace('/[\r\n\t ]+/', ' ', wp_strip_all_tags($text)));
     }
 
     function esc_attr(string $text): string

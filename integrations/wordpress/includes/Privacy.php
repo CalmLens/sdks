@@ -2,6 +2,10 @@
 
 namespace CalmLens\WordPress;
 
+if (!defined('ABSPATH')) {
+    exit;
+}
+
 /** Integrates CalmLens comment author data with WordPress's Privacy Export and Erase Personal Data tools. */
 final class Privacy
 {

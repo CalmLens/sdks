@@ -2,6 +2,10 @@
 
 namespace CalmLens\WordPress;
 
+if (!defined('ABSPATH')) {
+    exit;
+}
+
 /** The Settings → CalmLens Comments page: project ID, API key, connection test and comment import. */
 final class Admin
 {
@@ -60,7 +64,7 @@ final class Admin
 
     public static function sanitizeProjectId(mixed $value): string
     {
-        $value = trim((string) $value);
+        $value = sanitize_text_field((string) $value);
         if ($value !== '' && !Settings::isValidProjectId($value)) {
             add_settings_error(Settings::PROJECT_ID, 'invalid', __('A project ID starts with proj_, such as proj_01JDXC4Q8V.', 'calmlens-comments'));
             return Settings::projectId();
@@ -74,7 +78,8 @@ final class Admin
         if (Settings::apiKeyFromConstant()) {
             return (string) get_option(Settings::API_KEY, '');
         }
-        $value = trim((string) $value);
+        $value = sanitize_text_field((string) $value);
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- options.php checked settings_fields()'s nonce before saving.
         if (!empty($_POST['calmlens_comments_remove_key'])) {
             return '';
         }
@@ -260,12 +265,17 @@ final class Admin
     public static function importBatch(): void
     {
         self::authorize();
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- authorize() checked the nonce.
+        $restart = !empty($_POST['restart']);
+        $classify = !empty($_POST['classify']);
+        $update = !empty($_POST['update']);
+        // phpcs:enable WordPress.Security.NonceVerification.Missing
         $importer = Plugin::importer();
-        if (!empty($_POST['restart'])) {
+        if ($restart) {
             $importer->restart();
         }
         try {
-            wp_send_json_success(Importer::summary($importer->runBatch(!empty($_POST['classify']), !empty($_POST['update']))));
+            wp_send_json_success(Importer::summary($importer->runBatch($classify, $update)));
         } catch (ApiException $error) {
             wp_send_json_error(['code' => $error->errorCode, 'message' => $error->getMessage(), 'retryable' => $error->isRetryable()]);
         }

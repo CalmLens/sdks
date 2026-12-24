@@ -2,6 +2,10 @@
 
 namespace CalmLens\WordPress;
 
+if (!defined('ABSPATH')) {
+    exit;
+}
+
 /** Turns a WordPress comment into a CalmLens import line (`DISCUSSION_IMPORT_LINE_SCHEMA`). */
 final class ImportLine
 {
@@ -52,7 +56,7 @@ final class ImportLine
         if (self::isHttpUrl($post['url'])) {
             $thread['url'] = $post['url'];
         }
-        $title = self::truncate(trim(html_entity_decode(strip_tags($post['title']), ENT_QUOTES | ENT_HTML5, 'UTF-8')), self::TITLE_MAX_LENGTH);
+        $title = self::truncate(trim(html_entity_decode(wp_strip_all_tags($post['title']), ENT_QUOTES | ENT_HTML5, 'UTF-8')), self::TITLE_MAX_LENGTH);
         if ($title !== '') {
             $thread['title'] = $title;
         }
@@ -102,13 +106,13 @@ final class ImportLine
         $html = preg_replace_callback(
             '/<a\s[^>]*href=(["\'])(https?:\/\/[^"\']+)\1[^>]*>(.*?)<\/a>/is',
             static function (array $match): string {
-                $label = trim(strip_tags($match[3]));
+                $label = trim(wp_strip_all_tags($match[3]));
                 return $label === '' || $label === $match[2] ? $match[2] : $label . ' (' . $match[2] . ')';
             },
             $html,
         ) ?? $html;
         $html = preg_replace(['/<br\s*\/?>/i', self::BLOCK_TAG], ["\n", "\n\n"], $html) ?? $html;
-        $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = html_entity_decode(wp_strip_all_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $text = preg_replace_callback("/\u{E000}(\\d+)\u{E000}/u", static fn (array $match) => $codes[(int) $match[1]] ?? '', $text) ?? $text;
         $text = preg_replace(["/\r\n?/", "/[ \t]+\n/", "/\n[ \t]+/"], ["\n", "\n", "\n"], $text) ?? $text;
         return trim(preg_replace("/\n{3,}/", "\n\n", $text) ?? $text);

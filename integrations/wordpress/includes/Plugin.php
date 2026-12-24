@@ -2,6 +2,10 @@
 
 namespace CalmLens\WordPress;
 
+if (!defined('ABSPATH')) {
+    exit;
+}
+
 /** Puts CalmLens Comments in place of WordPress's comment area, counts and comment posting. */
 final class Plugin
 {
@@ -54,6 +58,7 @@ final class Plugin
     {
         if (is_singular() && self::isActiveFor(get_post())) {
             wp_enqueue_script_module('calmlens-comments', Settings::scriptUrl(), [], null);
+            // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- the service versions the file in its address (/v1/).
             wp_enqueue_style('calmlens-comments', Settings::styleUrl(), [], null);
         }
     }
@@ -157,7 +162,7 @@ final class Plugin
             return null;
         }
         if (!defined('DONOTCACHEPAGE')) {
-            define('DONOTCACHEPAGE', true);
+            define('DONOTCACHEPAGE', true); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- the name caching plugins look for.
         }
         return ClientToken::sign(Settings::apiKey(), Settings::projectId(), [
             'id' => $author['id'],

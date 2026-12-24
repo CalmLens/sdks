@@ -12,6 +12,8 @@ $calmlens_cleanup = static function (): void {
     foreach (['calmlens_comments_project_id', 'calmlens_comments_api_key', 'calmlens_comments_import'] as $option) {
         delete_option($option);
     }
+    // WordPress has no function that deletes transients by prefix.
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
     $wpdb->query($wpdb->prepare(
         "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
         $wpdb->esc_like('_transient_calmlens_cc_') . '%',

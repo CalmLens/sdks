@@ -2,6 +2,13 @@
 
 namespace CalmLens\WordPress;
 
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+// An error's message is data here: whatever shows one escapes it (the settings page sets it as text).
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped
+
 /** An API request that failed, with the API's error code (or `network/failed`) and HTTP status. */
 final class ApiException extends \RuntimeException
 {

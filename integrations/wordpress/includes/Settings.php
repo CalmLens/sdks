@@ -2,6 +2,10 @@
 
 namespace CalmLens\WordPress;
 
+if (!defined('ABSPATH')) {
+    exit;
+}
+
 /** The plugin's stored settings. The API key is an option that is never autoloaded or output. */
 final class Settings
 {

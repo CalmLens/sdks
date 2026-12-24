@@ -2,6 +2,10 @@
 
 namespace CalmLens\WordPress;
 
+if (!defined('ABSPATH')) {
+    exit;
+}
+
 /**
  * Signs client tokens, which sign a WordPress user in to CalmLens Comments without a second
  * account. The format matches the JS SDK's `clientTokens.sign` byte for byte: `clct_`, the

@@ -12,7 +12,9 @@ Moderated comment threads from CalmLens in place of WordPress's comments, with y
 
 == Description ==
 
-CalmLens Comments replaces your theme's comment area with a comment thread hosted and moderated by CalmLens. Every comment is checked against your project's moderation policy before it appears.
+CalmLens Comments replaces your theme's comment area with a comment thread hosted and moderated by CalmLens. Every comment is checked against your project's moderation policy before other readers see it.
+
+You choose the policy: start from a built-in one, such as General or Kids, and adjust what it allows. Moderators can remove and restore comments and ban authors in the CalmLens portal.
 
 * **Comment area:** public posts with comments open show the CalmLens comment thread instead of the theme's comments, in classic and block themes alike. Private and draft posts keep WordPress's comments, and a password-protected post shows its thread only once the reader enters the password.
 * **Single sign-on:** readers who are signed in to WordPress comment as themselves, without a second account. Readers who aren't signed in can sign in with a code sent to their email address.
@@ -20,6 +22,10 @@ CalmLens Comments replaces your theme's comment area with a comment thread hoste
 * **Import:** send the existing comments on your public posts to CalmLens with a button on the settings page or with WP-CLI (`wp calmlens-comments import`). Approved comments are published, held ones arrive removed for a moderator to restore, trashed ones as deleted placeholders that keep their replies in place, and spam is left out. A batch that doesn't go through is sent again in smaller batches, and an import that stops carries on from where it stopped. Comments imported before are skipped, or with the update option take their current text and status. Comments longer than CalmLens's 5,000 characters are cut, and the import lists them.
 
 Comments posted to WordPress's own comment form are refused while CalmLens shows a post's comments, since that form is no longer on the page.
+
+= What you need =
+
+The plugin is the WordPress side of the [CalmLens](https://calmlens.com) service, so it needs a CalmLens account, a project and an API key. An account is free to create and starts with free uploads, without a card. Each comment posted counts as one upload. After the free allowance, moderation, comment thread loads and storage are billed by CalmLens: see [pricing](https://calmlens.com/docs/pricing). Every feature of the plugin works on the free allowance.
 
 == Installation ==
 
@@ -60,6 +66,14 @@ The page carries a sign-in token for that user, so the plugin defines `DONOTCACH
 
 Define `CALMLENS_COMMENTS_SCRIPT_URL` in `wp-config.php`, and `CALMLENS_COMMENTS_STYLE_URL` for its stylesheet. `CALMLENS_COMMENTS_API_URL` changes the API's address in the same way, and `CALMLENS_COMMENTS_API_KEY` sets the API key in `wp-config.php` instead of storing it in the database.
 
+= What happens to my comments if I deactivate the plugin? =
+
+WordPress's own comments and comment form come back, with the comments WordPress already had: the import copies them and never changes or deletes them. Comments posted in CalmLens stay in your CalmLens project.
+
+= Can I remove the "Comments by CalmLens" link? =
+
+Yes. The CalmLens service adds it under the thread, and the `branding` setting in your CalmLens project turns it off.
+
 = What does the import send? =
 
 Each comment but spam (not pingbacks or trackbacks) on a public post without a password, whose parents aren't spam either, with its status: its text, when it was posted, the post's ID, address and title, and its author's name and email address. Registered users' comments are linked to the same author they sign in as, and a guest's comments to whoever signs in with a code sent to the guest's email address.
@@ -70,10 +84,26 @@ This plugin connects to CalmLens (https://calmlens.com), which hosts and moderat
 
 * Pages with comments load the comments script from CalmLens's CDN (`cdn.calmlens.com`), which then loads the post's comments. The project ID, the post's ID, address and title are in the page.
 * For a reader signed in to WordPress, the page carries a token your server signed with their author ID, display name, avatar address and email address, which the comments script sends to CalmLens when they comment. CalmLens fetches the avatar address once to copy and moderate the picture.
+* What a reader writes, and the email address they sign in with if they have no WordPress account, goes from their browser to CalmLens.
+* Before a reader posts or signs in by email, CalmLens can check they are a person with Cloudflare Turnstile, which loads from `challenges.cloudflare.com` in the reader's browser. Your CalmLens project's settings can turn the check before posting off.
 * Comment counts are fetched from `api.calmlens.com` by your server with the post IDs.
 * The connection test and the import send requests to `api.calmlens.com` with your API key; the import sends your comments as described above.
+* When you use WordPress's personal data export or erasure tools, your server sends the person's email address to `api.calmlens.com` to find, export or erase their comments.
+* Requests from your server name the plugin's version and your site's address.
 
-CalmLens [Terms of Service](https://calmlens.com/terms) and [Privacy Policy](https://calmlens.com/privacy-policy).
+Nothing is sent until you save a project ID.
+
+CalmLens [Terms of Service](https://calmlens.com/terms) and [Privacy Policy](https://calmlens.com/privacy-policy). Cloudflare [Terms of Use](https://www.cloudflare.com/website-terms/) and [Turnstile Privacy Addendum](https://www.cloudflare.com/turnstile-privacy-policy/).
+
+== Screenshots ==
+
+1. A post's comments, with replies and the signed-in WordPress user's comment box.
+2. The settings page: project, API key, connection test and comment import.
+3. Comment counts from CalmLens on the post list.
+
+== Source code ==
+
+The plugin's source, tests and build script are at https://github.com/CalmLens/sdks/tree/main/integrations/wordpress. The comments script that CalmLens's CDN serves is minified; it is built from https://github.com/CalmLens/sdks/tree/main/javascript.
 
 == Changelog ==
 

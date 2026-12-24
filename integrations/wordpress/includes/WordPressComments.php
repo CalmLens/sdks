@@ -2,6 +2,10 @@
 
 namespace CalmLens\WordPress;
 
+if (!defined('ABSPATH')) {
+    exit;
+}
+
 /** Reads the site's WordPress comments for the import. */
 final class WordPressComments
 {
@@ -14,6 +18,8 @@ final class WordPressComments
     public static function all(): array
     {
         global $wpdb;
+        // An import reads every comment's place in its thread once; get_comments() would load each whole comment.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         $rows = $wpdb->get_results(
             "SELECT comment_ID, comment_parent, comment_approved FROM {$wpdb->comments} WHERE comment_type IN ('', 'comment')",
             ARRAY_N,
