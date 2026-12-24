@@ -648,7 +648,10 @@ describe("MockCalmLensServerClient context", () => {
       imageStorage: new InMemoryMockImageStorage(),
     };
     const post = await createClient(mockOptions).text.classify({ text: "the post", ...kept });
-    const later = createClient({ ...mockOptions, createId: (prefix) => `${prefix}_${"9".repeat(20)}` });
+    const later = createClient({
+      ...mockOptions,
+      createId: (prefix) => `${prefix}_${"9".repeat(20)}`,
+    });
     const reply = await later.text.classify({
       text: "a reply",
       context: { items: [{ assetId: post.id }] },
