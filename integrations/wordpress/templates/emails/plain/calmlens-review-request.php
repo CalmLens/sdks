@@ -24,17 +24,17 @@ if (!defined('ABSPATH')) {
 echo wp_strip_all_tags($email_heading) . "\n\n";
 if ($first_name !== '') {
     /* translators: %s: the customer's first name */
-    echo wp_strip_all_tags(sprintf(__('Hi %s,', 'calmlens-comments'), $first_name)) . "\n\n";
+    echo wp_strip_all_tags(sprintf(__('Hi %s,', 'calmlens'), $first_name)) . "\n\n";
 } else {
-    echo wp_strip_all_tags(__('Hi,', 'calmlens-comments')) . "\n\n";
+    echo wp_strip_all_tags(__('Hi,', 'calmlens')) . "\n\n";
 }
-echo wp_strip_all_tags(__('Would you take a minute to review what you bought? Good or bad, it helps other customers choose.', 'calmlens-comments')) . "\n\n";
+echo wp_strip_all_tags(__('Would you take a minute to review what you bought? Good or bad, it helps other customers choose.', 'calmlens')) . "\n\n";
 foreach ($items as $calmlens_item) {
     echo wp_strip_all_tags($calmlens_item['name']) . "\n" . esc_url_raw($calmlens_item['url']) . "\n\n";
 }
 if ($additional_content !== '') {
     echo wp_strip_all_tags(wptexturize($additional_content)) . "\n\n";
 }
-echo wp_strip_all_tags(__('The links sign you in to review as yourself, so keep this email to yourself.', 'calmlens-comments')) . "\n\n";
-echo wp_strip_all_tags(__('Stop review requests from this shop', 'calmlens-comments')) . ': ' . esc_url_raw($unsubscribe_url) . "\n";
+echo wp_strip_all_tags(__('The links sign you in to review as yourself, so keep this email to yourself.', 'calmlens')) . "\n\n";
+echo wp_strip_all_tags(__('Stop review requests from this shop', 'calmlens')) . ': ' . esc_url_raw($unsubscribe_url) . "\n";
 // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped

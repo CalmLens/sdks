@@ -102,7 +102,7 @@ final class ReviewRequests
         }
         $order->update_meta_data(self::SENT_META, (string) time());
         $order->save();
-        $order->add_order_note(__('Review request emailed to the customer.', 'calmlens-comments'));
+        $order->add_order_note(__('Review request emailed to the customer.', 'calmlens'));
     }
 
     /** Removes queued emails, when the plugin is deactivated. */
@@ -214,7 +214,7 @@ final class ReviewRequests
         $name = trim($order->get_billing_first_name()) . ($initial === '' ? '' : " $initial.");
         return [
             'id' => 'wp-buyer-' . self::emailHash($order->get_billing_email()),
-            'name' => trim($name) !== '' ? trim($name) : __('Customer', 'calmlens-comments'),
+            'name' => trim($name) !== '' ? trim($name) : __('Customer', 'calmlens'),
             'email' => $order->get_billing_email(),
             'verified' => Reviews::showsVerifiedBuyers() ? [(string) $product->ID] : [],
         ];
@@ -229,20 +229,20 @@ final class ReviewRequests
         if ($unsubscribe === '') {
             return;
         }
-        $title = __('Review request emails', 'calmlens-comments');
+        $title = __('Review request emails', 'calmlens');
         $hash = self::verified('unsubscribe', $unsubscribe);
         nocache_headers();
         if ($hash === null) {
-            wp_die(esc_html__('This unsubscribe link isn’t valid. Open the link in the email again.', 'calmlens-comments'), esc_html($title), ['response' => 400]);
+            wp_die(esc_html__('This unsubscribe link isn’t valid. Open the link in the email again.', 'calmlens'), esc_html($title), ['response' => 400]);
         }
         // Only a POST unsubscribes: mail scanners open links. Mail apps' own unsubscribe buttons POST here too.
         if (isset($_SERVER['REQUEST_METHOD']) && sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD'])) === 'POST') {
             update_option(self::OPT_OUT_PREFIX . $hash, '1', false);
-            wp_die(esc_html__('You’re unsubscribed. This shop won’t email you to ask for reviews.', 'calmlens-comments'), esc_html($title), ['response' => 200]);
+            wp_die(esc_html__('You’re unsubscribed. This shop won’t email you to ask for reviews.', 'calmlens'), esc_html($title), ['response' => 200]);
         }
         wp_die(
-            '<p>' . esc_html__('Stop emails from this shop that ask you to review what you bought?', 'calmlens-comments') . '</p>'
-                . '<form method="post"><button type="submit" class="button">' . esc_html__('Unsubscribe', 'calmlens-comments') . '</button></form>',
+            '<p>' . esc_html__('Stop emails from this shop that ask you to review what you bought?', 'calmlens') . '</p>'
+                . '<form method="post"><button type="submit" class="button">' . esc_html__('Unsubscribe', 'calmlens') . '</button></form>',
             esc_html($title),
             ['response' => 200],
         );

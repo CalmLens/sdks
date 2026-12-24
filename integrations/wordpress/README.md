@@ -1,4 +1,4 @@
-# CalmLens Comments for WordPress
+# CalmLens for WordPress
 
 A WordPress plugin that shows [CalmLens Comments](https://calmlens.com) in place of WordPress's comment area, signs WordPress users in to it, takes comment counts from it and imports existing comments. [readme.txt](readme.txt) is its WordPress.org description.
 
@@ -16,7 +16,7 @@ The plugin's logic (`ClientToken`, `CommentCounts`, `Importer`, `ImportLine`, `A
 
 ## Releases
 
-The plugin is released with the PHP SDK and takes its version: `scripts/version-sdks.mjs` keeps the plugin header, `CALMLENS_COMMENTS_VERSION` and readme.txt's stable tag on it. When a release plan includes PHP, [release-wordpress.yml](../../.github/workflows/release-wordpress.yml) tags `wordpress/v<version>` and attaches `calmlens-comments-<version>.zip` to that GitHub release. Build the same zip locally with:
+The plugin is released with the PHP SDK and takes its version: `scripts/version-sdks.mjs` keeps the plugin header, `CALMLENS_COMMENTS_VERSION` and readme.txt's stable tag on it. When a release plan includes PHP, [release-wordpress.yml](../../.github/workflows/release-wordpress.yml) tags `wordpress/v<version>` and attaches `calmlens-<version>.zip` to that GitHub release. Build the same zip locally with:
 
 ```bash
 node scripts/build-wordpress-plugin.mjs dist
@@ -29,17 +29,17 @@ node scripts/build-wordpress-plugin.mjs dist
 Before submitting or updating, install the built zip on a clean WordPress and run [Plugin Check](https://wordpress.org/plugins/plugin-check/) on it:
 
 ```bash
-wp plugin check calmlens-comments
+wp plugin check calmlens
 ```
 
 The first submission is the zip, uploaded at https://wordpress.org/plugins/developers/add/ by the WordPress.org account named in readme.txt's `Contributors`. Once it is approved, publish each version with SVN from this directory, with `<zip>` as the built zip's absolute path:
 
 ```bash
-svn checkout https://plugins.svn.wordpress.org/calmlens-comments /tmp/calmlens-comments-svn
-unzip -q <zip> -d /tmp/calmlens-comments-build
-rsync -a --delete /tmp/calmlens-comments-build/calmlens-comments/ /tmp/calmlens-comments-svn/trunk/
-rsync -a --delete .wordpress-org/ /tmp/calmlens-comments-svn/assets/
-cd /tmp/calmlens-comments-svn
+svn checkout https://plugins.svn.wordpress.org/calmlens /tmp/calmlens-svn
+unzip -q <zip> -d /tmp/calmlens-build
+rsync -a --delete /tmp/calmlens-build/calmlens/ /tmp/calmlens-svn/trunk/
+rsync -a --delete .wordpress-org/ /tmp/calmlens-svn/assets/
+cd /tmp/calmlens-svn
 svn add --force trunk assets
 svn status   # `svn delete` any file marked "!"
 svn copy trunk tags/<version>

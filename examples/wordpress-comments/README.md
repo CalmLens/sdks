@@ -1,6 +1,6 @@
 # WordPress comments
 
-A local WordPress site that uses the [CalmLens Comments plugin](../../integrations/wordpress) in place of
+A local WordPress site that uses the [CalmLens plugin](../../integrations/wordpress) in place of
 WordPress's own comments. It shows the three things the plugin does:
 
 - **Signed-in WordPress users comment as themselves.** The plugin signs an author token for the
@@ -40,7 +40,7 @@ You need Docker with Compose, and [Bun](https://bun.sh) to build the comments el
 
 ## Try it
 
-1. Open **Settings → CalmLens Comments** as `admin`, press **Test connection**, then
+1. Open **Settings → CalmLens** as `admin`, press **Test connection**, then
    **Import comments**. It reports 5 imported: the unapproved comment stays behind, as WordPress
    doesn't show it either. `bun run import` runs the same import with WP-CLI
    (`wp calmlens-comments import`).

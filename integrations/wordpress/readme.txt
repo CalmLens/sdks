@@ -1,4 +1,4 @@
-=== CalmLens Comments ===
+=== CalmLens ===
 Contributors: calmlens
 Tags: comments, moderation, spam, community, comment system
 Requires at least: 6.5
@@ -12,7 +12,7 @@ Moderated comment threads from CalmLens in place of WordPress's comments, with y
 
 == Description ==
 
-CalmLens Comments replaces your theme's comment area with a comment thread hosted and moderated by CalmLens. Every comment is checked against your project's moderation policy before other readers see it.
+CalmLens replaces your theme's comment area with a comment thread hosted and moderated by CalmLens. Every comment is checked against your project's moderation policy before other readers see it.
 
 You choose the policy: start from a built-in one, such as General or Kids, and adjust what it allows. Moderators work in the CalmLens portal.
 
@@ -34,7 +34,7 @@ CalmLens shows a "Comments by CalmLens" link under each thread. You can turn it 
 
 1. In the CalmLens portal, create a project for your blog, with your blog's address among its origins, and copy its ID.
 2. Create an API key with the `discussions:write` and `settings:read` permissions so it can read project settings, sign commenters in, and import comments. For WordPress privacy tools, add `authors:read` for exports and both `authors:read` and `authors:write` for erasure.
-3. Install and activate the plugin, then open **Settings → CalmLens Comments**.
+3. Install and activate the plugin, then open **Settings → CalmLens**.
 4. Enter the project ID and API key, save, and press **Test connection**.
 5. To bring your existing comments across, press **Import comments**, or run `wp calmlens-comments import`.
 
@@ -55,7 +55,7 @@ Use the `calmlens_comments_author` filter. It receives the author (`id`, `name`,
 
 = Can I keep WordPress's comments on some posts? =
 
-Use the `calmlens_comments_active` filter, which receives whether CalmLens Comments replaces a post's comments and the post.
+Use the `calmlens_comments_active` filter, which receives whether CalmLens replaces a post's comments and the post.
 
 = Does it replace WooCommerce product reviews? =
 

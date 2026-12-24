@@ -23,8 +23,8 @@ final class ReviewRequestEmail extends \WC_Email
         $this->id = 'calmlens_review_request';
         $this->customer_email = true;
         // WooCommerce has a "Review request" of its own in the same list.
-        $this->title = __('CalmLens review request', 'calmlens-comments');
-        $this->description = __('Asks customers to review what they bought, once per order, after it is completed. Needs CalmLens Reviews on products (Settings → CalmLens Comments). Orders completed while this is off aren\'t asked about later.', 'calmlens-comments');
+        $this->title = __('CalmLens review request', 'calmlens');
+        $this->description = __('Asks customers to review what they bought, once per order, after it is completed. Needs CalmLens Reviews on products (Settings → CalmLens). Orders completed while this is off aren\'t asked about later.', 'calmlens');
         $this->template_base = CALMLENS_COMMENTS_DIR . 'templates/';
         $this->template_html = 'emails/calmlens-review-request.php';
         $this->template_plain = 'emails/plain/calmlens-review-request.php';
@@ -33,12 +33,12 @@ final class ReviewRequestEmail extends \WC_Email
 
     public function get_default_subject(): string
     {
-        return __('How was your order from {site_title}?', 'calmlens-comments');
+        return __('How was your order from {site_title}?', 'calmlens');
     }
 
     public function get_default_heading(): string
     {
-        return __('How was your order?', 'calmlens-comments');
+        return __('How was your order?', 'calmlens');
     }
 
     public function get_default_additional_content(): string
@@ -53,9 +53,9 @@ final class ReviewRequestEmail extends \WC_Email
         $this->form_fields['enabled']['default'] = 'no';
         $this->form_fields = array_slice($this->form_fields, 0, 1, true) + [
             'delay' => [
-                'title' => __('Days after completion', 'calmlens-comments'),
+                'title' => __('Days after completion', 'calmlens'),
                 'type' => 'number',
-                'description' => __('Leave enough time for the order to arrive and be used.', 'calmlens-comments'),
+                'description' => __('Leave enough time for the order to arrive and be used.', 'calmlens'),
                 'default' => (string) self::DEFAULT_DELAY_DAYS,
                 'custom_attributes' => ['min' => '0', 'max' => (string) self::MAX_DELAY_DAYS, 'step' => '1'],
             ],

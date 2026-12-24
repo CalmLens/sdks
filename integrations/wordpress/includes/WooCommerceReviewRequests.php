@@ -63,10 +63,10 @@ final class WooCommerceReviewRequests
             '<div class="notice notice-%s"><p>%s <a href="%s">%s</a></p></div>',
             $sent ? 'info' : 'warning',
             $sent
-                ? esc_html__('WooCommerce\'s own review request email isn\'t sent while products show CalmLens Reviews. CalmLens\'s is sent instead.', 'calmlens-comments')
-                : esc_html__('WooCommerce\'s own review request email isn\'t sent while products show CalmLens Reviews, because the reviews it collects wouldn\'t show. To keep asking customers for reviews, turn on CalmLens\'s email.', 'calmlens-comments'),
+                ? esc_html__('WooCommerce\'s own review request email isn\'t sent while products show CalmLens Reviews. CalmLens\'s is sent instead.', 'calmlens')
+                : esc_html__('WooCommerce\'s own review request email isn\'t sent while products show CalmLens Reviews, because the reviews it collects wouldn\'t show. To keep asking customers for reviews, turn on CalmLens\'s email.', 'calmlens'),
             esc_url(ReviewRequests::settingsUrl()),
-            esc_html__('Review request email settings', 'calmlens-comments'),
+            esc_html__('Review request email settings', 'calmlens'),
         );
     }
 }

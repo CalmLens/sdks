@@ -26,23 +26,23 @@ test("the zip holds the plugin's runtime files in its own folder and no developm
   try {
     const version = pluginVersion(join(root, "integrations", "wordpress"));
     const { zip } = buildPlugin(root, join(root, "out"), `wordpress/v${version}`);
-    assert.equal(zip, join(root, "out", `calmlens-comments-${version}.zip`));
+    assert.equal(zip, join(root, "out", `calmlens-${version}.zip`));
     const files = execFileSync("unzip", ["-Z1", zip], { encoding: "utf8" }).trim().split("\n");
     for (const file of [
-      "calmlens-comments/calmlens-comments.php",
-      "calmlens-comments/uninstall.php",
-      "calmlens-comments/readme.txt",
-      "calmlens-comments/LICENSE",
-      "calmlens-comments/includes/ClientToken.php",
-      "calmlens-comments/templates/comments.php",
-      "calmlens-comments/assets/admin.js",
+      "calmlens/calmlens.php",
+      "calmlens/uninstall.php",
+      "calmlens/readme.txt",
+      "calmlens/LICENSE",
+      "calmlens/includes/ClientToken.php",
+      "calmlens/templates/comments.php",
+      "calmlens/assets/admin.js",
     ])
       assert.ok(files.includes(file), file);
     assert.deepEqual(
       files.filter((file) => /\/(tests|vendor)\/|composer\.|phpunit|phpstan|README\.md|\.wordpress-org/.test(file)),
       [],
     );
-    assert.ok(files.every((file) => file.startsWith("calmlens-comments/")));
+    assert.ok(files.every((file) => file.startsWith("calmlens/")));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

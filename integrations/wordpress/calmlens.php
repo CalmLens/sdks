@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name:       CalmLens Comments
+ * Plugin Name:       CalmLens
  * Plugin URI:        https://calmlens.com/comments
  * Description:       Moderated comment threads from CalmLens in place of WordPress's comments, with your users signed in and your existing comments imported.
  * Version:           0.62.1
@@ -10,11 +10,24 @@
  * Author URI:        https://calmlens.com
  * License:           MIT
  * License URI:       https://opensource.org/licenses/MIT
- * Text Domain:       calmlens-comments
+ * Text Domain:       calmlens
  */
 
 if (!defined('ABSPATH')) {
     exit;
+}
+
+// Up to 0.62.1 the plugin was installed as `calmlens-comments`. While that copy is active it does the
+// work, since both would declare the same classes.
+if (defined('CALMLENS_COMMENTS_VERSION')) {
+    add_action('admin_notices', static function (): void {
+        if (current_user_can('activate_plugins')) {
+            echo '<div class="notice notice-warning"><p>'
+                . esc_html__('CalmLens is waiting for the older CalmLens Comments plugin to be deactivated. Your settings carry over.', 'calmlens')
+                . '</p></div>';
+        }
+    });
+    return;
 }
 
 define('CALMLENS_COMMENTS_VERSION', '0.62.1');

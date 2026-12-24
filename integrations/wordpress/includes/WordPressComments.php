@@ -66,7 +66,7 @@ final class WordPressComments
                 'parent' => (int) $comment->comment_parent,
                 'postId' => (int) $post->ID,
                 'userId' => (int) $comment->user_id,
-                'authorName' => $name !== '' ? $name : __('Anonymous', 'calmlens-comments'),
+                'authorName' => $name !== '' ? $name : __('Anonymous', 'calmlens'),
                 'authorEmail' => (string) $comment->comment_author_email,
                 'content' => (string) $comment->comment_content,
                 'createdAt' => self::createdAt($comment),

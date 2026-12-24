@@ -18,7 +18,7 @@ final class Privacy
     public static function registerExporters(array $exporters): array
     {
         $exporters[self::HOOK_ID] = [
-            'exporter_friendly_name' => __('CalmLens Comments', 'calmlens-comments'),
+            'exporter_friendly_name' => __('CalmLens Comments', 'calmlens'),
             'callback' => [self::class, 'exportPersonalData'],
         ];
         return $exporters;
@@ -31,7 +31,7 @@ final class Privacy
     public static function registerErasers(array $erasers): array
     {
         $erasers[self::HOOK_ID] = [
-            'eraser_friendly_name' => __('CalmLens Comments', 'calmlens-comments'),
+            'eraser_friendly_name' => __('CalmLens Comments', 'calmlens'),
             'callback' => [self::class, 'erasePersonalData'],
         ];
         return $erasers;
@@ -93,7 +93,7 @@ final class Privacy
                 $retained = true;
                 $messages[] = sprintf(
                     /* translators: %s: the error message from CalmLens */
-                    __('CalmLens comment data could not be erased: %s', 'calmlens-comments'),
+                    __('CalmLens comment data could not be erased: %s', 'calmlens'),
                     $error->getMessage(),
                 );
             }
@@ -136,7 +136,7 @@ final class Privacy
         } catch (ApiException $error) {
             $lookupError = sprintf(
                 /* translators: %s: the error message from CalmLens */
-                __('CalmLens comment authors could not be looked up: %s', 'calmlens-comments'),
+                __('CalmLens comment authors could not be looked up: %s', 'calmlens'),
                 $error->getMessage(),
             );
         }
@@ -155,35 +155,35 @@ final class Privacy
         $author = is_array($export['author'] ?? null) ? $export['author'] : null;
         if ($author !== null) {
             $fields = [
-                ['name' => __('Author ID', 'calmlens-comments'), 'value' => (string) ($author['authorId'] ?? $authorId)],
+                ['name' => __('Author ID', 'calmlens'), 'value' => (string) ($author['authorId'] ?? $authorId)],
             ];
             $profile = is_array($author['profile'] ?? null) ? $author['profile'] : null;
             if ($profile !== null) {
                 if (is_string($profile['name'] ?? null) && $profile['name'] !== '') {
-                    $fields[] = ['name' => __('Name', 'calmlens-comments'), 'value' => $profile['name']];
+                    $fields[] = ['name' => __('Name', 'calmlens'), 'value' => $profile['name']];
                 }
                 if (is_string($profile['email'] ?? null) && $profile['email'] !== '') {
-                    $fields[] = ['name' => __('Email', 'calmlens-comments'), 'value' => $profile['email']];
+                    $fields[] = ['name' => __('Email', 'calmlens'), 'value' => $profile['email']];
                 }
                 if (is_string($profile['avatarUrl'] ?? null) && $profile['avatarUrl'] !== '') {
-                    $fields[] = ['name' => __('Avatar URL', 'calmlens-comments'), 'value' => $profile['avatarUrl']];
+                    $fields[] = ['name' => __('Avatar URL', 'calmlens'), 'value' => $profile['avatarUrl']];
                 }
                 if (array_key_exists('replyEmails', $profile)) {
                     $fields[] = [
-                        'name' => __('Reply notifications', 'calmlens-comments'),
-                        'value' => $profile['replyEmails'] ? __('Enabled', 'calmlens-comments') : __('Disabled', 'calmlens-comments'),
+                        'name' => __('Reply notifications', 'calmlens'),
+                        'value' => $profile['replyEmails'] ? __('Enabled', 'calmlens') : __('Disabled', 'calmlens'),
                     ];
                 }
             }
             if (($firstSeen = self::formatTimestamp($author['firstSeenAt'] ?? null)) !== '') {
-                $fields[] = ['name' => __('First seen', 'calmlens-comments'), 'value' => $firstSeen];
+                $fields[] = ['name' => __('First seen', 'calmlens'), 'value' => $firstSeen];
             }
             if (($lastSeen = self::formatTimestamp($author['lastSeenAt'] ?? null)) !== '') {
-                $fields[] = ['name' => __('Last seen', 'calmlens-comments'), 'value' => $lastSeen];
+                $fields[] = ['name' => __('Last seen', 'calmlens'), 'value' => $lastSeen];
             }
             $items[] = [
                 'group_id' => 'calmlens-comments-author',
-                'group_label' => __('CalmLens Commenter Profile', 'calmlens-comments'),
+                'group_label' => __('CalmLens Commenter Profile', 'calmlens'),
                 'item_id' => 'calmlens-author-' . $authorId,
                 'data' => $fields,
             ];
@@ -194,22 +194,22 @@ final class Privacy
                 continue;
             }
             $fields = [
-                ['name' => __('Comment ID', 'calmlens-comments'), 'value' => $post['id']],
-                ['name' => __('Comment', 'calmlens-comments'), 'value' => (string) ($post['body'] ?? '')],
-                ['name' => __('Status', 'calmlens-comments'), 'value' => (string) ($post['status'] ?? '')],
+                ['name' => __('Comment ID', 'calmlens'), 'value' => $post['id']],
+                ['name' => __('Comment', 'calmlens'), 'value' => (string) ($post['body'] ?? '')],
+                ['name' => __('Status', 'calmlens'), 'value' => (string) ($post['status'] ?? '')],
             ];
             if (($created = self::formatTimestamp($post['createdAt'] ?? null)) !== '') {
-                $fields[] = ['name' => __('Date', 'calmlens-comments'), 'value' => $created];
+                $fields[] = ['name' => __('Date', 'calmlens'), 'value' => $created];
             }
             $thread = is_string($post['threadUrl'] ?? null) && $post['threadUrl'] !== ''
                 ? $post['threadUrl']
                 : (string) ($post['threadKey'] ?? '');
             if ($thread !== '') {
-                $fields[] = ['name' => __('Thread', 'calmlens-comments'), 'value' => $thread];
+                $fields[] = ['name' => __('Thread', 'calmlens'), 'value' => $thread];
             }
             $items[] = [
                 'group_id' => 'calmlens-comments',
-                'group_label' => __('CalmLens Comments', 'calmlens-comments'),
+                'group_label' => __('CalmLens Comments', 'calmlens'),
                 'item_id' => 'calmlens-comment-' . $post['id'],
                 'data' => $fields,
             ];
@@ -220,14 +220,14 @@ final class Privacy
                 continue;
             }
             $fields = [
-                ['name' => __('Comment ID', 'calmlens-comments'), 'value' => $like['postId']],
+                ['name' => __('Comment ID', 'calmlens'), 'value' => $like['postId']],
             ];
             if (($created = self::formatTimestamp($like['createdAt'] ?? null)) !== '') {
-                $fields[] = ['name' => __('Date', 'calmlens-comments'), 'value' => $created];
+                $fields[] = ['name' => __('Date', 'calmlens'), 'value' => $created];
             }
             $items[] = [
                 'group_id' => 'calmlens-comments-likes',
-                'group_label' => __('CalmLens Comment Likes', 'calmlens-comments'),
+                'group_label' => __('CalmLens Comment Likes', 'calmlens'),
                 'item_id' => 'calmlens-like-' . $like['postId'],
                 'data' => $fields,
             ];

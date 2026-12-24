@@ -121,7 +121,7 @@ final class Plugin
         $tag = $product ? 'calmlens-reviews' : 'calmlens-comments';
         // Removed once the widget's script loads (`elementScript`).
         $loading = '<p class="calmlens-comments-loading">'
-            . ($product ? esc_html__('Loading reviews…', 'calmlens-comments') : esc_html__('Loading comments…', 'calmlens-comments')) . '</p>';
+            . ($product ? esc_html__('Loading reviews…', 'calmlens') : esc_html__('Loading comments…', 'calmlens')) . '</p>';
         // WooCommerce's rating links go to #reviews.
         return '<div id="' . ($product ? 'reviews' : 'comments') . '" class="comments-area calmlens-comments-area"><' . $tag . $html . '>' . $loading . '</' . $tag . '>'
             . self::elementScript(self::clientToken($product ? $post : null), $tag) . '</div>';
@@ -142,8 +142,8 @@ final class Plugin
         $value = json_encode($token, $flags);
         $link = ReviewRequests::LINK_PARAMETER;
         $failed = json_encode($tag === 'calmlens-reviews'
-            ? __('The reviews couldn’t load. Reload the page to try again.', 'calmlens-comments')
-            : __('The comments couldn’t load. Reload the page to try again.', 'calmlens-comments'), $flags);
+            ? __('The reviews couldn’t load. Reload the page to try again.', 'calmlens')
+            : __('The comments couldn’t load. Reload the page to try again.', 'calmlens'), $flags);
         return wp_get_inline_script_tag(
             "(e=>{e.getToken=async()=>$value;const l=e.querySelector('.calmlens-comments-loading');"
             . "customElements.whenDefined('$tag').then(()=>l.remove());"
@@ -266,8 +266,8 @@ final class Plugin
          */
         if (apply_filters('calmlens_comments_refuse_native', self::isActiveFor(get_post($postId)), $postId)) {
             wp_die(
-                esc_html__('Comments on this site are posted with CalmLens Comments.', 'calmlens-comments'),
-                esc_html__('Comment not posted', 'calmlens-comments'),
+                esc_html__('Comments on this site are posted with CalmLens Comments.', 'calmlens'),
+                esc_html__('Comment not posted', 'calmlens'),
                 ['response' => 403, 'back_link' => true],
             );
         }

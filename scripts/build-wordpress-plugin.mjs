@@ -1,4 +1,4 @@
-// Builds the installable CalmLens Comments plugin zip from integrations/wordpress/: a `calmlens-comments/`
+// Builds the installable CalmLens plugin zip from integrations/wordpress/: a `calmlens/`
 // folder with the plugin's runtime files, the licence and, when composer.json requires packages,
 // their vendor directory (installed without dev dependencies). Tests, tooling and dev
 // dependencies are left out. The plugin header, its version constant and readme.txt's stable tag
@@ -23,11 +23,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const SLUG = "calmlens-comments";
+export const SLUG = "calmlens";
 export const TAG_PREFIX = "wordpress/v";
 /** What the installed plugin needs, relative to integrations/wordpress/. */
 export const RUNTIME_FILES = [
-  "calmlens-comments.php",
+  "calmlens.php",
   "uninstall.php",
   "readme.txt",
   "includes",
@@ -36,8 +36,8 @@ export const RUNTIME_FILES = [
 ];
 /** Where the plugin names its version: [file, pattern whose first group is the version]. */
 export const VERSION_FIELDS = [
-  ["calmlens-comments.php", /^ \* Version:\s+(\S+)$/m],
-  ["calmlens-comments.php", /^define\('CALMLENS_COMMENTS_VERSION', '([^']+)'\);$/m],
+  ["calmlens.php", /^ \* Version:\s+(\S+)$/m],
+  ["calmlens.php", /^define\('CALMLENS_COMMENTS_VERSION', '([^']+)'\);$/m],
   ["readme.txt", /^Stable tag:\s+(\S+)$/m],
 ];
 
@@ -60,7 +60,7 @@ const runtimePackages = (pluginDirectory) =>
     JSON.parse(readFileSync(join(pluginDirectory, "composer.json"), "utf8")).require ?? {},
   ).filter((name) => name.includes("/"));
 
-/** Builds `<outputDirectory>/calmlens-comments-<version>.zip` and returns its path and version. */
+/** Builds `<outputDirectory>/calmlens-<version>.zip` and returns its path and version. */
 export function buildPlugin(root, outputDirectory, tag) {
   const pluginDirectory = join(root, "integrations", "wordpress");
   const version = pluginVersion(pluginDirectory);

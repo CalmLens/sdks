@@ -1,7 +1,7 @@
 parameters:
   level: 6
   paths:
-    - calmlens-comments.php
+    - calmlens.php
     - uninstall.php
     - includes
     - templates

@@ -44,7 +44,7 @@ final class Cli
     public function import(array $args, array $assocArgs): void
     {
         if (!Settings::hasProject() || Settings::apiKey() === '') {
-            \WP_CLI::error(__('Set the project ID and API key under Settings → CalmLens Comments first.', 'calmlens-comments'));
+            \WP_CLI::error(__('Set the project ID and API key under Settings → CalmLens first.', 'calmlens'));
         }
         $importer = Plugin::importer();
         if (\WP_CLI\Utils\get_flag_value($assocArgs, 'restart', false)) {
@@ -53,7 +53,7 @@ final class Cli
         $state = $importer->state();
         if ($state !== null && $state['status'] === 'running') {
             /* translators: %d: comments already sent */
-            \WP_CLI::log(sprintf(__('Carrying on after %d comments.', 'calmlens-comments'), $state['offset']));
+            \WP_CLI::log(sprintf(__('Carrying on after %d comments.', 'calmlens'), $state['offset']));
         }
         $update = (bool) \WP_CLI\Utils\get_flag_value($assocArgs, 'update', false);
         try {
@@ -62,7 +62,7 @@ final class Cli
                 static function (array $state): void {
                     \WP_CLI::log(sprintf(
                         /* translators: 1: comments sent, 2: comments to send */
-                        __('Sent %1$d of %2$d comments.', 'calmlens-comments'),
+                        __('Sent %1$d of %2$d comments.', 'calmlens'),
                         $state['offset'],
                         count($state['ids']),
                     ));
@@ -73,9 +73,9 @@ final class Cli
             \WP_CLI::error(sprintf(
                 $error->isRetryable()
                     /* translators: 1: error code, 2: error message */
-                    ? __('The import stopped (%1$s: %2$s). Run it again to carry on.', 'calmlens-comments')
+                    ? __('The import stopped (%1$s: %2$s). Run it again to carry on.', 'calmlens')
                     /* translators: 1: error code, 2: error message */
-                    : __('The import stopped (%1$s: %2$s). Fix that, then run it again to carry on.', 'calmlens-comments'),
+                    : __('The import stopped (%1$s: %2$s). Fix that, then run it again to carry on.', 'calmlens'),
                 $error->errorCode,
                 $error->getMessage(),
             ));
@@ -86,14 +86,14 @@ final class Cli
         if ($state['shortened'] > 0) {
             \WP_CLI::warning(sprintf(
                 /* translators: 1: comments, 2: comment IDs */
-                __('Cut %1$d comments to the 5,000 characters a comment may have: %2$s', 'calmlens-comments'),
+                __('Cut %1$d comments to the 5,000 characters a comment may have: %2$s', 'calmlens'),
                 $state['shortened'],
                 implode(', ', $state['shortenedIds']),
             ));
         }
         \WP_CLI::success(sprintf(
             /* translators: 1: imported, 2: updated, 3: skipped, 4: failed */
-            __('Imported %1$d comments, updated %2$d, skipped %3$d already there, %4$d failed.', 'calmlens-comments'),
+            __('Imported %1$d comments, updated %2$d, skipped %3$d already there, %4$d failed.', 'calmlens'),
             $state['imported'],
             $state['updated'],
             $state['skipped'],

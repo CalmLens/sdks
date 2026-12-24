@@ -28,7 +28,7 @@ test("version synchronization updates every native SDK without changing dependen
       join(root, "examples/native-app-android/app/build.gradle.kts"),
     );
     for (const file of [
-      "integrations/wordpress/calmlens-comments.php",
+      "integrations/wordpress/calmlens.php",
       "integrations/wordpress/readme.txt",
       "integrations/xenforo/addon/addon.json",
       "integrations/xenforo/addon/Forum.php",
@@ -86,7 +86,7 @@ test("version synchronization updates every native SDK without changing dependen
       readFileSync(join(root, "examples/native-app-android/app/build.gradle.kts"), "utf8"),
       /implementation\("com\.calmlens:calmlens-android:1\.2\.3"\)/,
     );
-    const plugin = readFileSync(join(root, "integrations/wordpress/calmlens-comments.php"), "utf8");
+    const plugin = readFileSync(join(root, "integrations/wordpress/calmlens.php"), "utf8");
     assert.match(plugin, /^ \* Version: +1\.2\.3$/m);
     assert.match(plugin, /^define\('CALMLENS_COMMENTS_VERSION', '1\.2\.3'\);$/m);
     assert.match(

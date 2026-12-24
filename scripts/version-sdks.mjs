@@ -94,12 +94,12 @@ export const companions = {
       "The Flarum extension's version constant disagrees with the PHP SDK version",
     ],
     [
-      "integrations/wordpress/calmlens-comments.php",
+      "integrations/wordpress/calmlens.php",
       /^( \* Version:\s+)\S+()$/m,
       "The WordPress plugin's header disagrees with the PHP SDK version",
     ],
     [
-      "integrations/wordpress/calmlens-comments.php",
+      "integrations/wordpress/calmlens.php",
       /^(define\('CALMLENS_COMMENTS_VERSION', ')[^']+('\);)$/m,
       "The WordPress plugin's version constant disagrees with the PHP SDK version",
     ],
