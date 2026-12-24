@@ -140,6 +140,7 @@ final class Plugin
     {
         $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR;
         $value = json_encode($token, $flags);
+        $link = ReviewRequests::LINK_PARAMETER;
         $failed = json_encode($tag === 'calmlens-reviews'
             ? __('The reviews couldn’t load. Reload the page to try again.', 'calmlens-comments')
             : __('The comments couldn’t load. Reload the page to try again.', 'calmlens-comments'), $flags);
@@ -148,6 +149,8 @@ final class Plugin
             . "customElements.whenDefined('$tag').then(()=>l.remove());"
             . "setTimeout(()=>{if(!customElements.get('$tag'))l.textContent=$failed},"
             . self::LOAD_TIMEOUT_MS . ")})(document.currentScript.previousElementSibling);"
+            // An emailed review link signs its buyer in, so it doesn't stay in an address people copy and share.
+            . "(u=>{if(u.searchParams.has('$link')){u.searchParams.delete('$link');history.replaceState(history.state,'',u)}})(new URL(location.href));"
         );
     }
 
@@ -155,12 +158,16 @@ final class Plugin
      * A token that signs the current WordPress user in to the comments, or null for a visitor who
      * isn't signed in (or when the `calmlens_comments_author` filter returns null). A page that
      * carries one is marked not to be cached, so no other visitor gets it. On a product, it says
-     * whether they bought it.
+     * whether they bought it, and a visitor who opened a review request's link is signed in as its buyer.
      */
     public static function clientToken(?\WP_Post $product = null): ?string
     {
-        if (!is_user_logged_in() || Settings::apiKey() === '') {
+        if (Settings::apiKey() === '') {
             return null;
+        }
+        if (!is_user_logged_in()) {
+            $buyer = $product === null ? null : ReviewRequests::linkedBuyer($product);
+            return $buyer === null ? null : self::signToken($buyer);
         }
         $user = wp_get_current_user();
         // Ask Gravatar for 404 when a user has no custom picture so CalmLens doesn't import and bill a default placeholder.
@@ -183,16 +190,27 @@ final class Plugin
         if (!is_array($author) || !is_string($author['id'] ?? null) || $author['id'] === '') {
             return null;
         }
-        if (!defined('DONOTCACHEPAGE')) {
-            define('DONOTCACHEPAGE', true); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- the name caching plugins look for.
-        }
-        return ClientToken::sign(Settings::apiKey(), Settings::projectId(), [
+        return self::signToken([
             'id' => $author['id'],
-            'name' => ImportLine::truncate(trim((string) ($author['name'] ?? '')), ImportLine::NAME_MAX_LENGTH),
+            'name' => (string) ($author['name'] ?? ''),
             'avatarUrl' => isset($author['avatarUrl']) ? (string) $author['avatarUrl'] : null,
             'email' => isset($author['email']) ? (string) $author['email'] : null,
             'verified' => $product !== null && Reviews::isVerifiedBuyer($user, $product) ? [(string) $product->ID] : [],
-        ], self::TOKEN_TTL_SECONDS);
+        ]);
+    }
+
+    /**
+     * Signs an author's token and marks the page that carries it not to be cached.
+     *
+     * @param array{id: string, name: string, avatarUrl?: ?string, email: ?string, verified: list<string>} $author
+     */
+    private static function signToken(array $author): string
+    {
+        if (!defined('DONOTCACHEPAGE')) {
+            define('DONOTCACHEPAGE', true); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- the name caching plugins look for.
+        }
+        $author['name'] = ImportLine::truncate(trim($author['name']), ImportLine::NAME_MAX_LENGTH);
+        return ClientToken::sign(Settings::apiKey(), Settings::projectId(), $author, self::TOKEN_TTL_SECONDS);
     }
 
     public static function counts(): CommentCounts

@@ -161,6 +161,51 @@ namespace {
         return FakeWordPress::$options[$name] ?? $default;
     }
 
+    function add_option(string $name, mixed $value = '', string $deprecated = '', bool $autoload = true): bool
+    {
+        if (array_key_exists($name, FakeWordPress::$options)) {
+            return false;
+        }
+        FakeWordPress::$options[$name] = $value;
+        return true;
+    }
+
+    function update_option(string $name, mixed $value, ?bool $autoload = null): bool
+    {
+        FakeWordPress::$options[$name] = $value;
+        return true;
+    }
+
+    function is_email(string $email): string|false
+    {
+        return filter_var($email, FILTER_VALIDATE_EMAIL);
+    }
+
+    function add_query_arg(string $key, string $value, string $url): string
+    {
+        return $url . (str_contains($url, '?') ? '&' : '?') . "$key=$value";
+    }
+
+    function wp_unslash(string $value): string
+    {
+        return stripslashes($value);
+    }
+
+    function nocache_headers(): void
+    {
+    }
+
+    function esc_url_raw(string $url): string
+    {
+        return $url;
+    }
+
+    /** WordPress ends the request here, so the fake throws, with the response's status as its code. */
+    function wp_die(string $message, string $title, array $args): never
+    {
+        throw new RuntimeException($message, $args['response']);
+    }
+
     function apply_filters(string $hook, mixed $value, mixed ...$args): mixed
     {
         return $value;

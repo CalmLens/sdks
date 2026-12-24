@@ -74,10 +74,16 @@ final class Reviews
         return (bool) get_option(Settings::REVIEWS, false) && Settings::hasProject() && self::isSupported();
     }
 
-    /** Whether the user bought the product, when the shop shows WooCommerce's "verified owner" label. */
+    /** Whether the shop marks buyers' reviews, with WooCommerce's "verified owner" label setting. */
+    public static function showsVerifiedBuyers(): bool
+    {
+        return get_option('woocommerce_review_rating_verification_label') === 'yes';
+    }
+
+    /** Whether to mark the user as having bought the product. */
     public static function isVerifiedBuyer(\WP_User $user, \WP_Post $product): bool
     {
-        return get_option('woocommerce_review_rating_verification_label') === 'yes'
+        return self::showsVerifiedBuyers()
             && (bool) wc_customer_bought_product($user->user_email, $user->ID, $product->ID);
     }
 

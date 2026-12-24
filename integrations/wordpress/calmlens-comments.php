@@ -29,7 +29,7 @@ define('CALMLENS_COMMENTS_DEFAULT_STYLE_URL', 'https://cdn.calmlens.com/v1/embed
 define('CALMLENS_COMMENTS_DEFAULT_REVIEWS_SCRIPT_URL', 'https://cdn.calmlens.com/v1/embed/reviews.js');
 define('CALMLENS_COMMENTS_DEFAULT_REVIEWS_STYLE_URL', 'https://cdn.calmlens.com/v1/embed/reviews.css');
 
-foreach (['Api', 'ClientToken', 'CommentCounts', 'ImportLine', 'Importer', 'Privacy', 'Settings', 'Reviews', 'Plugin', 'WordPressComments', 'Admin'] as $calmlens_class) {
+foreach (['Api', 'ClientToken', 'CommentCounts', 'ImportLine', 'Importer', 'Privacy', 'Settings', 'Reviews', 'ReviewRequests', 'Plugin', 'WordPressComments', 'Admin'] as $calmlens_class) {
     require_once CALMLENS_COMMENTS_DIR . 'includes/' . $calmlens_class . '.php';
 }
 
@@ -38,10 +38,14 @@ register_activation_hook(__FILE__, static function (): void {
     add_option(CalmLens\WordPress\Settings::API_KEY, '', '', false);
 });
 
-register_deactivation_hook(__FILE__, [CalmLens\WordPress\Reviews::class, 'deactivate']);
+register_deactivation_hook(__FILE__, static function (): void {
+    CalmLens\WordPress\Reviews::deactivate();
+    CalmLens\WordPress\ReviewRequests::deactivate();
+});
 
 CalmLens\WordPress\Plugin::register();
 CalmLens\WordPress\Reviews::register();
+CalmLens\WordPress\ReviewRequests::register();
 if (is_admin()) {
     CalmLens\WordPress\Admin::register();
 }

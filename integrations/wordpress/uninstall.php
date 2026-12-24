@@ -9,13 +9,15 @@ if (!defined('WP_UNINSTALL_PLUGIN')) {
 
 $calmlens_cleanup = static function (): void {
     global $wpdb;
-    foreach (['calmlens_comments_project_id', 'calmlens_comments_api_key', 'calmlens_comments_import', 'calmlens_comments_reviews'] as $option) {
+    foreach (['calmlens_comments_project_id', 'calmlens_comments_api_key', 'calmlens_comments_import', 'calmlens_comments_reviews', 'calmlens_comments_link_secret', 'woocommerce_calmlens_review_request_settings'] as $option) {
         delete_option($option);
     }
-    // WordPress has no function that deletes transients by prefix.
+    // WordPress has no function that deletes options or transients by prefix.
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
     $wpdb->query($wpdb->prepare(
-        "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+        "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s",
+        // Unsubscribed addresses: without the secret above, nothing can match them again.
+        $wpdb->esc_like('calmlens_comments_no_requests_') . '%',
         $wpdb->esc_like('_transient_calmlens_cc_') . '%',
         $wpdb->esc_like('_transient_timeout_calmlens_cc_') . '%',
     ));

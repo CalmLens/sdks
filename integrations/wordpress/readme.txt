@@ -14,14 +14,13 @@ Moderated comment threads from CalmLens in place of WordPress's comments, with y
 
 CalmLens Comments replaces your theme's comment area with a comment thread hosted and moderated by CalmLens. Every comment is checked against your project's moderation policy before other readers see it.
 
-You choose the policy: start from a built-in one, such as General or Kids, and adjust what it allows. Moderators can remove and restore comments and ban authors in the CalmLens portal.
+You choose the policy: start from a built-in one, such as General or Kids, and adjust what it allows. Moderators work in the CalmLens portal.
 
 * **Comment area:** public posts with comments open show the CalmLens comment thread instead of the theme's comments, in classic and block themes alike. Private and draft posts keep WordPress's comments, and a password-protected post shows its thread only once the reader enters the password.
 * **Single sign-on:** readers who are signed in to WordPress comment as themselves, without a second account. Readers who aren't signed in can sign in with a code sent to their email address.
-* **Comment counts:** your theme's comment counts come from CalmLens, cached for a few minutes. If CalmLens can't be reached, pages show WordPress's own counts for a few minutes rather than waiting on it.
-* **Import:** send the existing comments on your public posts to CalmLens with a button on the settings page or with WP-CLI (`wp calmlens-comments import`). Approved comments are published, held ones arrive removed for a moderator to restore, trashed ones as deleted placeholders that keep their replies in place, and spam is left out. A batch that doesn't go through is sent again in smaller batches, and an import that stops carries on from where it stopped. Comments imported before are skipped, or with the update option take their current text and status. Comments longer than CalmLens's 5,000 characters are cut, and the import lists them.
-
-* **WooCommerce reviews:** optionally show moderated CalmLens Reviews on products, with stars and verified buyers.
+* **Comment counts:** your theme's comment counts come from CalmLens, cached for a few minutes. If CalmLens can't be reached, pages show WordPress's own counts.
+* **Import:** send the existing comments on your public posts to CalmLens with a button on the settings page or with WP-CLI (`wp calmlens-comments import`). Approved comments are published, held ones arrive removed for a moderator to restore, trashed ones as deleted placeholders that keep their replies in place, and spam is left out. An import that stops carries on from where it stopped. Comments imported before are skipped, or with the update option take their current text and status. Comments longer than 5,000 characters are cut, and the import lists them.
+* **WooCommerce reviews:** optionally show moderated CalmLens Reviews on products, with stars and verified buyers, and email customers to ask for one.
 
 Comments posted to WordPress's own comment form are refused while CalmLens shows a post's comments, since that form is no longer on the page.
 
@@ -47,7 +46,7 @@ In your WordPress database, as an option that isn't loaded with every page. It i
 
 = How do I change the name or avatar a signed-in user comments with? =
 
-Use the `calmlens_comments_author` filter. It receives the author (`id`, `name`, `avatarUrl`, `email`) and the `WP_User`. Return null to have that user comment as a visitor, or leave out `email` so they get no reply emails. Keep `id` as it is: their imported comments use it. CalmLens imports the avatar address once (again only when it changes), moderates the picture and serves it from its CDN, so readers' browsers never load it from Gravatar or your site. A picture the reader uploaded in the comments takes its place.
+Use the `calmlens_comments_author` filter. It receives the author (`id`, `name`, `avatarUrl`, `email`) and the `WP_User`. Return null to have that user comment as a visitor, or leave out `email` so they get no reply emails. Keep `id` as it is: their imported comments use it. CalmLens copies the avatar, moderates it and serves it from its CDN, so readers' browsers never load it from Gravatar or your site.
 
 `add_filter( 'calmlens_comments_author', function ( $author, $user ) {
 	$author['name'] = $user->first_name ?: $author['name'];
@@ -64,13 +63,17 @@ Only if you turn on **Show CalmLens Reviews on WooCommerce products** in the set
 
 WooCommerce's own reviews are never changed, and turning the setting or the plugin off brings them and their ratings back. Shops where only verified owners can leave reviews keep WooCommerce's reviews.
 
+= Can it ask customers for reviews? =
+
+Yes, with CalmLens Reviews on products. Turn on **Review request** under **WooCommerce → Settings → Emails** and choose how many days after an order is completed to send it. Its links let customers review without an account, marked as verified, and each email has an unsubscribe link. Your shop sends it, like its other emails.
+
 = Does logging out of WordPress sign the reader out of the comments? =
 
-Yes. The next page with comments that the browser opens signs them out and ends their comment session, so the next person on a shared computer can't comment as them.
+Yes. The next page with comments that the browser opens signs them out, so the next person on a shared computer can't comment as them.
 
 = Do pages for signed-in users get cached? =
 
-The page carries a sign-in token for that user, so the plugin defines `DONOTCACHEPAGE` on it, which page caching plugins follow. Visitors who aren't signed in never get a token, so their pages can be cached as usual.
+The page carries a sign-in token for that user, so the plugin defines `DONOTCACHEPAGE` on it, which page caching plugins follow. Other visitors' pages can be cached as usual.
 
 = Can I load the comments script from somewhere else? =
 
@@ -82,7 +85,7 @@ WordPress's own comments and comment form come back, with the comments WordPress
 
 = Can I remove the "Comments by CalmLens" link? =
 
-Yes, with the "Comments by CalmLens link" setting in your CalmLens project. Turning it off is free, but needs a payment method on your CalmLens account; if the payment method is removed, the link returns. The CalmLens service adds the link, not the plugin, and nothing shows until you save a project ID.
+Yes, with the "Comments by CalmLens link" setting in your CalmLens project. Turning it off is free, but needs a payment method on your CalmLens account; if the payment method is removed, the link returns. Nothing shows until you save a project ID.
 
 = What does the import send? =
 
@@ -97,7 +100,7 @@ This plugin connects to CalmLens (https://calmlens.com), which hosts and moderat
 * What a reader writes, and the email address they sign in with if they have no WordPress account, goes from their browser to CalmLens.
 * Before a reader posts or signs in by email, CalmLens can check they are a person with Cloudflare Turnstile, which loads from `challenges.cloudflare.com` in the reader's browser. Your CalmLens project's settings can turn the check before posting off.
 * Comment counts are fetched from `api.calmlens.com` by your server with the post IDs.
-* If you show CalmLens Reviews on WooCommerce products, product pages load the reviews script, a signed-in customer's token says whether they bought the product, your server fetches ratings with the product IDs, and the import sends your reviews.
+* If you show CalmLens Reviews on WooCommerce products, product pages load the reviews script, a signed-in customer's token says whether they bought the product, a customer who opens a review request's link is signed in the same way with their first name, last initial and email address, your server fetches ratings with the product IDs, and the import sends your reviews.
 * The connection test and the import send requests to `api.calmlens.com` with your API key; the import sends your comments as described above.
 * When you use WordPress's personal data export or erasure tools, your server sends the person's email address to `api.calmlens.com` to find, export or erase their comments.
 * Requests from your server name the plugin's version and your site's address.

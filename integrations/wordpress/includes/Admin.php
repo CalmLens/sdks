@@ -171,6 +171,13 @@ final class Admin
                                 <?php if (!Reviews::isSupported()) : ?>
                                     <p class="description"><strong><?php esc_html_e('Products keep WooCommerce\'s reviews with this shop\'s settings. Under WooCommerce → Settings → Products, turn on reviews and star ratings, and turn off "Reviews can only be left by verified owners": CalmLens labels verified buyers but takes reviews from anyone.', 'calmlens-comments'); ?></strong></p>
                                 <?php endif; ?>
+                                <?php if (Reviews::isEnabled()) : ?>
+                                    <p class="description"><?php
+                                        echo ReviewRequests::isEnabled()
+                                            ? esc_html__('Customers are emailed after an order is completed to ask for a review.', 'calmlens-comments')
+                                            : esc_html__('You can email customers after an order is completed to ask for a review. This is off.', 'calmlens-comments');
+                                    ?> <a href="<?php echo esc_url(admin_url('admin.php?page=wc-settings&tab=email&section=' . strtolower(ReviewRequests::EMAIL_KEY))); ?>"><?php esc_html_e('Review request email settings', 'calmlens-comments'); ?></a></p>
+                                <?php endif; ?>
                             </td>
                         </tr>
                     <?php endif; ?>

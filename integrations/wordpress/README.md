@@ -10,7 +10,7 @@ composer check   # PHP lint and PHPStan against the WordPress stubs
 composer test    # PHPUnit
 ```
 
-The plugin's logic (`ClientToken`, `CommentCounts`, `Importer`, `ImportLine`, `Api`) runs without WordPress, and the tests cover it there. The classes that hook into WordPress (`Plugin`, `Reviews`, `Admin`, `Cli`, `WordPressComments`) are checked by PHPStan, and `tests/FakeWordPress.php` and `tests/FakeWooCommerce.php` stand in for the WordPress functions behind which posts show a thread and are imported.
+The plugin's logic (`ClientToken`, `CommentCounts`, `Importer`, `ImportLine`, `Api`) runs without WordPress, and the tests cover it there. The classes that hook into WordPress (`Plugin`, `Reviews`, `ReviewRequests`, `Admin`, `Cli`, `WordPressComments`) are checked by PHPStan, and `tests/FakeWordPress.php` and `tests/FakeWooCommerce.php` stand in for the WordPress functions behind which posts show a thread and are imported.
 
 `tests/fixtures/client-token.json` holds tokens the TypeScript `signClientToken` signed for fixed inputs; the PHP signer must match them byte for byte. `tests/fixtures/client-token.ts` writes it from the CalmLens repository.
 
