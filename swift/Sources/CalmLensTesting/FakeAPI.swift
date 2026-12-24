@@ -281,7 +281,7 @@ final class FakeAPI: @unchecked Sendable {
   }
   static let presetNames: [(String, String)] = [
     ("general-community", "General"), ("children-platform", "Kids"), ("education-support", "Learning and support"),
-    ("wholesome-community", "Teen-safe"),
+    ("wholesome-community", "Teen-safe"), ("dating-app", "Dating"),
   ]
   static let idempotencyKeyPattern = #"\A[\x21-\x7e](?:[\x20-\x7e]{0,253}[\x21-\x7e])?\z"#
   static let hashMatchMinQuality = 50

@@ -1232,6 +1232,7 @@ const (
 	CategoryHate                Category = "hate"
 	CategoryCriminalActivity    Category = "criminal-activity"
 	CategorySpam                Category = "spam"
+	CategoryAISafety            Category = "ai-safety"
 )
 
 // ResultStatus is whether a result was evaluated.

@@ -84,6 +84,10 @@ extension FakeAPI {
     if !categories.isObject {
       try invalid("validation/invalid-type", "settings.categorySettings", MockValidation.at(settings, "categorySettings"))
     }
+    // Like the API, settings without `ai-safety` allow it.
+    if MockValidation.at(categories, "ai-safety") == nil {
+      categories["ai-safety"] = ["action": "allow", "allowances": J.array(), "restrictions": J.array()] as J
+    }
     for category in MockClassification.categories {
       let path = "settings.categorySettings.\(category)"
       let value = MockValidation.at(categories, category)

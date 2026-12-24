@@ -42,8 +42,8 @@ module CalmLens
     # @option options [String] :description
     # @option options [Hash, PolicySettings] :settings `category_settings` with every category, each
     #   with its `action`, `allowances` and `restrictions`, or another policy's `settings`
-    # @option options [String] :preset_id `general-community`, `children-platform`, `education-support`
-    #   or `wholesome-community`
+    # @option options [String] :preset_id `general-community`, `children-platform`, `education-support`,
+    #   `wholesome-community` or `dating-app`
     # @return [Policy]
     def create(**options)
       call(options, __method__) { |api, request| build(Policy, request('POST', '/policies', body: api, request_options: request)) }

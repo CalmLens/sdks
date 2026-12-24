@@ -167,6 +167,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       flaggedCategories: EventFieldDefinition<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -198,7 +199,7 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      flaggedCategories: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[];
+      flaggedCategories: ("ai-safety" | "criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[];
       moderationStatus: "age-restricted" | "allowed" | "blocked" | "limited" | "pending" | "purged";
       automatedStatus?: "age-restricted" | "allowed" | "blocked" | "limited" | "purged" | undefined;
     }>;
@@ -237,6 +238,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
       flaggedCategories: zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -407,6 +409,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       flaggedCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -419,6 +422,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>>;
       reviewerName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       reviewerCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -452,9 +456,9 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
+      flaggedCategories?: ("ai-safety" | "criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
-      reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
+      reviewerCategories?: ("ai-safety" | "criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reason?: "duplicate" | "fake" | "legal" | "misleading" | "off-topic" | "other" | undefined;
       note?: string | null | undefined;
       childAsset?: string | undefined;
@@ -495,6 +499,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
       flaggedCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -507,6 +512,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>;
       reviewerName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       reviewerCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -570,6 +576,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       flaggedCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -582,6 +589,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>>;
       reviewerName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       reviewerCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -615,9 +623,9 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
+      flaggedCategories?: ("ai-safety" | "criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
-      reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
+      reviewerCategories?: ("ai-safety" | "criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reason?: "duplicate" | "fake" | "legal" | "misleading" | "off-topic" | "other" | undefined;
       note?: string | null | undefined;
       childAsset?: string | undefined;
@@ -658,6 +666,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
       flaggedCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -670,6 +679,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>;
       reviewerName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       reviewerCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -733,6 +743,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       flaggedCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -745,6 +756,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>>;
       reviewerName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       reviewerCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -778,9 +790,9 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
+      flaggedCategories?: ("ai-safety" | "criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
-      reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
+      reviewerCategories?: ("ai-safety" | "criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reason?: "duplicate" | "fake" | "legal" | "misleading" | "off-topic" | "other" | undefined;
       note?: string | null | undefined;
       childAsset?: string | undefined;
@@ -821,6 +833,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
       flaggedCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -833,6 +846,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>;
       reviewerName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       reviewerCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -896,6 +910,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       flaggedCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -908,6 +923,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>>;
       reviewerName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       reviewerCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -941,9 +957,9 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
+      flaggedCategories?: ("ai-safety" | "criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
-      reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
+      reviewerCategories?: ("ai-safety" | "criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reason?: "duplicate" | "fake" | "legal" | "misleading" | "off-topic" | "other" | undefined;
       note?: string | null | undefined;
       childAsset?: string | undefined;
@@ -984,6 +1000,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
       flaggedCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -996,6 +1013,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>;
       reviewerName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       reviewerCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -1059,6 +1077,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       flaggedCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -1071,6 +1090,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>>;
       reviewerName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       reviewerCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -1104,9 +1124,9 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
+      flaggedCategories?: ("ai-safety" | "criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
-      reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
+      reviewerCategories?: ("ai-safety" | "criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reason?: "duplicate" | "fake" | "legal" | "misleading" | "off-topic" | "other" | undefined;
       note?: string | null | undefined;
       childAsset?: string | undefined;
@@ -1147,6 +1167,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
       flaggedCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -1159,6 +1180,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>;
       reviewerName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       reviewerCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -1222,6 +1244,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       flaggedCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -1234,6 +1257,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>>;
       reviewerName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       reviewerCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -1282,9 +1306,9 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
+      flaggedCategories?: ("ai-safety" | "criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
-      reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
+      reviewerCategories?: ("ai-safety" | "criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reason?: "duplicate" | "fake" | "legal" | "misleading" | "off-topic" | "other" | undefined;
       note?: string | null | undefined;
       childAsset?: string | undefined;
@@ -1328,6 +1352,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
       flaggedCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -1340,6 +1365,7 @@ declare const EVENT_TYPE_INFO: {
       }>>>;
       reviewerName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       reviewerCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -2234,6 +2260,7 @@ declare const EVENT_TYPE_INFO: {
         uncertain: "uncertain";
       }>>;
       uncertainCategories: EventFieldDefinition<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -2253,7 +2280,7 @@ declare const EVENT_TYPE_INFO: {
       reviewId: string;
       automatedStatus: "age-restricted" | "allowed" | "blocked" | "limited";
       reviewReason: "held" | "reported" | "sampled" | "uncertain";
-      uncertainCategories: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[];
+      uncertainCategories: ("ai-safety" | "criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[];
     }>;
     factInfo: {
       label: string;
@@ -2303,6 +2330,7 @@ declare const EVENT_TYPE_INFO: {
         uncertain: "uncertain";
       }>;
       uncertainCategories: zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -2441,6 +2469,7 @@ declare const EVENT_TYPE_INFO: {
       appliedToAsset: EventFieldDefinition<zod.ZodBoolean>;
       reviewerName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       reviewerCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -2470,7 +2499,7 @@ declare const EVENT_TYPE_INFO: {
       decision: "age-restricted" | "allowed" | "blocked" | "limited" | "purged";
       appliedToAsset: boolean;
       reviewerName?: string | null | undefined;
-      reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
+      reviewerCategories?: ("ai-safety" | "criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reason?: "duplicate" | "fake" | "legal" | "misleading" | "off-topic" | "other" | undefined;
       note: string | null;
     }>;
@@ -2519,6 +2548,7 @@ declare const EVENT_TYPE_INFO: {
       appliedToAsset: zod.ZodBoolean;
       reviewerName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       reviewerCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -3521,6 +3551,7 @@ declare const EVENT_TYPE_INFO: {
         other: "other";
       }>>>;
       removalCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";
@@ -3543,7 +3574,7 @@ declare const EVENT_TYPE_INFO: {
       authorId: string;
       removedBy: "moderation" | "moderator";
       removalReason?: "duplicate" | "fake" | "legal" | "misleading" | "off-topic" | "other" | undefined;
-      removalCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
+      removalCategories?: ("ai-safety" | "criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       postCount: number;
       postCountSequence: number;
     }>;
@@ -3587,6 +3618,7 @@ declare const EVENT_TYPE_INFO: {
         other: "other";
       }>>;
       removalCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "ai-safety": "ai-safety";
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
         hate: "hate";

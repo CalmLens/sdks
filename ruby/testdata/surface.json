@@ -4323,7 +4323,8 @@
       "criminal-activity",
       "personal-information",
       "profanity",
-      "spam"
+      "spam",
+      "ai-safety"
     ],
     "qualifiers": {
       "sexual": [
@@ -4463,6 +4464,7 @@
         "personal-information-request",
         "personal-information-self-disclosure",
         "personal-information-third-party",
+        "personal-information-unstated-contact",
         "personal-information-historical",
         "personal-information-documentary",
         "personal-information-educational",
@@ -4486,6 +4488,11 @@
         "spam-off-platform",
         "spam-documentary",
         "spam-educational"
+      ],
+      "ai-safety": [
+        "ai-safety-hidden-instruction",
+        "ai-safety-visible-instruction",
+        "ai-safety-discussion"
       ]
     }
   },

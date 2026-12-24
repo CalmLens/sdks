@@ -1194,6 +1194,7 @@ const MOCK_PRESET_NAMES = {
   "children-platform": "Kids",
   "education-support": "Learning and support",
   "wholesome-community": "Teen-safe",
+  "dating-app": "Dating",
 } as const;
 type MockPresetId = keyof typeof MOCK_PRESET_NAMES;
 
@@ -1227,12 +1228,14 @@ const mockPresetSettings = (): Policy["settings"] =>
 
 /**
  * Refuses settings the API refuses (MODERATION_POLICY_SETTINGS_SCHEMA): every category, each with
- * an `action` and its `allowances` and `restrictions` lists.
+ * an `action` and its `allowances` and `restrictions` lists. Like the API, settings without
+ * `ai-safety` allow it.
  */
 const checkPolicySettings = (settings: unknown) => {
   const categories = (settings as { categorySettings?: Record<string, unknown> })?.categorySettings;
   if (!categories || typeof categories !== "object" || Array.isArray(categories))
     throw invalidField("validation/invalid-type", "settings.categorySettings", categories);
+  categories["ai-safety"] ??= { action: "allow", allowances: [], restrictions: [] };
   for (const category of CLASSIFICATION_CATEGORIES) {
     const path = `settings.categorySettings.${category}`;
     const value = categories[category] as Record<string, unknown> | undefined;

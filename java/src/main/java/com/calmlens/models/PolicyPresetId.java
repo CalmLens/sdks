@@ -9,6 +9,7 @@ public enum PolicyPresetId implements ApiEnum {
   WHOLESOME_COMMUNITY("wholesome-community"),
   EDUCATION_SUPPORT("education-support"),
   CHILDREN_PLATFORM("children-platform"),
+  DATING_APP("dating-app"),
   /** A value this SDK version doesn't know. It can't be sent. */
   UNKNOWN(null);
 

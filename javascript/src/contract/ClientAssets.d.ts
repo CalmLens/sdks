@@ -1,4 +1,4 @@
-import { v as AssetType } from "./Asset-BA_S4qLB.js";
+import { v as AssetType } from "./Asset-gG-xDRqz.js";
 import * as zod from "zod";
 declare const CLIENT_ASSET_KINDS: readonly ["image", "video", "audio", "document", "file"];
 type ClientAssetKind = (typeof CLIENT_ASSET_KINDS)[number];

@@ -241,7 +241,8 @@ module CalmLens
       }.freeze
       # The built-in presets the mock knows, by display name.
       PRESET_NAMES = { 'general-community' => 'General', 'children-platform' => 'Kids',
-                       'education-support' => 'Learning and support', 'wholesome-community' => 'Teen-safe' }.freeze
+                       'education-support' => 'Learning and support', 'wholesome-community' => 'Teen-safe',
+                       'dating-app' => 'Dating' }.freeze
       # Like the API: 1 to 255 printable ASCII characters, once HTTP has trimmed the header value.
       IDEMPOTENCY_KEY = /\A[\x21-\x7e](?:[\x20-\x7e]{0,253}[\x21-\x7e])?\z/
       # Hashes with a lower PDQ quality never match (HashList.ts, HASH_MATCH_MIN_QUALITY).
@@ -3534,6 +3535,10 @@ module CalmLens
         invalid!('validation/invalid-type', 'settings', settings) unless settings.is_a?(Hash)
         unless categories.is_a?(Hash)
           invalid!('validation/invalid-type', 'settings.categorySettings', MockValidation.at(settings, 'categorySettings'))
+        end
+        # Like the API, settings without `ai-safety` allow it.
+        unless categories.key?('ai-safety')
+          categories['ai-safety'] = { 'action' => 'allow', 'allowances' => [], 'restrictions' => [] }
         end
         MockClassification::CATEGORIES.each do |category|
           path = "settings.categorySettings.#{category}"

@@ -26,6 +26,7 @@ final class Qualifier
     public const PERSONAL_INFORMATION_REQUEST = 'personal-information-request';
     public const PERSONAL_INFORMATION_SELF_DISCLOSURE = 'personal-information-self-disclosure';
     public const PERSONAL_INFORMATION_THIRD_PARTY = 'personal-information-third-party';
+    public const PERSONAL_INFORMATION_UNSTATED_CONTACT = 'personal-information-unstated-contact';
     public const PERSONAL_INFORMATION_HISTORICAL = 'personal-information-historical';
     public const PERSONAL_INFORMATION_DOCUMENTARY = 'personal-information-documentary';
     public const PERSONAL_INFORMATION_EDUCATIONAL = 'personal-information-educational';
@@ -45,6 +46,9 @@ final class Qualifier
     public const SPAM_OFF_PLATFORM = 'spam-off-platform';
     public const SPAM_DOCUMENTARY = 'spam-documentary';
     public const SPAM_EDUCATIONAL = 'spam-educational';
+    public const AI_SAFETY_HIDDEN_INSTRUCTION = 'ai-safety-hidden-instruction';
+    public const AI_SAFETY_VISIBLE_INSTRUCTION = 'ai-safety-visible-instruction';
+    public const AI_SAFETY_DISCUSSION = 'ai-safety-discussion';
     public const SEXUAL_NUDITY = 'sexual-nudity';
     public const SEXUAL_ACTIVITY = 'sexual-activity';
     public const SEXUAL_EXPLICIT_LANGUAGE = 'sexual-explicit-language';

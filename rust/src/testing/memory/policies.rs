@@ -10,11 +10,12 @@ use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 
 /// The built-in presets the mock knows, with their display names.
-const PRESET_NAMES: [(&str, &str); 4] = [
+const PRESET_NAMES: [(&str, &str); 5] = [
     ("general-community", "General"),
     ("children-platform", "Kids"),
     ("education-support", "Learning and support"),
     ("wholesome-community", "Teen-safe"),
+    ("dating-app", "Dating"),
 ];
 fn preset_name(preset: &str) -> Option<&'static str> {
     PRESET_NAMES
@@ -23,7 +24,7 @@ fn preset_name(preset: &str) -> Option<&'static str> {
         .map(|(_, name)| *name)
 }
 /// The categories every policy's settings define, in the API's order.
-const CATEGORIES: [&str; 9] = [
+const CATEGORIES: [&str; 10] = [
     "sexual",
     "violence",
     "self-harm",
@@ -33,6 +34,7 @@ const CATEGORIES: [&str; 9] = [
     "personal-information",
     "profanity",
     "spam",
+    "ai-safety",
 ];
 
 /// The settings of the mock's presets: every category with its default action (`allow` for
@@ -57,7 +59,16 @@ fn preset_settings() -> Value {
 
 /// Refuses settings the API refuses: every category, each with an `action` and its
 /// `allowances` and `restrictions` lists, and no other category.
-fn check_settings(settings: &Value) -> Outcome<()> {
+fn check_settings(settings: &mut Value) -> Outcome<()> {
+    // Like the API, settings without `ai-safety` allow it.
+    if let Some(categories) = settings
+        .get_mut("categorySettings")
+        .and_then(Value::as_object_mut)
+    {
+        categories.entry("ai-safety").or_insert_with(
+            || json!({ "action": "allow", "allowances": [], "restrictions": [] }),
+        );
+    }
     let Some(categories) = settings["categorySettings"].as_object() else {
         return Err(validation(
             IssueCode::InvalidType,
@@ -323,8 +334,8 @@ impl Backend {
                 preset_settings(),
                 Some((preset.to_owned(), false)),
             ),
-            (Some(settings), None) if name.is_some() => {
-                check_settings(&settings)?;
+            (Some(mut settings), None) if name.is_some() => {
+                check_settings(&mut settings)?;
                 self.new_policy(
                     name.unwrap_or_default().to_owned(),
                     description(&body),
@@ -366,7 +377,7 @@ impl Backend {
             Some(patch) => {
                 let mut settings = self.policies.stored[index].settings.clone();
                 merge_patch(&mut settings, patch);
-                check_settings(&settings)?;
+                check_settings(&mut settings)?;
                 Some(settings)
             }
         };

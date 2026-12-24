@@ -6220,7 +6220,8 @@ final class MockApi {
 
   /** The built-in presets the mock knows, by display name. */
   private static final Map<String, String> PRESET_NAMES = Map.of("general-community", "General",
-      "children-platform", "Kids", "education-support", "Learning and support", "wholesome-community", "Teen-safe");
+      "children-platform", "Kids", "education-support", "Learning and support", "wholesome-community", "Teen-safe",
+      "dating-app", "Dating");
 
   /**
    * Stored policies in the API's shape, without {@code projectIds}, with {@code preset} as {@code
@@ -6261,12 +6262,20 @@ final class MockApi {
   /**
    * Refuses settings the API refuses (MODERATION_POLICY_SETTINGS_SCHEMA): every category, each with
    * an {@code action} and its {@code allowances} and {@code restrictions} lists, and no others.
+   * Like the API, settings without {@code ai-safety} allow it.
    */
   private static void checkPolicySettings(JsonElement settings) throws Failure {
     if (settings == null || !settings.isJsonObject()) throw Failure.validation("validation/invalid-type", "settings", settings);
     JsonElement categories = settings.getAsJsonObject().get("categorySettings");
     if (categories == null || !categories.isJsonObject()) throw Failure.validation("validation/invalid-type", "settings.categorySettings", categories);
     JsonObject byCategory = categories.getAsJsonObject();
+    if (!byCategory.has("ai-safety")) {
+      JsonObject allowed = new JsonObject();
+      allowed.addProperty("action", "allow");
+      allowed.add("allowances", new JsonArray());
+      allowed.add("restrictions", new JsonArray());
+      byCategory.add("ai-safety", allowed);
+    }
     for (String category : MockClassification.CATEGORIES) {
       String path = "settings.categorySettings." + category;
       JsonElement value = byCategory.get(category);

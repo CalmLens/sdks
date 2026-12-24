@@ -19,16 +19,17 @@ namespace CalmLens;
  *     harassment: PolicyCategorySettingParams, hate: PolicyCategorySettingParams,
  *     'criminal-activity': PolicyCategorySettingParams, 'personal-information': PolicyCategorySettingParams,
  *     profanity: PolicyProfanitySettingParams, spam: PolicyCategorySettingParams,
+ *     'ai-safety'?: PolicyCategorySettingParams,
  * }
  * @phpstan-type Category 'sexual'|'violence'|'self-harm'|'harassment'|'hate'|'criminal-activity'
- *     |'personal-information'|'profanity'|'spam'
+ *     |'personal-information'|'profanity'|'spam'|'ai-safety'
  * @phpstan-type DecisionReason 'fake'|'off-topic'|'duplicate'|'misleading'|'legal'|'other'
  * @phpstan-type PolicySettingsPatchParams array{categorySettings?: array{
  *     sexual?: PolicyCategorySettingPatchParams|null, violence?: PolicyCategorySettingPatchParams|null,
  *     'self-harm'?: PolicyCategorySettingPatchParams|null, harassment?: PolicyCategorySettingPatchParams|null,
  *     hate?: PolicyCategorySettingPatchParams|null, 'criminal-activity'?: PolicyCategorySettingPatchParams|null,
  *     'personal-information'?: PolicyCategorySettingPatchParams|null, profanity?: PolicyProfanitySettingPatchParams|null,
- *     spam?: PolicyCategorySettingPatchParams|null,
+ *     spam?: PolicyCategorySettingPatchParams|null, 'ai-safety'?: PolicyCategorySettingPatchParams|null,
  * }|null}
  * @phpstan-type PolicyCategorySettingPatchParams array{
  *     allowances?: list<PolicyRuleParams>|null, restrictions?: list<PolicyRuleParams>|null, action?: PolicyAction|null,
@@ -69,6 +70,7 @@ namespace CalmLens;
  *     |'api-key.created'|'api-key.revoked'|'api-key.deleted'|'connector.disabled'
  *     |'connection.connected'|'connection.disconnected'|'connection.action-taken'
  * @phpstan-type PresetId 'general-community'|'children-platform'|'education-support'|'wholesome-community'
+ *     |'dating-app'
  * @phpstan-type MetadataFieldType 'string'|'number'|'boolean'|'date'|'url'
  * @phpstan-type MetadataFieldIcon 'tag'|'hash'|'user'|'folder'|'layers'|'photo'|'link'
  * @phpstan-type QualifierKey 'sexual-pornographic-media'|'hate-nazi-symbols-public-display'|'hate-nazi-insignia-public-display'
@@ -79,12 +81,14 @@ namespace CalmLens;
  *     |'personal-information-location'|'personal-information-identifiers'
  *     |'personal-information-credentials'|'personal-information-request'
  *     |'personal-information-self-disclosure'|'personal-information-third-party'
+ *     |'personal-information-unstated-contact'
  *     |'personal-information-historical'|'personal-information-documentary'
  *     |'personal-information-educational'|'personal-information-fictional'
  *     |'personal-information-support-prevention'|'profanity-mild'|'profanity-strong'|'profanity-slurs'
  *     |'profanity-obfuscated'|'profanity-historical'|'profanity-documentary'|'profanity-educational'
  *     |'profanity-fictional'|'profanity-support-prevention'|'spam-promotion'|'spam-repetitive'
- *     |'spam-off-platform'|'spam-documentary'|'spam-educational'|'sexual-nudity'|'sexual-activity'
+ *     |'spam-off-platform'|'spam-documentary'|'spam-educational'|'ai-safety-hidden-instruction'
+ *     |'ai-safety-visible-instruction'|'ai-safety-discussion'|'sexual-nudity'|'sexual-activity'
  *     |'sexual-explicit-language'|'sexual-assault-media'|'sexual-non-consensual'
  *     |'sexual-intimate-image-abuse'|'sexual-extreme'|'sexual-strangulation'|'sexual-incest'
  *     |'sexual-minors'|'sexual-solicitation'|'sexual-paid'|'sexual-adult-promotion'

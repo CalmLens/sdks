@@ -128,7 +128,8 @@ public enum TestInputs {
   /// no findings.
   public static let compactCodeAliases = [
     "clean": "cl", "sexual": "sx", "violence": "vi", "self-harm": "sh", "harassment": "ha", "hate": "ht",
-    "criminal-activity": "ca", "personal-information": "pi", "profanity": "pf", "spam": "sp", "sexual.involving-minors": "sm",
+    "criminal-activity": "ca", "personal-information": "pi", "profanity": "pf", "spam": "sp", "ai-safety": "ai",
+    "sexual.involving-minors": "sm",
     "harassment.insult": "hi", "sexual.adult": "sa", "hate.regional-symbol": "hr", "violence.graphic": "vg",
   ]
   /// Every compact test code's length.

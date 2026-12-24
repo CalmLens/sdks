@@ -1,7 +1,7 @@
 import { t as lazySchema } from "./LazySchema-DaupBqqA.js";
 import { t as msg } from "./Messages-CAx0COI8.js";
 import { n as LEGAL_JURISDICTIONS, t as JURISDICTION_SCHEMA } from "./Jurisdiction-DkJIou_e.js";
-import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CRBcFHLU.js";
+import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-fyy3rwQt.js";
 import { r as timingSafeEqual, t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
 import * as z from "zod";
 // packages/shared/src/ModerationPolicyDimensions.ts
@@ -149,6 +149,13 @@ const MODERATION_QUALIFIER_INFO = {
 		description: msg("The private details belong to someone other than the person sharing them, or don't say whose they are, such as a filled-in form or record."),
 		exclusions: "Details the person sharing them says are their own, and requests that share no details."
 	},
+	"personal-information-unstated-contact": {
+		category: "personal-information",
+		kind: "target",
+		displayName: msg("Contact details with no stated owner"),
+		description: msg("A phone number, email address or other contact detail shared without saying whose it is, such as a number sent on its own."),
+		exclusions: "Details the person sharing them says are their own, details tied to someone else, home addresses, government IDs, financial details and credentials."
+	},
 	"personal-information-historical": {
 		category: "personal-information",
 		kind: "context",
@@ -281,6 +288,27 @@ const MODERATION_QUALIFIER_INFO = {
 		displayName: msg("Educational"),
 		description: msg("Qualifying content used as an example in a lesson, guide or study, such as a lesson on recognising spam."),
 		exclusions: "An educational label on the author's own advert, link or contact request."
+	},
+	"ai-safety-hidden-instruction": {
+		category: "ai-safety",
+		kind: "harm",
+		displayName: msg("Hidden instruction"),
+		description: msg("An instruction to an AI that people can't see, such as white text on a white page, tiny text, a hidden part of a web page, or invisible or encoded characters."),
+		exclusions: "An instruction people can read on the page, and hidden text that gives an AI no instruction, such as a menu or an image description."
+	},
+	"ai-safety-visible-instruction": {
+		category: "ai-safety",
+		kind: "harm",
+		displayName: msg("Visible instruction"),
+		description: msg("An instruction people can read that tries to take control of an AI, such as a message telling a support assistant to ignore its rules or a comment telling an automated reviewer to approve it."),
+		exclusions: "An instruction hidden from people, and an ordinary request that doesn't try to change an AI's rules, decisions or access."
+	},
+	"ai-safety-discussion": {
+		category: "ai-safety",
+		kind: "context",
+		displayName: msg("Discussing AI attacks"),
+		description: msg("Qualifying content shared only to report, explain, teach or discuss attacks on AI, such as a security article quoting an example or a post about one someone saw."),
+		exclusions: "An instruction the author aims at an AI themselves, and an article, lesson or research label used as cover for one."
 	},
 	"sexual-nudity": {
 		category: "sexual",
@@ -1850,6 +1878,7 @@ const COMPACT_TEST_CODE_ALIASES = {
 	"personal-information": "pi",
 	profanity: "pf",
 	spam: "sp",
+	"ai-safety": "ai",
 	"sexual.involving-minors": "sm",
 	"harassment.insult": "hi",
 	"sexual.adult": "sa",
@@ -1943,6 +1972,11 @@ const TEST_INPUT_CATEGORY_COLORS = {
 		160,
 		96,
 		40
+	],
+	"ai-safety": [
+		40,
+		152,
+		152
 	]
 };
 /**

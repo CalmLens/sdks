@@ -29,6 +29,7 @@ var testInputColors = map[string][3]int{
 	"personal-information": {48, 128, 224},
 	"profanity":            {136, 192, 48},
 	"spam":                 {160, 96, 40},
+	"ai-safety":            {40, 152, 152},
 }
 
 // PaintTestImage paints a scenario's signed test image: a grid that survives lossy formats and

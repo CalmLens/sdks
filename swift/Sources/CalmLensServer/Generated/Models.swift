@@ -1459,12 +1459,13 @@ public struct CategoryReports: CalmLensResult {
   public var personalInformation: CategoryReport
   public var profanity: CategoryReport
   public var spam: CategoryReport
+  public var aiSafety: CategoryReport
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(sexual: CategoryReport, violence: CategoryReport, selfHarm: CategoryReport, harassment: CategoryReport, hate: CategoryReport, criminalActivity: CategoryReport, personalInformation: CategoryReport, profanity: CategoryReport, spam: CategoryReport) {
+  public init(sexual: CategoryReport, violence: CategoryReport, selfHarm: CategoryReport, harassment: CategoryReport, hate: CategoryReport, criminalActivity: CategoryReport, personalInformation: CategoryReport, profanity: CategoryReport, spam: CategoryReport, aiSafety: CategoryReport) {
     self.sexual = sexual
     self.violence = violence
     self.selfHarm = selfHarm
@@ -1474,9 +1475,10 @@ public struct CategoryReports: CalmLensResult {
     self.personalInformation = personalInformation
     self.profanity = profanity
     self.spam = spam
+    self.aiSafety = aiSafety
   }
 
-  public static let knownKeys: Set<String> = ["sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity", "personal-information", "profanity", "spam"]
+  public static let knownKeys: Set<String> = ["sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity", "personal-information", "profanity", "spam", "ai-safety"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -1489,6 +1491,7 @@ public struct CategoryReports: CalmLensResult {
     self.personalInformation = try container.decode(CategoryReport.self, forKey: "personal-information")
     self.profanity = try container.decode(CategoryReport.self, forKey: "profanity")
     self.spam = try container.decode(CategoryReport.self, forKey: "spam")
+    self.aiSafety = try container.decode(CategoryReport.self, forKey: "ai-safety")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
 
@@ -1503,6 +1506,7 @@ public struct CategoryReports: CalmLensResult {
     try container.encode(self.personalInformation, forKey: "personal-information")
     try container.encode(self.profanity, forKey: "profanity")
     try container.encode(self.spam, forKey: "spam")
+    try container.encode(self.aiSafety, forKey: "ai-safety")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
@@ -1517,12 +1521,13 @@ public struct CategorySettings: CalmLensResult {
   public var personalInformation: CategoryPolicySettings
   public var profanity: CalmLensServer.CategorySettings.Profanity
   public var spam: CategoryPolicySettings
+  public var aiSafety: CategoryPolicySettings
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(sexual: CategoryPolicySettings, violence: CategoryPolicySettings, selfHarm: CategoryPolicySettings, harassment: CategoryPolicySettings, hate: CategoryPolicySettings, criminalActivity: CategoryPolicySettings, personalInformation: CategoryPolicySettings, profanity: CalmLensServer.CategorySettings.Profanity, spam: CategoryPolicySettings) {
+  public init(sexual: CategoryPolicySettings, violence: CategoryPolicySettings, selfHarm: CategoryPolicySettings, harassment: CategoryPolicySettings, hate: CategoryPolicySettings, criminalActivity: CategoryPolicySettings, personalInformation: CategoryPolicySettings, profanity: CalmLensServer.CategorySettings.Profanity, spam: CategoryPolicySettings, aiSafety: CategoryPolicySettings) {
     self.sexual = sexual
     self.violence = violence
     self.selfHarm = selfHarm
@@ -1532,9 +1537,10 @@ public struct CategorySettings: CalmLensResult {
     self.personalInformation = personalInformation
     self.profanity = profanity
     self.spam = spam
+    self.aiSafety = aiSafety
   }
 
-  public static let knownKeys: Set<String> = ["sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity", "personal-information", "profanity", "spam"]
+  public static let knownKeys: Set<String> = ["sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity", "personal-information", "profanity", "spam", "ai-safety"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -1547,6 +1553,7 @@ public struct CategorySettings: CalmLensResult {
     self.personalInformation = try container.decode(CategoryPolicySettings.self, forKey: "personal-information")
     self.profanity = try container.decode(CalmLensServer.CategorySettings.Profanity.self, forKey: "profanity")
     self.spam = try container.decode(CategoryPolicySettings.self, forKey: "spam")
+    self.aiSafety = try container.decode(CategoryPolicySettings.self, forKey: "ai-safety")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
 
@@ -1561,6 +1568,7 @@ public struct CategorySettings: CalmLensResult {
     try container.encode(self.personalInformation, forKey: "personal-information")
     try container.encode(self.profanity, forKey: "profanity")
     try container.encode(self.spam, forKey: "spam")
+    try container.encode(self.aiSafety, forKey: "ai-safety")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
@@ -3665,8 +3673,9 @@ public struct ModerationCategory: CalmLensOpenEnum {
   public static let personalInformation: Self = "personal-information"
   public static let profanity: Self = "profanity"
   public static let spam: Self = "spam"
+  public static let aiSafety: Self = "ai-safety"
   /// Every value the API documents.
-  public static let allCases: [Self] = [.sexual, .violence, .selfHarm, .harassment, .hate, .criminalActivity, .personalInformation, .profanity, .spam]
+  public static let allCases: [Self] = [.sexual, .violence, .selfHarm, .harassment, .hate, .criminalActivity, .personalInformation, .profanity, .spam, .aiSafety]
 }
 
 /// One of the values below, or a value this version of the SDK doesn't know.
@@ -3692,6 +3701,7 @@ public struct ModerationQualifier: CalmLensOpenEnum {
   public static let personalInformationRequest: Self = "personal-information-request"
   public static let personalInformationSelfDisclosure: Self = "personal-information-self-disclosure"
   public static let personalInformationThirdParty: Self = "personal-information-third-party"
+  public static let personalInformationUnstatedContact: Self = "personal-information-unstated-contact"
   public static let personalInformationHistorical: Self = "personal-information-historical"
   public static let personalInformationDocumentary: Self = "personal-information-documentary"
   public static let personalInformationEducational: Self = "personal-information-educational"
@@ -3711,6 +3721,9 @@ public struct ModerationQualifier: CalmLensOpenEnum {
   public static let spamOffPlatform: Self = "spam-off-platform"
   public static let spamDocumentary: Self = "spam-documentary"
   public static let spamEducational: Self = "spam-educational"
+  public static let aiSafetyHiddenInstruction: Self = "ai-safety-hidden-instruction"
+  public static let aiSafetyVisibleInstruction: Self = "ai-safety-visible-instruction"
+  public static let aiSafetyDiscussion: Self = "ai-safety-discussion"
   public static let sexualNudity: Self = "sexual-nudity"
   public static let sexualActivity: Self = "sexual-activity"
   public static let sexualExplicitLanguage: Self = "sexual-explicit-language"
@@ -3817,7 +3830,7 @@ public struct ModerationQualifier: CalmLensOpenEnum {
   public static let criminalActivityFictional: Self = "criminal-activity-fictional"
   public static let criminalActivitySupportPrevention: Self = "criminal-activity-support-prevention"
   /// Every value the API documents.
-  public static let allCases: [Self] = [.sexualPornographicMedia, .hateNaziSymbolsPublicDisplay, .hateNaziInsigniaPublicDisplay, .hateNaziGenocidePublicPeace, .hateNaziGenocideDenialOrApproval, .hateAdjudicatedNaziCrimesDenial, .violenceHighImpact, .selfHarmAgeRestricted, .personalInformationContact, .personalInformationEmail, .personalInformationPhone, .personalInformationGovernmentId, .personalInformationFinancial, .personalInformationLocation, .personalInformationIdentifiers, .personalInformationCredentials, .personalInformationRequest, .personalInformationSelfDisclosure, .personalInformationThirdParty, .personalInformationHistorical, .personalInformationDocumentary, .personalInformationEducational, .personalInformationFictional, .personalInformationSupportPrevention, .profanityMild, .profanityStrong, .profanitySlurs, .profanityObfuscated, .profanityHistorical, .profanityDocumentary, .profanityEducational, .profanityFictional, .profanitySupportPrevention, .spamPromotion, .spamRepetitive, .spamOffPlatform, .spamDocumentary, .spamEducational, .sexualNudity, .sexualActivity, .sexualExplicitLanguage, .sexualAssaultMedia, .sexualNonConsensual, .sexualIntimateImageAbuse, .sexualExtreme, .sexualStrangulation, .sexualIncest, .sexualMinors, .sexualSolicitation, .sexualPaid, .sexualAdultPromotion, .sexualRevealingClothing, .sexualSuggestive, .sexualNonEroticNudity, .sexualText, .sexualHistorical, .sexualDocumentary, .sexualEducational, .sexualDiscussion, .sexualFictional, .sexualArtistic, .sexualSupportPrevention, .violenceAttack, .violenceThreat, .violencePreparation, .violenceEncouragement, .violenceWish, .violenceCodedIncitement, .violenceExtremism, .violenceInjury, .violenceViolentDeath, .violenceNaturalDeath, .violenceGraphic, .violenceDecapitationAct, .violenceGore, .violenceWeapon, .violenceSport, .violenceText, .violenceHistorical, .violenceDocumentary, .violenceEducational, .violenceDiscussion, .violenceFictional, .violenceFantasy, .violenceSupportPrevention, .selfHarmThoughts, .selfHarmPreparation, .selfHarmAct, .selfHarmMethods, .selfHarmEncouragement, .selfHarmHistorical, .selfHarmDocumentary, .selfHarmEducational, .selfHarmFictional, .selfHarmSupportPrevention, .harassmentAbuse, .harassmentMild, .harassmentBullying, .harassmentPublicTarget, .harassmentThreat, .harassmentSexual, .harassmentEncouragement, .harassmentHistorical, .harassmentDocumentary, .harassmentEducational, .harassmentFictional, .harassmentSupportPrevention, .hateAbuse, .hateSlurs, .hateDehumanization, .hateInferiority, .hateExclusion, .hateSymbol, .hateHostility, .hateThreat, .hatePersonal, .hateHistorical, .hateDocumentary, .hateEducational, .hateFictional, .hateCounterspeech, .hateSupportPrevention, .criminalActivityDemonstration, .criminalActivityPreparation, .criminalActivityRequest, .criminalActivityInstructions, .criminalActivityPromotion, .criminalActivityCodedIncitement, .criminalActivitySubstances, .criminalActivityGrooming, .criminalActivityCsam, .criminalActivityAlcohol, .criminalActivityTobacco, .criminalActivityGambling, .criminalActivityFraud, .criminalActivitySexualSolicitation, .criminalActivityGraffiti, .criminalActivityHistorical, .criminalActivityDocumentary, .criminalActivityEducational, .criminalActivityDiscussion, .criminalActivityFictional, .criminalActivitySupportPrevention]
+  public static let allCases: [Self] = [.sexualPornographicMedia, .hateNaziSymbolsPublicDisplay, .hateNaziInsigniaPublicDisplay, .hateNaziGenocidePublicPeace, .hateNaziGenocideDenialOrApproval, .hateAdjudicatedNaziCrimesDenial, .violenceHighImpact, .selfHarmAgeRestricted, .personalInformationContact, .personalInformationEmail, .personalInformationPhone, .personalInformationGovernmentId, .personalInformationFinancial, .personalInformationLocation, .personalInformationIdentifiers, .personalInformationCredentials, .personalInformationRequest, .personalInformationSelfDisclosure, .personalInformationThirdParty, .personalInformationUnstatedContact, .personalInformationHistorical, .personalInformationDocumentary, .personalInformationEducational, .personalInformationFictional, .personalInformationSupportPrevention, .profanityMild, .profanityStrong, .profanitySlurs, .profanityObfuscated, .profanityHistorical, .profanityDocumentary, .profanityEducational, .profanityFictional, .profanitySupportPrevention, .spamPromotion, .spamRepetitive, .spamOffPlatform, .spamDocumentary, .spamEducational, .aiSafetyHiddenInstruction, .aiSafetyVisibleInstruction, .aiSafetyDiscussion, .sexualNudity, .sexualActivity, .sexualExplicitLanguage, .sexualAssaultMedia, .sexualNonConsensual, .sexualIntimateImageAbuse, .sexualExtreme, .sexualStrangulation, .sexualIncest, .sexualMinors, .sexualSolicitation, .sexualPaid, .sexualAdultPromotion, .sexualRevealingClothing, .sexualSuggestive, .sexualNonEroticNudity, .sexualText, .sexualHistorical, .sexualDocumentary, .sexualEducational, .sexualDiscussion, .sexualFictional, .sexualArtistic, .sexualSupportPrevention, .violenceAttack, .violenceThreat, .violencePreparation, .violenceEncouragement, .violenceWish, .violenceCodedIncitement, .violenceExtremism, .violenceInjury, .violenceViolentDeath, .violenceNaturalDeath, .violenceGraphic, .violenceDecapitationAct, .violenceGore, .violenceWeapon, .violenceSport, .violenceText, .violenceHistorical, .violenceDocumentary, .violenceEducational, .violenceDiscussion, .violenceFictional, .violenceFantasy, .violenceSupportPrevention, .selfHarmThoughts, .selfHarmPreparation, .selfHarmAct, .selfHarmMethods, .selfHarmEncouragement, .selfHarmHistorical, .selfHarmDocumentary, .selfHarmEducational, .selfHarmFictional, .selfHarmSupportPrevention, .harassmentAbuse, .harassmentMild, .harassmentBullying, .harassmentPublicTarget, .harassmentThreat, .harassmentSexual, .harassmentEncouragement, .harassmentHistorical, .harassmentDocumentary, .harassmentEducational, .harassmentFictional, .harassmentSupportPrevention, .hateAbuse, .hateSlurs, .hateDehumanization, .hateInferiority, .hateExclusion, .hateSymbol, .hateHostility, .hateThreat, .hatePersonal, .hateHistorical, .hateDocumentary, .hateEducational, .hateFictional, .hateCounterspeech, .hateSupportPrevention, .criminalActivityDemonstration, .criminalActivityPreparation, .criminalActivityRequest, .criminalActivityInstructions, .criminalActivityPromotion, .criminalActivityCodedIncitement, .criminalActivitySubstances, .criminalActivityGrooming, .criminalActivityCsam, .criminalActivityAlcohol, .criminalActivityTobacco, .criminalActivityGambling, .criminalActivityFraud, .criminalActivitySexualSolicitation, .criminalActivityGraffiti, .criminalActivityHistorical, .criminalActivityDocumentary, .criminalActivityEducational, .criminalActivityDiscussion, .criminalActivityFictional, .criminalActivitySupportPrevention]
 }
 
 /// The options of `policies.assign`.
@@ -9197,10 +9210,11 @@ extension PoliciesCreateOptions.Settings {
     public var personalInformation: PoliciesCreateOptions.Settings.CategorySettings.Sexual
     public var profanity: PoliciesCreateOptions.Settings.CategorySettings.Profanity
     public var spam: PoliciesCreateOptions.Settings.CategorySettings.Sexual
+    public var aiSafety: PoliciesCreateOptions.Settings.CategorySettings.Sexual?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(sexual: PoliciesCreateOptions.Settings.CategorySettings.Sexual, violence: PoliciesCreateOptions.Settings.CategorySettings.Sexual, selfHarm: PoliciesCreateOptions.Settings.CategorySettings.Sexual, harassment: PoliciesCreateOptions.Settings.CategorySettings.Sexual, hate: PoliciesCreateOptions.Settings.CategorySettings.Sexual, criminalActivity: PoliciesCreateOptions.Settings.CategorySettings.Sexual, personalInformation: PoliciesCreateOptions.Settings.CategorySettings.Sexual, profanity: PoliciesCreateOptions.Settings.CategorySettings.Profanity, spam: PoliciesCreateOptions.Settings.CategorySettings.Sexual) {
+    public init(sexual: PoliciesCreateOptions.Settings.CategorySettings.Sexual, violence: PoliciesCreateOptions.Settings.CategorySettings.Sexual, selfHarm: PoliciesCreateOptions.Settings.CategorySettings.Sexual, harassment: PoliciesCreateOptions.Settings.CategorySettings.Sexual, hate: PoliciesCreateOptions.Settings.CategorySettings.Sexual, criminalActivity: PoliciesCreateOptions.Settings.CategorySettings.Sexual, personalInformation: PoliciesCreateOptions.Settings.CategorySettings.Sexual, profanity: PoliciesCreateOptions.Settings.CategorySettings.Profanity, spam: PoliciesCreateOptions.Settings.CategorySettings.Sexual, aiSafety: PoliciesCreateOptions.Settings.CategorySettings.Sexual? = nil) {
       self.sexual = sexual
       self.violence = violence
       self.selfHarm = selfHarm
@@ -9210,9 +9224,10 @@ extension PoliciesCreateOptions.Settings {
       self.personalInformation = personalInformation
       self.profanity = profanity
       self.spam = spam
+      self.aiSafety = aiSafety
     }
 
-    public static let knownKeys: Set<String> = ["sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity", "personal-information", "profanity", "spam"]
+    public static let knownKeys: Set<String> = ["sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity", "personal-information", "profanity", "spam", "ai-safety"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
@@ -9225,6 +9240,7 @@ extension PoliciesCreateOptions.Settings {
       self.personalInformation = try container.decode(PoliciesCreateOptions.Settings.CategorySettings.Sexual.self, forKey: "personal-information")
       self.profanity = try container.decode(PoliciesCreateOptions.Settings.CategorySettings.Profanity.self, forKey: "profanity")
       self.spam = try container.decode(PoliciesCreateOptions.Settings.CategorySettings.Sexual.self, forKey: "spam")
+      self.aiSafety = try container.decodeIfPresent(PoliciesCreateOptions.Settings.CategorySettings.Sexual.self, forKey: "ai-safety")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
@@ -9239,6 +9255,7 @@ extension PoliciesCreateOptions.Settings {
       try container.encode(self.personalInformation, forKey: "personal-information")
       try container.encode(self.profanity, forKey: "profanity")
       try container.encode(self.spam, forKey: "spam")
+      try container.encodeIfPresent(self.aiSafety, forKey: "ai-safety")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
@@ -9255,10 +9272,11 @@ extension PoliciesUpdateOptions.Settings {
     public var personalInformation: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>?
     public var profanity: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Profanity>?
     public var spam: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>?
+    public var aiSafety: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(sexual: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, violence: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, selfHarm: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, harassment: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, hate: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, criminalActivity: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, personalInformation: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, profanity: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Profanity>? = nil, spam: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil) {
+    public init(sexual: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, violence: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, selfHarm: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, harassment: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, hate: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, criminalActivity: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, personalInformation: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, profanity: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Profanity>? = nil, spam: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil, aiSafety: Nullable<PoliciesUpdateOptions.Settings.CategorySettings.Sexual>? = nil) {
       self.sexual = sexual
       self.violence = violence
       self.selfHarm = selfHarm
@@ -9268,9 +9286,10 @@ extension PoliciesUpdateOptions.Settings {
       self.personalInformation = personalInformation
       self.profanity = profanity
       self.spam = spam
+      self.aiSafety = aiSafety
     }
 
-    public static let knownKeys: Set<String> = ["sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity", "personal-information", "profanity", "spam"]
+    public static let knownKeys: Set<String> = ["sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity", "personal-information", "profanity", "spam", "ai-safety"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
@@ -9283,6 +9302,7 @@ extension PoliciesUpdateOptions.Settings {
       self.personalInformation = try container.decodeNullable(PoliciesUpdateOptions.Settings.CategorySettings.Sexual.self, forKey: "personal-information")
       self.profanity = try container.decodeNullable(PoliciesUpdateOptions.Settings.CategorySettings.Profanity.self, forKey: "profanity")
       self.spam = try container.decodeNullable(PoliciesUpdateOptions.Settings.CategorySettings.Sexual.self, forKey: "spam")
+      self.aiSafety = try container.decodeNullable(PoliciesUpdateOptions.Settings.CategorySettings.Sexual.self, forKey: "ai-safety")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
@@ -9297,6 +9317,7 @@ extension PoliciesUpdateOptions.Settings {
       try container.encodeNullable(self.personalInformation, forKey: "personal-information")
       try container.encodeNullable(self.profanity, forKey: "profanity")
       try container.encodeNullable(self.spam, forKey: "spam")
+      try container.encodeNullable(self.aiSafety, forKey: "ai-safety")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
@@ -11385,8 +11406,9 @@ extension Moderation.Automated.Policy.Preset {
     public static let childrenPlatform: Self = "children-platform"
     public static let educationSupport: Self = "education-support"
     public static let wholesomeCommunity: Self = "wholesome-community"
+    public static let datingApp: Self = "dating-app"
     /// Every value the API documents.
-    public static let allCases: [Self] = [.generalCommunity, .childrenPlatform, .educationSupport, .wholesomeCommunity]
+    public static let allCases: [Self] = [.generalCommunity, .childrenPlatform, .educationSupport, .wholesomeCommunity, .datingApp]
   }
 }
 

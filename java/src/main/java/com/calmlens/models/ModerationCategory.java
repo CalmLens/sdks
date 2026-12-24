@@ -14,6 +14,7 @@ public enum ModerationCategory implements ApiEnum {
   PERSONAL_INFORMATION("personal-information"),
   PROFANITY("profanity"),
   SPAM("spam"),
+  AI_SAFETY("ai-safety"),
   /** A value this SDK version doesn't know. It can't be sent. */
   UNKNOWN(null);
 

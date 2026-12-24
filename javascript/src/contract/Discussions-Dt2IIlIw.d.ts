@@ -1,4 +1,4 @@
-import { n as ClassificationCategory } from "./Classification-CcGWmptb.js";
+import { n as ClassificationCategory } from "./Classification-CPGgcEWq.js";
 import * as zod from "zod";
 /**
  * CalmLens Discussions: hosted threads and posts for a project's pages (comments, forums, Q&A).
@@ -195,6 +195,7 @@ declare const DISCUSSION_POST_SCHEMA: zod.ZodObject<{
       other: "other";
     }>>;
     categories: zod.ZodArray<zod.ZodEnum<{
+      "ai-safety": "ai-safety";
       "criminal-activity": "criminal-activity";
       harassment: "harassment";
       hate: "hate";

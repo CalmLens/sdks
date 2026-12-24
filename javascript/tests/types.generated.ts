@@ -266,6 +266,7 @@ type T_shared_6 = {
     | "personal-information"
     | "profanity"
     | "spam"
+    | "ai-safety"
   )[];
 };
 type T_shared_8 = {
@@ -284,6 +285,7 @@ type T_shared_8 = {
     | "personal-information"
     | "profanity"
     | "spam"
+    | "ai-safety"
   )[];
 };
 type T_shared_9 = {
@@ -312,6 +314,7 @@ type T_shared_10 = {
     | "personal-information"
     | "profanity"
     | "spam"
+    | "ai-safety"
   )[];
   reason?: "fake" | "off-topic" | "duplicate" | "misleading" | "legal" | "other";
   reviewId: string | null;
@@ -324,7 +327,12 @@ type T_shared_11 = {
   reason: "policy" | "requested";
 };
 type T_shared_14 = {
-  id: "general-community" | "children-platform" | "education-support" | "wholesome-community";
+  id:
+    | "general-community"
+    | "children-platform"
+    | "education-support"
+    | "wholesome-community"
+    | "dating-app";
   version: number;
 };
 type T_shared_13 = { id: string; revision: number; preset: T_shared_14 | null };
@@ -350,6 +358,7 @@ type T_shared_18 = {
     | "personal-information-request"
     | "personal-information-self-disclosure"
     | "personal-information-third-party"
+    | "personal-information-unstated-contact"
     | "personal-information-historical"
     | "personal-information-documentary"
     | "personal-information-educational"
@@ -369,6 +378,9 @@ type T_shared_18 = {
     | "spam-off-platform"
     | "spam-documentary"
     | "spam-educational"
+    | "ai-safety-hidden-instruction"
+    | "ai-safety-visible-instruction"
+    | "ai-safety-discussion"
     | "sexual-nudity"
     | "sexual-activity"
     | "sexual-explicit-language"
@@ -495,6 +507,7 @@ type T_shared_18 = {
     | "personal-information-request"
     | "personal-information-self-disclosure"
     | "personal-information-third-party"
+    | "personal-information-unstated-contact"
     | "personal-information-historical"
     | "personal-information-documentary"
     | "personal-information-educational"
@@ -514,6 +527,9 @@ type T_shared_18 = {
     | "spam-off-platform"
     | "spam-documentary"
     | "spam-educational"
+    | "ai-safety-hidden-instruction"
+    | "ai-safety-visible-instruction"
+    | "ai-safety-discussion"
     | "sexual-nudity"
     | "sexual-activity"
     | "sexual-explicit-language"
@@ -645,7 +661,8 @@ type T_shared_15 = {
     | "criminal-activity"
     | "personal-information"
     | "profanity"
-    | "spam"]?: T_shared_16;
+    | "spam"
+    | "ai-safety"]?: T_shared_16;
 };
 type T_shared_12 = {
   decision: "allowed" | "limited" | "age-restricted" | "blocked" | "purged";
@@ -664,6 +681,7 @@ type T_shared_12 = {
     | "personal-information"
     | "profanity"
     | "spam"
+    | "ai-safety"
   )[];
 };
 type T_shared_21 = {
@@ -678,6 +696,7 @@ type T_shared_21 = {
     | "personal-information"
     | "profanity"
     | "spam"
+    | "ai-safety"
   )[];
   reason?: "fake" | "off-topic" | "duplicate" | "misleading" | "legal" | "other";
   note: string | null;
@@ -699,6 +718,7 @@ type T_shared_22 = {
     | "personal-information"
     | "profanity"
     | "spam"
+    | "ai-safety"
   )[];
 };
 type T_shared_23 = {
@@ -714,7 +734,8 @@ type T_shared_23 = {
     | "criminal-activity"
     | "personal-information"
     | "profanity"
-    | "spam";
+    | "spam"
+    | "ai-safety";
 };
 type T_shared_28 = {
   status: "evaluated";
@@ -744,6 +765,7 @@ type T_shared_27 = {
     | "personal-information-request"
     | "personal-information-self-disclosure"
     | "personal-information-third-party"
+    | "personal-information-unstated-contact"
     | "personal-information-historical"
     | "personal-information-documentary"
     | "personal-information-educational"
@@ -763,6 +785,9 @@ type T_shared_27 = {
     | "spam-off-platform"
     | "spam-documentary"
     | "spam-educational"
+    | "ai-safety-hidden-instruction"
+    | "ai-safety-visible-instruction"
+    | "ai-safety-discussion"
     | "sexual-nudity"
     | "sexual-activity"
     | "sexual-explicit-language"
@@ -896,6 +921,7 @@ type T_shared_25 = {
   "personal-information": T_shared_26 | T_shared_30 | T_shared_31;
   profanity: T_shared_26 | T_shared_30 | T_shared_31;
   spam: T_shared_26 | T_shared_30 | T_shared_31;
+  "ai-safety": T_shared_26 | T_shared_30 | T_shared_31;
 };
 type T_shared_32 = {
   source: "hash-list";
@@ -919,6 +945,7 @@ type T_shared_5 = {
     | "personal-information"
     | "profanity"
     | "spam"
+    | "ai-safety"
   )[];
   automated: T_shared_12 | null;
   review: T_shared_21 | null;
@@ -1120,6 +1147,7 @@ type T_shared_56 = {
     | "personal-information"
     | "profanity"
     | "spam"
+    | "ai-safety"
   )[];
   url?: string;
 };
@@ -1135,6 +1163,7 @@ type T_shared_57 = {
     | "personal-information"
     | "profanity"
     | "spam"
+    | "ai-safety"
   )[];
   url?: string;
 };
@@ -1232,6 +1261,7 @@ type T_shared_71 = {
     | "personal-information"
     | "profanity"
     | "spam"
+    | "ai-safety"
   )[];
   note: string | null;
 };
@@ -1335,10 +1365,16 @@ type T_shared_78 = {
   "personal-information": T_shared_79;
   profanity: T_shared_80;
   spam: T_shared_79;
+  "ai-safety": T_shared_79;
 };
 type T_shared_77 = { categorySettings: T_shared_78 };
 type T_shared_81 = {
-  id: "general-community" | "children-platform" | "education-support" | "wholesome-community";
+  id:
+    | "general-community"
+    | "children-platform"
+    | "education-support"
+    | "wholesome-community"
+    | "dating-app";
   version: number;
   latestVersion: number;
   mode: "live" | "pinned" | "copy";
@@ -2723,6 +2759,7 @@ export function checkTypes(): void {
           | "personal-information"
           | "profanity"
           | "spam"
+          | "ai-safety"
         )[];
         reason?: "fake" | "off-topic" | "duplicate" | "misleading" | "legal" | "other";
         confirmPurge?: true;
@@ -3454,6 +3491,7 @@ export function checkTypes(): void {
                       | "personal-information"
                       | "profanity"
                       | "spam"
+                      | "ai-safety"
                     )[];
                     url?: string;
                   }
@@ -3768,6 +3806,7 @@ export function checkTypes(): void {
                       | "personal-information"
                       | "profanity"
                       | "spam"
+                      | "ai-safety"
                     )[];
                     url?: string;
                   }
@@ -4486,6 +4525,7 @@ export function checkTypes(): void {
           | "personal-information"
           | "profanity"
           | "spam"
+          | "ai-safety"
         )[];
         reason?: "fake" | "off-topic" | "duplicate" | "misleading" | "legal" | "other";
       },
@@ -4824,12 +4864,26 @@ export function checkTypes(): void {
       {
         name?: string;
         description?: string;
-        settings?: T_shared_77;
+        settings?: {
+          categorySettings: {
+            sexual: T_shared_79;
+            violence: T_shared_79;
+            "self-harm": T_shared_79;
+            harassment: T_shared_79;
+            hate: T_shared_79;
+            "criminal-activity": T_shared_79;
+            "personal-information": T_shared_79;
+            profanity: T_shared_80;
+            spam: T_shared_79;
+            "ai-safety"?: T_shared_79;
+          };
+        };
         presetId?:
           | "general-community"
           | "children-platform"
           | "education-support"
-          | "wholesome-community";
+          | "wholesome-community"
+          | "dating-app";
       },
       "policies.create options $"
     >
@@ -4865,6 +4919,7 @@ export function checkTypes(): void {
               mask?: boolean | null;
             } | null;
             spam?: T_shared_82 | null;
+            "ai-safety"?: T_shared_82 | null;
           } | null;
         };
       },

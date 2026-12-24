@@ -601,6 +601,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "ai-safety": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "block",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.automated.flaggedCategories": [],
@@ -650,6 +662,11 @@
                     "score": 0
                   },
                   "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "ai-safety": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -782,6 +799,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "ai-safety": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "block",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.automated.flaggedCategories": [],
@@ -831,6 +860,11 @@
                     "score": 0
                   },
                   "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "ai-safety": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -967,6 +1001,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "ai-safety": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.automated.flaggedCategories": [],
@@ -1016,6 +1062,11 @@
                     "score": 0
                   },
                   "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "ai-safety": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -1182,6 +1233,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "ai-safety": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "block",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.automated.flaggedCategories": [
@@ -1239,6 +1302,11 @@
                     "score": 0
                   },
                   "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "ai-safety": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -1377,6 +1445,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "ai-safety": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "limit",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.automated.flaggedCategories": [
@@ -1428,6 +1508,11 @@
                     "score": 0.7
                   },
                   "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "ai-safety": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -3347,6 +3432,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "ai-safety": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.automated.flaggedCategories": [],
@@ -3396,6 +3493,11 @@
                     "score": 0
                   },
                   "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "ai-safety": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -8071,6 +8173,11 @@
                     "action": "block",
                     "allowances": [],
                     "restrictions": []
+                  },
+                  "ai-safety": {
+                    "action": "block",
+                    "allowances": [],
+                    "restrictions": []
                   }
                 }
               }
@@ -8127,6 +8234,11 @@
                   "restrictions": []
                 },
                 "spam": {
+                  "action": "block",
+                  "allowances": [],
+                  "restrictions": []
+                },
+                "ai-safety": {
                   "action": "block",
                   "allowances": [],
                   "restrictions": []
@@ -8193,6 +8305,11 @@
                   "restrictions": []
                 },
                 "spam": {
+                  "action": "block",
+                  "allowances": [],
+                  "restrictions": []
+                },
+                "ai-safety": {
                   "action": "block",
                   "allowances": [],
                   "restrictions": []
@@ -8299,6 +8416,11 @@
                     "restrictions": []
                   },
                   "spam": {
+                    "action": "block",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "ai-safety": {
                     "action": "block",
                     "allowances": [],
                     "restrictions": []
@@ -8454,6 +8576,79 @@
               "code": "policy/not-found",
               "status": 404,
               "kind": "not-found"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a policy written before AI Safety was a category allows it",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "policies.create",
+          "args": {
+            "name": "Written before AI Safety",
+            "settings": {
+              "categorySettings": {
+                "sexual": {
+                  "action": "block",
+                  "allowances": [],
+                  "restrictions": []
+                },
+                "violence": {
+                  "action": "block",
+                  "allowances": [],
+                  "restrictions": []
+                },
+                "self-harm": {
+                  "action": "block",
+                  "allowances": [],
+                  "restrictions": []
+                },
+                "harassment": {
+                  "action": "block",
+                  "allowances": [],
+                  "restrictions": []
+                },
+                "hate": {
+                  "action": "block",
+                  "allowances": [],
+                  "restrictions": []
+                },
+                "criminal-activity": {
+                  "action": "block",
+                  "allowances": [],
+                  "restrictions": []
+                },
+                "personal-information": {
+                  "action": "allow",
+                  "allowances": [],
+                  "restrictions": []
+                },
+                "profanity": {
+                  "action": "allow",
+                  "allowances": [],
+                  "restrictions": []
+                },
+                "spam": {
+                  "action": "block",
+                  "allowances": [],
+                  "restrictions": []
+                }
+              }
+            }
+          },
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "name": "Written before AI Safety",
+              "settings.categorySettings.sexual.action": "block",
+              "settings.categorySettings.ai-safety": {
+                "action": "allow",
+                "allowances": [],
+                "restrictions": []
+              }
             }
           }
         }
@@ -18502,6 +18697,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "ai-safety": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.automated.flaggedCategories": [],
@@ -18551,6 +18758,11 @@
                     "score": 0
                   },
                   "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "ai-safety": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -18807,6 +19019,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "ai-safety": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.automated.flaggedCategories": [],
@@ -18856,6 +19080,11 @@
                     "score": 0
                   },
                   "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "ai-safety": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -18989,6 +19218,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "ai-safety": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.automated.flaggedCategories": [],
@@ -19038,6 +19279,11 @@
                     "score": 0
                   },
                   "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "ai-safety": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -19231,6 +19477,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "ai-safety": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "age-restrict",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.automated.flaggedCategories": [
@@ -19282,6 +19540,11 @@
                     "score": 0
                   },
                   "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "ai-safety": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -19500,6 +19763,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "ai-safety": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.automated.flaggedCategories": [],
@@ -19549,6 +19824,11 @@
                     "score": 0
                   },
                   "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "ai-safety": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0

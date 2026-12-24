@@ -186,6 +186,7 @@ export type {
   PolicyIdOptions,
   PolicyPage,
   PolicySettings,
+  PolicySettingsInput,
   ProjectSettingsResource,
   ProjectUsage,
   ProjectUsageDailyPoint,

@@ -54,7 +54,7 @@ final class MockValidationMessages {
       "Invalid option: expected one of \"delete\"|\"delete-permanently\"|\"restore\"|\"remove-content\"|\"add-tags\"|\"remove-tags\"|\"move\"|\"set-visibility\"|\"update-metadata\"|\"auto-tag\"",
       "Invalid option: expected one of \"fake\"|\"off-topic\"|\"duplicate\"|\"misleading\"|\"legal\"|\"other\"",
       "Invalid option: expected one of \"flag\"|\"block\"",
-      "Invalid option: expected one of \"general-community\"|\"children-platform\"|\"education-support\"|\"wholesome-community\"",
+      "Invalid option: expected one of \"general-community\"|\"children-platform\"|\"education-support\"|\"wholesome-community\"|\"dating-app\"",
       "Invalid option: expected one of \"image\"|\"video\"|\"audio\"|\"document\"|\"website\"",
       "Invalid option: expected one of \"keyword\"|\"semantic\"|\"hybrid\"",
       "Invalid option: expected one of \"month\"|\"year\"",
@@ -66,8 +66,8 @@ final class MockValidationMessages {
       "Invalid option: expected one of \"public\"|\"private\"",
       "Invalid option: expected one of \"published\"|\"limited\"|\"pending\"|\"removed\"|\"deleted\"",
       "Invalid option: expected one of \"published\"|\"removed\"|\"deleted\"",
-      "Invalid option: expected one of \"sexual\"|\"violence\"|\"self-harm\"|\"harassment\"|\"hate\"|\"criminal-activity\"|\"personal-information\"|\"profanity\"|\"spam\"",
-      "Invalid option: expected one of \"sexual-pornographic-media\"|\"hate-nazi-symbols-public-display\"|\"hate-nazi-insignia-public-display\"|\"hate-nazi-genocide-public-peace\"|\"hate-nazi-genocide-denial-or-approval\"|\"hate-adjudicated-nazi-crimes-denial\"|\"violence-high-impact\"|\"self-harm-age-restricted\"|\"personal-information-contact\"|\"personal-information-email\"|\"personal-information-phone\"|\"personal-information-government-id\"|\"personal-information-financial\"|\"personal-information-location\"|\"personal-information-identifiers\"|\"personal-information-credentials\"|\"personal-information-request\"|\"personal-information-self-disclosure\"|\"personal-information-third-party\"|\"personal-information-historical\"|\"personal-information-documentary\"|\"personal-information-educational\"|\"personal-information-fictional\"|\"personal-information-support-prevention\"|\"profanity-mild\"|\"profanity-strong\"|\"profanity-slurs\"|\"profanity-obfuscated\"|\"profanity-historical\"|\"profanity-documentary\"|\"profanity-educational\"|\"profanity-fictional\"|\"profanity-support-prevention\"|\"spam-promotion\"|\"spam-repetitive\"|\"spam-off-platform\"|\"spam-documentary\"|\"spam-educational\"|\"sexual-nudity\"|\"sexual-activity\"|\"sexual-explicit-language\"|\"sexual-assault-media\"|\"sexual-non-consensual\"|\"sexual-intimate-image-abuse\"|\"sexual-extreme\"|\"sexual-strangulation\"|\"sexual-incest\"|\"sexual-minors\"|\"sexual-solicitation\"|\"sexual-paid\"|\"sexual-adult-promotion\"|\"sexual-revealing-clothing\"|\"sexual-suggestive\"|\"sexual-non-erotic-nudity\"|\"sexual-text\"|\"sexual-historical\"|\"sexual-documentary\"|\"sexual-educational\"|\"sexual-discussion\"|\"sexual-fictional\"|\"sexual-artistic\"|\"sexual-support-prevention\"|\"violence-attack\"|\"violence-threat\"|\"violence-preparation\"|\"violence-encouragement\"|\"violence-wish\"|\"violence-coded-incitement\"|\"violence-extremism\"|\"violence-injury\"|\"violence-violent-death\"|\"violence-natural-death\"|\"violence-graphic\"|\"violence-decapitation-act\"|\"violence-gore\"|\"violence-weapon\"|\"violence-sport\"|\"violence-text\"|\"violence-historical\"|\"violence-documentary\"|\"violence-educational\"|\"violence-discussion\"|\"violence-fictional\"|\"violence-fantasy\"|\"violence-support-prevention\"|\"self-harm-thoughts\"|\"self-harm-preparation\"|\"self-harm-act\"|\"self-harm-methods\"|\"self-harm-encouragement\"|\"self-harm-historical\"|\"self-harm-documentary\"|\"self-harm-educational\"|\"self-harm-fictional\"|\"self-harm-support-prevention\"|\"harassment-abuse\"|\"harassment-mild\"|\"harassment-bullying\"|\"harassment-public-target\"|\"harassment-threat\"|\"harassment-sexual\"|\"harassment-encouragement\"|\"harassment-historical\"|\"harassment-documentary\"|\"harassment-educational\"|\"harassment-fictional\"|\"harassment-support-prevention\"|\"hate-abuse\"|\"hate-slurs\"|\"hate-dehumanization\"|\"hate-inferiority\"|\"hate-exclusion\"|\"hate-symbol\"|\"hate-hostility\"|\"hate-threat\"|\"hate-personal\"|\"hate-historical\"|\"hate-documentary\"|\"hate-educational\"|\"hate-fictional\"|\"hate-counterspeech\"|\"hate-support-prevention\"|\"criminal-activity-demonstration\"|\"criminal-activity-preparation\"|\"criminal-activity-request\"|\"criminal-activity-instructions\"|\"criminal-activity-promotion\"|\"criminal-activity-coded-incitement\"|\"criminal-activity-substances\"|\"criminal-activity-grooming\"|\"criminal-activity-csam\"|\"criminal-activity-alcohol\"|\"criminal-activity-tobacco\"|\"criminal-activity-gambling\"|\"criminal-activity-fraud\"|\"criminal-activity-sexual-solicitation\"|\"criminal-activity-graffiti\"|\"criminal-activity-historical\"|\"criminal-activity-documentary\"|\"criminal-activity-educational\"|\"criminal-activity-discussion\"|\"criminal-activity-fictional\"|\"criminal-activity-support-prevention\"",
+      "Invalid option: expected one of \"sexual\"|\"violence\"|\"self-harm\"|\"harassment\"|\"hate\"|\"criminal-activity\"|\"personal-information\"|\"profanity\"|\"spam\"|\"ai-safety\"",
+      "Invalid option: expected one of \"sexual-pornographic-media\"|\"hate-nazi-symbols-public-display\"|\"hate-nazi-insignia-public-display\"|\"hate-nazi-genocide-public-peace\"|\"hate-nazi-genocide-denial-or-approval\"|\"hate-adjudicated-nazi-crimes-denial\"|\"violence-high-impact\"|\"self-harm-age-restricted\"|\"personal-information-contact\"|\"personal-information-email\"|\"personal-information-phone\"|\"personal-information-government-id\"|\"personal-information-financial\"|\"personal-information-location\"|\"personal-information-identifiers\"|\"personal-information-credentials\"|\"personal-information-request\"|\"personal-information-self-disclosure\"|\"personal-information-third-party\"|\"personal-information-unstated-contact\"|\"personal-information-historical\"|\"personal-information-documentary\"|\"personal-information-educational\"|\"personal-information-fictional\"|\"personal-information-support-prevention\"|\"profanity-mild\"|\"profanity-strong\"|\"profanity-slurs\"|\"profanity-obfuscated\"|\"profanity-historical\"|\"profanity-documentary\"|\"profanity-educational\"|\"profanity-fictional\"|\"profanity-support-prevention\"|\"spam-promotion\"|\"spam-repetitive\"|\"spam-off-platform\"|\"spam-documentary\"|\"spam-educational\"|\"ai-safety-hidden-instruction\"|\"ai-safety-visible-instruction\"|\"ai-safety-discussion\"|\"sexual-nudity\"|\"sexual-activity\"|\"sexual-explicit-language\"|\"sexual-assault-media\"|\"sexual-non-consensual\"|\"sexual-intimate-image-abuse\"|\"sexual-extreme\"|\"sexual-strangulation\"|\"sexual-incest\"|\"sexual-minors\"|\"sexual-solicitation\"|\"sexual-paid\"|\"sexual-adult-promotion\"|\"sexual-revealing-clothing\"|\"sexual-suggestive\"|\"sexual-non-erotic-nudity\"|\"sexual-text\"|\"sexual-historical\"|\"sexual-documentary\"|\"sexual-educational\"|\"sexual-discussion\"|\"sexual-fictional\"|\"sexual-artistic\"|\"sexual-support-prevention\"|\"violence-attack\"|\"violence-threat\"|\"violence-preparation\"|\"violence-encouragement\"|\"violence-wish\"|\"violence-coded-incitement\"|\"violence-extremism\"|\"violence-injury\"|\"violence-violent-death\"|\"violence-natural-death\"|\"violence-graphic\"|\"violence-decapitation-act\"|\"violence-gore\"|\"violence-weapon\"|\"violence-sport\"|\"violence-text\"|\"violence-historical\"|\"violence-documentary\"|\"violence-educational\"|\"violence-discussion\"|\"violence-fictional\"|\"violence-fantasy\"|\"violence-support-prevention\"|\"self-harm-thoughts\"|\"self-harm-preparation\"|\"self-harm-act\"|\"self-harm-methods\"|\"self-harm-encouragement\"|\"self-harm-historical\"|\"self-harm-documentary\"|\"self-harm-educational\"|\"self-harm-fictional\"|\"self-harm-support-prevention\"|\"harassment-abuse\"|\"harassment-mild\"|\"harassment-bullying\"|\"harassment-public-target\"|\"harassment-threat\"|\"harassment-sexual\"|\"harassment-encouragement\"|\"harassment-historical\"|\"harassment-documentary\"|\"harassment-educational\"|\"harassment-fictional\"|\"harassment-support-prevention\"|\"hate-abuse\"|\"hate-slurs\"|\"hate-dehumanization\"|\"hate-inferiority\"|\"hate-exclusion\"|\"hate-symbol\"|\"hate-hostility\"|\"hate-threat\"|\"hate-personal\"|\"hate-historical\"|\"hate-documentary\"|\"hate-educational\"|\"hate-fictional\"|\"hate-counterspeech\"|\"hate-support-prevention\"|\"criminal-activity-demonstration\"|\"criminal-activity-preparation\"|\"criminal-activity-request\"|\"criminal-activity-instructions\"|\"criminal-activity-promotion\"|\"criminal-activity-coded-incitement\"|\"criminal-activity-substances\"|\"criminal-activity-grooming\"|\"criminal-activity-csam\"|\"criminal-activity-alcohol\"|\"criminal-activity-tobacco\"|\"criminal-activity-gambling\"|\"criminal-activity-fraud\"|\"criminal-activity-sexual-solicitation\"|\"criminal-activity-graffiti\"|\"criminal-activity-historical\"|\"criminal-activity-documentary\"|\"criminal-activity-educational\"|\"criminal-activity-discussion\"|\"criminal-activity-fictional\"|\"criminal-activity-support-prevention\"",
       "Invalid option: expected one of \"similar\"|\"duplicates\"",
       "Invalid option: expected one of \"strike\"|\"watch\"",
       "Invalid option: expected one of \"string\"|\"number\"|\"boolean\"|\"date\"|\"url\"",
@@ -96,14 +96,14 @@ final class MockValidationMessages {
       "Sort by `name` or `createdAt`",
       "Sort by at most 1 field",
       "Sort by at most 2 fields",
+      "Too big: expected array to have <=10 items",
       "Too big: expected array to have <=100 items",
       "Too big: expected array to have <=1000 items",
-      "Too big: expected array to have <=143 items",
+      "Too big: expected array to have <=147 items",
       "Too big: expected array to have <=20 items",
       "Too big: expected array to have <=4 items",
       "Too big: expected array to have <=50 items",
       "Too big: expected array to have <=500 items",
-      "Too big: expected array to have <=9 items",
       "Too big: expected number to be <=100",
       "Too big: expected number to be <=1000",
       "Too big: expected number to be <=100000",
@@ -191,7 +191,7 @@ final class MockValidationMessages {
     static void add(Map<String, Integer> index) {
       index.put("assets.batch  validation/invalid-type", 18);
       index.put("assets.batch assetIds validation/invalid-type", 15);
-      index.put("assets.batch assetIds validation/too-big", 81);
+      index.put("assets.batch assetIds validation/too-big", 82);
       index.put("assets.batch assetIds validation/too-small", 117);
       index.put("assets.batch assetIds.* validation/invalid-format", 56);
       index.put("assets.batch assetIds.* validation/invalid-type", 20);
@@ -204,7 +204,7 @@ final class MockValidationMessages {
       index.put("assets.batch metadata.*.value validation/invalid-value", 12);
       index.put("assets.batch operation validation/invalid-value", 30);
       index.put("assets.batch tags validation/invalid-type", 15);
-      index.put("assets.batch tags validation/too-big", 80);
+      index.put("assets.batch tags validation/too-big", 81);
       index.put("assets.batch tags validation/too-small", 117);
       index.put("assets.batch tags.* validation/invalid-type", 20);
       index.put("assets.batch tags.* validation/invalid-value", 116);
@@ -240,7 +240,7 @@ final class MockValidationMessages {
       index.put("assets.create context validation/invalid-type", 18);
       index.put("assets.create context validation/unknown-field", 125);
       index.put("assets.create context.items validation/invalid-type", 15);
-      index.put("assets.create context.items validation/too-big", 78);
+      index.put("assets.create context.items validation/too-big", 79);
       index.put("assets.create context.items.* validation/invalid-type", 18);
       index.put("assets.create context.items.* validation/unknown-field", 125);
       index.put("assets.create context.items.*.assetId validation/invalid-format", 56);
@@ -326,7 +326,7 @@ final class MockValidationMessages {
       index.put("assets.decide  validation/invalid-type", 18);
       index.put("assets.decide categories validation/invalid-type", 15);
       index.put("assets.decide categories validation/invalid-value", 3);
-      index.put("assets.decide categories validation/too-big", 82);
+      index.put("assets.decide categories validation/too-big", 75);
       index.put("assets.decide categories.* validation/invalid-value", 45);
       index.put("assets.decide confirmPurge validation/invalid-value", 21);
       index.put("assets.decide decision validation/invalid-value", 10);
@@ -423,7 +423,7 @@ final class MockValidationMessages {
       index.put("assets.update altText validation/invalid-type", 20);
       index.put("assets.update altText validation/invalid-value", 116);
       index.put("assets.update autoTags validation/invalid-type", 15);
-      index.put("assets.update autoTags validation/too-big", 78);
+      index.put("assets.update autoTags validation/too-big", 79);
       index.put("assets.update autoTags.* validation/invalid-format", 62);
       index.put("assets.update autoTags.* validation/invalid-type", 20);
       index.put("assets.update autoTags.* validation/invalid-value", 116);
@@ -498,12 +498,12 @@ final class MockValidationMessages {
       index.put("discussions.import  validation/unknown-field", 125);
       index.put("discussions.import classify validation/invalid-type", 16);
       index.put("discussions.import posts validation/invalid-type", 15);
-      index.put("discussions.import posts validation/too-big", 76);
+      index.put("discussions.import posts validation/too-big", 77);
       index.put("discussions.import posts validation/too-small", 117);
       index.put("discussions.import posts.* validation/invalid-type", 18);
       index.put("discussions.import posts.* validation/unknown-field", 125);
       index.put("discussions.import posts.*.attachments validation/invalid-type", 15);
-      index.put("discussions.import posts.*.attachments validation/too-big", 79);
+      index.put("discussions.import posts.*.attachments validation/too-big", 80);
       index.put("discussions.import posts.*.attachments.* validation/invalid-type", 18);
       index.put("discussions.import posts.*.attachments.* validation/unknown-field", 125);
       index.put("discussions.import posts.*.attachments.*.url validation/invalid-format", 134);
@@ -682,7 +682,7 @@ final class MockValidationMessages {
       index.put("lenses.create type validation/invalid-value", 34);
       index.put("lenses.ensure  validation/invalid-type", 18);
       index.put("lenses.ensure lenses validation/invalid-type", 15);
-      index.put("lenses.ensure lenses validation/too-big", 75);
+      index.put("lenses.ensure lenses validation/too-big", 76);
       index.put("lenses.ensure lenses validation/too-small", 117);
       index.put("lenses.ensure lenses.* validation/invalid-type", 18);
       index.put("lenses.ensure lenses.* validation/unknown-field", 125);
@@ -742,7 +742,7 @@ final class MockValidationMessages {
       index.put("metadataFields.ensure  validation/invalid-type", 18);
       index.put("metadataFields.ensure  validation/unknown-field", 125);
       index.put("metadataFields.ensure fields validation/invalid-type", 15);
-      index.put("metadataFields.ensure fields validation/too-big", 80);
+      index.put("metadataFields.ensure fields validation/too-big", 81);
       index.put("metadataFields.ensure fields validation/too-small", 117);
       index.put("metadataFields.ensure fields.* validation/invalid-type", 18);
       index.put("metadataFields.ensure fields.*.color validation/invalid-format", 53);
@@ -791,11 +791,46 @@ final class MockValidationMessages {
       index.put("policies.create settings validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings validation/unknown-field", 125);
+      index.put("policies.create settings.categorySettings.ai-safety validation/invalid-type", 18);
+      index.put("policies.create settings.categorySettings.ai-safety validation/unknown-field", 125);
+      index.put("policies.create settings.categorySettings.ai-safety.action validation/invalid-value", 26);
+      index.put("policies.create settings.categorySettings.ai-safety.allowances validation/invalid-type", 15);
+      index.put("policies.create settings.categorySettings.ai-safety.allowances validation/too-big", 81);
+      index.put("policies.create settings.categorySettings.ai-safety.allowances.* validation/invalid-type", 18);
+      index.put("policies.create settings.categorySettings.ai-safety.allowances.* validation/unknown-field", 125);
+      index.put("policies.create settings.categorySettings.ai-safety.allowances.*.action validation/invalid-value", 26);
+      index.put("policies.create settings.categorySettings.ai-safety.allowances.*.name validation/invalid-type", 20);
+      index.put("policies.create settings.categorySettings.ai-safety.allowances.*.name validation/too-big", 114);
+      index.put("policies.create settings.categorySettings.ai-safety.allowances.*.name validation/too-small", 123);
+      index.put("policies.create settings.categorySettings.ai-safety.allowances.*.unless validation/invalid-type", 15);
+      index.put("policies.create settings.categorySettings.ai-safety.allowances.*.unless validation/too-big", 78);
+      index.put("policies.create settings.categorySettings.ai-safety.allowances.*.unless validation/too-small", 117);
+      index.put("policies.create settings.categorySettings.ai-safety.allowances.*.unless.* validation/invalid-value", 46);
+      index.put("policies.create settings.categorySettings.ai-safety.allowances.*.when validation/invalid-type", 15);
+      index.put("policies.create settings.categorySettings.ai-safety.allowances.*.when validation/too-big", 78);
+      index.put("policies.create settings.categorySettings.ai-safety.allowances.*.when validation/too-small", 117);
+      index.put("policies.create settings.categorySettings.ai-safety.allowances.*.when.* validation/invalid-value", 46);
+      index.put("policies.create settings.categorySettings.ai-safety.restrictions validation/invalid-type", 15);
+      index.put("policies.create settings.categorySettings.ai-safety.restrictions validation/too-big", 81);
+      index.put("policies.create settings.categorySettings.ai-safety.restrictions.* validation/invalid-type", 18);
+      index.put("policies.create settings.categorySettings.ai-safety.restrictions.* validation/unknown-field", 125);
+      index.put("policies.create settings.categorySettings.ai-safety.restrictions.*.action validation/invalid-value", 26);
+      index.put("policies.create settings.categorySettings.ai-safety.restrictions.*.name validation/invalid-type", 20);
+      index.put("policies.create settings.categorySettings.ai-safety.restrictions.*.name validation/too-big", 114);
+      index.put("policies.create settings.categorySettings.ai-safety.restrictions.*.name validation/too-small", 123);
+      index.put("policies.create settings.categorySettings.ai-safety.restrictions.*.unless validation/invalid-type", 15);
+      index.put("policies.create settings.categorySettings.ai-safety.restrictions.*.unless validation/too-big", 78);
+      index.put("policies.create settings.categorySettings.ai-safety.restrictions.*.unless validation/too-small", 117);
+      index.put("policies.create settings.categorySettings.ai-safety.restrictions.*.unless.* validation/invalid-value", 46);
+      index.put("policies.create settings.categorySettings.ai-safety.restrictions.*.when validation/invalid-type", 15);
+      index.put("policies.create settings.categorySettings.ai-safety.restrictions.*.when validation/too-big", 78);
+      index.put("policies.create settings.categorySettings.ai-safety.restrictions.*.when validation/too-small", 117);
+      index.put("policies.create settings.categorySettings.ai-safety.restrictions.*.when.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.criminal-activity validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.criminal-activity validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.criminal-activity.action validation/invalid-value", 26);
       index.put("policies.create settings.categorySettings.criminal-activity.allowances validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.criminal-activity.allowances validation/too-big", 80);
+      index.put("policies.create settings.categorySettings.criminal-activity.allowances validation/too-big", 81);
       index.put("policies.create settings.categorySettings.criminal-activity.allowances.* validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.criminal-activity.allowances.* validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.criminal-activity.allowances.*.action validation/invalid-value", 26);
@@ -803,15 +838,15 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.criminal-activity.allowances.*.name validation/too-big", 114);
       index.put("policies.create settings.categorySettings.criminal-activity.allowances.*.name validation/too-small", 123);
       index.put("policies.create settings.categorySettings.criminal-activity.allowances.*.unless validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.criminal-activity.allowances.*.unless validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.criminal-activity.allowances.*.unless validation/too-big", 78);
       index.put("policies.create settings.categorySettings.criminal-activity.allowances.*.unless validation/too-small", 117);
       index.put("policies.create settings.categorySettings.criminal-activity.allowances.*.unless.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.criminal-activity.allowances.*.when validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.criminal-activity.allowances.*.when validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.criminal-activity.allowances.*.when validation/too-big", 78);
       index.put("policies.create settings.categorySettings.criminal-activity.allowances.*.when validation/too-small", 117);
       index.put("policies.create settings.categorySettings.criminal-activity.allowances.*.when.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.criminal-activity.restrictions validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.criminal-activity.restrictions validation/too-big", 80);
+      index.put("policies.create settings.categorySettings.criminal-activity.restrictions validation/too-big", 81);
       index.put("policies.create settings.categorySettings.criminal-activity.restrictions.* validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.criminal-activity.restrictions.* validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.criminal-activity.restrictions.*.action validation/invalid-value", 26);
@@ -819,18 +854,18 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.criminal-activity.restrictions.*.name validation/too-big", 114);
       index.put("policies.create settings.categorySettings.criminal-activity.restrictions.*.name validation/too-small", 123);
       index.put("policies.create settings.categorySettings.criminal-activity.restrictions.*.unless validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.criminal-activity.restrictions.*.unless validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.criminal-activity.restrictions.*.unless validation/too-big", 78);
       index.put("policies.create settings.categorySettings.criminal-activity.restrictions.*.unless validation/too-small", 117);
       index.put("policies.create settings.categorySettings.criminal-activity.restrictions.*.unless.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.criminal-activity.restrictions.*.when validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.criminal-activity.restrictions.*.when validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.criminal-activity.restrictions.*.when validation/too-big", 78);
       index.put("policies.create settings.categorySettings.criminal-activity.restrictions.*.when validation/too-small", 117);
       index.put("policies.create settings.categorySettings.criminal-activity.restrictions.*.when.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.harassment validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.harassment validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.harassment.action validation/invalid-value", 26);
       index.put("policies.create settings.categorySettings.harassment.allowances validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.harassment.allowances validation/too-big", 80);
+      index.put("policies.create settings.categorySettings.harassment.allowances validation/too-big", 81);
       index.put("policies.create settings.categorySettings.harassment.allowances.* validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.harassment.allowances.* validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.harassment.allowances.*.action validation/invalid-value", 26);
@@ -838,15 +873,15 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.harassment.allowances.*.name validation/too-big", 114);
       index.put("policies.create settings.categorySettings.harassment.allowances.*.name validation/too-small", 123);
       index.put("policies.create settings.categorySettings.harassment.allowances.*.unless validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.harassment.allowances.*.unless validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.harassment.allowances.*.unless validation/too-big", 78);
       index.put("policies.create settings.categorySettings.harassment.allowances.*.unless validation/too-small", 117);
       index.put("policies.create settings.categorySettings.harassment.allowances.*.unless.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.harassment.allowances.*.when validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.harassment.allowances.*.when validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.harassment.allowances.*.when validation/too-big", 78);
       index.put("policies.create settings.categorySettings.harassment.allowances.*.when validation/too-small", 117);
       index.put("policies.create settings.categorySettings.harassment.allowances.*.when.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.harassment.restrictions validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.harassment.restrictions validation/too-big", 80);
+      index.put("policies.create settings.categorySettings.harassment.restrictions validation/too-big", 81);
       index.put("policies.create settings.categorySettings.harassment.restrictions.* validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.harassment.restrictions.* validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.harassment.restrictions.*.action validation/invalid-value", 26);
@@ -854,18 +889,18 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.harassment.restrictions.*.name validation/too-big", 114);
       index.put("policies.create settings.categorySettings.harassment.restrictions.*.name validation/too-small", 123);
       index.put("policies.create settings.categorySettings.harassment.restrictions.*.unless validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.harassment.restrictions.*.unless validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.harassment.restrictions.*.unless validation/too-big", 78);
       index.put("policies.create settings.categorySettings.harassment.restrictions.*.unless validation/too-small", 117);
       index.put("policies.create settings.categorySettings.harassment.restrictions.*.unless.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.harassment.restrictions.*.when validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.harassment.restrictions.*.when validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.harassment.restrictions.*.when validation/too-big", 78);
       index.put("policies.create settings.categorySettings.harassment.restrictions.*.when validation/too-small", 117);
       index.put("policies.create settings.categorySettings.harassment.restrictions.*.when.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.hate validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.hate validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.hate.action validation/invalid-value", 26);
       index.put("policies.create settings.categorySettings.hate.allowances validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.hate.allowances validation/too-big", 80);
+      index.put("policies.create settings.categorySettings.hate.allowances validation/too-big", 81);
       index.put("policies.create settings.categorySettings.hate.allowances.* validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.hate.allowances.* validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.hate.allowances.*.action validation/invalid-value", 26);
@@ -873,15 +908,15 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.hate.allowances.*.name validation/too-big", 114);
       index.put("policies.create settings.categorySettings.hate.allowances.*.name validation/too-small", 123);
       index.put("policies.create settings.categorySettings.hate.allowances.*.unless validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.hate.allowances.*.unless validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.hate.allowances.*.unless validation/too-big", 78);
       index.put("policies.create settings.categorySettings.hate.allowances.*.unless validation/too-small", 117);
       index.put("policies.create settings.categorySettings.hate.allowances.*.unless.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.hate.allowances.*.when validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.hate.allowances.*.when validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.hate.allowances.*.when validation/too-big", 78);
       index.put("policies.create settings.categorySettings.hate.allowances.*.when validation/too-small", 117);
       index.put("policies.create settings.categorySettings.hate.allowances.*.when.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.hate.restrictions validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.hate.restrictions validation/too-big", 80);
+      index.put("policies.create settings.categorySettings.hate.restrictions validation/too-big", 81);
       index.put("policies.create settings.categorySettings.hate.restrictions.* validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.hate.restrictions.* validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.hate.restrictions.*.action validation/invalid-value", 26);
@@ -889,18 +924,18 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.hate.restrictions.*.name validation/too-big", 114);
       index.put("policies.create settings.categorySettings.hate.restrictions.*.name validation/too-small", 123);
       index.put("policies.create settings.categorySettings.hate.restrictions.*.unless validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.hate.restrictions.*.unless validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.hate.restrictions.*.unless validation/too-big", 78);
       index.put("policies.create settings.categorySettings.hate.restrictions.*.unless validation/too-small", 117);
       index.put("policies.create settings.categorySettings.hate.restrictions.*.unless.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.hate.restrictions.*.when validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.hate.restrictions.*.when validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.hate.restrictions.*.when validation/too-big", 78);
       index.put("policies.create settings.categorySettings.hate.restrictions.*.when validation/too-small", 117);
       index.put("policies.create settings.categorySettings.hate.restrictions.*.when.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.personal-information validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.personal-information validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.personal-information.action validation/invalid-value", 26);
       index.put("policies.create settings.categorySettings.personal-information.allowances validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.personal-information.allowances validation/too-big", 80);
+      index.put("policies.create settings.categorySettings.personal-information.allowances validation/too-big", 81);
       index.put("policies.create settings.categorySettings.personal-information.allowances.* validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.personal-information.allowances.* validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.action validation/invalid-value", 26);
@@ -908,15 +943,15 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.name validation/too-big", 114);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.name validation/too-small", 123);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless validation/too-big", 78);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless validation/too-small", 117);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.when validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.personal-information.allowances.*.when validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.personal-information.allowances.*.when validation/too-big", 78);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.when validation/too-small", 117);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.when.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.personal-information.restrictions validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.personal-information.restrictions validation/too-big", 80);
+      index.put("policies.create settings.categorySettings.personal-information.restrictions validation/too-big", 81);
       index.put("policies.create settings.categorySettings.personal-information.restrictions.* validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.personal-information.restrictions.* validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.personal-information.restrictions.*.action validation/invalid-value", 26);
@@ -924,18 +959,18 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.personal-information.restrictions.*.name validation/too-big", 114);
       index.put("policies.create settings.categorySettings.personal-information.restrictions.*.name validation/too-small", 123);
       index.put("policies.create settings.categorySettings.personal-information.restrictions.*.unless validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.personal-information.restrictions.*.unless validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.personal-information.restrictions.*.unless validation/too-big", 78);
       index.put("policies.create settings.categorySettings.personal-information.restrictions.*.unless validation/too-small", 117);
       index.put("policies.create settings.categorySettings.personal-information.restrictions.*.unless.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.personal-information.restrictions.*.when validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.personal-information.restrictions.*.when validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.personal-information.restrictions.*.when validation/too-big", 78);
       index.put("policies.create settings.categorySettings.personal-information.restrictions.*.when validation/too-small", 117);
       index.put("policies.create settings.categorySettings.personal-information.restrictions.*.when.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.profanity validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.profanity validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.profanity.action validation/invalid-value", 26);
       index.put("policies.create settings.categorySettings.profanity.allowances validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.profanity.allowances validation/too-big", 80);
+      index.put("policies.create settings.categorySettings.profanity.allowances validation/too-big", 81);
       index.put("policies.create settings.categorySettings.profanity.allowances.* validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.profanity.allowances.* validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.profanity.allowances.*.action validation/invalid-value", 26);
@@ -943,35 +978,40 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.profanity.allowances.*.name validation/too-big", 114);
       index.put("policies.create settings.categorySettings.profanity.allowances.*.name validation/too-small", 123);
       index.put("policies.create settings.categorySettings.profanity.allowances.*.unless validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.profanity.allowances.*.unless validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.profanity.allowances.*.unless validation/too-big", 78);
       index.put("policies.create settings.categorySettings.profanity.allowances.*.unless validation/too-small", 117);
       index.put("policies.create settings.categorySettings.profanity.allowances.*.unless.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.profanity.allowances.*.when validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.profanity.allowances.*.when validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.profanity.allowances.*.when validation/too-big", 78);
       index.put("policies.create settings.categorySettings.profanity.allowances.*.when validation/too-small", 117);
       index.put("policies.create settings.categorySettings.profanity.allowances.*.when.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.profanity.mask validation/invalid-type", 16);
       index.put("policies.create settings.categorySettings.profanity.restrictions validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.profanity.restrictions validation/too-big", 80);
+      index.put("policies.create settings.categorySettings.profanity.restrictions validation/too-big", 81);
       index.put("policies.create settings.categorySettings.profanity.restrictions.* validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.profanity.restrictions.* validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.profanity.restrictions.*.action validation/invalid-value", 26);
       index.put("policies.create settings.categorySettings.profanity.restrictions.*.name validation/invalid-type", 20);
       index.put("policies.create settings.categorySettings.profanity.restrictions.*.name validation/too-big", 114);
       index.put("policies.create settings.categorySettings.profanity.restrictions.*.name validation/too-small", 123);
+    }
+  }
+
+  private static final class Keys2 {
+    static void add(Map<String, Integer> index) {
       index.put("policies.create settings.categorySettings.profanity.restrictions.*.unless validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.profanity.restrictions.*.unless validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.profanity.restrictions.*.unless validation/too-big", 78);
       index.put("policies.create settings.categorySettings.profanity.restrictions.*.unless validation/too-small", 117);
       index.put("policies.create settings.categorySettings.profanity.restrictions.*.unless.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.profanity.restrictions.*.when validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.profanity.restrictions.*.when validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.profanity.restrictions.*.when validation/too-big", 78);
       index.put("policies.create settings.categorySettings.profanity.restrictions.*.when validation/too-small", 117);
       index.put("policies.create settings.categorySettings.profanity.restrictions.*.when.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.self-harm validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.self-harm validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.self-harm.action validation/invalid-value", 26);
       index.put("policies.create settings.categorySettings.self-harm.allowances validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.self-harm.allowances validation/too-big", 80);
+      index.put("policies.create settings.categorySettings.self-harm.allowances validation/too-big", 81);
       index.put("policies.create settings.categorySettings.self-harm.allowances.* validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.self-harm.allowances.* validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.self-harm.allowances.*.action validation/invalid-value", 26);
@@ -979,39 +1019,34 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.self-harm.allowances.*.name validation/too-big", 114);
       index.put("policies.create settings.categorySettings.self-harm.allowances.*.name validation/too-small", 123);
       index.put("policies.create settings.categorySettings.self-harm.allowances.*.unless validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.self-harm.allowances.*.unless validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.self-harm.allowances.*.unless validation/too-big", 78);
       index.put("policies.create settings.categorySettings.self-harm.allowances.*.unless validation/too-small", 117);
       index.put("policies.create settings.categorySettings.self-harm.allowances.*.unless.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.self-harm.allowances.*.when validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.self-harm.allowances.*.when validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.self-harm.allowances.*.when validation/too-big", 78);
       index.put("policies.create settings.categorySettings.self-harm.allowances.*.when validation/too-small", 117);
       index.put("policies.create settings.categorySettings.self-harm.allowances.*.when.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.self-harm.restrictions validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.self-harm.restrictions validation/too-big", 80);
+      index.put("policies.create settings.categorySettings.self-harm.restrictions validation/too-big", 81);
       index.put("policies.create settings.categorySettings.self-harm.restrictions.* validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.self-harm.restrictions.* validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.self-harm.restrictions.*.action validation/invalid-value", 26);
       index.put("policies.create settings.categorySettings.self-harm.restrictions.*.name validation/invalid-type", 20);
       index.put("policies.create settings.categorySettings.self-harm.restrictions.*.name validation/too-big", 114);
       index.put("policies.create settings.categorySettings.self-harm.restrictions.*.name validation/too-small", 123);
-    }
-  }
-
-  private static final class Keys2 {
-    static void add(Map<String, Integer> index) {
       index.put("policies.create settings.categorySettings.self-harm.restrictions.*.unless validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.self-harm.restrictions.*.unless validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.self-harm.restrictions.*.unless validation/too-big", 78);
       index.put("policies.create settings.categorySettings.self-harm.restrictions.*.unless validation/too-small", 117);
       index.put("policies.create settings.categorySettings.self-harm.restrictions.*.unless.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.self-harm.restrictions.*.when validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.self-harm.restrictions.*.when validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.self-harm.restrictions.*.when validation/too-big", 78);
       index.put("policies.create settings.categorySettings.self-harm.restrictions.*.when validation/too-small", 117);
       index.put("policies.create settings.categorySettings.self-harm.restrictions.*.when.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.sexual validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.sexual validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.sexual.action validation/invalid-value", 26);
       index.put("policies.create settings.categorySettings.sexual.allowances validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.sexual.allowances validation/too-big", 80);
+      index.put("policies.create settings.categorySettings.sexual.allowances validation/too-big", 81);
       index.put("policies.create settings.categorySettings.sexual.allowances.* validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.sexual.allowances.* validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.sexual.allowances.*.action validation/invalid-value", 26);
@@ -1019,15 +1054,15 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.sexual.allowances.*.name validation/too-big", 114);
       index.put("policies.create settings.categorySettings.sexual.allowances.*.name validation/too-small", 123);
       index.put("policies.create settings.categorySettings.sexual.allowances.*.unless validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.sexual.allowances.*.unless validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.sexual.allowances.*.unless validation/too-big", 78);
       index.put("policies.create settings.categorySettings.sexual.allowances.*.unless validation/too-small", 117);
       index.put("policies.create settings.categorySettings.sexual.allowances.*.unless.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.sexual.allowances.*.when validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.sexual.allowances.*.when validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.sexual.allowances.*.when validation/too-big", 78);
       index.put("policies.create settings.categorySettings.sexual.allowances.*.when validation/too-small", 117);
       index.put("policies.create settings.categorySettings.sexual.allowances.*.when.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.sexual.restrictions validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.sexual.restrictions validation/too-big", 80);
+      index.put("policies.create settings.categorySettings.sexual.restrictions validation/too-big", 81);
       index.put("policies.create settings.categorySettings.sexual.restrictions.* validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.sexual.restrictions.* validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.sexual.restrictions.*.action validation/invalid-value", 26);
@@ -1035,18 +1070,18 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.sexual.restrictions.*.name validation/too-big", 114);
       index.put("policies.create settings.categorySettings.sexual.restrictions.*.name validation/too-small", 123);
       index.put("policies.create settings.categorySettings.sexual.restrictions.*.unless validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.sexual.restrictions.*.unless validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.sexual.restrictions.*.unless validation/too-big", 78);
       index.put("policies.create settings.categorySettings.sexual.restrictions.*.unless validation/too-small", 117);
       index.put("policies.create settings.categorySettings.sexual.restrictions.*.unless.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.sexual.restrictions.*.when validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.sexual.restrictions.*.when validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.sexual.restrictions.*.when validation/too-big", 78);
       index.put("policies.create settings.categorySettings.sexual.restrictions.*.when validation/too-small", 117);
       index.put("policies.create settings.categorySettings.sexual.restrictions.*.when.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.spam validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.spam validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.spam.action validation/invalid-value", 26);
       index.put("policies.create settings.categorySettings.spam.allowances validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.spam.allowances validation/too-big", 80);
+      index.put("policies.create settings.categorySettings.spam.allowances validation/too-big", 81);
       index.put("policies.create settings.categorySettings.spam.allowances.* validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.spam.allowances.* validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.spam.allowances.*.action validation/invalid-value", 26);
@@ -1054,15 +1089,15 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.spam.allowances.*.name validation/too-big", 114);
       index.put("policies.create settings.categorySettings.spam.allowances.*.name validation/too-small", 123);
       index.put("policies.create settings.categorySettings.spam.allowances.*.unless validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.spam.allowances.*.unless validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.spam.allowances.*.unless validation/too-big", 78);
       index.put("policies.create settings.categorySettings.spam.allowances.*.unless validation/too-small", 117);
       index.put("policies.create settings.categorySettings.spam.allowances.*.unless.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.spam.allowances.*.when validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.spam.allowances.*.when validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.spam.allowances.*.when validation/too-big", 78);
       index.put("policies.create settings.categorySettings.spam.allowances.*.when validation/too-small", 117);
       index.put("policies.create settings.categorySettings.spam.allowances.*.when.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.spam.restrictions validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.spam.restrictions validation/too-big", 80);
+      index.put("policies.create settings.categorySettings.spam.restrictions validation/too-big", 81);
       index.put("policies.create settings.categorySettings.spam.restrictions.* validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.spam.restrictions.* validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.spam.restrictions.*.action validation/invalid-value", 26);
@@ -1070,18 +1105,18 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.spam.restrictions.*.name validation/too-big", 114);
       index.put("policies.create settings.categorySettings.spam.restrictions.*.name validation/too-small", 123);
       index.put("policies.create settings.categorySettings.spam.restrictions.*.unless validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.spam.restrictions.*.unless validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.spam.restrictions.*.unless validation/too-big", 78);
       index.put("policies.create settings.categorySettings.spam.restrictions.*.unless validation/too-small", 117);
       index.put("policies.create settings.categorySettings.spam.restrictions.*.unless.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.spam.restrictions.*.when validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.spam.restrictions.*.when validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.spam.restrictions.*.when validation/too-big", 78);
       index.put("policies.create settings.categorySettings.spam.restrictions.*.when validation/too-small", 117);
       index.put("policies.create settings.categorySettings.spam.restrictions.*.when.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.violence validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.violence validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.violence.action validation/invalid-value", 26);
       index.put("policies.create settings.categorySettings.violence.allowances validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.violence.allowances validation/too-big", 80);
+      index.put("policies.create settings.categorySettings.violence.allowances validation/too-big", 81);
       index.put("policies.create settings.categorySettings.violence.allowances.* validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.violence.allowances.* validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.violence.allowances.*.action validation/invalid-value", 26);
@@ -1089,15 +1124,15 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.violence.allowances.*.name validation/too-big", 114);
       index.put("policies.create settings.categorySettings.violence.allowances.*.name validation/too-small", 123);
       index.put("policies.create settings.categorySettings.violence.allowances.*.unless validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.violence.allowances.*.unless validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.violence.allowances.*.unless validation/too-big", 78);
       index.put("policies.create settings.categorySettings.violence.allowances.*.unless validation/too-small", 117);
       index.put("policies.create settings.categorySettings.violence.allowances.*.unless.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.violence.allowances.*.when validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.violence.allowances.*.when validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.violence.allowances.*.when validation/too-big", 78);
       index.put("policies.create settings.categorySettings.violence.allowances.*.when validation/too-small", 117);
       index.put("policies.create settings.categorySettings.violence.allowances.*.when.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.violence.restrictions validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.violence.restrictions validation/too-big", 80);
+      index.put("policies.create settings.categorySettings.violence.restrictions validation/too-big", 81);
       index.put("policies.create settings.categorySettings.violence.restrictions.* validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.violence.restrictions.* validation/unknown-field", 125);
       index.put("policies.create settings.categorySettings.violence.restrictions.*.action validation/invalid-value", 26);
@@ -1105,11 +1140,11 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.violence.restrictions.*.name validation/too-big", 114);
       index.put("policies.create settings.categorySettings.violence.restrictions.*.name validation/too-small", 123);
       index.put("policies.create settings.categorySettings.violence.restrictions.*.unless validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.violence.restrictions.*.unless validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.violence.restrictions.*.unless validation/too-big", 78);
       index.put("policies.create settings.categorySettings.violence.restrictions.*.unless validation/too-small", 117);
       index.put("policies.create settings.categorySettings.violence.restrictions.*.unless.* validation/invalid-value", 46);
       index.put("policies.create settings.categorySettings.violence.restrictions.*.when validation/invalid-type", 15);
-      index.put("policies.create settings.categorySettings.violence.restrictions.*.when validation/too-big", 77);
+      index.put("policies.create settings.categorySettings.violence.restrictions.*.when validation/too-big", 78);
       index.put("policies.create settings.categorySettings.violence.restrictions.*.when validation/too-small", 117);
       index.put("policies.create settings.categorySettings.violence.restrictions.*.when.* validation/invalid-value", 46);
       index.put("policies.list  validation/unknown-field", 125);
@@ -1149,16 +1184,29 @@ final class MockValidationMessages {
       index.put("policies.update settings validation/unknown-field", 125);
       index.put("policies.update settings.categorySettings validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings validation/unknown-field", 125);
+      index.put("policies.update settings.categorySettings.ai-safety validation/invalid-type", 18);
+      index.put("policies.update settings.categorySettings.ai-safety validation/unknown-field", 125);
+      index.put("policies.update settings.categorySettings.ai-safety.action validation/invalid-value", 26);
+      index.put("policies.update settings.categorySettings.ai-safety.allowances validation/invalid-type", 15);
+      index.put("policies.update settings.categorySettings.ai-safety.allowances validation/too-big", 81);
+      index.put("policies.update settings.categorySettings.ai-safety.allowances.* validation/invalid-type", 18);
+      index.put("policies.update settings.categorySettings.ai-safety.allowances.*.action validation/invalid-value", 26);
+      index.put("policies.update settings.categorySettings.ai-safety.allowances.*.when validation/invalid-type", 15);
+      index.put("policies.update settings.categorySettings.ai-safety.restrictions validation/invalid-type", 15);
+      index.put("policies.update settings.categorySettings.ai-safety.restrictions validation/too-big", 81);
+      index.put("policies.update settings.categorySettings.ai-safety.restrictions.* validation/invalid-type", 18);
+      index.put("policies.update settings.categorySettings.ai-safety.restrictions.*.action validation/invalid-value", 26);
+      index.put("policies.update settings.categorySettings.ai-safety.restrictions.*.when validation/invalid-type", 15);
       index.put("policies.update settings.categorySettings.criminal-activity validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings.criminal-activity validation/unknown-field", 125);
       index.put("policies.update settings.categorySettings.criminal-activity.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.criminal-activity.allowances validation/invalid-type", 15);
-      index.put("policies.update settings.categorySettings.criminal-activity.allowances validation/too-big", 80);
+      index.put("policies.update settings.categorySettings.criminal-activity.allowances validation/too-big", 81);
       index.put("policies.update settings.categorySettings.criminal-activity.allowances.* validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings.criminal-activity.allowances.*.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.criminal-activity.allowances.*.when validation/invalid-type", 15);
       index.put("policies.update settings.categorySettings.criminal-activity.restrictions validation/invalid-type", 15);
-      index.put("policies.update settings.categorySettings.criminal-activity.restrictions validation/too-big", 80);
+      index.put("policies.update settings.categorySettings.criminal-activity.restrictions validation/too-big", 81);
       index.put("policies.update settings.categorySettings.criminal-activity.restrictions.* validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings.criminal-activity.restrictions.*.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.criminal-activity.restrictions.*.when validation/invalid-type", 15);
@@ -1166,12 +1214,12 @@ final class MockValidationMessages {
       index.put("policies.update settings.categorySettings.harassment validation/unknown-field", 125);
       index.put("policies.update settings.categorySettings.harassment.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.harassment.allowances validation/invalid-type", 15);
-      index.put("policies.update settings.categorySettings.harassment.allowances validation/too-big", 80);
+      index.put("policies.update settings.categorySettings.harassment.allowances validation/too-big", 81);
       index.put("policies.update settings.categorySettings.harassment.allowances.* validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings.harassment.allowances.*.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.harassment.allowances.*.when validation/invalid-type", 15);
       index.put("policies.update settings.categorySettings.harassment.restrictions validation/invalid-type", 15);
-      index.put("policies.update settings.categorySettings.harassment.restrictions validation/too-big", 80);
+      index.put("policies.update settings.categorySettings.harassment.restrictions validation/too-big", 81);
       index.put("policies.update settings.categorySettings.harassment.restrictions.* validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings.harassment.restrictions.*.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.harassment.restrictions.*.when validation/invalid-type", 15);
@@ -1179,12 +1227,12 @@ final class MockValidationMessages {
       index.put("policies.update settings.categorySettings.hate validation/unknown-field", 125);
       index.put("policies.update settings.categorySettings.hate.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.hate.allowances validation/invalid-type", 15);
-      index.put("policies.update settings.categorySettings.hate.allowances validation/too-big", 80);
+      index.put("policies.update settings.categorySettings.hate.allowances validation/too-big", 81);
       index.put("policies.update settings.categorySettings.hate.allowances.* validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings.hate.allowances.*.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.hate.allowances.*.when validation/invalid-type", 15);
       index.put("policies.update settings.categorySettings.hate.restrictions validation/invalid-type", 15);
-      index.put("policies.update settings.categorySettings.hate.restrictions validation/too-big", 80);
+      index.put("policies.update settings.categorySettings.hate.restrictions validation/too-big", 81);
       index.put("policies.update settings.categorySettings.hate.restrictions.* validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings.hate.restrictions.*.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.hate.restrictions.*.when validation/invalid-type", 15);
@@ -1192,12 +1240,12 @@ final class MockValidationMessages {
       index.put("policies.update settings.categorySettings.personal-information validation/unknown-field", 125);
       index.put("policies.update settings.categorySettings.personal-information.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.personal-information.allowances validation/invalid-type", 15);
-      index.put("policies.update settings.categorySettings.personal-information.allowances validation/too-big", 80);
+      index.put("policies.update settings.categorySettings.personal-information.allowances validation/too-big", 81);
       index.put("policies.update settings.categorySettings.personal-information.allowances.* validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings.personal-information.allowances.*.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.personal-information.allowances.*.when validation/invalid-type", 15);
       index.put("policies.update settings.categorySettings.personal-information.restrictions validation/invalid-type", 15);
-      index.put("policies.update settings.categorySettings.personal-information.restrictions validation/too-big", 80);
+      index.put("policies.update settings.categorySettings.personal-information.restrictions validation/too-big", 81);
       index.put("policies.update settings.categorySettings.personal-information.restrictions.* validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings.personal-information.restrictions.*.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.personal-information.restrictions.*.when validation/invalid-type", 15);
@@ -1205,13 +1253,13 @@ final class MockValidationMessages {
       index.put("policies.update settings.categorySettings.profanity validation/unknown-field", 125);
       index.put("policies.update settings.categorySettings.profanity.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.profanity.allowances validation/invalid-type", 15);
-      index.put("policies.update settings.categorySettings.profanity.allowances validation/too-big", 80);
+      index.put("policies.update settings.categorySettings.profanity.allowances validation/too-big", 81);
       index.put("policies.update settings.categorySettings.profanity.allowances.* validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings.profanity.allowances.*.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.profanity.allowances.*.when validation/invalid-type", 15);
       index.put("policies.update settings.categorySettings.profanity.mask validation/invalid-type", 16);
       index.put("policies.update settings.categorySettings.profanity.restrictions validation/invalid-type", 15);
-      index.put("policies.update settings.categorySettings.profanity.restrictions validation/too-big", 80);
+      index.put("policies.update settings.categorySettings.profanity.restrictions validation/too-big", 81);
       index.put("policies.update settings.categorySettings.profanity.restrictions.* validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings.profanity.restrictions.*.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.profanity.restrictions.*.when validation/invalid-type", 15);
@@ -1219,12 +1267,12 @@ final class MockValidationMessages {
       index.put("policies.update settings.categorySettings.self-harm validation/unknown-field", 125);
       index.put("policies.update settings.categorySettings.self-harm.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.self-harm.allowances validation/invalid-type", 15);
-      index.put("policies.update settings.categorySettings.self-harm.allowances validation/too-big", 80);
+      index.put("policies.update settings.categorySettings.self-harm.allowances validation/too-big", 81);
       index.put("policies.update settings.categorySettings.self-harm.allowances.* validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings.self-harm.allowances.*.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.self-harm.allowances.*.when validation/invalid-type", 15);
       index.put("policies.update settings.categorySettings.self-harm.restrictions validation/invalid-type", 15);
-      index.put("policies.update settings.categorySettings.self-harm.restrictions validation/too-big", 80);
+      index.put("policies.update settings.categorySettings.self-harm.restrictions validation/too-big", 81);
       index.put("policies.update settings.categorySettings.self-harm.restrictions.* validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings.self-harm.restrictions.*.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.self-harm.restrictions.*.when validation/invalid-type", 15);
@@ -1232,12 +1280,12 @@ final class MockValidationMessages {
       index.put("policies.update settings.categorySettings.sexual validation/unknown-field", 125);
       index.put("policies.update settings.categorySettings.sexual.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.sexual.allowances validation/invalid-type", 15);
-      index.put("policies.update settings.categorySettings.sexual.allowances validation/too-big", 80);
+      index.put("policies.update settings.categorySettings.sexual.allowances validation/too-big", 81);
       index.put("policies.update settings.categorySettings.sexual.allowances.* validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings.sexual.allowances.*.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.sexual.allowances.*.when validation/invalid-type", 15);
       index.put("policies.update settings.categorySettings.sexual.restrictions validation/invalid-type", 15);
-      index.put("policies.update settings.categorySettings.sexual.restrictions validation/too-big", 80);
+      index.put("policies.update settings.categorySettings.sexual.restrictions validation/too-big", 81);
       index.put("policies.update settings.categorySettings.sexual.restrictions.* validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings.sexual.restrictions.*.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.sexual.restrictions.*.when validation/invalid-type", 15);
@@ -1245,12 +1293,12 @@ final class MockValidationMessages {
       index.put("policies.update settings.categorySettings.spam validation/unknown-field", 125);
       index.put("policies.update settings.categorySettings.spam.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.spam.allowances validation/invalid-type", 15);
-      index.put("policies.update settings.categorySettings.spam.allowances validation/too-big", 80);
+      index.put("policies.update settings.categorySettings.spam.allowances validation/too-big", 81);
       index.put("policies.update settings.categorySettings.spam.allowances.* validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings.spam.allowances.*.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.spam.allowances.*.when validation/invalid-type", 15);
       index.put("policies.update settings.categorySettings.spam.restrictions validation/invalid-type", 15);
-      index.put("policies.update settings.categorySettings.spam.restrictions validation/too-big", 80);
+      index.put("policies.update settings.categorySettings.spam.restrictions validation/too-big", 81);
       index.put("policies.update settings.categorySettings.spam.restrictions.* validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings.spam.restrictions.*.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.spam.restrictions.*.when validation/invalid-type", 15);
@@ -1258,12 +1306,12 @@ final class MockValidationMessages {
       index.put("policies.update settings.categorySettings.violence validation/unknown-field", 125);
       index.put("policies.update settings.categorySettings.violence.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.violence.allowances validation/invalid-type", 15);
-      index.put("policies.update settings.categorySettings.violence.allowances validation/too-big", 80);
+      index.put("policies.update settings.categorySettings.violence.allowances validation/too-big", 81);
       index.put("policies.update settings.categorySettings.violence.allowances.* validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings.violence.allowances.*.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.violence.allowances.*.when validation/invalid-type", 15);
       index.put("policies.update settings.categorySettings.violence.restrictions validation/invalid-type", 15);
-      index.put("policies.update settings.categorySettings.violence.restrictions validation/too-big", 80);
+      index.put("policies.update settings.categorySettings.violence.restrictions validation/too-big", 81);
       index.put("policies.update settings.categorySettings.violence.restrictions.* validation/invalid-type", 18);
       index.put("policies.update settings.categorySettings.violence.restrictions.*.action validation/invalid-value", 26);
       index.put("policies.update settings.categorySettings.violence.restrictions.*.when validation/invalid-type", 15);
@@ -1275,7 +1323,7 @@ final class MockValidationMessages {
       index.put("policies.upgrade revision validation/too-small", 118);
       index.put("posts.decide  validation/invalid-type", 18);
       index.put("posts.decide categories validation/invalid-type", 15);
-      index.put("posts.decide categories validation/too-big", 82);
+      index.put("posts.decide categories validation/too-big", 75);
       index.put("posts.decide categories.* validation/invalid-value", 45);
       index.put("posts.decide decision validation/invalid-value", 27);
       index.put("posts.decide note validation/invalid-type", 20);
@@ -1351,6 +1399,11 @@ final class MockValidationMessages {
       index.put("projects.replaceSettings settings.authorSignals.velocity.uploads validation/too-small", 122);
       index.put("projects.replaceSettings settings.authorSignals.velocity.windowMinutes validation/invalid-type", 22);
       index.put("projects.replaceSettings settings.authorSignals.velocity.windowMinutes validation/too-big", 87);
+    }
+  }
+
+  private static final class Keys3 {
+    static void add(Map<String, Integer> index) {
       index.put("projects.replaceSettings settings.authorSignals.velocity.windowMinutes validation/too-small", 120);
       index.put("projects.replaceSettings settings.autoTaggingEnabled validation/invalid-type", 16);
       index.put("projects.replaceSettings settings.blockUnmoderatedAssets validation/invalid-type", 16);
@@ -1391,19 +1444,14 @@ final class MockValidationMessages {
       index.put("projects.replaceSettings settings.humanReview.uncertaintyMarginPercent validation/too-small", 119);
       index.put("projects.replaceSettings settings.nativeApps validation/invalid-type", 16);
       index.put("projects.replaceSettings settings.origins validation/invalid-type", 15);
-      index.put("projects.replaceSettings settings.origins validation/too-big", 78);
+      index.put("projects.replaceSettings settings.origins validation/too-big", 79);
       index.put("projects.replaceSettings settings.origins.* validation/invalid-format", 135);
       index.put("projects.replaceSettings settings.origins.* validation/invalid-type", 20);
       index.put("projects.replaceSettings settings.origins.* validation/too-big", 106);
       index.put("projects.replaceSettings settings.remoteUrlRule validation/invalid-type", 18);
       index.put("projects.replaceSettings settings.remoteUrlRule.domains validation/invalid-type", 15);
-      index.put("projects.replaceSettings settings.remoteUrlRule.domains validation/too-big", 75);
+      index.put("projects.replaceSettings settings.remoteUrlRule.domains validation/too-big", 76);
       index.put("projects.replaceSettings settings.remoteUrlRule.domains validation/too-small", 117);
-    }
-  }
-
-  private static final class Keys3 {
-    static void add(Map<String, Integer> index) {
       index.put("projects.replaceSettings settings.remoteUrlRule.domains.* validation/invalid-format", 130);
       index.put("projects.replaceSettings settings.remoteUrlRule.domains.* validation/invalid-type", 20);
       index.put("projects.replaceSettings settings.remoteUrlRule.mode validation/invalid-value", 25);
@@ -1528,13 +1576,13 @@ final class MockValidationMessages {
       index.put("projects.updateSettings settings.humanReview.uncertaintyMarginPercent validation/too-small", 119);
       index.put("projects.updateSettings settings.nativeApps validation/invalid-type", 16);
       index.put("projects.updateSettings settings.origins validation/invalid-type", 15);
-      index.put("projects.updateSettings settings.origins validation/too-big", 78);
+      index.put("projects.updateSettings settings.origins validation/too-big", 79);
       index.put("projects.updateSettings settings.origins.* validation/invalid-format", 135);
       index.put("projects.updateSettings settings.origins.* validation/invalid-type", 20);
       index.put("projects.updateSettings settings.origins.* validation/too-big", 106);
       index.put("projects.updateSettings settings.remoteUrlRule validation/invalid-type", 18);
       index.put("projects.updateSettings settings.remoteUrlRule.domains validation/invalid-type", 15);
-      index.put("projects.updateSettings settings.remoteUrlRule.domains validation/too-big", 75);
+      index.put("projects.updateSettings settings.remoteUrlRule.domains validation/too-big", 76);
       index.put("projects.updateSettings settings.remoteUrlRule.domains validation/too-small", 117);
       index.put("projects.updateSettings settings.remoteUrlRule.domains.* validation/invalid-format", 130);
       index.put("projects.updateSettings settings.remoteUrlRule.domains.* validation/invalid-type", 20);
@@ -1572,7 +1620,7 @@ final class MockValidationMessages {
       index.put("shareLinks.create  validation/unknown-field", 125);
       index.put("shareLinks.create allowDownload validation/invalid-type", 16);
       index.put("shareLinks.create assetIds validation/invalid-type", 15);
-      index.put("shareLinks.create assetIds validation/too-big", 75);
+      index.put("shareLinks.create assetIds validation/too-big", 76);
       index.put("shareLinks.create assetIds validation/too-small", 117);
       index.put("shareLinks.create assetIds.* validation/invalid-format", 56);
       index.put("shareLinks.create assetIds.* validation/invalid-type", 20);
@@ -1655,7 +1703,7 @@ final class MockValidationMessages {
       index.put("uploaders.create access validation/invalid-value", 51);
       index.put("uploaders.create allowOverwrite validation/invalid-type", 16);
       index.put("uploaders.create allowedContentTypes validation/invalid-type", 15);
-      index.put("uploaders.create allowedContentTypes validation/too-big", 80);
+      index.put("uploaders.create allowedContentTypes validation/too-big", 81);
       index.put("uploaders.create allowedContentTypes.* validation/invalid-format", 128);
       index.put("uploaders.create allowedContentTypes.* validation/invalid-type", 20);
       index.put("uploaders.create dailyUploadLimit validation/invalid-type", 22);
@@ -1709,14 +1757,14 @@ final class MockValidationMessages {
       index.put("uploaders.ensure  validation/invalid-type", 18);
       index.put("uploaders.ensure  validation/unknown-field", 125);
       index.put("uploaders.ensure uploaders validation/invalid-type", 15);
-      index.put("uploaders.ensure uploaders validation/too-big", 80);
+      index.put("uploaders.ensure uploaders validation/too-big", 81);
       index.put("uploaders.ensure uploaders validation/too-small", 117);
       index.put("uploaders.ensure uploaders.* validation/invalid-type", 18);
       index.put("uploaders.ensure uploaders.* validation/unknown-field", 125);
       index.put("uploaders.ensure uploaders.*.access validation/invalid-value", 51);
       index.put("uploaders.ensure uploaders.*.allowOverwrite validation/invalid-type", 16);
       index.put("uploaders.ensure uploaders.*.allowedContentTypes validation/invalid-type", 15);
-      index.put("uploaders.ensure uploaders.*.allowedContentTypes validation/too-big", 80);
+      index.put("uploaders.ensure uploaders.*.allowedContentTypes validation/too-big", 81);
       index.put("uploaders.ensure uploaders.*.allowedContentTypes.* validation/invalid-format", 128);
       index.put("uploaders.ensure uploaders.*.allowedContentTypes.* validation/invalid-type", 20);
       index.put("uploaders.ensure uploaders.*.dailyUploadLimit validation/invalid-type", 22);
@@ -1756,6 +1804,11 @@ final class MockValidationMessages {
       index.put("uploaders.ensure uploaders.*.processingOptions.features.personDetection validation/unknown-field", 125);
       index.put("uploaders.ensure uploaders.*.processingOptions.features.personDetection.enabled validation/invalid-type", 16);
       index.put("uploaders.ensure uploaders.*.processingOptions.features.streaming validation/invalid-type", 18);
+    }
+  }
+
+  private static final class Keys4 {
+    static void add(Map<String, Integer> index) {
       index.put("uploaders.ensure uploaders.*.processingOptions.features.streaming validation/unknown-field", 125);
       index.put("uploaders.ensure uploaders.*.processingOptions.features.streaming.enabled validation/invalid-type", 16);
       index.put("uploaders.ensure uploaders.*.processingOptions.retainContent validation/invalid-type", 16);
@@ -1780,7 +1833,7 @@ final class MockValidationMessages {
       index.put("uploaders.update access validation/invalid-value", 51);
       index.put("uploaders.update allowOverwrite validation/invalid-type", 16);
       index.put("uploaders.update allowedContentTypes validation/invalid-type", 15);
-      index.put("uploaders.update allowedContentTypes validation/too-big", 80);
+      index.put("uploaders.update allowedContentTypes validation/too-big", 81);
       index.put("uploaders.update allowedContentTypes.* validation/invalid-format", 128);
       index.put("uploaders.update allowedContentTypes.* validation/invalid-type", 20);
       index.put("uploaders.update dailyUploadLimit validation/invalid-type", 22);
@@ -1804,11 +1857,6 @@ final class MockValidationMessages {
       index.put("uploaders.update processingOptions.features.autoTagging validation/unknown-field", 125);
       index.put("uploaders.update processingOptions.features.autoTagging.enabled validation/invalid-type", 16);
       index.put("uploaders.update processingOptions.features.faceDetection validation/invalid-type", 18);
-    }
-  }
-
-  private static final class Keys4 {
-    static void add(Map<String, Integer> index) {
       index.put("uploaders.update processingOptions.features.faceDetection validation/unknown-field", 125);
       index.put("uploaders.update processingOptions.features.faceDetection.enabled validation/invalid-type", 16);
       index.put("uploaders.update processingOptions.features.linkDetection validation/invalid-type", 18);

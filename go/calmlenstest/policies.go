@@ -71,6 +71,12 @@ func checkPolicySettings(settings any) error {
 	if !ok {
 		return validation(calmlens.CodeValidationInvalidType, "settings.categorySettings", field(object, "categorySettings"))
 	}
+	// Like the API, settings without ai-safety allow it.
+	if _, sent := categories[string(calmlens.CategoryAISafety)]; !sent {
+		categories[string(calmlens.CategoryAISafety)] = map[string]any{
+			"action": string(calmlens.ModerationActionAllow), "allowances": []any{}, "restrictions": []any{},
+		}
+	}
 	for _, category := range mockCategories {
 		path := "settings.categorySettings." + category
 		value, ok := categories[category].(map[string]any)

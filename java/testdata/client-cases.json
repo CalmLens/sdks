@@ -23939,6 +23939,11 @@
                       "allowances": [],
                       "restrictions": [],
                       "action": "allow"
+                    },
+                    "ai-safety": {
+                      "allowances": [],
+                      "restrictions": [],
+                      "action": "allow"
                     }
                   }
                 },
@@ -23994,6 +23999,11 @@
                       "action": "allow"
                     },
                     "spam": {
+                      "allowances": [],
+                      "restrictions": [],
+                      "action": "allow"
+                    },
+                    "ai-safety": {
                       "allowances": [],
                       "restrictions": [],
                       "action": "allow"
@@ -24065,6 +24075,11 @@
                       "action": "allow"
                     },
                     "spam": {
+                      "allowances": [],
+                      "restrictions": [],
+                      "action": "allow"
+                    },
+                    "ai-safety": {
                       "allowances": [],
                       "restrictions": [],
                       "action": "allow"
@@ -24144,6 +24159,11 @@
                       "allowances": [],
                       "restrictions": [],
                       "action": "allow"
+                    },
+                    "ai-safety": {
+                      "allowances": [],
+                      "restrictions": [],
+                      "action": "allow"
                     }
                   }
                 },
@@ -24202,6 +24222,11 @@
                       "allowances": [],
                       "restrictions": [],
                       "action": "allow"
+                    },
+                    "ai-safety": {
+                      "allowances": [],
+                      "restrictions": [],
+                      "action": "allow"
                     }
                   }
                 },
@@ -24257,6 +24282,11 @@
                       "action": "allow"
                     },
                     "spam": {
+                      "allowances": [],
+                      "restrictions": [],
+                      "action": "allow"
+                    },
+                    "ai-safety": {
                       "allowances": [],
                       "restrictions": [],
                       "action": "allow"
@@ -25161,6 +25191,11 @@
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
+                  },
+                  "ai-safety": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
                   }
                 }
               },
@@ -25210,6 +25245,11 @@
                     "score": 0
                   },
                   "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "ai-safety": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -25275,6 +25315,11 @@
                     "score": 0
                   },
                   "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "ai-safety": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -25349,6 +25394,11 @@
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
+                  },
+                  "ai-safety": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
                   }
                 }
               },
@@ -25401,6 +25451,11 @@
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
+                  },
+                  "ai-safety": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
                   }
                 }
               },
@@ -25450,6 +25505,11 @@
                     "score": 0
                   },
                   "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "ai-safety": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0

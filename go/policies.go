@@ -18,6 +18,8 @@ const (
 	PolicyPresetLearningAndSupport PolicyPresetID = "education-support"
 	// PolicyPresetTeenSafe is the Teen-safe preset.
 	PolicyPresetTeenSafe PolicyPresetID = "wholesome-community"
+	// PolicyPresetDating is the Dating preset.
+	PolicyPresetDating PolicyPresetID = "dating-app"
 )
 
 // PolicyPresetMode is how a policy follows its preset.

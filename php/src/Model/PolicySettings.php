@@ -11,6 +11,7 @@ use CalmLens\CalmLensObject;
  *     sexual: PolicyCategorySetting, violence: PolicyCategorySetting, 'self-harm': PolicyCategorySetting,
  *     harassment: PolicyCategorySetting, hate: PolicyCategorySetting, 'criminal-activity': PolicyCategorySetting,
  *     'personal-information': PolicyCategorySetting, profanity: PolicyProfanitySetting, spam: PolicyCategorySetting,
+ *     'ai-safety': PolicyCategorySetting,
  * } $categorySettings
  */
 final class PolicySettings extends CalmLensObject

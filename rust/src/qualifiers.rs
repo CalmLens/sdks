@@ -40,6 +40,8 @@ string_enum! {
         PersonalInformationSelfDisclosure = "personal-information-self-disclosure",
         /// Personal information: Other people’s details.
         PersonalInformationThirdParty = "personal-information-third-party",
+        /// Personal information: Contact details with no stated owner.
+        PersonalInformationUnstatedContact = "personal-information-unstated-contact",
         /// Personal information: Historical.
         PersonalInformationHistorical = "personal-information-historical",
         /// Personal information: Reporting or documentary.
@@ -78,6 +80,12 @@ string_enum! {
         SpamDocumentary = "spam-documentary",
         /// Spam: Educational.
         SpamEducational = "spam-educational",
+        /// Ai safety: Hidden instruction.
+        AiSafetyHiddenInstruction = "ai-safety-hidden-instruction",
+        /// Ai safety: Visible instruction.
+        AiSafetyVisibleInstruction = "ai-safety-visible-instruction",
+        /// Ai safety: Discussing AI attacks.
+        AiSafetyDiscussion = "ai-safety-discussion",
         /// Sexual: Nudity.
         SexualNudity = "sexual-nudity",
         /// Sexual: Sexual activity.

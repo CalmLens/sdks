@@ -111,6 +111,7 @@ final class TestInputs
     public const COMPACT_SIGNALS = [
         'clean' => 'cl', 'sexual' => 'sx', 'violence' => 'vi', 'self-harm' => 'sh', 'harassment' => 'ha', 'hate' => 'ht',
         'criminal-activity' => 'ca', 'personal-information' => 'pi', 'profanity' => 'pf', 'spam' => 'sp',
+        'ai-safety' => 'ai',
         'sexual.involving-minors' => 'sm', 'harassment.insult' => 'hi', 'sexual.adult' => 'sa', 'hate.regional-symbol' => 'hr',
         'violence.graphic' => 'vg',
     ];
@@ -132,7 +133,7 @@ final class TestInputs
     private const COLOURS = [
         'sexual' => [232, 80, 160], 'violence' => [224, 56, 64], 'self-harm' => [24, 168, 152], 'harassment' => [240, 128, 48],
         'hate' => [144, 80, 216], 'criminal-activity' => [224, 184, 40], 'personal-information' => [48, 128, 224], 'profanity' => [136, 192, 48],
-        'spam' => [160, 96, 40],
+        'spam' => [160, 96, 40], 'ai-safety' => [40, 152, 152],
     ];
     private const HEX_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot'];
     private function __construct()

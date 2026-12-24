@@ -585,6 +585,8 @@ string_enum! {
         CriminalActivity = "criminal-activity",
         /// Spam: unsolicited promotion, repetitive posting and pushes off the platform.
         Spam = "spam",
+        /// AI Safety: instructions, hidden or visible, that try to take control of an AI.
+        AiSafety = "ai-safety",
     }
 }
 
@@ -13227,6 +13229,8 @@ string_enum! {
         LearningAndSupport = "education-support",
         /// Teen-safe.
         TeenSafe = "wholesome-community",
+        /// Dating.
+        Dating = "dating-app",
     }
 }
 

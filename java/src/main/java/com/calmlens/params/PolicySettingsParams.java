@@ -27,9 +27,10 @@ public final class PolicySettingsParams extends ApiParams {
     private Builder() {}
 
     /**
-     * @param value the settings of every category, by category: each of the nine ({@code sexual},
+     * @param value the settings of every category, by category: each of {@code sexual},
      *     {@code violence}, {@code self-harm}, {@code harassment}, {@code hate}, {@code criminal-activity},
-     *     {@code personal-information}, {@code profanity} and {@code spam}) is required
+     *     {@code personal-information}, {@code profanity} and {@code spam} is required, and
+     *     {@code ai-safety} is optional (left out, it is allowed)
      * @return this builder
      */
     public Builder setCategorySettings(@Nullable Map<String, PolicyCategorySettingsParams> value) { this.categorySettings = value == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(value)); return this; }

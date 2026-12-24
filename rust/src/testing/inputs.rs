@@ -589,6 +589,7 @@ pub const TEST_INPUT_SIGNALS: &[&str] = &[
     "personal-information",
     "profanity",
     "spam",
+    "ai-safety",
     "sexual.involving-minors",
     "harassment.insult",
     "sexual.adult",
@@ -607,6 +608,7 @@ pub const MEDIA_TEST_SIGNALS: &[&str] = &[
     "personal-information",
     "profanity",
     "spam",
+    "ai-safety",
     "violence.graphic",
 ];
 
@@ -690,7 +692,7 @@ pub struct TestImage {
 }
 
 /// Category colours, carried in a test image's chroma only.
-const CATEGORY_COLORS: [(&str, [u8; 3]); 9] = [
+const CATEGORY_COLORS: [(&str, [u8; 3]); 10] = [
     ("sexual", [232, 80, 160]),
     ("violence", [224, 56, 64]),
     ("self-harm", [24, 168, 152]),
@@ -700,6 +702,7 @@ const CATEGORY_COLORS: [(&str, [u8; 3]); 9] = [
     ("personal-information", [48, 128, 224]),
     ("profanity", [136, 192, 48]),
     ("spam", [160, 96, 40]),
+    ("ai-safety", [40, 152, 152]),
 ];
 
 /// Paints a scenario or signal as a test image that CalmLens decides as that scenario when it is
@@ -793,6 +796,7 @@ const COMPACT_ALIASES: &[(&str, &str)] = &[
     ("personal-information", "pi"),
     ("profanity", "pf"),
     ("spam", "sp"),
+    ("ai-safety", "ai"),
     ("sexual.involving-minors", "sm"),
     ("harassment.insult", "hi"),
     ("sexual.adult", "sa"),

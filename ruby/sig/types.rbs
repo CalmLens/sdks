@@ -109,7 +109,7 @@ module CalmLens
   # a child asset with its own result (`assets.list_children`).
   type feature_not_evaluated_reason = not_evaluated_reason | "in-children"
   type classification_category = "sexual" | "violence" | "self-harm" | "harassment" | "hate" | "criminal-activity"
-                                | "personal-information" | "profanity" | "spam"
+                                | "personal-information" | "profanity" | "spam" | "ai-safety"
 
   # One qualifier's result, the values of qualifiers.rbs's qualifier_results (written by
   # packages/sdk-contract/generate.ts). Results read them as {QualifierResult} models.
@@ -561,7 +561,7 @@ module CalmLens
 
   # ---- Policies (Policy.ts) ---------------------------------------------------------------------
 
-  type policy_preset_id = "general-community" | "children-platform" | "education-support" | "wholesome-community"
+  type policy_preset_id = "general-community" | "children-platform" | "education-support" | "wholesome-community" | "dating-app"
   # How a policy relates to its preset: `live` follows the latest release (the organisation's own
   # preset policy with automatic updates on), `pinned` is the organisation's own preset policy held
   # at one release, and `copy` is a policy made from a preset.
@@ -655,7 +655,8 @@ module CalmLens
       :"criminal-activity" => category_policy_settings_input,
       :"personal-information" => category_policy_settings_input,
       profanity: profanity_policy_settings_input,
-      spam: category_policy_settings_input
+      spam: category_policy_settings_input,
+      ?:"ai-safety" => category_policy_settings_input
     }
   }
   # A JSON Merge Patch of a policy's settings, as {Policies#update} takes it: members left out are
@@ -681,7 +682,8 @@ module CalmLens
       ?:"criminal-activity" => category_policy_settings_patch?,
       ?:"personal-information" => category_policy_settings_patch?,
       ?profanity: profanity_policy_settings_patch?,
-      ?spam: category_policy_settings_patch?
+      ?spam: category_policy_settings_patch?,
+      ?:"ai-safety" => category_policy_settings_patch?
     }?
   }
 

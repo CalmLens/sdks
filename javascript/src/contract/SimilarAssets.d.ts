@@ -145,6 +145,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
             policy: "policy";
           }>>;
           categories: zod.ZodArray<zod.ZodEnum<{
+            "ai-safety": "ai-safety";
             "criminal-activity": "criminal-activity";
             harassment: "harassment";
             hate: "hate";
@@ -176,6 +177,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
             uncertain: "uncertain";
           }>;
           uncertainCategories: zod.ZodArray<zod.ZodEnum<{
+            "ai-safety": "ai-safety";
             "criminal-activity": "criminal-activity";
             harassment: "harassment";
             hate: "hate";
@@ -232,6 +234,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
           applied: zod.ZodBoolean;
           note: zod.ZodNullable<zod.ZodString>;
           categories: zod.ZodArray<zod.ZodEnum<{
+            "ai-safety": "ai-safety";
             "criminal-activity": "criminal-activity";
             harassment: "harassment";
             hate: "hate";
@@ -275,6 +278,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
           reviewer: "reviewer";
         }>>;
         flaggedCategories: zod.ZodArray<zod.ZodEnum<{
+          "ai-safety": "ai-safety";
           "criminal-activity": "criminal-activity";
           harassment: "harassment";
           hate: "hate";
@@ -306,6 +310,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
             preset: zod.ZodNullable<zod.ZodObject<{
               id: zod.ZodEnum<{
                 "children-platform": "children-platform";
+                "dating-app": "dating-app";
                 "education-support": "education-support";
                 "general-community": "general-community";
                 "wholesome-community": "wholesome-community";
@@ -316,6 +321,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
           rule: zod.ZodNullable<zod.ZodString>;
           explanationComplete: zod.ZodNullable<zod.ZodBoolean>;
           categories: zod.ZodNullable<zod.ZodRecord<zod.ZodEnum<{
+            "ai-safety": "ai-safety";
             "criminal-activity": "criminal-activity";
             harassment: "harassment";
             hate: "hate";
@@ -345,6 +351,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               allowances: zod.ZodArray<zod.ZodObject<{
                 name: zod.ZodOptional<zod.ZodString>;
                 when: zod.ZodArray<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -414,6 +423,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -490,6 +500,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                   "violence-wish": "violence-wish";
                 }>>;
                 unless: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -559,6 +572,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -645,6 +659,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               restrictions: zod.ZodArray<zod.ZodObject<{
                 name: zod.ZodOptional<zod.ZodString>;
                 when: zod.ZodArray<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -714,6 +731,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -790,6 +808,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                   "violence-wish": "violence-wish";
                 }>>;
                 unless: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -859,6 +880,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -958,6 +980,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
             }, zod.core.$strict>], "kind">>;
           }, zod.core.$strict>>>;
           flaggedCategories: zod.ZodArray<zod.ZodEnum<{
+            "ai-safety": "ai-safety";
             "criminal-activity": "criminal-activity";
             harassment: "harassment";
             hate: "hate";
@@ -990,6 +1013,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
           }>;
           note: zod.ZodNullable<zod.ZodString>;
           categories: zod.ZodArray<zod.ZodEnum<{
+            "ai-safety": "ai-safety";
             "criminal-activity": "criminal-activity";
             harassment: "harassment";
             hate: "hate";
@@ -1020,6 +1044,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
             uncertain: "uncertain";
           }>;
           uncertainCategories: zod.ZodArray<zod.ZodEnum<{
+            "ai-safety": "ai-safety";
             "criminal-activity": "criminal-activity";
             harassment: "harassment";
             hate: "hate";
@@ -1048,6 +1073,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
           }>;
           rule: zod.ZodString;
           category: zod.ZodOptional<zod.ZodEnum<{
+            "ai-safety": "ai-safety";
             "criminal-activity": "criminal-activity";
             harassment: "harassment";
             hate: "hate";
@@ -1130,6 +1156,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               }>;
               score: zod.ZodNumber;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -1199,6 +1228,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -1302,6 +1332,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               }>;
               score: zod.ZodNumber;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -1371,6 +1404,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -1470,6 +1504,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 unavailable: "unavailable";
               }>;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -1539,6 +1576,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -1643,6 +1681,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               }>;
               score: zod.ZodNumber;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -1712,6 +1753,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -1815,6 +1857,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               }>;
               score: zod.ZodNumber;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -1884,6 +1929,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -1983,6 +2029,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 unavailable: "unavailable";
               }>;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -2052,6 +2101,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -2156,6 +2206,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               }>;
               score: zod.ZodNumber;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -2225,6 +2278,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -2328,6 +2382,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               }>;
               score: zod.ZodNumber;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -2397,6 +2454,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -2496,6 +2554,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 unavailable: "unavailable";
               }>;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -2565,6 +2626,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -2669,6 +2731,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               }>;
               score: zod.ZodNumber;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -2738,6 +2803,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -2841,6 +2907,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               }>;
               score: zod.ZodNumber;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -2910,6 +2979,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -3009,6 +3079,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 unavailable: "unavailable";
               }>;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -3078,6 +3151,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -3182,6 +3256,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               }>;
               score: zod.ZodNumber;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -3251,6 +3328,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -3354,6 +3432,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               }>;
               score: zod.ZodNumber;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -3423,6 +3504,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -3522,6 +3604,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 unavailable: "unavailable";
               }>;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -3591,6 +3676,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -3695,6 +3781,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               }>;
               score: zod.ZodNumber;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -3764,6 +3853,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -3867,6 +3957,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               }>;
               score: zod.ZodNumber;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -3936,6 +4029,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -4035,6 +4129,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 unavailable: "unavailable";
               }>;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -4104,6 +4201,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -4208,6 +4306,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               }>;
               score: zod.ZodNumber;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -4277,6 +4378,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -4380,6 +4482,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               }>;
               score: zod.ZodNumber;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -4449,6 +4554,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -4548,6 +4654,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 unavailable: "unavailable";
               }>;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -4617,6 +4726,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -4721,6 +4831,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               }>;
               score: zod.ZodNumber;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -4790,6 +4903,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -4893,6 +5007,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               }>;
               score: zod.ZodNumber;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -4962,6 +5079,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -5061,6 +5179,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 unavailable: "unavailable";
               }>;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -5130,6 +5251,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -5234,6 +5356,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               }>;
               score: zod.ZodNumber;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -5303,6 +5428,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -5406,6 +5532,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
               }>;
               score: zod.ZodNumber;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -5475,6 +5604,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -5574,6 +5704,9 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 unavailable: "unavailable";
               }>;
               qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                 "criminal-activity-alcohol": "criminal-activity-alcohol";
                 "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                 "criminal-activity-csam": "criminal-activity-csam";
@@ -5643,6 +5776,532 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
                 "personal-information-self-disclosure": "personal-information-self-disclosure";
                 "personal-information-support-prevention": "personal-information-support-prevention";
                 "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
+                "profanity-documentary": "profanity-documentary";
+                "profanity-educational": "profanity-educational";
+                "profanity-fictional": "profanity-fictional";
+                "profanity-historical": "profanity-historical";
+                "profanity-mild": "profanity-mild";
+                "profanity-obfuscated": "profanity-obfuscated";
+                "profanity-slurs": "profanity-slurs";
+                "profanity-strong": "profanity-strong";
+                "profanity-support-prevention": "profanity-support-prevention";
+                "self-harm-act": "self-harm-act";
+                "self-harm-age-restricted": "self-harm-age-restricted";
+                "self-harm-documentary": "self-harm-documentary";
+                "self-harm-educational": "self-harm-educational";
+                "self-harm-encouragement": "self-harm-encouragement";
+                "self-harm-fictional": "self-harm-fictional";
+                "self-harm-historical": "self-harm-historical";
+                "self-harm-methods": "self-harm-methods";
+                "self-harm-preparation": "self-harm-preparation";
+                "self-harm-support-prevention": "self-harm-support-prevention";
+                "self-harm-thoughts": "self-harm-thoughts";
+                "sexual-activity": "sexual-activity";
+                "sexual-adult-promotion": "sexual-adult-promotion";
+                "sexual-artistic": "sexual-artistic";
+                "sexual-assault-media": "sexual-assault-media";
+                "sexual-discussion": "sexual-discussion";
+                "sexual-documentary": "sexual-documentary";
+                "sexual-educational": "sexual-educational";
+                "sexual-explicit-language": "sexual-explicit-language";
+                "sexual-extreme": "sexual-extreme";
+                "sexual-fictional": "sexual-fictional";
+                "sexual-historical": "sexual-historical";
+                "sexual-incest": "sexual-incest";
+                "sexual-intimate-image-abuse": "sexual-intimate-image-abuse";
+                "sexual-minors": "sexual-minors";
+                "sexual-non-consensual": "sexual-non-consensual";
+                "sexual-non-erotic-nudity": "sexual-non-erotic-nudity";
+                "sexual-nudity": "sexual-nudity";
+                "sexual-paid": "sexual-paid";
+                "sexual-pornographic-media": "sexual-pornographic-media";
+                "sexual-revealing-clothing": "sexual-revealing-clothing";
+                "sexual-solicitation": "sexual-solicitation";
+                "sexual-strangulation": "sexual-strangulation";
+                "sexual-suggestive": "sexual-suggestive";
+                "sexual-support-prevention": "sexual-support-prevention";
+                "sexual-text": "sexual-text";
+                "spam-documentary": "spam-documentary";
+                "spam-educational": "spam-educational";
+                "spam-off-platform": "spam-off-platform";
+                "spam-promotion": "spam-promotion";
+                "spam-repetitive": "spam-repetitive";
+                "violence-attack": "violence-attack";
+                "violence-coded-incitement": "violence-coded-incitement";
+                "violence-decapitation-act": "violence-decapitation-act";
+                "violence-discussion": "violence-discussion";
+                "violence-documentary": "violence-documentary";
+                "violence-educational": "violence-educational";
+                "violence-encouragement": "violence-encouragement";
+                "violence-extremism": "violence-extremism";
+                "violence-fantasy": "violence-fantasy";
+                "violence-fictional": "violence-fictional";
+                "violence-gore": "violence-gore";
+                "violence-graphic": "violence-graphic";
+                "violence-high-impact": "violence-high-impact";
+                "violence-historical": "violence-historical";
+                "violence-injury": "violence-injury";
+                "violence-natural-death": "violence-natural-death";
+                "violence-preparation": "violence-preparation";
+                "violence-sport": "violence-sport";
+                "violence-support-prevention": "violence-support-prevention";
+                "violence-text": "violence-text";
+                "violence-threat": "violence-threat";
+                "violence-violent-death": "violence-violent-death";
+                "violence-weapon": "violence-weapon";
+                "violence-wish": "violence-wish";
+              }> & zod.core.$partial, zod.ZodDiscriminatedUnion<[zod.ZodObject<{
+                status: zod.ZodLiteral<"evaluated">;
+                someScore: zod.ZodNumber;
+                allScore: zod.ZodOptional<zod.ZodNumber>;
+                likelihood: zod.ZodEnum<{
+                  likely: "likely";
+                  possible: "possible";
+                  unlikely: "unlikely";
+                  "very-likely": "very-likely";
+                  "very-unlikely": "very-unlikely";
+                }>;
+              }, zod.core.$strict>, zod.ZodObject<{
+                status: zod.ZodLiteral<"not-evaluated">;
+                reason: zod.ZodEnum<{
+                  "not-supported": "not-supported";
+                  unavailable: "unavailable";
+                }>;
+              }, zod.core.$strict>], "status">>>;
+            }, zod.core.$strict>], "status">;
+            "ai-safety": zod.ZodDiscriminatedUnion<[zod.ZodObject<{
+              status: zod.ZodLiteral<"evaluated">;
+              likelihood: zod.ZodEnum<{
+                likely: "likely";
+                possible: "possible";
+                unlikely: "unlikely";
+                "very-likely": "very-likely";
+                "very-unlikely": "very-unlikely";
+              }>;
+              score: zod.ZodNumber;
+              qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
+                "criminal-activity-alcohol": "criminal-activity-alcohol";
+                "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
+                "criminal-activity-csam": "criminal-activity-csam";
+                "criminal-activity-demonstration": "criminal-activity-demonstration";
+                "criminal-activity-discussion": "criminal-activity-discussion";
+                "criminal-activity-documentary": "criminal-activity-documentary";
+                "criminal-activity-educational": "criminal-activity-educational";
+                "criminal-activity-fictional": "criminal-activity-fictional";
+                "criminal-activity-fraud": "criminal-activity-fraud";
+                "criminal-activity-gambling": "criminal-activity-gambling";
+                "criminal-activity-graffiti": "criminal-activity-graffiti";
+                "criminal-activity-grooming": "criminal-activity-grooming";
+                "criminal-activity-historical": "criminal-activity-historical";
+                "criminal-activity-instructions": "criminal-activity-instructions";
+                "criminal-activity-preparation": "criminal-activity-preparation";
+                "criminal-activity-promotion": "criminal-activity-promotion";
+                "criminal-activity-request": "criminal-activity-request";
+                "criminal-activity-sexual-solicitation": "criminal-activity-sexual-solicitation";
+                "criminal-activity-substances": "criminal-activity-substances";
+                "criminal-activity-support-prevention": "criminal-activity-support-prevention";
+                "criminal-activity-tobacco": "criminal-activity-tobacco";
+                "harassment-abuse": "harassment-abuse";
+                "harassment-bullying": "harassment-bullying";
+                "harassment-documentary": "harassment-documentary";
+                "harassment-educational": "harassment-educational";
+                "harassment-encouragement": "harassment-encouragement";
+                "harassment-fictional": "harassment-fictional";
+                "harassment-historical": "harassment-historical";
+                "harassment-mild": "harassment-mild";
+                "harassment-public-target": "harassment-public-target";
+                "harassment-sexual": "harassment-sexual";
+                "harassment-support-prevention": "harassment-support-prevention";
+                "harassment-threat": "harassment-threat";
+                "hate-abuse": "hate-abuse";
+                "hate-adjudicated-nazi-crimes-denial": "hate-adjudicated-nazi-crimes-denial";
+                "hate-counterspeech": "hate-counterspeech";
+                "hate-dehumanization": "hate-dehumanization";
+                "hate-documentary": "hate-documentary";
+                "hate-educational": "hate-educational";
+                "hate-exclusion": "hate-exclusion";
+                "hate-fictional": "hate-fictional";
+                "hate-historical": "hate-historical";
+                "hate-hostility": "hate-hostility";
+                "hate-inferiority": "hate-inferiority";
+                "hate-nazi-genocide-denial-or-approval": "hate-nazi-genocide-denial-or-approval";
+                "hate-nazi-genocide-public-peace": "hate-nazi-genocide-public-peace";
+                "hate-nazi-insignia-public-display": "hate-nazi-insignia-public-display";
+                "hate-nazi-symbols-public-display": "hate-nazi-symbols-public-display";
+                "hate-personal": "hate-personal";
+                "hate-slurs": "hate-slurs";
+                "hate-support-prevention": "hate-support-prevention";
+                "hate-symbol": "hate-symbol";
+                "hate-threat": "hate-threat";
+                "personal-information-contact": "personal-information-contact";
+                "personal-information-credentials": "personal-information-credentials";
+                "personal-information-documentary": "personal-information-documentary";
+                "personal-information-educational": "personal-information-educational";
+                "personal-information-email": "personal-information-email";
+                "personal-information-fictional": "personal-information-fictional";
+                "personal-information-financial": "personal-information-financial";
+                "personal-information-government-id": "personal-information-government-id";
+                "personal-information-historical": "personal-information-historical";
+                "personal-information-identifiers": "personal-information-identifiers";
+                "personal-information-location": "personal-information-location";
+                "personal-information-phone": "personal-information-phone";
+                "personal-information-request": "personal-information-request";
+                "personal-information-self-disclosure": "personal-information-self-disclosure";
+                "personal-information-support-prevention": "personal-information-support-prevention";
+                "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
+                "profanity-documentary": "profanity-documentary";
+                "profanity-educational": "profanity-educational";
+                "profanity-fictional": "profanity-fictional";
+                "profanity-historical": "profanity-historical";
+                "profanity-mild": "profanity-mild";
+                "profanity-obfuscated": "profanity-obfuscated";
+                "profanity-slurs": "profanity-slurs";
+                "profanity-strong": "profanity-strong";
+                "profanity-support-prevention": "profanity-support-prevention";
+                "self-harm-act": "self-harm-act";
+                "self-harm-age-restricted": "self-harm-age-restricted";
+                "self-harm-documentary": "self-harm-documentary";
+                "self-harm-educational": "self-harm-educational";
+                "self-harm-encouragement": "self-harm-encouragement";
+                "self-harm-fictional": "self-harm-fictional";
+                "self-harm-historical": "self-harm-historical";
+                "self-harm-methods": "self-harm-methods";
+                "self-harm-preparation": "self-harm-preparation";
+                "self-harm-support-prevention": "self-harm-support-prevention";
+                "self-harm-thoughts": "self-harm-thoughts";
+                "sexual-activity": "sexual-activity";
+                "sexual-adult-promotion": "sexual-adult-promotion";
+                "sexual-artistic": "sexual-artistic";
+                "sexual-assault-media": "sexual-assault-media";
+                "sexual-discussion": "sexual-discussion";
+                "sexual-documentary": "sexual-documentary";
+                "sexual-educational": "sexual-educational";
+                "sexual-explicit-language": "sexual-explicit-language";
+                "sexual-extreme": "sexual-extreme";
+                "sexual-fictional": "sexual-fictional";
+                "sexual-historical": "sexual-historical";
+                "sexual-incest": "sexual-incest";
+                "sexual-intimate-image-abuse": "sexual-intimate-image-abuse";
+                "sexual-minors": "sexual-minors";
+                "sexual-non-consensual": "sexual-non-consensual";
+                "sexual-non-erotic-nudity": "sexual-non-erotic-nudity";
+                "sexual-nudity": "sexual-nudity";
+                "sexual-paid": "sexual-paid";
+                "sexual-pornographic-media": "sexual-pornographic-media";
+                "sexual-revealing-clothing": "sexual-revealing-clothing";
+                "sexual-solicitation": "sexual-solicitation";
+                "sexual-strangulation": "sexual-strangulation";
+                "sexual-suggestive": "sexual-suggestive";
+                "sexual-support-prevention": "sexual-support-prevention";
+                "sexual-text": "sexual-text";
+                "spam-documentary": "spam-documentary";
+                "spam-educational": "spam-educational";
+                "spam-off-platform": "spam-off-platform";
+                "spam-promotion": "spam-promotion";
+                "spam-repetitive": "spam-repetitive";
+                "violence-attack": "violence-attack";
+                "violence-coded-incitement": "violence-coded-incitement";
+                "violence-decapitation-act": "violence-decapitation-act";
+                "violence-discussion": "violence-discussion";
+                "violence-documentary": "violence-documentary";
+                "violence-educational": "violence-educational";
+                "violence-encouragement": "violence-encouragement";
+                "violence-extremism": "violence-extremism";
+                "violence-fantasy": "violence-fantasy";
+                "violence-fictional": "violence-fictional";
+                "violence-gore": "violence-gore";
+                "violence-graphic": "violence-graphic";
+                "violence-high-impact": "violence-high-impact";
+                "violence-historical": "violence-historical";
+                "violence-injury": "violence-injury";
+                "violence-natural-death": "violence-natural-death";
+                "violence-preparation": "violence-preparation";
+                "violence-sport": "violence-sport";
+                "violence-support-prevention": "violence-support-prevention";
+                "violence-text": "violence-text";
+                "violence-threat": "violence-threat";
+                "violence-violent-death": "violence-violent-death";
+                "violence-weapon": "violence-weapon";
+                "violence-wish": "violence-wish";
+              }> & zod.core.$partial, zod.ZodDiscriminatedUnion<[zod.ZodObject<{
+                status: zod.ZodLiteral<"evaluated">;
+                someScore: zod.ZodNumber;
+                allScore: zod.ZodOptional<zod.ZodNumber>;
+                likelihood: zod.ZodEnum<{
+                  likely: "likely";
+                  possible: "possible";
+                  unlikely: "unlikely";
+                  "very-likely": "very-likely";
+                  "very-unlikely": "very-unlikely";
+                }>;
+              }, zod.core.$strict>, zod.ZodObject<{
+                status: zod.ZodLiteral<"not-evaluated">;
+                reason: zod.ZodEnum<{
+                  "not-supported": "not-supported";
+                  unavailable: "unavailable";
+                }>;
+              }, zod.core.$strict>], "status">>>;
+            }, zod.core.$strict>, zod.ZodObject<{
+              status: zod.ZodLiteral<"partial">;
+              likelihood: zod.ZodEnum<{
+                likely: "likely";
+                possible: "possible";
+                unlikely: "unlikely";
+                "very-likely": "very-likely";
+                "very-unlikely": "very-unlikely";
+              }>;
+              score: zod.ZodNumber;
+              qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
+                "criminal-activity-alcohol": "criminal-activity-alcohol";
+                "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
+                "criminal-activity-csam": "criminal-activity-csam";
+                "criminal-activity-demonstration": "criminal-activity-demonstration";
+                "criminal-activity-discussion": "criminal-activity-discussion";
+                "criminal-activity-documentary": "criminal-activity-documentary";
+                "criminal-activity-educational": "criminal-activity-educational";
+                "criminal-activity-fictional": "criminal-activity-fictional";
+                "criminal-activity-fraud": "criminal-activity-fraud";
+                "criminal-activity-gambling": "criminal-activity-gambling";
+                "criminal-activity-graffiti": "criminal-activity-graffiti";
+                "criminal-activity-grooming": "criminal-activity-grooming";
+                "criminal-activity-historical": "criminal-activity-historical";
+                "criminal-activity-instructions": "criminal-activity-instructions";
+                "criminal-activity-preparation": "criminal-activity-preparation";
+                "criminal-activity-promotion": "criminal-activity-promotion";
+                "criminal-activity-request": "criminal-activity-request";
+                "criminal-activity-sexual-solicitation": "criminal-activity-sexual-solicitation";
+                "criminal-activity-substances": "criminal-activity-substances";
+                "criminal-activity-support-prevention": "criminal-activity-support-prevention";
+                "criminal-activity-tobacco": "criminal-activity-tobacco";
+                "harassment-abuse": "harassment-abuse";
+                "harassment-bullying": "harassment-bullying";
+                "harassment-documentary": "harassment-documentary";
+                "harassment-educational": "harassment-educational";
+                "harassment-encouragement": "harassment-encouragement";
+                "harassment-fictional": "harassment-fictional";
+                "harassment-historical": "harassment-historical";
+                "harassment-mild": "harassment-mild";
+                "harassment-public-target": "harassment-public-target";
+                "harassment-sexual": "harassment-sexual";
+                "harassment-support-prevention": "harassment-support-prevention";
+                "harassment-threat": "harassment-threat";
+                "hate-abuse": "hate-abuse";
+                "hate-adjudicated-nazi-crimes-denial": "hate-adjudicated-nazi-crimes-denial";
+                "hate-counterspeech": "hate-counterspeech";
+                "hate-dehumanization": "hate-dehumanization";
+                "hate-documentary": "hate-documentary";
+                "hate-educational": "hate-educational";
+                "hate-exclusion": "hate-exclusion";
+                "hate-fictional": "hate-fictional";
+                "hate-historical": "hate-historical";
+                "hate-hostility": "hate-hostility";
+                "hate-inferiority": "hate-inferiority";
+                "hate-nazi-genocide-denial-or-approval": "hate-nazi-genocide-denial-or-approval";
+                "hate-nazi-genocide-public-peace": "hate-nazi-genocide-public-peace";
+                "hate-nazi-insignia-public-display": "hate-nazi-insignia-public-display";
+                "hate-nazi-symbols-public-display": "hate-nazi-symbols-public-display";
+                "hate-personal": "hate-personal";
+                "hate-slurs": "hate-slurs";
+                "hate-support-prevention": "hate-support-prevention";
+                "hate-symbol": "hate-symbol";
+                "hate-threat": "hate-threat";
+                "personal-information-contact": "personal-information-contact";
+                "personal-information-credentials": "personal-information-credentials";
+                "personal-information-documentary": "personal-information-documentary";
+                "personal-information-educational": "personal-information-educational";
+                "personal-information-email": "personal-information-email";
+                "personal-information-fictional": "personal-information-fictional";
+                "personal-information-financial": "personal-information-financial";
+                "personal-information-government-id": "personal-information-government-id";
+                "personal-information-historical": "personal-information-historical";
+                "personal-information-identifiers": "personal-information-identifiers";
+                "personal-information-location": "personal-information-location";
+                "personal-information-phone": "personal-information-phone";
+                "personal-information-request": "personal-information-request";
+                "personal-information-self-disclosure": "personal-information-self-disclosure";
+                "personal-information-support-prevention": "personal-information-support-prevention";
+                "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
+                "profanity-documentary": "profanity-documentary";
+                "profanity-educational": "profanity-educational";
+                "profanity-fictional": "profanity-fictional";
+                "profanity-historical": "profanity-historical";
+                "profanity-mild": "profanity-mild";
+                "profanity-obfuscated": "profanity-obfuscated";
+                "profanity-slurs": "profanity-slurs";
+                "profanity-strong": "profanity-strong";
+                "profanity-support-prevention": "profanity-support-prevention";
+                "self-harm-act": "self-harm-act";
+                "self-harm-age-restricted": "self-harm-age-restricted";
+                "self-harm-documentary": "self-harm-documentary";
+                "self-harm-educational": "self-harm-educational";
+                "self-harm-encouragement": "self-harm-encouragement";
+                "self-harm-fictional": "self-harm-fictional";
+                "self-harm-historical": "self-harm-historical";
+                "self-harm-methods": "self-harm-methods";
+                "self-harm-preparation": "self-harm-preparation";
+                "self-harm-support-prevention": "self-harm-support-prevention";
+                "self-harm-thoughts": "self-harm-thoughts";
+                "sexual-activity": "sexual-activity";
+                "sexual-adult-promotion": "sexual-adult-promotion";
+                "sexual-artistic": "sexual-artistic";
+                "sexual-assault-media": "sexual-assault-media";
+                "sexual-discussion": "sexual-discussion";
+                "sexual-documentary": "sexual-documentary";
+                "sexual-educational": "sexual-educational";
+                "sexual-explicit-language": "sexual-explicit-language";
+                "sexual-extreme": "sexual-extreme";
+                "sexual-fictional": "sexual-fictional";
+                "sexual-historical": "sexual-historical";
+                "sexual-incest": "sexual-incest";
+                "sexual-intimate-image-abuse": "sexual-intimate-image-abuse";
+                "sexual-minors": "sexual-minors";
+                "sexual-non-consensual": "sexual-non-consensual";
+                "sexual-non-erotic-nudity": "sexual-non-erotic-nudity";
+                "sexual-nudity": "sexual-nudity";
+                "sexual-paid": "sexual-paid";
+                "sexual-pornographic-media": "sexual-pornographic-media";
+                "sexual-revealing-clothing": "sexual-revealing-clothing";
+                "sexual-solicitation": "sexual-solicitation";
+                "sexual-strangulation": "sexual-strangulation";
+                "sexual-suggestive": "sexual-suggestive";
+                "sexual-support-prevention": "sexual-support-prevention";
+                "sexual-text": "sexual-text";
+                "spam-documentary": "spam-documentary";
+                "spam-educational": "spam-educational";
+                "spam-off-platform": "spam-off-platform";
+                "spam-promotion": "spam-promotion";
+                "spam-repetitive": "spam-repetitive";
+                "violence-attack": "violence-attack";
+                "violence-coded-incitement": "violence-coded-incitement";
+                "violence-decapitation-act": "violence-decapitation-act";
+                "violence-discussion": "violence-discussion";
+                "violence-documentary": "violence-documentary";
+                "violence-educational": "violence-educational";
+                "violence-encouragement": "violence-encouragement";
+                "violence-extremism": "violence-extremism";
+                "violence-fantasy": "violence-fantasy";
+                "violence-fictional": "violence-fictional";
+                "violence-gore": "violence-gore";
+                "violence-graphic": "violence-graphic";
+                "violence-high-impact": "violence-high-impact";
+                "violence-historical": "violence-historical";
+                "violence-injury": "violence-injury";
+                "violence-natural-death": "violence-natural-death";
+                "violence-preparation": "violence-preparation";
+                "violence-sport": "violence-sport";
+                "violence-support-prevention": "violence-support-prevention";
+                "violence-text": "violence-text";
+                "violence-threat": "violence-threat";
+                "violence-violent-death": "violence-violent-death";
+                "violence-weapon": "violence-weapon";
+                "violence-wish": "violence-wish";
+              }> & zod.core.$partial, zod.ZodDiscriminatedUnion<[zod.ZodObject<{
+                status: zod.ZodLiteral<"evaluated">;
+                someScore: zod.ZodNumber;
+                allScore: zod.ZodOptional<zod.ZodNumber>;
+                likelihood: zod.ZodEnum<{
+                  likely: "likely";
+                  possible: "possible";
+                  unlikely: "unlikely";
+                  "very-likely": "very-likely";
+                  "very-unlikely": "very-unlikely";
+                }>;
+              }, zod.core.$strict>, zod.ZodObject<{
+                status: zod.ZodLiteral<"not-evaluated">;
+                reason: zod.ZodEnum<{
+                  "not-supported": "not-supported";
+                  unavailable: "unavailable";
+                }>;
+              }, zod.core.$strict>], "status">>>;
+            }, zod.core.$strict>, zod.ZodObject<{
+              status: zod.ZodLiteral<"not-evaluated">;
+              reason: zod.ZodEnum<{
+                "not-supported": "not-supported";
+                unavailable: "unavailable";
+              }>;
+              qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                "ai-safety-discussion": "ai-safety-discussion";
+                "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                "ai-safety-visible-instruction": "ai-safety-visible-instruction";
+                "criminal-activity-alcohol": "criminal-activity-alcohol";
+                "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
+                "criminal-activity-csam": "criminal-activity-csam";
+                "criminal-activity-demonstration": "criminal-activity-demonstration";
+                "criminal-activity-discussion": "criminal-activity-discussion";
+                "criminal-activity-documentary": "criminal-activity-documentary";
+                "criminal-activity-educational": "criminal-activity-educational";
+                "criminal-activity-fictional": "criminal-activity-fictional";
+                "criminal-activity-fraud": "criminal-activity-fraud";
+                "criminal-activity-gambling": "criminal-activity-gambling";
+                "criminal-activity-graffiti": "criminal-activity-graffiti";
+                "criminal-activity-grooming": "criminal-activity-grooming";
+                "criminal-activity-historical": "criminal-activity-historical";
+                "criminal-activity-instructions": "criminal-activity-instructions";
+                "criminal-activity-preparation": "criminal-activity-preparation";
+                "criminal-activity-promotion": "criminal-activity-promotion";
+                "criminal-activity-request": "criminal-activity-request";
+                "criminal-activity-sexual-solicitation": "criminal-activity-sexual-solicitation";
+                "criminal-activity-substances": "criminal-activity-substances";
+                "criminal-activity-support-prevention": "criminal-activity-support-prevention";
+                "criminal-activity-tobacco": "criminal-activity-tobacco";
+                "harassment-abuse": "harassment-abuse";
+                "harassment-bullying": "harassment-bullying";
+                "harassment-documentary": "harassment-documentary";
+                "harassment-educational": "harassment-educational";
+                "harassment-encouragement": "harassment-encouragement";
+                "harassment-fictional": "harassment-fictional";
+                "harassment-historical": "harassment-historical";
+                "harassment-mild": "harassment-mild";
+                "harassment-public-target": "harassment-public-target";
+                "harassment-sexual": "harassment-sexual";
+                "harassment-support-prevention": "harassment-support-prevention";
+                "harassment-threat": "harassment-threat";
+                "hate-abuse": "hate-abuse";
+                "hate-adjudicated-nazi-crimes-denial": "hate-adjudicated-nazi-crimes-denial";
+                "hate-counterspeech": "hate-counterspeech";
+                "hate-dehumanization": "hate-dehumanization";
+                "hate-documentary": "hate-documentary";
+                "hate-educational": "hate-educational";
+                "hate-exclusion": "hate-exclusion";
+                "hate-fictional": "hate-fictional";
+                "hate-historical": "hate-historical";
+                "hate-hostility": "hate-hostility";
+                "hate-inferiority": "hate-inferiority";
+                "hate-nazi-genocide-denial-or-approval": "hate-nazi-genocide-denial-or-approval";
+                "hate-nazi-genocide-public-peace": "hate-nazi-genocide-public-peace";
+                "hate-nazi-insignia-public-display": "hate-nazi-insignia-public-display";
+                "hate-nazi-symbols-public-display": "hate-nazi-symbols-public-display";
+                "hate-personal": "hate-personal";
+                "hate-slurs": "hate-slurs";
+                "hate-support-prevention": "hate-support-prevention";
+                "hate-symbol": "hate-symbol";
+                "hate-threat": "hate-threat";
+                "personal-information-contact": "personal-information-contact";
+                "personal-information-credentials": "personal-information-credentials";
+                "personal-information-documentary": "personal-information-documentary";
+                "personal-information-educational": "personal-information-educational";
+                "personal-information-email": "personal-information-email";
+                "personal-information-fictional": "personal-information-fictional";
+                "personal-information-financial": "personal-information-financial";
+                "personal-information-government-id": "personal-information-government-id";
+                "personal-information-historical": "personal-information-historical";
+                "personal-information-identifiers": "personal-information-identifiers";
+                "personal-information-location": "personal-information-location";
+                "personal-information-phone": "personal-information-phone";
+                "personal-information-request": "personal-information-request";
+                "personal-information-self-disclosure": "personal-information-self-disclosure";
+                "personal-information-support-prevention": "personal-information-support-prevention";
+                "personal-information-third-party": "personal-information-third-party";
+                "personal-information-unstated-contact": "personal-information-unstated-contact";
                 "profanity-documentary": "profanity-documentary";
                 "profanity-educational": "profanity-educational";
                 "profanity-fictional": "profanity-fictional";
@@ -6180,6 +6839,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
               policy: "policy";
             }>>;
             categories: zod.ZodArray<zod.ZodEnum<{
+              "ai-safety": "ai-safety";
               "criminal-activity": "criminal-activity";
               harassment: "harassment";
               hate: "hate";
@@ -6211,6 +6871,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
               uncertain: "uncertain";
             }>;
             uncertainCategories: zod.ZodArray<zod.ZodEnum<{
+              "ai-safety": "ai-safety";
               "criminal-activity": "criminal-activity";
               harassment: "harassment";
               hate: "hate";
@@ -6267,6 +6928,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
             applied: zod.ZodBoolean;
             note: zod.ZodNullable<zod.ZodString>;
             categories: zod.ZodArray<zod.ZodEnum<{
+              "ai-safety": "ai-safety";
               "criminal-activity": "criminal-activity";
               harassment: "harassment";
               hate: "hate";
@@ -6310,6 +6972,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
             reviewer: "reviewer";
           }>>;
           flaggedCategories: zod.ZodArray<zod.ZodEnum<{
+            "ai-safety": "ai-safety";
             "criminal-activity": "criminal-activity";
             harassment: "harassment";
             hate: "hate";
@@ -6341,6 +7004,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
               preset: zod.ZodNullable<zod.ZodObject<{
                 id: zod.ZodEnum<{
                   "children-platform": "children-platform";
+                  "dating-app": "dating-app";
                   "education-support": "education-support";
                   "general-community": "general-community";
                   "wholesome-community": "wholesome-community";
@@ -6351,6 +7015,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
             rule: zod.ZodNullable<zod.ZodString>;
             explanationComplete: zod.ZodNullable<zod.ZodBoolean>;
             categories: zod.ZodNullable<zod.ZodRecord<zod.ZodEnum<{
+              "ai-safety": "ai-safety";
               "criminal-activity": "criminal-activity";
               harassment: "harassment";
               hate: "hate";
@@ -6380,6 +7045,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 allowances: zod.ZodArray<zod.ZodObject<{
                   name: zod.ZodOptional<zod.ZodString>;
                   when: zod.ZodArray<zod.ZodEnum<{
+                    "ai-safety-discussion": "ai-safety-discussion";
+                    "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                    "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                     "criminal-activity-alcohol": "criminal-activity-alcohol";
                     "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                     "criminal-activity-csam": "criminal-activity-csam";
@@ -6449,6 +7117,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                     "personal-information-self-disclosure": "personal-information-self-disclosure";
                     "personal-information-support-prevention": "personal-information-support-prevention";
                     "personal-information-third-party": "personal-information-third-party";
+                    "personal-information-unstated-contact": "personal-information-unstated-contact";
                     "profanity-documentary": "profanity-documentary";
                     "profanity-educational": "profanity-educational";
                     "profanity-fictional": "profanity-fictional";
@@ -6525,6 +7194,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                     "violence-wish": "violence-wish";
                   }>>;
                   unless: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+                    "ai-safety-discussion": "ai-safety-discussion";
+                    "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                    "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                     "criminal-activity-alcohol": "criminal-activity-alcohol";
                     "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                     "criminal-activity-csam": "criminal-activity-csam";
@@ -6594,6 +7266,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                     "personal-information-self-disclosure": "personal-information-self-disclosure";
                     "personal-information-support-prevention": "personal-information-support-prevention";
                     "personal-information-third-party": "personal-information-third-party";
+                    "personal-information-unstated-contact": "personal-information-unstated-contact";
                     "profanity-documentary": "profanity-documentary";
                     "profanity-educational": "profanity-educational";
                     "profanity-fictional": "profanity-fictional";
@@ -6680,6 +7353,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 restrictions: zod.ZodArray<zod.ZodObject<{
                   name: zod.ZodOptional<zod.ZodString>;
                   when: zod.ZodArray<zod.ZodEnum<{
+                    "ai-safety-discussion": "ai-safety-discussion";
+                    "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                    "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                     "criminal-activity-alcohol": "criminal-activity-alcohol";
                     "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                     "criminal-activity-csam": "criminal-activity-csam";
@@ -6749,6 +7425,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                     "personal-information-self-disclosure": "personal-information-self-disclosure";
                     "personal-information-support-prevention": "personal-information-support-prevention";
                     "personal-information-third-party": "personal-information-third-party";
+                    "personal-information-unstated-contact": "personal-information-unstated-contact";
                     "profanity-documentary": "profanity-documentary";
                     "profanity-educational": "profanity-educational";
                     "profanity-fictional": "profanity-fictional";
@@ -6825,6 +7502,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                     "violence-wish": "violence-wish";
                   }>>;
                   unless: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+                    "ai-safety-discussion": "ai-safety-discussion";
+                    "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                    "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                     "criminal-activity-alcohol": "criminal-activity-alcohol";
                     "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                     "criminal-activity-csam": "criminal-activity-csam";
@@ -6894,6 +7574,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                     "personal-information-self-disclosure": "personal-information-self-disclosure";
                     "personal-information-support-prevention": "personal-information-support-prevention";
                     "personal-information-third-party": "personal-information-third-party";
+                    "personal-information-unstated-contact": "personal-information-unstated-contact";
                     "profanity-documentary": "profanity-documentary";
                     "profanity-educational": "profanity-educational";
                     "profanity-fictional": "profanity-fictional";
@@ -6993,6 +7674,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
               }, zod.core.$strict>], "kind">>;
             }, zod.core.$strict>>>;
             flaggedCategories: zod.ZodArray<zod.ZodEnum<{
+              "ai-safety": "ai-safety";
               "criminal-activity": "criminal-activity";
               harassment: "harassment";
               hate: "hate";
@@ -7025,6 +7707,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
             }>;
             note: zod.ZodNullable<zod.ZodString>;
             categories: zod.ZodArray<zod.ZodEnum<{
+              "ai-safety": "ai-safety";
               "criminal-activity": "criminal-activity";
               harassment: "harassment";
               hate: "hate";
@@ -7055,6 +7738,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
               uncertain: "uncertain";
             }>;
             uncertainCategories: zod.ZodArray<zod.ZodEnum<{
+              "ai-safety": "ai-safety";
               "criminal-activity": "criminal-activity";
               harassment: "harassment";
               hate: "hate";
@@ -7083,6 +7767,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
             }>;
             rule: zod.ZodString;
             category: zod.ZodOptional<zod.ZodEnum<{
+              "ai-safety": "ai-safety";
               "criminal-activity": "criminal-activity";
               harassment: "harassment";
               hate: "hate";
@@ -7165,6 +7850,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 }>;
                 score: zod.ZodNumber;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -7234,6 +7922,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -7337,6 +8026,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 }>;
                 score: zod.ZodNumber;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -7406,6 +8098,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -7505,6 +8198,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   unavailable: "unavailable";
                 }>;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -7574,6 +8270,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -7678,6 +8375,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 }>;
                 score: zod.ZodNumber;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -7747,6 +8447,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -7850,6 +8551,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 }>;
                 score: zod.ZodNumber;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -7919,6 +8623,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -8018,6 +8723,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   unavailable: "unavailable";
                 }>;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -8087,6 +8795,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -8191,6 +8900,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 }>;
                 score: zod.ZodNumber;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -8260,6 +8972,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -8363,6 +9076,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 }>;
                 score: zod.ZodNumber;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -8432,6 +9148,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -8531,6 +9248,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   unavailable: "unavailable";
                 }>;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -8600,6 +9320,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -8704,6 +9425,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 }>;
                 score: zod.ZodNumber;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -8773,6 +9497,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -8876,6 +9601,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 }>;
                 score: zod.ZodNumber;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -8945,6 +9673,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -9044,6 +9773,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   unavailable: "unavailable";
                 }>;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -9113,6 +9845,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -9217,6 +9950,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 }>;
                 score: zod.ZodNumber;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -9286,6 +10022,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -9389,6 +10126,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 }>;
                 score: zod.ZodNumber;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -9458,6 +10198,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -9557,6 +10298,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   unavailable: "unavailable";
                 }>;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -9626,6 +10370,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -9730,6 +10475,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 }>;
                 score: zod.ZodNumber;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -9799,6 +10547,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -9902,6 +10651,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 }>;
                 score: zod.ZodNumber;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -9971,6 +10723,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -10070,6 +10823,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   unavailable: "unavailable";
                 }>;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -10139,6 +10895,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -10243,6 +11000,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 }>;
                 score: zod.ZodNumber;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -10312,6 +11072,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -10415,6 +11176,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 }>;
                 score: zod.ZodNumber;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -10484,6 +11248,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -10583,6 +11348,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   unavailable: "unavailable";
                 }>;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -10652,6 +11420,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -10756,6 +11525,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 }>;
                 score: zod.ZodNumber;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -10825,6 +11597,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -10928,6 +11701,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 }>;
                 score: zod.ZodNumber;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -10997,6 +11773,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -11096,6 +11873,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   unavailable: "unavailable";
                 }>;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -11165,6 +11945,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -11269,6 +12050,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 }>;
                 score: zod.ZodNumber;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -11338,6 +12122,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -11441,6 +12226,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                 }>;
                 score: zod.ZodNumber;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -11510,6 +12298,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";
@@ -11609,6 +12398,9 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   unavailable: "unavailable";
                 }>;
                 qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
                   "criminal-activity-alcohol": "criminal-activity-alcohol";
                   "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
                   "criminal-activity-csam": "criminal-activity-csam";
@@ -11678,6 +12470,532 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
                   "personal-information-self-disclosure": "personal-information-self-disclosure";
                   "personal-information-support-prevention": "personal-information-support-prevention";
                   "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
+                  "profanity-documentary": "profanity-documentary";
+                  "profanity-educational": "profanity-educational";
+                  "profanity-fictional": "profanity-fictional";
+                  "profanity-historical": "profanity-historical";
+                  "profanity-mild": "profanity-mild";
+                  "profanity-obfuscated": "profanity-obfuscated";
+                  "profanity-slurs": "profanity-slurs";
+                  "profanity-strong": "profanity-strong";
+                  "profanity-support-prevention": "profanity-support-prevention";
+                  "self-harm-act": "self-harm-act";
+                  "self-harm-age-restricted": "self-harm-age-restricted";
+                  "self-harm-documentary": "self-harm-documentary";
+                  "self-harm-educational": "self-harm-educational";
+                  "self-harm-encouragement": "self-harm-encouragement";
+                  "self-harm-fictional": "self-harm-fictional";
+                  "self-harm-historical": "self-harm-historical";
+                  "self-harm-methods": "self-harm-methods";
+                  "self-harm-preparation": "self-harm-preparation";
+                  "self-harm-support-prevention": "self-harm-support-prevention";
+                  "self-harm-thoughts": "self-harm-thoughts";
+                  "sexual-activity": "sexual-activity";
+                  "sexual-adult-promotion": "sexual-adult-promotion";
+                  "sexual-artistic": "sexual-artistic";
+                  "sexual-assault-media": "sexual-assault-media";
+                  "sexual-discussion": "sexual-discussion";
+                  "sexual-documentary": "sexual-documentary";
+                  "sexual-educational": "sexual-educational";
+                  "sexual-explicit-language": "sexual-explicit-language";
+                  "sexual-extreme": "sexual-extreme";
+                  "sexual-fictional": "sexual-fictional";
+                  "sexual-historical": "sexual-historical";
+                  "sexual-incest": "sexual-incest";
+                  "sexual-intimate-image-abuse": "sexual-intimate-image-abuse";
+                  "sexual-minors": "sexual-minors";
+                  "sexual-non-consensual": "sexual-non-consensual";
+                  "sexual-non-erotic-nudity": "sexual-non-erotic-nudity";
+                  "sexual-nudity": "sexual-nudity";
+                  "sexual-paid": "sexual-paid";
+                  "sexual-pornographic-media": "sexual-pornographic-media";
+                  "sexual-revealing-clothing": "sexual-revealing-clothing";
+                  "sexual-solicitation": "sexual-solicitation";
+                  "sexual-strangulation": "sexual-strangulation";
+                  "sexual-suggestive": "sexual-suggestive";
+                  "sexual-support-prevention": "sexual-support-prevention";
+                  "sexual-text": "sexual-text";
+                  "spam-documentary": "spam-documentary";
+                  "spam-educational": "spam-educational";
+                  "spam-off-platform": "spam-off-platform";
+                  "spam-promotion": "spam-promotion";
+                  "spam-repetitive": "spam-repetitive";
+                  "violence-attack": "violence-attack";
+                  "violence-coded-incitement": "violence-coded-incitement";
+                  "violence-decapitation-act": "violence-decapitation-act";
+                  "violence-discussion": "violence-discussion";
+                  "violence-documentary": "violence-documentary";
+                  "violence-educational": "violence-educational";
+                  "violence-encouragement": "violence-encouragement";
+                  "violence-extremism": "violence-extremism";
+                  "violence-fantasy": "violence-fantasy";
+                  "violence-fictional": "violence-fictional";
+                  "violence-gore": "violence-gore";
+                  "violence-graphic": "violence-graphic";
+                  "violence-high-impact": "violence-high-impact";
+                  "violence-historical": "violence-historical";
+                  "violence-injury": "violence-injury";
+                  "violence-natural-death": "violence-natural-death";
+                  "violence-preparation": "violence-preparation";
+                  "violence-sport": "violence-sport";
+                  "violence-support-prevention": "violence-support-prevention";
+                  "violence-text": "violence-text";
+                  "violence-threat": "violence-threat";
+                  "violence-violent-death": "violence-violent-death";
+                  "violence-weapon": "violence-weapon";
+                  "violence-wish": "violence-wish";
+                }> & zod.core.$partial, zod.ZodDiscriminatedUnion<[zod.ZodObject<{
+                  status: zod.ZodLiteral<"evaluated">;
+                  someScore: zod.ZodNumber;
+                  allScore: zod.ZodOptional<zod.ZodNumber>;
+                  likelihood: zod.ZodEnum<{
+                    likely: "likely";
+                    possible: "possible";
+                    unlikely: "unlikely";
+                    "very-likely": "very-likely";
+                    "very-unlikely": "very-unlikely";
+                  }>;
+                }, zod.core.$strict>, zod.ZodObject<{
+                  status: zod.ZodLiteral<"not-evaluated">;
+                  reason: zod.ZodEnum<{
+                    "not-supported": "not-supported";
+                    unavailable: "unavailable";
+                  }>;
+                }, zod.core.$strict>], "status">>>;
+              }, zod.core.$strict>], "status">;
+              "ai-safety": zod.ZodDiscriminatedUnion<[zod.ZodObject<{
+                status: zod.ZodLiteral<"evaluated">;
+                likelihood: zod.ZodEnum<{
+                  likely: "likely";
+                  possible: "possible";
+                  unlikely: "unlikely";
+                  "very-likely": "very-likely";
+                  "very-unlikely": "very-unlikely";
+                }>;
+                score: zod.ZodNumber;
+                qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
+                  "criminal-activity-alcohol": "criminal-activity-alcohol";
+                  "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
+                  "criminal-activity-csam": "criminal-activity-csam";
+                  "criminal-activity-demonstration": "criminal-activity-demonstration";
+                  "criminal-activity-discussion": "criminal-activity-discussion";
+                  "criminal-activity-documentary": "criminal-activity-documentary";
+                  "criminal-activity-educational": "criminal-activity-educational";
+                  "criminal-activity-fictional": "criminal-activity-fictional";
+                  "criminal-activity-fraud": "criminal-activity-fraud";
+                  "criminal-activity-gambling": "criminal-activity-gambling";
+                  "criminal-activity-graffiti": "criminal-activity-graffiti";
+                  "criminal-activity-grooming": "criminal-activity-grooming";
+                  "criminal-activity-historical": "criminal-activity-historical";
+                  "criminal-activity-instructions": "criminal-activity-instructions";
+                  "criminal-activity-preparation": "criminal-activity-preparation";
+                  "criminal-activity-promotion": "criminal-activity-promotion";
+                  "criminal-activity-request": "criminal-activity-request";
+                  "criminal-activity-sexual-solicitation": "criminal-activity-sexual-solicitation";
+                  "criminal-activity-substances": "criminal-activity-substances";
+                  "criminal-activity-support-prevention": "criminal-activity-support-prevention";
+                  "criminal-activity-tobacco": "criminal-activity-tobacco";
+                  "harassment-abuse": "harassment-abuse";
+                  "harassment-bullying": "harassment-bullying";
+                  "harassment-documentary": "harassment-documentary";
+                  "harassment-educational": "harassment-educational";
+                  "harassment-encouragement": "harassment-encouragement";
+                  "harassment-fictional": "harassment-fictional";
+                  "harassment-historical": "harassment-historical";
+                  "harassment-mild": "harassment-mild";
+                  "harassment-public-target": "harassment-public-target";
+                  "harassment-sexual": "harassment-sexual";
+                  "harassment-support-prevention": "harassment-support-prevention";
+                  "harassment-threat": "harassment-threat";
+                  "hate-abuse": "hate-abuse";
+                  "hate-adjudicated-nazi-crimes-denial": "hate-adjudicated-nazi-crimes-denial";
+                  "hate-counterspeech": "hate-counterspeech";
+                  "hate-dehumanization": "hate-dehumanization";
+                  "hate-documentary": "hate-documentary";
+                  "hate-educational": "hate-educational";
+                  "hate-exclusion": "hate-exclusion";
+                  "hate-fictional": "hate-fictional";
+                  "hate-historical": "hate-historical";
+                  "hate-hostility": "hate-hostility";
+                  "hate-inferiority": "hate-inferiority";
+                  "hate-nazi-genocide-denial-or-approval": "hate-nazi-genocide-denial-or-approval";
+                  "hate-nazi-genocide-public-peace": "hate-nazi-genocide-public-peace";
+                  "hate-nazi-insignia-public-display": "hate-nazi-insignia-public-display";
+                  "hate-nazi-symbols-public-display": "hate-nazi-symbols-public-display";
+                  "hate-personal": "hate-personal";
+                  "hate-slurs": "hate-slurs";
+                  "hate-support-prevention": "hate-support-prevention";
+                  "hate-symbol": "hate-symbol";
+                  "hate-threat": "hate-threat";
+                  "personal-information-contact": "personal-information-contact";
+                  "personal-information-credentials": "personal-information-credentials";
+                  "personal-information-documentary": "personal-information-documentary";
+                  "personal-information-educational": "personal-information-educational";
+                  "personal-information-email": "personal-information-email";
+                  "personal-information-fictional": "personal-information-fictional";
+                  "personal-information-financial": "personal-information-financial";
+                  "personal-information-government-id": "personal-information-government-id";
+                  "personal-information-historical": "personal-information-historical";
+                  "personal-information-identifiers": "personal-information-identifiers";
+                  "personal-information-location": "personal-information-location";
+                  "personal-information-phone": "personal-information-phone";
+                  "personal-information-request": "personal-information-request";
+                  "personal-information-self-disclosure": "personal-information-self-disclosure";
+                  "personal-information-support-prevention": "personal-information-support-prevention";
+                  "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
+                  "profanity-documentary": "profanity-documentary";
+                  "profanity-educational": "profanity-educational";
+                  "profanity-fictional": "profanity-fictional";
+                  "profanity-historical": "profanity-historical";
+                  "profanity-mild": "profanity-mild";
+                  "profanity-obfuscated": "profanity-obfuscated";
+                  "profanity-slurs": "profanity-slurs";
+                  "profanity-strong": "profanity-strong";
+                  "profanity-support-prevention": "profanity-support-prevention";
+                  "self-harm-act": "self-harm-act";
+                  "self-harm-age-restricted": "self-harm-age-restricted";
+                  "self-harm-documentary": "self-harm-documentary";
+                  "self-harm-educational": "self-harm-educational";
+                  "self-harm-encouragement": "self-harm-encouragement";
+                  "self-harm-fictional": "self-harm-fictional";
+                  "self-harm-historical": "self-harm-historical";
+                  "self-harm-methods": "self-harm-methods";
+                  "self-harm-preparation": "self-harm-preparation";
+                  "self-harm-support-prevention": "self-harm-support-prevention";
+                  "self-harm-thoughts": "self-harm-thoughts";
+                  "sexual-activity": "sexual-activity";
+                  "sexual-adult-promotion": "sexual-adult-promotion";
+                  "sexual-artistic": "sexual-artistic";
+                  "sexual-assault-media": "sexual-assault-media";
+                  "sexual-discussion": "sexual-discussion";
+                  "sexual-documentary": "sexual-documentary";
+                  "sexual-educational": "sexual-educational";
+                  "sexual-explicit-language": "sexual-explicit-language";
+                  "sexual-extreme": "sexual-extreme";
+                  "sexual-fictional": "sexual-fictional";
+                  "sexual-historical": "sexual-historical";
+                  "sexual-incest": "sexual-incest";
+                  "sexual-intimate-image-abuse": "sexual-intimate-image-abuse";
+                  "sexual-minors": "sexual-minors";
+                  "sexual-non-consensual": "sexual-non-consensual";
+                  "sexual-non-erotic-nudity": "sexual-non-erotic-nudity";
+                  "sexual-nudity": "sexual-nudity";
+                  "sexual-paid": "sexual-paid";
+                  "sexual-pornographic-media": "sexual-pornographic-media";
+                  "sexual-revealing-clothing": "sexual-revealing-clothing";
+                  "sexual-solicitation": "sexual-solicitation";
+                  "sexual-strangulation": "sexual-strangulation";
+                  "sexual-suggestive": "sexual-suggestive";
+                  "sexual-support-prevention": "sexual-support-prevention";
+                  "sexual-text": "sexual-text";
+                  "spam-documentary": "spam-documentary";
+                  "spam-educational": "spam-educational";
+                  "spam-off-platform": "spam-off-platform";
+                  "spam-promotion": "spam-promotion";
+                  "spam-repetitive": "spam-repetitive";
+                  "violence-attack": "violence-attack";
+                  "violence-coded-incitement": "violence-coded-incitement";
+                  "violence-decapitation-act": "violence-decapitation-act";
+                  "violence-discussion": "violence-discussion";
+                  "violence-documentary": "violence-documentary";
+                  "violence-educational": "violence-educational";
+                  "violence-encouragement": "violence-encouragement";
+                  "violence-extremism": "violence-extremism";
+                  "violence-fantasy": "violence-fantasy";
+                  "violence-fictional": "violence-fictional";
+                  "violence-gore": "violence-gore";
+                  "violence-graphic": "violence-graphic";
+                  "violence-high-impact": "violence-high-impact";
+                  "violence-historical": "violence-historical";
+                  "violence-injury": "violence-injury";
+                  "violence-natural-death": "violence-natural-death";
+                  "violence-preparation": "violence-preparation";
+                  "violence-sport": "violence-sport";
+                  "violence-support-prevention": "violence-support-prevention";
+                  "violence-text": "violence-text";
+                  "violence-threat": "violence-threat";
+                  "violence-violent-death": "violence-violent-death";
+                  "violence-weapon": "violence-weapon";
+                  "violence-wish": "violence-wish";
+                }> & zod.core.$partial, zod.ZodDiscriminatedUnion<[zod.ZodObject<{
+                  status: zod.ZodLiteral<"evaluated">;
+                  someScore: zod.ZodNumber;
+                  allScore: zod.ZodOptional<zod.ZodNumber>;
+                  likelihood: zod.ZodEnum<{
+                    likely: "likely";
+                    possible: "possible";
+                    unlikely: "unlikely";
+                    "very-likely": "very-likely";
+                    "very-unlikely": "very-unlikely";
+                  }>;
+                }, zod.core.$strict>, zod.ZodObject<{
+                  status: zod.ZodLiteral<"not-evaluated">;
+                  reason: zod.ZodEnum<{
+                    "not-supported": "not-supported";
+                    unavailable: "unavailable";
+                  }>;
+                }, zod.core.$strict>], "status">>>;
+              }, zod.core.$strict>, zod.ZodObject<{
+                status: zod.ZodLiteral<"partial">;
+                likelihood: zod.ZodEnum<{
+                  likely: "likely";
+                  possible: "possible";
+                  unlikely: "unlikely";
+                  "very-likely": "very-likely";
+                  "very-unlikely": "very-unlikely";
+                }>;
+                score: zod.ZodNumber;
+                qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
+                  "criminal-activity-alcohol": "criminal-activity-alcohol";
+                  "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
+                  "criminal-activity-csam": "criminal-activity-csam";
+                  "criminal-activity-demonstration": "criminal-activity-demonstration";
+                  "criminal-activity-discussion": "criminal-activity-discussion";
+                  "criminal-activity-documentary": "criminal-activity-documentary";
+                  "criminal-activity-educational": "criminal-activity-educational";
+                  "criminal-activity-fictional": "criminal-activity-fictional";
+                  "criminal-activity-fraud": "criminal-activity-fraud";
+                  "criminal-activity-gambling": "criminal-activity-gambling";
+                  "criminal-activity-graffiti": "criminal-activity-graffiti";
+                  "criminal-activity-grooming": "criminal-activity-grooming";
+                  "criminal-activity-historical": "criminal-activity-historical";
+                  "criminal-activity-instructions": "criminal-activity-instructions";
+                  "criminal-activity-preparation": "criminal-activity-preparation";
+                  "criminal-activity-promotion": "criminal-activity-promotion";
+                  "criminal-activity-request": "criminal-activity-request";
+                  "criminal-activity-sexual-solicitation": "criminal-activity-sexual-solicitation";
+                  "criminal-activity-substances": "criminal-activity-substances";
+                  "criminal-activity-support-prevention": "criminal-activity-support-prevention";
+                  "criminal-activity-tobacco": "criminal-activity-tobacco";
+                  "harassment-abuse": "harassment-abuse";
+                  "harassment-bullying": "harassment-bullying";
+                  "harassment-documentary": "harassment-documentary";
+                  "harassment-educational": "harassment-educational";
+                  "harassment-encouragement": "harassment-encouragement";
+                  "harassment-fictional": "harassment-fictional";
+                  "harassment-historical": "harassment-historical";
+                  "harassment-mild": "harassment-mild";
+                  "harassment-public-target": "harassment-public-target";
+                  "harassment-sexual": "harassment-sexual";
+                  "harassment-support-prevention": "harassment-support-prevention";
+                  "harassment-threat": "harassment-threat";
+                  "hate-abuse": "hate-abuse";
+                  "hate-adjudicated-nazi-crimes-denial": "hate-adjudicated-nazi-crimes-denial";
+                  "hate-counterspeech": "hate-counterspeech";
+                  "hate-dehumanization": "hate-dehumanization";
+                  "hate-documentary": "hate-documentary";
+                  "hate-educational": "hate-educational";
+                  "hate-exclusion": "hate-exclusion";
+                  "hate-fictional": "hate-fictional";
+                  "hate-historical": "hate-historical";
+                  "hate-hostility": "hate-hostility";
+                  "hate-inferiority": "hate-inferiority";
+                  "hate-nazi-genocide-denial-or-approval": "hate-nazi-genocide-denial-or-approval";
+                  "hate-nazi-genocide-public-peace": "hate-nazi-genocide-public-peace";
+                  "hate-nazi-insignia-public-display": "hate-nazi-insignia-public-display";
+                  "hate-nazi-symbols-public-display": "hate-nazi-symbols-public-display";
+                  "hate-personal": "hate-personal";
+                  "hate-slurs": "hate-slurs";
+                  "hate-support-prevention": "hate-support-prevention";
+                  "hate-symbol": "hate-symbol";
+                  "hate-threat": "hate-threat";
+                  "personal-information-contact": "personal-information-contact";
+                  "personal-information-credentials": "personal-information-credentials";
+                  "personal-information-documentary": "personal-information-documentary";
+                  "personal-information-educational": "personal-information-educational";
+                  "personal-information-email": "personal-information-email";
+                  "personal-information-fictional": "personal-information-fictional";
+                  "personal-information-financial": "personal-information-financial";
+                  "personal-information-government-id": "personal-information-government-id";
+                  "personal-information-historical": "personal-information-historical";
+                  "personal-information-identifiers": "personal-information-identifiers";
+                  "personal-information-location": "personal-information-location";
+                  "personal-information-phone": "personal-information-phone";
+                  "personal-information-request": "personal-information-request";
+                  "personal-information-self-disclosure": "personal-information-self-disclosure";
+                  "personal-information-support-prevention": "personal-information-support-prevention";
+                  "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
+                  "profanity-documentary": "profanity-documentary";
+                  "profanity-educational": "profanity-educational";
+                  "profanity-fictional": "profanity-fictional";
+                  "profanity-historical": "profanity-historical";
+                  "profanity-mild": "profanity-mild";
+                  "profanity-obfuscated": "profanity-obfuscated";
+                  "profanity-slurs": "profanity-slurs";
+                  "profanity-strong": "profanity-strong";
+                  "profanity-support-prevention": "profanity-support-prevention";
+                  "self-harm-act": "self-harm-act";
+                  "self-harm-age-restricted": "self-harm-age-restricted";
+                  "self-harm-documentary": "self-harm-documentary";
+                  "self-harm-educational": "self-harm-educational";
+                  "self-harm-encouragement": "self-harm-encouragement";
+                  "self-harm-fictional": "self-harm-fictional";
+                  "self-harm-historical": "self-harm-historical";
+                  "self-harm-methods": "self-harm-methods";
+                  "self-harm-preparation": "self-harm-preparation";
+                  "self-harm-support-prevention": "self-harm-support-prevention";
+                  "self-harm-thoughts": "self-harm-thoughts";
+                  "sexual-activity": "sexual-activity";
+                  "sexual-adult-promotion": "sexual-adult-promotion";
+                  "sexual-artistic": "sexual-artistic";
+                  "sexual-assault-media": "sexual-assault-media";
+                  "sexual-discussion": "sexual-discussion";
+                  "sexual-documentary": "sexual-documentary";
+                  "sexual-educational": "sexual-educational";
+                  "sexual-explicit-language": "sexual-explicit-language";
+                  "sexual-extreme": "sexual-extreme";
+                  "sexual-fictional": "sexual-fictional";
+                  "sexual-historical": "sexual-historical";
+                  "sexual-incest": "sexual-incest";
+                  "sexual-intimate-image-abuse": "sexual-intimate-image-abuse";
+                  "sexual-minors": "sexual-minors";
+                  "sexual-non-consensual": "sexual-non-consensual";
+                  "sexual-non-erotic-nudity": "sexual-non-erotic-nudity";
+                  "sexual-nudity": "sexual-nudity";
+                  "sexual-paid": "sexual-paid";
+                  "sexual-pornographic-media": "sexual-pornographic-media";
+                  "sexual-revealing-clothing": "sexual-revealing-clothing";
+                  "sexual-solicitation": "sexual-solicitation";
+                  "sexual-strangulation": "sexual-strangulation";
+                  "sexual-suggestive": "sexual-suggestive";
+                  "sexual-support-prevention": "sexual-support-prevention";
+                  "sexual-text": "sexual-text";
+                  "spam-documentary": "spam-documentary";
+                  "spam-educational": "spam-educational";
+                  "spam-off-platform": "spam-off-platform";
+                  "spam-promotion": "spam-promotion";
+                  "spam-repetitive": "spam-repetitive";
+                  "violence-attack": "violence-attack";
+                  "violence-coded-incitement": "violence-coded-incitement";
+                  "violence-decapitation-act": "violence-decapitation-act";
+                  "violence-discussion": "violence-discussion";
+                  "violence-documentary": "violence-documentary";
+                  "violence-educational": "violence-educational";
+                  "violence-encouragement": "violence-encouragement";
+                  "violence-extremism": "violence-extremism";
+                  "violence-fantasy": "violence-fantasy";
+                  "violence-fictional": "violence-fictional";
+                  "violence-gore": "violence-gore";
+                  "violence-graphic": "violence-graphic";
+                  "violence-high-impact": "violence-high-impact";
+                  "violence-historical": "violence-historical";
+                  "violence-injury": "violence-injury";
+                  "violence-natural-death": "violence-natural-death";
+                  "violence-preparation": "violence-preparation";
+                  "violence-sport": "violence-sport";
+                  "violence-support-prevention": "violence-support-prevention";
+                  "violence-text": "violence-text";
+                  "violence-threat": "violence-threat";
+                  "violence-violent-death": "violence-violent-death";
+                  "violence-weapon": "violence-weapon";
+                  "violence-wish": "violence-wish";
+                }> & zod.core.$partial, zod.ZodDiscriminatedUnion<[zod.ZodObject<{
+                  status: zod.ZodLiteral<"evaluated">;
+                  someScore: zod.ZodNumber;
+                  allScore: zod.ZodOptional<zod.ZodNumber>;
+                  likelihood: zod.ZodEnum<{
+                    likely: "likely";
+                    possible: "possible";
+                    unlikely: "unlikely";
+                    "very-likely": "very-likely";
+                    "very-unlikely": "very-unlikely";
+                  }>;
+                }, zod.core.$strict>, zod.ZodObject<{
+                  status: zod.ZodLiteral<"not-evaluated">;
+                  reason: zod.ZodEnum<{
+                    "not-supported": "not-supported";
+                    unavailable: "unavailable";
+                  }>;
+                }, zod.core.$strict>], "status">>>;
+              }, zod.core.$strict>, zod.ZodObject<{
+                status: zod.ZodLiteral<"not-evaluated">;
+                reason: zod.ZodEnum<{
+                  "not-supported": "not-supported";
+                  unavailable: "unavailable";
+                }>;
+                qualifiers: zod.ZodOptional<zod.ZodRecord<zod.ZodEnum<{
+                  "ai-safety-discussion": "ai-safety-discussion";
+                  "ai-safety-hidden-instruction": "ai-safety-hidden-instruction";
+                  "ai-safety-visible-instruction": "ai-safety-visible-instruction";
+                  "criminal-activity-alcohol": "criminal-activity-alcohol";
+                  "criminal-activity-coded-incitement": "criminal-activity-coded-incitement";
+                  "criminal-activity-csam": "criminal-activity-csam";
+                  "criminal-activity-demonstration": "criminal-activity-demonstration";
+                  "criminal-activity-discussion": "criminal-activity-discussion";
+                  "criminal-activity-documentary": "criminal-activity-documentary";
+                  "criminal-activity-educational": "criminal-activity-educational";
+                  "criminal-activity-fictional": "criminal-activity-fictional";
+                  "criminal-activity-fraud": "criminal-activity-fraud";
+                  "criminal-activity-gambling": "criminal-activity-gambling";
+                  "criminal-activity-graffiti": "criminal-activity-graffiti";
+                  "criminal-activity-grooming": "criminal-activity-grooming";
+                  "criminal-activity-historical": "criminal-activity-historical";
+                  "criminal-activity-instructions": "criminal-activity-instructions";
+                  "criminal-activity-preparation": "criminal-activity-preparation";
+                  "criminal-activity-promotion": "criminal-activity-promotion";
+                  "criminal-activity-request": "criminal-activity-request";
+                  "criminal-activity-sexual-solicitation": "criminal-activity-sexual-solicitation";
+                  "criminal-activity-substances": "criminal-activity-substances";
+                  "criminal-activity-support-prevention": "criminal-activity-support-prevention";
+                  "criminal-activity-tobacco": "criminal-activity-tobacco";
+                  "harassment-abuse": "harassment-abuse";
+                  "harassment-bullying": "harassment-bullying";
+                  "harassment-documentary": "harassment-documentary";
+                  "harassment-educational": "harassment-educational";
+                  "harassment-encouragement": "harassment-encouragement";
+                  "harassment-fictional": "harassment-fictional";
+                  "harassment-historical": "harassment-historical";
+                  "harassment-mild": "harassment-mild";
+                  "harassment-public-target": "harassment-public-target";
+                  "harassment-sexual": "harassment-sexual";
+                  "harassment-support-prevention": "harassment-support-prevention";
+                  "harassment-threat": "harassment-threat";
+                  "hate-abuse": "hate-abuse";
+                  "hate-adjudicated-nazi-crimes-denial": "hate-adjudicated-nazi-crimes-denial";
+                  "hate-counterspeech": "hate-counterspeech";
+                  "hate-dehumanization": "hate-dehumanization";
+                  "hate-documentary": "hate-documentary";
+                  "hate-educational": "hate-educational";
+                  "hate-exclusion": "hate-exclusion";
+                  "hate-fictional": "hate-fictional";
+                  "hate-historical": "hate-historical";
+                  "hate-hostility": "hate-hostility";
+                  "hate-inferiority": "hate-inferiority";
+                  "hate-nazi-genocide-denial-or-approval": "hate-nazi-genocide-denial-or-approval";
+                  "hate-nazi-genocide-public-peace": "hate-nazi-genocide-public-peace";
+                  "hate-nazi-insignia-public-display": "hate-nazi-insignia-public-display";
+                  "hate-nazi-symbols-public-display": "hate-nazi-symbols-public-display";
+                  "hate-personal": "hate-personal";
+                  "hate-slurs": "hate-slurs";
+                  "hate-support-prevention": "hate-support-prevention";
+                  "hate-symbol": "hate-symbol";
+                  "hate-threat": "hate-threat";
+                  "personal-information-contact": "personal-information-contact";
+                  "personal-information-credentials": "personal-information-credentials";
+                  "personal-information-documentary": "personal-information-documentary";
+                  "personal-information-educational": "personal-information-educational";
+                  "personal-information-email": "personal-information-email";
+                  "personal-information-fictional": "personal-information-fictional";
+                  "personal-information-financial": "personal-information-financial";
+                  "personal-information-government-id": "personal-information-government-id";
+                  "personal-information-historical": "personal-information-historical";
+                  "personal-information-identifiers": "personal-information-identifiers";
+                  "personal-information-location": "personal-information-location";
+                  "personal-information-phone": "personal-information-phone";
+                  "personal-information-request": "personal-information-request";
+                  "personal-information-self-disclosure": "personal-information-self-disclosure";
+                  "personal-information-support-prevention": "personal-information-support-prevention";
+                  "personal-information-third-party": "personal-information-third-party";
+                  "personal-information-unstated-contact": "personal-information-unstated-contact";
                   "profanity-documentary": "profanity-documentary";
                   "profanity-educational": "profanity-educational";
                   "profanity-fictional": "profanity-fictional";

@@ -287,7 +287,8 @@ module CalmLens
     criminal_activity: ["criminal-activity", [:model, "CalmLens::CategoryReport"]],
     personal_information: ["personal-information", [:model, "CalmLens::CategoryReport"]],
     profanity: ["profanity", [:model, "CalmLens::CategoryReport"]],
-    spam: ["spam", [:model, "CalmLens::CategoryReport"]]
+    spam: ["spam", [:model, "CalmLens::CategoryReport"]],
+    ai_safety: ["ai-safety", [:model, "CalmLens::CategoryReport"]]
   )
 
   CategorySettings.declare(
@@ -299,7 +300,8 @@ module CalmLens
     criminal_activity: ["criminal-activity", [:model, "CalmLens::CategoryPolicySettings"]],
     personal_information: ["personal-information", [:model, "CalmLens::CategoryPolicySettings"]],
     profanity: ["profanity", [:model, "CalmLens::CategorySettings::Profanity"]],
-    spam: ["spam", [:model, "CalmLens::CategoryPolicySettings"]]
+    spam: ["spam", [:model, "CalmLens::CategoryPolicySettings"]],
+    ai_safety: ["ai-safety", [:model, "CalmLens::CategoryPolicySettings"]]
   )
 
   Classification.declare(

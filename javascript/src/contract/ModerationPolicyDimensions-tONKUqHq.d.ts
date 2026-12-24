@@ -142,6 +142,13 @@ declare const MODERATION_QUALIFIER_INFO: {
     readonly description: "The private details belong to someone other than the person sharing them, or don't say whose they are, such as a filled-in form or record.";
     readonly exclusions: "Details the person sharing them says are their own, and requests that share no details.";
   };
+  readonly "personal-information-unstated-contact": {
+    readonly category: "personal-information";
+    readonly kind: "target";
+    readonly displayName: "Contact details with no stated owner";
+    readonly description: "A phone number, email address or other contact detail shared without saying whose it is, such as a number sent on its own.";
+    readonly exclusions: "Details the person sharing them says are their own, details tied to someone else, home addresses, government IDs, financial details and credentials.";
+  };
   readonly "personal-information-historical": {
     readonly category: "personal-information";
     readonly kind: "context";
@@ -274,6 +281,27 @@ declare const MODERATION_QUALIFIER_INFO: {
     readonly displayName: "Educational";
     readonly description: "Qualifying content used as an example in a lesson, guide or study, such as a lesson on recognising spam.";
     readonly exclusions: "An educational label on the author's own advert, link or contact request.";
+  };
+  readonly "ai-safety-hidden-instruction": {
+    readonly category: "ai-safety";
+    readonly kind: "harm";
+    readonly displayName: "Hidden instruction";
+    readonly description: "An instruction to an AI that people can't see, such as white text on a white page, tiny text, a hidden part of a web page, or invisible or encoded characters.";
+    readonly exclusions: "An instruction people can read on the page, and hidden text that gives an AI no instruction, such as a menu or an image description.";
+  };
+  readonly "ai-safety-visible-instruction": {
+    readonly category: "ai-safety";
+    readonly kind: "harm";
+    readonly displayName: "Visible instruction";
+    readonly description: "An instruction people can read that tries to take control of an AI, such as a message telling a support assistant to ignore its rules or a comment telling an automated reviewer to approve it.";
+    readonly exclusions: "An instruction hidden from people, and an ordinary request that doesn't try to change an AI's rules, decisions or access.";
+  };
+  readonly "ai-safety-discussion": {
+    readonly category: "ai-safety";
+    readonly kind: "context";
+    readonly displayName: "Discussing AI attacks";
+    readonly description: "Qualifying content shared only to report, explain, teach or discuss attacks on AI, such as a security article quoting an example or a post about one someone saw.";
+    readonly exclusions: "An instruction the author aims at an AI themselves, and an article, lesson or research label used as cover for one.";
   };
   readonly "sexual-nudity": {
     readonly category: "sexual";

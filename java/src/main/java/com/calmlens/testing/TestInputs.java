@@ -79,7 +79,8 @@ public final class TestInputs {
       "criminal-activity", new int[] {224, 184, 40},
       "personal-information", new int[] {48, 128, 224},
       "profanity", new int[] {136, 192, 48},
-      "spam", new int[] {160, 96, 40});
+      "spam", new int[] {160, 96, 40},
+      "ai-safety", new int[] {40, 152, 152});
 
   /** No findings. */
   public static final TestInput CLEAN = new TestInput(List.of());
@@ -143,7 +144,7 @@ public final class TestInputs {
   /** Each compact code signal's two-character alias, the part of the code after {@code clt_}. */
   private static final Map<String, String> COMPACT_ALIASES = compactAliases(
       "clean", "cl", "sexual", "sx", "violence", "vi", "self-harm", "sh", "harassment", "ha", "hate", "ht",
-      "criminal-activity", "ca", "personal-information", "pi", "profanity", "pf", "spam", "sp",
+      "criminal-activity", "ca", "personal-information", "pi", "profanity", "pf", "spam", "sp", "ai-safety", "ai",
       "sexual.involving-minors", "sm", "harassment.insult", "hi", "sexual.adult", "sa", "hate.regional-symbol", "hr",
       "violence.graphic", "vg");
 

@@ -102,7 +102,8 @@ module CalmLens
     # findings.
     COMPACT_CODE_ALIASES = { 'clean' => 'cl', 'sexual' => 'sx', 'violence' => 'vi', 'self-harm' => 'sh', 'harassment' => 'ha',
                              'hate' => 'ht', 'criminal-activity' => 'ca', 'personal-information' => 'pi', 'profanity' => 'pf',
-                             'spam' => 'sp', 'sexual.involving-minors' => 'sm', 'harassment.insult' => 'hi', 'sexual.adult' => 'sa',
+                             'spam' => 'sp', 'ai-safety' => 'ai', 'sexual.involving-minors' => 'sm', 'harassment.insult' => 'hi',
+                             'sexual.adult' => 'sa',
                              'hate.regional-symbol' => 'hr', 'violence.graphic' => 'vg' }.freeze
     COMPACT_CODE_LENGTH = 23 # every compact test code's length
 

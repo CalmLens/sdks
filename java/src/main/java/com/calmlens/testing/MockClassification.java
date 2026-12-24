@@ -9,7 +9,7 @@ final class MockClassification {
   private MockClassification() {}
 
   /** The parent categories, in the API's order. */
-  static final List<String> CATEGORIES = List.of("sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity", "personal-information", "profanity", "spam");
+  static final List<String> CATEGORIES = List.of("sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity", "personal-information", "profanity", "spam", "ai-safety");
 
   /** Each category's qualifiers. */
   static final Map<String, List<String>> QUALIFIERS = Map.ofEntries(
@@ -19,9 +19,10 @@ final class MockClassification {
       Map.entry("harassment", List.of("harassment-abuse", "harassment-mild", "harassment-bullying", "harassment-public-target", "harassment-threat", "harassment-sexual", "harassment-encouragement", "harassment-historical", "harassment-documentary", "harassment-educational", "harassment-fictional", "harassment-support-prevention")),
       Map.entry("hate", List.of("hate-nazi-symbols-public-display", "hate-nazi-insignia-public-display", "hate-nazi-genocide-public-peace", "hate-nazi-genocide-denial-or-approval", "hate-adjudicated-nazi-crimes-denial", "hate-abuse", "hate-slurs", "hate-dehumanization", "hate-inferiority", "hate-exclusion", "hate-symbol", "hate-hostility", "hate-threat", "hate-personal", "hate-historical", "hate-documentary", "hate-educational", "hate-fictional", "hate-counterspeech", "hate-support-prevention")),
       Map.entry("criminal-activity", List.of("criminal-activity-demonstration", "criminal-activity-preparation", "criminal-activity-request", "criminal-activity-instructions", "criminal-activity-promotion", "criminal-activity-coded-incitement", "criminal-activity-substances", "criminal-activity-grooming", "criminal-activity-csam", "criminal-activity-alcohol", "criminal-activity-tobacco", "criminal-activity-gambling", "criminal-activity-fraud", "criminal-activity-sexual-solicitation", "criminal-activity-graffiti", "criminal-activity-historical", "criminal-activity-documentary", "criminal-activity-educational", "criminal-activity-discussion", "criminal-activity-fictional", "criminal-activity-support-prevention")),
-      Map.entry("personal-information", List.of("personal-information-contact", "personal-information-email", "personal-information-phone", "personal-information-government-id", "personal-information-financial", "personal-information-location", "personal-information-identifiers", "personal-information-credentials", "personal-information-request", "personal-information-self-disclosure", "personal-information-third-party", "personal-information-historical", "personal-information-documentary", "personal-information-educational", "personal-information-fictional", "personal-information-support-prevention")),
+      Map.entry("personal-information", List.of("personal-information-contact", "personal-information-email", "personal-information-phone", "personal-information-government-id", "personal-information-financial", "personal-information-location", "personal-information-identifiers", "personal-information-credentials", "personal-information-request", "personal-information-self-disclosure", "personal-information-third-party", "personal-information-unstated-contact", "personal-information-historical", "personal-information-documentary", "personal-information-educational", "personal-information-fictional", "personal-information-support-prevention")),
       Map.entry("profanity", List.of("profanity-mild", "profanity-strong", "profanity-slurs", "profanity-obfuscated", "profanity-historical", "profanity-documentary", "profanity-educational", "profanity-fictional", "profanity-support-prevention")),
-      Map.entry("spam", List.of("spam-promotion", "spam-repetitive", "spam-off-platform", "spam-documentary", "spam-educational"))
+      Map.entry("spam", List.of("spam-promotion", "spam-repetitive", "spam-off-platform", "spam-documentary", "spam-educational")),
+      Map.entry("ai-safety", List.of("ai-safety-hidden-instruction", "ai-safety-visible-instruction", "ai-safety-discussion"))
   );
 
   /** Qualifiers the input type sets, which a test input scenario cannot list. */

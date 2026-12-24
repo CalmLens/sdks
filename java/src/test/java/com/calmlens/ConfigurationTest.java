@@ -350,9 +350,9 @@ class ConfigurationTest {
     assertSame(PolicyAction.BLOCK, after.get("profanity").getAction());
     // Profanity keeps its rules, and every other category is as it was.
     assertEquals(before.get("profanity").getAllowances().size(), after.get("profanity").getAllowances().size());
-    for (String category : List.of("sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity", "personal-information", "spam"))
+    for (String category : List.of("sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity", "personal-information", "spam", "ai-safety"))
       assertSame(before.get(category).getAction(), after.get(category).getAction(), category);
-    assertEquals(9, after.size());
+    assertEquals(10, after.size());
   }
 
   @Test void metadataFieldsAreReplacedByIdAndKeepTheOthers() {

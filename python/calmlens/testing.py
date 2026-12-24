@@ -652,6 +652,8 @@ def _check_policy_settings(settings: Any) -> None:
     categories = settings.get("categorySettings", _ABSENT)
     if not isinstance(categories, dict):
         raise _invalid_field("validation/invalid-type", "settings.categorySettings", categories)
+    # Like the API, settings without ``ai-safety`` allow it.
+    categories.setdefault("ai-safety", {"action": "allow", "allowances": [], "restrictions": []})
     for category in CATEGORIES:
         path = f"settings.categorySettings.{category}"
         value = categories.get(category, _ABSENT)
@@ -1075,7 +1077,8 @@ _OPERATIONS = frozenset({
 
 #: The built-in presets the mock knows, by display name.
 _MOCK_PRESET_NAMES = {"general-community": "General", "children-platform": "Kids",
-                      "education-support": "Learning and support", "wholesome-community": "Teen-safe"}
+                      "education-support": "Learning and support", "wholesome-community": "Teen-safe",
+                      "dating-app": "Dating"}
 
 
 def _thumbhash_png(hash_base64: str) -> bytes:

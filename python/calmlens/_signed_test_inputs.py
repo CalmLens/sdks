@@ -185,6 +185,7 @@ MEDIA_TEST_SIGNALS: tuple[str, ...] = (*CATEGORIES, "violence.graphic")
 COMPACT_TEST_CODE_ALIASES: dict[str, str] = {
     "clean": "cl", "sexual": "sx", "violence": "vi", "self-harm": "sh", "harassment": "ha", "hate": "ht",
     "criminal-activity": "ca", "personal-information": "pi", "profanity": "pf", "spam": "sp",
+    "ai-safety": "ai",
     "sexual.involving-minors": "sm", "harassment.insult": "hi", "sexual.adult": "sa", "hate.regional-symbol": "hr",
     "violence.graphic": "vg"}
 #: Every compact test code's length.
@@ -274,7 +275,7 @@ def paint_test_image(scenario: SignedTestInput | TestInputSignal, test_input_key
 _CATEGORY_COLOURS = {"sexual": (232, 80, 160), "violence": (224, 56, 64), "self-harm": (24, 168, 152),
                      "harassment": (240, 128, 48), "hate": (144, 80, 216), "criminal-activity": (224, 184, 40),
                      "personal-information": (48, 128, 224), "profanity": (136, 192, 48),
-                     "spam": (160, 96, 40)}
+                     "spam": (160, 96, 40), "ai-safety": (40, 152, 152)}
 #: The four data levels' target luma, in Gray-code order for symbols 0 to 3.
 _GRID_LEVELS = (72, 128, 184, 240)
 _SYMBOL_LEVEL = (0, 1, 3, 2)

@@ -119,7 +119,7 @@ ModerationAction = Literal["allow", "limit", "age-restrict", "block", "purge"]
 SafetyHoldReason = Union[Literal["suspected-illegal-content"], str]
 #: The moderation categories a request can name, such as a decision's ``categories``.
 ModerationCategory = Literal["sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity",
-                             "personal-information", "profanity", "spam"]
+                             "personal-information", "profanity", "spam", "ai-safety"]
 #: Moderation categories in ``report.categories``. New categories may be added.
 #: Why a reviewer restricts an asset or post that breaks no category.
 DecisionReason = Literal["fake", "off-topic", "duplicate", "misleading", "legal", "other"]
@@ -166,7 +166,8 @@ SimilarAssetsMode = Literal["similar", "duplicates"]
 #: values may be added.
 SimilarAssetsStatus = Union[Literal["ready", "indexing", "not-supported", "unavailable"], str]
 #: The built-in policy presets this SDK version knows (request values).
-KnownPolicyPresetId = Literal["general-community", "children-platform", "education-support", "wholesome-community"]
+KnownPolicyPresetId = Literal[
+    "general-community", "children-platform", "education-support", "wholesome-community", "dating-app"]
 #: A built-in policy preset. New presets may be added.
 PolicyPresetId = Union[KnownPolicyPresetId, str]
 #: What decided an automated moderation status (``classification.moderation.automated.source``). New
@@ -1500,15 +1501,22 @@ class CategorySettings(CalmLensObject):
     personal_information: CategoryPolicySettings
     profanity: ProfanityPolicySettings
     spam: CategoryPolicySettings
+    ai_safety: CategoryPolicySettings
 
 
-#: A policy's settings for every category, keyed by the API's category names; each one is required.
-CategorySettingsParams = TypedDict("CategorySettingsParams", {
+_CategorySettingsParamsRequired = TypedDict("_CategorySettingsParamsRequired", {
     "sexual": CategoryPolicySettingsParams, "violence": CategoryPolicySettingsParams,
     "self-harm": CategoryPolicySettingsParams, "harassment": CategoryPolicySettingsParams,
     "hate": CategoryPolicySettingsParams, "criminal-activity": CategoryPolicySettingsParams,
     "personal-information": CategoryPolicySettingsParams, "profanity": ProfanityPolicySettingsParams,
     "spam": CategoryPolicySettingsParams})
+_CategorySettingsParamsOptional = TypedDict("_CategorySettingsParamsOptional", {
+    "ai-safety": CategoryPolicySettingsParams}, total=False)
+
+
+class CategorySettingsParams(_CategorySettingsParamsRequired, _CategorySettingsParamsOptional):
+    """A policy's settings for every category, keyed by the API's category names. Each one is
+    required except ``ai-safety``, which is allowed when left out."""
 
 
 class PolicySettings(CalmLensObject):
@@ -1546,7 +1554,7 @@ CategorySettingsPatch = TypedDict("CategorySettingsPatch", {
     "self-harm": Optional[CategoryPolicySettingsPatch], "harassment": Optional[CategoryPolicySettingsPatch],
     "hate": Optional[CategoryPolicySettingsPatch], "criminal-activity": Optional[CategoryPolicySettingsPatch],
     "personal-information": Optional[CategoryPolicySettingsPatch], "profanity": Optional[ProfanityPolicySettingsPatch],
-    "spam": Optional[CategoryPolicySettingsPatch]}, total=False)
+    "spam": Optional[CategoryPolicySettingsPatch], "ai-safety": Optional[CategoryPolicySettingsPatch]}, total=False)
 
 
 class PolicySettingsPatch(TypedDict, total=False):

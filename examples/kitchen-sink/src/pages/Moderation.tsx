@@ -90,6 +90,7 @@ const PRESETS = [
   { id: "children-platform", name: "Kids" },
   { id: "wholesome-community", name: "Teen-safe" },
   { id: "education-support", name: "Learning and support" },
+  { id: "dating-app", name: "Dating" },
 ];
 
 export function PoliciesPage() {

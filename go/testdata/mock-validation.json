@@ -110,7 +110,7 @@
       "path": "categories.0",
       "code": "validation/invalid-value",
       "value": "bogus",
-      "message": "Invalid option: expected one of \"sexual\"|\"violence\"|\"self-harm\"|\"harassment\"|\"hate\"|\"criminal-activity\"|\"personal-information\"|\"profanity\"|\"spam\""
+      "message": "Invalid option: expected one of \"sexual\"|\"violence\"|\"self-harm\"|\"harassment\"|\"hate\"|\"criminal-activity\"|\"personal-information\"|\"profanity\"|\"spam\"|\"ai-safety\""
     },
     {
       "operation": "assets.decide",

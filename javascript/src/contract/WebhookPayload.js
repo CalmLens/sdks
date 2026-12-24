@@ -5,7 +5,7 @@ import { i as ASSET_TYPE_SCHEMA, n as ASSET_FAILURE_REASON_SCHEMA, r as ASSET_MO
 import { n as idField, o as primaryIdField, t as EXAMPLE_IDS } from "./Ids-CXPtaPkt.js";
 import { t as msg } from "./Messages-CAx0COI8.js";
 import { t as JURISDICTION_SCHEMA } from "./Jurisdiction-DkJIou_e.js";
-import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CRBcFHLU.js";
+import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-fyy3rwQt.js";
 import { t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
 import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-rrD1hZlt.js";
 import * as zod from "zod";
@@ -264,6 +264,7 @@ const CATEGORY_LABELS = {
 	"personal-information": msg("Personal information"),
 	profanity: msg("Profanity"),
 	spam: msg("Spam"),
+	"ai-safety": msg("AI Safety"),
 	"criminal-activity": msg("Criminal activity")
 };
 /** Project roles as the portal names them. */

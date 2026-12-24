@@ -1,1 +1,1 @@
-export declare const CLASSIFICATION_CATEGORIES: readonly ["sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity", "personal-information", "profanity", "spam"];
+export declare const CLASSIFICATION_CATEGORIES: readonly ["sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity", "personal-information", "profanity", "spam", "ai-safety"];

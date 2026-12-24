@@ -1273,6 +1273,11 @@ export interface HashListEntryIdOptions {
 }
 /** A policy's settings: every category's action, allowances and restrictions. */
 export type PolicySettings = Omit<SharedPolicy["settings"], "linkSafety">;
+/** The settings `policies.create` takes: every category, except that `ai-safety` is allowed when left out. */
+export type PolicySettingsInput = Omit<PolicySettings, "categorySettings"> & {
+  categorySettings: Omit<PolicySettings["categorySettings"], "ai-safety"> &
+    Partial<Pick<PolicySettings["categorySettings"], "ai-safety">>;
+};
 /** A moderation policy of the organisation. */
 export type Policy = Omit<SharedPolicy, "settings"> & { settings: PolicySettings };
 /** `policies.list` options: a page of the organisation's policies, oldest first unless `sort` says otherwise. */
@@ -1281,7 +1286,7 @@ export type PolicyPage = Omit<GetPoliciesResponse, "items"> & { items: Policy[] 
 /** Send `settings` and a `name`, or `presetId` to copy the latest release of a built-in preset. */
 export type CreatePolicyOptions = Omit<PostPolicyBody, "settings"> & {
   /** The policy's settings, defining every category. Send this or `presetId`. */
-  settings?: PolicySettings;
+  settings?: PolicySettingsInput;
 };
 export interface PolicyIdOptions {
   policyId: string;

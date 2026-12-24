@@ -6085,7 +6085,8 @@ final class MockServerClient
 
     /** The built-in presets the mock knows, by display name. */
     private const PRESET_NAMES = ['general-community' => 'General', 'children-platform' => 'Kids',
-        'education-support' => 'Learning and support', 'wholesome-community' => 'Teen-safe'];
+        'education-support' => 'Learning and support', 'wholesome-community' => 'Teen-safe',
+        'dating-app' => 'Dating'];
 
     /**
      * @var array<string, array> Policies by ID, without `preset.latestVersion`, `preset.mode` and
@@ -6117,9 +6118,10 @@ final class MockServerClient
 
     /**
      * Refuses settings the API refuses: every category, each with an `action` and its `allowances`
-     * and `restrictions` lists, and no other category.
+     * and `restrictions` lists, and no other category. Like the API, settings without `ai-safety`
+     * allow it.
      */
-    private static function checkPolicySettings(mixed $settings): void
+    private static function checkPolicySettings(mixed &$settings): void
     {
         $categories = is_array($settings) ? ($settings['categorySettings'] ?? null) : null;
         if (!is_array($settings) || ($settings !== [] && array_is_list($settings))) {
@@ -6127,6 +6129,10 @@ final class MockServerClient
         }
         if (!is_array($categories) || ($categories !== [] && array_is_list($categories))) {
             self::invalidMember('validation/invalid-type', 'settings', $settings, 'categorySettings');
+        }
+        if (!array_key_exists('ai-safety', $categories)) {
+            $categories['ai-safety'] = ['action' => 'allow', 'allowances' => [], 'restrictions' => []];
+            $settings['categorySettings'] = $categories;
         }
         foreach (Classification::CATEGORIES as $category) {
             $value = $categories[$category] ?? null;
