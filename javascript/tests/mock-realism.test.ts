@@ -8,6 +8,8 @@ import {
 } from "../src/server";
 import {
   createMockApiKey,
+  InMemoryMockDatabaseStorage,
+  InMemoryMockImageStorage,
   MOCK_API_KEY_ID,
   MockCalmLensServerClient,
   mockDecision,
@@ -16,7 +18,9 @@ import {
 
 const projectId = "proj_8fK2mQx7Lp4NvB3tRz9Y";
 
-const createClient = (mockOptions: { now?: () => number } = {}) => {
+const createClient = (
+  mockOptions: ConstructorParameters<typeof MockCalmLensServerClient>[0]["mockOptions"] = {},
+) => {
   let id = 0;
   let clock = 1_700_000_000_000;
   return new MockCalmLensServerClient({
@@ -636,6 +640,20 @@ describe("MockCalmLensServerClient context", () => {
       items: [{ assetId: post.id }],
       missingItems: [{ assetId: unknown }],
     });
+  });
+
+  it("reads a post another client stored in the same storage", async () => {
+    const mockOptions = {
+      databaseStorage: new InMemoryMockDatabaseStorage(),
+      imageStorage: new InMemoryMockImageStorage(),
+    };
+    const post = await createClient(mockOptions).text.classify({ text: "the post", ...kept });
+    const later = createClient({ ...mockOptions, createId: (prefix) => `${prefix}_${"9".repeat(20)}` });
+    const reply = await later.text.classify({
+      text: "a reply",
+      context: { items: [{ assetId: post.id }] },
+    });
+    expect(reply.context).toEqual({ items: [{ assetId: post.id }] });
   });
 
   it("refuses a post whose content isn't retained", async () => {

@@ -6428,7 +6428,12 @@ export class MockCalmLensApi {
       items.map(async (item) => {
         const asset = await this.databaseStorage.getAsset(item.assetId);
         if (!asset || asset.projectId !== this.projectId) return { item, text: "", missing: true };
-        if (this.processingOptions.get(asset.id)?.retainContent !== true) {
+        // An asset an earlier mock left in shared storage has no options here, only its content.
+        const options = this.processingOptions.get(asset.id);
+        const retained = options
+          ? options.retainContent === true
+          : (await this.imageStorage.getContent(asset.id)) !== undefined;
+        if (!retained) {
           throw fail(API_ERROR_CODES.CONTEXT_CONTENT_NOT_RETAINED, {
             details: { assetId: item.assetId },
           });
