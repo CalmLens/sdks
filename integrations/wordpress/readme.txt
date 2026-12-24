@@ -65,7 +65,7 @@ WooCommerce's own reviews are never changed, and turning the setting or the plug
 
 = Can it ask customers for reviews? =
 
-Yes, with CalmLens Reviews on products. Turn on **Review request** under **WooCommerce → Settings → Emails** and choose how many days after an order is completed to send it. Its links let customers review without an account, marked as verified, and each email has an unsubscribe link. Your shop sends it, like its other emails.
+Yes, with CalmLens Reviews on products. Turn on **CalmLens review request** under **WooCommerce → Settings → Emails** and choose how many days after an order is completed to send it. Its links let customers review without an account, marked as verified, and each email has an unsubscribe link. Your shop sends it, like its other emails. WooCommerce's own review request email isn't sent while products show CalmLens Reviews.
 
 = Does logging out of WordPress sign the reader out of the comments? =
 

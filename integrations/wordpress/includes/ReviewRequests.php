@@ -55,6 +55,12 @@ final class ReviewRequests
         return $emails;
     }
 
+    /** The email's page in WooCommerce's settings. */
+    public static function settingsUrl(): string
+    {
+        return admin_url('admin.php?page=wc-settings&tab=email&section=' . strtolower(self::EMAIL_KEY));
+    }
+
     /** The email with its current settings. */
     private static function email(): ?ReviewRequestEmail
     {
@@ -133,8 +139,21 @@ final class ReviewRequests
                 $asked = [...$asked, ...self::boughtProductIds($earlier)];
             }
         }
+        return array_values(array_filter(
+            self::reviewableProducts($order),
+            static fn (\WP_Post $product) => !in_array($product->ID, $asked, true),
+        ));
+    }
+
+    /**
+     * The order's products that take CalmLens Reviews.
+     *
+     * @return list<\WP_Post>
+     */
+    public static function reviewableProducts(\WC_Order $order): array
+    {
         $products = [];
-        foreach (array_diff(self::boughtProductIds($order), $asked) as $id) {
+        foreach (self::boughtProductIds($order) as $id) {
             $post = get_post($id);
             if ($post instanceof \WP_Post && comments_open($post) && Plugin::isActiveFor($post)) {
                 $products[] = $post;

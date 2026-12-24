@@ -176,7 +176,7 @@ final class Admin
                                         echo ReviewRequests::isEnabled()
                                             ? esc_html__('Customers are emailed after an order is completed to ask for a review.', 'calmlens-comments')
                                             : esc_html__('You can email customers after an order is completed to ask for a review. This is off.', 'calmlens-comments');
-                                    ?> <a href="<?php echo esc_url(admin_url('admin.php?page=wc-settings&tab=email&section=' . strtolower(ReviewRequests::EMAIL_KEY))); ?>"><?php esc_html_e('Review request email settings', 'calmlens-comments'); ?></a></p>
+                                    ?> <a href="<?php echo esc_url(ReviewRequests::settingsUrl()); ?>"><?php esc_html_e('Review request email settings', 'calmlens-comments'); ?></a></p>
                                 <?php endif; ?>
                             </td>
                         </tr>

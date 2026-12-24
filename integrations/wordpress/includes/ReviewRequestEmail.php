@@ -22,7 +22,8 @@ final class ReviewRequestEmail extends \WC_Email
     {
         $this->id = 'calmlens_review_request';
         $this->customer_email = true;
-        $this->title = __('Review request', 'calmlens-comments');
+        // WooCommerce has a "Review request" of its own in the same list.
+        $this->title = __('CalmLens review request', 'calmlens-comments');
         $this->description = __('Asks customers to review what they bought, once per order, after it is completed. Needs CalmLens Reviews on products (Settings → CalmLens Comments). Orders completed while this is off aren\'t asked about later.', 'calmlens-comments');
         $this->template_base = CALMLENS_COMMENTS_DIR . 'templates/';
         $this->template_html = 'emails/calmlens-review-request.php';

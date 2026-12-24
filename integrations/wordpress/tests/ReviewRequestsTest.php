@@ -4,6 +4,7 @@ namespace CalmLens\WordPress\Tests;
 
 use CalmLens\WordPress\Plugin;
 use CalmLens\WordPress\ReviewRequests;
+use CalmLens\WordPress\WooCommerceReviewRequests;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
@@ -177,6 +178,31 @@ final class ReviewRequestsTest extends TestCase
 
         $_GET[ReviewRequests::UNSUBSCRIBE_PARAMETER] = 'someone-else';
         self::assertSame(400, self::handleLink());
+    }
+
+    public function testWooCommercesOwnRequestStopsOnlyWhileProductsShowCalmLensReviews(): void
+    {
+        self::assertFalse(WooCommerceReviewRequests::emailEnabled(true));
+
+        FakeWordPress::$options['calmlens_comments_reviews'] = '';
+        self::assertTrue(WooCommerceReviewRequests::emailEnabled(true));
+        self::assertFalse(WooCommerceReviewRequests::emailEnabled(false));
+        self::assertSame('/woo.php', WooCommerceReviewRequests::pageTemplate('/woo.php', 'order/customer-review-order.php'));
+    }
+
+    public function testWooCommercesReviewPageLeadsToTheProductsCalmLensReviews(): void
+    {
+        $order = new \WC_Order(1, [self::KETTLE, self::MUG]);
+        $order->refunded = [self::MUG];
+        // Asking about the order doesn't take its products off the page.
+        ReviewRequests::send(1);
+
+        ob_start();
+        include WooCommerceReviewRequests::pageTemplate('/woo.php', 'order/customer-review-order.php');
+        preg_match_all('/href="([^"]+)"/', (string) ob_get_clean(), $match);
+        self::assertSame([get_permalink(FakeWordPress::$posts[self::KETTLE]) . '#reviews'], $match[1]);
+
+        self::assertSame('/woo.php', WooCommerceReviewRequests::pageTemplate('/woo.php', 'order/order-details.php'));
     }
 
     /** The status of the page the link shows. */
