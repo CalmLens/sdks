@@ -1716,6 +1716,10 @@ class ImageTransformOverlay(TypedDict, total=False):
     opacity: float
     #: Blend mode for compositing the layer: `normal` if unset.
     blend: Literal["normal", "multiply", "screen", "overlay", "darken", "lighten"]
+    #: Seconds into a delivered video or animated GIF at which the layer appears, after `time` and `speed` apply: 0 if unset. Videos only.
+    start: float
+    #: Seconds into a delivered video or animated GIF at which the layer disappears, more than `start`: when the video ends if unset. Videos only.
+    end: float
     #: Repeats the layer across the whole image, from its position.
     tile: bool
     #: Pixels of space between repeated tiles, before `dpr`: 0 if unset. Applies when `tile` is `true`.

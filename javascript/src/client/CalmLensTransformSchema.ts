@@ -575,6 +575,14 @@ export const TRANSFORM_OPTIONS_SCHEMA = {
             type: "string",
             enum: ["normal", "multiply", "screen", "overlay", "darken", "lighten"],
           },
+          start: {
+            type: "number",
+            minimum: 0,
+          },
+          end: {
+            type: "number",
+            minimum: 0,
+          },
           tile: {
             type: "boolean",
           },

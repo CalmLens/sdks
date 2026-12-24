@@ -573,6 +573,10 @@ export interface ImageTransformOptions {
     opacity?: number;
     /** Blend mode for compositing the layer: `normal` if unset. */
     blend?: "normal" | "multiply" | "screen" | "overlay" | "darken" | "lighten";
+    /** Seconds into a delivered video or animated GIF at which the layer appears, after `time` and `speed` apply: 0 if unset. Videos only. */
+    start?: number;
+    /** Seconds into a delivered video or animated GIF at which the layer disappears, more than `start`: when the video ends if unset. Videos only. */
+    end?: number;
     /** Repeats the layer across the whole image, from its position. */
     tile?: boolean;
     /** Pixels of space between repeated tiles, before `dpr`: 0 if unset. Applies when `tile` is `true`. */

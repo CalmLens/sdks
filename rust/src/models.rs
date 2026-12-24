@@ -7440,6 +7440,14 @@ pub struct ImageOverlay {
     /// Pixels of space between repeated tiles, before `dpr`: 0 if unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gap: Option<u32>,
+    /// Seconds into a delivered video or animated GIF at which the layer appears, after
+    /// `time` and `speed` apply: 0 if unset. Videos only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<f64>,
+    /// Seconds into a delivered video or animated GIF at which the layer disappears, more than
+    /// `start`: when the video ends if unset. Videos only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end: Option<f64>,
 }
 impl ImageOverlay {
     /// A layer with nothing set; give `asset` or `text`, then the rest, with the methods below.
@@ -7513,6 +7521,18 @@ impl ImageOverlay {
     /// Blend mode for compositing the layer: `normal` if unset.
     pub fn blend(mut self, value: impl Into<ImageOverlayBlendMode>) -> Self {
         self.blend = Some(value.into());
+        self
+    }
+    /// Seconds into a delivered video or animated GIF at which the layer appears, after
+    /// `time` and `speed` apply: 0 if unset. Videos only.
+    pub fn start(mut self, value: f64) -> Self {
+        self.start = Some(value);
+        self
+    }
+    /// Seconds into a delivered video or animated GIF at which the layer disappears, more than
+    /// `start`: when the video ends if unset. Videos only.
+    pub fn end(mut self, value: f64) -> Self {
+        self.end = Some(value);
         self
     }
     /// Repeats the layer across the whole image, from its position.

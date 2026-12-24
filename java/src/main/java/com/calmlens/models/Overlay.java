@@ -28,6 +28,8 @@ public final class Overlay {
   private String blend;
   private Boolean tile;
   private Integer gap;
+  private Double start;
+  private Double end;
 
   /** A layer with nothing set; give an asset or text, then the rest. */
   public Overlay() {}
@@ -118,6 +120,14 @@ public final class Overlay {
   public Overlay gap(Integer value) { gap = value; return this; }
   /** @return Pixels of space between repeated tiles, before {@code dpr}. */
   public Integer gap() { return gap; }
+  /** @param value Seconds into a delivered video or animated GIF at which the layer appears, after {@code time} and {@code speed} apply: 0 if unset. Videos only. @return this layer */
+  public Overlay start(Double value) { start = value; return this; }
+  /** @return Seconds into a delivered video or animated GIF at which the layer appears, after {@code time} and {@code speed} apply: 0 if unset. */
+  public Double start() { return start; }
+  /** @param value Seconds into a delivered video or animated GIF at which the layer disappears, more than {@code start}: when the video ends if unset. Videos only. @return this layer */
+  public Overlay end(Double value) { end = value; return this; }
+  /** @return Seconds into a delivered video or animated GIF at which the layer disappears, more than {@code start}: when the video ends if unset. */
+  public Double end() { return end; }
 
   @Override public boolean equals(Object other) {
     return other instanceof Overlay o && Json.GSON.toJsonTree(o).equals(Json.GSON.toJsonTree(this));

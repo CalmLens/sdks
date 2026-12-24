@@ -294,6 +294,8 @@ module CalmLens
       ?scale: number,
       ?opacity: number,
       ?blend: image_overlay_blend_mode,
+      ?start: number,
+      ?end: number,
       ?tile: bool,
       ?gap: Integer
     }]
@@ -434,6 +436,8 @@ module CalmLens
       ?"scale" => number,
       ?"opacity" => number,
       ?"blend" => image_overlay_blend_mode,
+      ?"start" => number,
+      ?"end" => number,
       ?"tile" => bool,
       ?"gap" => Integer
     }]

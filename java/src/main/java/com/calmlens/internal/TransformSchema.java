@@ -682,6 +682,14 @@ public final class TransformSchema {
                     "lighten"
                   ]
                 },
+                "start": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "end": {
+                  "type": "number",
+                  "minimum": 0
+                },
                 "tile": {
                   "type": "boolean"
                 },

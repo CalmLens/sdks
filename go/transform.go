@@ -442,6 +442,12 @@ type ImageOverlay struct {
 	Blend       string       `json:"blend,omitempty"`
 	Tile        *bool        `json:"tile,omitempty"`
 	Gap         *int         `json:"gap,omitempty"`
+	// Start: Videos and animated GIFs only: seconds into the delivered video at which the layer
+	// appears, after Time and Speed apply. 0 if unset.
+	Start *float64 `json:"start,omitempty"`
+	// End: Videos and animated GIFs only: seconds into the delivered video at which the layer
+	// disappears, more than Start. When the video ends if unset.
+	End *float64 `json:"end,omitempty"`
 }
 
 // ImageRadius sets corner rounding: Pixels (1 to 10,000), or Mode (ImageRadiusModeMax or
