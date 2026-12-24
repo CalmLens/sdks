@@ -201,10 +201,9 @@ module CalmLens
     end
 
     def selector_value(key, text)
-      return text if text.empty? || TEXT_KEYS.include?(Transforms.colour_key(key))
-      if Transforms::COLOUR_KEYS.include?(Transforms.colour_key(key)) && Transforms::HEX_COLOUR.match?("##{text}")
-        return "##{text.downcase}"
-      end
+      option_key = Transforms.colour_key(key)
+      return text if text.empty? || TEXT_KEYS.include?(option_key)
+      return "##{text.downcase}" if Transforms::COLOUR_KEYS.include?(option_key) && Transforms::HEX_COLOUR.match?("##{text}")
       return text.include?('.') ? Float(text) : Integer(text, 10) if text.match?(NUMBER)
       return text == 'true' if %w[true false].include?(text)
 

@@ -30,6 +30,7 @@ export type {
   UploadFailure,
 } from "./index";
 
+import type { UploadedFile } from "./index";
 import type { CdnTransform } from "calmlens";
 import {
   CalmLensAsset as WebAsset,

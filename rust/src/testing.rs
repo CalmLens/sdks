@@ -988,28 +988,6 @@ impl Deref for MockServerClient {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::classification::{CATEGORIES, QUALIFIERS};
-    use serde_json::{json, Value};
-
-    /// The generated category and qualifier lists the decision builder checks match the
-    /// contract's `classification` in `testdata/surface.json`.
-    #[test]
-    fn classification_lists_match_the_surface() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/surface.json");
-        let surface: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-        let qualifiers: serde_json::Map<String, Value> = QUALIFIERS
-            .iter()
-            .map(|(category, qualifiers)| ((*category).to_owned(), json!(qualifiers)))
-            .collect();
-        assert_eq!(
-            json!({"categories": CATEGORIES, "qualifiers": qualifiers}),
-            surface["classification"]
-        );
-    }
-}
-
 /// What a visitor's browser sends to an uploader, for
 /// [`MockServerClient::receive_uploader_upload`].
 #[derive(Clone, Debug, Default)]
@@ -1094,5 +1072,27 @@ impl MockUploaderUpload {
     pub fn queue(mut self) -> Self {
         self.queue = true;
         self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::classification::{CATEGORIES, QUALIFIERS};
+    use serde_json::{json, Value};
+
+    /// The generated category and qualifier lists the decision builder checks match the
+    /// contract's `classification` in `testdata/surface.json`.
+    #[test]
+    fn classification_lists_match_the_surface() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/surface.json");
+        let surface: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let qualifiers: serde_json::Map<String, Value> = QUALIFIERS
+            .iter()
+            .map(|(category, qualifiers)| ((*category).to_owned(), json!(qualifiers)))
+            .collect();
+        assert_eq!(
+            json!({"categories": CATEGORIES, "qualifiers": qualifiers}),
+            surface["classification"]
+        );
     }
 }
