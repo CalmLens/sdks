@@ -842,17 +842,17 @@ string_enum! {
         /// itself, a document's first page or slide, a website's first screen, a video's poster
         /// frame or an audio waveform.
         Preview = "preview",
-        /// Preview. The adaptive stream of audio or video, its HLS master playlist (served at
+        /// The adaptive stream of audio or video, its HLS master playlist (served at
         /// `hls/index.m3u8`, with its playlists and segments beneath `hls/`), once `content.hls`
         /// is set.
         Hls = "hls",
-        /// Preview. The adaptive MPEG-DASH stream of audio or video, its manifest (served at
+        /// The adaptive MPEG-DASH stream of audio or video, its manifest (served at
         /// `dash/manifest.mpd`, with its segments beneath `dash/`), once `content.hls` is set.
         Dash = "dash",
         /// WebVTT captions of the speech in audio or video, served at `captions.vtt`, once
         /// `content.captions` is set.
         Captions = "captions",
-        /// Preview. An HTML page that shows the asset, for an iframe: a player for audio and
+        /// An HTML page that shows the asset, for an iframe: a player for audio and
         /// video, or the viewer for its type.
         Embed = "embed",
         /// A small blurred PNG made from the preview: a public asset's whatever its decision, a
@@ -947,7 +947,7 @@ pub struct ProcessingFeatures {
     /// AI-edited. Results are informational and never change the moderation decision.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ai_generated_detection: Option<FeatureOptions>,
-    /// Preview. Prepare an adaptive stream (HLS and MPEG-DASH) of audio or video once it is decided
+    /// Prepare an adaptive stream (HLS and MPEG-DASH) of audio or video once it is decided
     /// and made browser-safe, served at [`CdnResource::Hls`] and [`CdnResource::Dash`] and played by
     /// [`CdnResource::Embed`]. Needs `retain_content`, and is billed per started minute of media.
     /// Left out, the project's streaming setting decides; `enabled: false` turns it off for an upload
@@ -999,7 +999,7 @@ impl ProcessingFeatures {
         self.ai_generated_detection = Some(value.into());
         self
     }
-    /// Preview. Prepare an adaptive stream (HLS and MPEG-DASH) of audio or video once it is decided
+    /// Prepare an adaptive stream (HLS and MPEG-DASH) of audio or video once it is decided
     /// and made browser-safe, served at [`CdnResource::Hls`] and [`CdnResource::Dash`] and played by
     /// [`CdnResource::Embed`]. Needs `retain_content`, and is billed per started minute of media.
     /// Left out, the project's streaming setting decides; `enabled: false` turns it off for an upload
@@ -1111,7 +1111,7 @@ pub struct ProcessingFeaturesPatch {
     /// Find QR codes and web links in images, and moderate QR code text with the image.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub link_detection: Patch<FeatureOptions>,
-    /// Preview. Prepare an adaptive stream (HLS and MPEG-DASH) of audio or video once it is decided.
+    /// Prepare an adaptive stream (HLS and MPEG-DASH) of audio or video once it is decided.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub streaming: Patch<StreamingOptions>,
     /// Preview. Describe the asset with automatic tags and alt text once allowed.
@@ -1163,7 +1163,7 @@ impl ProcessingFeaturesPatch {
         self.link_detection = Patch::Null;
         self
     }
-    /// Preview. Prepare an adaptive stream (HLS and MPEG-DASH) of audio or video.
+    /// Prepare an adaptive stream (HLS and MPEG-DASH) of audio or video.
     pub fn streaming(mut self, value: impl Into<StreamingOptions>) -> Self {
         self.streaming = Patch::Value(value.into());
         self
@@ -5232,7 +5232,7 @@ pub struct AssetContent {
     /// media not yet made browser-safe), once the content is removed and while the asset is held.
     #[serde(default)]
     pub rendered: Option<AssetRendered>,
-    /// Preview. The adaptive (HLS) stream of video or audio, once streaming has prepared it from
+    /// The adaptive (HLS) stream of video or audio, once streaming has prepared it from
     /// the rendered file, served at [`CdnResource::Hls`] and played by [`CdnResource::Embed`].
     /// `None` for other assets, until a stream is prepared, once the content is removed and while
     /// the asset is held.
@@ -6763,7 +6763,7 @@ pub struct AssetInfoContent {
     /// The still image, served at [`CdnResource::Preview`].
     #[serde(default)]
     pub preview: Option<AssetPreview>,
-    /// Preview. The adaptive stream, served at [`CdnResource::Hls`].
+    /// The adaptive stream, served at [`CdnResource::Hls`].
     #[serde(default)]
     pub hls: Option<AssetHls>,
     /// The captions of the speech, served as WebVTT at [`CdnResource::Captions`].
@@ -15079,10 +15079,10 @@ pub struct ProjectSettings {
     pub trash_retention_days: u32,
     /// Whether uploaded images keep their embedded metadata (EXIF, XMP and IPTC).
     pub store_sensitive_metadata: bool,
-    /// Preview. Whether every audio and video upload that keeps its content gets an adaptive
+    /// Whether every audio and video upload that keeps its content gets an adaptive
     /// stream (HLS and MPEG-DASH).
     pub streaming_enabled: bool,
-    /// Preview. Maximum resolution rung (`1080p`, `1440p`, or `2160p`) for new adaptive video
+    /// Maximum resolution rung (`1080p`, `1440p`, or `2160p`) for new adaptive video
     /// streams.
     pub streaming_max_resolution: StreamMaxResolution,
     /// Preview. Whether every upload that keeps its content is tagged and described once it is
@@ -15197,11 +15197,11 @@ pub struct ProjectSettingsDefinition {
     /// `false`. An upload's `processing_options.store_sensitive_metadata` overrides it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub store_sensitive_metadata: Option<bool>,
-    /// Preview. Prepare an adaptive stream (HLS and MPEG-DASH) of every audio and video upload that
+    /// Prepare an adaptive stream (HLS and MPEG-DASH) of every audio and video upload that
     /// keeps its content. Billed per started minute of media. Defaults to `false`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub streaming_enabled: Option<bool>,
-    /// Preview. Maximum resolution rung (`1080p`, `1440p`, or `2160p`) for new adaptive video
+    /// Maximum resolution rung (`1080p`, `1440p`, or `2160p`) for new adaptive video
     /// streams. Defaults to `2160p`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub streaming_max_resolution: Option<StreamMaxResolution>,
@@ -15285,13 +15285,13 @@ impl ProjectSettingsDefinition {
         self.store_sensitive_metadata = Some(value);
         self
     }
-    /// Preview. Prepare an adaptive stream (HLS and MPEG-DASH) of every audio and video upload that
+    /// Prepare an adaptive stream (HLS and MPEG-DASH) of every audio and video upload that
     /// keeps its content. Billed per started minute of media. Defaults to `false`.
     pub fn streaming_enabled(mut self, value: bool) -> Self {
         self.streaming_enabled = Some(value);
         self
     }
-    /// Preview. Maximum resolution rung (`1080p`, `1440p`, or `2160p`) for new adaptive video
+    /// Maximum resolution rung (`1080p`, `1440p`, or `2160p`) for new adaptive video
     /// streams. Defaults to `2160p`.
     pub fn streaming_max_resolution(mut self, value: impl Into<StreamMaxResolution>) -> Self {
         self.streaming_max_resolution = Some(value.into());
@@ -15435,11 +15435,11 @@ pub struct ProjectSettingsPatch {
     /// Whether uploaded images keep their embedded metadata (EXIF, XMP and IPTC).
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub store_sensitive_metadata: Patch<bool>,
-    /// Preview. Prepare an adaptive stream (HLS and MPEG-DASH) of every audio and video upload that
+    /// Prepare an adaptive stream (HLS and MPEG-DASH) of every audio and video upload that
     /// keeps its content. Billed per started minute of media.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub streaming_enabled: Patch<bool>,
-    /// Preview. Maximum resolution rung (`1080p`, `1440p`, or `2160p`) for new adaptive video
+    /// Maximum resolution rung (`1080p`, `1440p`, or `2160p`) for new adaptive video
     /// streams; [`Patch::Null`] returns it to `2160p`.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub streaming_max_resolution: Patch<StreamMaxResolution>,
@@ -15517,12 +15517,12 @@ impl ProjectSettingsPatch {
         self.store_sensitive_metadata = Patch::Value(value);
         self
     }
-    /// Preview. Whether audio and video uploads that keep their content get an adaptive stream.
+    /// Whether audio and video uploads that keep their content get an adaptive stream.
     pub fn streaming_enabled(mut self, value: bool) -> Self {
         self.streaming_enabled = Patch::Value(value);
         self
     }
-    /// Preview. Maximum resolution rung for new adaptive video streams.
+    /// Maximum resolution rung for new adaptive video streams.
     pub fn streaming_max_resolution(mut self, value: impl Into<StreamMaxResolution>) -> Self {
         self.streaming_max_resolution = Patch::Value(value.into());
         self

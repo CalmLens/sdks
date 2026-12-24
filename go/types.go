@@ -629,7 +629,7 @@ type AssetContent struct {
 	// Rendered is the displayable file CalmLens serves at ResourceRendered; nil when the asset
 	// has none (yet), once the content is removed and while a safety hold is on.
 	Rendered *AssetRendered `json:"rendered"`
-	// HLS (preview) is the adaptive stream of video or audio asked for, which CalmLens serves at
+	// HLS is the adaptive stream of video or audio asked for, which CalmLens serves at
 	// ResourceHLS and the embed page plays once its Status is ready. Nil when none was asked for,
 	// once the content is removed, while a hold is on and while the asset is blocked with no stream
 	// prepared.
@@ -855,7 +855,7 @@ type ProcessingFeatures struct {
 	// It runs unless set with Enabled false; results are in AssetClassification.LinkDetection.
 	// With OCR on, links in the extracted text are listed too.
 	LinkDetection *LinkDetectionFeatureOptions `json:"linkDetection,omitempty"`
-	// Streaming (preview) prepares an adaptive (HLS) stream of audio or video once it is decided
+	// Streaming prepares an adaptive (HLS) stream of audio or video once it is decided
 	// and made browser-safe, served at ResourceHLS and played by ResourceEmbed. It needs
 	// RetainContent and is billed per started minute of media. Left nil, the
 	// project's streaming setting decides; Enabled false turns it off for this upload.
@@ -886,7 +886,7 @@ const (
 	StreamMaxResolution2160p StreamMaxResolution = "2160p"
 )
 
-// StreamingFeatureOptions configures streaming (preview).
+// StreamingFeatureOptions configures streaming.
 type StreamingFeatureOptions struct {
 	responseJSON
 	Enabled bool `json:"enabled"`
@@ -1818,18 +1818,18 @@ const (
 	// ResourcePreview is a still image that stands for the asset, such as a document's first page
 	// or an audio waveform. It takes a Lens, Transform or TransformOptions.
 	ResourcePreview CDNResource = "preview"
-	// ResourceHLS (preview) is the adaptive stream of audio or video, its HLS master playlist at
+	// ResourceHLS is the adaptive stream of audio or video, its HLS master playlist at
 	// hls/index.m3u8, once Content.HLS.Status is ready; beneath a signed asset URL, its grant covers every
 	// playlist and segment beneath hls/. It takes no Lens, Transform or TransformOptions.
 	ResourceHLS CDNResource = "hls"
-	// ResourceDASH (preview) is the adaptive MPEG-DASH stream of audio or video, its manifest at
+	// ResourceDASH is the adaptive MPEG-DASH stream of audio or video, its manifest at
 	// dash/manifest.mpd, once Content.HLS.Status is ready; beneath a signed asset URL, its grant
 	// covers every segment beneath dash/. It takes no Lens, Transform or TransformOptions.
 	ResourceDASH CDNResource = "dash"
 	// ResourceCaptions is WebVTT captions of the speech in audio or video, at captions.vtt, once
 	// Content.Captions is set. It takes no Lens, Transform or TransformOptions.
 	ResourceCaptions CDNResource = "captions"
-	// ResourceEmbed (preview) is an HTML page that shows the asset, for an iframe: a player for
+	// ResourceEmbed is an HTML page that shows the asset, for an iframe: a player for
 	// audio and video, or the viewer for its type. It takes no Lens, Transform or
 	// TransformOptions.
 	ResourceEmbed CDNResource = "embed"
