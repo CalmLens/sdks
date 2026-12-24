@@ -153,7 +153,7 @@ const FIRST_PARTY_COOKIES = {
 	},
 	DOCS_UI_LIBRARY: {
 		name: "CL_docsUiLibrary",
-		description: "Remembers the UI library you selected for documentation examples",
+		description: "Remembers the UI library and setup options you selected for documentation guides and examples",
 		expirationDescription: "1 year",
 		expirationMs: YEAR_MS,
 		type: "functional",

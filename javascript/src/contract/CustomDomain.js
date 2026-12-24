@@ -4,7 +4,7 @@ import "./ZodUtils-CvOgVkQa.js";
 import "./Ids-CXPtaPkt.js";
 import "./LazySchema-DaupBqqA.js";
 import "./Messages-CAx0COI8.js";
-import { a as SHARE_PAGE_DOMAIN, n as DOMAIN, t as CONTENT_DOMAIN } from "./SharedConstants-DD6w05YH.js";
+import { a as SHARE_PAGE_DOMAIN, n as DOMAIN, t as CONTENT_DOMAIN } from "./SharedConstants-Dz_Gr8uR.js";
 import "./Page-DnNq-9Zq.js";
 import "zod";
 // packages/shared/src/CustomDomain.ts
