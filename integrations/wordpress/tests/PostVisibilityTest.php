@@ -4,6 +4,8 @@ namespace CalmLens\WordPress\Tests;
 
 use CalmLens\WordPress\Plugin;
 use CalmLens\WordPress\WordPressComments;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/FakeWordPress.php';
@@ -102,6 +104,32 @@ final class PostVisibilityTest extends TestCase
 
         self::assertSame(['10'], array_column($lines, 'id'));
         self::assertSame('1', $lines[0]['thread']['key']);
+    }
+
+    /** In its own process, since a class can't be undefined again. */
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testLeavesWooCommerceProductReviewsToWooCommerce(): void
+    {
+        $product = FakeWordPress::post(1, commentCount: 2);
+        $product->post_type = 'product';
+        $other = FakeWordPress::post(2, commentCount: 2);
+        $other->post_type = 'product';
+        FakeWordPress::comment(10, 1);
+        // Another plugin's "product" posts take comments like any post.
+        self::assertTrue(Plugin::isActiveFor($product));
+        self::assertCount(1, WordPressComments::importLines([10]));
+
+        eval('final class WooCommerce {}');
+        FakeWordPress::$transients = [];
+        FakeWordPress::$remoteRequests = [];
+
+        self::assertFalse(Plugin::isActiveFor($product));
+        self::assertSame([], WordPressComments::importLines([10]));
+        self::assertSame(2, Plugin::commentsNumber(2, 1));
+        Plugin::primeCounts([$product, $other], new \WP_Query());
+        self::assertSame([], FakeWordPress::$remoteRequests);
+        self::assertTrue(Plugin::isActiveFor(FakeWordPress::post(3)));
     }
 
     public function testImportsClosedPostsWithClosedThreadStatus(): void

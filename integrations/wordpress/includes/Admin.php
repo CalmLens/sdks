@@ -127,6 +127,13 @@ final class Admin
         <div class="wrap">
             <h1><?php esc_html_e('CalmLens Comments', 'calmlens-comments'); ?></h1>
             <p><?php esc_html_e('Comments on your posts are shown and moderated by CalmLens. Create a project in the CalmLens portal, with this site\'s address among its origins, and an API key with the discussions:write and settings:read permissions. For WordPress privacy tools, add authors:read for exports and both authors:read and authors:write for erasure.', 'calmlens-comments'); ?></p>
+            <p><?php
+                echo wp_kses(sprintf(
+                    /* translators: %s: the address of the CalmLens documentation about the link */
+                    __('Once you save a project ID, CalmLens shows a "Comments by CalmLens" link to calmlens.com under each thread. You can <a href="%s">turn it off in your CalmLens project\'s settings</a>, which is free but needs a payment method on your CalmLens account.', 'calmlens-comments'),
+                    esc_url('https://calmlens.com/docs/guides/discussions#comments-by-calmlens-link'),
+                ), ['a' => ['href' => []]]);
+            ?></p>
             <form method="post" action="options.php">
                 <?php settings_fields(self::GROUP); ?>
                 <table class="form-table" role="presentation">

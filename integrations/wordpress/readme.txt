@@ -27,6 +27,8 @@ Comments posted to WordPress's own comment form are refused while CalmLens shows
 
 The plugin is the WordPress side of the [CalmLens](https://calmlens.com) service, so it needs a CalmLens account, a project and an API key. An account is free to create and starts with free uploads, without a card. Each comment posted counts as one upload. After the free allowance, moderation, comment thread loads and storage are billed by CalmLens: see [pricing](https://calmlens.com/docs/pricing). Every feature of the plugin works on the free allowance.
 
+CalmLens shows a "Comments by CalmLens" link under each thread. You can turn it off in your CalmLens project's settings: that is free, but needs a payment method on your CalmLens account.
+
 == Installation ==
 
 1. In the CalmLens portal, create a project for your blog, with your blog's address among its origins, and copy its ID.
@@ -54,6 +56,10 @@ Use the `calmlens_comments_author` filter. It receives the author (`id`, `name`,
 
 Use the `calmlens_comments_active` filter, which receives whether CalmLens Comments replaces a post's comments and the post.
 
+= Does it replace WooCommerce product reviews? =
+
+No. Products keep WooCommerce's own reviews, star ratings and review counts, and the import leaves them out. Your shop's blog posts show CalmLens threads as usual.
+
 = Does logging out of WordPress sign the reader out of the comments? =
 
 Yes. The next page with comments that the browser opens signs them out and ends their comment session, so the next person on a shared computer can't comment as them.
@@ -72,7 +78,7 @@ WordPress's own comments and comment form come back, with the comments WordPress
 
 = Can I remove the "Comments by CalmLens" link? =
 
-Yes. The CalmLens service adds it under the thread, and the `branding` setting in your CalmLens project turns it off.
+Yes, with the "Comments by CalmLens link" setting in your CalmLens project. Turning it off is free, but needs a payment method on your CalmLens account; if the payment method is removed, the link returns. The CalmLens service adds the link, not the plugin, and nothing shows until you save a project ID.
 
 = What does the import send? =
 

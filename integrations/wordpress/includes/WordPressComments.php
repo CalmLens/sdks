@@ -79,11 +79,12 @@ final class WordPressComments
 
     /**
      * Whether a post's comments are imported: only a public post without a password, since the
-     * import sends its title and link and its comments become a thread anyone can read.
+     * import sends its title and link and its comments become a thread anyone can read. Not a
+     * WooCommerce product, whose reviews stay in WooCommerce.
      */
     public static function isImportable(\WP_Post $post): bool
     {
-        return $post->post_password === '' && is_post_publicly_viewable($post);
+        return !Plugin::isShopProduct($post) && $post->post_password === '' && is_post_publicly_viewable($post);
     }
 
     /** When the comment was posted, in milliseconds since the Unix epoch. */

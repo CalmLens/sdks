@@ -32,15 +32,22 @@ final class Plugin
         return 'wp-user-' . $userId;
     }
 
+    /** Whether a post is a WooCommerce product, whose reviews (star ratings, verified buyers) stay WooCommerce's. */
+    public static function isShopProduct(?\WP_Post $post): bool
+    {
+        return $post !== null && $post->post_type === 'product' && class_exists('WooCommerce', false);
+    }
+
     /**
-     * Whether CalmLens Comments replaces the post's comment area. Not on a private or draft post,
+     * Whether CalmLens Comments replaces the post's comment area. Not on a WooCommerce product,
+     * whose review form a comment thread can't stand in for. Not on a private or draft post,
      * whose thread anyone with its key could read, or on a password-protected post until the
      * visitor enters its password, as WordPress's own comment area does. Closed published posts
      * stay active when they have comments so visitors still see the CalmLens thread.
      */
     public static function isActiveFor(?\WP_Post $post): bool
     {
-        $active = $post !== null && Settings::hasProject() && post_type_supports($post->post_type, 'comments')
+        $active = $post !== null && !self::isShopProduct($post) && Settings::hasProject() && post_type_supports($post->post_type, 'comments')
             && is_post_publicly_viewable($post) && !post_password_required($post)
             && (comments_open($post) || (int) get_comments_number($post) > 0);
         /**
@@ -48,7 +55,8 @@ final class Plugin
          *
          * @param bool     $active Whether it does: the project is set, the post's comments are open
          *                         (or it is closed with comments) and the visitor can read the post
-         *                         because it is public and any password it has was entered.
+         *                         because it is public and any password it has was entered. Never
+         *                         for a WooCommerce product.
          * @param ?WP_Post $post   The post.
          */
         return (bool) apply_filters('calmlens_comments_active', $active, $post);
@@ -195,7 +203,7 @@ final class Plugin
 
     public static function commentsNumber(int|string $count, int $postId): int|string
     {
-        if (is_admin() || !Settings::hasProject()) {
+        if (is_admin() || !Settings::hasProject() || self::isShopProduct(get_post($postId))) {
             return $count;
         }
         return self::counts()->get($postId, (int) $count);
@@ -205,7 +213,10 @@ final class Plugin
     public static function primeCounts(array $posts, \WP_Query $query): array
     {
         if (!is_admin() && count($posts) > 1 && Settings::hasProject()) {
-            self::counts()->prime(array_values(array_map(static fn ($post) => (int) ($post->ID ?? $post), $posts)));
+            $counted = array_filter($posts, static fn ($post) => !self::isShopProduct($post instanceof \WP_Post ? $post : get_post((int) $post)));
+            if (count($counted) > 1) {
+                self::counts()->prime(array_values(array_map(static fn ($post) => (int) ($post->ID ?? $post), $counted)));
+            }
         }
         return $posts;
     }

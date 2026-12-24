@@ -242,6 +242,17 @@ namespace {
         return htmlspecialchars($text, ENT_QUOTES);
     }
 
+    function esc_url(string $url): string
+    {
+        return htmlspecialchars($url, ENT_QUOTES);
+    }
+
+    /** @param array<string, array<string, mixed>> $allowed */
+    function wp_kses(string $html, array $allowed): string
+    {
+        return strip_tags($html, array_keys($allowed));
+    }
+
     function wp_get_inline_script_tag(string $data): string
     {
         return "<script>$data</script>";
