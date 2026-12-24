@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <class_extensions>
-  <extension from_class="XF\Service\Thread\Creator" to_class="CalmLens\Moderation\XF\Service\Thread\Creator" execute_order="10" active="1"/>
-  <extension from_class="XF\Service\Thread\Replier" to_class="CalmLens\Moderation\XF\Service\Thread\Replier" execute_order="10" active="1"/>
-  <extension from_class="XF\Service\Post\Editor" to_class="CalmLens\Moderation\XF\Service\Post\Editor" execute_order="10" active="1"/>
-  <extension from_class="XF\Service\Post\Approver" to_class="CalmLens\Moderation\XF\Service\Post\Approver" execute_order="10" active="1"/>
-  <extension from_class="XF\Service\Thread\Approver" to_class="CalmLens\Moderation\XF\Service\Thread\Approver" execute_order="10" active="1"/>
-  <extension from_class="XF\Service\Post\Deleter" to_class="CalmLens\Moderation\XF\Service\Post\Deleter" execute_order="10" active="1"/>
-  <extension from_class="XF\Service\Thread\Deleter" to_class="CalmLens\Moderation\XF\Service\Thread\Deleter" execute_order="10" active="1"/>
+  <extension from_class="XF\Service\Thread\Creator" to_class="CalmLens\CalmLens\XF\Service\Thread\Creator" execute_order="10" active="1"/>
+  <extension from_class="XF\Service\Thread\Replier" to_class="CalmLens\CalmLens\XF\Service\Thread\Replier" execute_order="10" active="1"/>
+  <extension from_class="XF\Service\Post\Editor" to_class="CalmLens\CalmLens\XF\Service\Post\Editor" execute_order="10" active="1"/>
+  <extension from_class="XF\Service\Post\Approver" to_class="CalmLens\CalmLens\XF\Service\Post\Approver" execute_order="10" active="1"/>
+  <extension from_class="XF\Service\Thread\Approver" to_class="CalmLens\CalmLens\XF\Service\Thread\Approver" execute_order="10" active="1"/>
+  <extension from_class="XF\Service\Post\Deleter" to_class="CalmLens\CalmLens\XF\Service\Post\Deleter" execute_order="10" active="1"/>
+  <extension from_class="XF\Service\Thread\Deleter" to_class="CalmLens\CalmLens\XF\Service\Thread\Deleter" execute_order="10" active="1"/>
 </class_extensions>

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace CalmLens\Moderation\XF\Service\Post;
+namespace CalmLens\CalmLens\XF\Service\Post;
 
-use CalmLens\Moderation\Forum;
+use CalmLens\CalmLens\Forum;
 
 /**
  * Checks an edited post as it is saved: an edit CalmLens holds goes into the approval queue, and an

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace CalmLens\Moderation\Tests;
+namespace CalmLens\CalmLens\Tests;
 
 use PHPUnit\Framework\TestCase;
 
@@ -38,7 +38,7 @@ final class AddOnDataTest extends TestCase
         self::assertNotSame([], $extensions);
         foreach ($extensions as $extension) {
             $to = (string) $extension['to_class'];
-            $file = self::ADDON . '/' . str_replace('\\', '/', substr($to, strlen('CalmLens\\Moderation\\'))) . '.php';
+            $file = self::ADDON . '/' . str_replace('\\', '/', substr($to, strlen('CalmLens\\CalmLens\\'))) . '.php';
             self::assertFileExists($file);
             $short = substr((string) $extension['from_class'], strrpos((string) $extension['from_class'], '\\') + 1);
             self::assertMatchesRegularExpression("/class $short extends XFCP_$short\\b/", (string) file_get_contents($file));
@@ -48,9 +48,9 @@ final class AddOnDataTest extends TestCase
     public function testTheWebhookRouteAndJobsNameClassesThatExist(): void
     {
         $controller = (string) self::xml('routes.xml')->route['controller'];
-        self::assertSame('CalmLens\Moderation:Webhook', $controller);
+        self::assertSame('CalmLens\CalmLens:Webhook', $controller);
         self::assertFileExists(self::ADDON . '/Pub/Controller/Webhook.php');
-        preg_match_all("/'CalmLens\\\\Moderation:(\\w+)'/", (string) file_get_contents(self::ADDON . '/Forum.php')
+        preg_match_all("/'CalmLens\\\\CalmLens:(\\w+)'/", (string) file_get_contents(self::ADDON . '/Forum.php')
             . file_get_contents(self::ADDON . '/Pub/Controller/Webhook.php'), $jobs);
         $names = array_values(array_unique($jobs[1]));
         sort($names);

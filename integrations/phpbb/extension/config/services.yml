@@ -1,6 +1,6 @@
 services:
-    calmlens.moderation.forum:
-        class: calmlens\moderation\forum
+    calmlens.calmlens.forum:
+        class: calmlens\calmlens\forum
         arguments:
             - '@config'
             - '@config_text'
@@ -10,17 +10,17 @@ services:
             - '%core.root_path%'
             - '%core.table_prefix%'
 
-    calmlens.moderation.listener:
-        class: calmlens\moderation\event\listener
+    calmlens.calmlens.listener:
+        class: calmlens\calmlens\event\listener
         arguments:
-            - '@calmlens.moderation.forum'
+            - '@calmlens.calmlens.forum'
             - '@auth'
             - '@user'
         tags:
             - { name: event.listener }
 
-    calmlens.moderation.controller.webhook:
-        class: calmlens\moderation\controller\webhook
+    calmlens.calmlens.controller.webhook:
+        class: calmlens\calmlens\controller\webhook
         arguments:
-            - '@calmlens.moderation.forum'
+            - '@calmlens.calmlens.forum'
             - '@symfony_request'

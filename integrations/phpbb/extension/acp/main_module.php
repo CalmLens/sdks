@@ -1,8 +1,8 @@
 <?php
 
-namespace calmlens\moderation\acp;
+namespace calmlens\calmlens\acp;
 
-use calmlens\moderation\forum;
+use calmlens\calmlens\forum;
 
 /** The CalmLens settings page in the ACP. */
 class main_module
@@ -20,14 +20,14 @@ class main_module
         $request = $phpbb_container->get('request');
         $template = $phpbb_container->get('template');
         $language = $phpbb_container->get('language');
-        $language->add_lang('common', 'calmlens/moderation');
+        $language->add_lang('common', 'calmlens/calmlens');
 
         $this->tpl_name = 'calmlens_settings';
         $this->page_title = $language->lang('ACP_CALMLENS_SETTINGS');
-        add_form_key('calmlens_moderation_settings');
+        add_form_key('calmlens_settings');
 
         if ($request->is_set_post('submit')) {
-            if (!check_form_key('calmlens_moderation_settings')) {
+            if (!check_form_key('calmlens_settings')) {
                 trigger_error($language->lang('FORM_INVALID') . adm_back_link($this->u_action), E_USER_WARNING);
             }
             $config->set(forum::CONFIG['project_id'], trim($request->variable('calmlens_project_id', '')));

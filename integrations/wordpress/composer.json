@@ -1,6 +1,6 @@
 {
-  "name": "calmlens/wordpress-comments",
-  "description": "CalmLens Comments for WordPress: moderated comment threads in place of WordPress's comments",
+  "name": "calmlens/wordpress",
+  "description": "CalmLens for WordPress: moderated comment threads in place of WordPress's comments",
   "type": "wordpress-plugin",
   "license": "MIT",
   "require": {

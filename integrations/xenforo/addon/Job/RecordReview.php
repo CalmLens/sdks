@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace CalmLens\Moderation\Job;
+namespace CalmLens\CalmLens\Job;
 
-use CalmLens\Moderation\Forum;
+use CalmLens\CalmLens\Forum;
 use XF\Job\AbstractJob;
 
 /** Records a moderator's decision on a post CalmLens held, in CalmLens. */

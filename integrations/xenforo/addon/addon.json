@@ -1,6 +1,6 @@
 {
     "legacy_addon_id": "",
-    "title": "CalmLens moderation",
+    "title": "CalmLens",
     "description": "Checks new and edited posts and their images with CalmLens and holds what your project's policy blocks in the approval queue.",
     "version_id": 620170,
     "version_string": "0.62.1",

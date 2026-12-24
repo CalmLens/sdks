@@ -75,7 +75,7 @@ test("the XenForo zip holds the add-on where XenForo installs it, with its runti
     const version = pluginVersion(root, "xenforo");
     const { zip } = buildPlugin(root, "xenforo", join(root, "out"), `xenforo/v${version}`);
     const files = entries(zip);
-    const addOn = "upload/src/addons/CalmLens/Moderation";
+    const addOn = "upload/src/addons/CalmLens/CalmLens";
     for (const file of [
       "addon.json",
       "Forum.php",
@@ -118,16 +118,16 @@ test("the phpBB zip holds the extension with its packages moved under CalmLensVe
       "vendor/calmlens/forum-moderation/src/Workflow.php",
       "vendor/calmlens/sdk/php/src/ServerClient.php",
     ])
-      assert.ok(files.includes(`calmlens/moderation/${file}`), file);
+      assert.ok(files.includes(`calmlens/calmlens/${file}`), file);
     assert.ok(
-      files.every((file) => file === "calmlens/" || file.startsWith("calmlens/moderation/")),
+      files.every((file) => file === "calmlens/" || file.startsWith("calmlens/calmlens/")),
     );
     assert.deepEqual(
       files.filter((file) => development.test(file) || /vendor\/(phpunit|humbug)\//.test(file)),
       [],
     );
     const read = (file) =>
-      execFileSync("unzip", ["-p", zip, `calmlens/moderation/vendor/${file}`], {
+      execFileSync("unzip", ["-p", zip, `calmlens/calmlens/vendor/${file}`], {
         encoding: "utf8",
       });
     assert.match(
@@ -152,7 +152,7 @@ test("the Flarum zip is a Composer package with its admin bundle and scoped pack
     const version = pluginVersion(root, "flarum");
     const { zip } = buildPlugin(root, "flarum", join(root, "out"), `flarum/v${version}`);
     const files = entries(zip);
-    const top = "calmlens-flarum-moderation/";
+    const top = "calmlens-flarum/";
     for (const file of [
       "composer.json",
       "extend.php",

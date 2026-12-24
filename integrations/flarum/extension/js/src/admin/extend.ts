@@ -1,7 +1,7 @@
 import app from 'flarum/admin/app';
 import Extend from 'flarum/common/extenders';
 
-const label = (key: string) => app.translator.trans(`calmlens-moderation.admin.settings.${key}`);
+const label = (key: string) => app.translator.trans(`calmlens-flarum.admin.settings.${key}`);
 
 // The extension's settings page: connection first, then what to check.
 export default [

@@ -1,6 +1,6 @@
 {
-  "name": "calmlens/phpbb-moderation",
-  "description": "CalmLens moderation for phpBB: the extension's runtime packages and its development tools",
+  "name": "calmlens/phpbb",
+  "description": "CalmLens for phpBB: the extension's runtime packages and its development tools",
   "type": "project",
   "license": "GPL-2.0-only",
   "require": {
@@ -21,7 +21,7 @@
   "prefer-stable": true,
   "autoload-dev": {
     "psr-4": {
-      "calmlens\\moderation\\": "extension/",
+      "calmlens\\calmlens\\": "extension/",
       "CalmLens\\Phpbb\\Tests\\": "tests/"
     }
   },

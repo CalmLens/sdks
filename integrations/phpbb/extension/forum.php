@@ -1,6 +1,6 @@
 <?php
 
-namespace calmlens\moderation;
+namespace calmlens\calmlens;
 
 use CalmLens\Forum\Board;
 use CalmLens\Forum\Image;

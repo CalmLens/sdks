@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace CalmLens\Moderation;
+namespace CalmLens\CalmLens;
 
 use CalmLens\Forum\Board;
 use CalmLens\Forum\Image;
@@ -66,7 +66,7 @@ class Forum implements Board, PartsStore
     /** Checks a saved post's attachments in the background. */
     public static function checkLater(int $postId): void
     {
-        \XF::app()->jobManager()->enqueueUnique("calmlens-check-$postId", 'CalmLens\Moderation:CheckPost', ['post_id' => $postId], false);
+        \XF::app()->jobManager()->enqueueUnique("calmlens-check-$postId", 'CalmLens\CalmLens:CheckPost', ['post_id' => $postId], false);
     }
 
     /** Records a moderator's decision on a post CalmLens held, in the background. */
@@ -75,7 +75,7 @@ class Forum implements Board, PartsStore
         if (self::$releasing) {
             return;
         }
-        \XF::app()->jobManager()->enqueue('CalmLens\Moderation:RecordReview', ['post_id' => $postId, 'approved' => $approved], false);
+        \XF::app()->jobManager()->enqueue('CalmLens\CalmLens:RecordReview', ['post_id' => $postId, 'approved' => $approved], false);
     }
 
     /** @return list<Image> the post's image attachments */

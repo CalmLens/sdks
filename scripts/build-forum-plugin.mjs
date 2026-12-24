@@ -45,7 +45,7 @@ export const PLUGINS = {
     sdk: "php",
     name: "calmlens-xenforo",
     // XenForo's add-on archive layout, which its admin control panel installs from.
-    folder: "upload/src/addons/CalmLens/Moderation",
+    folder: "upload/src/addons/CalmLens/CalmLens",
     source: "addon",
     files: ["addon.json", "Setup.php", "Forum.php", "_data", "Job", "Pub", "XF"],
     versionFields: [
@@ -58,7 +58,7 @@ export const PLUGINS = {
     sdk: "php",
     name: "calmlens-phpbb",
     // phpBB loads extensions from ext/<vendor>/<name>.
-    folder: "calmlens/moderation",
+    folder: "calmlens/calmlens",
     source: "extension",
     files: [
       "composer.json",
@@ -93,7 +93,7 @@ export const PLUGINS = {
     name: "calmlens-flarum",
     // A Composer package: the folder holds its composer.json, so the zip installs from an artifact
     // repository.
-    folder: "calmlens-flarum-moderation",
+    folder: "calmlens-flarum",
     source: "extension",
     files: ["composer.json", "extend.php", "src", "migrations", "locale"],
     versionFields: [

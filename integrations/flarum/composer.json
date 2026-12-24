@@ -1,6 +1,6 @@
 {
-  "name": "calmlens/flarum-moderation-dev",
-  "description": "CalmLens moderation for Flarum: the extension's bundled packages and its development tools",
+  "name": "calmlens/flarum-dev",
+  "description": "CalmLens for Flarum: the extension's bundled packages and its development tools",
   "type": "project",
   "license": "MIT",
   "require": {

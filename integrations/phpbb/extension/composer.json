@@ -1,5 +1,5 @@
 {
-  "name": "calmlens/moderation",
+  "name": "calmlens/calmlens",
   "type": "phpbb-extension",
   "description": "Checks new and edited posts and their image attachments with CalmLens and holds what your project's moderation policy blocks in the moderation queue.",
   "homepage": "https://calmlens.com/docs/integrations/phpbb",
@@ -10,7 +10,7 @@
     "php": ">=8.2"
   },
   "extra": {
-    "display-name": "CalmLens moderation",
+    "display-name": "CalmLens",
     "soft-require": {
       "phpbb/phpbb": ">=3.3.0,<4.0.0@dev"
     }

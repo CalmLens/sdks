@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace CalmLens\Phpbb\Tests;
 
-use calmlens\moderation\forum;
+use calmlens\calmlens\forum;
 use PHPUnit\Framework\TestCase;
 
 /** The extension's helpers, and its files agreeing with each other so phpBB registers what the code uses. */
@@ -63,19 +63,19 @@ final class ExtensionTest extends TestCase
 
     public function testServicesAndTheWebhookRouteNameClassesThatExist(): void
     {
-        preg_match_all('/class: (calmlens\\\\moderation\\\\[\w\\\\]+)/', self::read('config/services.yml'), $classes);
+        preg_match_all('/class: (calmlens\\\\calmlens\\\\[\w\\\\]+)/', self::read('config/services.yml'), $classes);
         self::assertCount(3, $classes[1]);
         foreach ($classes[1] as $class) {
-            self::assertFileExists(self::EXTENSION . '/' . str_replace('\\', '/', substr($class, strlen('calmlens\\moderation\\'))) . '.php');
+            self::assertFileExists(self::EXTENSION . '/' . str_replace('\\', '/', substr($class, strlen('calmlens\\calmlens\\'))) . '.php');
         }
-        self::assertStringContainsString('calmlens.moderation.controller.webhook:handle', self::read('config/routing.yml'));
-        self::assertStringContainsString('calmlens.moderation.controller.webhook:', self::read('config/services.yml'));
+        self::assertStringContainsString('calmlens.calmlens.controller.webhook:handle', self::read('config/routing.yml'));
+        self::assertStringContainsString('calmlens.calmlens.controller.webhook:', self::read('config/services.yml'));
     }
 
     public function testTheVersionMatchesTheExtensionsComposerJson(): void
     {
         $manifest = json_decode(self::read('composer.json'), true, flags: JSON_THROW_ON_ERROR);
         self::assertSame($manifest['version'], forum::VERSION);
-        self::assertSame('calmlens/moderation', $manifest['name']);
+        self::assertSame('calmlens/calmlens', $manifest['name']);
     }
 }

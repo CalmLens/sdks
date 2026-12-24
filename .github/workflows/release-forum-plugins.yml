@@ -132,7 +132,7 @@ jobs:
               title="CalmLens for phpBB"
               sdk="PHP"
               changelog=php/CHANGELOG.md
-              install="Download calmlens-phpbb-$VERSION.zip below, extract it into your board's ext folder and enable CalmLens moderation in the ACP, as https://calmlens.com/docs/integrations/phpbb describes." ;;
+              install="Download calmlens-phpbb-$VERSION.zip below, extract it into your board's ext folder and enable CalmLens in the ACP, as https://calmlens.com/docs/integrations/phpbb describes." ;;
             flarum)
               title="CalmLens for Flarum"
               sdk="PHP"

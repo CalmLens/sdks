@@ -47,7 +47,7 @@ final class ExtensionTest extends TestCase
     {
         $migrations = glob(self::ROOT . '/migrations/*.php') ?: [];
         self::assertCount(1, $migrations);
-        self::assertStringContainsString("createTable('" . Forum::TABLE . "'", (string) file_get_contents($migrations[0]));
+        self::assertStringContainsString("createTableIfNotExists('" . Forum::TABLE . "'", (string) file_get_contents($migrations[0]));
     }
 
     public function testExtendPhpRegistersListenersAndHandlersThatExist(): void

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace CalmLens\Moderation\XF\Service\Thread;
+namespace CalmLens\CalmLens\XF\Service\Thread;
 
-use CalmLens\Moderation\Forum;
+use CalmLens\CalmLens\Forum;
 
 /** Records a moderator's approval of a thread whose first post CalmLens held. */
 class Approver extends XFCP_Approver

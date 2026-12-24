@@ -1,6 +1,6 @@
 # CalmLens for Flarum
 
-A Flarum 2.0 extension (`calmlens/flarum-moderation`) that checks new discussions, replies and
+A Flarum 2.0 extension (`calmlens/flarum`) that checks new discussions, replies and
 edited posts against a CalmLens project's moderation policy. Posts the policy blocks are saved
 unapproved with a `calmlens` flag, so they wait in Flarum's approval queue (the approval and flags
 extensions); later CalmLens decisions arrive by webhook and approve or hold the post; moderators'

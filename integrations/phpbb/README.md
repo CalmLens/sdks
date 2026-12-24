@@ -1,6 +1,6 @@
 # CalmLens for phpBB
 
-A phpBB 3.3 extension (`calmlens/moderation`) that checks new topics, replies and edits, and their
+A phpBB 3.3 extension (`calmlens/calmlens`) that checks new topics, replies and edits, and their
 image attachments, against a CalmLens project's moderation policy. Posts the policy blocks are saved
 unapproved into the moderation queue; later CalmLens decisions arrive by webhook and approve or hold
 the post; moderators' approvals and disapprovals of held posts are recorded in CalmLens. The guide is
@@ -29,5 +29,5 @@ Guzzle 7 (`forum::http_client`). The build uses PHP-Scoper from this folder's `c
 
 The extension is released with the PHP SDK and takes its version: `scripts/version-sdks.mjs` keeps
 `extension/composer.json`'s version and `forum::VERSION` on it. `release-forum-plugins.yml` tags
-`phpbb/v<version>` and attaches `calmlens-phpbb-<version>.zip`, which holds `calmlens/moderation/`
+`phpbb/v<version>` and attaches `calmlens-phpbb-<version>.zip`, which holds `calmlens/calmlens/`
 ready to extract into a board's `ext/` folder.

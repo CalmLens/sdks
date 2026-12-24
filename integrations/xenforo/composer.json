@@ -1,6 +1,6 @@
 {
-  "name": "calmlens/xenforo-moderation",
-  "description": "CalmLens moderation for XenForo: checks posts and their images and holds what the project's policy blocks in the approval queue",
+  "name": "calmlens/xenforo",
+  "description": "CalmLens for XenForo: checks posts and their images and holds what the project's policy blocks in the approval queue",
   "type": "project",
   "license": "MIT",
   "require": {
@@ -20,8 +20,8 @@
   "prefer-stable": true,
   "autoload-dev": {
     "psr-4": {
-      "CalmLens\\Moderation\\": "addon/",
-      "CalmLens\\Moderation\\Tests\\": "tests/"
+      "CalmLens\\CalmLens\\": "addon/",
+      "CalmLens\\CalmLens\\Tests\\": "tests/"
     }
   },
   "scripts": {

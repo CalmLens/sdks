@@ -1,8 +1,8 @@
 <?php
 
-namespace calmlens\moderation\event;
+namespace calmlens\calmlens\event;
 
-use calmlens\moderation\forum;
+use calmlens\calmlens\forum;
 use CalmLens\Forum\Check;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 

@@ -1,8 +1,8 @@
 <?php
 
-namespace calmlens\moderation\controller;
+namespace calmlens\calmlens\controller;
 
-use calmlens\moderation\forum;
+use calmlens\calmlens\forum;
 use CalmLens\Exception\WebhookVerificationException;
 use CalmLens\Forum\Webhook as calmlens_webhook;
 use Symfony\Component\HttpFoundation\Response;

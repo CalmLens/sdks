@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace CalmLens\Moderation\Pub\Controller;
+namespace CalmLens\CalmLens\Pub\Controller;
 
 use CalmLens\Exception\WebhookVerificationException;
 use CalmLens\Forum\Webhook as CalmLensWebhook;
-use CalmLens\Moderation\Forum;
+use CalmLens\CalmLens\Forum;
 use XF\Mvc\ParameterBag;
 use XF\Pub\Controller\AbstractController;
 
@@ -31,7 +31,7 @@ class Webhook extends AbstractController
             return $this->error('The delivery is not signed with the webhook secret.', 401);
         }
         if ($assetId !== null) {
-            \XF::app()->jobManager()->enqueueUnique("calmlens-decision-$assetId", 'CalmLens\Moderation:ApplyDecision',
+            \XF::app()->jobManager()->enqueueUnique("calmlens-decision-$assetId", 'CalmLens\CalmLens:ApplyDecision',
                 ['asset_id' => $assetId], false);
         }
         return $this->message('Received');

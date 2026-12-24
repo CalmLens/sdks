@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace CalmLens\Moderation\Tests;
+namespace CalmLens\CalmLens\Tests;
 
-use CalmLens\Moderation\Forum;
+use CalmLens\CalmLens\Forum;
 use PHPUnit\Framework\TestCase;
 
 final class ForumTest extends TestCase

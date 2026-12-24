@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace CalmLens\Moderation\XF\Service\Post;
+namespace CalmLens\CalmLens\XF\Service\Post;
 
-use CalmLens\Moderation\Forum;
+use CalmLens\CalmLens\Forum;
 
 /** Records a moderator's rejection when a reply waiting in the approval queue is deleted. */
 class Deleter extends XFCP_Deleter

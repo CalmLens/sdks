@@ -10,5 +10,5 @@ if (empty($lang) || !is_array($lang)) {
 
 $lang = array_merge($lang, [
     'ACP_CALMLENS_TITLE' => 'CalmLens',
-    'ACP_CALMLENS_SETTINGS' => 'CalmLens moderation',
+    'ACP_CALMLENS_SETTINGS' => 'CalmLens settings',
 ]);

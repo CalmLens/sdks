@@ -1,6 +1,6 @@
 <?php
 
-namespace calmlens\moderation\migrations;
+namespace calmlens\calmlens\migrations;
 
 /** Adds the parts table, the settings and the ACP module. */
 class install extends \phpbb\db\migration\migration
@@ -47,7 +47,7 @@ class install extends \phpbb\db\migration\migration
             ['config_text.add', ['calmlens_webhook_secret', '']],
             ['module.add', ['acp', 'ACP_CAT_DOT_MODS', 'ACP_CALMLENS_TITLE']],
             ['module.add', ['acp', 'ACP_CALMLENS_TITLE', [
-                'module_basename' => '\calmlens\moderation\acp\main_module',
+                'module_basename' => '\calmlens\calmlens\acp\main_module',
                 'modes' => ['settings'],
             ]]],
         ];

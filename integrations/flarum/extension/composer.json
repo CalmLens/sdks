@@ -1,5 +1,5 @@
 {
-  "name": "calmlens/flarum-moderation",
+  "name": "calmlens/flarum",
   "description": "Checks new and edited posts with CalmLens and holds what your project's moderation policy blocks for approval.",
   "type": "flarum-extension",
   "version": "0.62.1",
@@ -15,6 +15,9 @@
     "flarum/approval": "^2.0",
     "flarum/flags": "^2.0"
   },
+  "replace": {
+    "calmlens/flarum-moderation": "self.version"
+  },
   "autoload": {
     "psr-4": {
       "CalmLens\\Flarum\\": "src/"
@@ -25,7 +28,7 @@
   },
   "extra": {
     "flarum-extension": {
-      "title": "CalmLens moderation",
+      "title": "CalmLens",
       "category": "moderation",
       "icon": {
         "name": "fas fa-shield-alt",

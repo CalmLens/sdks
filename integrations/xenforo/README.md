@@ -1,6 +1,6 @@
 # CalmLens for XenForo
 
-A XenForo 2.3 add-on (`CalmLens/Moderation`) that checks new threads, replies and edits, and their
+A XenForo 2.3 add-on (`CalmLens/CalmLens`) that checks new threads, replies and edits, and their
 image attachments, against a CalmLens project's moderation policy. Posts the policy blocks are saved
 into XenForo's approval queue; later CalmLens decisions arrive by webhook and approve or hold the
 post; moderators' approvals and deletions of held posts are recorded in CalmLens. The guide is at
@@ -28,5 +28,5 @@ The add-on is released with the PHP SDK and takes its version: `scripts/version-
 `addon.json`'s `version_string` and `version_id` and `Forum::VERSION` on it.
 `release-forum-plugins.yml` tags `xenforo/v<version>` and attaches `calmlens-xenforo-<version>.zip`,
 which `node scripts/build-forum-plugin.mjs xenforo <directory>` builds: the add-on in
-`upload/src/addons/CalmLens/Moderation/` with its Composer packages (the SDK and forum-php) in
+`upload/src/addons/CalmLens/CalmLens/` with its Composer packages (the SDK and forum-php) in
 `vendor/`, ready to upload and install from the admin control panel.

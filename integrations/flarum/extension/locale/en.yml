@@ -1,4 +1,4 @@
-calmlens-moderation:
+calmlens-flarum:
   admin:
     settings:
       api_key_label: API key

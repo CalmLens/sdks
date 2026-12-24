@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace CalmLens\Moderation\XF\Service\Thread;
+namespace CalmLens\CalmLens\XF\Service\Thread;
 
 use CalmLens\Forum\Check;
-use CalmLens\Moderation\Forum;
+use CalmLens\CalmLens\Forum;
 
 /** Checks a new thread's title and first post before it is saved, and saves it into the approval queue when CalmLens holds it. */
 class Creator extends XFCP_Creator
