@@ -7,19 +7,6 @@ import * as zod from "zod";
  * `altText`, which describes the content, is given only to a viewer who can see that content.
  */
 declare const ASSET_INFO_SCHEMA: zod.ZodObject<{
-  id: zod.ZodString;
-  projectId: zod.ZodString;
-  externalUrl: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-  type: zod.ZodEnum<{
-    audio: "audio";
-    bundle: "bundle";
-    file: "file";
-    image: "image";
-    "multimedia-document": "multimedia-document";
-    "plaintext-document": "plaintext-document";
-    video: "video";
-    website: "website";
-  }>;
   altText: zod.ZodNullable<zod.ZodString>;
   content: zod.ZodObject<{
     format: zod.ZodNullable<zod.ZodString>;
@@ -77,6 +64,19 @@ declare const ASSET_INFO_SCHEMA: zod.ZodObject<{
     "age-restricted": "age-restricted";
     available: "available";
     unavailable: "unavailable";
+  }>;
+  id: zod.ZodString;
+  projectId: zod.ZodString;
+  externalUrl: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+  type: zod.ZodEnum<{
+    audio: "audio";
+    bundle: "bundle";
+    file: "file";
+    image: "image";
+    "multimedia-document": "multimedia-document";
+    "plaintext-document": "plaintext-document";
+    video: "video";
+    website: "website";
   }>;
 }, zod.core.$strip>;
 type AssetInfo = zod.infer<typeof ASSET_INFO_SCHEMA>;
