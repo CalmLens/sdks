@@ -194,6 +194,7 @@
             "x": -9999,
             "y": -9999,
             "scale": 0.51,
+            "width": 2,
             "opacity": 0.5,
             "blend": "normal",
             "start": 0.5,
@@ -203,7 +204,7 @@
           }
         ]
       },
-      "selector": "angle=-359.5,anim=false,aspectRatio=value,audio=false,audioBitrate=33,autoTone=improve,background=ff0000,blur=1.5,blurFaces=2,border.color=ff0000,border.width=1.5,brightness=1.5,captions=false,colorize.color=ff0000,colorize.strength=0.5,compression=fast,contrast=1.5,dpr=1.5,duotone.dark=ff0000,duotone.light=ff0000,duration=0.6,fadeIn=0.5,fadeOut=0.5,fit=scale-down,flip=h,format=auto,fps=1.5,gamma=1.5,gradientFade.direction=top,gradientFade.strength=0.5,gravity=face,grayscale=false,height=2,hue=-179.5,invert=false,makeTransparent.color=ff0000,makeTransparent.tolerance=0.5,normalizeAudio=false,outline.color=ff0000,outline.width=1.5,overlays.0.align=left,overlays.0.asset=value,overlays.0.background=ff0000,overlays.0.blend=normal,overlays.0.bold=false,overlays.0.color=ff0000,overlays.0.end=0.5,overlays.0.font=sans,overlays.0.gap=1,overlays.0.gravity=center,overlays.0.maxWidth=0.55,overlays.0.opacity=0.5,overlays.0.radius=2,overlays.0.rotate=-359,overlays.0.scale=0.51,overlays.0.size=5,overlays.0.start=0.5,overlays.0.strokeColor=ff0000,overlays.0.strokeWidth=0.5,overlays.0.text=value,overlays.0.tile=false,overlays.0.x=-9999,overlays.0.y=-9999,padFill=blur,page=2,pages=value,pixelate=2,pixelateFaces=2,playback=reverse,quality=2,radius=2,redact.faces=false,redact.personalInformation=false,redact.text=false,replaceColor.from=ff0000,replaceColor.to=ff0000,replaceColor.tolerance=0.5,rotate=0,saturation=1.5,segment=foreground,sepia=false,shadow.blur=0.5,shadow.color=ff0000,shadow.x=-499,shadow.y=-499,sharpen=1.5,speed=0.75,sprite=false,time=0.5,tint=ff0000,trim=border,upscale=interpolate,vibrance=-99.5,vignette=0.5,volume=0.5,width=2,zoom=0.5"
+      "selector": "angle=-359.5,anim=false,aspectRatio=value,audio=false,audioBitrate=33,autoTone=improve,background=ff0000,blur=1.5,blurFaces=2,border.color=ff0000,border.width=1.5,brightness=1.5,captions=false,colorize.color=ff0000,colorize.strength=0.5,compression=fast,contrast=1.5,dpr=1.5,duotone.dark=ff0000,duotone.light=ff0000,duration=0.6,fadeIn=0.5,fadeOut=0.5,fit=scale-down,flip=h,format=auto,fps=1.5,gamma=1.5,gradientFade.direction=top,gradientFade.strength=0.5,gravity=face,grayscale=false,height=2,hue=-179.5,invert=false,makeTransparent.color=ff0000,makeTransparent.tolerance=0.5,normalizeAudio=false,outline.color=ff0000,outline.width=1.5,overlays.0.align=left,overlays.0.asset=value,overlays.0.background=ff0000,overlays.0.blend=normal,overlays.0.bold=false,overlays.0.color=ff0000,overlays.0.end=0.5,overlays.0.font=sans,overlays.0.gap=1,overlays.0.gravity=center,overlays.0.maxWidth=0.55,overlays.0.opacity=0.5,overlays.0.radius=2,overlays.0.rotate=-359,overlays.0.scale=0.51,overlays.0.size=5,overlays.0.start=0.5,overlays.0.strokeColor=ff0000,overlays.0.strokeWidth=0.5,overlays.0.text=value,overlays.0.tile=false,overlays.0.width=2,overlays.0.x=-9999,overlays.0.y=-9999,padFill=blur,page=2,pages=value,pixelate=2,pixelateFaces=2,playback=reverse,quality=2,radius=2,redact.faces=false,redact.personalInformation=false,redact.text=false,replaceColor.from=ff0000,replaceColor.to=ff0000,replaceColor.tolerance=0.5,rotate=0,saturation=1.5,segment=foreground,sepia=false,shadow.blur=0.5,shadow.color=ff0000,shadow.x=-499,shadow.y=-499,sharpen=1.5,speed=0.75,sprite=false,time=0.5,tint=ff0000,trim=border,upscale=interpolate,vibrance=-99.5,vignette=0.5,volume=0.5,width=2,zoom=0.5"
     },
     {
       "options": {
@@ -512,6 +513,7 @@
             "x": -9999,
             "y": -9999,
             "scale": 0.51,
+            "width": 2,
             "opacity": 0.5,
             "blend": "normal",
             "start": 0.5,
@@ -521,7 +523,7 @@
           }
         ]
       },
-      "selector": "overlays.0.align=left,overlays.0.asset=value,overlays.0.background=ff0000,overlays.0.blend=normal,overlays.0.bold=false,overlays.0.color=ff0000,overlays.0.end=0.5,overlays.0.font=sans,overlays.0.gap=1,overlays.0.gravity=center,overlays.0.maxWidth=0.55,overlays.0.opacity=0.5,overlays.0.radius=max,overlays.0.rotate=-359,overlays.0.scale=0.51,overlays.0.size=5,overlays.0.start=0.5,overlays.0.strokeColor=ff0000,overlays.0.strokeWidth=0.5,overlays.0.text=value,overlays.0.tile=false,overlays.0.x=-9999,overlays.0.y=-9999"
+      "selector": "overlays.0.align=left,overlays.0.asset=value,overlays.0.background=ff0000,overlays.0.blend=normal,overlays.0.bold=false,overlays.0.color=ff0000,overlays.0.end=0.5,overlays.0.font=sans,overlays.0.gap=1,overlays.0.gravity=center,overlays.0.maxWidth=0.55,overlays.0.opacity=0.5,overlays.0.radius=max,overlays.0.rotate=-359,overlays.0.scale=0.51,overlays.0.size=5,overlays.0.start=0.5,overlays.0.strokeColor=ff0000,overlays.0.strokeWidth=0.5,overlays.0.text=value,overlays.0.tile=false,overlays.0.width=2,overlays.0.x=-9999,overlays.0.y=-9999"
     },
     {
       "options": {

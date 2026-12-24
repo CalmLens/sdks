@@ -1712,6 +1712,8 @@ class ImageTransformOverlay(TypedDict, total=False):
     y: int
     #: An image layer's width as a fraction of the image's width, 0.01 to 1: 0.25 if unset.
     scale: float
+    #: An image layer's width in pixels, before `dpr`, up to the image's own width. Replaces `scale`.
+    width: int
     #: The layer's opacity, 0 to 1: 1 if unset.
     opacity: float
     #: Blend mode for compositing the layer: `normal` if unset.

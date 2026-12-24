@@ -28,6 +28,7 @@ public final class Overlay {
   private String blend;
   private Boolean tile;
   private Integer gap;
+  private Integer width;
   private Double start;
   private Double end;
 
@@ -120,6 +121,10 @@ public final class Overlay {
   public Overlay gap(Integer value) { gap = value; return this; }
   /** @return Pixels of space between repeated tiles, before {@code dpr}. */
   public Integer gap() { return gap; }
+  /** @param value An image layer's width in pixels, before {@code dpr}, up to the image's own width. Replaces {@code scale}. @return this layer */
+  public Overlay width(Integer value) { width = value; return this; }
+  /** @return An image layer's width in pixels, before {@code dpr}, up to the image's own width. Replaces {@code scale}. */
+  public Integer width() { return width; }
   /** @param value Seconds into a delivered video or animated GIF at which the layer appears, after {@code time} and {@code speed} apply: 0 if unset. Videos only. @return this layer */
   public Overlay start(Double value) { start = value; return this; }
   /** @return Seconds into a delivered video or animated GIF at which the layer appears, after {@code time} and {@code speed} apply: 0 if unset. */

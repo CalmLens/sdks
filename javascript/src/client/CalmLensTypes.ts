@@ -569,6 +569,8 @@ export interface ImageTransformOptions {
     y?: number;
     /** An image layer's width as a fraction of the image's width, 0.01 to 1: 0.25 if unset. */
     scale?: number;
+    /** An image layer's width in pixels, before `dpr`, up to the image's own width. Replaces `scale`. */
+    width?: number;
     /** The layer's opacity, 0 to 1: 1 if unset. */
     opacity?: number;
     /** Blend mode for compositing the layer: `normal` if unset. */

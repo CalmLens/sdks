@@ -566,6 +566,11 @@ export const TRANSFORM_OPTIONS_SCHEMA = {
             minimum: 0.01,
             maximum: 1,
           },
+          width: {
+            type: "integer",
+            minimum: 1,
+            maximum: 10000,
+          },
           opacity: {
             type: "number",
             minimum: 0,

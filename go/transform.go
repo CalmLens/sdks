@@ -442,6 +442,9 @@ type ImageOverlay struct {
 	Blend       string       `json:"blend,omitempty"`
 	Tile        *bool        `json:"tile,omitempty"`
 	Gap         *int         `json:"gap,omitempty"`
+	// Width: An image layer's width in pixels, before DPR, up to the image's own width. Replaces
+	// Scale.
+	Width *int `json:"width,omitempty"`
 	// Start: Videos and animated GIFs only: seconds into the delivered video at which the layer
 	// appears, after Time and Speed apply. 0 if unset.
 	Start *float64 `json:"start,omitempty"`

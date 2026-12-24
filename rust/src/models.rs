@@ -7440,6 +7440,10 @@ pub struct ImageOverlay {
     /// Pixels of space between repeated tiles, before `dpr`: 0 if unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gap: Option<u32>,
+    /// An image layer's width in pixels, before `dpr`, up to the image's own width. Replaces
+    /// `scale`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<u32>,
     /// Seconds into a delivered video or animated GIF at which the layer appears, after
     /// `time` and `speed` apply: 0 if unset. Videos only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -7521,6 +7525,12 @@ impl ImageOverlay {
     /// Blend mode for compositing the layer: `normal` if unset.
     pub fn blend(mut self, value: impl Into<ImageOverlayBlendMode>) -> Self {
         self.blend = Some(value.into());
+        self
+    }
+    /// An image layer's width in pixels, before `dpr`, up to the image's own width. Replaces
+    /// `scale`.
+    pub fn width(mut self, value: u32) -> Self {
+        self.width = Some(value);
         self
     }
     /// Seconds into a delivered video or animated GIF at which the layer appears, after
