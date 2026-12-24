@@ -182,6 +182,14 @@ declare const PROCESSING_OPTIONS_SCHEMA: zod.ZodOptional<zod.ZodNullable<zod.Zod
     faceDetection: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
       enabled: zod.ZodBoolean;
       ageEstimation: zod.ZodOptional<zod.ZodBoolean>;
+      require: zod.ZodOptional<zod.ZodObject<{
+        min: zod.ZodOptional<zod.ZodNumber>;
+        max: zod.ZodOptional<zod.ZodNumber>;
+        ifNotEvaluated: zod.ZodOptional<zod.ZodEnum<{
+          accept: "accept";
+          refuse: "refuse";
+        }>>;
+      }, zod.core.$strict>>;
     }, zod.core.$strict>>>;
     linkDetection: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
       enabled: zod.ZodBoolean;
@@ -11542,6 +11550,15 @@ declare const ASSET_CLASSIFICATION_SCHEMA: zod.ZodObject<{
   }, zod.core.$strict>], "status">>;
   faceDetection: zod.ZodNullable<zod.ZodDiscriminatedUnion<[zod.ZodObject<{
     status: zod.ZodLiteral<"evaluated">;
+    requirement: zod.ZodOptional<zod.ZodEnum<{
+      met: "met";
+      "not-met": "not-met";
+    }>>;
+    unmetReason: zod.ZodOptional<zod.ZodEnum<{
+      "not-evaluated": "not-evaluated";
+      "too-few": "too-few";
+      "too-many": "too-many";
+    }>>;
     faces: zod.ZodArray<zod.ZodObject<{
       box: zod.ZodObject<{
         left: zod.ZodNumber;
@@ -11562,6 +11579,15 @@ declare const ASSET_CLASSIFICATION_SCHEMA: zod.ZodObject<{
       "not-supported": "not-supported";
       unavailable: "unavailable";
     }>;
+    requirement: zod.ZodOptional<zod.ZodEnum<{
+      met: "met";
+      "not-met": "not-met";
+    }>>;
+    unmetReason: zod.ZodOptional<zod.ZodEnum<{
+      "not-evaluated": "not-evaluated";
+      "too-few": "too-few";
+      "too-many": "too-many";
+    }>>;
   }, zod.core.$strict>], "status">>;
   linkDetection: zod.ZodNullable<zod.ZodDiscriminatedUnion<[zod.ZodObject<{
     status: zod.ZodLiteral<"evaluated">;
@@ -17522,6 +17548,15 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
     }, zod.core.$strict>], "status">>;
     faceDetection: zod.ZodNullable<zod.ZodDiscriminatedUnion<[zod.ZodObject<{
       status: zod.ZodLiteral<"evaluated">;
+      requirement: zod.ZodOptional<zod.ZodEnum<{
+        met: "met";
+        "not-met": "not-met";
+      }>>;
+      unmetReason: zod.ZodOptional<zod.ZodEnum<{
+        "not-evaluated": "not-evaluated";
+        "too-few": "too-few";
+        "too-many": "too-many";
+      }>>;
       faces: zod.ZodArray<zod.ZodObject<{
         box: zod.ZodObject<{
           left: zod.ZodNumber;
@@ -17542,6 +17577,15 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
         "not-supported": "not-supported";
         unavailable: "unavailable";
       }>;
+      requirement: zod.ZodOptional<zod.ZodEnum<{
+        met: "met";
+        "not-met": "not-met";
+      }>>;
+      unmetReason: zod.ZodOptional<zod.ZodEnum<{
+        "not-evaluated": "not-evaluated";
+        "too-few": "too-few";
+        "too-many": "too-many";
+      }>>;
     }, zod.core.$strict>], "status">>;
     linkDetection: zod.ZodNullable<zod.ZodDiscriminatedUnion<[zod.ZodObject<{
       status: zod.ZodLiteral<"evaluated">;

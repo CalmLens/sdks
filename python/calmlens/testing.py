@@ -1902,6 +1902,35 @@ def _reject_unknown_keys(body: Mapping[str, Any], path: str, keys: Iterable[str]
         raise _invalid_field("validation/unknown-field", path, body, unknown)
 
 
+def _face_requirement_result(rule: Mapping[str, Any], faces: list[dict[str, Any]]) -> dict[str, str]:
+    """Like the API's evaluateFaceRequirement: how the detected faces compare with the upload's rule.
+    A face counts from 0.9 confidence and a tenth of the image's width."""
+    count = sum(1 for face in faces if face["confidence"] >= 0.9 and face["box"]["width"] >= 0.1)
+    if rule.get("min") is not None and count < rule["min"]:
+        return {"requirement": "not-met", "unmetReason": "too-few"}
+    if rule.get("max") is not None and count > rule["max"]:
+        return {"requirement": "not-met", "unmetReason": "too-many"}
+    return {"requirement": "met"}
+
+
+def _misses_requirement(asset: Mapping[str, Any]) -> bool:
+    """Whether the asset's image doesn't meet its upload's face rule."""
+    faces = asset["classification"].get("faceDetection") or {}
+    return bool(faces.get("requirement") == "not-met")
+
+
+def _decision_event(asset: Mapping[str, Any], status: str) -> tuple[str, str, list[dict[str, Any]]]:
+    """The type, severity and leading facts of the event for a decision. Like the API, an image that
+    misses its upload's rule isn't reported as allowed."""
+    if _misses_requirement(asset) and status not in ("blocked", "purged"):
+        return "asset.requirement-not-met", "low", [
+            {"key": "feature", "value": "face-detection"},
+            {"key": "unmet-reason", "value": asset["classification"]["faceDetection"]["unmetReason"]},
+            {"key": "moderation-status", "value": status}]
+    # Like the event catalog: only allowing and limiting are low severity.
+    return "asset." + status, "low" if status in ("allowed", "limited") else "high", []
+
+
 def _check_processing_options(value: Any, path: str = "processingOptions") -> None:
     if value is not None:
         _reject_unknown_keys(_check_object(value, path), path, ("retainContent", "storeSensitiveMetadata", "features"))
@@ -2662,10 +2691,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
             self._append_history(record, {"type": "content-removed", "at": now, "actor": dict(history_actor),
                                           "reason": "policy"})
             self._lifecycle_event("asset.content-removed", record, actor=actor)
-        # Like the event catalog: only allowing and limiting are low severity.
-        self.enqueue_event("asset." + decision, asset_id=record["id"], actor=actor,
-                           severity="low" if decision in ("allowed", "limited") else "high",
+        event_type, severity, requirement_facts = _decision_event(record, decision)
+        self.enqueue_event(event_type, asset_id=record["id"], actor=actor, severity=severity,
                            facts=([
+                               *requirement_facts,
                                {"key": "asset-type", "value": record["type"]},
                                {"key": "asset-name", "value": record["name"],
                                 "url": f"https://calmlens.com/go/asset/{record['id']}"},
@@ -3936,9 +3965,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
         face_detection = features.get("faceDetection") or {}
         if face_detection.get("enabled") is True:
             ages = face_detection.get("ageEstimation") is True
-            classification["faceDetection"] = {"status": "evaluated", "faces": [
-                {key: value for key, value in face.items() if ages or key != "ageRange"}
-                for face in copy.deepcopy(decision._faces or [])]}
+            faces = [{key: value for key, value in face.items() if ages or key != "ageRange"}
+                     for face in copy.deepcopy(decision._faces or [])]
+            rule = face_detection.get("require")
+            classification["faceDetection"] = {"status": "evaluated", "faces": faces,
+                                               **(_face_requirement_result(rule, faces) if rule else {})}
 
     def _select_context(self, items: list[Any]) -> dict[str, Any] | None:
         """Like the API, a reply's context references the project's own assets, each read for its
@@ -4173,10 +4204,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self.enqueue_event("asset.classified", asset_id=asset["id"], actor=_AUTOMATED_ACTOR, facts=([
             {"key": "flagged-categories", "value": flagged}, {"key": "moderation-status", "value": status},
             {"key": "asset-type", "value": asset["type"]}, _asset_name_fact(asset)]))
-        # Like the event catalog: only allowing and limiting are low severity.
-        self.enqueue_event("asset." + status, asset_id=asset["id"], actor=_AUTOMATED_ACTOR,
-                           severity="low" if status in ("allowed", "limited") else "high",
+        event_type, severity, requirement_facts = _decision_event(asset, status)
+        self.enqueue_event(event_type, asset_id=asset["id"], actor=_AUTOMATED_ACTOR, severity=severity,
                            facts=([
+                               *requirement_facts,
                                {"key": "flagged-categories", "value": list(flagged)},
                                {"key": "asset-type", "value": asset["type"]}, _asset_name_fact(asset)]))
         # Like the API: the closest hash list match, after the decision.
@@ -4618,7 +4649,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         claiming = (asset.get("versionExternalId") and not asset.get("externalId") and not asset.get("previousAssetId")
                     and not asset.get("replacedByAssetId") and not asset.get("parentId") and not asset.get("trashedAt"))
         pending = moderation.get("pendingReview") or {}
-        approved = moderation["decision"] in ("allowed", "limited") and pending.get("reason") not in ("held", "uncertain")
+        approved = (moderation["decision"] in ("allowed", "limited") and not _misses_requirement(asset)
+                    and pending.get("reason") not in ("held", "uncertain"))
         if not claiming or not approved or asset["content"]["status"] == "removed":
             return
         external_id = asset["versionExternalId"]
@@ -4646,7 +4678,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _not_restorable("content-removed")
         moderation = asset["classification"]["moderation"]
         pending = moderation.get("pendingReview") or {}
-        if moderation.get("decision") not in ("allowed", "limited") or pending.get("reason") in ("held", "uncertain"):
+        if (moderation.get("decision") not in ("allowed", "limited") or _misses_requirement(asset)
+                or pending.get("reason") in ("held", "uncertain")):
             raise _not_restorable("not-approved")
         now = self.now()
         holder: dict[str, Any] | None = None
@@ -6481,6 +6514,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
             # the project blocks unmoderated assets.
             if self._withholds_unmoderated(asset):
                 return self._failure_response(not_available)
+            # An image that misses its upload's face rule is refused whatever its decision.
+            if _misses_requirement(asset):
+                return self._failure_response(not_available)
             # Then the regional outcomes for the viewer's region: one stricter than the decision
             # needs a region claim, a regional block withholds the asset, and a regional age
             # restriction makes it age-restricted for this viewer.
@@ -6575,7 +6611,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._failure_response(_Failure("asset/not-available", "Asset is not available", 403))
         if (content.get("safetyHold") or asset["upload"]["status"] == "uploading" or status in ("blocked", "purged")
                 or classification["status"] == "failed" or content["status"] == "removed"
-                or self._withholds_unmoderated(asset)):
+                or self._withholds_unmoderated(asset) or _misses_requirement(asset)):
             availability = "unavailable"
         else:
             effective = self._viewer_status(asset, status, claims if isinstance(claims, dict) else {})

@@ -35,6 +35,7 @@ final class Event extends CalmLensObject
     public const TYPE_ASSET_AGE_RESTRICTED = 'asset.age-restricted';
     public const TYPE_ASSET_BLOCKED = 'asset.blocked';
     public const TYPE_ASSET_PURGED = 'asset.purged';
+    public const TYPE_ASSET_REQUIREMENT_NOT_MET = 'asset.requirement-not-met';
     public const TYPE_ASSET_FAILED = 'asset.failed';
     public const TYPE_ASSET_PROGRESS_UPDATED = 'asset.progress-updated';
     public const TYPE_ASSET_MEDIA_READY = 'asset.media-ready';

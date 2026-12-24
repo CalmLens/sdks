@@ -624,6 +624,8 @@ string_enum! {
         AssetBlocked = "asset.blocked",
         /// `asset.purged`.
         AssetPurged = "asset.purged",
+        /// `asset.requirement-not-met`.
+        AssetRequirementNotMet = "asset.requirement-not-met",
         /// `asset.failed`.
         AssetFailed = "asset.failed",
         /// `asset.progress-updated`.
@@ -1255,6 +1257,11 @@ pub struct FaceDetectionOptions {
     /// Also estimate an age range for each face. Defaults to `false`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub age_estimation: Option<bool>,
+    /// A rule the image's faces must meet, for uploads and uploader settings;
+    /// `assets().classify_features` doesn't accept it. An image that doesn't meet it keeps its
+    /// moderation decision but isn't delivered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub require: Option<FaceRequirement>,
     /// Fields this SDK version does not know.
     #[serde(flatten, deserialize_with = "extra_fields::<FaceDetectionOptions, _>")]
     pub extra: HashMap<String, Value>,
@@ -1266,6 +1273,7 @@ impl FaceDetectionOptions {
         Self {
             enabled: Default::default(),
             age_estimation: Default::default(),
+            require: Default::default(),
             extra: Default::default(),
         }
     }
@@ -1276,12 +1284,18 @@ impl FaceDetectionOptions {
         Self {
             enabled,
             age_estimation: Default::default(),
+            require: Default::default(),
             extra: HashMap::new(),
         }
     }
     /// Also estimate an age range for each face. Defaults to `false`.
     pub fn age_estimation(mut self, value: bool) -> Self {
         self.age_estimation = Some(value);
+        self
+    }
+    /// A rule the image's faces must meet.
+    pub fn require(mut self, value: FaceRequirement) -> Self {
+        self.require = Some(value);
         self
     }
 }
@@ -1292,6 +1306,83 @@ impl FaceDetectionOptions {
             enabled: true,
             ..Self::blank()
         }
+    }
+}
+
+/// How many faces an image must have. Set `min`, `max` or both.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct FaceRequirement {
+    /// The fewest faces allowed, from 0 to 100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min: Option<u32>,
+    /// The most faces allowed, from 0 to 100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<u32>,
+    /// What to do when face detection can't run. Defaults to `refuse`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub if_not_evaluated: Option<FaceNotEvaluatedAction>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<FaceRequirement, _>")]
+    pub extra: HashMap<String, Value>,
+}
+
+impl FaceRequirement {
+    /// A rule with nothing set; set `min`, `max` or both.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// The fewest faces allowed.
+    pub fn min(mut self, value: u32) -> Self {
+        self.min = Some(value);
+        self
+    }
+    /// The most faces allowed.
+    pub fn max(mut self, value: u32) -> Self {
+        self.max = Some(value);
+        self
+    }
+    /// What to do when face detection can't run.
+    pub fn if_not_evaluated(mut self, value: FaceNotEvaluatedAction) -> Self {
+        self.if_not_evaluated = Some(value);
+        self
+    }
+}
+
+string_enum! {
+    /// What a face rule does when face detection can't run.
+    FaceNotEvaluatedAction {
+        /// The rule isn't met.
+        Refuse = "refuse",
+        /// The rule is met.
+        Accept = "accept",
+    }
+}
+
+string_enum! {
+    /// Whether an image met its upload's face rule.
+    FaceRequirementStatus {
+        /// The rule is met.
+        Met = "met",
+        /// The rule isn't met.
+        NotMet = "not-met",
+    }
+}
+
+string_enum! {
+    /// Why an image didn't meet its upload's face rule.
+    FaceRequirementUnmetReason {
+        /// Fewer faces than `min`.
+        TooFew = "too-few",
+        /// More faces than `max`.
+        TooMany = "too-many",
+        /// Face detection didn't run.
+        NotEvaluated = "not-evaluated",
     }
 }
 
@@ -5453,6 +5544,12 @@ pub struct FaceDetectionResult {
     /// The faces found.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub faces: Option<Vec<DetectedFace>>,
+    /// Whether the image met its upload's face rule. Absent without a rule.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requirement: Option<FaceRequirementStatus>,
+    /// Why the rule wasn't met.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unmet_reason: Option<FaceRequirementUnmetReason>,
     /// Fields this SDK version does not know.
     #[serde(flatten, deserialize_with = "extra_fields::<FaceDetectionResult, _>")]
     pub extra: HashMap<String, Value>,
@@ -5988,6 +6085,10 @@ string_enum! {
         AppliedToAsset = "applied-to-asset",
         /// The `hash-list-id` fact.
         HashListId = "hash-list-id",
+        /// The `feature` fact.
+        Feature = "feature",
+        /// The `unmet-reason` fact.
+        UnmetReason = "unmet-reason",
         /// The `hash-list-name` fact.
         HashListName = "hash-list-name",
         /// The `distance` fact.
@@ -7083,6 +7184,7 @@ pub(crate) fn is_transform_colour_key(key: &str) -> bool {
 }
 
 /// Whether `key`'s value is text even when it reads as a number, such as `aspectRatio=1.5`.
+#[cfg(feature = "testing")]
 pub(crate) fn is_transform_text_key(key: &str) -> bool {
     ["overlays.*.text", "pages", "aspectRatio"].contains(&transform_key_pattern(key).as_str())
 }

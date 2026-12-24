@@ -874,6 +874,15 @@ export interface UploadedAsset {
     failureReason: AssetClassificationFailureReason | null;
     /** The moderation decision, present only when the uploader reveals decisions to uploaders. */
     moderation?: { decision: AssetModerationDecision | null };
+    /**
+     * How the photo compares with the uploader's face rule (`faceDetection.require`). Present only
+     * when the uploader has one and reveals decisions. A photo that doesn't meet it isn't delivered.
+     */
+    faceDetection?: {
+      requirement?: "met" | "not-met";
+      /** Why it doesn't meet the rule. */
+      unmetReason?: "too-few" | "too-many" | "not-evaluated";
+    } | null;
   };
 }
 
@@ -1065,7 +1074,10 @@ export type { AssetReviewRequest };
 /** Add missing detections to a stored image without repeating moderation. */
 export interface ClassifyFeaturesOptions {
   assetId: string;
-  features: Pick<ProcessingFeatures, "personDetection" | "faceDetection">;
+  features: Pick<ProcessingFeatures, "personDetection"> & {
+    /** The face rule (`require`) is set when uploading; the asset keeps it when faces are detected again. */
+    faceDetection?: Omit<NonNullable<ProcessingFeatures["faceDetection"]>, "require"> | null;
+  };
 }
 
 export interface RetryAssetOptions {

@@ -392,6 +392,11 @@ func (m *FaceDetectionFeatureOptions) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *FaceRequirement) UnmarshalJSON(data []byte) error {
+	type plain FaceRequirement
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *FaceDetectionResult) UnmarshalJSON(data []byte) error {
 	type plain FaceDetectionResult
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -829,6 +834,8 @@ func (m ExtractedText) String() string { return showModel(m) }
 func (m FaceDetectionFeatureOptions) String() string { return showModel(m) }
 
 func (m FaceDetectionResult) String() string { return showModel(m) }
+
+func (m FaceRequirement) String() string { return showModel(m) }
 
 func (m FileMetadata) String() string { return showModel(m) }
 

@@ -113,7 +113,7 @@ const PROCESSING_FEATURE_KEYS: Record<keyof ProcessingFeatures, readonly string[
     keyof NonNullable<ProcessingFeatures["personDetection"]>,
     true
   >),
-  faceDetection: Object.keys({ enabled: true, ageEstimation: true } satisfies Record<
+  faceDetection: Object.keys({ enabled: true, ageEstimation: true, require: true } satisfies Record<
     keyof NonNullable<ProcessingFeatures["faceDetection"]>,
     true
   >),

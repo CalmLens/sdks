@@ -9,6 +9,7 @@ import java.util.Optional;
 public final class FaceDetectionOptions extends CalmLensObject {
   @Required private Boolean enabled;
   private Boolean ageEstimation;
+  private FaceRequirement require;
 
   private FaceDetectionOptions() {}
 
@@ -18,4 +19,6 @@ public final class FaceDetectionOptions extends CalmLensObject {
   /** @return whether an age range is also estimated for each face; empty when the API sends none */
   public Optional<Boolean> getAgeEstimation() { return Optional.ofNullable(ageEstimation); }
 
+  /** @return the face rule an uploaded image must meet; empty when the API sends none */
+  public Optional<FaceRequirement> getRequire() { return Optional.ofNullable(require); }
 }

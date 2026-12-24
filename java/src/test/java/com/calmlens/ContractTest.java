@@ -1450,6 +1450,8 @@ class ContractTest {
   private static final Map<String, String> TYPE_DIFFERENCES = Map.of(
       "* result facts[].value: optional, but",
       "A fact's value is untyped JSON, which an Object field can't tell from a missing one, so getValue() returns it or null rather than failing; getRawJsonObject() keeps both",
+      "assets.classifyFeatures options $.features.faceDetection.require: declared, but",
+      "Shares FaceDetectionOptionsParams with uploads; a separate type would break the existing setter's type",
       "* * features.aiGeneratedDetection: declared, but",
       "Behind ENABLE_AI_GENERATED_DETECTION (packages/shared/src/SharedConstants.ts), which is off, so the API hides the option",
       "* result classification.aiGeneratedDetection: declared, but",

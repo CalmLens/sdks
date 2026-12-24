@@ -33,15 +33,16 @@ namespace CalmLens;
  *     retainContent?: ?bool, storeSensitiveMetadata?: ?bool, features?: ?ProcessingFeaturesParams,
  * }
  * @phpstan-type StreamMaxResolution '1080p'|'1440p'|'2160p'
+ * @phpstan-type FaceRequirementParams array{min?: int, max?: int, ifNotEvaluated?: 'refuse'|'accept'}
  * @phpstan-type ProcessingFeaturesParams array{
  *     ocr?: array{enabled: bool}|null, personDetection?: array{enabled: bool}|null,
- *     faceDetection?: array{enabled: bool, ageEstimation?: bool}|null,
+ *     faceDetection?: array{enabled: bool, ageEstimation?: bool, require?: FaceRequirementParams}|null,
  *     linkDetection?: array{enabled: bool}|null, streaming?: array{enabled: bool, maxResolution?: StreamMaxResolution}|null,
  *     autoTagging?: array{enabled: bool}|null,
  * }
  * @phpstan-type LensType 'image'|'video'|'audio'|'document'|'website'
  * @phpstan-type EventType 'asset.uploaded'|'asset.classified'|'asset.region-restricted'|'asset.allowed'|'asset.limited'
- *     |'asset.age-restricted'|'asset.blocked'|'asset.purged'|'asset.failed'|'asset.progress-updated'|'asset.media-ready'
+ *     |'asset.age-restricted'|'asset.blocked'|'asset.purged'|'asset.requirement-not-met'|'asset.failed'|'asset.progress-updated'|'asset.media-ready'
  *     |'asset.tagged'|'asset.deleted'|'asset.content-removed'|'asset.trashed'|'asset.restored'
  *     |'asset.replaced'|'asset.retried'
  *     |'asset.review-requested'|'asset.reported'|'asset.review-completed'|'asset.hash-matched'

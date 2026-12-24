@@ -1683,6 +1683,59 @@
       "isTest": true
     },
     {
+      "name": "every event type: asset.requirement-not-met",
+      "body": "{\"id\":\"evt_assetrequirementnotm\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.requirement-not-met\",\"severity\":\"low\",\"title\":\"team.jpg doesn't meet its upload rule\",\"description\":\"It shows too many faces, so it isn't delivered.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"team.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[]},{\"key\":\"feature\",\"value\":\"face-detection\"},{\"key\":\"unmet-reason\",\"value\":\"too-many\"},{\"key\":\"moderation-status\",\"value\":\"allowed\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=e4e53e335bdd69274ddb86022c64d359ef6c773545e28409bb66e57ecc3286b3",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_assetrequirementnotm",
+        "projectId": "project-1",
+        "actor": {
+          "type": "automated",
+          "id": null
+        },
+        "type": "asset.requirement-not-met",
+        "severity": "low",
+        "title": "team.jpg doesn't meet its upload rule",
+        "description": "It shows too many faces, so it isn't delivered.",
+        "resource": null,
+        "facts": [
+          {
+            "key": "asset-name",
+            "value": "team.jpg"
+          },
+          {
+            "key": "asset-type",
+            "value": "image"
+          },
+          {
+            "key": "flagged-categories",
+            "value": []
+          },
+          {
+            "key": "feature",
+            "value": "face-detection"
+          },
+          {
+            "key": "unmet-reason",
+            "value": "too-many"
+          },
+          {
+            "key": "moderation-status",
+            "value": "allowed"
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
       "name": "every event type: asset.failed",
       "body": "{\"id\":\"evt_assetfailedxxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.failed\",\"severity\":\"high\",\"title\":\"clip.mp4 failed to process\",\"description\":\"Processing stopped with an error. Retry the asset, or contact support if it keeps failing.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"clip.mp4\"},{\"key\":\"asset-type\",\"value\":\"video\"},{\"key\":\"previous-status\",\"value\":\"processing\"},{\"key\":\"failure-reason\",\"value\":\"duration-limit\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",

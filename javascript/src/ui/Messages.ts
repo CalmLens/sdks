@@ -149,6 +149,11 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   "file/type-mismatch": "This file's contents don't match its file type. Choose another file.",
   "file/too-many-items":
     "This file has more embedded media than can be checked. Split it into smaller files.",
+  "face-detection/too-few":
+    "We couldn't see a face clearly in this photo. Choose one where the face is easy to see.",
+  "face-detection/too-many":
+    "This photo shows too many people. Choose one with fewer people in it.",
+  "face-detection/not-evaluated": "We couldn't check this photo. Please try again.",
   "upload/too-large": "This file is too large.",
   tooLargeLimit: "This file is too large. Files can be up to {size}.",
   "uploader/origin-not-allowed": "Uploads aren't accepted from this page.",
@@ -223,6 +228,14 @@ export const getUploadItemMessage = (item: UploadItem, messages: CalmLensMessage
   }
   if (item.stage === "complete" && item.refusal !== undefined)
     return item.refusal || messages.failed;
+  // Moderation's own message comes first: a blocked photo is reported as blocked.
+  if (
+    item.stage === "complete" &&
+    item.unmetRequirement &&
+    item.status !== "blocked" &&
+    item.status !== "purged"
+  )
+    return messages[item.unmetRequirement] ?? messages.failed;
   if (item.stage === "complete") return messages[item.status ?? "submitted"] ?? messages.submitted;
   if (item.stage === "uploading" && item.humanCheck) {
     return item.humanCheck === "interactive"
@@ -238,7 +251,7 @@ export const getUploadItemOutcome = (
 ): "accepted" | "restricted" | "rejected" | undefined => {
   if (item.stage === "failed") return "rejected";
   if (item.stage !== "complete") return undefined;
-  if (item.refusal !== undefined) return "rejected";
+  if (item.refusal !== undefined || item.unmetRequirement) return "rejected";
   if (item.status === "blocked" || item.status === "purged") return "rejected";
   return item.status === "age-restricted" ? "restricted" : "accepted";
 };

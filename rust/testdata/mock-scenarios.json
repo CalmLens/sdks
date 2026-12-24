@@ -24101,6 +24101,349 @@
       ]
     },
     {
+      "name": "an image that doesn't meet its upload's face rule is allowed but not delivered",
+      "mock": {
+        "moderate": {
+          "analyzed": {
+            "status": "allowed",
+            "faceDetection": {
+              "faces": [
+                {
+                  "box": {
+                    "left": 0.1,
+                    "top": 0.2,
+                    "width": 0.3,
+                    "height": 0.3
+                  },
+                  "confidence": 0.95
+                },
+                {
+                  "box": {
+                    "left": 0.5,
+                    "top": 0.2,
+                    "width": 0.3,
+                    "height": 0.3
+                  },
+                  "confidence": 0.95
+                }
+              ]
+            }
+          },
+          "byName": {
+            "portrait.png": {
+              "status": "allowed",
+              "faceDetection": {
+                "faces": [
+                  {
+                    "box": {
+                      "left": 0.3,
+                      "top": 0.2,
+                      "width": 0.4,
+                      "height": 0.4
+                    },
+                    "confidence": 0.99
+                  },
+                  {
+                    "box": {
+                      "left": 0.8,
+                      "top": 0.1,
+                      "width": 0.05,
+                      "height": 0.05
+                    },
+                    "confidence": 0.99
+                  },
+                  {
+                    "box": {
+                      "left": 0.1,
+                      "top": 0.5,
+                      "width": 0.3,
+                      "height": 0.3
+                    },
+                    "confidence": 0.5
+                  }
+                ]
+              }
+            },
+            "empty.png": "allowed",
+            "blocked.png": "blocked"
+          }
+        }
+      },
+      "steps": [
+        {
+          "operation": "events.list",
+          "args": {},
+          "save": "feed",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "portrait.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "visibility": "public",
+            "processingOptions": {
+              "retainContent": true,
+              "features": {
+                "faceDetection": {
+                  "enabled": true,
+                  "require": {
+                    "min": 1,
+                    "max": 1
+                  }
+                }
+              }
+            }
+          },
+          "save": "portrait",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.decision": "allowed",
+              "classification.faceDetection.requirement": "met"
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "group.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "visibility": "public",
+            "processingOptions": {
+              "retainContent": true,
+              "features": {
+                "faceDetection": {
+                  "enabled": true,
+                  "require": {
+                    "min": 1,
+                    "max": 1
+                  }
+                }
+              }
+            }
+          },
+          "save": "group",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.decision": "allowed",
+              "classification.faceDetection.requirement": "not-met",
+              "classification.faceDetection.unmetReason": "too-many"
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "empty.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "visibility": "public",
+            "processingOptions": {
+              "retainContent": true,
+              "features": {
+                "faceDetection": {
+                  "enabled": true,
+                  "require": {
+                    "min": 1,
+                    "max": 1
+                  }
+                }
+              }
+            }
+          },
+          "save": "empty",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.decision": "allowed",
+              "classification.faceDetection.requirement": "not-met",
+              "classification.faceDetection.unmetReason": "too-few"
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "blocked.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "visibility": "public",
+            "processingOptions": {
+              "retainContent": true,
+              "features": {
+                "faceDetection": {
+                  "enabled": true,
+                  "require": {
+                    "min": 1,
+                    "max": 1
+                  }
+                }
+              }
+            }
+          },
+          "save": "blocked",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.decision": "blocked",
+              "classification.faceDetection.requirement": "not-met",
+              "classification.faceDetection.unmetReason": "too-few"
+            }
+          }
+        },
+        {
+          "operation": "cdn.serve",
+          "args": {
+            "assetId": {
+              "$ref": "portrait.id"
+            },
+            "resource": "original"
+          },
+          "expect": {
+            "cdn": {
+              "status": 200,
+              "body": "hello",
+              "headers": {
+                "Content-Type": "image/png",
+                "Cache-Control": "public, max-age=86400, must-revalidate"
+              }
+            }
+          }
+        },
+        {
+          "operation": "cdn.serve",
+          "args": {
+            "assetId": {
+              "$ref": "group.id"
+            },
+            "resource": "original"
+          },
+          "expect": {
+            "cdn": {
+              "status": 403,
+              "code": "asset/not-available"
+            }
+          }
+        },
+        {
+          "operation": "cdn.getAssetUrl",
+          "args": {
+            "assetId": {
+              "$ref": "group.id"
+            }
+          },
+          "save": "url"
+        },
+        {
+          "operation": "cdn.getAssetInfo",
+          "args": {
+            "url": {
+              "$ref": "url"
+            }
+          },
+          "expect": {
+            "result": {
+              "availability": "unavailable"
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {
+            "cursor": {
+              "$ref": "feed.nextCursor"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 12,
+              "items.2.type": "asset.allowed",
+              "items.4.type": "asset.classified",
+              "items.5.type": "asset.requirement-not-met",
+              "items.5.severity": "low",
+              "items.5.resource.id": {
+                "$ref": "group.id"
+              },
+              "items.5.facts": {
+                "$contains": {
+                  "key": "unmet-reason",
+                  "value": "too-many"
+                }
+              },
+              "items.8.type": "asset.requirement-not-met",
+              "items.8.facts": {
+                "$contains": {
+                  "key": "feature",
+                  "value": "face-detection"
+                }
+              },
+              "items.11.type": "asset.blocked"
+            }
+          }
+        },
+        {
+          "operation": "mock.decide",
+          "args": {
+            "assetId": {
+              "$ref": "group.id"
+            },
+            "outcome": "limited"
+          }
+        },
+        {
+          "operation": "cdn.serve",
+          "args": {
+            "assetId": {
+              "$ref": "group.id"
+            },
+            "resource": "original"
+          },
+          "expect": {
+            "cdn": {
+              "status": 403,
+              "code": "asset/not-available"
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {
+            "cursor": {
+              "$ref": "feed.nextCursor"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 13,
+              "items.12.type": "asset.requirement-not-met",
+              "items.12.facts": {
+                "$contains": {
+                  "key": "moderation-status",
+                  "value": "limited"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "a URL upload's type follows its path's file extension",
       "mock": {},
       "steps": [

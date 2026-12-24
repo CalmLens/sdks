@@ -3156,6 +3156,85 @@
       ]
     },
     {
+      "name": "an allowed photo that doesn't meet the uploader's face rule is refused with the reason",
+      "view": "uploader",
+      "props": {
+        "uploaderId": "upl_ui",
+        "uploadToken": "upt_ui"
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/v1/uploaders/upl_ui/assets",
+            "query": [
+              [
+                "wait",
+                "false"
+              ],
+              [
+                "contentType",
+                "image/png"
+              ],
+              [
+                "sizeInBytes",
+                "70"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer upt_ui"
+            }
+          },
+          "response": {
+            "status": 202,
+            "body": {
+              "id": "asset_ui",
+              "name": "kite.png",
+              "uploaderId": "upl_ui",
+              "createdAt": 1765000000000,
+              "upload": {
+                "status": "completed",
+                "partsReceived": null
+              },
+              "classification": {
+                "status": "completed",
+                "failureReason": null,
+                "moderation": {
+                  "decision": "allowed"
+                },
+                "faceDetection": {
+                  "requirement": "not-met",
+                  "unmetReason": "too-many"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "pick": [
+            {
+              "name": "kite.png",
+              "contentType": "image/png",
+              "bytesBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
+            }
+          ]
+        },
+        {
+          "tap": "uploader.choose"
+        },
+        {
+          "expect": {
+            "id": "uploader.file.0.status",
+            "text": {
+              "message": "uploader.face-detection/too-many"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "an uploader that hides decisions says the file was submitted",
       "view": "uploader",
       "props": {

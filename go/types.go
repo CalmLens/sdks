@@ -889,7 +889,51 @@ type FaceDetectionFeatureOptions struct {
 	Enabled bool `json:"enabled"`
 	// AgeEstimation also estimates an age range for each face (default false).
 	AgeEstimation *bool `json:"ageEstimation,omitempty"`
+	// Require is a face rule for the upload: an image that doesn't meet it keeps its moderation
+	// decision but isn't delivered. It applies to uploads and uploader definitions;
+	// AssetsService.ClassifyFeatures doesn't accept it.
+	Require *FaceRequirement `json:"require,omitempty"`
 }
+
+// FaceRequirement is how many faces an uploaded image must show. Set Min, Max or both, each from
+// 0 to 100.
+type FaceRequirement struct {
+	responseJSON
+	Min *int `json:"min,omitempty"`
+	Max *int `json:"max,omitempty"`
+	// IfNotEvaluated applies when faces can't be detected (default FaceRequirementRefuse).
+	IfNotEvaluated FaceRequirementFallback `json:"ifNotEvaluated,omitempty"`
+}
+
+// FaceRequirementFallback is what a face rule does when faces can't be detected.
+type FaceRequirementFallback string
+
+// Values of FaceRequirementFallback.
+const (
+	// FaceRequirementRefuse counts the rule as not met.
+	FaceRequirementRefuse FaceRequirementFallback = "refuse"
+	// FaceRequirementAccept counts the rule as met.
+	FaceRequirementAccept FaceRequirementFallback = "accept"
+)
+
+// RequirementStatus is whether an asset met its upload's rule.
+type RequirementStatus string
+
+// Values of RequirementStatus.
+const (
+	RequirementMet    RequirementStatus = "met"
+	RequirementNotMet RequirementStatus = "not-met"
+)
+
+// UnmetReason is why an asset didn't meet its upload's rule.
+type UnmetReason string
+
+// Values of UnmetReason.
+const (
+	UnmetReasonTooFew       UnmetReason = "too-few"
+	UnmetReasonTooMany      UnmetReason = "too-many"
+	UnmetReasonNotEvaluated UnmetReason = "not-evaluated"
+)
 
 // ProcessingOptionsPatch updates an uploader's processing options in a PATCH request; Null clears
 // a field back to its default.
@@ -1083,6 +1127,10 @@ type FaceDetectionResult struct {
 	// Reason explains a ResultNotEvaluated result: ReasonNotSupported, ReasonUnavailable or ReasonInChildren.
 	Reason ResultReason   `json:"reason,omitempty"`
 	Faces  []DetectedFace `json:"faces,omitempty"`
+	// Requirement is how the image compares with its upload's face rule, empty without one.
+	Requirement RequirementStatus `json:"requirement,omitempty"`
+	// UnmetReason is set when Requirement is RequirementNotMet.
+	UnmetReason UnmetReason `json:"unmetReason,omitempty"`
 }
 
 // DetectedPerson is a person located in an image.

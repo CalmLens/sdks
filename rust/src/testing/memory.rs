@@ -1763,6 +1763,63 @@ fn with_auto_tags(asset: &mut Value) {
     asset["autoTaggingStatus"] = "done".into();
 }
 
+/// A face counts towards an upload's rule from this confidence and share of the image's width.
+const COUNTED_FACE_CONFIDENCE: f64 = 0.9;
+const COUNTED_FACE_WIDTH: f64 = 0.1;
+
+/// Like the API: how detected faces compare with the upload's rule. The mock always runs face
+/// detection, so `ifNotEvaluated` never applies.
+fn apply_face_rule(result: &mut Value, rule: &Value) {
+    let count = result["faces"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|face| {
+            face["confidence"].as_f64().unwrap_or(0.0) >= COUNTED_FACE_CONFIDENCE
+                && face["box"]["width"].as_f64().unwrap_or(0.0) >= COUNTED_FACE_WIDTH
+        })
+        .count() as u64;
+    let reason = if count < rule["min"].as_u64().unwrap_or(0) {
+        Some("too-few")
+    } else if count > rule["max"].as_u64().unwrap_or(u64::MAX) {
+        Some("too-many")
+    } else {
+        None
+    };
+    match reason {
+        Some(reason) => {
+            result["requirement"] = json!("not-met");
+            result["unmetReason"] = json!(reason);
+        }
+        None => result["requirement"] = json!("met"),
+    }
+}
+
+fn face_rule_unmet(asset: &Value) -> bool {
+    asset["classification"]["faceDetection"]["requirement"] == "not-met"
+}
+
+/// The type, severity and leading facts of a decision's event. Like the API, an image short of
+/// its upload's rule isn't reported as allowed.
+fn decision_event(asset: &Value, status: &str) -> (String, &'static str, Vec<Value>) {
+    if face_rule_unmet(asset) && !matches!(status, "blocked" | "purged") {
+        let reason = &asset["classification"]["faceDetection"]["unmetReason"];
+        let facts = vec![
+            json!({"key": "feature", "value": "face-detection"}),
+            json!({"key": "unmet-reason", "value": reason}),
+            json!({"key": "moderation-status", "value": status}),
+        ];
+        return ("asset.requirement-not-met".to_owned(), "low", facts);
+    }
+    // Like the event catalog: only allowing and limiting are low severity.
+    let severity = if matches!(status, "allowed" | "limited") {
+        "low"
+    } else {
+        "high"
+    };
+    (format!("asset.{status}"), severity, Vec::new())
+}
+
 fn apply_outcome(
     asset: &mut Value,
     content: &mut HashMap<String, StoredContent>,
@@ -2107,17 +2164,11 @@ impl Backend {
         if decision == "purged" {
             self.record_lifecycle_event("asset.content-removed", &asset, actor.clone(), None);
         }
-        let event_type = format!("asset.{decision}");
-        // Like the event catalog: only allowing and limiting are low severity.
-        let severity = if matches!(decision, "allowed" | "limited") {
-            "low"
-        } else {
-            "high"
-        };
-        let mut facts = vec![
+        let (event_type, severity, mut facts) = decision_event(&asset, decision);
+        facts.extend([
             json!({"key": "asset-type", "value": asset["type"]}),
             json!({"key": "asset-name", "value": asset["name"], "url": format!("https://calmlens.com/go/asset/{asset_id}")}),
-        ];
+        ]);
         if review.is_some() {
             facts.push(json!({"key": "reviewer-name", "value": API_KEY_REVIEWER_NAME}));
         }
@@ -2742,8 +2793,9 @@ impl Backend {
             moderation["pendingReview"]["reason"].as_str(),
             Some("held" | "uncertain")
         );
-        let approved =
-            matches!(moderation["decision"].as_str(), Some("allowed" | "limited")) && !held;
+        let approved = matches!(moderation["decision"].as_str(), Some("allowed" | "limited"))
+            && !held
+            && !face_rule_unmet(&asset);
         if !claiming || !approved || asset["content"]["status"] == "removed" {
             return asset;
         }
@@ -2806,7 +2858,10 @@ impl Backend {
             moderation["pendingReview"]["reason"].as_str(),
             Some("held" | "uncertain")
         );
-        if !matches!(moderation["decision"].as_str(), Some("allowed" | "limited")) || held {
+        if !matches!(moderation["decision"].as_str(), Some("allowed" | "limited"))
+            || held
+            || face_rule_unmet(&asset)
+        {
             return Err(not_restorable("not-approved"));
         }
         let id = text(&asset["id"]).to_owned();
@@ -3695,7 +3750,12 @@ impl Backend {
                     }
                 }
             }
-            classification["faceDetection"] = json!({"status": "evaluated", "faces": faces});
+            let mut result = json!({"status": "evaluated", "faces": faces});
+            let rule = &features["faceDetection"]["require"];
+            if rule.is_object() {
+                apply_face_rule(&mut result, rule);
+            }
+            classification["faceDetection"] = result;
         }
     }
 
@@ -4252,19 +4312,19 @@ impl Backend {
                     asset_name_fact(asset),
                 ]);
                 self.push_event("asset.classified", "low", asset, automated_actor(), facts);
-                // Like the event catalog: only allowing and limiting are low severity.
-                let severity = if matches!(status.as_str(), "allowed" | "limited") {
-                    "low"
-                } else {
-                    "high"
-                };
-                let facts = json!([
-                    {"key": "flagged-categories", "value": flagged},
-                    {"key": "asset-type", "value": asset["type"]},
+                let (event_type, severity, mut facts) = decision_event(asset, &status);
+                facts.extend([
+                    json!({"key": "flagged-categories", "value": flagged}),
+                    json!({"key": "asset-type", "value": asset["type"]}),
                     asset_name_fact(asset),
                 ]);
-                let event_type = format!("asset.{status}");
-                self.push_event(&event_type, severity, asset, automated_actor(), facts);
+                self.push_event(
+                    &event_type,
+                    severity,
+                    asset,
+                    automated_actor(),
+                    facts.into(),
+                );
                 // Like the API: the closest match, after the decision.
                 let found = &asset["classification"]["moderation"]["raw"]["hashMatches"][0];
                 if found.is_object() {

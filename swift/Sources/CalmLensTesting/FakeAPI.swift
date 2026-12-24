@@ -660,9 +660,10 @@ final class FakeAPI: @unchecked Sendable {
     if byApiKey { facts.append(["key": "reviewer-name", "value": J(Self.apiKeyReviewerName)]) }
     if !categories.isEmpty { facts.append(["key": "reviewer-categories", "value": J(categories)]) }
     facts.append(["key": "note", "value": J(note)])
+    let outcome = decisionEvent(item, decision)
     addEvent([
-      "type": J("asset.\(decision)"), "severity": J(["allowed", "limited"].contains(decision) ? "low" : "high"), "title": J("asset.\(decision)"),
-      "assetId": item["id"], "actor": actor, "facts": J(facts),
+      "type": J(outcome.type), "severity": J(outcome.severity), "title": J(outcome.type),
+      "assetId": item["id"], "actor": actor, "facts": J(outcome.facts + facts),
     ])
     if byApiKey, let waiting { reviewCompleted(item, waiting, decision, true, categories, note) }
     settleVersion(item)
@@ -1569,6 +1570,7 @@ final class FakeAPI: @unchecked Sendable {
       && !item["parentId"].truthy && !item["trashedAt"].truthy
     let approved =
       ["allowed", "limited"].contains(moderation["decision"].string ?? "")
+      && !requirementUnmet(item)
       && !["held", "uncertain"].contains(moderation["pendingReview"]["reason"].string ?? "")
     guard claiming && approved && item["content"]["status"].string != "removed" else { return item }
     let externalId = item["versionExternalId"]
@@ -1591,6 +1593,7 @@ final class FakeAPI: @unchecked Sendable {
     let moderation = item["classification"]["moderation"]
     let approved =
       ["allowed", "limited"].contains(moderation["decision"].string ?? "")
+      && !requirementUnmet(item)
       && !["held", "uncertain"].contains(moderation["pendingReview"]["reason"].string ?? "")
     if !approved { try notRestorable("not-approved") }
     let now = self.now()

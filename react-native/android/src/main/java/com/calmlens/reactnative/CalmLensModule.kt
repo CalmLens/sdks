@@ -550,7 +550,10 @@ class CalmLensModule : Module() {
   )
 
   private fun payload(result: UploadResult): Map<String, Any?> =
-    mapOf("assetId" to result.assetId, "decision" to result.decision, "name" to result.file.name, "contentType" to result.file.contentType)
+    mapOf(
+      "assetId" to result.assetId, "decision" to result.decision, "name" to result.file.name, "contentType" to result.file.contentType,
+      "unmetFaceRequirement" to result.unmetFaceRequirement,
+    )
 
   /** A transform's JSON: a selector string, or options as maps and lists. */
   private fun transform(json: String?): Any? = json?.let { Gson().fromJson<Any>(it, object : TypeToken<Any>() {}.type) }

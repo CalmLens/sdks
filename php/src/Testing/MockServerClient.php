@@ -820,9 +820,10 @@ final class MockServerClient
         if ($outcome === 'purged') {
             $this->lifecycleEvent('asset.content-removed', $asset, actor: self::REVIEWER_ACTOR);
         }
-        $this->enqueueEvent(['type' => 'asset.' . $outcome, 'severity' => in_array($outcome, ['allowed', 'limited'], true) ? 'low' : 'high',
-            'title' => 'asset.' . $outcome, 'assetId' => $assetId, 'actor' => self::REVIEWER_ACTOR,
-            'facts' => [['key' => 'asset-type', 'value' => $asset['type']],
+        $event = self::decisionEvent($asset, $outcome);
+        $this->enqueueEvent(['type' => $event['type'], 'severity' => $event['severity'],
+            'title' => $event['type'], 'assetId' => $assetId, 'actor' => self::REVIEWER_ACTOR,
+            'facts' => [...$event['facts'], ['key' => 'asset-type', 'value' => $asset['type']],
                 ['key' => 'asset-name', 'value' => $asset['name'], 'url' => 'https://calmlens.com/go/asset/' . $assetId], ['key' => 'note', 'value' => null]]]);
         if ($reviewId !== null) {
             $this->reviewCompleted($asset, $reviewId, $outcome, true, [], null, self::REVIEWER_ACTOR);
@@ -2734,6 +2735,10 @@ final class MockServerClient
                 static fn (array $face) => $ages ? $face : array_diff_key($face, ['ageRange' => true]),
                 $decision->faceFindings() ?? [],
             )];
+            if (isset($features['faceDetection']['require'])) {
+                $next['classification']['faceDetection'] += self::faceRequirementResult(
+                    (array) $features['faceDetection']['require'], $next['classification']['faceDetection']['faces']);
+            }
         }
         return $this->assets[$next['id']] = $next;
     }
@@ -2983,8 +2988,9 @@ final class MockServerClient
         $this->enqueueEvent($event + ['type' => 'asset.classified', 'severity' => 'low', 'facts' => [
             ['key' => 'flagged-categories', 'value' => $flagged], ['key' => 'moderation-status', 'value' => $status],
             ['key' => 'asset-type', 'value' => $asset['type']], self::nameFact($asset)]]);
-        $this->enqueueEvent($event + ['type' => 'asset.' . $status, 'severity' => in_array($status, ['allowed', 'limited'], true) ? 'low' : 'high',
-            'facts' => [['key' => 'flagged-categories', 'value' => $flagged],
+        $outcome = self::decisionEvent($asset, $status);
+        $this->enqueueEvent($event + ['type' => $outcome['type'], 'severity' => $outcome['severity'],
+            'facts' => [...$outcome['facts'], ['key' => 'flagged-categories', 'value' => $flagged],
                 ['key' => 'asset-type', 'value' => $asset['type']], self::nameFact($asset)]]);
         // `asset.hash-matched` for the closest match, after the decision.
         $match = $asset['classification']['moderation']['raw']['hashMatches'][0] ?? null;
@@ -3004,6 +3010,40 @@ final class MockServerClient
                     ['key' => 'automated-status', 'value' => $status], ['key' => 'review-reason', 'value' => 'reported'],
                     ['key' => 'uncertain-categories', 'value' => $asset['classification']['moderation']['pendingReview']['uncertainCategories']]]]);
         }
+    }
+
+    /**
+     * The type, severity and leading facts of a decision's event, like the API: an image that
+     * doesn't meet its upload's face rule isn't reported as allowed.
+     */
+    private static function decisionEvent(array $asset, string $status): array
+    {
+        if (self::requirementNotMet($asset) && $status !== 'blocked' && $status !== 'purged') {
+            return ['type' => 'asset.requirement-not-met', 'severity' => 'low', 'facts' => [
+                ['key' => 'feature', 'value' => 'face-detection'],
+                ['key' => 'unmet-reason', 'value' => $asset['classification']['faceDetection']['unmetReason']],
+                ['key' => 'moderation-status', 'value' => $status],
+            ]];
+        }
+        return ['type' => 'asset.' . $status, 'severity' => in_array($status, ['allowed', 'limited'], true) ? 'low' : 'high', 'facts' => []];
+    }
+
+    private static function requirementNotMet(array $asset): bool
+    {
+        return ($asset['classification']['faceDetection']['requirement'] ?? null) === 'not-met';
+    }
+
+    /** How the faces found compare with the upload's rule; only large, confident detections count. */
+    private static function faceRequirementResult(array $rule, array $faces): array
+    {
+        $count = count(array_filter($faces, static fn (array $face): bool => $face['confidence'] >= 0.9 && $face['box']['width'] >= 0.1));
+        if ($count < ($rule['min'] ?? 0)) {
+            return ['requirement' => 'not-met', 'unmetReason' => 'too-few'];
+        }
+        if (isset($rule['max']) && $count > $rule['max']) {
+            return ['requirement' => 'not-met', 'unmetReason' => 'too-many'];
+        }
+        return ['requirement' => 'met'];
     }
 
     /** An asset's name with its portal link, as event facts carry it. */
@@ -3162,8 +3202,9 @@ final class MockServerClient
             $facts[] = ['key' => 'reviewer-categories', 'value' => $categories];
         }
         $facts[] = ['key' => 'note', 'value' => $note];
-        $this->enqueueEvent(['type' => 'asset.' . $decision, 'severity' => in_array($decision, ['allowed', 'limited'], true) ? 'low' : 'high',
-            'title' => 'asset.' . $decision, 'assetId' => $asset['id'], 'facts' => $facts]);
+        $event = self::decisionEvent($asset, $decision);
+        $this->enqueueEvent(['type' => $event['type'], 'severity' => $event['severity'],
+            'title' => $event['type'], 'assetId' => $asset['id'], 'facts' => [...$event['facts'], ...$facts]]);
         if ($waiting !== null) {
             $this->reviewCompleted($asset, $waiting['id'], $decision, true, $categories, $note);
         }
@@ -3585,6 +3626,7 @@ final class MockServerClient
             && ($asset['replacedByAssetId'] ?? null) === null && ($asset['parentId'] ?? null) === null && ($asset['trashedAt'] ?? null) === null;
         $moderation = $asset['classification']['moderation'];
         $approved = in_array($moderation['decision'], ['allowed', 'limited'], true)
+            && !self::requirementNotMet($asset)
             && !in_array($moderation['pendingReview']['reason'] ?? null, ['held', 'uncertain'], true);
         if (!$claiming || !$approved || $asset['content']['status'] === 'removed') {
             return $asset;
@@ -3620,6 +3662,7 @@ final class MockServerClient
         }
         $moderation = $asset['classification']['moderation'];
         if (!in_array($moderation['decision'], ['allowed', 'limited'], true)
+            || self::requirementNotMet($asset)
             || in_array($moderation['pendingReview']['reason'] ?? null, ['held', 'uncertain'], true)) {
             $notRestorable('not-approved');
         }
@@ -6990,7 +7033,7 @@ final class MockServerClient
         // Delivery checks come first and refuse everyone, like the CDN.
         $stored = $this->content[$asset['id']] ?? null;
         if ($asset['upload']['status'] === 'uploading' || in_array($status, ['blocked', 'purged'], true)
-            || $asset['classification']['status'] === 'failed' || $this->moderationPending($asset)
+            || $asset['classification']['status'] === 'failed' || $this->moderationPending($asset) || self::requirementNotMet($asset)
             || ($resource === 'original' && $stored === null)) {
             return $notAvailable();
         }
@@ -7127,7 +7170,7 @@ final class MockServerClient
             return $this->json(403, ['code' => 'asset/not-available', 'message' => 'Asset is not available']);
         }
         $blocked = ($content['safetyHold'] ?? null) !== null || $asset['upload']['status'] === 'uploading' || in_array($status, ['blocked', 'purged'], true)
-            || $asset['classification']['status'] === 'failed' || $this->moderationPending($asset) || $content['status'] === 'removed';
+            || $asset['classification']['status'] === 'failed' || $this->moderationPending($asset) || $content['status'] === 'removed' || self::requirementNotMet($asset);
         $regional = $blocked ? null : $this->regionalOutcome($asset, $status, $claims);
         $availability = match (true) {
             $blocked, in_array($regional, ['region-required', 'blocked', 'purged'], true) => Cdn::AVAILABILITY_UNAVAILABLE,

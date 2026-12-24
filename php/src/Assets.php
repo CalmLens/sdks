@@ -31,7 +31,9 @@ use Psr\Http\Message\StreamInterface;
  *         retainContent?: bool|string|null, storeSensitiveMetadata?: bool|string|null,
  *         features?: array{
  *             ocr?: array{enabled: bool|string}|null, personDetection?: array{enabled: bool|string}|null,
- *             faceDetection?: array{enabled: bool|string, ageEstimation?: bool|string}|null,
+ *             faceDetection?: array{
+ *                 enabled: bool|string, ageEstimation?: bool|string, require?: FaceRequirementParams,
+ *             }|null,
  *             linkDetection?: array{enabled: bool|string}|null,
  *             streaming?: array{enabled: bool|string, maxResolution?: StreamMaxResolution}|null,
  *             autoTagging?: array{enabled: bool|string}|null,
@@ -47,6 +49,7 @@ use Psr\Http\Message\StreamInterface;
  *
  * @phpstan-import-type AssetContextParams from Types
  * @phpstan-import-type Category from Types
+ * @phpstan-import-type FaceRequirementParams from Types
  * @phpstan-import-type MetadataInput from Types
  * @phpstan-import-type MetadataValue from Types
  * @phpstan-import-type RequestOptions from Types

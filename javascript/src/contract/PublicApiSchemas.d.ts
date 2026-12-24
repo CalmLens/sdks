@@ -1,12 +1,12 @@
 import { n as HashListEntry, t as HashList } from "./HashList-B-tYWgXP.js";
-import { o as PUBLIC_UPLOADER_SCHEMA } from "./ProjectConfiguration-xCDq8hSk.js";
-import { l as AssetMetadata } from "./Asset-DUI6m5lf.js";
+import { o as PUBLIC_UPLOADER_SCHEMA } from "./ProjectConfiguration-MbwBit6T.js";
+import { l as AssetMetadata } from "./Asset-Begf_7BG.js";
 import { t as Folder } from "./Folder-D1CVstEY.js";
 import { t as Author } from "./Author-DAQ4RgWp.js";
 import { t as CursorPage } from "./Page-CZEyV_4-.js";
 import { p as DiscussionThread, u as DiscussionPost } from "./Discussions-BkOD65FM.js";
-import { s as EventType } from "./EventCatalog-BclJUukX.js";
-import { r as TypedEvent } from "./Event-BDuZKHU7.js";
+import { s as EventType } from "./EventCatalog-CKkMiANL.js";
+import { r as TypedEvent } from "./Event-fNcVANbd.js";
 import * as zod from "zod";
 declare const GET_FOLDERS_QUERY_SCHEMA: zod.ZodObject<{
   parentId: zod.ZodOptional<zod.ZodString>;
@@ -4828,6 +4828,7 @@ declare const GET_EVENTS_QUERY_SCHEMA: zod.ZodObject<{
     "asset.region-restricted": "asset.region-restricted";
     "asset.replaced": "asset.replaced";
     "asset.reported": "asset.reported";
+    "asset.requirement-not-met": "asset.requirement-not-met";
     "asset.restored": "asset.restored";
     "asset.retried": "asset.retried";
     "asset.review-completed": "asset.review-completed";

@@ -1289,8 +1289,38 @@ extension FakeAPI {
       let ages = features["faceDetection"]["ageEstimation"].bool == true
       let faces = (decision.faceFindings?.items ?? []).map { ages ? $0 : $0.except("ageRange") }
       classification["faceDetection"] = ["status": "evaluated", "faces": J(faces)]
+      let rule = features["faceDetection"]["require"]
+      if rule.isObject { classification["faceDetection"].merge(faceRequirementResult(rule, faces)) }
     }
     return asset
+  }
+
+  /// Like evaluateFaceRequirement in the API: how detected faces compare with the upload's rule. A
+  /// face counts from 0.9 confidence and a tenth of the image's width.
+  func faceRequirementResult(_ rule: J, _ faces: [J]) -> J {
+    let count = faces.filter { ($0["confidence"].double ?? 0) >= 0.9 && ($0["box"]["width"].double ?? 0) >= 0.1 }.count
+    if count < (rule["min"].int ?? 0) { return ["requirement": "not-met", "unmetReason": "too-few"] }
+    if count > (rule["max"].int ?? Int.max) { return ["requirement": "not-met", "unmetReason": "too-many"] }
+    return ["requirement": "met"]
+  }
+
+  /// Whether an asset falls short of its upload's face rule, so it isn't delivered.
+  func requirementUnmet(_ item: J) -> Bool { item["classification"]["faceDetection"]["requirement"].string == "not-met" }
+
+  /// Like decisionEvent in the API: an image short of its upload's rule isn't reported as allowed.
+  /// `facts` go ahead of the event's own.
+  func decisionEvent(_ item: J, _ status: String) -> (type: String, severity: String, facts: [J]) {
+    if requirementUnmet(item) && !["blocked", "purged"].contains(status) {
+      return (
+        "asset.requirement-not-met", "low",
+        [
+          ["key": "feature", "value": "face-detection"],
+          ["key": "unmet-reason", "value": item["classification"]["faceDetection"]["unmetReason"]],
+          ["key": "moderation-status", "value": J(status)],
+        ])
+    }
+    // Like the event catalog: only allowing and limiting are low severity.
+    return ("asset.\(status)", ["allowed", "limited"].contains(status) ? "low" : "high", [])
   }
 
   /// What a decision reads of an asset's content: an image's bytes (else nil) and a text asset's
@@ -1620,14 +1650,13 @@ extension FakeAPI {
         ["key": "asset-type", "value": item["type"]], assetNameFact(item),
       ],
     ])
-    // Like the event catalog: only allowing and limiting are low severity.
+    let outcome = decisionEvent(item, status)
+    let facts: [J] = [
+      ["key": "flagged-categories", "value": flagged.copy()], ["key": "asset-type", "value": item["type"]], assetNameFact(item),
+    ]
     addEvent([
-      "type": J("asset.\(status)"), "severity": J(["allowed", "limited"].contains(status) ? "low" : "high"),
-      "assetId": item["id"], "actor": FakeAPI.automatedActor.copy(),
-      "facts": [
-        ["key": "flagged-categories", "value": flagged.copy()],
-        ["key": "asset-type", "value": item["type"]], assetNameFact(item),
-      ],
+      "type": J(outcome.type), "severity": J(outcome.severity),
+      "assetId": item["id"], "actor": FakeAPI.automatedActor.copy(), "facts": J(outcome.facts + facts),
     ])
     recordHashMatch(item)
     reviewJoined(item)

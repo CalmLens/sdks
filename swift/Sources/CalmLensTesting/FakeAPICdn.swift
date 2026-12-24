@@ -197,6 +197,7 @@ extension FakeAPI {
     let moderation = item["classification"]["moderation"]["decision"].string ?? ""
     if try item["content"]["safetyHold"].truthy || item["upload"]["status"].string == "uploading" || ["blocked", "purged"].contains(moderation)
       || item["classification"]["status"].string == "failed" || moderationPending(item) || item["content"]["status"].string == "removed"
+      || requirementUnmet(item)
     {
       return "unavailable"
     }
@@ -288,6 +289,7 @@ extension FakeAPI {
     let moderation = item["classification"]["moderation"]["decision"].string ?? ""
     if try (resource == "original" && stored == nil) || item["upload"]["status"].string == "uploading"
       || ["blocked", "purged"].contains(moderation) || item["classification"]["status"].string == "failed" || moderationPending(item)
+      || requirementUnmet(item)
     {
       return notAvailable()
     }

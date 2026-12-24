@@ -32,6 +32,14 @@ declare const UPLOADER_SCHEMA: zod.ZodObject<{
       faceDetection: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
         ageEstimation: zod.ZodOptional<zod.ZodBoolean>;
+        require: zod.ZodOptional<zod.ZodObject<{
+          min: zod.ZodOptional<zod.ZodNumber>;
+          max: zod.ZodOptional<zod.ZodNumber>;
+          ifNotEvaluated: zod.ZodOptional<zod.ZodEnum<{
+            accept: "accept";
+            refuse: "refuse";
+          }>>;
+        }, zod.core.$strict>>;
       }, zod.core.$strict>>>;
       linkDetection: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;

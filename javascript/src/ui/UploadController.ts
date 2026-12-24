@@ -59,6 +59,11 @@ export interface UploadItem<F extends UploadFile = UploadFile> {
    */
   readonly refusal?: string;
   /**
+   * Set when a finished upload doesn't meet the uploader's face rule (`faceDetection.require`), so
+   * CalmLens doesn't deliver it: the key of the message its row shows.
+   */
+  readonly unmetRequirement?: UnmetRequirement;
+  /**
    * Why the file failed: a `CalmLensError` code, or `file/not-accepted` and `file/too-large` when
    * the uploader refused the file before sending it.
    */
@@ -68,6 +73,12 @@ export interface UploadItem<F extends UploadFile = UploadFile> {
   /** Whether a finished `pending` upload can re-check its status on `retry()`. */
   readonly canRetryCheck?: boolean;
 }
+
+/** Why an upload doesn't meet its uploader's face rule, which is also its message's key. */
+export type UnmetRequirement =
+  | "face-detection/too-few"
+  | "face-detection/too-many"
+  | "face-detection/not-evaluated";
 
 export interface UploadNotice {
   readonly code: "file/too-many" | "file/directory";
@@ -198,7 +209,8 @@ export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
    */
   createClient?: (options: CalmLensAppClientOptions) => UploadClient;
   /**
-   * Checks each finished upload that wasn't blocked or purged before it counts as uploaded, such
+   * Checks each finished upload that CalmLens accepted (not blocked, purged or short of the
+   * uploader's face rule) before it counts as uploaded, such
    * as looking for a face in a profile picture. Return a message to refuse it: the file's row shows
    * the message and `onRejected` is called instead of `onUploaded`. Return nothing to accept it. A
    * check that throws refuses the upload with the `failed` message.
@@ -207,11 +219,14 @@ export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
     upload: CalmLensUpload<F>,
   ) => string | null | undefined | Promise<string | null | undefined>;
   /**
-   * Called for each finished upload that wasn't blocked or purged, and again with the new status
+   * Called for each finished upload that wasn't rejected (see `onRejected`), and again with the new status
    * when `retry` checks one that was still pending.
    */
   onUploaded?: (upload: CalmLensUpload<F>) => void;
-  /** Called when moderation blocks or purges a file, or `checkUpload` refuses it. */
+  /**
+   * Called when moderation blocks or purges a file, it doesn't meet the uploader's face rule
+   * (`item.unmetRequirement`), or `checkUpload` refuses it (`item.refusal`).
+   */
   onRejected?: (item: UploadItem<F>) => void;
   /** Called when a file couldn't be uploaded. */
   onFailed?: (item: UploadItem<F>) => void;
@@ -293,6 +308,7 @@ type CheckedAsset = {
   settled: boolean;
   failed?: boolean;
   failureReason?: string | null;
+  unmetRequirement?: UnmetRequirement;
 };
 
 const FAILURE_REASON_ERROR_CODES: Record<string, string> = {
@@ -340,6 +356,10 @@ const checkedUploaderUpload = ({ id, classification }: UploadedAsset): CheckedAs
   settled: classification.status === "completed" || classification.status === "failed",
   failed: classification.status === "failed",
   failureReason: classification.failureReason,
+  unmetRequirement:
+    classification.faceDetection?.requirement === "not-met"
+      ? `face-detection/${classification.faceDetection.unmetReason ?? "not-evaluated"}`
+      : undefined,
 });
 
 let nextKey = 0;
@@ -808,18 +828,21 @@ export class UploadController<F extends UploadFile = UploadFile> {
         return;
       }
       const upload: CalmLensUpload<F> = { assetId: asset.id, status: asset.status, file };
-      const refusal = isRejected(asset.status) ? undefined : await this.#refusal(upload);
+      const { unmetRequirement } = asset;
+      const rejected = isRejected(asset.status) || unmetRequirement !== undefined;
+      const refusal = rejected ? undefined : await this.#refusal(upload);
       if (abort.signal.aborted) return;
       this.#update(key, {
         stage: "complete",
         humanCheck: undefined,
         status: asset.status,
         refusal,
+        unmetRequirement,
         canRetryCheck: asset.status === "pending" && Boolean(check),
       });
       const item = this.#find(key);
       if (!item) return;
-      if (isRejected(asset.status) || refusal !== undefined) this.#options.onRejected?.(item);
+      if (rejected || refusal !== undefined) this.#options.onRejected?.(item);
       else this.#options.onUploaded?.(upload);
     } catch (error) {
       if (abort.signal.aborted) return;

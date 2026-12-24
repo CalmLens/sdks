@@ -385,7 +385,8 @@ struct CalmLensUploaderView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   }
 
   private static func payload(_ result: UploadResult) -> [String: Any] {
-    ["assetId": result.assetId, "decision": result.decision as Any, "name": result.file.name, "contentType": result.file.contentType]
+    ["assetId": result.assetId, "decision": result.decision as Any, "name": result.file.name, "contentType": result.file.contentType,
+      "unmetFaceRequirement": result.unmetFaceRequirement as Any]
   }
 }
 

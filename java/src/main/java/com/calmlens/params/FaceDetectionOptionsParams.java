@@ -8,11 +8,13 @@ import org.jspecify.annotations.Nullable;
 public final class FaceDetectionOptionsParams extends ApiParams {
   @Required private final @Nullable Boolean enabled;
   private final @Nullable Boolean ageEstimation;
+  private final @Nullable FaceRequirementParams require;
 
   private FaceDetectionOptionsParams(Builder builder) {
     super(builder);
     this.enabled = builder.enabled;
     this.ageEstimation = builder.ageEstimation;
+    this.require = builder.require;
   }
 
   /** @return a builder with nothing set */
@@ -24,10 +26,14 @@ public final class FaceDetectionOptionsParams extends ApiParams {
   /** @return whether it estimates ages; empty when unset */
   public java.util.Optional<Boolean> getAgeEstimation() { return java.util.Optional.ofNullable(ageEstimation); }
 
+  /** @return the face rule an uploaded image must meet; empty when unset */
+  public java.util.Optional<FaceRequirementParams> getRequire() { return java.util.Optional.ofNullable(require); }
+
   /** Builds {@link FaceDetectionOptionsParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable Boolean enabled;
     private @Nullable Boolean ageEstimation;
+    private @Nullable FaceRequirementParams require;
 
     private Builder() {}
 
@@ -42,6 +48,13 @@ public final class FaceDetectionOptionsParams extends ApiParams {
      * @return this builder
      */
     public Builder setAgeEstimation(@Nullable Boolean value) { this.ageEstimation = value; return this; }
+
+    /**
+     * @param value the face rule an uploaded image must meet, for uploads and uploaders only
+     *     ({@code assets().classifyFeatures} refuses it); null unsets it
+     * @return this builder
+     */
+    public Builder setRequire(@Nullable FaceRequirementParams value) { this.require = value; return this; }
 
     /**
      * @return the params

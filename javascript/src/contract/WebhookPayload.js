@@ -45,6 +45,14 @@ const LINK_SAFETY_VERDICT_LABELS = {
 	malware: msg("Malware"),
 	unresolved: msg("Unresolved")
 };
+// packages/shared/src/ProcessingFeatures.ts
+/** Why an image doesn't meet the rule its upload set. */
+const UNMET_REQUIREMENT_REASONS = [
+	"too-few",
+	"too-many",
+	"not-evaluated"
+];
+const UNMET_REQUIREMENT_REASON_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(UNMET_REQUIREMENT_REASONS));
 // packages/shared/src/ModerationContext.ts
 const MODERATION_AUTHOR_ID_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.string().min(1).max(256).meta(metaStore([docPropertyInfo({
 	description: `Your identifier for who wrote the content, up to 256 characters. CalmLens only compares it with the author IDs in \`context\`, to tell which posts share a speaker, so any stable opaque value works. See [Threaded moderation](/docs/guides/threaded-moderation).`,
@@ -411,6 +419,31 @@ const ASSET_REGION_RESTRICTED = defineEventType({
 		status: "age-restricted"
 	}
 });
+/** What an event that reports a moderation decision says about it and who made it. */
+const MODERATION_OUTCOME_FIELDS = {
+	assetName: assetNameField,
+	assetType: assetTypeField,
+	parentAsset: parentAssetField,
+	flaggedCategories: field(() => flaggedCategoriesSchema.optional(), FLAGGED_CATEGORIES_INFO),
+	reviewerName: reviewerNameField,
+	reviewerCategories: reviewerCategoriesField,
+	note: field(() => zod.string().nullish(), {
+		label: msg("Note"),
+		description: "The reviewer's note, or `null`.",
+		display: "text"
+	}),
+	childAsset: field(() => zod.string().optional(), {
+		label: msg("Child asset"),
+		description: "Present when a reviewer's decision on one of this asset's child assets changed this asset's status: the ID of that child. The event's `actor` is that reviewer.",
+		display: "code"
+	}),
+	childStatus: field(() => ASSET_MODERATION_DECISION_SCHEMA.optional(), {
+		label: msg("Child status"),
+		description: "Present with `child-asset`: the status the reviewer gave that child, such as `blocked`.",
+		display: "enum",
+		valueLabels: MODERATION_STATUS_LABELS
+	})
+};
 /**
 * One event per moderation status, emitted whenever automated moderation or a reviewer sets it. The
 * event's `actor` says who decided: `automated` moderation, a `user` (a reviewer in the portal, or
@@ -420,30 +453,7 @@ const defineModerationOutcome = (outcome) => defineEventType({
 	...outcome,
 	category: "moderation",
 	permission: "assets:read",
-	fields: {
-		assetName: assetNameField,
-		assetType: assetTypeField,
-		parentAsset: parentAssetField,
-		flaggedCategories: field(() => flaggedCategoriesSchema.optional(), FLAGGED_CATEGORIES_INFO),
-		reviewerName: reviewerNameField,
-		reviewerCategories: reviewerCategoriesField,
-		note: field(() => zod.string().nullish(), {
-			label: msg("Note"),
-			description: "The reviewer's note, or `null`.",
-			display: "text"
-		}),
-		childAsset: field(() => zod.string().optional(), {
-			label: msg("Child asset"),
-			description: "Present when a reviewer's decision on one of this asset's child assets changed this asset's status: the ID of that child. The event's `actor` is that reviewer.",
-			display: "code"
-		}),
-		childStatus: field(() => ASSET_MODERATION_DECISION_SCHEMA.optional(), {
-			label: msg("Child status"),
-			description: "Present with `child-asset`: the status the reviewer gave that child, such as `blocked`.",
-			display: "enum",
-			valueLabels: MODERATION_STATUS_LABELS
-		})
-	},
+	fields: MODERATION_OUTCOME_FIELDS,
 	example: {
 		assetName: "beach.jpg",
 		assetType: "image",
@@ -484,6 +494,49 @@ const ASSET_PURGED = defineModerationOutcome({
 	description: msg("The asset was purged: it is no longer delivered and its stored content was deleted."),
 	severity: "high",
 	notify: true
+});
+const ASSET_REQUIREMENT_NOT_MET = defineEventType({
+	id: "asset.requirement-not-met",
+	name: msg("Asset requirement not met"),
+	description: msg("The image doesn't meet the rule its upload set, such as showing exactly one face, so it isn't delivered. Sent in place of the allowed, limited or age-restricted event."),
+	category: "moderation",
+	severity: "low",
+	notify: false,
+	permission: "assets:read",
+	enabled: true,
+	fields: {
+		...MODERATION_OUTCOME_FIELDS,
+		feature: field(() => zod.enum(["face-detection"]), {
+			label: msg("Feature"),
+			description: "The processing feature whose rule the image doesn't meet: `face-detection`.",
+			display: "enum",
+			valueLabels: { "face-detection": msg("Face detection") }
+		}),
+		unmetReason: field(() => UNMET_REQUIREMENT_REASON_SCHEMA, {
+			label: msg("Reason"),
+			description: "Why, as in the result's `unmetReason`: `too-few` or `too-many` faces, or `not-evaluated` when detection couldn't run.",
+			display: "enum",
+			valueLabels: {
+				"too-few": msg("Too few"),
+				"too-many": msg("Too many"),
+				"not-evaluated": msg("Couldn't be checked")
+			}
+		}),
+		moderationStatus: field(() => ASSET_MODERATION_DECISION_SCHEMA, {
+			label: msg("Moderation status"),
+			description: "The asset's moderation decision, which the rule doesn't change: `allowed`, `limited` or `age-restricted`.",
+			display: "enum",
+			valueLabels: MODERATION_STATUS_LABELS
+		})
+	},
+	example: {
+		assetName: "team.jpg",
+		assetType: "image",
+		flaggedCategories: [],
+		feature: "face-detection",
+		unmetReason: "too-many",
+		moderationStatus: "allowed"
+	}
 });
 const ASSET_FAILED = defineEventType({
 	id: "asset.failed",
@@ -2110,6 +2163,7 @@ const EVENT_TYPE_INFO = {
 	"asset.age-restricted": ASSET_AGE_RESTRICTED,
 	"asset.blocked": ASSET_BLOCKED,
 	"asset.purged": ASSET_PURGED,
+	"asset.requirement-not-met": ASSET_REQUIREMENT_NOT_MET,
 	"asset.failed": ASSET_FAILED,
 	"asset.progress-updated": ASSET_PROGRESS_UPDATED,
 	"asset.media-ready": ASSET_MEDIA_READY,

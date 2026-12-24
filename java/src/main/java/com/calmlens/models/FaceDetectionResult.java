@@ -12,6 +12,8 @@ public final class FaceDetectionResult extends CalmLensObject {
   @Required private EvaluationStatus status;
   private FeatureNotEvaluatedReason reason;
   private List<DetectedFace> faces;
+  private FaceRequirementOutcome requirement;
+  private UnmetFaceReason unmetReason;
 
   private FaceDetectionResult() {}
 
@@ -23,4 +25,10 @@ public final class FaceDetectionResult extends CalmLensObject {
 
   /** @return detected faces; empty when the API sends none */
   public Optional<List<DetectedFace>> getFaces() { return Optional.ofNullable(faces); }
+
+  /** @return whether the image meets its upload's face rule; empty without a rule */
+  public Optional<FaceRequirementOutcome> getRequirement() { return Optional.ofNullable(requirement); }
+
+  /** @return why the rule is not met; empty when it is met or there is none */
+  public Optional<UnmetFaceReason> getUnmetReason() { return Optional.ofNullable(unmetReason); }
 }

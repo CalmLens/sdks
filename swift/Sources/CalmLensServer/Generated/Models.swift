@@ -2301,6 +2301,8 @@ public struct EventFactKey: CalmLensOpenEnum {
   public static let note: Self = "note"
   public static let childAsset: Self = "child-asset"
   public static let childStatus: Self = "child-status"
+  public static let feature: Self = "feature"
+  public static let unmetReason: Self = "unmet-reason"
   public static let previousStatus: Self = "previous-status"
   public static let failureReason: Self = "failure-reason"
   public static let completedSections: Self = "completed-sections"
@@ -2380,7 +2382,7 @@ public struct EventFactKey: CalmLensOpenEnum {
   public static let messageUrl: Self = "message-url"
   public static let timedOutUntil: Self = "timed-out-until"
   /// Every value the API documents.
-  public static let allCases: [Self] = [.assetName, .assetType, .fileFormat, .test, .parentAsset, .flaggedCategories, .moderationStatus, .automatedStatus, .region, .rule, .status, .reviewerName, .reviewerCategories, .note, .childAsset, .childStatus, .previousStatus, .failureReason, .completedSections, .totalSections, .batchId, .replacedByAssetId, .externalId, .reviewId, .reviewReason, .uncertainCategories, .reporterId, .decision, .appliedToAsset, .hashListId, .hashListName, .distance, .matchAction, .limit, .used, .organisationId, .reason, .resumesAt, .uploaderId, .uploaderName, .dailyLimit, .authorId, .statusUntil, .strikes, .revision, .signal, .outcome, .assetId, .changes, .source, .name, .avatarUrl, .replyEmails, .deletedBy, .threadId, .threadKey, .threadNamespace, .postId, .parentId, .postCount, .postCountSequence, .attachmentCount, .removedBy, .imported, .skipped, .failed, .memberUserId, .memberName, .role, .previousRole, .inviteeEmail, .previousOrganisationId, .previousOrganisationName, .organisationName, .method, .apiKeysRevoked, .connectorsPaused, .keyId, .keyName, .createdByName, .revokedByName, .deletedByName, .connectorId, .connectorName, .connectorType, .consecutiveFailures, .lastError, .connectionId, .platform, .connectionName, .actions, .channelId, .messageUrl, .timedOutUntil]
+  public static let allCases: [Self] = [.assetName, .assetType, .fileFormat, .test, .parentAsset, .flaggedCategories, .moderationStatus, .automatedStatus, .region, .rule, .status, .reviewerName, .reviewerCategories, .note, .childAsset, .childStatus, .feature, .unmetReason, .previousStatus, .failureReason, .completedSections, .totalSections, .batchId, .replacedByAssetId, .externalId, .reviewId, .reviewReason, .uncertainCategories, .reporterId, .decision, .appliedToAsset, .hashListId, .hashListName, .distance, .matchAction, .limit, .used, .organisationId, .reason, .resumesAt, .uploaderId, .uploaderName, .dailyLimit, .authorId, .statusUntil, .strikes, .revision, .signal, .outcome, .assetId, .changes, .source, .name, .avatarUrl, .replyEmails, .deletedBy, .threadId, .threadKey, .threadNamespace, .postId, .parentId, .postCount, .postCountSequence, .attachmentCount, .removedBy, .imported, .skipped, .failed, .memberUserId, .memberName, .role, .previousRole, .inviteeEmail, .previousOrganisationId, .previousOrganisationName, .organisationName, .method, .apiKeysRevoked, .connectorsPaused, .keyId, .keyName, .createdByName, .revokedByName, .deletedByName, .connectorId, .connectorName, .connectorType, .consecutiveFailures, .lastError, .connectionId, .platform, .connectionName, .actions, .channelId, .messageUrl, .timedOutUntil]
 }
 
 public struct EventPage: CalmLensResult {
@@ -2471,6 +2473,7 @@ public struct EventType: CalmLensOpenEnum {
   public static let assetAgeRestricted: Self = "asset.age-restricted"
   public static let assetBlocked: Self = "asset.blocked"
   public static let assetPurged: Self = "asset.purged"
+  public static let assetRequirementNotMet: Self = "asset.requirement-not-met"
   public static let assetFailed: Self = "asset.failed"
   public static let assetProgressUpdated: Self = "asset.progress-updated"
   public static let assetMediaReady: Self = "asset.media-ready"
@@ -2516,7 +2519,7 @@ public struct EventType: CalmLensOpenEnum {
   public static let connectionDisconnected: Self = "connection.disconnected"
   public static let connectionActionTaken: Self = "connection.action-taken"
   /// Every value the API documents.
-  public static let allCases: [Self] = [.assetUploaded, .assetClassified, .assetRegionRestricted, .assetAllowed, .assetLimited, .assetAgeRestricted, .assetBlocked, .assetPurged, .assetFailed, .assetProgressUpdated, .assetMediaReady, .assetTagged, .assetDeleted, .assetContentRemoved, .assetTrashed, .assetRestored, .assetReplaced, .assetRetried, .assetReviewRequested, .assetReported, .assetReviewCompleted, .assetHashMatched, .usageFreeUploadsExhausted, .usageUploadsPaused, .uploaderDailyLimitReached, .authorStatusChanged, .authorSignalDetected, .authorProfileChanged, .authorDeleted, .postCreated, .postPublished, .postDeleted, .postRemoved, .postRestored, .postFeatured, .postUnfeatured, .threadClosed, .threadReopened, .discussionImportCompleted, .projectMemberJoined, .projectMemberRemoved, .projectMemberLeft, .projectMemberRoleChanged, .projectInvitationSent, .projectTransferred, .apiKeyCreated, .apiKeyRevoked, .apiKeyDeleted, .connectorDisabled, .connectionConnected, .connectionDisconnected, .connectionActionTaken]
+  public static let allCases: [Self] = [.assetUploaded, .assetClassified, .assetRegionRestricted, .assetAllowed, .assetLimited, .assetAgeRestricted, .assetBlocked, .assetPurged, .assetRequirementNotMet, .assetFailed, .assetProgressUpdated, .assetMediaReady, .assetTagged, .assetDeleted, .assetContentRemoved, .assetTrashed, .assetRestored, .assetReplaced, .assetRetried, .assetReviewRequested, .assetReported, .assetReviewCompleted, .assetHashMatched, .usageFreeUploadsExhausted, .usageUploadsPaused, .uploaderDailyLimitReached, .authorStatusChanged, .authorSignalDetected, .authorProfileChanged, .authorDeleted, .postCreated, .postPublished, .postDeleted, .postRemoved, .postRestored, .postFeatured, .postUnfeatured, .threadClosed, .threadReopened, .discussionImportCompleted, .projectMemberJoined, .projectMemberRemoved, .projectMemberLeft, .projectMemberRoleChanged, .projectInvitationSent, .projectTransferred, .apiKeyCreated, .apiKeyRevoked, .apiKeyDeleted, .connectorDisabled, .connectionConnected, .connectionDisconnected, .connectionActionTaken]
 }
 
 /// The options of `events.list`.
@@ -6142,24 +6145,30 @@ extension Classification {
   public struct FaceDetection: CalmLensResult {
     public var status: QualifierResult.Status
     public var faces: [Classification.FaceDetection.Face]?
+    public var requirement: Classification.FaceDetection.Requirement?
+    public var unmetReason: Classification.FaceDetection.UnmetReason?
     public var reason: Classification.Ocr.Reason?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
     /// What the API answered to the request that returned this value; it takes no part in comparisons.
     @ResponseMetadata public var lastResponse: LastResponse?
 
-    public init(status: QualifierResult.Status, faces: [Classification.FaceDetection.Face]? = nil, reason: Classification.Ocr.Reason? = nil) {
+    public init(status: QualifierResult.Status, faces: [Classification.FaceDetection.Face]? = nil, requirement: Classification.FaceDetection.Requirement? = nil, unmetReason: Classification.FaceDetection.UnmetReason? = nil, reason: Classification.Ocr.Reason? = nil) {
       self.status = status
       self.faces = faces
+      self.requirement = requirement
+      self.unmetReason = unmetReason
       self.reason = reason
     }
 
-    public static let knownKeys: Set<String> = ["status", "faces", "reason"]
+    public static let knownKeys: Set<String> = ["status", "faces", "requirement", "unmetReason", "reason"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
       self.status = try container.decode(QualifierResult.Status.self, forKey: "status")
       self.faces = try container.decodeIfPresent([Classification.FaceDetection.Face].self, forKey: "faces")
+      self.requirement = try container.decodeIfPresent(Classification.FaceDetection.Requirement.self, forKey: "requirement")
+      self.unmetReason = try container.decodeIfPresent(Classification.FaceDetection.UnmetReason.self, forKey: "unmetReason")
       self.reason = try container.decodeIfPresent(Classification.Ocr.Reason.self, forKey: "reason")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
@@ -6168,6 +6177,8 @@ extension Classification {
       var container = encoder.container(keyedBy: JSONKey.self)
       try container.encode(self.status, forKey: "status")
       try container.encodeIfPresent(self.faces, forKey: "faces", sentNull: additionalFields["faces"] == .null)
+      try container.encodeIfPresent(self.requirement, forKey: "requirement", sentNull: additionalFields["requirement"] == .null)
+      try container.encodeIfPresent(self.unmetReason, forKey: "unmetReason", sentNull: additionalFields["unmetReason"] == .null)
       try container.encodeIfPresent(self.reason, forKey: "reason", sentNull: additionalFields["reason"] == .null)
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
@@ -8462,6 +8473,27 @@ extension Classification.FaceDetection {
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
+
+  /// One of the values below, or a value this version of the SDK doesn't know.
+  public struct Requirement: CalmLensOpenEnum {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public static let met: Self = "met"
+    public static let notMet: Self = "not-met"
+    /// Every value the API documents.
+    public static let allCases: [Self] = [.met, .notMet]
+  }
+
+  /// One of the values below, or a value this version of the SDK doesn't know.
+  public struct UnmetReason: CalmLensOpenEnum {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public static let tooFew: Self = "too-few"
+    public static let tooMany: Self = "too-many"
+    public static let notEvaluated: Self = "not-evaluated"
+    /// Every value the API documents.
+    public static let allCases: [Self] = [.tooFew, .tooMany, .notEvaluated]
+  }
 }
 
 extension Classification.LinkDetection {
@@ -9949,14 +9981,14 @@ extension UploadersCreateOptions.ProcessingOptions {
   public struct Features: CalmLensModel {
     public var ocr: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
     public var personDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
-    public var faceDetection: Nullable<AssetsClassifyFeaturesOptions.Features.FaceDetection>?
+    public var faceDetection: Nullable<UploadersCreateOptions.ProcessingOptions.Features.FaceDetection>?
     public var linkDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
     public var streaming: Nullable<UploadersCreateOptions.ProcessingOptions.Features.Streaming>?
     public var autoTagging: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(ocr: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil, personDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil, faceDetection: Nullable<AssetsClassifyFeaturesOptions.Features.FaceDetection>? = nil, linkDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil, streaming: Nullable<UploadersCreateOptions.ProcessingOptions.Features.Streaming>? = nil, autoTagging: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil) {
+    public init(ocr: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil, personDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil, faceDetection: Nullable<UploadersCreateOptions.ProcessingOptions.Features.FaceDetection>? = nil, linkDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil, streaming: Nullable<UploadersCreateOptions.ProcessingOptions.Features.Streaming>? = nil, autoTagging: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil) {
       self.ocr = ocr
       self.personDetection = personDetection
       self.faceDetection = faceDetection
@@ -9971,7 +10003,7 @@ extension UploadersCreateOptions.ProcessingOptions {
       let container = try decoder.container(keyedBy: JSONKey.self)
       self.ocr = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "ocr")
       self.personDetection = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "personDetection")
-      self.faceDetection = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.FaceDetection.self, forKey: "faceDetection")
+      self.faceDetection = try container.decodeNullable(UploadersCreateOptions.ProcessingOptions.Features.FaceDetection.self, forKey: "faceDetection")
       self.linkDetection = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "linkDetection")
       self.streaming = try container.decodeNullable(UploadersCreateOptions.ProcessingOptions.Features.Streaming.self, forKey: "streaming")
       self.autoTagging = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "autoTagging")
@@ -10132,20 +10164,23 @@ extension AssetsCreateOptions.ProcessingOptions.Features {
   public struct FaceDetection: CalmLensModel {
     public var enabled: Bool
     public var ageEstimation: Bool?
+    public var require: AssetsCreateOptions.ProcessingOptions.Features.FaceDetection.Require?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(enabled: Bool, ageEstimation: Bool? = nil) {
+    public init(enabled: Bool, ageEstimation: Bool? = nil, require: AssetsCreateOptions.ProcessingOptions.Features.FaceDetection.Require? = nil) {
       self.enabled = enabled
       self.ageEstimation = ageEstimation
+      self.require = require
     }
 
-    public static let knownKeys: Set<String> = ["enabled", "ageEstimation"]
+    public static let knownKeys: Set<String> = ["enabled", "ageEstimation", "require"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
       self.enabled = try container.decode(Bool.self, forKey: "enabled")
       self.ageEstimation = try container.decodeIfPresent(Bool.self, forKey: "ageEstimation")
+      self.require = try container.decodeIfPresent(AssetsCreateOptions.ProcessingOptions.Features.FaceDetection.Require.self, forKey: "require")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
@@ -10153,6 +10188,7 @@ extension AssetsCreateOptions.ProcessingOptions.Features {
       var container = encoder.container(keyedBy: JSONKey.self)
       try container.encode(self.enabled, forKey: "enabled")
       try container.encodeIfPresent(self.ageEstimation, forKey: "ageEstimation")
+      try container.encodeIfPresent(self.require, forKey: "require")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
@@ -10937,22 +10973,25 @@ extension Uploader.ProcessingOptions.Features {
   public struct FaceDetection: CalmLensResult {
     public var enabled: Bool
     public var ageEstimation: Bool?
+    public var require: CalmLensServer.Uploader.ProcessingOptions.Features.FaceDetection.Require?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
     /// What the API answered to the request that returned this value; it takes no part in comparisons.
     @ResponseMetadata public var lastResponse: LastResponse?
 
-    public init(enabled: Bool, ageEstimation: Bool? = nil) {
+    public init(enabled: Bool, ageEstimation: Bool? = nil, require: CalmLensServer.Uploader.ProcessingOptions.Features.FaceDetection.Require? = nil) {
       self.enabled = enabled
       self.ageEstimation = ageEstimation
+      self.require = require
     }
 
-    public static let knownKeys: Set<String> = ["enabled", "ageEstimation"]
+    public static let knownKeys: Set<String> = ["enabled", "ageEstimation", "require"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
       self.enabled = try container.decode(Bool.self, forKey: "enabled")
       self.ageEstimation = try container.decodeIfPresent(Bool.self, forKey: "ageEstimation")
+      self.require = try container.decodeIfPresent(CalmLensServer.Uploader.ProcessingOptions.Features.FaceDetection.Require.self, forKey: "require")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
@@ -10960,6 +10999,7 @@ extension Uploader.ProcessingOptions.Features {
       var container = encoder.container(keyedBy: JSONKey.self)
       try container.encode(self.enabled, forKey: "enabled")
       try container.encodeIfPresent(self.ageEstimation, forKey: "ageEstimation", sentNull: additionalFields["ageEstimation"] == .null)
+      try container.encodeIfPresent(self.require, forKey: "require", sentNull: additionalFields["require"] == .null)
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
@@ -10996,6 +11036,38 @@ extension Uploader.ProcessingOptions.Features {
 }
 
 extension UploadersCreateOptions.ProcessingOptions.Features {
+  public struct FaceDetection: CalmLensModel {
+    public var enabled: Bool
+    public var ageEstimation: Bool?
+    public var require: AssetsCreateOptions.ProcessingOptions.Features.FaceDetection.Require?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(enabled: Bool, ageEstimation: Bool? = nil, require: AssetsCreateOptions.ProcessingOptions.Features.FaceDetection.Require? = nil) {
+      self.enabled = enabled
+      self.ageEstimation = ageEstimation
+      self.require = require
+    }
+
+    public static let knownKeys: Set<String> = ["enabled", "ageEstimation", "require"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.enabled = try container.decode(Bool.self, forKey: "enabled")
+      self.ageEstimation = try container.decodeIfPresent(Bool.self, forKey: "ageEstimation")
+      self.require = try container.decodeIfPresent(AssetsCreateOptions.ProcessingOptions.Features.FaceDetection.Require.self, forKey: "require")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encode(self.enabled, forKey: "enabled")
+      try container.encodeIfPresent(self.ageEstimation, forKey: "ageEstimation")
+      try container.encodeIfPresent(self.require, forKey: "require")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+
   public struct Streaming: CalmLensModel {
     public var enabled: Bool
     public var maxResolution: CalmLensServer.Uploader.ProcessingOptions.Features.Streaming.MaxResolution?
@@ -11034,6 +11106,40 @@ extension Asset.Content.Hls.Rendition {
     public static let audio: Self = "audio"
     /// Every value the API documents.
     public static let allCases: [Self] = [.video, .audio]
+  }
+}
+
+extension AssetsCreateOptions.ProcessingOptions.Features.FaceDetection {
+  public struct Require: CalmLensModel {
+    public var min: Int?
+    public var max: Int?
+    public var ifNotEvaluated: CalmLensServer.Uploader.ProcessingOptions.Features.FaceDetection.Require.IfNotEvaluated?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(min: Int? = nil, max: Int? = nil, ifNotEvaluated: CalmLensServer.Uploader.ProcessingOptions.Features.FaceDetection.Require.IfNotEvaluated? = nil) {
+      self.min = min
+      self.max = max
+      self.ifNotEvaluated = ifNotEvaluated
+    }
+
+    public static let knownKeys: Set<String> = ["min", "max", "ifNotEvaluated"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.min = try container.decodeIfPresent(Int.self, forKey: "min")
+      self.max = try container.decodeIfPresent(Int.self, forKey: "max")
+      self.ifNotEvaluated = try container.decodeIfPresent(CalmLensServer.Uploader.ProcessingOptions.Features.FaceDetection.Require.IfNotEvaluated.self, forKey: "ifNotEvaluated")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeIfPresent(self.min, forKey: "min")
+      try container.encodeIfPresent(self.max, forKey: "max")
+      try container.encodeIfPresent(self.ifNotEvaluated, forKey: "ifNotEvaluated")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
   }
 }
 
@@ -11101,6 +11207,42 @@ extension ProjectSettingsResource.Settings.AuthorSignals.Velocity {
   }
 }
 
+extension Uploader.ProcessingOptions.Features.FaceDetection {
+  public struct Require: CalmLensResult {
+    public var min: Int?
+    public var max: Int?
+    public var ifNotEvaluated: CalmLensServer.Uploader.ProcessingOptions.Features.FaceDetection.Require.IfNotEvaluated?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+    /// What the API answered to the request that returned this value; it takes no part in comparisons.
+    @ResponseMetadata public var lastResponse: LastResponse?
+
+    public init(min: Int? = nil, max: Int? = nil, ifNotEvaluated: CalmLensServer.Uploader.ProcessingOptions.Features.FaceDetection.Require.IfNotEvaluated? = nil) {
+      self.min = min
+      self.max = max
+      self.ifNotEvaluated = ifNotEvaluated
+    }
+
+    public static let knownKeys: Set<String> = ["min", "max", "ifNotEvaluated"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.min = try container.decodeIfPresent(Int.self, forKey: "min")
+      self.max = try container.decodeIfPresent(Int.self, forKey: "max")
+      self.ifNotEvaluated = try container.decodeIfPresent(CalmLensServer.Uploader.ProcessingOptions.Features.FaceDetection.Require.IfNotEvaluated.self, forKey: "ifNotEvaluated")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeIfPresent(self.min, forKey: "min", sentNull: additionalFields["min"] == .null)
+      try container.encodeIfPresent(self.max, forKey: "max", sentNull: additionalFields["max"] == .null)
+      try container.encodeIfPresent(self.ifNotEvaluated, forKey: "ifNotEvaluated", sentNull: additionalFields["ifNotEvaluated"] == .null)
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+}
+
 extension Uploader.ProcessingOptions.Features.Streaming {
   /// One of the values below, or a value this version of the SDK doesn't know.
   public struct MaxResolution: CalmLensOpenEnum {
@@ -11111,5 +11253,17 @@ extension Uploader.ProcessingOptions.Features.Streaming {
     public static let _2160p: Self = "2160p"
     /// Every value the API documents.
     public static let allCases: [Self] = [._1080p, ._1440p, ._2160p]
+  }
+}
+
+extension Uploader.ProcessingOptions.Features.FaceDetection.Require {
+  /// One of the values below, or a value this version of the SDK doesn't know.
+  public struct IfNotEvaluated: CalmLensOpenEnum {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public static let refuse: Self = "refuse"
+    public static let accept: Self = "accept"
+    /// Every value the API documents.
+    public static let allCases: [Self] = [.refuse, .accept]
   }
 }

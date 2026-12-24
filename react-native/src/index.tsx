@@ -177,6 +177,8 @@ export interface UploadedFile {
   decision: string | null;
   name: string;
   contentType: string;
+  /** Why a photo doesn't meet the uploader's face rule, or null. Set only for `onRejected`. */
+  unmetFaceRequirement?: "too-few" | "too-many" | "not-evaluated" | null;
 }
 
 /** A file the uploader couldn't upload or have checked. */

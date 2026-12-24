@@ -72,6 +72,9 @@ public struct UploadResult: Sendable {
   /// The moderation decision, when the uploader reveals decisions.
   public let decision: String?
   public let file: PickedFile
+  /// Why the photo doesn't meet the uploader's face rule: `too-few`, `too-many` or
+  /// `not-evaluated`, or nil.
+  public var unmetFaceRequirement: String?
 }
 
 /// A file the uploader couldn't upload or have checked.
@@ -122,7 +125,8 @@ public struct CalmLensUploader: View {
   ///   - multiple: whether the reader can pick several files
   ///   - accept: the types to offer
   ///   - onUploaded: called with each upload that wasn't rejected
-  ///   - onRejected: called with each upload that was blocked or purged
+  ///   - onRejected: called with each upload that was blocked or purged, or doesn't meet the
+  ///     uploader's face rule
   ///   - onFailed: called with each file that couldn't be uploaded or processed; its row offers Retry
   public init(uploaderId: String, token: String? = nil, getToken: (@Sendable () async throws -> String)? = nil,
     tokenURL: String? = nil, projectId: String? = nil, multiple: Bool = false, accept: [UTType] = [.item], baseURL: String? = nil,
@@ -234,6 +238,7 @@ struct UploadRow: View {
   private func statusIndicator(_ item: UploadItem) -> (symbol: String, color: Color, rejected: Bool)? {
     switch item.stage {
     case .failed: ("exclamationmark.circle", style.danger, true)
+    case .complete where item.unmetFaceRequirement != nil: ("exclamationmark.circle", style.danger, true)
     case .complete where item.revealed:
       switch item.decision {
       case "blocked", "purged": ("exclamationmark.circle", style.danger, true)
@@ -302,6 +307,8 @@ struct UploadItem: Identifiable {
   var progress: Double?
   var decision: String?
   var revealed = false
+  var unmetFaceRequirement: String?
+  var isBlocked: Bool { decision == "blocked" || decision == "purged" }
   var errorCode: String?
   /// The asset, once uploaded.
   var assetId: String?
@@ -314,6 +321,8 @@ struct UploadItem: Identifiable {
     case .checking: messages["checking"]
     case .failed: messages.error(errorCode)
     case .complete where unlisted: messages["pickerUploadNotListed"]
+    case .complete where unmetFaceRequirement != nil && !isBlocked:
+      messages["face-detection/\(unmetFaceRequirement ?? "not-evaluated")"]
     case .complete: revealed ? messages[decision ?? "pending"] : messages["submitted"]
     }
   }
@@ -433,12 +442,18 @@ final class UploaderModel: ObservableObject {
       update(key) {
         $0.revealed = settled.decisionRevealed
         $0.decision = settled.decision
+        $0.unmetFaceRequirement = settled.unmetFaceRequirement
         $0.assetId = settled.id
         $0.stage = .complete
       }
       file.cleanup()
-      let result = UploadResult(assetId: asset.id, decision: asset.decision, file: file)
-      if asset.decision == "blocked" || asset.decision == "purged" { onRejected(result) } else { onUploaded(result) }
+      let result = UploadResult(
+        assetId: asset.id, decision: asset.decision, file: file, unmetFaceRequirement: asset.unmetFaceRequirement)
+      if asset.decision == "blocked" || asset.decision == "purged" || asset.unmetFaceRequirement != nil {
+        onRejected(result)
+      } else {
+        onUploaded(result)
+      }
     } catch is CancellationError {
       return
     } catch let failure as CalmLensError {

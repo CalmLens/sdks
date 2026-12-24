@@ -2017,6 +2017,7 @@ final class MockApi {
       JsonElement ages = uploaded == null ? null : path(uploaded, "features.faceDetection.ageEstimation");
       JsonObject faces = evaluated("faces");
       faces.add("faces", decision.facesJson(ages != null && ages.isJsonPrimitive() && ages.getAsJsonPrimitive().isBoolean() && ages.getAsBoolean()));
+      if (uploaded != null && path(uploaded, "features.faceDetection.require") instanceof JsonObject rule) applyFaceRequirement(faces, rule);
       classification.add("faceDetection", faces);
     }
   }
@@ -2308,9 +2309,8 @@ final class MockApi {
     recordEvent("asset.classified", "low", AUTOMATED_ACTOR, asset, List.of(EventFact.of("flagged-categories", flagged, null),
         EventFact.of("moderation-status", decided, null), EventFact.of("asset-type", type, null), assetNameFact(asset)));
     // Like the event catalog: only allowing and limiting are low severity.
-    recordEvent("asset." + decided, decided.equals("allowed") || decided.equals("limited") ? "low" : "high",
-        AUTOMATED_ACTOR, asset, List.of(EventFact.of("flagged-categories", flagged, null),
-            EventFact.of("asset-type", type, null), assetNameFact(asset)));
+    recordDecisionEvent(decided, AUTOMATED_ACTOR, asset, List.of(EventFact.of("flagged-categories", flagged, null),
+        EventFact.of("asset-type", type, null), assetNameFact(asset)));
     // Like AssetDecisionEvents.ts: the closest match, after the decision.
     JsonElement matches = path(moderation, "raw.hashMatches");
     if (matches instanceof JsonArray list && !list.isEmpty()) {
@@ -2324,6 +2324,46 @@ final class MockApi {
           EventFact.of("distance", 0, null), EventFact.of("match-action", str(match, "action"), null),
           EventFact.of("asset-type", type, null), assetNameFact(asset)));
     }
+  }
+
+  /**
+   * Records the {@code asset.<decision>} event, or {@code asset.requirement-not-met} for an image
+   * short of its upload's face rule that isn't blocked or purged.
+   */
+  void recordDecisionEvent(String decision, JsonObject actor, JsonObject asset, List<EventFact> facts) {
+    if (unmetRule(asset) && !"blocked".equals(decision) && !"purged".equals(decision)) {
+      List<EventFact> all = new ArrayList<>(List.of(EventFact.of("feature", "face-detection", null),
+          EventFact.of("unmet-reason", str(asset.getAsJsonObject("classification").getAsJsonObject("faceDetection"), "unmetReason"), null),
+          EventFact.of("moderation-status", decision, null)));
+      all.addAll(facts);
+      recordEvent("asset.requirement-not-met", "low", actor, asset, all);
+      return;
+    }
+    // Like the event catalog: only allowing and limiting are low severity.
+    recordEvent("asset." + decision, decision.equals("allowed") || decision.equals("limited") ? "low" : "high", actor, asset, facts);
+  }
+
+  /** Whether an image doesn't meet its upload's face rule, so it isn't delivered. */
+  private static boolean unmetRule(JsonObject asset) {
+    return asset.getAsJsonObject("classification").get("faceDetection") instanceof JsonObject faces
+        && "not-met".equals(str(faces, "requirement"));
+  }
+
+  /** A face counts towards an upload's rule from this confidence and share of the image's width. */
+  private static final double COUNTED_FACE_CONFIDENCE = 0.9, COUNTED_FACE_WIDTH = 0.1;
+
+  /** Adds how the detected faces compare with the upload's rule, as the API does. */
+  private static void applyFaceRequirement(JsonObject result, JsonObject rule) {
+    long count = 0;
+    for (JsonElement element : result.getAsJsonArray("faces")) {
+      JsonObject face = element.getAsJsonObject();
+      if (face.get("confidence").getAsDouble() >= COUNTED_FACE_CONFIDENCE
+          && face.getAsJsonObject("box").get("width").getAsDouble() >= COUNTED_FACE_WIDTH) count++;
+    }
+    String reason = rule.has("min") && count < rule.get("min").getAsLong() ? "too-few"
+        : rule.has("max") && count > rule.get("max").getAsLong() ? "too-many" : null;
+    result.addProperty("requirement", reason == null ? "met" : "not-met");
+    if (reason != null) result.addProperty("unmetReason", reason);
   }
 
   /** The most earlier posts a reply's context may reference. */
@@ -2948,7 +2988,7 @@ final class MockApi {
     JsonObject moderation = asset.getAsJsonObject("classification").getAsJsonObject("moderation");
     String decision = str(moderation, "decision");
     String reason = moderation.get("pendingReview") instanceof JsonObject pending ? str(pending, "reason") : null;
-    boolean approved = ("allowed".equals(decision) || "limited".equals(decision)) && !"held".equals(reason) && !"uncertain".equals(reason);
+    boolean approved = ("allowed".equals(decision) || "limited".equals(decision)) && !unmetRule(asset) && !"held".equals(reason) && !"uncertain".equals(reason);
     if (!claiming || !approved || "removed".equals(str(asset.getAsJsonObject("content"), "status"))) return;
     long now = now();
     String id = str(asset, "id");
@@ -3008,7 +3048,7 @@ final class MockApi {
     JsonObject moderation = asset.getAsJsonObject("classification").getAsJsonObject("moderation");
     String decision = str(moderation, "decision");
     String reason = moderation.get("pendingReview") instanceof JsonObject pending ? str(pending, "reason") : null;
-    boolean approved = ("allowed".equals(decision) || "limited".equals(decision)) && !"held".equals(reason) && !"uncertain".equals(reason);
+    boolean approved = ("allowed".equals(decision) || "limited".equals(decision)) && !unmetRule(asset) && !"held".equals(reason) && !"uncertain".equals(reason);
     if (!approved) throw notRestorable("not-approved");
     String id = str(asset, "id");
     Set<String> seen = new HashSet<>(List.of(id));
@@ -3167,7 +3207,7 @@ final class MockApi {
         EventFact.of("reviewer-name", MockCalmLensServerClient.MOCK_API_KEY_REVIEWER_NAME, null)));
     if (!categories.isEmpty()) facts.add(EventFact.of("reviewer-categories", categoryList(categories), null));
     facts.add(EventFact.of("note", note, null));
-    recordEvent("asset." + decision, decision.equals("allowed") || decision.equals("limited") ? "low" : "high", API_KEY_ACTOR, asset, facts);
+    recordDecisionEvent(decision, API_KEY_ACTOR, asset, facts);
     if (reviewId != null) reviewCompleted(asset, reviewId, decision, true, categories, note);
     return asset;
   }
@@ -3526,6 +3566,8 @@ final class MockApi {
           throw new Failure(ErrorCodes.VALIDATION_INVALID_REQUEST);
         if (!"stored".equals(str(asset.getAsJsonObject("content"),"status"))) throw new Failure(ErrorCodes.ASSET_CONTENT_UNAVAILABLE);
         for (String key : List.of("personDetection","faceDetection")) {
+          // The face rule is for uploads and uploaders only.
+          if (features.has(key) && features.getAsJsonObject(key).has("require")) throw Failure.unknownField("features." + key, "require");
           if (!features.has(key) || !features.getAsJsonObject(key).get("enabled").getAsBoolean()) continue;
           if (result.has(key) && result.get(key).isJsonObject() && "evaluated".equals(str(result.getAsJsonObject(key),"status"))) continue;
           JsonObject detected = new JsonObject();
@@ -6771,6 +6813,7 @@ final class MockApi {
     String processing = str(classification, "status");
     if (bool(settings, "blockUnmoderatedAssets") && ("queued".equals(processing) || "processing".equals(processing)))
       return ViewerAvailability.NOT_AVAILABLE;
+    if (unmetRule(asset)) return ViewerAvailability.NOT_AVAILABLE;
     JsonObject moderation = classification.getAsJsonObject("moderation");
     String status = str(moderation, "decision");
     int base = REGIONAL_STATUS_RANK.getOrDefault(status == null ? "allowed" : status, 0);

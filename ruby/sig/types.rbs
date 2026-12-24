@@ -71,7 +71,9 @@ module CalmLens
   type processing_features_input = {
     ?ocr: { enabled: bool }?,
     ?person_detection: { enabled: bool }?,
-    ?face_detection: { enabled: bool, ?age_estimation: bool }?,
+    # `require` refuses delivery of an image whose face count is outside `min` to `max`; set at
+    # least one of them. `if_not_evaluated` is "refuse" when left out.
+    ?face_detection: { enabled: bool, ?age_estimation: bool, ?require: { ?min: Integer, ?max: Integer, ?if_not_evaluated: "refuse" | "accept" } }?,
     ?link_detection: { enabled: bool }?,
     # Preview. Prepares an adaptive stream (HLS) of audio or video, served at the `hls` resource and
     # played by the `embed` resource; needs `retain_content`. Left out, the project's

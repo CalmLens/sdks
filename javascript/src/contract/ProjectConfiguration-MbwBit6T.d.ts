@@ -1,4 +1,4 @@
-import { u as AssetMetadataValue } from "./Asset-DUI6m5lf.js";
+import { u as AssetMetadataValue } from "./Asset-Begf_7BG.js";
 import * as zod from "zod";
 declare const METADATA_FIELD_DEFINITION_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
@@ -56,6 +56,14 @@ declare const PUBLIC_UPLOADER_SCHEMA: zod.ZodObject<{
       faceDetection: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
         ageEstimation: zod.ZodOptional<zod.ZodBoolean>;
+        require: zod.ZodOptional<zod.ZodObject<{
+          min: zod.ZodOptional<zod.ZodNumber>;
+          max: zod.ZodOptional<zod.ZodNumber>;
+          ifNotEvaluated: zod.ZodOptional<zod.ZodEnum<{
+            accept: "accept";
+            refuse: "refuse";
+          }>>;
+        }, zod.core.$strict>>;
       }, zod.core.$strict>>>;
       linkDetection: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
@@ -116,6 +124,14 @@ declare const ENSURE_UPLOADER_SCHEMA: zod.ZodObject<{
       faceDetection: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
         ageEstimation: zod.ZodOptional<zod.ZodBoolean>;
+        require: zod.ZodOptional<zod.ZodObject<{
+          min: zod.ZodOptional<zod.ZodNumber>;
+          max: zod.ZodOptional<zod.ZodNumber>;
+          ifNotEvaluated: zod.ZodOptional<zod.ZodEnum<{
+            accept: "accept";
+            refuse: "refuse";
+          }>>;
+        }, zod.core.$strict>>;
       }, zod.core.$strict>>>;
       linkDetection: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
@@ -170,6 +186,14 @@ declare const CREATE_UPLOADER_BODY_SCHEMA: zod.ZodObject<{
       faceDetection: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
         ageEstimation: zod.ZodOptional<zod.ZodBoolean>;
+        require: zod.ZodOptional<zod.ZodObject<{
+          min: zod.ZodOptional<zod.ZodNumber>;
+          max: zod.ZodOptional<zod.ZodNumber>;
+          ifNotEvaluated: zod.ZodOptional<zod.ZodEnum<{
+            accept: "accept";
+            refuse: "refuse";
+          }>>;
+        }, zod.core.$strict>>;
       }, zod.core.$strict>>>;
       linkDetection: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
@@ -224,6 +248,14 @@ declare const UPDATE_UPLOADER_BODY_SCHEMA: zod.ZodObject<{
       faceDetection: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
         ageEstimation: zod.ZodOptional<zod.ZodBoolean>;
+        require: zod.ZodOptional<zod.ZodObject<{
+          min: zod.ZodOptional<zod.ZodNumber>;
+          max: zod.ZodOptional<zod.ZodNumber>;
+          ifNotEvaluated: zod.ZodOptional<zod.ZodEnum<{
+            accept: "accept";
+            refuse: "refuse";
+          }>>;
+        }, zod.core.$strict>>;
       }, zod.core.$strict>>>;
       linkDetection: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;

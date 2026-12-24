@@ -723,11 +723,6 @@ func (m *MockServerClient) recordReview(a calmlens.JSON, decision string, note a
 		m.appendHistory(a, calmlens.JSON{"type": string(calmlens.AssetHistoryContentRemoved), "at": m.options.Now(), "actor": historyActor(actor), "reason": "policy"})
 		m.recordLifecycleEvent(string(calmlens.EventAssetContentRemoved), a, actor, "")
 	}
-	// Like the event catalog: only allowing and limiting are low severity.
-	severity := string(calmlens.SeverityHigh)
-	if decision == OutcomeAllowed || decision == OutcomeLimited {
-		severity = string(calmlens.SeverityLow)
-	}
 	facts := []any{
 		calmlens.JSON{"key": string(calmlens.FactAssetType), "value": a["type"]},
 		calmlens.JSON{"key": string(calmlens.FactAssetName), "value": a["name"], "url": "https://calmlens.com/go/asset/" + text(a["id"])},
@@ -736,7 +731,7 @@ func (m *MockServerClient) recordReview(a calmlens.JSON, decision string, note a
 	if len(categories) > 0 {
 		facts = append(facts, calmlens.JSON{"key": string(calmlens.FactReviewerCategories), "value": categories})
 	}
-	m.addEvent("asset."+decision, severity, a, actor, facts)
+	m.addDecisionEvent(decision, a, actor, facts)
 	if review != nil && note != nil {
 		m.recordReviewCompleted(a, actor, review, decision, true, note, categories)
 	}
@@ -3511,8 +3506,64 @@ func (m *MockServerClient) decideWithFindings(a calmlens.JSON, decision *Decisio
 				delete(face.(map[string]any), "ageRange")
 			}
 		}
-		classification["faceDetection"] = calmlens.JSON{"status": string(calmlens.ResultEvaluated), "faces": faces}
+		result := calmlens.JSON{"status": string(calmlens.ResultEvaluated), "faces": faces}
+		if rule, set := asJSON(features["faceDetection"])["require"].(map[string]any); set {
+			maps.Copy(result, faceRequirementResult(rule, decision.faces))
+		}
+		classification["faceDetection"] = result
 	}
+}
+
+// A face counts towards an upload's rule from this confidence and share of the image's width.
+const (
+	countedFaceConfidence = 0.9
+	countedFaceWidth      = 0.1
+)
+
+// faceRequirementResult compares detected faces with an upload's rule, like the API's
+// evaluateFaceRequirement.
+func faceRequirementResult(rule calmlens.JSON, faces []any) calmlens.JSON {
+	count := 0.0
+	for _, face := range faces {
+		found := asJSON(face)
+		if number(found["confidence"]) >= countedFaceConfidence && number(asJSON(found["box"])["width"]) >= countedFaceWidth {
+			count++
+		}
+	}
+	unmet := calmlens.UnmetReason("")
+	if minimum, set := rule["min"]; set && count < number(minimum) {
+		unmet = calmlens.UnmetReasonTooFew
+	} else if maximum, set := rule["max"]; set && count > number(maximum) {
+		unmet = calmlens.UnmetReasonTooMany
+	}
+	if unmet == "" {
+		return calmlens.JSON{"requirement": string(calmlens.RequirementMet)}
+	}
+	return calmlens.JSON{"requirement": string(calmlens.RequirementNotMet), "unmetReason": string(unmet)}
+}
+
+// requirementNotMet reports an asset that doesn't meet its upload's rule, which isn't delivered.
+func requirementNotMet(a calmlens.JSON) bool {
+	return asJSON(section(a, "classification")["faceDetection"])["requirement"] == string(calmlens.RequirementNotMet)
+}
+
+// addDecisionEvent records the event of an asset's decision, like the API's decisionEvent: an
+// image short of its upload's rule is reported as that unless it is blocked or purged.
+func (m *MockServerClient) addDecisionEvent(decision string, a calmlens.JSON, actor calmlens.Actor, facts []any) {
+	// Like the event catalog: only allowing, limiting and an unmet rule are low severity.
+	event, severity := "asset."+decision, calmlens.SeverityHigh
+	if decision == OutcomeAllowed || decision == OutcomeLimited {
+		severity = calmlens.SeverityLow
+	}
+	if requirementNotMet(a) && decision != OutcomeBlocked && decision != OutcomePurged {
+		event, severity = string(calmlens.EventAssetRequirementNotMet), calmlens.SeverityLow
+		facts = append([]any{
+			calmlens.JSON{"key": string(calmlens.FactFeature), "value": "face-detection"},
+			calmlens.JSON{"key": string(calmlens.FactUnmetReason), "value": asJSON(section(a, "classification")["faceDetection"])["unmetReason"]},
+			calmlens.JSON{"key": string(calmlens.FactModerationStatus), "value": decision},
+		}, facts...)
+	}
+	m.addEvent(event, string(severity), a, actor, facts)
 }
 
 // requestAutoTagging is the auto-tag batch operation, like the API's requestAutoTagging: an asset
@@ -4013,12 +4064,7 @@ func (m *MockServerClient) recordDecisionEvents(a calmlens.JSON, decision *Decis
 		calmlens.JSON{"key": string(calmlens.FactAssetType), "value": a["type"]},
 		assetNameFact(a),
 	})
-	// Like the event catalog: only allowing and limiting are low severity.
-	severity := string(calmlens.SeverityHigh)
-	if status == OutcomeAllowed || status == OutcomeLimited {
-		severity = string(calmlens.SeverityLow)
-	}
-	m.addEvent("asset."+status, severity, a, automatedActor, []any{
+	m.addDecisionEvent(status, a, automatedActor, []any{
 		calmlens.JSON{"key": string(calmlens.FactFlaggedCategories), "value": flagged},
 		calmlens.JSON{"key": string(calmlens.FactAssetType), "value": a["type"]},
 		assetNameFact(a),
@@ -4640,7 +4686,7 @@ func (m *MockServerClient) settleVersion(a calmlens.JSON) {
 	moderation := section(section(a, "classification"), "moderation")
 	decision := text(moderation["decision"])
 	held := text(asJSON(moderation["pendingReview"])["reason"])
-	approved := (decision == OutcomeAllowed || decision == OutcomeLimited) && held != "held" && held != "uncertain"
+	approved := (decision == OutcomeAllowed || decision == OutcomeLimited) && held != "held" && held != "uncertain" && !requirementNotMet(a)
 	if !claiming || !approved || text(section(a, "content")["status"]) == string(calmlens.ContentStatusRemoved) {
 		return
 	}
@@ -4680,7 +4726,7 @@ func (m *MockServerClient) rollbackVersion(a calmlens.JSON, now int64) (calmlens
 	moderation := section(section(a, "classification"), "moderation")
 	decision := text(moderation["decision"])
 	held := text(asJSON(moderation["pendingReview"])["reason"])
-	if (decision != OutcomeAllowed && decision != OutcomeLimited) || held == "held" || held == "uncertain" {
+	if (decision != OutcomeAllowed && decision != OutcomeLimited) || held == "held" || held == "uncertain" || requirementNotMet(a) {
 		return nil, notRestorable("not-approved")
 	}
 	seen := map[string]bool{text(a["id"]): true}
@@ -5859,7 +5905,7 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 	stored := m.ImageStorage.Content[text(asset["id"])]
 	if resource == string(calmlens.ResourceOriginal) && stored == nil || section(asset, "upload")["status"] == "uploading" ||
 		moderation == string(calmlens.ModerationStatusBlocked) || moderation == string(calmlens.ModerationStatusPurged) ||
-		text(section(asset, "classification")["status"]) == string(calmlens.ClassificationStatusFailed) || m.withheldUnmoderated(asset) {
+		text(section(asset, "classification")["status"]) == string(calmlens.ClassificationStatusFailed) || m.withheldUnmoderated(asset) || requirementNotMet(asset) {
 		return notAvailable()
 	}
 	// Then the decision's regional outcomes for the viewer's region claim: a block refuses
@@ -6014,7 +6060,7 @@ func (m *MockServerClient) serveInfo(req *http.Request, asset calmlens.JSON, aut
 	case content["safetyHold"] != nil, section(asset, "upload")["status"] == "uploading",
 		moderation == string(calmlens.ModerationStatusBlocked), moderation == string(calmlens.ModerationStatusPurged),
 		text(classification["status"]) == string(calmlens.ClassificationStatusFailed), text(content["status"]) == string(calmlens.ContentStatusRemoved),
-		m.withheldUnmoderated(asset), regionRequired,
+		m.withheldUnmoderated(asset), requirementNotMet(asset), regionRequired,
 		regional == string(calmlens.ModerationStatusBlocked), regional == string(calmlens.ModerationStatusPurged):
 		availability = string(calmlens.AssetAvailabilityUnavailable)
 	case regional == string(calmlens.ModerationStatusAgeRestricted) && claims["ageConfirmed"] != true:

@@ -81,11 +81,15 @@ impl RegionalRefusal {
 /// The moderation status in force for the viewer the claims describe, like the CDN: a decision's
 /// regional outcomes (`classification.moderation.regions`) apply to viewers whose `region` claim
 /// names their jurisdiction, and the strictest one stricter than the asset's own status wins. An
-/// asset with such an outcome needs the claim. A refused viewer gets the reason instead.
+/// asset with such an outcome needs the claim. A refused viewer gets the reason instead, as does
+/// every viewer of an image that doesn't meet its upload's face rule.
 pub(super) fn viewer_status<'a>(
     asset: &'a Value,
     claims: &Value,
 ) -> Result<&'a str, RegionalRefusal> {
+    if asset["classification"]["faceDetection"]["requirement"] == "not-met" {
+        return Err(RegionalRefusal::NotAvailable);
+    }
     let moderation = &asset["classification"]["moderation"];
     let base = text(&moderation["decision"]);
     let stricter: Vec<(&str, &str)> = moderation["regions"]

@@ -130,6 +130,7 @@ module CalmLens
   class ProjectSettingsResource::Settings::Theme::Palette < Model; end
   class Uploader::ProcessingOptions::Features::FaceDetection < Model; end
   class Uploader::ProcessingOptions::Features::Streaming < Model; end
+  class Uploader::ProcessingOptions::Features::FaceDetection::Require < Model; end
 
   Asset.declare(
     id: ["id", nil],
@@ -738,6 +739,8 @@ module CalmLens
   Classification::FaceDetection.declare(
     status: ["status", nil],
     faces: ["faces", [:array, [:model, "CalmLens::Classification::FaceDetection::Face"]]],
+    requirement: ["requirement", nil],
+    unmet_reason: ["unmetReason", nil],
     reason: ["reason", nil]
   )
 
@@ -1147,11 +1150,18 @@ module CalmLens
 
   Uploader::ProcessingOptions::Features::FaceDetection.declare(
     enabled: ["enabled", nil],
-    age_estimation: ["ageEstimation", nil]
+    age_estimation: ["ageEstimation", nil],
+    require: ["require", [:model, "CalmLens::Uploader::ProcessingOptions::Features::FaceDetection::Require"]]
   )
 
   Uploader::ProcessingOptions::Features::Streaming.declare(
     enabled: ["enabled", nil],
     max_resolution: ["maxResolution", nil]
+  )
+
+  Uploader::ProcessingOptions::Features::FaceDetection::Require.declare(
+    min: ["min", nil],
+    max: ["max", nil],
+    if_not_evaluated: ["ifNotEvaluated", nil]
   )
 end

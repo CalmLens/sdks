@@ -1,4 +1,4 @@
-import { i as EventFacts, s as EventType } from "./EventCatalog-BclJUukX.js";
+import { i as EventFacts, s as EventType } from "./EventCatalog-CKkMiANL.js";
 import * as zod from "zod";
 declare const EVENT_RESOURCE_SCHEMA: zod.ZodObject<{
   kind: zod.ZodEnum<{
@@ -50,6 +50,7 @@ declare const EVENT_SCHEMA: zod.ZodObject<{
     "asset.region-restricted": "asset.region-restricted";
     "asset.replaced": "asset.replaced";
     "asset.reported": "asset.reported";
+    "asset.requirement-not-met": "asset.requirement-not-met";
     "asset.restored": "asset.restored";
     "asset.retried": "asset.retried";
     "asset.review-completed": "asset.review-completed";
@@ -140,6 +141,7 @@ declare const PUBLIC_EVENT_SCHEMA: zod.ZodObject<{
     "asset.region-restricted": "asset.region-restricted";
     "asset.replaced": "asset.replaced";
     "asset.reported": "asset.reported";
+    "asset.requirement-not-met": "asset.requirement-not-met";
     "asset.restored": "asset.restored";
     "asset.retried": "asset.retried";
     "asset.review-completed": "asset.review-completed";

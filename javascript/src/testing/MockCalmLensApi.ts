@@ -682,6 +682,46 @@ const duplicateExternalId = (holder: Asset) =>
  * Whether `asset` holds `externalId`, like the API: a trashed asset keeps its `externalId` but no
  * longer reserves it, and lookups by external ID skip it.
  */
+/** A face counts towards an upload's rule from this confidence and share of the image's width. */
+const COUNTED_FACE = { confidence: 0.9, width: 0.1 };
+
+/** Like evaluateFaceRequirement in the API: how detected faces compare with the upload's rule. */
+const faceRequirementResult = (
+  rule: { min?: number; max?: number },
+  faces: readonly { confidence: number; box: { width: number } }[],
+) => {
+  const count = faces.filter(
+    ({ confidence, box }) =>
+      confidence >= COUNTED_FACE.confidence && box.width >= COUNTED_FACE.width,
+  ).length;
+  if (count < Number(rule.min ?? 0))
+    return { requirement: "not-met", unmetReason: "too-few" } as const;
+  if (count > Number(rule.max ?? Number.POSITIVE_INFINITY))
+    return { requirement: "not-met", unmetReason: "too-many" } as const;
+  return { requirement: "met" } as const;
+};
+
+/** Like decisionEvent in the API: an image short of its upload's rule isn't reported as allowed. */
+const decisionEvent = (asset: Asset, status: string) => {
+  const faces = asset.classification.faceDetection;
+  if (faces?.requirement === "not-met" && status !== "blocked" && status !== "purged")
+    return {
+      type: "asset.requirement-not-met",
+      severity: "low",
+      facts: [
+        { key: "feature", value: "face-detection" },
+        { key: "unmet-reason", value: faces.unmetReason },
+        { key: "moderation-status", value: status },
+      ],
+    } as const;
+  return {
+    type: `asset.${status}`,
+    // Like the event catalog: only allowing and limiting are low severity.
+    severity: status === "allowed" || status === "limited" ? "low" : "high",
+    facts: [],
+  } as const;
+};
+
 const holdsExternalId = (asset: Asset, externalId: string | null | undefined) =>
   Boolean(externalId) && asset.externalId === externalId && !asset.trashedAt;
 
@@ -2566,16 +2606,17 @@ export class MockCalmLensApi {
       this.recordLifecycleEvent("asset.content-removed", stored, {
         actor: review ? MOCK_API_KEY_ACTOR : MOCK_REVIEWER_ACTOR,
       });
+    const outcome = decisionEvent(stored, decision);
     this.pushEvent(
       {
-        type: `asset.${decision}`,
-        // Like the event catalog: only allowing and limiting are low severity.
-        severity: decision === "allowed" || decision === "limited" ? "low" : "high",
-        title: `asset.${decision}`,
+        type: outcome.type,
+        severity: outcome.severity,
+        title: outcome.type,
         assetId: stored.id,
         // A decision through the API is the API key's; the test hook's is a reviewer's.
         actor: review ? MOCK_API_KEY_ACTOR : MOCK_REVIEWER_ACTOR,
         facts: [
+          ...outcome.facts,
           { key: "asset-type", value: stored.type },
           {
             key: "asset-name",
@@ -5266,6 +5307,7 @@ export class MockCalmLensApi {
     const { moderation } = asset.classification;
     const approved =
       (moderation.decision === "allowed" || moderation.decision === "limited") &&
+      asset.classification.faceDetection?.requirement !== "not-met" &&
       moderation.pendingReview?.reason !== "held" &&
       moderation.pendingReview?.reason !== "uncertain";
     if (!approved) throw notRestorable("not-approved");
@@ -5388,6 +5430,7 @@ export class MockCalmLensApi {
     );
     const approved =
       (moderation.decision === "allowed" || moderation.decision === "limited") &&
+      asset.classification.faceDetection?.requirement !== "not-met" &&
       moderation.pendingReview?.reason !== "held" &&
       moderation.pendingReview?.reason !== "uncertain";
     if (!claiming || !approved || asset.content.status === "removed") return asset;
@@ -6538,6 +6581,10 @@ export class MockCalmLensApi {
     // a face has its age range only when the upload asked for age estimation.
     const ocr = features?.ocr?.enabled === true ? decision.ocrFindings : undefined;
     const ages = features?.faceDetection?.ageEstimation === true;
+    const faces = (decision.faceFindings ?? []).map(({ ageRange, ...face }) =>
+      ages && ageRange ? { ...face, ageRange } : face,
+    );
+    const rule = features?.faceDetection?.require;
     return {
       ...next,
       ...(ocr?.text != null &&
@@ -6561,9 +6608,8 @@ export class MockCalmLensApi {
         ...(features?.faceDetection?.enabled === true && {
           faceDetection: {
             status: "evaluated",
-            faces: (decision.faceFindings ?? []).map(({ ageRange, ...face }) =>
-              ages && ageRange ? { ...face, ageRange } : face,
-            ),
+            faces,
+            ...(rule && faceRequirementResult(rule, faces)),
           },
         }),
       },
@@ -6860,6 +6906,7 @@ export class MockCalmLensApi {
     const flaggedCategories = decision.report()?.flaggedCategories ?? [];
     // A hash list match can block what the decision allowed.
     const status = asset.classification.moderation.decision ?? decision.status;
+    const outcome = decisionEvent(asset, status);
     this.automatedDecisions.set(asset.id, {
       type: "moderated",
       at: asset.classification.completedAt ?? this.now(),
@@ -6885,10 +6932,10 @@ export class MockCalmLensApi {
     this.pushEvent(
       {
         ...event,
-        type: `asset.${status}`,
-        // Like the event catalog: only allowing and limiting are low severity.
-        severity: status === "allowed" || status === "limited" ? "low" : "high",
+        type: outcome.type,
+        severity: outcome.severity,
         facts: [
+          ...outcome.facts,
           { key: "flagged-categories", value: flaggedCategories },
           { key: "asset-type", value: asset.type },
           assetNameFact(asset),
@@ -7082,6 +7129,12 @@ export class MockCalmLensApi {
         failureReason: asset.classification.failureReason,
         ...(uploader.revealDecision !== false && {
           moderation: { decision: asset.classification.moderation.decision },
+          ...(asset.classification.faceDetection?.requirement && {
+            faceDetection: {
+              requirement: asset.classification.faceDetection.requirement,
+              unmetReason: asset.classification.faceDetection.unmetReason,
+            },
+          }),
         }),
       },
     });
@@ -8479,6 +8532,8 @@ export class MockCalmLensApi {
     const processing =
       asset.classification.status === "queued" || asset.classification.status === "processing";
     if (settings.blockUnmoderatedAssets && processing)
+      return { availability: "unavailable", code: "asset/not-available" };
+    if (asset.classification.faceDetection?.requirement === "not-met")
       return { availability: "unavailable", code: "asset/not-available" };
     const status = asset.classification.moderation.decision;
     const base = REGIONAL_STATUS_RANK[status as keyof typeof REGIONAL_STATUS_RANK] ?? 0;

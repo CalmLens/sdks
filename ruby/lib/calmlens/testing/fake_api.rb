@@ -617,9 +617,9 @@ module CalmLens
         facts << { 'key' => 'reviewer-name', 'value' => API_KEY_REVIEWER_NAME } if by_api_key
         facts << { 'key' => 'reviewer-categories', 'value' => categories } unless categories.empty?
         facts << { 'key' => 'note', 'value' => note }
-        # Like the event catalog: only allowing and limiting are low severity.
-        add_event('type' => "asset.#{decision}", 'severity' => %w[allowed limited].include?(decision) ? 'low' : 'high',
-                  'title' => "asset.#{decision}", 'assetId' => item['id'], 'actor' => deep_copy(actor), 'facts' => facts)
+        type, severity, leading = decision_event(item, decision)
+        add_event('type' => type, 'severity' => severity, 'title' => type, 'assetId' => item['id'],
+                  'actor' => deep_copy(actor), 'facts' => leading + facts)
         review_completed(item, waiting, decision, true, categories, note) if by_api_key && waiting
         settle_version(item)
       end
@@ -1496,7 +1496,7 @@ module CalmLens
         moderation = item['classification']['moderation']
         claiming = item['versionExternalId'] && !item['externalId'] && !item['previousAssetId'] &&
                    !item['replacedByAssetId'] && !item['parentId'] && !item['trashedAt']
-        approved = %w[allowed limited].include?(moderation['decision']) &&
+        approved = %w[allowed limited].include?(moderation['decision']) && !requirement_not_met?(item) &&
                    !%w[held uncertain].include?(moderation.dig('pendingReview', 'reason'))
         return item unless claiming && approved && item['content']['status'] != 'removed'
 
@@ -1522,7 +1522,7 @@ module CalmLens
         not_restorable!('not-a-version') unless item['replacedByAssetId'] && external_id
         not_restorable!('content-removed') if item['content']['status'] == 'removed'
         moderation = item['classification']['moderation']
-        approved = %w[allowed limited].include?(moderation['decision']) &&
+        approved = %w[allowed limited].include?(moderation['decision']) && !requirement_not_met?(item) &&
                    !%w[held uncertain].include?(moderation.dig('pendingReview', 'reason'))
         not_restorable!('not-approved') unless approved
 
@@ -2789,13 +2789,46 @@ module CalmLens
       end
 
       def face_detection_result(decision, features)
+        rule = features['faceDetection']['require']
         if (reason = decision.feature_not_evaluated_reason('faceDetection'))
-          return { 'status' => 'not-evaluated', 'reason' => reason }
+          result = { 'status' => 'not-evaluated', 'reason' => reason }
+          return result unless rule
+
+          return result.merge(face_requirement(('not-evaluated' unless rule['ifNotEvaluated'] == 'accept')))
         end
 
         ages = features['faceDetection']['ageEstimation'] == true
         faces = (decision.face_findings || []).map { |face| ages ? face : face.except('ageRange') }
-        { 'status' => 'evaluated', 'faces' => faces }
+        result = { 'status' => 'evaluated', 'faces' => faces }
+        rule ? result.merge(face_requirement(unmet_face_count(rule, faces))) : result
+      end
+
+      # A face counts towards an upload's rule from 0.9 confidence and a tenth of the image's width.
+      def unmet_face_count(rule, faces)
+        count = faces.count { |face| face['confidence'] >= 0.9 && face.dig('box', 'width') >= 0.1 }
+        if count < (rule['min'] || 0) then 'too-few'
+        elsif rule['max'] && count > rule['max'] then 'too-many'
+        end
+      end
+
+      def face_requirement(unmet_reason)
+        unmet_reason ? { 'requirement' => 'not-met', 'unmetReason' => unmet_reason } : { 'requirement' => 'met' }
+      end
+
+      def requirement_not_met?(item) = item.dig('classification', 'faceDetection', 'requirement') == 'not-met'
+
+      # The type, severity and leading facts of the event a decision sends. Like the API, an image that
+      # doesn't meet its upload's rule isn't reported as allowed.
+      def decision_event(item, status)
+        if requirement_not_met?(item) && !%w[blocked purged].include?(status)
+          return ['asset.requirement-not-met', 'low',
+                  [{ 'key' => 'feature', 'value' => 'face-detection' },
+                   { 'key' => 'unmet-reason', 'value' => item.dig('classification', 'faceDetection', 'unmetReason') },
+                   { 'key' => 'moderation-status', 'value' => status }]]
+        end
+
+        # Like the event catalog: only allowing and limiting are low severity.
+        ["asset.#{status}", %w[allowed limited].include?(status) ? 'low' : 'high', []]
       end
 
       # What a decision reads of an asset's content: an image's bytes (else nil) and a text asset's
@@ -3067,11 +3100,10 @@ module CalmLens
                   'facts' => [{ 'key' => 'flagged-categories', 'value' => flagged },
                               { 'key' => 'moderation-status', 'value' => status },
                               { 'key' => 'asset-type', 'value' => item['type'] }, asset_name_fact(item)])
-        # Like the event catalog: only allowing and limiting are low severity.
-        add_event('type' => "asset.#{status}", 'severity' => %w[allowed limited].include?(status) ? 'low' : 'high',
-                  'assetId' => item['id'], 'actor' => deep_copy(AUTOMATED_ACTOR),
-                  'facts' => [{ 'key' => 'flagged-categories', 'value' => flagged },
-                              { 'key' => 'asset-type', 'value' => item['type'] }, asset_name_fact(item)])
+        type, severity, leading = decision_event(item, status)
+        add_event('type' => type, 'severity' => severity, 'assetId' => item['id'], 'actor' => deep_copy(AUTOMATED_ACTOR),
+                  'facts' => leading + [{ 'key' => 'flagged-categories', 'value' => flagged },
+                                        { 'key' => 'asset-type', 'value' => item['type'] }, asset_name_fact(item)])
         record_hash_match(item)
         review_joined(item)
       end
@@ -4935,7 +4967,8 @@ module CalmLens
       def availability(item, claims)
         moderation = item['classification']['moderation']['decision']
         if item['content']['safetyHold'] || item['upload']['status'] == 'uploading' || %w[blocked purged].include?(moderation) ||
-           item['classification']['status'] == 'failed' || moderation_pending?(item) || item['content']['status'] == 'removed'
+           item['classification']['status'] == 'failed' || moderation_pending?(item) || requirement_not_met?(item) ||
+           item['content']['status'] == 'removed'
           return 'unavailable'
         end
 
@@ -5011,7 +5044,8 @@ module CalmLens
       def refuse_delivery(item, resource, stored, params, authorised)
         moderation = item['classification']['moderation']['decision']
         if (resource == 'original' && stored.nil?) || item['upload']['status'] == 'uploading' ||
-           %w[blocked purged].include?(moderation) || item['classification']['status'] == 'failed' || moderation_pending?(item)
+           %w[blocked purged].include?(moderation) || item['classification']['status'] == 'failed' || moderation_pending?(item) ||
+           requirement_not_met?(item)
           return not_available
         end
 

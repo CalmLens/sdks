@@ -46,12 +46,12 @@ __all__ = [
     "ClassificationCategories", "ClassificationCategory", "ModerationCategory", "Content", "DetectedFace", "DetectedPerson", "EvaluatedCategoryResult",
     "EvaluatedFaceDetectionResult", "EvaluatedPersonDetectionResult", "EvaluatedQualifierResult", "Event", "EventFact", "EventResource", "EventResourceKind", "EventFactKey", "EventFactValue",
     "EventSeverity", "EventType", "KnownEventType", "KnownPolicyPresetId", "ModerationSource", "EventsPage",
-    "ExtractedText", "FaceDetectionFeatureOptions", "FaceDetectionResult", "FileMetadata", "FileMetadataLocation", "Folder",
+    "ExtractedText", "FaceDetectionFeatureOptions", "FaceDetectionRequirement", "FaceDetectionResult", "FileMetadata", "FileMetadataLocation", "Folder",
     "FolderPage", "AssetRendered", "AssetRenderedKind", "AssetHls", "AssetHlsRendition", "AssetCaptions", "StreamMaxResolution", "StreamingFeatureOptions",
     "AssetPreview", "AssetModerationTimeline", "AssetInfo", "AssetInfoContent", "AssetAvailability", "ImageTransformBorder",
     "ImageTransformDropShadow", "ImageTransformDuotone", "ImageTransformGravityPoint", "ImageTransformOptions", "ImageTransformOverlay", "ImageTransformSpriteOptions", "ImageTransformTrim", "ImageTransformTrimBorder", "InlineExtractedText", "Lens",
     "LensDefinition", "LensType", "Likelihood", "MediaClassificationSegment", "MediaSegmentSource",
-    "ModerationAction", "NotEvaluatedCategoryResult", "FeatureNotEvaluatedReason", "NotEvaluatedFeatureResult", "NotEvaluatedQualifierResult", "NotEvaluatedReason",
+    "ModerationAction", "NotEvaluatedCategoryResult", "NotEvaluatedFaceDetectionResult", "FeatureNotEvaluatedReason", "NotEvaluatedFeatureResult", "NotEvaluatedQualifierResult", "NotEvaluatedReason",
     "OcrFeatureOptions", "PartContent", "PartialCategoryResult", "PersonDetectionFeatureOptions", "PersonDetectionResult", "ProcessingFeatures",
     "ProcessingOptions", "QualifierResult", "QualifierResults", "SafetyHold", "SafetyHoldReason", "SearchMode",
     "SemanticStatus", "ServeInit", "SignedAssetUrl", "StoredExtractedText", "SignedClientToken", "Visibility",
@@ -69,7 +69,7 @@ __all__ = [
     "RetrieveProjectUsageOptions", "UsageMeterName", "UsagePeriod",
     "MetadataFieldType", "MetadataFieldIcon", "MetadataField", "MetadataFieldDefinition", "MetadataFieldsResource",
     "MetadataItemParams", "MetadataInput",
-    "AiGeneratedDetectionFeatureParams", "CategoryPolicySettingsParams", "CategorySettingsParams", "FaceDetectionFeatureParams", "LinkDetectionFeatureParams",
+    "AiGeneratedDetectionFeatureParams", "CategoryPolicySettingsParams", "CategorySettingsParams", "FaceDetectionFeatureParams", "FaceDetectionRequirementParams", "ClassifyFaceDetectionFeatureParams", "LinkDetectionFeatureParams",
     "ModerationContextItemParams", "ModerationContextParams", "OcrFeatureParams", "PersonDetectionFeatureParams",
     "PolicyRuleSnapshotParams", "PolicySettingsParams", "DetectionFeaturesParams", "ProcessingFeaturesParams", "ProcessingParams", "RemoteUrlRuleParams", "RemoteUrlRulePatch", "StreamingFeatureParams",
 ]
@@ -175,6 +175,7 @@ SemanticStatus = Union[Literal["disabled", "ready", "indexing", "unavailable"], 
 #: The event types this SDK version knows (request values, such as ``events.list`` ``types``).
 KnownEventType = Literal["asset.uploaded", "asset.classified", "asset.region-restricted", "asset.allowed",
                          "asset.limited", "asset.age-restricted", "asset.blocked", "asset.purged", "asset.failed",
+                         "asset.requirement-not-met",
                          "asset.progress-updated", "asset.media-ready", "asset.tagged", "asset.trashed", "asset.restored", "asset.deleted", "asset.replaced",
                          "asset.content-removed", "asset.retried",
                          "asset.review-requested", "asset.reported", "asset.review-completed", "asset.hash-matched",
@@ -209,7 +210,7 @@ EventFactKey = Union[Literal[
     "strikes", "signal", "outcome", "asset-id", "replaced-by-asset-id", "changes", "source", "name", "avatar-url",
     "reply-emails", "deleted-by", "thread-id", "thread-key", "thread-namespace", "post-id", "parent-id", "post-count", "post-count-sequence", "attachment-count", "removed-by", "imported", "skipped",
     "failed", "connection-id", "platform", "connection-name", "actions", "channel-id", "message-url",
-    "timed-out-until", "external-id", "test",
+    "timed-out-until", "external-id", "feature", "unmet-reason", "test",
 ], str]
 #: A registered fact value: text, an integer count, a time in epoch milliseconds (such as
 #: ``resumes-at``), a boolean, a list of values (such as ``flagged-categories``) or ``None``.
@@ -344,19 +345,44 @@ class PersonDetectionFeatureParams(TypedDict):
     enabled: bool
 
 
+class FaceDetectionRequirement(CalmLensObject):
+    """Preview. How many faces an upload's image must show; an image that doesn't meet it keeps its
+    moderation decision but isn't delivered."""
+    min: Optional[int]
+    max: Optional[int]
+    if_not_evaluated: Optional[Literal["refuse", "accept"]]
+
+
+class FaceDetectionRequirementParams(TypedDict, total=False):
+    """Preview. How many faces an upload's image must show; set ``min``, ``max`` or both (0 to 100).
+    An image that doesn't meet it keeps its moderation decision but isn't delivered.
+    ``if_not_evaluated`` says what happens when face detection can't run (default ``refuse``)."""
+    min: int
+    max: int
+    if_not_evaluated: Literal["refuse", "accept"]
+
+
 class FaceDetectionFeatureOptions(CalmLensObject):
     """Preview. Locate faces in images, optionally estimating an age range for each."""
     enabled: bool
     age_estimation: Optional[bool]
+    #: How many faces an upload's image must show, or ``None`` for no rule.
+    require: Optional[FaceDetectionRequirement]
 
 
 class _FaceDetectionFeatureParamsRequired(TypedDict):
     enabled: bool
 
 
-class FaceDetectionFeatureParams(_FaceDetectionFeatureParamsRequired, total=False):
-    """Preview. Locate faces in images, optionally estimating an age range for each."""
+class ClassifyFaceDetectionFeatureParams(_FaceDetectionFeatureParamsRequired, total=False):
+    """Preview. Face detection as ``assets.classify_features`` takes it, without a face rule."""
     age_estimation: bool
+
+
+class FaceDetectionFeatureParams(ClassifyFaceDetectionFeatureParams, total=False):
+    """Preview. Locate faces in images, optionally estimating an age range for each."""
+    #: A face rule, for uploads and uploaders.
+    require: FaceDetectionRequirementParams
 
 
 class LinkDetectionFeatureOptions(CalmLensObject):
@@ -438,7 +464,7 @@ class ProcessingFeatures(CalmLensObject):
 class DetectionFeaturesParams(TypedDict, total=False):
     """Detections available after upload."""
     person_detection: Optional[PersonDetectionFeatureParams]
-    face_detection: Optional[FaceDetectionFeatureParams]
+    face_detection: Optional[ClassifyFaceDetectionFeatureParams]
 
 
 class ProcessingFeaturesParams(TypedDict, total=False):
@@ -604,6 +630,17 @@ class EvaluatedPersonDetectionResult(CalmLensObject):
 class EvaluatedFaceDetectionResult(CalmLensObject):
     status: Literal["evaluated"]
     faces: list[DetectedFace]
+    #: Whether the image meets its upload's face rule; ``None`` without a rule.
+    requirement: Optional[Literal["met", "not-met"]]
+    #: Why the rule isn't met; ``None`` otherwise.
+    unmet_reason: Optional[Union[Literal["too-few", "too-many", "not-evaluated"], str]]
+
+
+class NotEvaluatedFaceDetectionResult(NotEvaluatedFeatureResult):
+    #: Whether the upload's face rule is met, as its ``ifNotEvaluated`` says; ``None`` without a rule.
+    requirement: Optional[Literal["met", "not-met"]]
+    #: Why the rule isn't met; ``None`` otherwise.
+    unmet_reason: Optional[Union[Literal["too-few", "too-many", "not-evaluated"], str]]
 
 
 class TextRegion(CalmLensObject):
@@ -664,7 +701,7 @@ class EvaluatedAiGeneratedDetectionResult(CalmLensObject):
 #: Person detection result; narrow on ``result["status"]`` before reading ``people``.
 PersonDetectionResult = Union[EvaluatedPersonDetectionResult, NotEvaluatedFeatureResult]
 #: Face detection result; narrow on ``result["status"]`` before reading ``faces``.
-FaceDetectionResult = Union[EvaluatedFaceDetectionResult, NotEvaluatedFeatureResult]
+FaceDetectionResult = Union[EvaluatedFaceDetectionResult, NotEvaluatedFaceDetectionResult]
 #: Link detection result; narrow on ``result["status"]`` before reading ``qrCodes`` and ``links``.
 LinkDetectionResult = Union[EvaluatedLinkDetectionResult, NotEvaluatedFeatureResult]
 #: AI provenance result; narrow on ``result["status"]`` before reading ``provenance``.

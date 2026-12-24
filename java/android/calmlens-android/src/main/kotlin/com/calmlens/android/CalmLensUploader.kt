@@ -115,8 +115,16 @@ public fun interface CalmLensFilePicker {
   public suspend fun pick(source: CalmLensFileSource, multiple: Boolean, accept: List<String>): List<PickedFile>
 }
 
-/** The uploader's outcome for one file. */
-public class UploadResult(public val assetId: String, public val decision: String?, public val file: PickedFile)
+/**
+ * The uploader's outcome for one file. [unmetFaceRequirement] says why the photo doesn't meet the
+ * uploader's face rule: `too-few`, `too-many` or `not-evaluated`, or null.
+ */
+public class UploadResult @JvmOverloads constructor(
+  public val assetId: String,
+  public val decision: String?,
+  public val file: PickedFile,
+  public val unmetFaceRequirement: String? = null,
+)
 
 /**
  * A file the uploader couldn't upload or have checked.
@@ -262,12 +270,13 @@ internal fun UploadRow(
   val radius = style.cornerRadius()
   val statusIndicator: Pair<ImageVector, Color>? = when {
     item.stage == Stage.FAILED -> CalmLensVectors.AlertCircle to style.dangerColor()
+    item.stage == Stage.COMPLETE && item.unmetFaceRequirement != null -> CalmLensVectors.AlertCircle to style.dangerColor()
     item.stage != Stage.COMPLETE || !item.revealed || item.decision == null -> null
     item.decision == "blocked" || item.decision == "purged" -> CalmLensVectors.AlertCircle to style.dangerColor()
     item.decision == "age-restricted" || item.decision == "limited" -> CalmLensVectors.AlertTriangle to style.warningColor()
     else -> CalmLensVectors.CheckCircle to style.successColor()
   }
-  val isRejected = item.stage == Stage.FAILED || (item.stage == Stage.COMPLETE && item.revealed && (item.decision == "blocked" || item.decision == "purged"))
+  val isRejected = item.stage == Stage.FAILED || (item.stage == Stage.COMPLETE && (item.unmetFaceRequirement != null || (item.revealed && item.isBlocked)))
   Column(
     Modifier.fillMaxWidth()
       .background(if (isRejected) style.dangerSurfaceColor() else (style.background ?: Color.Transparent), RoundedCornerShape(radius))
@@ -320,6 +329,8 @@ internal class UploadItem(val key: Int, val file: PickedFile) {
   var progress by mutableStateOf<Float?>(null)
   var decision by mutableStateOf<String?>(null)
   var revealed by mutableStateOf(false)
+  var unmetFaceRequirement by mutableStateOf<String?>(null)
+  val isBlocked get() = decision == "blocked" || decision == "purged"
   var errorCode by mutableStateOf<String?>(null)
 
   /** The asset, once uploaded. */
@@ -334,6 +345,7 @@ internal class UploadItem(val key: Int, val file: PickedFile) {
     stage == Stage.CHECKING -> messages["checking"]
     stage == Stage.FAILED -> messages.error(errorCode)
     unlisted -> messages["pickerUploadNotListed"]
+    unmetFaceRequirement != null && !isBlocked -> messages["face-detection/$unmetFaceRequirement"]
     else -> if (revealed) messages[decision ?: "pending"] else messages["submitted"]
   }
 }
@@ -412,10 +424,11 @@ internal class UploaderState(private val client: CalmLensAppClient) {
       }
       item.revealed = asset.decisionRevealed()
       item.decision = asset.decision()
+      item.unmetFaceRequirement = asset.unmetFaceRequirement()
       item.assetId = asset.id()
       item.stage = Stage.COMPLETE
-      val result = UploadResult(asset.id(), asset.decision(), file)
-      if (asset.decision() == "blocked" || asset.decision() == "purged") onRejected(result) else onUploaded(result)
+      val result = UploadResult(asset.id(), asset.decision(), file, asset.unmetFaceRequirement())
+      if (item.isBlocked || item.unmetFaceRequirement != null) onRejected(result) else onUploaded(result)
     } catch (failure: CalmLensException) {
       item.errorCode = failure.code
       item.stage = Stage.FAILED

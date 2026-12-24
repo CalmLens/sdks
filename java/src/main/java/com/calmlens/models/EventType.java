@@ -13,6 +13,7 @@ public enum EventType implements ApiEnum {
   ASSET_AGE_RESTRICTED("asset.age-restricted"),
   ASSET_BLOCKED("asset.blocked"),
   ASSET_PURGED("asset.purged"),
+  ASSET_REQUIREMENT_NOT_MET("asset.requirement-not-met"),
   ASSET_FAILED("asset.failed"),
   ASSET_PROGRESS_UPDATED("asset.progress-updated"),
   ASSET_MEDIA_READY("asset.media-ready"),

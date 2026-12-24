@@ -15,6 +15,7 @@ const (
 	EventAssetRegionRestricted     EventType = "asset.region-restricted"
 	EventAssetBlocked              EventType = "asset.blocked"
 	EventAssetPurged               EventType = "asset.purged"
+	EventAssetRequirementNotMet    EventType = "asset.requirement-not-met"
 	EventAssetFailed               EventType = "asset.failed"
 	EventAssetProgressUpdated      EventType = "asset.progress-updated"
 	EventAssetMediaReady           EventType = "asset.media-ready"
@@ -172,6 +173,8 @@ const (
 	FactMessageURL               EventFactKey = "message-url"
 	FactTimedOutUntil            EventFactKey = "timed-out-until"
 	FactTest                     EventFactKey = "test"
+	FactFeature                  EventFactKey = "feature"
+	FactUnmetReason              EventFactKey = "unmet-reason"
 )
 
 // EventFact is one registered fact of an event. URL, when present, is a stable link that opens
@@ -336,6 +339,19 @@ type AssetDecisionFacts struct {
 	AssetType         *AssetType `json:"asset-type"`
 	FlaggedCategories []Category `json:"flagged-categories"`
 	Note              *string    `json:"note"`
+}
+
+// AssetRequirementNotMetFacts are the facts of EventAssetRequirementNotMet, sent instead of the
+// decision's own event when an image doesn't meet its upload's rule and isn't blocked or purged.
+// Feature is "face-detection"; other values may be added. ModerationStatus is the asset's decision.
+type AssetRequirementNotMetFacts struct {
+	AssetName         *string          `json:"asset-name"`
+	AssetType         *AssetType       `json:"asset-type"`
+	FlaggedCategories []Category       `json:"flagged-categories"`
+	Note              *string          `json:"note"`
+	Feature           string           `json:"feature"`
+	UnmetReason       UnmetReason      `json:"unmet-reason"`
+	ModerationStatus  ModerationStatus `json:"moderation-status"`
 }
 
 // AssetFailedFacts are the facts of EventAssetFailed.

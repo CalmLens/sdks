@@ -5778,6 +5778,15 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
       }, zod.core.$strict>], "status">>;
       faceDetection: zod.ZodNullable<zod.ZodDiscriminatedUnion<[zod.ZodObject<{
         status: zod.ZodLiteral<"evaluated">;
+        requirement: zod.ZodOptional<zod.ZodEnum<{
+          met: "met";
+          "not-met": "not-met";
+        }>>;
+        unmetReason: zod.ZodOptional<zod.ZodEnum<{
+          "not-evaluated": "not-evaluated";
+          "too-few": "too-few";
+          "too-many": "too-many";
+        }>>;
         faces: zod.ZodArray<zod.ZodObject<{
           box: zod.ZodObject<{
             left: zod.ZodNumber;
@@ -5798,6 +5807,15 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
           "not-supported": "not-supported";
           unavailable: "unavailable";
         }>;
+        requirement: zod.ZodOptional<zod.ZodEnum<{
+          met: "met";
+          "not-met": "not-met";
+        }>>;
+        unmetReason: zod.ZodOptional<zod.ZodEnum<{
+          "not-evaluated": "not-evaluated";
+          "too-few": "too-few";
+          "too-many": "too-many";
+        }>>;
       }, zod.core.$strict>], "status">>;
       linkDetection: zod.ZodNullable<zod.ZodDiscriminatedUnion<[zod.ZodObject<{
         status: zod.ZodLiteral<"evaluated">;
@@ -11777,6 +11795,15 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
         }, zod.core.$strict>], "status">>;
         faceDetection: zod.ZodNullable<zod.ZodDiscriminatedUnion<[zod.ZodObject<{
           status: zod.ZodLiteral<"evaluated">;
+          requirement: zod.ZodOptional<zod.ZodEnum<{
+            met: "met";
+            "not-met": "not-met";
+          }>>;
+          unmetReason: zod.ZodOptional<zod.ZodEnum<{
+            "not-evaluated": "not-evaluated";
+            "too-few": "too-few";
+            "too-many": "too-many";
+          }>>;
           faces: zod.ZodArray<zod.ZodObject<{
             box: zod.ZodObject<{
               left: zod.ZodNumber;
@@ -11797,6 +11824,15 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
             "not-supported": "not-supported";
             unavailable: "unavailable";
           }>;
+          requirement: zod.ZodOptional<zod.ZodEnum<{
+            met: "met";
+            "not-met": "not-met";
+          }>>;
+          unmetReason: zod.ZodOptional<zod.ZodEnum<{
+            "not-evaluated": "not-evaluated";
+            "too-few": "too-few";
+            "too-many": "too-many";
+          }>>;
         }, zod.core.$strict>], "status">>;
         linkDetection: zod.ZodNullable<zod.ZodDiscriminatedUnion<[zod.ZodObject<{
           status: zod.ZodLiteral<"evaluated">;

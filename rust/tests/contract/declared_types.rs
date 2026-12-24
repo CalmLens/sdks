@@ -25,6 +25,11 @@ use std::{collections::BTreeSet, future::Future};
 /// Rust fields with no schema property, as `(type, field, reason)`.
 const SDK_FIELDS: &[(&str, &str, &str)] = &[
     (
+        "FaceDetectionOptions",
+        "require",
+        "Uploads and uploader settings only: `assets.classifyFeatures` shares the type and refuses it.",
+    ),
+    (
         "SubmitAsset",
         "content",
         "Upload payload: the README leaves upload payload fields out of options.",

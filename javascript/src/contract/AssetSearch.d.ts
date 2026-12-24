@@ -1,4 +1,4 @@
-import { f as AssetModerationStatus } from "./Asset-DUI6m5lf.js";
+import { f as AssetModerationStatus } from "./Asset-Begf_7BG.js";
 import * as zod from "zod";
 declare const ASSET_SEARCH_MATCH_FIELD_SCHEMA: zod.ZodEnum<{
   altText: "altText";
@@ -5812,6 +5812,15 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
       }, zod.core.$strict>], "status">>;
       faceDetection: zod.ZodNullable<zod.ZodDiscriminatedUnion<[zod.ZodObject<{
         status: zod.ZodLiteral<"evaluated">;
+        requirement: zod.ZodOptional<zod.ZodEnum<{
+          met: "met";
+          "not-met": "not-met";
+        }>>;
+        unmetReason: zod.ZodOptional<zod.ZodEnum<{
+          "not-evaluated": "not-evaluated";
+          "too-few": "too-few";
+          "too-many": "too-many";
+        }>>;
         faces: zod.ZodArray<zod.ZodObject<{
           box: zod.ZodObject<{
             left: zod.ZodNumber;
@@ -5832,6 +5841,15 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
           "not-supported": "not-supported";
           unavailable: "unavailable";
         }>;
+        requirement: zod.ZodOptional<zod.ZodEnum<{
+          met: "met";
+          "not-met": "not-met";
+        }>>;
+        unmetReason: zod.ZodOptional<zod.ZodEnum<{
+          "not-evaluated": "not-evaluated";
+          "too-few": "too-few";
+          "too-many": "too-many";
+        }>>;
       }, zod.core.$strict>], "status">>;
       linkDetection: zod.ZodNullable<zod.ZodDiscriminatedUnion<[zod.ZodObject<{
         status: zod.ZodLiteral<"evaluated">;

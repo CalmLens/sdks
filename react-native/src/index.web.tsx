@@ -240,6 +240,11 @@ export function CalmLensUploader({
               onRejected({
                 assetId: item.assetId,
                 decision: item.status ?? null,
+                unmetFaceRequirement:
+                  (item.unmetRequirement?.replace(
+                    "face-detection/",
+                    "",
+                  ) as UploadedFile["unmetFaceRequirement"]) ?? null,
                 name: item.file.name,
                 contentType: item.file.type || "application/octet-stream",
               })

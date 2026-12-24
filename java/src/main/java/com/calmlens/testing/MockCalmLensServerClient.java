@@ -944,8 +944,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     String name = MockApi.str(asset, "name"), type = MockApi.str(asset, "type");
     if (outcome == Outcome.PURGED)
       api.recordEvent("asset.content-removed", "low", MockApi.USER_ACTOR, asset, List.of(EventFact.of("asset-name", name, "https://calmlens.com/go/asset/" + assetId), EventFact.of("asset-type", type, null)));
-    // Like the event catalog: allowing and limiting are low severity.
-    api.recordEvent("asset." + outcome.value(), outcome == Outcome.ALLOWED || outcome == Outcome.LIMITED ? "low" : "high", MockApi.USER_ACTOR, asset, java.util.Arrays.asList(
+    api.recordDecisionEvent(outcome.value(), MockApi.USER_ACTOR, asset, java.util.Arrays.asList(
         EventFact.of("asset-type", type, null),
         EventFact.of("asset-name", name, "https://calmlens.com/go/asset/" + assetId), EventFact.of("note", null, null)));
     if (reviewId != null) api.reviewCompleted(asset, reviewId, outcome.value(), true, new com.google.gson.JsonArray(), null, MockApi.USER_ACTOR);

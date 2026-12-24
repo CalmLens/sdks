@@ -18,6 +18,10 @@ public struct UploadedAsset: Sendable, Equatable {
   public let decision: String?
   /// Whether the uploader reveals decisions to the reader.
   public let decisionRevealed: Bool
+  /// Why the photo doesn't meet the uploader's face rule, so it isn't delivered: `too-few`,
+  /// `too-many` or `not-evaluated`. Nil when it meets the rule, or the uploader has none or hides
+  /// decisions.
+  public let unmetFaceRequirement: String?
 
   /// Whether processing finished, either way.
   public var isSettled: Bool { classificationStatus == "completed" || classificationStatus == "failed" }
@@ -37,6 +41,9 @@ public struct UploadedAsset: Sendable, Equatable {
     failureReason = classification.string("failureReason")
     decision = moderation?.string("decision")
     decisionRevealed = moderation != nil
+    let faces = classification.object("faceDetection")
+    unmetFaceRequirement =
+      faces?.string("requirement") == "not-met" ? faces?.string("unmetReason") ?? "not-evaluated" : nil
   }
 }
 

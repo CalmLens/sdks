@@ -80,4 +80,6 @@ final class EventFact extends CalmLensObject
     public const KEY_CHANNEL_ID = 'channel-id';
     public const KEY_MESSAGE_URL = 'message-url';
     public const KEY_TIMED_OUT_UNTIL = 'timed-out-until';
+    public const KEY_FEATURE = 'feature';
+    public const KEY_UNMET_REASON = 'unmet-reason';
 }
