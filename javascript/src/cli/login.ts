@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -17,10 +18,23 @@ export interface StoredCredentials {
   apiKey: string;
   projectId: string;
   apiUrl: string;
+  /** The project name of the configuration file `calmlens apply` signed in for. */
+  project?: string;
 }
 
 /** A profile name: letters, digits, `-` and `_`, as `--profile` and `CALMLENS_PROFILE` take it. */
 export const PROFILE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+
+/** The profile `plan` and `apply` keep the login of a file's `project` under. */
+export const projectProfile = (project: string) =>
+  project
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, 64)
+    .replace(/^-|-$/g, "") ||
+  `project-${createHash("sha256").update(project).digest("hex").slice(0, 12)}`;
 
 /**
  * Where a profile's login is kept: `credentials.json` for the default profile, and
@@ -101,6 +115,10 @@ const post = async (url: string, form: Record<string, string>) => {
 export const login = async (options: {
   apiUrl: string;
   readOnly: boolean;
+  /** Also ask to change the project's configuration, which `plan` and `apply` need. */
+  configure?: boolean;
+  /** The project a configuration file names, to create or choose while approving. */
+  project?: string;
   openBrowser: boolean;
   write: (text: string) => void;
   sleep?: (ms: number) => Promise<void>;
@@ -110,7 +128,8 @@ export const login = async (options: {
   const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const started = await post(oauthUrl(options.apiUrl, "/oauth/device/code"), {
     client_id: CLI_OAUTH_CLIENT_ID,
-    scope: options.readOnly ? "read" : "read write",
+    scope: options.readOnly ? "read" : options.configure ? "read write configure" : "read write",
+    ...(options.project !== undefined && { project_name: options.project }),
   });
   if (!started.ok)
     throw new Error(started.body.error_description ?? "CalmLens didn't start the sign-in.");
@@ -139,6 +158,7 @@ export const login = async (options: {
         apiKey: polled.body.access_token as string,
         projectId: polled.body.project_id as string,
         apiUrl: options.apiUrl,
+        ...(options.project !== undefined && { project: options.project }),
       };
       await writeCredentials(credentials, options.profile);
       return credentials;
@@ -152,7 +172,7 @@ export const login = async (options: {
       polled.body.error === "access_denied"
         ? "The sign-in was declined."
         : polled.body.error === "expired_token"
-          ? "The code expired. Run `calmlens login` again."
+          ? "The code expired. Run the command again."
           : (polled.body.error_description ?? "The sign-in failed."),
     );
   }

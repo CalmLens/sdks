@@ -15,7 +15,9 @@ import {
 import {
   applyConfiguration,
   ConfigurationError,
+  type ConfigurationFile,
   formatPlan,
+  newProjectPlan,
   parseConfiguration,
   planConfiguration,
   readConfigurationState,
@@ -34,6 +36,7 @@ import {
   login,
   logout,
   PROFILE_PATTERN,
+  projectProfile,
   readCredentials,
 } from "./login";
 import {
@@ -127,6 +130,21 @@ const describeError = (error: unknown) => {
   return error instanceof Error ? error.message : String(error);
 };
 
+/** The configuration file `plan` and `apply` read, checked before anything is signed in to. */
+const readConfiguration = async (path = "calmlens.config.json"): Promise<ConfigurationFile> => {
+  let text: string;
+  try {
+    text = await readFile(path, "utf8");
+  } catch {
+    return fail(`Couldn't read ${path}. Pass --config <path> to use another file.`);
+  }
+  try {
+    return parseConfiguration(text, path);
+  } catch (error) {
+    return fail(describeError(error), errorCode(error));
+  }
+};
+
 const main = async () => {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -141,6 +159,7 @@ const main = async () => {
       interval: { type: "string" },
       "api-url": { type: "string" },
       "read-only": { type: "boolean" },
+      configure: { type: "boolean" },
       config: { type: "string" },
       prune: { type: "boolean" },
       "no-browser": { type: "boolean" },
@@ -192,7 +211,7 @@ const main = async () => {
   jsonOutput = json;
   // Human-readable messages go to stderr with --json, so stdout holds only JSON.
   const say = (text: string) => (json ? process.stderr : process.stdout).write(text);
-  const profile = values.profile ?? (process.env.CALMLENS_PROFILE?.trim() || undefined);
+  let profile = values.profile ?? (process.env.CALMLENS_PROFILE?.trim() || undefined);
   if (profile !== undefined && !PROFILE_PATTERN.test(profile)) {
     fail(`"${profile}" isn't a profile name: use letters, digits, - and _, up to 64 characters.`);
   }
@@ -204,11 +223,13 @@ const main = async () => {
   }
 
   if (command === "login") {
+    if (values["read-only"] && values.configure) fail("Use --read-only or --configure, not both.");
     try {
       const credentials = await login({
         profile,
         apiUrl: values["api-url"] ?? process.env.CALMLENS_BASE_URL ?? DEFAULT_API_URL,
         readOnly: Boolean(values["read-only"]),
+        configure: Boolean(values.configure),
         openBrowser: !values["no-browser"],
         write: (text) => process.stdout.write(text),
       });
@@ -260,7 +281,52 @@ const main = async () => {
   // An explicit key or project wins; otherwise the login's key, project and API URL go together.
   const explicitKey = values["api-key"] ?? process.env.CALMLENS_API_KEY;
   const explicitProject = values["project-id"] ?? process.env.CALMLENS_PROJECT_ID;
-  const stored = explicitKey || explicitProject ? undefined : await readCredentials(profile);
+  const configuration =
+    command === "plan" || command === "apply" ? await readConfiguration(values.config) : undefined;
+  // A file that names its project uses that project's own login, never whichever is the default.
+  const fileProject = explicitKey || explicitProject ? undefined : configuration?.project;
+  const chosenProfile = profile;
+  if (fileProject !== undefined) profile ??= projectProfile(fileProject);
+  let stored = explicitKey || explicitProject ? undefined : await readCredentials(profile);
+  if (fileProject !== undefined) {
+    if (stored && !chosenProfile && stored.project !== fileProject)
+      fail(
+        `The "${profile}" login wasn't made for project "${fileProject}". Pass --profile <name> to choose the login to use, or run \`calmlens logout --profile ${profile}\` first.`,
+      );
+    if (!stored && command === "plan") {
+      const plan = newProjectPlan(fileProject);
+      say(formatPlan(plan));
+      say(
+        `You aren't signed in to "${fileProject}", so nothing else is compared yet. \`calmlens apply\` opens your browser to create it, or to choose it if it exists.\n`,
+      );
+      if (json) printJson({ ...plan, applied: false });
+      if (values["detailed-exitcode"]) process.exitCode = 2;
+      return;
+    }
+    if (!stored) {
+      if (process.env.CI)
+        fail(
+          "Set CALMLENS_API_KEY and CALMLENS_PROJECT_ID to apply from CI: creating a project needs someone to approve it in a browser.",
+        );
+      say(`Sign in to create project "${fileProject}", or to choose it if it exists.\n`);
+      try {
+        stored = await login({
+          profile,
+          project: fileProject,
+          configure: true,
+          apiUrl: values["api-url"] ?? process.env.CALMLENS_BASE_URL ?? DEFAULT_API_URL,
+          readOnly: false,
+          openBrowser: !values["no-browser"],
+          write: say,
+        });
+      } catch (error) {
+        fail(`Sign-in failed: ${describeError(error)}`, errorCode(error));
+      }
+      say(
+        `Signed in to project ${stored?.projectId}. Use --profile ${profile} for other commands in this project.\n`,
+      );
+    }
+  }
   if (profile !== undefined && !stored && !(explicitKey && explicitProject)) {
     fail(`No login for profile "${profile}". Run \`calmlens login --profile ${profile}\`.`);
   }
@@ -384,16 +450,9 @@ const main = async () => {
     return;
   }
 
-  if (command === "plan" || command === "apply") {
-    const path = values.config ?? "calmlens.config.json";
-    let text: string;
+  if (configuration) {
+    const config = configuration;
     try {
-      text = await readFile(path, "utf8");
-    } catch {
-      return fail(`Couldn't read ${path}. Pass --config <path> to use another file.`);
-    }
-    try {
-      const config = parseConfiguration(text, path);
       const state = await readConfigurationState(client, config);
       const plan = planConfiguration(config, state, { prune: Boolean(values.prune) });
       say(formatPlan(plan));
@@ -411,6 +470,11 @@ const main = async () => {
       if (error instanceof CalmLensError && error.code.endsWith("/revision-conflict"))
         fail(
           `${describeError(error)}\nSomething changed since it was read. Run \`calmlens ${command}\` again to see the latest differences.`,
+          errorCode(error),
+        );
+      if (error instanceof CalmLensError && error.status === 403 && stored)
+        fail(
+          `${describeError(error)}\nThis login can't read or change everything the file lists. Run \`calmlens login --configure${profile ? ` --profile ${profile}` : ""}\`, or ask the project's owner for the Configurator role.`,
           errorCode(error),
         );
       fail(

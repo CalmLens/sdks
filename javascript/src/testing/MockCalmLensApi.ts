@@ -3494,6 +3494,8 @@ export class MockCalmLensApi {
 
   private assignPolicy(body: Record<string, unknown>): Policy {
     const policy = this.findPolicy(String(body.policyId));
+    // The project's policy is stored with its settings, so assigning one moves their revision.
+    if (this.projectPolicyId !== policy.id) this.settingsRevision += 1;
     this.projectPolicyId = policy.id;
     return this.toPolicy(policy);
   }

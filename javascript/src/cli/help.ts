@@ -21,9 +21,10 @@ const JSON_COMMANDS = ["listen", "trigger", "plan", "apply", "ping", "comments",
 
 const COMMANDS: Record<CliCommand, { usage: string; description: string }> = {
   login: {
-    usage: "calmlens login [--read-only] [--no-browser] [--profile <name>]",
+    usage: "calmlens login [--read-only | --configure] [--no-browser] [--profile <name>]",
     description: `Sign in through your browser and choose a project. The CLI keeps the key it
-receives, so listen and trigger need no API key or project ID.`,
+receives, so listen and trigger need no API key or project ID. plan and apply
+need --configure, unless the file names its project.`,
   },
   logout: {
     usage: "calmlens logout [--profile <name>]",
@@ -53,12 +54,15 @@ triggers harassment.`,
     usage: "calmlens plan [--config <path>] [--prune] [--detailed-exitcode]",
     description: `Compare calmlens.config.json with the project: its policies (by name, with the
 project's policy), uploaders (by key), lenses (by identifier), metadata
-fields (by ID) and settings. Prints what apply would change and changes nothing.`,
+fields (by ID) and settings. Prints what apply would change and changes nothing.
+A file with a "project" name uses that project's own login.`,
   },
   apply: {
     usage: "calmlens apply [--config <path>] [--prune]",
     description: `Make the changes plan prints. Each is sent with the revision just read, so a
 change made meanwhile in the portal or by another deploy is refused, not lost.
+If the file names a "project" you haven't signed in to, your browser opens to
+create it, or to choose it if it exists.
 See https://calmlens.com/docs/guides/configuration-as-code.`,
   },
   ping: {
@@ -135,9 +139,14 @@ const OPTIONS: CliOption[] = [
     commands: ["login"],
   },
   {
+    flag: "--configure",
+    description: "Also ask to change the project's configuration, as plan and apply need",
+    commands: ["login"],
+  },
+  {
     flag: "--no-browser",
     description: "Print the link instead of opening it",
-    commands: ["login"],
+    commands: ["login", "apply"],
   },
   {
     flag: "--test-key <key>",

@@ -43,6 +43,8 @@ export type MetadataFieldConfig = Omit<MetadataField, "id">;
 
 export interface ConfigurationFile {
   $schema?: string;
+  /** The project's name: `calmlens apply` signs in to it, creating it if there's none. */
+  project?: string;
   /** The organisation's policies this project uses, by name. */
   policies?: Record<string, PolicyDefinition>;
   /** The name of the policy the project moderates with. */
@@ -56,7 +58,18 @@ export interface ConfigurationFile {
 
 export class ConfigurationError extends Error {}
 
-const SECTIONS = ["policies", "policy", "uploaders", "lenses", "metadataFields", "settings"];
+const SECTIONS = [
+  "project",
+  "policies",
+  "policy",
+  "uploaders",
+  "lenses",
+  "metadataFields",
+  "settings",
+];
+
+/** The longest project name CalmLens takes. */
+const PROJECT_NAME_LENGTH = 100;
 
 /** A lens's identifier, as its CDN URLs name it after `@`. */
 const LENS_IDENTIFIER = /^[a-z0-9-]{1,50}$/;
@@ -434,6 +447,14 @@ export const parseConfiguration = (
       if (!isObject(item))
         throw new ConfigurationError(`${source}: ${section} "${name}" must be an object.`);
   }
+  if (value.project !== undefined) {
+    const name = typeof value.project === "string" ? value.project.trim() : "";
+    if (!name || name.length > PROJECT_NAME_LENGTH)
+      throw new ConfigurationError(
+        `${source}: "project" must be the project's name, up to ${PROJECT_NAME_LENGTH} characters.`,
+      );
+    value.project = name;
+  }
   if (value.policy !== undefined && typeof value.policy !== "string")
     throw new ConfigurationError(`${source}: "policy" must be a policy name.`);
   const config = value as ConfigurationFile;
@@ -503,6 +524,7 @@ const canonical = (value: unknown): string =>
 const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
 
 export type ChangeKind =
+  | "project"
   | "policy"
   | "assignment"
   | "metadataField"
@@ -525,6 +547,7 @@ export interface ConfigurationPlan {
 }
 
 const LABELS: Record<ChangeKind, string> = {
+  project: "project",
   policy: "policy",
   assignment: "project policy",
   metadataField: "metadata field",
@@ -671,6 +694,12 @@ export const planConfiguration = (
   return { changes, unchanged };
 };
 
+/** The plan before the file's project is signed in to: nothing else can be compared yet. */
+export const newProjectPlan = (project: string): ConfigurationPlan => ({
+  changes: [{ kind: "project", action: "create", name: project }],
+  unchanged: 0,
+});
+
 /** The plan as `calmlens plan` prints it. */
 export const formatPlan = (plan: ConfigurationPlan): string => {
   const items = (count: number) => `${count} item${count === 1 ? "" : "s"}`;
@@ -739,11 +768,6 @@ export const applyConfiguration = async (
     log(`Created policy "${change.name}".`);
   }
 
-  for (const change of changes("assignment")) {
-    await client.policies.assign({ policyId: policyIdOf(change.name) });
-    log(`The project now moderates with policy "${change.name}".`);
-  }
-
   // Metadata fields and settings share one revision: each change sends the one it last saw.
   let revision = state.settingsRevision;
   const fields = changes("metadataField");
@@ -769,6 +793,12 @@ export const applyConfiguration = async (
       settings: config.settings as never,
     });
     log("Saved the project settings.");
+  }
+
+  // After the settings: assigning a policy also moves the revision they share.
+  for (const change of changes("assignment")) {
+    await client.policies.assign({ policyId: policyIdOf(change.name) });
+    log(`The project now moderates with policy "${change.name}".`);
   }
 
   const lenses = changes("lens");

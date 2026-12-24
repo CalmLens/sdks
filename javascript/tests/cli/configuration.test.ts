@@ -48,6 +48,12 @@ const apply = async (client: MockCalmLensServerClient, file: ConfigurationFile, 
   return plan;
 };
 
+test("a file names its project with text CalmLens accepts as a name", () => {
+  expect(parseConfiguration('{"project":" Acme "}').project).toBe("Acme");
+  for (const project of [1, "", "  ", "a".repeat(101)])
+    expect(() => parseConfiguration(JSON.stringify({ project }))).toThrow(ConfigurationError);
+});
+
 test("apply makes what the file lists, then plan finds nothing to change", async () => {
   const { client } = await newClient();
   const config = configFor();

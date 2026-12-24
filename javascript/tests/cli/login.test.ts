@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -147,6 +147,105 @@ test("signs in with a device code, uses the stored key, then revokes it on logou
   } finally {
     server.stop(true);
     await rm(configDir, { recursive: true, force: true });
+    await cleanup();
+  }
+}, 60_000);
+
+test("apply signs in to the project its file names, and keeps that login for the file", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "calmlens-apply-test-"));
+  const { command, cleanup } = await buildCli("node");
+  const deviceForms: Record<string, string>[] = [];
+  const reads: { path: string; key: string | null }[] = [];
+  let refuse = false;
+  const server = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      const { pathname } = new URL(request.url);
+      if (pathname === "/oauth/device/code") {
+        deviceForms.push(Object.fromEntries(new URLSearchParams(await request.text())));
+        return Response.json({
+          device_code: "device-1",
+          user_code: "BCDF-GHJK",
+          verification_uri: "https://calmlens.test/device",
+          interval: 0,
+        });
+      }
+      if (pathname === "/oauth/token")
+        return Response.json({ access_token: issuedKey, project_id: projectId });
+      reads.push({ path: pathname, key: request.headers.get("x-api-key") });
+      return refuse
+        ? Response.json({ code: "permission/denied", message: "Denied." }, { status: 403 })
+        : Response.json({ items: [], hasMore: false, nextCursor: null });
+    },
+  });
+  const config = join(directory, "calmlens.config.json");
+  const run = async (args: string[], env: Record<string, string> = {}) => {
+    const child = Bun.spawn([...command, ...args, "--config", config, "--json"], {
+      env: {
+        ...Object.fromEntries(
+          Object.entries(Bun.env).filter(([key]) => !key.startsWith("CALMLENS_") && key !== "CI"),
+        ),
+        CALMLENS_CONFIG_DIR: directory,
+        CALMLENS_BASE_URL: `${server.url}v1`,
+        ...env,
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr, exitCode] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    return { result: JSON.parse(stdout), stderr, exitCode };
+  };
+  try {
+    await writeFile(config, JSON.stringify({ project: "Acme Café", uploaders: {} }));
+
+    // Planning never signs in, so it can't create anything.
+    const planned = await run(["plan", "--detailed-exitcode"]);
+    expect(planned.exitCode).toBe(2);
+    expect(planned.result).toEqual({
+      changes: [{ kind: "project", action: "create", name: "Acme Café" }],
+      unchanged: 0,
+      applied: false,
+    });
+    expect((await run(["apply", "--no-browser"], { CI: "true" })).exitCode).toBe(1);
+    expect(deviceForms).toEqual([]);
+
+    expect((await run(["apply", "--no-browser"])).exitCode).toBe(0);
+    expect(deviceForms).toEqual([
+      {
+        client_id: CLI_OAUTH_CLIENT_ID,
+        scope: "read write configure",
+        project_name: "Acme Café",
+      },
+    ]);
+    const uploaders = { path: `/v1/projects/${projectId}/uploaders`, key: issuedKey };
+    expect(reads).toEqual([uploaders]);
+    expect(
+      JSON.parse(await readFile(join(directory, "credentials-acme-cafe.json"), "utf8")),
+    ).toMatchObject({ projectId, project: "Acme Café" });
+
+    // The next run uses the saved login.
+    expect((await run(["plan"])).exitCode).toBe(0);
+    expect(reads).toEqual([uploaders, uploaders]);
+    expect(deviceForms).toHaveLength(1);
+
+    refuse = true;
+    const refused = await run(["plan"]);
+    expect(refused.exitCode).toBe(1);
+    expect(refused.stderr).toContain("login --configure --profile acme-cafe");
+    refuse = false;
+
+    // Another project whose name gives the same profile never gets this login.
+    await writeFile(config, JSON.stringify({ project: "Acme Cafe", uploaders: {} }));
+    const sent = reads.length;
+    expect((await run(["apply", "--no-browser"])).exitCode).toBe(1);
+    expect(reads).toHaveLength(sent);
+  } finally {
+    server.stop(true);
+    await rm(directory, { recursive: true, force: true });
     await cleanup();
   }
 }, 60_000);
