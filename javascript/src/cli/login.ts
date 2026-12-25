@@ -8,6 +8,7 @@ import {
   DEVICE_CODE_GRANT_TYPE,
   DEVICE_POLL_INTERVAL_SECONDS,
 } from "../contract/AgentAccessConstants.js";
+import { PLAIN, type Style } from "./style";
 
 // `calmlens login` signs in through the browser with the OAuth device flow and keeps the key it
 // receives (a project API key holding part of the person's access) in the user's config directory.
@@ -20,6 +21,8 @@ export interface StoredCredentials {
   apiUrl: string;
   /** The project name of the configuration file `calmlens apply` signed in for. */
   project?: string;
+  /** What the person approved (`read`, `write`, `configure`), when CalmLens said. */
+  scopes?: string[];
 }
 
 /** A profile name: letters, digits, `-` and `_`, as `--profile` and `CALMLENS_PROFILE` take it. */
@@ -121,10 +124,12 @@ export const login = async (options: {
   project?: string;
   openBrowser: boolean;
   write: (text: string) => void;
+  style?: Style;
   sleep?: (ms: number) => Promise<void>;
   /** The profile to keep the login under; the default profile when left out. */
   profile?: string;
 }): Promise<StoredCredentials> => {
+  const style = options.style ?? PLAIN;
   const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const started = await post(oauthUrl(options.apiUrl, "/oauth/device/code"), {
     client_id: CLI_OAUTH_CLIENT_ID,
@@ -137,9 +142,9 @@ export const login = async (options: {
   // The person types the code on the page, so they approve only a sign-in they started here.
   options.write(
     [
-      `Your code: ${user_code}`,
-      `Enter it at ${verification_uri}`,
-      "Waiting for approval…",
+      `Your code: ${style.bold(user_code)}`,
+      `Enter it at ${style.cyan(verification_uri)}`,
+      style.dim("Waiting for approval…"),
       "",
     ].join("\n"),
   );
@@ -159,6 +164,7 @@ export const login = async (options: {
         projectId: polled.body.project_id as string,
         apiUrl: options.apiUrl,
         ...(options.project !== undefined && { project: options.project }),
+        ...(typeof polled.body.scope === "string" && { scopes: polled.body.scope.split(" ") }),
       };
       await writeCredentials(credentials, options.profile);
       return credentials;

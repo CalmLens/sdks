@@ -7,6 +7,7 @@ import type {
   Uploader,
   UploaderDefinition,
 } from "../server";
+import { PLAIN, type Style } from "./style";
 
 // `calmlens plan` and `calmlens apply`: one declarative file per project lists its policies (with
 // the project's assignment), uploaders, lenses, metadata fields and settings, by name. A
@@ -695,22 +696,27 @@ export const newProjectPlan = (project: string): ConfigurationPlan => ({
 });
 
 /** The plan as `calmlens plan` prints it. */
-export const formatPlan = (plan: ConfigurationPlan): string => {
+export const formatPlan = (plan: ConfigurationPlan, style: Style = PLAIN): string => {
   const items = (count: number) => `${count} item${count === 1 ? "" : "s"}`;
   if (!plan.changes.length) {
     const verb = plan.unchanged === 1 ? "matches" : "match";
     return `No changes: ${items(plan.unchanged)} already ${verb} the file.\n`;
   }
   const symbol = { create: "+", update: "~", delete: "-" } as const;
+  const color = { create: style.green, update: style.yellow, delete: style.red } as const;
   const lines = plan.changes.map((change) => {
     const subject =
       change.kind === "settings" ? LABELS.settings : `${LABELS[change.kind]} "${change.name}"`;
     const fields = change.fields?.length ? ` (${change.fields.join(", ")})` : "";
-    return `  ${symbol[change.action]} ${subject}${fields}`;
+    return `  ${color[change.action](symbol[change.action])} ${subject}${style.dim(fields)}`;
   });
   const count = (action: Change["action"]) =>
     plan.changes.filter((change) => change.action === action).length;
-  return `${lines.join("\n")}\n\n${count("create")} to create, ${count("update")} to update, ${count("delete")} to delete, ${plan.unchanged} unchanged.\n`;
+  const total = (action: Change["action"]) => {
+    const text = `${count(action)} to ${action}`;
+    return count(action) ? color[action](text) : text;
+  };
+  return `${lines.join("\n")}\n\n${total("create")}, ${total("update")}, ${total("delete")}, ${plan.unchanged} unchanged.\n`;
 };
 
 /**

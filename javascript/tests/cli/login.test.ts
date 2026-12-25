@@ -100,6 +100,7 @@ test("signs in with a device code, uses the stored key, then revokes it on logou
       apiKey: issuedKey,
       projectId,
       apiUrl,
+      scopes: ["read"],
     });
     // Only this account can read the key. Windows has no POSIX modes; its user profile is private.
     if (process.platform !== "win32")

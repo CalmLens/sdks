@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { newId } from "../contract/Ids.js";
 import { CalmLensError, type EventsPage } from "../index";
 import { createWebhookHeaders, toWebhookEventPayload } from "../testing";
+import { PLAIN, type Style } from "./style";
 
 type Event = EventsPage["items"][number];
 
@@ -32,6 +33,8 @@ export interface ListenOptions {
   onReady?: (ready: { unavailableTypes: string[] }) => void;
   /** Waits between attempts of a failed delivery; defaults to `RETRY_DELAYS_MS`. */
   retryDelaysMs?: readonly number[];
+  /** Colours for the readable lines; plain when left out. */
+  style?: Style;
   /** Called after every delivery attempt with its outcome, for `listen --json`. */
   onDelivery?: (delivery: DeliveryRecord) => void;
   fetchImpl?: (...args: Parameters<typeof fetch>) => ReturnType<typeof fetch>;
@@ -160,6 +163,7 @@ export const formatForwardLine = (
   result: ForwardResult,
   now = new Date(),
   retry?: { attempt: number; attempts: number; delayMs?: number },
+  style: Style = PLAIN,
 ) => {
   const outcome = result.status
     ? `${result.status}${result.ok ? "" : " (handler returned an error)"}`
@@ -174,7 +178,7 @@ export const formatForwardLine = (
             : `, retrying in ${Math.round(retry.delayMs / 1000)}s`
         }`
       : "";
-  return `${formatTime(now)}  ${event.type.padEnd(16)}  ${event.id}  → ${outcome} [${result.durationMs}ms]${attempt}`;
+  return `${style.dim(formatTime(now))}  ${event.type.padEnd(16)}  ${event.id}  → ${(result.ok ? style.green : style.red)(outcome)} ${style.dim(`[${result.durationMs}ms]`)}${attempt}`;
 };
 
 const sleep = (ms: number, signal?: AbortSignal) =>
@@ -200,7 +204,14 @@ export const deliverEvent = async (
   event: Event,
   options: Pick<
     ListenOptions,
-    "forwardTo" | "secret" | "fetchImpl" | "signal" | "log" | "retryDelaysMs" | "onDelivery"
+    | "forwardTo"
+    | "secret"
+    | "fetchImpl"
+    | "signal"
+    | "log"
+    | "retryDelaysMs"
+    | "onDelivery"
+    | "style"
   >,
 ): Promise<ForwardResult> => {
   const log = options.log ?? ((line: string) => process.stdout.write(`${line}\n`));
@@ -214,7 +225,9 @@ export const deliverEvent = async (
       isRetryable(result) && baseDelay !== undefined
         ? Math.max(baseDelay, Math.min(MAX_RETRY_AFTER_MS, (result.retryAfterSeconds ?? 0) * 1000))
         : undefined;
-    log(formatForwardLine(event, result, new Date(), { attempt, attempts, delayMs }));
+    log(
+      formatForwardLine(event, result, new Date(), { attempt, attempts, delayMs }, options.style),
+    );
     options.onDelivery?.({
       type: "delivery",
       eventId: event.id,

@@ -1,24 +1,36 @@
 // The CLI's help: the global usage, and each command's own (`calmlens <command> --help` or
 // `calmlens help <command>`), both written from one table of commands and options.
+import { PLAIN, type Style } from "./style";
 
 export const CLI_COMMANDS = [
   "login",
   "logout",
-  "listen",
-  "trigger",
+  "whoami",
   "plan",
   "apply",
-  "ping",
+  "listen",
+  "trigger",
   "comments",
   "media",
+  "ping",
   "upgrade",
+  "completion",
 ] as const;
 export type CliCommand = (typeof CLI_COMMANDS)[number];
 
 /** Commands that call the API with a project's key. */
-const PROJECT_COMMANDS = ["listen", "trigger", "plan", "apply", "comments", "media"] as const;
+const PROJECT_COMMANDS = [
+  "whoami",
+  "listen",
+  "trigger",
+  "plan",
+  "apply",
+  "comments",
+  "media",
+] as const;
 /** Commands whose output `--json` turns into JSON. */
 const JSON_COMMANDS = [
+  "whoami",
   "listen",
   "trigger",
   "plan",
@@ -29,19 +41,32 @@ const JSON_COMMANDS = [
   "upgrade",
 ] as const;
 
-const COMMANDS: Record<CliCommand, { usage: string; description: string }> = {
+interface CliCommandHelp {
+  usage: string;
+  /** What the command does, on one line of the global help. */
+  summary: string;
+  description: string;
+  examples?: string[];
+}
+
+const COMMANDS: Record<CliCommand, CliCommandHelp> = {
   login: {
     usage: "calmlens login [--read-only | --configure] [--no-browser] [--profile <name>]",
+    summary: "Sign in through your browser and choose a project",
+    examples: ["calmlens login", "calmlens login --configure --profile staging"],
     description: `Sign in through your browser and choose a project. The CLI keeps the key it
 receives, so listen and trigger need no API key or project ID. plan and apply
 need --configure, unless the file names its project.`,
   },
   logout: {
     usage: "calmlens logout [--profile <name>]",
+    summary: "Sign out and revoke the login's key",
     description: "Revoke and forget the key from login.",
   },
   listen: {
     usage: "calmlens listen --forward-to <url> [options]",
+    summary: "Forward your project's events to a local webhook handler",
+    examples: ["calmlens listen --forward-to http://localhost:3000/api/webhooks/calmlens"],
     description: `Forward your project's events to a local webhook handler with the same flat
 body (id, projectId, actor, type, severity, title, description, resource,
 facts, createdAt) and headers (x-calmlens-delivery,
@@ -53,6 +78,8 @@ after 1, 2, 4, 8, 15 and 30 seconds (longer if Retry-After asks, up to 60).`,
   trigger: {
     usage:
       "calmlens trigger [sexual|violence|self-harm|harassment|hate|criminal-activity|clean] [options]",
+    summary: "Moderate a test input, so your project gets real events",
+    examples: ["calmlens trigger hate", "calmlens trigger clean"],
     description: `Moderate a harmless test comment so CalmLens creates real events. Every kind
 but clean is a test input signed with the project's test input key, which is
 free: it isn't billed and uses none of your free uploads. clean sends ordinary
@@ -62,21 +89,27 @@ triggers harassment.`,
   },
   plan: {
     usage: "calmlens plan [--config <path>] [--prune] [--detailed-exitcode]",
+    summary: "Show what apply would change, without changing anything",
+    examples: ["calmlens plan", "calmlens plan --json --detailed-exitcode"],
     description: `Compare calmlens.config.json with the project: its policies (by name, with the
 project's policy), uploaders (by key), lenses (by identifier), metadata
 fields (by ID) and settings. Prints what apply would change and changes nothing.
 A file with a "project" name uses that project's own login.`,
   },
   apply: {
-    usage: "calmlens apply [--config <path>] [--prune]",
+    usage: "calmlens apply [--config <path>] [--prune] [--yes]",
+    summary: "Make the project match calmlens.config.json",
+    examples: ["calmlens apply", "calmlens apply --prune --yes"],
     description: `Make the changes plan prints. Each is sent with the revision just read, so a
 change made meanwhile in the portal or by another deploy is refused, not lost.
 If the file names a "project" you haven't signed in to, your browser opens to
-create it, or to choose it if it exists.
+create it, or to choose it if it exists. In a terminal, it asks before it
+deletes anything.
 See https://calmlens.com/docs/guides/configuration-as-code.`,
   },
   ping: {
     usage: "calmlens ping [--count <n>] [--api-url <url>]",
+    summary: "Time round trips to the API",
     description: `Time round trips to the API's health check, which needs no API key, and
 print each one's time, the server's own time (from Server-Timing) and the
 rest, spent outside CalmLens: a baseline for your network.`,
@@ -84,6 +117,8 @@ rest, spent outside CalmLens: a baseline for your network.`,
   comments: {
     usage:
       "calmlens comments import --from openweb|disqus|wordpress <file>... [--namespace <name>] [--classify] [--update] [--truncate] [--strict]",
+    summary: "Import comments from OpenWeb, Disqus or WordPress",
+    examples: ["calmlens comments import --from disqus export.xml"],
     description: `Import comments into a CalmLens project from an OpenWeb export (CSV; give
 each export window's file), a Disqus export (XML) or a WordPress export (WXR),
 parents before replies, in batches of up to 1,000 (100 with --classify). Pass
@@ -97,6 +132,8 @@ interruption carries on where it stopped.`,
   media: {
     usage:
       "calmlens media import --from cloudinary [<file>...] [--folder <folderId>] [--visibility public|private] [--concurrency <n>] [--dry-run]",
+    summary: "Import a Cloudinary media library",
+    examples: ["calmlens media import --from cloudinary assets.csv --dry-run"],
     description: `Copy a Cloudinary media library into the project. Give a URL list (one URL a
 line) or a CSV with a secure_url or url column, such as a media library export;
 with no file, the account is listed through Cloudinary's Admin API, using
@@ -108,10 +145,25 @@ each batch, so running the same command again carries on where it stopped.`,
   },
   upgrade: {
     usage: "calmlens upgrade [--check]",
+    summary: "Move the CLI to the latest release",
     description: `Move the CLI to the latest release the way it was installed: Homebrew, the
 install script, or a global npm, pnpm, Yarn or Bun install. In a project's
 node_modules, or on Windows without a global package, it prints the command to
 run instead.`,
+  },
+  whoami: {
+    usage: "calmlens whoami [--profile <name>] [--json]",
+    summary: "Show the project and login commands use",
+    description: `Show the project, login and API that commands here use, check that the key still
+works, and link to the portal pages where you copy an API key and a webhook
+secret for your own server. It never prints a key.`,
+  },
+  completion: {
+    usage: "calmlens completion bash|zsh|fish",
+    summary: "Print a script that completes commands in your shell",
+    description: `Print a completion script. Load it from your shell's startup file, or for fish
+save it to ~/.config/fish/completions/calmlens.fish.`,
+    examples: ['eval "$(calmlens completion zsh)"', 'eval "$(calmlens completion bash)"'],
   },
 };
 
@@ -287,6 +339,12 @@ const OPTIONS: CliOption[] = [
       "Log the CLI's API requests to stderr: off, info (retries and failures) or debug (every request) (default: $CALMLENS_LOG, else off)",
     commands: PROJECT_COMMANDS,
   },
+  {
+    flag: "-y, --yes",
+    description: "Don't ask before deleting what --prune removes",
+    commands: ["apply"],
+  },
+  { flag: "--no-color", description: "Don't colour the output (also: set $NO_COLOR)" },
   { flag: "-v, --version", description: "Show the CLI version", commands: [] },
   { flag: "-h, --help", description: "Show this help" },
 ];
@@ -308,72 +366,60 @@ const wrap = (text: string, indent: number) => {
   return lines.join(`\n${" ".repeat(indent)}`);
 };
 
-const listCommands = (commands: readonly CliCommand[]) =>
-  commands.length === 1
-    ? commands[0]
-    : `${commands.slice(0, -1).join(", ")} and ${commands.at(-1)}`;
+const optionLine = (flag: string, description: string, style: Style) =>
+  `  ${style.cyan(flag.padEnd(FLAG_WIDTH))}${wrap(description, FLAG_WIDTH + 2)}`;
 
-/** Lowercases a description's first letter, but not an acronym's ("API base URL"). */
-const lowerFirst = (text: string) =>
-  /^[A-Z][a-z]/.test(text) ? `${text[0].toLowerCase()}${text.slice(1)}` : text;
+/** The options a command takes, as `parseArgs` names them. */
+export const commandOptions = (command: CliCommand): { name: string; takesValue: boolean }[] =>
+  OPTIONS.filter(({ commands }) => !commands || commands.includes(command)).map(({ flag }) => ({
+    name: /--([a-z-]+)/.exec(flag)![1]!,
+    takesValue: flag.includes("<"),
+  }));
 
-const optionLine = (flag: string, description: string) =>
-  `  ${flag.padEnd(FLAG_WIDTH)}${wrap(description, FLAG_WIDTH + 2)}`;
+export const commandSummary = (command: CliCommand) => COMMANDS[command].summary;
 
-const indent = (text: string, spaces: number) =>
-  text
-    .split("\n")
-    .map((line) => " ".repeat(spaces) + line)
-    .join("\n");
+const COMMAND_WIDTH = 12;
 
-/** The global usage: every command and option. */
-export const globalHelp = () =>
+/** The global usage: what each command is for, and the options every command takes. */
+export const globalHelp = (style: Style = PLAIN) =>
   [
-    "CalmLens CLI",
+    "Test webhooks, keep a project's configuration in a file, and import content into CalmLens.",
     "",
-    "Usage:",
-    ...CLI_COMMANDS.map((command) => `  ${COMMANDS[command].usage}`),
+    style.bold("Usage"),
+    "  calmlens <command> [options]",
     "",
-    "In a JavaScript project, add it with `npm install --save-dev calmlens` and run it with",
-    "`npx calmlens`, so it stays at your project's SDK version. To install it for your whole",
-    "machine instead, use `brew install calmlens/sdks/calmlens` (after `brew tap calmlens/sdks",
-    "https://github.com/CalmLens/sdks`), the install script at https://calmlens.com/install.sh,",
-    "a download from https://github.com/CalmLens/sdks/releases, or `npm install -g calmlens`.",
-    "See https://calmlens.com/docs/guides/local-development.",
-    "",
-    "Commands:",
+    style.bold("Commands"),
     ...CLI_COMMANDS.map(
-      (command) =>
-        `  ${command.padEnd(10)}${indent(COMMANDS[command].description, 12).trimStart()}`,
+      (command) => `  ${style.cyan(command.padEnd(COMMAND_WIDTH))}${COMMANDS[command].summary}`,
     ),
     "",
-    "Options:",
-    ...OPTIONS.map(({ flag, description, commands }) =>
-      optionLine(
-        flag,
-        commands?.length && commands.length < CLI_COMMANDS.length
-          ? `For ${listCommands(commands)}: ${lowerFirst(description)}`
-          : description,
-      ),
+    style.bold("Options"),
+    ...OPTIONS.filter(({ commands }) => !commands?.length).map(({ flag, description }) =>
+      optionLine(flag, description, style),
     ),
     "",
-    "Run `calmlens help <command>` or `calmlens <command> --help` for one command's options.",
+    "Run `calmlens help <command>` for a command's own options and examples.",
+    "Docs: https://calmlens.com/docs/cli",
     "",
   ].join("\n");
 
-/** One command's usage, description and the options it takes. */
-export const commandHelp = (command: CliCommand) =>
-  [
-    `Usage: ${COMMANDS[command].usage}`,
+/** One command's usage, description, examples and the options it takes. */
+export const commandHelp = (command: CliCommand, style: Style = PLAIN) => {
+  const { usage, description, examples } = COMMANDS[command];
+  return [
+    description,
     "",
-    COMMANDS[command].description,
+    style.bold("Usage"),
+    `  ${usage}`,
     "",
-    "Options:",
+    ...(examples ? [style.bold("Examples"), ...examples.map((example) => `  ${example}`), ""] : []),
+    style.bold("Options"),
     ...OPTIONS.filter(({ commands }) => !commands || commands.includes(command)).map(
-      ({ flag, description, per }) => optionLine(flag, per?.[command] ?? description),
+      ({ flag, description, per }) => optionLine(flag, per?.[command] ?? description, style),
     ),
     "",
   ].join("\n");
+};
 
 export const isCliCommand = (value: string | undefined): value is CliCommand =>
   (CLI_COMMANDS as readonly (string | undefined)[]).includes(value);

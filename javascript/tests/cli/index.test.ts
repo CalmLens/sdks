@@ -29,7 +29,7 @@ for (const kind of ["node", "binary"] as const) {
     };
     expect(await run(["--version"])).toEqual({ stdout: `${version}\n`, stderr: "", exitCode: 0 });
     const globalHelp = await run(["--help"]);
-    expect(globalHelp.stdout).toContain("calmlens listen");
+    expect(globalHelp.stdout).toContain("Forward your project's events");
     // Each command has its own help, the same through `--help` and `help <command>`.
     for (const name of CLI_COMMANDS) {
       const viaFlag = await run([name, "--help"]);

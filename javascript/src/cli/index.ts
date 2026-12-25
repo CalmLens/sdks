@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { version } from "../../package.json";
 import { CLASSIFICATION_CATEGORIES } from "../contract/ModerationCategories.js";
@@ -12,6 +13,7 @@ import {
   importStatePath,
   sendCommentImport,
 } from "./comments";
+import { COMPLETION_SHELLS, type CompletionShell, completionScript } from "./completion";
 import {
   applyConfiguration,
   ConfigurationError,
@@ -22,7 +24,7 @@ import {
   planConfiguration,
   readConfigurationState,
 } from "./configuration";
-import { commandHelp, globalHelp, isCliCommand } from "./help";
+import { CLI_COMMANDS, commandHelp, commandOptions, globalHelp, isCliCommand } from "./help";
 import {
   createLocalSigningSecret,
   describeEventTypes,
@@ -56,6 +58,8 @@ import {
   sendMediaImport,
 } from "./media";
 import { DEFAULT_PING_COUNT, formatPingAttempt, formatPingSummary, ping } from "./ping";
+import { createStyle, usesColor } from "./style";
+import { didYouMean } from "./suggest";
 import {
   canUpgradeItself,
   currentInstallation,
@@ -67,6 +71,17 @@ import {
 const TRIGGER_KINDS = [...CLASSIFICATION_CATEGORIES, "clean"] as const;
 
 let jsonOutput = process.argv.slice(2).includes("--json");
+const noColor = process.argv.slice(2).includes("--no-color");
+/** Styles for each stream: one can be a terminal while the other is piped. */
+const outStyle = createStyle(usesColor(process.stdout, { disabled: noColor }));
+const errStyle = createStyle(usesColor(process.stderr, { disabled: noColor }));
+
+// Output piped to a command that stops reading (`calmlens --help | head`) ends quietly.
+for (const stream of [process.stdout, process.stderr])
+  stream.on("error", (error: NodeJS.ErrnoException) => {
+    if (error.code === "EPIPE") process.exit(0);
+    throw error;
+  });
 
 const printJson = (value: unknown) => process.stdout.write(`${JSON.stringify(value)}\n`);
 
@@ -88,7 +103,7 @@ const fail = (message: string, code = "cli/error"): never => {
   if (jsonOutput) {
     printJson({ ok: false, error: { code, message } });
   }
-  process.stderr.write(`${message}\n`);
+  process.stderr.write(`${errStyle.bold(errStyle.red("Error:"))} ${message}\n`);
   process.exit(1);
 };
 
@@ -152,8 +167,39 @@ const readConfiguration = async (path = "calmlens.config.json"): Promise<Configu
   }
 };
 
-const main = async () => {
-  const { values, positionals } = parseArgs({
+const ALL_OPTIONS = [...new Set(CLI_COMMANDS.flatMap((name) => commandOptions(name)))].map(
+  ({ name }) => `--${name}`,
+);
+
+/** What's wrong with the arguments, without `parseArgs`' advice about positional ones. */
+const describeArgumentError = (error: unknown): string => {
+  const message = describeError(error);
+  const unknown = /^Unknown option '(-[^' ]*)/.exec(message)?.[1];
+  if (unknown)
+    return `Unknown option "${unknown}".${didYouMean(unknown, ALL_OPTIONS)} Run \`calmlens help <command>\` to see a command's options.`;
+  return message;
+};
+
+const unknownCommand = (command: string): never =>
+  fail(
+    `Unknown command "${command}".${didYouMean(command, CLI_COMMANDS)} Run \`calmlens --help\` to see every command.`,
+  );
+
+/** Asks before something that can't be undone. Only for a person at a terminal. */
+const confirm = async (question: string): Promise<boolean> => {
+  const prompt = createInterface({ input: process.stdin, output: process.stderr });
+  // Ctrl+C or Ctrl+D is a no.
+  const answer = await new Promise<string>((resolve) => {
+    prompt.once("close", () => resolve(""));
+    prompt.once("SIGINT", () => prompt.close());
+    prompt.question(`${question} [y/N] `).then(resolve, () => resolve(""));
+  });
+  prompt.close();
+  return /^y(es)?$/i.test(answer.trim());
+};
+
+const parseCliArguments = () =>
+  parseArgs({
     allowPositionals: true,
     options: {
       "forward-to": { type: "string" },
@@ -188,8 +234,19 @@ const main = async () => {
       concurrency: { type: "string" },
       help: { type: "boolean", short: "h" },
       version: { type: "boolean", short: "v" },
+      yes: { type: "boolean", short: "y" },
+      "no-color": { type: "boolean" },
     },
   });
+
+const main = async () => {
+  let parsed: ReturnType<typeof parseCliArguments>;
+  try {
+    parsed = parseCliArguments();
+  } catch (error) {
+    return fail(describeArgumentError(error), "cli/invalid-arguments");
+  }
+  const { values, positionals } = parsed;
   if (values.version) {
     process.stdout.write(`${version}\n`);
     return;
@@ -199,12 +256,27 @@ const main = async () => {
   // `calmlens <command> --help` and `calmlens help <command>` print that command's help.
   const helpFor = command === "help" ? argument : values.help ? command : undefined;
   if (helpFor !== undefined) {
-    if (!isCliCommand(helpFor)) fail(`Unknown command "${helpFor}".\n\n${globalHelp()}`);
-    process.stdout.write(commandHelp(helpFor as Parameters<typeof commandHelp>[0]));
+    if (!isCliCommand(helpFor)) return unknownCommand(helpFor);
+    process.stdout.write(commandHelp(helpFor, outStyle));
     return;
   }
   if (values.help || !command || command === "help") {
-    process.stdout.write(globalHelp());
+    process.stdout.write(globalHelp(outStyle));
+    return;
+  }
+  if (!isCliCommand(command)) return unknownCommand(command);
+  // An option the command ignores could mislead: `apply --dry-run` would make the changes.
+  const accepted = commandOptions(command).map(({ name }) => name);
+  for (const name of Object.keys(values))
+    if (!accepted.includes(name))
+      fail(
+        `${command} doesn't take --${name}.${name === "dry-run" && command === "apply" ? " To see the changes without making them, run `calmlens plan`." : ` Run \`calmlens help ${command}\` to see its options.`}`,
+        "cli/invalid-arguments",
+      );
+  if (command === "completion") {
+    if (!(COMPLETION_SHELLS as readonly (string | undefined)[]).includes(argument))
+      fail(`completion needs a shell: ${COMPLETION_SHELLS.join(", ")}.`);
+    process.stdout.write(completionScript(argument as CompletionShell));
     return;
   }
   if (values["env-file"]) {
@@ -219,6 +291,7 @@ const main = async () => {
   jsonOutput = json;
   // Human-readable messages go to stderr with --json, so stdout holds only JSON.
   const say = (text: string) => (json ? process.stderr : process.stdout).write(text);
+  const style = json ? errStyle : outStyle;
   let profile = values.profile ?? (process.env.CALMLENS_PROFILE?.trim() || undefined);
   if (profile !== undefined && !PROFILE_PATTERN.test(profile)) {
     fail(`"${profile}" isn't a profile name: use letters, digits, - and _, up to 64 characters.`);
@@ -239,10 +312,11 @@ const main = async () => {
         readOnly: Boolean(values["read-only"]),
         configure: Boolean(values.configure),
         openBrowser: !values["no-browser"],
-        write: (text) => process.stdout.write(text),
+        write: say,
+        style,
       });
       process.stdout.write(
-        `Signed in to project ${credentials.projectId}. Saved to ${credentialsPath(profile)}.\n`,
+        `${style.green("Signed in")} to project ${credentials.projectId}. Saved to ${credentialsPath(profile)}.\n`,
       );
     } catch (error) {
       fail(`Sign-in failed: ${describeError(error)}`, errorCode(error));
@@ -271,7 +345,7 @@ const main = async () => {
       else if (upgrade) {
         say(`Upgrading CalmLens CLI ${version} to ${latest}: ${installation.command}\n`);
         await runUpgrade(installation, latest, { quiet: json });
-        say("Upgraded. Check it with `calmlens --version`.\n");
+        say(`${style.green("Upgraded.")} Check it with \`calmlens --version\`.\n`);
       } else
         say(
           `CalmLens CLI ${latest} is available (this is ${version}). To upgrade: ${values.check && canUpgradeItself(installation) ? "calmlens upgrade" : installation.command}\n`,
@@ -333,7 +407,7 @@ const main = async () => {
       );
     if (!stored && command === "plan") {
       const plan = newProjectPlan(fileProject);
-      say(formatPlan(plan));
+      say(formatPlan(plan, style));
       say(
         `You aren't signed in to "${fileProject}", so nothing else is compared yet. \`calmlens apply\` opens your browser to create it, or to choose it if it exists.\n`,
       );
@@ -356,12 +430,13 @@ const main = async () => {
           readOnly: false,
           openBrowser: !values["no-browser"],
           write: say,
+          style,
         });
       } catch (error) {
         fail(`Sign-in failed: ${describeError(error)}`, errorCode(error));
       }
       say(
-        `Signed in to project ${stored?.projectId}. Use --profile ${profile} for other commands in this project.\n`,
+        `${style.green("Signed in")} to project ${stored?.projectId}. Use --profile ${profile} for other commands in this project.\n`,
       );
     }
   }
@@ -391,6 +466,46 @@ const main = async () => {
     ? (undefined as unknown as CalmLensServerClient)
     : requireClient();
 
+  if (command === "whoami") {
+    // The events feed answers any key that can read, and refuses one that is wrong or revoked.
+    try {
+      await client.events.list({ since: Date.now(), pageSize: 1 });
+    } catch (error) {
+      // The key is good, but can't read events.
+      if (!(error instanceof CalmLensError && error.status === 403))
+        fail(`This login doesn't work: ${describeError(error)}`, errorCode(error));
+    }
+    const source = values["api-key"]
+      ? "--api-key"
+      : process.env.CALMLENS_API_KEY
+        ? "CALMLENS_API_KEY"
+        : "login";
+    const portal = `https://calmlens.com/portal/${encodeURIComponent(projectId as string)}`;
+    const result = {
+      projectId: projectId as string,
+      keySource: source,
+      profile: source === "login" ? (profile ?? null) : null,
+      apiUrl:
+        values["api-url"] ?? process.env.CALMLENS_BASE_URL ?? stored?.apiUrl ?? DEFAULT_API_URL,
+      apiKeysUrl: `${portal}/api-keys`,
+      webhooksUrl: `${portal}/connectors`,
+    };
+    const row = (label: string, value: string) => `${style.bold(label.padEnd(16))}${value}\n`;
+    say(
+      row("Project ID", result.projectId) +
+        row(
+          "Signed in with",
+          source === "login" ? `the ${profile ? `"${profile}"` : "default"} login` : source,
+        ) +
+        row("API", result.apiUrl) +
+        "\nFor your own server, copy these from the portal:\n" +
+        row("API key", result.apiKeysUrl) +
+        row("Webhook secret", result.webhooksUrl),
+    );
+    if (json) printJson(result);
+    return;
+  }
+
   if (command === "listen") {
     const forwardTo = values["forward-to"];
     if (!forwardTo)
@@ -418,6 +533,7 @@ const main = async () => {
         eventTypes,
         intervalMs: intervalSeconds * 1000,
         signal: controller.signal,
+        style,
         ...(json && {
           // Each attempt is a JSON line on stdout; the readable lines move to stderr.
           log: (line: string) => process.stderr.write(`${line}\n`),
@@ -439,7 +555,8 @@ const main = async () => {
               "",
             ].join("\n"),
           );
-          if (unavailableTypes.length) process.stderr.write(unavailableWarning(unavailableTypes));
+          if (unavailableTypes.length)
+            process.stderr.write(errStyle.yellow(unavailableWarning(unavailableTypes)));
         },
       });
     } catch (error) {
@@ -472,6 +589,10 @@ const main = async () => {
         );
       text = await generateTestTextCode(kind, testInputKey as string);
     }
+    const colorDecision = (decision: string) =>
+      (decision === "allowed" ? style.green : decision === "blocked" ? style.red : style.yellow)(
+        decision,
+      );
     try {
       const asset = await client.assets.classify({
         name: `cli-trigger-${kind}`,
@@ -480,7 +601,7 @@ const main = async () => {
       if (json) printJson(asset);
       else
         process.stdout.write(
-          `Created asset ${asset.id}: ${asset.classification.moderation.decision}.\n`,
+          `Created asset ${asset.id}: ${colorDecision(asset.classification.moderation.decision ?? "pending")}.\n`,
         );
     } catch (error) {
       fail(`Trigger failed: ${describeError(error)}`, errorCode(error));
@@ -490,14 +611,29 @@ const main = async () => {
 
   if (configuration) {
     const config = configuration;
+    let saved = 0;
     try {
       const state = await readConfigurationState(client, config);
       const plan = planConfiguration(config, state, { prune: Boolean(values.prune) });
-      say(formatPlan(plan));
+      say(formatPlan(plan, style));
+      const deletes = plan.changes.filter(({ action }) => action === "delete").length;
       const applying = command === "apply" && plan.changes.length > 0;
+      if (
+        applying &&
+        deletes &&
+        !values.yes &&
+        !process.env.CI &&
+        process.stdin.isTTY &&
+        process.stderr.isTTY &&
+        !(await confirm(`Delete ${deletes} item${deletes === 1 ? "" : "s"} from the project?`))
+      )
+        fail("Nothing was changed.", "cli/cancelled");
       if (applying) {
-        await applyConfiguration(client, config, state, plan, (line) => say(`${line}\n`));
-        say("Applied.\n");
+        await applyConfiguration(client, config, state, plan, (line) => {
+          saved++;
+          say(`${line}\n`);
+        });
+        say(`${style.green("Applied.")}\n`);
       }
       if (json) printJson({ changes: plan.changes, unchanged: plan.unchanged, applied: applying });
       // As Terraform's -detailed-exitcode: 2 says the plan has changes.
@@ -505,20 +641,28 @@ const main = async () => {
         process.exitCode = 2;
       }
     } catch (error) {
+      // Each change is saved on its own, so the ones before a refusal stay.
+      const rest = saved
+        ? "\nThe changes listed above were saved. Run `calmlens apply` again once that's fixed to make the rest."
+        : "";
       if (error instanceof CalmLensError && error.code.endsWith("/revision-conflict"))
         fail(
-          `${describeError(error)}\nSomething changed since it was read. Run \`calmlens ${command}\` again to see the latest differences.`,
+          `${describeError(error)}\nSomething changed since it was read. Run \`calmlens ${command}\` again to see the latest differences.${rest}`,
           errorCode(error),
         );
       if (error instanceof CalmLensError && error.status === 403 && stored)
         fail(
-          `${describeError(error)}\nThis login can't read or change everything the file lists. Run \`calmlens login --configure${profile ? ` --profile ${profile}` : ""}\`, or ask the project's owner for the Configurator role.`,
+          `${describeError(error)}\n${
+            stored.scopes?.includes("configure")
+              ? "Your role in the project doesn't include that. Ask the project's owner for the Configurator role, or set CALMLENS_API_KEY and CALMLENS_PROJECT_ID to use an API key made with the Deploy preset."
+              : `This login can't read or change everything the file lists. Run \`calmlens login --configure${profile ? ` --profile ${profile}` : ""}\`, or ask the project's owner for the Configurator role.`
+          }${rest}`,
           errorCode(error),
         );
       fail(
         error instanceof ConfigurationError
           ? error.message
-          : `${command === "apply" ? "Apply" : "Plan"} failed: ${describeError(error)}`,
+          : `${command === "apply" ? "Apply" : "Plan"} failed: ${describeError(error)}${rest}`,
         errorCode(error),
       );
     }
@@ -556,7 +700,7 @@ const main = async () => {
     say(
       `Read ${conversion.lines.length} comments${conversion.skipped ? ` (left out ${conversion.skipped}: pingbacks, spam and replies to it, or entries without an ID, page or time)` : ""}${conversion.orphans ? `; ${conversion.orphans} replies to comments missing from the export become top-level comments` : ""}.\n`,
     );
-    for (const warning of conversion.warnings) say(`Warning: ${warning}\n`);
+    for (const warning of conversion.warnings) say(`${style.yellow("Warning:")} ${warning}\n`);
     if (values.strict && conversion.skipped > 0)
       fail(
         `The export reader left out ${conversion.skipped} entries. Nothing was sent. Review the export or run without --strict to import the readable comments.`,
@@ -595,7 +739,8 @@ const main = async () => {
         onBatch: ({ done, total }) => say(`Sent ${done} of ${total}\n`),
       });
       if (result.resumedAt) say(`Resumed after the first ${result.resumedAt} comments.\n`);
-      for (const failure of result.failed) say(`Couldn't import ${failure.id}: ${failure.code}\n`);
+      for (const failure of result.failed)
+        say(`${style.red("Couldn't import")} ${failure.id}: ${failure.code}\n`);
       say(
         `Imported ${result.imported}, ${values.update ? `updated ${result.updated}, ` : ""}skipped ${result.skipped} already there, ${result.failed.length} failed.\n`,
       );
@@ -700,7 +845,7 @@ const main = async () => {
       });
       if (result.resumed) say("Resumed from the saved progress.\n");
       for (const failure of result.failed)
-        say(`Couldn't import ${failure.publicId}: ${failure.code}\n`);
+        say(`${style.red("Couldn't import")} ${failure.publicId}: ${failure.code}\n`);
       say(
         `Imported ${result.imported}, skipped ${result.skipped} already there, ${result.failed.length} failed.\n`,
       );
@@ -713,8 +858,6 @@ const main = async () => {
     }
     return;
   }
-
-  fail(`Unknown command "${command}".\n\n${globalHelp()}`);
 };
 
 main().catch((error) => fail(describeError(error), errorCode(error)));
