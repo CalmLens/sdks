@@ -1,3 +1,9 @@
+## 0.67.0
+
+### Minor Changes
+
+- 4d3a55d: `calmlens upgrade` moves the CLI to the latest release the way it was installed: Homebrew, the install script, or a global npm, pnpm, Yarn or Bun install. `--check` only says whether there's a newer version.
+
 ## 0.66.0
 
 ### Minor Changes
