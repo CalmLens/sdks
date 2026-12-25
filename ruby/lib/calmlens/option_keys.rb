@@ -124,9 +124,10 @@ module CalmLens
         altText authorId context externalId externalUrl folderId metadata name overwrite parentId
         processingOptions tags text uploaderId visibility
       ].freeze,
-      'threads.list' => %w[cursor key keys namespace pageSize status].freeze,
+      'threads.create' => %w[key members namespace premoderation title url visibility].freeze,
+      'threads.list' => %w[cursor key keys memberId namespace pageSize status visibility].freeze,
       'threads.retrieve' => %w[threadId].freeze,
-      'threads.update' => %w[premoderation revision status threadId title url].freeze,
+      'threads.update' => %w[members premoderation revision status threadId title url].freeze,
       'uploaders.create' => %w[
         access allowOverwrite allowedContentTypes dailyUploadLimit enabled folderId key maxSizeInBytes name
         policyId processingOptions revealDecision visibility
@@ -173,6 +174,7 @@ module CalmLens
         altText authorId context externalId folderId metadata overwrite parentId processingOptions tags
         uploaderId visibility
       ].freeze,
+      'threads.create' => %w[premoderation title url].freeze,
       'threads.update' => %w[premoderation title url].freeze,
       'uploaders.create' => %w[
         allowedContentTypes dailyUploadLimit folderId maxSizeInBytes policyId processingOptions

@@ -11907,6 +11907,16 @@ string_enum! {
     }
 }
 
+string_enum! {
+    /// Who can read and post in a thread, set when it is created.
+    DiscussionThreadVisibility {
+        /// Every visitor.
+        Public = "public",
+        /// Only the thread's members.
+        Private = "private",
+    }
+}
+
 /// A project's discussion thread: one per key.
 /// Counts of visible top-level ratings for each star value 1 to 5.
 #[cfg_attr(
@@ -11990,6 +12000,11 @@ pub struct DiscussionThread {
     pub last_post_at: Option<u64>,
     /// The thread's revision.
     pub revision: u64,
+    /// Who can read and post in it; never changes.
+    pub visibility: DiscussionThreadVisibility,
+    /// A private thread's members, as author IDs; empty for a public thread.
+    #[serde(default)]
+    pub members: Vec<String>,
     /// Fields this SDK version does not know.
     #[serde(flatten, deserialize_with = "extra_fields::<DiscussionThread, _>")]
     pub extra: HashMap<String, Value>,
@@ -12050,6 +12065,12 @@ pub struct ListThreads {
     /// Look up up to 50 page keys at once.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub keys: Option<Vec<String>>,
+    /// Only public or private threads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visibility: Option<DiscussionThreadVisibility>,
+    /// Only private threads with this author as a member.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub member_id: Option<String>,
 }
 impl ListThreads {
     /// Sets the namespace for the thread key.
@@ -12066,6 +12087,8 @@ impl ListThreads {
             status: None,
             key: None,
             keys: None,
+            visibility: None,
+            member_id: None,
         }
     }
     /// The previous page's `next_cursor`; omit for the first page.
@@ -12095,6 +12118,110 @@ impl ListThreads {
         S: Into<String>,
     {
         self.keys = Some(values.into_iter().map(Into::into).collect());
+        self
+    }
+    /// Only public or private threads.
+    pub fn visibility(mut self, value: impl Into<DiscussionThreadVisibility>) -> Self {
+        self.visibility = Some(value.into());
+        self
+    }
+    /// Only private threads with this author as a member.
+    pub fn member_id(mut self, value: impl Into<String>) -> Self {
+        self.member_id = Some(value.into());
+        self
+    }
+}
+
+/// Options for creating a discussion thread before its first post. A private thread
+/// ([`CreateThread::private`]) is only for its `members`: the widgets and SDKs show it to nobody
+/// else. A public thread needs no creating, as its first post does that. A key that already has a
+/// thread in its namespace is refused with `thread/already-exists`, whose `details.threadId` is the
+/// existing thread's ID.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CreateThread {
+    /// The thread key, up to 256 characters.
+    pub key: String,
+    /// The namespace for the thread key, up to 64 characters (the API's default is `default`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub namespace: Option<String>,
+    /// Who can read and post in the thread (the API's default is `public`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visibility: Option<DiscussionThreadVisibility>,
+    /// A private thread's members: 1 to 100 author IDs, each once. Required for a private thread and
+    /// refused for a public one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub members: Option<Vec<String>>,
+    /// The page's title, up to 300 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// The page's http or https URL.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// The thread's own pre-moderation; without it the thread uses the project's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub premoderation: Option<DiscussionPremoderation>,
+}
+impl CreateThread {
+    /// A public thread with `key`.
+    pub fn new(key: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            namespace: None,
+            visibility: None,
+            members: None,
+            title: None,
+            url: None,
+            premoderation: None,
+        }
+    }
+    /// A private thread with `key`, for the authors in `members` only.
+    pub fn private<I, S>(key: impl Into<String>, members: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        Self::new(key)
+            .visibility(DiscussionThreadVisibility::Private)
+            .members(members)
+    }
+    /// The namespace for the thread key.
+    pub fn namespace(mut self, value: impl Into<String>) -> Self {
+        self.namespace = Some(value.into());
+        self
+    }
+    /// Who can read and post in the thread.
+    pub fn visibility(mut self, value: impl Into<DiscussionThreadVisibility>) -> Self {
+        self.visibility = Some(value.into());
+        self
+    }
+    /// A private thread's members: 1 to 100 author IDs, each once.
+    pub fn members<I, S>(mut self, values: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.members = Some(values.into_iter().map(Into::into).collect());
+        self
+    }
+    /// The page's title.
+    pub fn title(mut self, value: impl Into<String>) -> Self {
+        self.title = Some(value.into());
+        self
+    }
+    /// The page's URL.
+    pub fn url(mut self, value: impl Into<String>) -> Self {
+        self.url = Some(value.into());
+        self
+    }
+    /// The thread's own pre-moderation.
+    pub fn premoderation(mut self, value: impl Into<DiscussionPremoderation>) -> Self {
+        self.premoderation = Some(value.into());
         self
     }
 }
@@ -12135,7 +12262,8 @@ impl From<&String> for ThreadId {
     }
 }
 
-/// Changes to a discussion thread: close or reopen it, or change its pre-moderation, title or URL.
+/// Changes to a discussion thread: close or reopen it, change its pre-moderation, title or URL, or
+/// replace a private thread's members.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -12163,6 +12291,10 @@ pub struct UpdateThread {
     /// thread changed since.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revision: Option<u64>,
+    /// A private thread's new members, replacing the current ones: 1 to 100 author IDs, each once.
+    /// A public thread refuses them with `thread/not-private`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub members: Option<Vec<String>>,
 }
 impl UpdateThread {
     /// Options with `thread_id`; set the changes with the methods below.
@@ -12174,7 +12306,17 @@ impl UpdateThread {
             title: Patch::Missing,
             url: Patch::Missing,
             revision: None,
+            members: None,
         }
+    }
+    /// Replaces a private thread's members: 1 to 100 author IDs, each once.
+    pub fn members<I, S>(mut self, values: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.members = Some(values.into_iter().map(Into::into).collect());
+        self
     }
     /// Open or close the thread.
     pub fn status(mut self, value: impl Into<DiscussionThreadStatus>) -> Self {

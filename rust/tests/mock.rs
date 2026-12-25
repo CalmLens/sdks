@@ -1346,6 +1346,60 @@ async fn threads_list_keys_import_thread_status_and_event_resource_kinds() {
 }
 
 #[tokio::test]
+async fn threads_create_refusals_and_list_scope() {
+    let mock = MockServerClient::in_memory(MockOptions::new()).unwrap();
+    let threads = mock.threads();
+    let chat = threads
+        .create(CreateThread::private("chat-1", ["ada", "ben"]))
+        .await
+        .unwrap();
+    threads
+        .create(CreateThread::private("chat-2", ["ada", "ben"]))
+        .await
+        .unwrap();
+    let error = threads
+        .create(CreateThread::new("chat-1"))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::ThreadAlreadyExists);
+    assert_eq!(error.details().get("threadId"), Some(&json!(chat.id)));
+
+    // A public thread refuses members whatever revision the update names.
+    let article = threads
+        .create(CreateThread::new("article-1"))
+        .await
+        .unwrap();
+    let error = threads
+        .update(UpdateThread::new(article.id).members(["ada"]).revision(9))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::ThreadNotPrivate);
+
+    // A cursor only continues the list it came from.
+    let list = |member: &str| ListThreads::new().member_id(member).page_size(1);
+    let cursor = threads
+        .list(list("ada"))
+        .await
+        .unwrap()
+        .next_cursor
+        .unwrap();
+    threads
+        .list(list("ada").cursor(cursor.clone()))
+        .await
+        .unwrap();
+    for other in [
+        list("ben"),
+        list("ada").visibility(DiscussionThreadVisibility::Private),
+    ] {
+        let error = threads
+            .list(other.cursor(cursor.clone()))
+            .await
+            .unwrap_err();
+        assert_eq!(error.status().map(|status| status.as_u16()), Some(400));
+    }
+}
+
+#[tokio::test]
 async fn mock_api_key_grant_download_and_share_allow_cdn_serve_and_fetch_cdn() {
     let api_key = create_mock_api_key(&[MockApiKeyGrant::download(), MockApiKeyGrant::share()]);
     let mock = MockServerClient::in_memory(MockOptions::new().api_key(api_key)).unwrap();

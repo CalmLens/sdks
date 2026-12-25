@@ -12,6 +12,7 @@ use CalmLens\Model\DiscussionThread;
  *
  * @phpstan-import-type RequestOptions from Types
  * @phpstan-import-type DiscussionPremoderation from Types
+ * @phpstan-import-type DiscussionThreadVisibility from Types
  */
 final class Threads extends Resource
 {
@@ -19,10 +20,14 @@ final class Threads extends Resource
 
     /**
      * One page of the project's threads, newest first, optionally only those with a
-     * `status` (`open` or `closed`), a page `key`, or up to 50 page `keys`. Pass the page's
-     * `nextCursor` as `cursor` and a `pageSize` (1 to 100, 50 by default).
+     * `status` (`open` or `closed`), a page `key`, or up to 50 page `keys`. `visibility` keeps
+     * only `public` or `private` threads, and `memberId` only the private threads with that author
+     * as a member. Pass the page's `nextCursor` as `cursor` and a `pageSize` (1 to 100, 50 by default).
      *
-     * @param array{cursor?: string, pageSize?: int, status?: 'open'|'closed', key?: string, keys?: list<string>, namespace?: string} $params
+     * @param array{
+     *     cursor?: string, pageSize?: int, status?: 'open'|'closed', key?: string, keys?: list<string>, namespace?: string,
+     *     visibility?: DiscussionThreadVisibility, memberId?: string,
+     * } $params
      * @param RequestOptions $requestOptions
      * @return Collection<DiscussionThread>
      */
@@ -52,7 +57,10 @@ final class Threads extends Resource
     /**
      * Yields every thread of the project, fetching pages as needed.
      *
-     * @param array{cursor?: string, pageSize?: int, status?: 'open'|'closed', key?: string, keys?: list<string>, namespace?: string} $params
+     * @param array{
+     *     cursor?: string, pageSize?: int, status?: 'open'|'closed', key?: string, keys?: list<string>, namespace?: string,
+     *     visibility?: DiscussionThreadVisibility, memberId?: string,
+     * } $params
      * @param RequestOptions $requestOptions
      * @return \Generator<int, DiscussionThread>
      */
@@ -73,11 +81,30 @@ final class Threads extends Resource
     }
 
     /**
+     * Creates a thread before anyone posts in it, such as a `private` one for its `members`: 1 to
+     * 100 author IDs, the ones you sign author tokens for. Its visibility can't change later. A
+     * public thread doesn't need this: its first post creates it.
+     *
+     * @param array{
+     *     key: string, namespace?: string, visibility?: DiscussionThreadVisibility, members?: list<string>,
+     *     title?: ?string, url?: ?string, premoderation?: ?DiscussionPremoderation,
+     * } $params
+     * @param RequestOptions $requestOptions
+     * @return DiscussionThread
+     */
+    public function create(array $params, array $requestOptions = []): DiscussionThread
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        return $this->model(DiscussionThread::class, $this->session->request('POST', $this->session->project('threads'), body: (object) $api, options: $request));
+    }
+
+    /**
      * Closes or reopens a thread, or changes its pre-moderation (null uses the project's), title or `url`.
+     * `members` replaces a private thread's members.
      *
      * @param array{
      *     threadId: string, status?: 'open'|'closed', premoderation?: ?DiscussionPremoderation, title?: ?string, url?: ?string,
-     *     revision?: int,
+     *     revision?: int, members?: list<string>,
      * } $params
      * @param RequestOptions $requestOptions
      * @return DiscussionThread

@@ -53,7 +53,7 @@ from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, Bun
                     DiscussionPost, SignClientTokenAuthorOptions, SignClientTokenReadOptions, SignClientTokenUploadOptions,
                     DiscussionImportLineParams,
                     DiscussionImportResult, DiscussionPostPage, DiscussionPremoderation, DiscussionSettingsParams, DiscussionPostStatus, SiteThemeParams,
-                    DiscussionThread, DiscussionThreadPage, DiscussionThreadStatus,
+                    DiscussionThread, DiscussionThreadPage, DiscussionThreadStatus, DiscussionThreadVisibility,
                     CustomDomain, CustomDomainPage, ShareLink, ShareLinkPage,
                     PolicySettings, LensPage, AssetTimelineSegment, EnsureUploadersResponse,
                     MetadataField, MetadataFieldDefinition, MetadataFieldIcon, MetadataFieldsResource, MetadataFieldType,
@@ -3238,11 +3238,13 @@ class Threads:
     def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET,
              status: DiscussionThreadStatus = _UNSET, key: str = _UNSET,
              keys: List[str] = _UNSET, namespace: str = _UNSET,
+             visibility: DiscussionThreadVisibility = _UNSET, member_id: str = _UNSET,
              options: RequestOptions | None = None) -> DiscussionThreadPage:
         """One page of a project's threads, newest first, by ``status``, a page's ``key``, or up to 50 ``keys``;
-        pass the previous page's ``nextCursor`` as ``cursor`` for the next."""
+        ``visibility`` keeps only public or private threads, and ``member_id`` only the private
+        threads with that author as a member. Pass the previous page's ``nextCursor`` as ``cursor`` for the next."""
         merged = _merge("threads.list", cursor=cursor, page_size=page_size, status=status,
-                        key=key, keys=keys, namespace=namespace)
+                        key=key, keys=keys, namespace=namespace, visibility=visibility, member_id=member_id)
         keys_given = merged.pop("keys", None)
         if keys_given is not None:
             if isinstance(keys_given, str) or not isinstance(keys_given, (list, tuple)) \
@@ -3257,9 +3259,22 @@ class Threads:
 
     def iter(self, *, page_size: int = _UNSET, status: DiscussionThreadStatus = _UNSET,
              key: str = _UNSET, keys: List[str] = _UNSET, namespace: str = _UNSET,
+             visibility: DiscussionThreadVisibility = _UNSET, member_id: str = _UNSET,
              options: RequestOptions | None = None) -> Iterator[DiscussionThread]:
         """Yield every thread of a project, requesting pages lazily."""
-        return _lazy(lambda: self.list(page_size=page_size, status=status, key=key, keys=keys, namespace=namespace).auto_paging_iter())
+        return _lazy(lambda: self.list(page_size=page_size, status=status, key=key, keys=keys, namespace=namespace,
+                                       visibility=visibility, member_id=member_id).auto_paging_iter())
+
+    def create(self, *, key: str, namespace: str = _UNSET, visibility: DiscussionThreadVisibility = _UNSET,
+               members: List[str] = _UNSET, title: str | None = _UNSET, url: str | None = _UNSET,
+               premoderation: DiscussionPremoderation | None = _UNSET,
+               options: RequestOptions | None = None) -> DiscussionThread:
+        """Create a thread before anyone posts in it, such as a ``private`` one for its ``members``:
+        1 to 100 author IDs, the ones you sign author tokens for. Its visibility can't change later.
+        A public thread doesn't need this: its first post creates it."""
+        merged = _merge("threads.create", key=key, namespace=namespace, visibility=visibility, members=members,
+                        title=title, url=url, premoderation=premoderation)
+        return _load(DiscussionThread, self._c._request("POST", self._c._project("threads"), body=merged))
 
     def retrieve(self, *, thread_id: str, options: RequestOptions | None = None) -> DiscussionThread:
         """Fetch a thread by ID."""
@@ -3268,11 +3283,12 @@ class Threads:
 
     def update(self, *, thread_id: str, status: DiscussionThreadStatus = _UNSET,
                premoderation: DiscussionPremoderation | None = _UNSET, title: str | None = _UNSET, url: str | None = _UNSET,
-               revision: int = _UNSET, options: RequestOptions | None = None) -> DiscussionThread:
+               revision: int = _UNSET, members: List[str] = _UNSET,
+               options: RequestOptions | None = None) -> DiscussionThread:
         """Close or reopen a thread, or change its pre-moderation (``None`` uses the project's),
-        title or page ``url``."""
+        title or page ``url``. ``members`` replaces a private thread's members."""
         merged = _merge("threads.update", thread_id=thread_id, status=status, premoderation=premoderation,
-                        title=title, url=url, revision=revision)
+                        title=title, url=url, revision=revision, members=members)
         return _load(DiscussionThread, self._c._request("PATCH", self._path(merged.get("threadId")),
                                                         body=_without(merged, "threadId")))
 

@@ -1994,6 +1994,7 @@ fn references() -> BTreeSet<&'static str> {
         "share_links().delete" => ServerClient::share_links, ShareLinksClient::delete;
         "threads().list" => ServerClient::threads, ThreadsClient::list;
         "threads().iterate" => ServerClient::threads, ThreadsClient::iterate;
+        "threads().create" => ServerClient::threads, ThreadsClient::create;
         "threads().retrieve" => ServerClient::threads, ThreadsClient::retrieve;
         "threads().update" => ServerClient::threads, ThreadsClient::update;
         "posts().list" => ServerClient::posts, PostsClient::list;

@@ -219,6 +219,7 @@ const MOCK_OPERATIONS = [
   "shareLinks.delete",
   "threads.list",
   "threads.retrieve",
+  "threads.create",
   "threads.update",
   "posts.list",
   "posts.retrieve",
@@ -1480,6 +1481,8 @@ const SITE_ORIGIN_MAX_LENGTH = 253;
 const HTTP_URL_MAX_LENGTH = 2048;
 const THREAD_TITLE_MAX_LENGTH = 300;
 const THREAD_KEY_MAX_LENGTH = 256;
+const PRIVATE_THREAD_MAX_MEMBERS = 100;
+const AUTHOR_ID_MAX_LENGTH = 256;
 const IMPORT_ID_MAX_LENGTH = 256;
 const AUTHOR_NAME_MAX_LENGTH = 64;
 const POST_BODY_MAX_LENGTH = 5_000;
@@ -1589,6 +1592,26 @@ const checkHttpUrl = (url: unknown, path: string): string | null => {
 /** A thread title of up to 300 characters, or `null`. */
 const checkThreadTitle = (title: unknown, path: string): string | null =>
   title === null ? null : checkString(title, path, 0, THREAD_TITLE_MAX_LENGTH);
+
+/** An author ID, kept as given. */
+const checkAuthorId = (value: unknown, path: string): string => {
+  if (typeof value !== "string") throw invalidField("validation/invalid-type", path, value);
+  if (value.length < 1) throw invalidField("validation/too-small", path, value);
+  if (value.length > AUTHOR_ID_MAX_LENGTH) throw invalidField("validation/too-big", path, value);
+  return value;
+};
+
+/** A private thread's members: 1 to 100 author IDs, each listed once. */
+const checkThreadMembers = (members: unknown): string[] => {
+  if (!Array.isArray(members)) throw invalidField("validation/invalid-type", "members", members);
+  const ids = members.map((member, index) => checkAuthorId(member, `members.${index}`));
+  if (ids.length < 1) throw invalidField("validation/too-small", "members", members);
+  if (ids.length > PRIVATE_THREAD_MAX_MEMBERS)
+    throw invalidField("validation/too-big", "members", members);
+  if (new Set(ids).size !== ids.length)
+    throw invalidField("validation/invalid-value", "members", members);
+  return ids;
+};
 
 /**
  * Discussion settings to change, as DISCUSSION_SETTINGS_UPDATE_SCHEMA reads them: every key optional,
@@ -1813,7 +1836,7 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
       case "discussion-imports":
         return ["discussions.import"];
       case "threads":
-        return ["threads.list"];
+        return method === "GET" ? ["threads.list"] : ["threads.create"];
       case "posts":
         return ["posts.list"];
       case "domains":
@@ -3024,6 +3047,8 @@ export class MockCalmLensApi {
           return [200, this.importDiscussions(this.projectId, this.json(request))];
         case "GET threads":
           return [200, this.listThreads(this.projectId, request.query)];
+        case "POST threads":
+          return [201, this.createThread(this.projectId, this.json(request))];
         case "GET posts":
           return [200, this.listPosts(this.projectId, request.query)];
         case "GET domains":
@@ -4273,6 +4298,8 @@ export class MockCalmLensApi {
         url: null,
         title: null,
         status: status ?? "open",
+        visibility: "public",
+        members: [],
         premoderation: null,
         createdAt,
         lastPostAt: null,
@@ -4346,7 +4373,14 @@ export class MockCalmLensApi {
 
   /** `GET /projects/:projectId/threads`: newest first, by `status`, `key`/`keys` and `namespace`. */
   private listThreads(projectId: string, query: URLSearchParams): DiscussionThreadPage {
-    const page = this.cursorPageQuery(query, ["status", "key", "keys", "namespace"]);
+    const page = this.cursorPageQuery(query, [
+      "status",
+      "key",
+      "keys",
+      "namespace",
+      "visibility",
+      "memberId",
+    ]);
     const status = query.get("status");
     if (status !== null && status !== "open" && status !== "closed")
       throw invalidField("validation/invalid-value", "status", status);
@@ -4367,25 +4401,82 @@ export class MockCalmLensApi {
     const namespace = query.has("namespace")
       ? checkString(query.get("namespace"), "namespace", 1, 64)
       : undefined;
+    const visibility = query.get("visibility");
+    if (visibility !== null) checkEnum(visibility, "visibility", ["public", "private"]);
+    const memberId = query.has("memberId")
+      ? checkAuthorId(query.get("memberId"), "memberId")
+      : undefined;
     const threads = [...this.threads.values()].filter(
       (thread) =>
         thread.projectId === projectId &&
+        (visibility === null || thread.visibility === visibility) &&
+        (memberId === undefined || thread.members.includes(memberId)) &&
         (namespace === undefined || thread.namespace === namespace) &&
         (status === null || thread.status === status) &&
         (key === null || thread.key === key) &&
         (keys === null || keys.includes(thread.key)),
     );
     const result = createPage(threads, page, {
-      scope: `threads:${projectId}:${namespace ?? ""}:${status ?? ""}:${key ?? ""}:${keys ? [...keys].sort().join(",") : ""}`,
+      scope: `threads:${projectId}:${namespace ?? ""}:${status ?? ""}:${key ?? ""}:${keys ? [...keys].sort().join(",") : ""}:${visibility ?? ""}:${memberId ?? ""}`,
       fail: this.pageFailure,
     });
     return { ...result, items: result.items.map((thread) => this.toThread(thread)) };
   }
 
+  /** `POST /projects/:projectId/threads`: a public thread, or a private one for its members. */
+  private createThread(projectId: string, body: Record<string, unknown>): DiscussionThread {
+    const namespace =
+      body.namespace === undefined ? "default" : checkString(body.namespace, "namespace", 1, 64);
+    const key = checkString(body.key, "key", 1, THREAD_KEY_MAX_LENGTH);
+    const visibility = body.visibility === undefined ? "public" : body.visibility;
+    checkEnum(visibility, "visibility", ["public", "private"]);
+    const members = body.members === undefined ? undefined : checkThreadMembers(body.members);
+    const title = body.title === undefined ? null : checkThreadTitle(body.title, "title");
+    const url = body.url === undefined ? null : checkHttpUrl(body.url, "url");
+    const premoderation = body.premoderation ?? null;
+    if (premoderation !== null)
+      checkEnum(premoderation, "premoderation", DISCUSSION_PREMODERATIONS);
+    rejectUnknownKeys(body, "", [
+      "namespace",
+      "key",
+      "visibility",
+      "members",
+      "title",
+      "url",
+      "premoderation",
+    ]);
+    if ((visibility === "private") !== (members !== undefined))
+      throw invalidField("validation/invalid-value", "members", members);
+    const existing = [...this.threads.values()].find(
+      (thread) =>
+        thread.projectId === projectId && thread.namespace === namespace && thread.key === key,
+    );
+    if (existing)
+      throw fail(API_ERROR_CODES.THREAD_ALREADY_EXISTS, { details: { threadId: existing.id } });
+    const thread = {
+      id: this.createId("thr"),
+      projectId,
+      namespace,
+      key,
+      url,
+      title,
+      status: "open" as const,
+      visibility: visibility as DiscussionThread["visibility"],
+      members: members ?? [],
+      premoderation: premoderation as DiscussionThread["premoderation"],
+      createdAt: this.now(),
+      lastPostAt: null,
+      revision: 1,
+    };
+    this.threads.set(thread.id, thread);
+    return this.toThread(thread);
+  }
+
   /** `PATCH /threads/:threadId`: each field given changes, and the revision moves on. */
   private updateThread(threadId: string, body: Record<string, unknown>): DiscussionThread {
-    rejectUnknownKeys(body, "", ["status", "premoderation", "title", "url", "revision"]);
+    rejectUnknownKeys(body, "", ["status", "premoderation", "title", "url", "members", "revision"]);
     const { status, premoderation, title, url, revision } = body;
+    const members = body.members === undefined ? undefined : checkThreadMembers(body.members);
     if (status !== undefined && status !== "open" && status !== "closed")
       throw invalidField("validation/invalid-value", "status", status);
     if (premoderation !== undefined && premoderation !== null)
@@ -4394,15 +4485,18 @@ export class MockCalmLensApi {
     const checkedUrl = url === undefined ? undefined : checkHttpUrl(url, "url");
     if (revision !== undefined) checkInteger(revision, "revision", 1, Number.MAX_SAFE_INTEGER);
     const thread = this.findThread(threadId);
+    if (members && thread.visibility !== "private") throw fail(API_ERROR_CODES.THREAD_NOT_PRIVATE);
     if (revision !== undefined && revision !== thread.revision)
       throw fail(API_ERROR_CODES.THREAD_CHANGED);
     const hasChanges =
       status !== undefined ||
       premoderation !== undefined ||
       checkedTitle !== undefined ||
-      checkedUrl !== undefined;
+      checkedUrl !== undefined ||
+      members !== undefined;
     if (hasChanges) {
       Object.assign(thread, {
+        ...(members && { members }),
         ...(status !== undefined && { status }),
         ...(premoderation !== undefined && { premoderation }),
         ...(checkedTitle !== undefined && { title: checkedTitle }),

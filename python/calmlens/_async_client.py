@@ -484,21 +484,25 @@ class AsyncThreads:
     def __init__(self, sync: _client.Threads):
         self._sync = sync
 
-    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, status: DiscussionThreadStatus = _UNSET, key: str = _UNSET, keys: List[str] = _UNSET, namespace: str = _UNSET, options: RequestOptions | None = None) -> DiscussionThreadPage:
+    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, status: DiscussionThreadStatus = _UNSET, key: str = _UNSET, keys: List[str] = _UNSET, namespace: str = _UNSET, visibility: DiscussionThreadVisibility = _UNSET, member_id: str = _UNSET, options: RequestOptions | None = None) -> DiscussionThreadPage:
         """Like :meth:`calmlens.client.Threads.list`, awaitable."""
-        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, status=status, key=key, keys=keys, namespace=namespace, options=options))
+        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, status=status, key=key, keys=keys, namespace=namespace, visibility=visibility, member_id=member_id, options=options))
 
-    def iter(self, *, page_size: int = _UNSET, status: DiscussionThreadStatus = _UNSET, key: str = _UNSET, keys: List[str] = _UNSET, namespace: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[DiscussionThread]:
+    def iter(self, *, page_size: int = _UNSET, status: DiscussionThreadStatus = _UNSET, key: str = _UNSET, keys: List[str] = _UNSET, namespace: str = _UNSET, visibility: DiscussionThreadVisibility = _UNSET, member_id: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[DiscussionThread]:
         """Like :meth:`calmlens.client.Threads.iter`, for ``async for``."""
-        return _aiter(lambda: self._sync.iter(page_size=page_size, status=status, key=key, keys=keys, namespace=namespace, options=options))
+        return _aiter(lambda: self._sync.iter(page_size=page_size, status=status, key=key, keys=keys, namespace=namespace, visibility=visibility, member_id=member_id, options=options))
+
+    async def create(self, *, key: str, namespace: str = _UNSET, visibility: DiscussionThreadVisibility = _UNSET, members: List[str] = _UNSET, title: str | None = _UNSET, url: str | None = _UNSET, premoderation: DiscussionPremoderation | None = _UNSET, options: RequestOptions | None = None) -> DiscussionThread:
+        """Like :meth:`calmlens.client.Threads.create`, awaitable."""
+        return await _run(lambda: self._sync.create(key=key, namespace=namespace, visibility=visibility, members=members, title=title, url=url, premoderation=premoderation, options=options))
 
     async def retrieve(self, *, thread_id: str, options: RequestOptions | None = None) -> DiscussionThread:
         """Like :meth:`calmlens.client.Threads.retrieve`, awaitable."""
         return await _run(lambda: self._sync.retrieve(thread_id=thread_id, options=options))
 
-    async def update(self, *, thread_id: str, status: DiscussionThreadStatus = _UNSET, premoderation: DiscussionPremoderation | None = _UNSET, title: str | None = _UNSET, url: str | None = _UNSET, revision: int = _UNSET, options: RequestOptions | None = None) -> DiscussionThread:
+    async def update(self, *, thread_id: str, status: DiscussionThreadStatus = _UNSET, premoderation: DiscussionPremoderation | None = _UNSET, title: str | None = _UNSET, url: str | None = _UNSET, revision: int = _UNSET, members: List[str] = _UNSET, options: RequestOptions | None = None) -> DiscussionThread:
         """Like :meth:`calmlens.client.Threads.update`, awaitable."""
-        return await _run(lambda: self._sync.update(thread_id=thread_id, status=status, premoderation=premoderation, title=title, url=url, revision=revision, options=options))
+        return await _run(lambda: self._sync.update(thread_id=thread_id, status=status, premoderation=premoderation, title=title, url=url, revision=revision, members=members, options=options))
 
 
 class AsyncPosts:

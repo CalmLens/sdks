@@ -173,7 +173,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `lenses.ensure`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 117] = [
+pub(super) const OPERATIONS: [&str; 118] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -234,6 +234,7 @@ pub(super) const OPERATIONS: [&str; 117] = [
     "shareLinks.delete",
     "threads.list",
     "threads.iterate",
+    "threads.create",
     "threads.retrieve",
     "threads.update",
     "posts.list",
@@ -3363,7 +3364,7 @@ impl Backend {
         } else {
             Map::new()
         };
-        // Like the API: a new folder, hash list, entry, policy or domain is 201 Created, a queued batch 202
+        // Like the API: a new folder, hash list, entry, policy, domain or thread is 201 Created, a queued batch 202
         // Accepted. Adding a hash a list already holds returns the entry with 200.
         let entries = self.storage.hash_list_entries.len();
         self.created_review = false;
@@ -3376,6 +3377,7 @@ impl Backend {
                 | "lenses.create"
                 | "domains.create"
                 | "shareLinks.create"
+                | "threads.create"
                 | "uploaders.create"
                 | "metadataFields.create",
             ) => 201,
@@ -3443,6 +3445,7 @@ impl Backend {
                         self.import_discussions(&self.options.project_id.clone(), body)
                     }
                     ("GET", "threads") => self.list_threads(&self.options.project_id, q),
+                    ("POST", "threads") => self.create_thread(&body, now),
                     ("GET", "posts") => self.list_posts(&self.options.project_id, q),
                     ("GET", "domains") => self.list_domains(q),
                     ("POST", "domains") => self.create_domain(body, now),
@@ -7179,6 +7182,7 @@ impl Backend {
             ("PATCH", ["share-links", _]) => "shareLinks.update",
             ("DELETE", ["share-links", _]) => "shareLinks.delete",
             ("GET", ["projects", _, "threads"]) => "threads.list",
+            ("POST", ["projects", _, "threads"]) => "threads.create",
             ("GET", ["projects", _, "posts"]) => "posts.list",
             ("GET", ["threads", _]) => "threads.retrieve",
             ("PATCH", ["threads", _]) => "threads.update",

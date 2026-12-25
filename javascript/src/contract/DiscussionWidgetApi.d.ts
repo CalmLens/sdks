@@ -1,4 +1,4 @@
-import { D as RatingSummary, k as WidgetPost } from "./Discussions-Dt2IIlIw.js";
+import { j as WidgetPost, k as RatingSummary } from "./Discussions-DG9-8CmG.js";
 /** The header the email sign-in's Turnstile token travels in. */
 export declare const DISCUSSION_WIDGET_TURNSTILE_HEADER = "x-turnstile-token";
 export declare const discussionWidgetPaths: (projectId: string) => {
@@ -7,6 +7,8 @@ export declare const discussionWidgetPaths: (projectId: string) => {
    * top-level posts with their first replies; `&parentId=<post>` lists one post's replies
    * instead. A thread nobody has posted on yet answers with no posts and `threadId: null`.
    * Counts as a thread load. With a session, the author's own pending posts are included.
+   * A private thread answers its members only, with `thread/not-found` for everyone else, and
+   * lists posts and replies together in time order.
    *
    * POST `PostWidgetPostBody` (session) → `WidgetPost` (201): creates the thread on its first
    * post. The post comes back with its status: `published`, `limited`, `pending`, or
@@ -15,13 +17,17 @@ export declare const discussionWidgetPaths: (projectId: string) => {
    */
   posts: string;
   /**
-   * POST (session) → `{ bundleId, uploaderId, tokens, expiresAt }`: starts a post's
+   * POST `{ thread? }` (session) → `{ bundleId, uploaderId, tokens, expiresAt }`: starts a post's
    * attachments: an open bundle and one upload token for each attachment (up to 4) through the
    * project's attachment uploader, each upload with the bundle as its `parentId`. Refused with
-   * `post-attachments/disabled` when the project doesn't take attachments.
+   * `post-attachments/disabled` when the project doesn't take attachments. Name the thread when it
+   * is private, so its attachments are too.
    */
   postAttachments: string;
-  /** PATCH `{ body }` (own, session) → `WidgetPost`; DELETE (own, session) → `{}`. */
+  /**
+   * GET → `WidgetPost`: the post in full, which opens a private thread's covered post. PATCH
+   * `{ body }` (own, session) → `WidgetPost`; DELETE (own, session) → `{}`.
+   */
   post: (postId: string) => string;
   /** PUT (session) → `{ likes, liked }`; DELETE (session) → `{ likes, liked }`. */
   like: (postId: string) => string;
@@ -29,7 +35,12 @@ export declare const discussionWidgetPaths: (projectId: string) => {
   report: (postId: string) => string;
   /** GET `?thread=<key>&thread=<key>…` (up to 50) → `{ counts: Record<key, number> }`. */
   counts: string;
-  /** GET `?thread=<key>`, upgraded to a WebSocket: sends `DiscussionLiveMessage`s. */
+  /**
+   * GET `?thread=<key>`, upgraded to a WebSocket: sends `DiscussionLiveMessage`s. A private thread's
+   * needs a member's session, which a browser offers as the subprotocols `calmlens-session` and the
+   * session itself. It closes now and then with code 4000, to connect again with the session checked
+   * again, and with 4403 for someone who is no longer a member.
+   */
   live: string;
   /**
    * POST `{ action: "discussion-post" }` to `/v1/projects/:projectId/human-check` with a

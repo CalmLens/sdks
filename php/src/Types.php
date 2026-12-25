@@ -137,6 +137,7 @@ namespace CalmLens;
  * @phpstan-type CdnResource 'original'|'rendered'|'preview'|'placeholder'|'hls'|'dash'|'captions'|'embed'|'info'
  * @phpstan-type ViewerClaims array{region?: string, ageConfirmed?: bool}
  * @phpstan-type DiscussionPremoderation 'off'|'new-authors'|'all'
+ * @phpstan-type DiscussionThreadVisibility 'public'|'private'
  * @phpstan-type PostStatus 'published'|'limited'|'pending'|'removed'|'deleted'
  * @phpstan-type DiscussionSettingsParams array{
  *     enabled: bool, signIn: array{sso: bool, email: bool}, premoderation: DiscussionPremoderation,

@@ -1242,6 +1242,8 @@ type T_shared_67 = {
   url: string | null;
   title: string | null;
   status: "open" | "closed";
+  visibility: "public" | "private";
+  members: string[];
   premoderation: ("off" | "new-authors" | "all") | null;
   postCount: number;
   ratingSummary: T_shared_68;
@@ -4413,6 +4415,8 @@ export function checkTypes(): void {
         pageSize?: number;
         status?: "open" | "closed";
         namespace?: string;
+        visibility?: "public" | "private";
+        memberId?: string;
         key?: string;
         keys?: string[];
       },
@@ -4441,6 +4445,28 @@ export function checkTypes(): void {
     >
   >();
   noMismatches<
+    InputDifferences<
+      Options<CalmLensServerClient["threads"]["create"]>,
+      {
+        namespace?: string;
+        key: string;
+        visibility?: "public" | "private";
+        members?: string[];
+        title?: string | null;
+        url?: string | null;
+        premoderation?: ("off" | "new-authors" | "all") | null;
+      },
+      "threads.create options $"
+    >
+  >();
+  noMismatches<
+    Differences<
+      Result<CalmLensServerClient["threads"]["create"]>,
+      T_shared_67,
+      "threads.create result $"
+    >
+  >();
+  noMismatches<
     Differences<
       Options<CalmLensServerClient["threads"]["update"]>,
       {
@@ -4449,6 +4475,7 @@ export function checkTypes(): void {
         premoderation?: ("off" | "new-authors" | "all") | null;
         title?: string | null;
         url?: string | null;
+        members?: string[];
         revision?: number;
       },
       "threads.update options $"

@@ -701,9 +701,24 @@
       }
     },
     {
+      "id": "threads.create",
+      "kind": "method",
+      "description": "Create a thread before anyone posts in it. A public thread doesn't need this: its first post creates it. A private thread can only be created here, with the authors who can read and post in it as `members`. To everyone else it doesn't exist.",
+      "names": {
+        "javascript": "threads.create",
+        "python": "threads.create",
+        "go": "Threads.Create",
+        "rust": "threads().create",
+        "java": "threads().create",
+        "ruby": "threads.create",
+        "php": "threads->create",
+        "swift": "threads.create"
+      }
+    },
+    {
       "id": "threads.update",
       "kind": "method",
-      "description": "Close or reopen a thread, or change its pre-moderation, title or URL",
+      "description": "Close or reopen a thread, or change its pre-moderation, title, URL or, for a private thread, its members",
       "names": {
         "javascript": "threads.update",
         "python": "threads.update",
@@ -3676,6 +3691,20 @@
       "retryable": false,
       "local": false,
       "kind": "not-found"
+    },
+    {
+      "code": "thread/already-exists",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
+      "code": "thread/not-private",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
     },
     {
       "code": "thread/changed",

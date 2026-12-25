@@ -3674,6 +3674,74 @@
     }
   },
   {
+    "code": "thread/already-exists",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-thread-already-exists"
+      },
+      "body": {
+        "code": "thread/already-exists",
+        "message": "This project already has a thread with this key. `details.threadId` is its ID.",
+        "traceId": "trace-error",
+        "requestId": "req-thread-already-exists",
+        "details": {
+          "reason": "thread_already_exists"
+        }
+      }
+    },
+    "expected": {
+      "code": "thread/already-exists",
+      "status": 409,
+      "requestId": "req-thread-already-exists",
+      "retryAfter": null,
+      "details": {
+        "reason": "thread_already_exists"
+      }
+    }
+  },
+  {
+    "code": "thread/not-private",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-thread-not-private"
+      },
+      "body": {
+        "code": "thread/not-private",
+        "message": "Only a private thread has members.",
+        "traceId": "trace-error",
+        "requestId": "req-thread-not-private",
+        "details": {
+          "reason": "thread_not_private"
+        }
+      }
+    },
+    "expected": {
+      "code": "thread/not-private",
+      "status": 409,
+      "requestId": "req-thread-not-private",
+      "retryAfter": null,
+      "details": {
+        "reason": "thread_not_private"
+      }
+    }
+  },
+  {
     "code": "thread/changed",
     "status": 409,
     "kind": "conflict",

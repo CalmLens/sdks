@@ -1646,6 +1646,28 @@ class MockProjectConfigurationTests(unittest.TestCase):
         page = mock.threads.list(keys=["alpha", "gamma"])
         self.assertEqual({t.key: t.status for t in page.items}, {"gamma": "open", "alpha": "closed"})
         self.assertEqual(mock.requests[-1].query, {"keys": "alpha,gamma"})
+        self.assertEqual([(t.visibility, t.members) for t in page.items], [("public", []), ("public", [])])
+
+    def test_thread_conflicts_name_the_thread_and_check_privacy_before_the_revision(self) -> None:
+        mock = MockCalmLensServerClient()
+        chat = mock.threads.create(key="chat-1", visibility="private", members=["ada", "ben"])
+        mock.threads.create(key="chat-2", visibility="private", members=["ada"])
+        article = mock.threads.create(key="article-1")
+        with self.assertRaises(CalmLensError) as raised:
+            mock.threads.create(key="chat-1")
+        self.assertEqual((raised.exception.code, raised.exception.details["threadId"]), ("thread/already-exists", chat.id))
+        with self.assertRaises(CalmLensError) as raised:
+            mock.threads.update(thread_id=article.id, members=["ada"], revision=9)
+        self.assertEqual(raised.exception.code, "thread/not-private")
+        with self.assertRaises(CalmLensError) as raised:
+            mock.threads.update(thread_id=chat.id, members=["ada"], revision=9)
+        self.assertEqual(raised.exception.code, "thread/changed")
+        cursor = mock.threads.list(member_id="ada", page_size=1).next_cursor
+        assert cursor is not None
+        self.assertEqual([t.id for t in mock.threads.list(member_id="ada", page_size=1, cursor=cursor).items], [chat.id])
+        with self.assertRaises(CalmLensError) as raised:
+            mock.threads.list(member_id="ben", page_size=1, cursor=cursor)
+        self.assertEqual(raised.exception.code, "cursor/invalid")
 
     def test_plaintext_document_serves_rendered_utf8_without_model_rendered_field(self) -> None:
         mock = MockCalmLensServerClient()

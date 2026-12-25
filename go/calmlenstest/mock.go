@@ -1695,6 +1695,8 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"hashLists.create"}
 		case route == "discussion-imports":
 			return []string{"discussions.import"}
+		case route == "threads" && method == "POST":
+			return []string{"threads.create"}
 		case route == "threads":
 			return []string{"threads.list", "threads.iterate"}
 		case route == "posts":
@@ -1898,7 +1900,7 @@ var mockOperations = []string{
 	"discussions.import",
 	"domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
 	"shareLinks.list", "shareLinks.iterate", "shareLinks.create", "shareLinks.retrieve", "shareLinks.update", "shareLinks.delete",
-	"threads.list", "threads.iterate", "threads.retrieve", "threads.update",
+	"threads.list", "threads.iterate", "threads.create", "threads.retrieve", "threads.update",
 	"posts.list", "posts.iterate", "posts.retrieve", "posts.update", "posts.decide",
 	"hashLists.list",
 	"hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update",
@@ -1936,11 +1938,11 @@ func (m *MockServerClient) jsonResponse(req *http.Request, header http.Header, r
 }
 
 // successStatus is the status the API answers a successful request with: 201 Created for a new
-// folder, hash list, policy, lens, project or custom domain, 202 Accepted for a queued batch, otherwise 200 OK.
+// folder, hash list, policy, lens, project, custom domain or thread, 202 Accepted for a queued batch, otherwise 200 OK.
 // Adding a hash list entry sets its own status.
 func successStatus(operations []string) int {
 	switch {
-	case contains(operations, "folders.create"), contains(operations, "hashLists.create"), contains(operations, "policies.create"), contains(operations, "lenses.create"), contains(operations, "domains.create"), contains(operations, "shareLinks.create"), contains(operations, "uploaders.create"), contains(operations, "metadataFields.create"):
+	case contains(operations, "folders.create"), contains(operations, "hashLists.create"), contains(operations, "policies.create"), contains(operations, "lenses.create"), contains(operations, "domains.create"), contains(operations, "shareLinks.create"), contains(operations, "threads.create"), contains(operations, "uploaders.create"), contains(operations, "metadataFields.create"):
 		return http.StatusCreated
 	case contains(operations, "assets.batch"):
 		return http.StatusAccepted
@@ -2418,6 +2420,8 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 			return m.importDiscussions(m.options.ProjectID, body, now)
 		case route == "threads" && method == "GET":
 			return m.listThreads(m.options.ProjectID, q)
+		case route == "threads" && method == "POST":
+			return m.createThread(m.options.ProjectID, body, now)
 		case route == "posts" && method == "GET":
 			return m.listPosts(m.options.ProjectID, q)
 		case route == "domains" && method == "GET":

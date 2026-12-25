@@ -6708,6 +6708,8 @@
           "url": "https://dailybugle.example/1842",
           "title": "City council votes",
           "status": "open",
+          "visibility": "public",
+          "members": [],
           "premoderation": null,
           "postCount": 12,
           "createdAt": 1760000000000,
@@ -6761,6 +6763,8 @@
           "url": "https://dailybugle.example/1842",
           "title": "City council votes",
           "status": "open",
+          "visibility": "public",
+          "members": [],
           "premoderation": null,
           "postCount": 12,
           "createdAt": 1760000000000,
@@ -6784,6 +6788,151 @@
     }
   },
   {
+    "operation": "threads.list",
+    "options": {
+      "visibility": "private",
+      "memberId": "user/42 é"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/threads",
+      "query": {
+        "visibility": "private",
+        "memberId": "user/42 é"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "thr-1",
+          "namespace": "default",
+          "projectId": "proj-1",
+          "key": "article-1842",
+          "url": "https://dailybugle.example/1842",
+          "title": "City council votes",
+          "status": "open",
+          "visibility": "public",
+          "members": [],
+          "premoderation": null,
+          "postCount": 12,
+          "createdAt": 1760000000000,
+          "lastPostAt": 1760000900000,
+          "revision": 3,
+          "ratingSummary": {
+            "count": 0,
+            "average": 0,
+            "counts": {
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0
+            }
+          }
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    }
+  },
+  {
+    "operation": "threads.create",
+    "options": {
+      "key": "article-1842",
+      "namespace": "articles",
+      "title": "News"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/threads",
+      "query": {},
+      "body": {
+        "key": "article-1842",
+        "namespace": "articles",
+        "title": "News"
+      }
+    },
+    "response": {
+      "id": "thr-1",
+      "namespace": "default",
+      "projectId": "proj-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "visibility": "public",
+      "members": [],
+      "premoderation": null,
+      "postCount": 12,
+      "createdAt": 1760000000000,
+      "lastPostAt": 1760000900000,
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
+    }
+  },
+  {
+    "operation": "threads.create",
+    "options": {
+      "key": "chat-7f3a9c",
+      "visibility": "private",
+      "members": [
+        "user-1842",
+        "user-2077"
+      ]
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/threads",
+      "query": {},
+      "body": {
+        "key": "chat-7f3a9c",
+        "visibility": "private",
+        "members": [
+          "user-1842",
+          "user-2077"
+        ]
+      }
+    },
+    "response": {
+      "id": "thr-1",
+      "namespace": "default",
+      "projectId": "proj-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "visibility": "public",
+      "members": [],
+      "premoderation": null,
+      "postCount": 12,
+      "createdAt": 1760000000000,
+      "lastPostAt": 1760000900000,
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
+    }
+  },
+  {
     "operation": "threads.retrieve",
     "options": {
       "threadId": "thread/1"
@@ -6802,6 +6951,8 @@
       "url": "https://dailybugle.example/1842",
       "title": "City council votes",
       "status": "open",
+      "visibility": "public",
+      "members": [],
       "premoderation": null,
       "postCount": 12,
       "createdAt": 1760000000000,
@@ -6846,6 +6997,56 @@
       "url": "https://dailybugle.example/1842",
       "title": "City council votes",
       "status": "open",
+      "visibility": "public",
+      "members": [],
+      "premoderation": null,
+      "postCount": 12,
+      "createdAt": 1760000000000,
+      "lastPostAt": 1760000900000,
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
+    }
+  },
+  {
+    "operation": "threads.update",
+    "options": {
+      "threadId": "thread-1",
+      "members": [
+        "user-1842"
+      ],
+      "revision": 2
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/threads/thread-1",
+      "query": {},
+      "body": {
+        "members": [
+          "user-1842"
+        ],
+        "revision": 2
+      }
+    },
+    "response": {
+      "id": "thr-1",
+      "namespace": "default",
+      "projectId": "proj-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "visibility": "public",
+      "members": [],
       "premoderation": null,
       "postCount": 12,
       "createdAt": 1760000000000,
@@ -160121,6 +160322,10 @@
           "url": "https://example.com",
           "title": "example",
           "status": "open",
+          "visibility": "public",
+          "members": [
+            "example"
+          ],
           "premoderation": "off",
           "postCount": 1,
           "ratingSummary": {
@@ -160163,6 +160368,10 @@
           "url": "https://example.com",
           "title": "example",
           "status": "closed",
+          "visibility": "private",
+          "members": [
+            "example"
+          ],
           "premoderation": "new-authors",
           "postCount": 1,
           "ratingSummary": {
@@ -160205,6 +160414,10 @@
           "url": "https://example.com",
           "title": "example",
           "status": "open",
+          "visibility": "public",
+          "members": [
+            "example"
+          ],
           "premoderation": "all",
           "postCount": 1,
           "ratingSummary": {
@@ -160229,6 +160442,150 @@
     "fullModel": true
   },
   {
+    "operation": "threads.create",
+    "options": {
+      "key": "article-1842",
+      "namespace": "articles",
+      "title": "News"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/threads",
+      "query": {},
+      "body": {
+        "key": "article-1842",
+        "namespace": "articles",
+        "title": "News"
+      }
+    },
+    "response": {
+      "id": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "namespace": "example",
+      "key": "example",
+      "url": "https://example.com",
+      "title": "example",
+      "status": "open",
+      "visibility": "public",
+      "members": [
+        "example"
+      ],
+      "premoderation": "off",
+      "postCount": 1,
+      "ratingSummary": {
+        "count": 1,
+        "average": 1.5,
+        "counts": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1
+        }
+      },
+      "createdAt": 1,
+      "lastPostAt": 1,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "threads.create",
+    "options": {
+      "key": "article-1842",
+      "namespace": "articles",
+      "title": "News"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/threads",
+      "query": {},
+      "body": {
+        "key": "article-1842",
+        "namespace": "articles",
+        "title": "News"
+      }
+    },
+    "response": {
+      "id": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "namespace": "example",
+      "key": "example",
+      "url": "https://example.com",
+      "title": "example",
+      "status": "closed",
+      "visibility": "private",
+      "members": [
+        "example"
+      ],
+      "premoderation": "new-authors",
+      "postCount": 1,
+      "ratingSummary": {
+        "count": 1,
+        "average": 1.5,
+        "counts": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1
+        }
+      },
+      "createdAt": 1,
+      "lastPostAt": 1,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "threads.create",
+    "options": {
+      "key": "article-1842",
+      "namespace": "articles",
+      "title": "News"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/threads",
+      "query": {},
+      "body": {
+        "key": "article-1842",
+        "namespace": "articles",
+        "title": "News"
+      }
+    },
+    "response": {
+      "id": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "namespace": "example",
+      "key": "example",
+      "url": "https://example.com",
+      "title": "example",
+      "status": "open",
+      "visibility": "public",
+      "members": [
+        "example"
+      ],
+      "premoderation": "all",
+      "postCount": 1,
+      "ratingSummary": {
+        "count": 1,
+        "average": 1.5,
+        "counts": {
+          "1": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1
+        }
+      },
+      "createdAt": 1,
+      "lastPostAt": 1,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
     "operation": "threads.retrieve",
     "options": {
       "threadId": "thread/1"
@@ -160247,6 +160604,10 @@
       "url": "https://example.com",
       "title": "example",
       "status": "open",
+      "visibility": "public",
+      "members": [
+        "example"
+      ],
       "premoderation": "off",
       "postCount": 1,
       "ratingSummary": {
@@ -160285,6 +160646,10 @@
       "url": "https://example.com",
       "title": "example",
       "status": "closed",
+      "visibility": "private",
+      "members": [
+        "example"
+      ],
       "premoderation": "new-authors",
       "postCount": 1,
       "ratingSummary": {
@@ -160323,6 +160688,10 @@
       "url": "https://example.com",
       "title": "example",
       "status": "open",
+      "visibility": "public",
+      "members": [
+        "example"
+      ],
       "premoderation": "all",
       "postCount": 1,
       "ratingSummary": {
@@ -160368,6 +160737,10 @@
       "url": "https://example.com",
       "title": "example",
       "status": "open",
+      "visibility": "public",
+      "members": [
+        "example"
+      ],
       "premoderation": "off",
       "postCount": 1,
       "ratingSummary": {
@@ -160413,6 +160786,10 @@
       "url": "https://example.com",
       "title": "example",
       "status": "closed",
+      "visibility": "private",
+      "members": [
+        "example"
+      ],
       "premoderation": "new-authors",
       "postCount": 1,
       "ratingSummary": {
@@ -160458,6 +160835,10 @@
       "url": "https://example.com",
       "title": "example",
       "status": "open",
+      "visibility": "public",
+      "members": [
+        "example"
+      ],
       "premoderation": "all",
       "postCount": 1,
       "ratingSummary": {
@@ -204692,6 +205073,8 @@
           "url": "https://dailybugle.example/1842",
           "title": "City council votes",
           "status": "open",
+          "visibility": "public",
+          "members": [],
           "premoderation": null,
           "postCount": 12,
           "createdAt": 1760000000000,
@@ -204741,6 +205124,8 @@
           "url": "https://dailybugle.example/1842",
           "title": "City council votes",
           "status": "open",
+          "visibility": "public",
+          "members": [],
           "premoderation": null,
           "postCount": 12,
           "createdAt": 1760000000000,
@@ -204790,6 +205175,8 @@
           "url": "https://dailybugle.example/1842",
           "title": "City council votes",
           "status": "open",
+          "visibility": "public",
+          "members": [],
           "premoderation": null,
           "postCount": 12,
           "createdAt": 1760000000000,
@@ -204839,6 +205226,8 @@
           "url": "https://dailybugle.example/1842",
           "title": "City council votes",
           "status": "open",
+          "visibility": "public",
+          "members": [],
           "premoderation": null,
           "postCount": 12,
           "createdAt": 1760000000000,
@@ -204888,6 +205277,8 @@
           "url": "https://dailybugle.example/1842",
           "title": "City council votes",
           "status": "open",
+          "visibility": "public",
+          "members": [],
           "premoderation": null,
           "postCount": 12,
           "createdAt": 1760000000000,
@@ -204937,6 +205328,8 @@
           "url": "https://dailybugle.example/1842",
           "title": "City council votes",
           "status": "open",
+          "visibility": "public",
+          "members": [],
           "premoderation": null,
           "postCount": 12,
           "createdAt": 1760000000000,
@@ -204966,6 +205359,159 @@
   {
     "operation": "threads.list",
     "options": {
+      "visibility": "public"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/threads",
+      "query": {
+        "visibility": "public"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "thr-1",
+          "namespace": "default",
+          "projectId": "proj-1",
+          "key": "article-1842",
+          "url": "https://dailybugle.example/1842",
+          "title": "City council votes",
+          "status": "open",
+          "visibility": "public",
+          "members": [],
+          "premoderation": null,
+          "postCount": 12,
+          "createdAt": 1760000000000,
+          "lastPostAt": 1760000900000,
+          "revision": 3,
+          "ratingSummary": {
+            "count": 0,
+            "average": 0,
+            "counts": {
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0
+            }
+          }
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "visibility",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "threads.list",
+    "options": {
+      "visibility": "private"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/threads",
+      "query": {
+        "visibility": "private"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "thr-1",
+          "namespace": "default",
+          "projectId": "proj-1",
+          "key": "article-1842",
+          "url": "https://dailybugle.example/1842",
+          "title": "City council votes",
+          "status": "open",
+          "visibility": "public",
+          "members": [],
+          "premoderation": null,
+          "postCount": 12,
+          "createdAt": 1760000000000,
+          "lastPostAt": 1760000900000,
+          "revision": 3,
+          "ratingSummary": {
+            "count": 0,
+            "average": 0,
+            "counts": {
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0
+            }
+          }
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "visibility",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "threads.list",
+    "options": {
+      "memberId": "example"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/threads",
+      "query": {
+        "memberId": "example"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "thr-1",
+          "namespace": "default",
+          "projectId": "proj-1",
+          "key": "article-1842",
+          "url": "https://dailybugle.example/1842",
+          "title": "City council votes",
+          "status": "open",
+          "visibility": "public",
+          "members": [],
+          "premoderation": null,
+          "postCount": 12,
+          "createdAt": 1760000000000,
+          "lastPostAt": 1760000900000,
+          "revision": 3,
+          "ratingSummary": {
+            "count": 0,
+            "average": 0,
+            "counts": {
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0
+            }
+          }
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "memberId",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "threads.list",
+    "options": {
       "key": "example"
     },
     "request": {
@@ -204986,6 +205532,8 @@
           "url": "https://dailybugle.example/1842",
           "title": "City council votes",
           "status": "open",
+          "visibility": "public",
+          "members": [],
           "premoderation": null,
           "postCount": 12,
           "createdAt": 1760000000000,
@@ -205037,6 +205585,8 @@
           "url": "https://dailybugle.example/1842",
           "title": "City council votes",
           "status": "open",
+          "visibility": "public",
+          "members": [],
           "premoderation": null,
           "postCount": 12,
           "createdAt": 1760000000000,
@@ -205064,6 +205614,510 @@
     }
   },
   {
+    "operation": "threads.create",
+    "options": {
+      "key": "article-1842"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/threads",
+      "query": {},
+      "body": {
+        "key": "article-1842"
+      }
+    },
+    "response": {
+      "id": "thr-1",
+      "namespace": "default",
+      "projectId": "proj-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "visibility": "public",
+      "members": [],
+      "premoderation": null,
+      "postCount": 12,
+      "createdAt": 1760000000000,
+      "lastPostAt": 1760000900000,
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "key"
+      ]
+    }
+  },
+  {
+    "operation": "threads.create",
+    "options": {
+      "key": "article-1842",
+      "namespace": "example",
+      "title": "News"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/threads",
+      "query": {},
+      "body": {
+        "key": "article-1842",
+        "namespace": "example",
+        "title": "News"
+      }
+    },
+    "response": {
+      "id": "thr-1",
+      "namespace": "default",
+      "projectId": "proj-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "visibility": "public",
+      "members": [],
+      "premoderation": null,
+      "postCount": 12,
+      "createdAt": 1760000000000,
+      "lastPostAt": 1760000900000,
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
+    },
+    "inputContract": {
+      "field": "namespace",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "threads.create",
+    "options": {
+      "key": "example",
+      "namespace": "articles",
+      "title": "News"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/threads",
+      "query": {},
+      "body": {
+        "key": "example",
+        "namespace": "articles",
+        "title": "News"
+      }
+    },
+    "response": {
+      "id": "thr-1",
+      "namespace": "default",
+      "projectId": "proj-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "visibility": "public",
+      "members": [],
+      "premoderation": null,
+      "postCount": 12,
+      "createdAt": 1760000000000,
+      "lastPostAt": 1760000900000,
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
+    },
+    "inputContract": {
+      "field": "key",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "threads.create",
+    "options": {
+      "key": "article-1842",
+      "namespace": "articles",
+      "title": "News",
+      "visibility": "public"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/threads",
+      "query": {},
+      "body": {
+        "key": "article-1842",
+        "namespace": "articles",
+        "title": "News",
+        "visibility": "public"
+      }
+    },
+    "response": {
+      "id": "thr-1",
+      "namespace": "default",
+      "projectId": "proj-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "visibility": "public",
+      "members": [],
+      "premoderation": null,
+      "postCount": 12,
+      "createdAt": 1760000000000,
+      "lastPostAt": 1760000900000,
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
+    },
+    "inputContract": {
+      "field": "visibility",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "threads.create",
+    "options": {
+      "key": "article-1842",
+      "namespace": "articles",
+      "title": "News",
+      "visibility": "private"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/threads",
+      "query": {},
+      "body": {
+        "key": "article-1842",
+        "namespace": "articles",
+        "title": "News",
+        "visibility": "private"
+      }
+    },
+    "response": {
+      "id": "thr-1",
+      "namespace": "default",
+      "projectId": "proj-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "visibility": "public",
+      "members": [],
+      "premoderation": null,
+      "postCount": 12,
+      "createdAt": 1760000000000,
+      "lastPostAt": 1760000900000,
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
+    },
+    "inputContract": {
+      "field": "visibility",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "threads.create",
+    "options": {
+      "key": "article-1842",
+      "namespace": "articles",
+      "title": "News",
+      "members": [
+        "example"
+      ]
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/threads",
+      "query": {},
+      "body": {
+        "key": "article-1842",
+        "namespace": "articles",
+        "title": "News",
+        "members": [
+          "example"
+        ]
+      }
+    },
+    "response": {
+      "id": "thr-1",
+      "namespace": "default",
+      "projectId": "proj-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "visibility": "public",
+      "members": [],
+      "premoderation": null,
+      "postCount": 12,
+      "createdAt": 1760000000000,
+      "lastPostAt": 1760000900000,
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
+    },
+    "inputContract": {
+      "field": "members",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "threads.create",
+    "options": {
+      "key": "article-1842",
+      "namespace": "articles",
+      "title": "example"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/threads",
+      "query": {},
+      "body": {
+        "key": "article-1842",
+        "namespace": "articles",
+        "title": "example"
+      }
+    },
+    "response": {
+      "id": "thr-1",
+      "namespace": "default",
+      "projectId": "proj-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "visibility": "public",
+      "members": [],
+      "premoderation": null,
+      "postCount": 12,
+      "createdAt": 1760000000000,
+      "lastPostAt": 1760000900000,
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
+    },
+    "inputContract": {
+      "field": "title",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "threads.create",
+    "options": {
+      "key": "article-1842",
+      "namespace": "articles",
+      "title": "News",
+      "premoderation": "off"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/threads",
+      "query": {},
+      "body": {
+        "key": "article-1842",
+        "namespace": "articles",
+        "title": "News",
+        "premoderation": "off"
+      }
+    },
+    "response": {
+      "id": "thr-1",
+      "namespace": "default",
+      "projectId": "proj-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "visibility": "public",
+      "members": [],
+      "premoderation": null,
+      "postCount": 12,
+      "createdAt": 1760000000000,
+      "lastPostAt": 1760000900000,
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
+    },
+    "inputContract": {
+      "field": "premoderation",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "threads.create",
+    "options": {
+      "key": "article-1842",
+      "namespace": "articles",
+      "title": "News",
+      "premoderation": "new-authors"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/threads",
+      "query": {},
+      "body": {
+        "key": "article-1842",
+        "namespace": "articles",
+        "title": "News",
+        "premoderation": "new-authors"
+      }
+    },
+    "response": {
+      "id": "thr-1",
+      "namespace": "default",
+      "projectId": "proj-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "visibility": "public",
+      "members": [],
+      "premoderation": null,
+      "postCount": 12,
+      "createdAt": 1760000000000,
+      "lastPostAt": 1760000900000,
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
+    },
+    "inputContract": {
+      "field": "premoderation",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "threads.create",
+    "options": {
+      "key": "article-1842",
+      "namespace": "articles",
+      "title": "News",
+      "premoderation": "all"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/threads",
+      "query": {},
+      "body": {
+        "key": "article-1842",
+        "namespace": "articles",
+        "title": "News",
+        "premoderation": "all"
+      }
+    },
+    "response": {
+      "id": "thr-1",
+      "namespace": "default",
+      "projectId": "proj-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "visibility": "public",
+      "members": [],
+      "premoderation": null,
+      "postCount": 12,
+      "createdAt": 1760000000000,
+      "lastPostAt": 1760000900000,
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
+    },
+    "inputContract": {
+      "field": "premoderation",
+      "location": "body"
+    }
+  },
+  {
     "operation": "threads.retrieve",
     "options": {
       "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C"
@@ -205082,6 +206136,8 @@
       "url": "https://dailybugle.example/1842",
       "title": "City council votes",
       "status": "open",
+      "visibility": "public",
+      "members": [],
       "premoderation": null,
       "postCount": 12,
       "createdAt": 1760000000000,
@@ -205125,6 +206181,8 @@
       "url": "https://dailybugle.example/1842",
       "title": "City council votes",
       "status": "open",
+      "visibility": "public",
+      "members": [],
       "premoderation": null,
       "postCount": 12,
       "createdAt": 1760000000000,
@@ -205166,6 +206224,8 @@
       "url": "https://dailybugle.example/1842",
       "title": "City council votes",
       "status": "open",
+      "visibility": "public",
+      "members": [],
       "premoderation": null,
       "postCount": 12,
       "createdAt": 1760000000000,
@@ -205216,6 +206276,8 @@
       "url": "https://dailybugle.example/1842",
       "title": "City council votes",
       "status": "open",
+      "visibility": "public",
+      "members": [],
       "premoderation": null,
       "postCount": 12,
       "createdAt": 1760000000000,
@@ -205264,6 +206326,8 @@
       "url": "https://dailybugle.example/1842",
       "title": "City council votes",
       "status": "open",
+      "visibility": "public",
+      "members": [],
       "premoderation": null,
       "postCount": 12,
       "createdAt": 1760000000000,
@@ -205312,6 +206376,8 @@
       "url": "https://dailybugle.example/1842",
       "title": "City council votes",
       "status": "open",
+      "visibility": "public",
+      "members": [],
       "premoderation": null,
       "postCount": 12,
       "createdAt": 1760000000000,
@@ -205360,6 +206426,8 @@
       "url": "https://dailybugle.example/1842",
       "title": "City council votes",
       "status": "open",
+      "visibility": "public",
+      "members": [],
       "premoderation": null,
       "postCount": 12,
       "createdAt": 1760000000000,
@@ -205408,6 +206476,8 @@
       "url": "https://dailybugle.example/1842",
       "title": "City council votes",
       "status": "open",
+      "visibility": "public",
+      "members": [],
       "premoderation": null,
       "postCount": 12,
       "createdAt": 1760000000000,
@@ -205456,6 +206526,8 @@
       "url": "https://dailybugle.example/1842",
       "title": "City council votes",
       "status": "open",
+      "visibility": "public",
+      "members": [],
       "premoderation": null,
       "postCount": 12,
       "createdAt": 1760000000000,
@@ -205504,6 +206576,8 @@
       "url": "https://dailybugle.example/1842",
       "title": "City council votes",
       "status": "open",
+      "visibility": "public",
+      "members": [],
       "premoderation": null,
       "postCount": 12,
       "createdAt": 1760000000000,
@@ -205523,6 +206597,62 @@
     },
     "inputContract": {
       "field": "title",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "threads.update",
+    "options": {
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "status": "closed",
+      "premoderation": null,
+      "title": null,
+      "members": [
+        "example"
+      ]
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/threads/thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "query": {},
+      "body": {
+        "status": "closed",
+        "premoderation": null,
+        "title": null,
+        "members": [
+          "example"
+        ]
+      }
+    },
+    "response": {
+      "id": "thr-1",
+      "namespace": "default",
+      "projectId": "proj-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "visibility": "public",
+      "members": [],
+      "premoderation": null,
+      "postCount": 12,
+      "createdAt": 1760000000000,
+      "lastPostAt": 1760000900000,
+      "revision": 3,
+      "ratingSummary": {
+        "count": 0,
+        "average": 0,
+        "counts": {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      }
+    },
+    "inputContract": {
+      "field": "members",
       "location": "body"
     }
   },
@@ -205554,6 +206684,8 @@
       "url": "https://dailybugle.example/1842",
       "title": "City council votes",
       "status": "open",
+      "visibility": "public",
+      "members": [],
       "premoderation": null,
       "postCount": 12,
       "createdAt": 1760000000000,

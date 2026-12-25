@@ -194,7 +194,8 @@ extension FakeAPI {
     if thread == nil {
       let created = J([
         ("id", J(createId("thr"))), ("projectId", J(projectId)), ("namespace", lineThread["namespace"]), ("key", key),
-        ("url", .null), ("title", .null), ("status", lineThread["status"].string.map { J($0) } ?? J("open")), ("premoderation", .null),
+        ("url", .null), ("title", .null), ("status", lineThread["status"].string.map { J($0) } ?? J("open")), ("visibility", J("public")),
+        ("members", J.array()), ("premoderation", .null),
         ("createdAt", createdAt), ("lastPostAt", .null), ("revision", J(1)),
       ])
       state.threads[created["id"].string!] = created
@@ -265,9 +266,49 @@ extension FakeAPI {
     return thread.merging([("postCount", J(count)), ("ratingSummary", summary)])
   }
 
-  /// `GET /projects/:projectId/threads`: newest first, by `status` and `key`.
+  /// A private thread's members: 1 to 100 author IDs, each listed once.
+  func checkThreadMembers(_ members: J) throws -> J {
+    guard let items = members.array else { try invalid("validation/invalid-type", "members", members) }
+    let ids = try items.enumerated().map { index, member in try checkSourceId(member, "members.\(index)") }
+    if ids.isEmpty { try invalid("validation/too-small", "members", members) }
+    if ids.count > FakeAPI.threadMembersMax { try invalid("validation/too-big", "members", members) }
+    // Compared by code units, as the API does: Swift's own equality ignores how accents are encoded.
+    if Set(ids.map { Array($0.utf16) }).count != ids.count { try invalid("validation/invalid-value", "members", members) }
+    return members.copy()
+  }
+
+  /// `POST /projects/:projectId/threads`: a private thread has members, and a public one has none.
+  func createThread(_ projectId: String, _ json: J) throws -> J {
+    if !json.isObject { try invalid("validation/invalid-type", "", json) }
+    let namespace = json.has("namespace") ? try checkText(json["namespace"], "namespace", 1, 64) : "default"
+    let key = try checkText(MockValidation.at(json, "key"), "key", 1, FakeAPI.threadKeyMaxLength)
+    if json.has("visibility") { try checkEnum(json["visibility"], "visibility", FakeAPI.threadVisibilities) }
+    let visibility = json["visibility"].string ?? "public"
+    let members = json.has("members") ? try checkThreadMembers(json["members"]) : nil
+    let title = json.has("title") ? J(try checkThreadTitle(json["title"], "title")) : .null
+    let url = json.has("url") ? J(try checkHttpUrl(json["url"], "url")) : .null
+    if !json["premoderation"].isNull {
+      try checkEnum(json["premoderation"], "premoderation", FakeAPI.discussionPremoderations)
+    }
+    try rejectUnknownKeys(json, "", ["namespace", "key", "visibility", "members", "title", "url", "premoderation"])
+    if (visibility == "private") != (members != nil) { try invalid("validation/invalid-value", "members", members) }
+    let existing = state.threads.values.first {
+      $0["projectId"].string == projectId && $0["namespace"].string == namespace && $0["key"].string == key
+    }
+    if let existing { try fail(ErrorCodes.threadAlreadyExists, details: ["threadId": existing["id"]]) }
+    let thread = J([
+      ("id", J(createId("thr"))), ("projectId", J(projectId)), ("namespace", J(namespace)), ("key", J(key)),
+      ("url", url), ("title", title), ("status", J("open")), ("visibility", J(visibility)),
+      ("members", members ?? J.array()), ("premoderation", json["premoderation"]),
+      ("createdAt", J(now())), ("lastPostAt", .null), ("revision", J(1)),
+    ])
+    state.threads[thread["id"].string!] = thread
+    return showThread(thread)
+  }
+
+  /// `GET /projects/:projectId/threads`: newest first, by `status`, `visibility`, `memberId` and `key`.
   func listThreads(_ projectId: String, _ query: J) throws -> J {
-    try checkListQuery(query, ["status", "key", "keys", "namespace"])
+    try checkListQuery(query, ["status", "key", "keys", "namespace", "visibility", "memberId"])
     let statusValue = query["status"]
     if !statusValue.isNull && !["open", "closed"].contains(statusValue.string ?? "\u{0}") {
       try invalid("validation/invalid-value", "status", statusValue)
@@ -290,14 +331,20 @@ extension FakeAPI {
       }
     }
     let namespace = query.has("namespace") ? try checkText(query["namespace"], "namespace", 1, 64) : nil
+    if query.has("visibility") { try checkEnum(query["visibility"], "visibility", FakeAPI.threadVisibilities) }
+    let visibility = query["visibility"].string
+    let memberId = query.has("memberId") ? try checkSourceId(query["memberId"], "memberId") : nil
     let threads = state.threads.values.filter { thread in
       thread["projectId"].string == projectId && (status == nil || thread["status"].string == status)
         && (namespace == nil || thread["namespace"].string == namespace)
+        && (visibility == nil || thread["visibility"].string == visibility)
+        && (memberId == nil || thread["members"].items.contains { $0.string == memberId })
         && (key == nil || thread["key"].string == key)
         && (keys == nil || (thread["key"].string.map { keys!.contains($0) } ?? false))
     }
     let sortedKeys = (keys ?? []).sorted().joined(separator: ",")
-    let result = try page(threads, query, "threads:\(projectId):\(status ?? ""):\(key ?? ""):\(namespace ?? ""):\(sortedKeys)")
+    let filters = "\(status ?? ""):\(key ?? ""):\(namespace ?? ""):\(sortedKeys):\(visibility ?? ""):\(memberId ?? "")"
+    let result = try page(threads, query, "threads:\(projectId):\(filters)")
     return result.merging([("items", J(result["items"].items.map { showThread($0) }))])
   }
 
@@ -313,7 +360,7 @@ extension FakeAPI {
   /// `PATCH /threads/:threadId`: each field given changes, and the revision moves on.
   func updateThread(_ threadId: String, _ json: J) throws -> J {
     if !json.isObject { try invalid("validation/invalid-type", "", json) }
-    try rejectUnknownKeys(json, "", ["status", "premoderation", "title", "url", "revision"])
+    try rejectUnknownKeys(json, "", ["status", "premoderation", "title", "url", "members", "revision"])
     if json.has("status") && !["open", "closed"].contains(json["status"].string ?? "\u{0}") {
       try invalid("validation/invalid-value", "status", json["status"])
     }
@@ -324,7 +371,9 @@ extension FakeAPI {
     let changes = json.slice(["status", "premoderation"])
     if json.has("title") { changes["title"] = J(try checkThreadTitle(json["title"], "title")) }
     if json.has("url") { changes["url"] = J(try checkHttpUrl(json["url"], "url")) }
+    if json.has("members") { changes["members"] = try checkThreadMembers(json["members"]) }
     let thread = try findThread(threadId)
+    if json.has("members"), thread["visibility"].string != "private" { try fail(ErrorCodes.threadNotPrivate) }
     if let revision, revision != thread["revision"].int { try fail(ErrorCodes.threadChanged) }
     if !changes.isEmpty {
       thread.merge(changes)

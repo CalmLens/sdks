@@ -70,6 +70,10 @@ const DISCUSSION_PREMODERATIONS: [&str; 3] = ["off", "new-authors", "all"];
 const DISCUSSION_SORTS: [&str; 3] = ["newest", "oldest", "top"];
 const POST_STATUSES: [&str; 5] = ["published", "limited", "pending", "removed", "deleted"];
 const THREAD_STATUSES: [&str; 2] = ["open", "closed"];
+const THREAD_VISIBILITIES: [&str; 2] = ["public", "private"];
+const THREAD_NAMESPACE_MAX_LENGTH: usize = 64;
+/// The most members a private thread takes.
+const THREAD_MEMBERS_MAX: usize = 100;
 
 /// The mock's discussion threads, posts and discussion profiles, oldest first. Threads
 /// keep their stored fields (no `postCount`); posts keep `authorId`, `importId` and `updatedAt`;
@@ -234,6 +238,38 @@ pub(super) fn check_string(
         return Err(validation(IssueCode::TooBig, path, Some(&sent)));
     }
     Ok(trimmed.to_owned())
+}
+
+/// An author ID, kept as given.
+fn check_author_id(value: &Value, path: &str) -> Outcome<()> {
+    let code = match value.as_str() {
+        None => IssueCode::InvalidType,
+        Some("") => IssueCode::TooSmall,
+        Some(id) if utf16_len(id) > AUTHOR_ID_MAX_LENGTH => IssueCode::TooBig,
+        Some(_) => return Ok(()),
+    };
+    Err(validation(code, path, Some(value)))
+}
+
+/// A private thread's members: 1 to 100 author IDs, each once.
+fn check_thread_members(members: &Value) -> Outcome<()> {
+    let refuse = |code| Err(validation(code, "members", Some(members)));
+    let Some(list) = members.as_array() else {
+        return refuse(IssueCode::InvalidType);
+    };
+    for (index, member) in list.iter().enumerate() {
+        check_author_id(member, &format!("members.{index}"))?;
+    }
+    if list.is_empty() {
+        return refuse(IssueCode::TooSmall);
+    }
+    if list.len() > THREAD_MEMBERS_MAX {
+        return refuse(IssueCode::TooBig);
+    }
+    if (1..list.len()).any(|index| list[..index].contains(&list[index])) {
+        return refuse(IssueCode::InvalidValue);
+    }
+    Ok(())
 }
 
 /// An integer field of `min` to `max`.
@@ -974,6 +1010,8 @@ impl Backend {
                     "createdAt": line.created_at,
                     "lastPostAt": null,
                     "revision": 1,
+                    "visibility": "public",
+                    "members": [],
                 });
                 self.discussions.threads.push(thread);
                 self.discussions.threads.len() - 1
@@ -1086,13 +1124,24 @@ impl Backend {
         thread
     }
 
-    /// `GET /projects/:projectId/threads`: newest first, by `status`, `namespace` and `key`.
+    /// `GET /projects/:projectId/threads`: newest first, by `status`, `namespace`, `key`,
+    /// `visibility` and `memberId`.
     pub(super) fn list_threads(
         &self,
         project_id: &str,
         q: &HashMap<String, String>,
     ) -> Outcome<Value> {
-        let size = Self::cursor_page_size(q, &["status", "key", "keys", "namespace"])?;
+        let size = Self::cursor_page_size(
+            q,
+            &[
+                "status",
+                "key",
+                "keys",
+                "namespace",
+                "visibility",
+                "memberId",
+            ],
+        )?;
         let status = q.get("status");
         if status.is_some_and(|status| !THREAD_STATUSES.contains(&status.as_str())) {
             return Err(query_validation(IssueCode::InvalidValue, "status", status));
@@ -1125,8 +1174,27 @@ impl Backend {
         };
         let namespace = q
             .get("namespace")
-            .map(|v| check_string(Some(&Value::from(v.as_str())), "namespace", 1, 64))
+            .map(|v| {
+                check_string(
+                    Some(&Value::from(v.as_str())),
+                    "namespace",
+                    1,
+                    THREAD_NAMESPACE_MAX_LENGTH,
+                )
+            })
             .transpose()?;
+        let visibility = q.get("visibility");
+        if visibility.is_some_and(|value| !THREAD_VISIBILITIES.contains(&value.as_str())) {
+            return Err(query_validation(
+                IssueCode::InvalidValue,
+                "visibility",
+                visibility,
+            ));
+        }
+        let member_id = q.get("memberId").map(|id| Value::from(id.as_str()));
+        if let Some(id) = &member_id {
+            check_author_id(id, "memberId")?;
+        }
         let threads = self
             .discussions
             .threads
@@ -1138,6 +1206,12 @@ impl Backend {
                         .as_deref()
                         .is_none_or(|ns| thread["namespace"] == ns)
                     && key.as_deref().is_none_or(|key| thread["key"] == key)
+                    && visibility.is_none_or(|value| thread["visibility"] == value.as_str())
+                    && member_id.as_ref().is_none_or(|id| {
+                        thread["members"]
+                            .as_array()
+                            .is_some_and(|members| members.contains(id))
+                    })
                     && keys.as_ref().is_none_or(|list| {
                         thread["key"]
                             .as_str()
@@ -1148,12 +1222,94 @@ impl Backend {
         let mut sorted_keys = keys.unwrap_or_default();
         sorted_keys.sort();
         let scope = format!(
-            "threads:{project_id}:{namespace:?}:{}:{}:{}",
+            "threads:{project_id}:{namespace:?}:{}:{}:{}:{}:{}",
             status.map(String::as_str).unwrap_or_default(),
             key.as_deref().unwrap_or_default(),
-            sorted_keys.join(",")
+            sorted_keys.join(","),
+            visibility.map(String::as_str).unwrap_or_default(),
+            member_id
+                .as_ref()
+                .and_then(Value::as_str)
+                .unwrap_or_default()
         );
         self.newest_first_page(threads, q, &scope, size, Self::thread_json)
+    }
+
+    /// `POST /projects/:projectId/threads`: a public thread, or a private one for its members.
+    pub(super) fn create_thread(&mut self, body: &Map<String, Value>, now: u64) -> Outcome<Value> {
+        let namespace = match body.get("namespace") {
+            None => "default".to_owned(),
+            sent => check_string(sent, "namespace", 1, THREAD_NAMESPACE_MAX_LENGTH)?,
+        };
+        let key = check_string(body.get("key"), "key", 1, THREAD_KEY_MAX_LENGTH)?;
+        let visibility = match body.get("visibility").filter(|value| !value.is_null()) {
+            None => Value::from("public"),
+            Some(visibility) => {
+                check_enum(Some(visibility), "visibility", &THREAD_VISIBILITIES)?;
+                visibility.clone()
+            }
+        };
+        let members = body.get("members");
+        if let Some(members) = members {
+            check_thread_members(members)?;
+        }
+        let title = match body.get("title") {
+            None => Value::Null,
+            Some(title) => check_thread_title(title, "title")?,
+        };
+        let url = match body.get("url") {
+            None => Value::Null,
+            Some(url) => check_http_url(url, "url")?,
+        };
+        let premoderation = body.get("premoderation").filter(|value| !value.is_null());
+        if premoderation.is_some() {
+            check_enum(premoderation, "premoderation", &DISCUSSION_PREMODERATIONS)?;
+        }
+        reject_unknown_keys(
+            body,
+            "",
+            &[
+                "namespace",
+                "key",
+                "visibility",
+                "members",
+                "title",
+                "url",
+                "premoderation",
+            ],
+        )?;
+        if (visibility == "private") != members.is_some() {
+            return Err(validation(IssueCode::InvalidValue, "members", members));
+        }
+        if let Some(existing) = self.discussions.threads.iter().find(|thread| {
+            thread["projectId"] == self.options.project_id.as_str()
+                && thread["namespace"] == namespace.as_str()
+                && thread["key"] == key.as_str()
+        }) {
+            let mut failure = fail(
+                ErrorCode::ThreadAlreadyExists,
+                "This project already has a thread with this key. `details.threadId` is its ID.",
+            );
+            failure.details = json!({ "threadId": existing["id"] });
+            return Err(failure);
+        }
+        let thread = json!({
+            "id": self.create_id("thr"),
+            "projectId": self.options.project_id,
+            "namespace": namespace,
+            "key": key,
+            "url": url,
+            "title": title,
+            "status": "open",
+            "visibility": visibility,
+            "members": members.cloned().unwrap_or_else(|| json!([])),
+            "premoderation": premoderation,
+            "createdAt": now,
+            "lastPostAt": null,
+            "revision": 1,
+        });
+        self.discussions.threads.push(thread.clone());
+        Ok(self.thread_json(&thread))
     }
 
     /// `/threads/:threadId`.
@@ -1178,7 +1334,14 @@ impl Backend {
         reject_unknown_keys(
             &body,
             "",
-            &["status", "premoderation", "title", "url", "revision"],
+            &[
+                "status",
+                "premoderation",
+                "title",
+                "url",
+                "members",
+                "revision",
+            ],
         )?;
         if let Some(status) = body.get("status") {
             check_enum(Some(status), "status", &THREAD_STATUSES)?;
@@ -1198,12 +1361,22 @@ impl Backend {
             None => None,
             Some(url) => Some(check_http_url(url, "url")?),
         };
+        let members = body.get("members");
+        if let Some(members) = members {
+            check_thread_members(members)?;
+        }
         let revision = body.get("revision");
         if revision.is_some() {
             check_integer(revision, "revision", 1.0, f64::INFINITY)?;
         }
         let index = self.thread_index(thread_id)?;
         let thread = &mut self.discussions.threads[index];
+        if members.is_some() && thread["visibility"] != "private" {
+            return Err(fail(
+                ErrorCode::ThreadNotPrivate,
+                "Only a private thread has members.",
+            ));
+        }
         if revision.is_some_and(|revision| revision.as_f64() != thread["revision"].as_f64()) {
             return Err(fail(
                 ErrorCode::ThreadChanged,
@@ -1211,7 +1384,7 @@ impl Backend {
             ));
         }
         let mut changed = false;
-        for key in ["status", "premoderation"] {
+        for key in ["status", "premoderation", "members"] {
             if let Some(value) = body.get(key) {
                 thread[key] = value.clone();
                 changed = true;

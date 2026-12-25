@@ -181,6 +181,7 @@ fn declared(client: &ServerClient, name: &str) -> Option<Declared> {
         "share_links().update" => op(|o| async move { c.share_links().update(o).await }),
         "share_links().delete" => op(|o| async move { c.share_links().delete(o).await }),
         "threads().list" => op(|o| async move { c.threads().list(o).await }),
+        "threads().create" => op(|o| async move { c.threads().create(o).await }),
         "threads().retrieve" => op(|o| async move { c.threads().retrieve(o).await }),
         "threads().update" => op(|o| async move { c.threads().update(o).await }),
         "posts().list" => op(|o| async move { c.posts().list(o).await }),

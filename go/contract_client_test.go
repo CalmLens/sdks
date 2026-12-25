@@ -556,6 +556,8 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Threads.List(ctx, into[ListThreadsOptions](t, args)))
 	case "threads.iterate":
 		return collect(ctx, c.Threads.ListAll(into[ListThreadsOptions](t, args)))
+	case "threads.create":
+		return one(c.Threads.Create(ctx, into[CreateThreadOptions](t, args)))
 	case "threads.retrieve":
 		return one(c.Threads.Retrieve(ctx, into[ThreadIDOptions](t, args)))
 	case "threads.update":

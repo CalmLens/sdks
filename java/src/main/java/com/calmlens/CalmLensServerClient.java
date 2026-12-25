@@ -3728,11 +3728,11 @@ public final class CalmLensServerClient implements AutoCloseable {
     /** @return the first page of the project's threads, newest first */
     public DiscussionThreadPage list() { return list(null, null); }
 
-    /** @param params cursor, page size, namespace, status, key and keys, or null @return one page of the project's threads, newest first */
+    /** @param params cursor, page size, namespace, status, visibility, member, key and keys, or null @return one page of the project's threads, newest first */
     public DiscussionThreadPage list(@Nullable DiscussionThreadListParams params) { return list(params, null); }
 
     /**
-     * @param params cursor, page size, namespace, status, key and keys, or null
+     * @param params cursor, page size, namespace, status, visibility, member, key and keys, or null
      * @param requestOptions deadlines, retries and headers for this call
      * @return one page of the project's threads, newest first
      */
@@ -3741,11 +3741,11 @@ public final class CalmLensServerClient implements AutoCloseable {
       return c.decode(c.json("GET", project("threads"), threadsQuery(params), null), DiscussionThreadPage.class);
     }
 
-    /** @param params page size, namespace, status, key and keys, or null @return a lazy iterable over every thread of the project */
+    /** @param params page size, namespace, status, visibility, member, key and keys, or null @return a lazy iterable over every thread of the project */
     public AutoPager<DiscussionThread> iterate(@Nullable DiscussionThreadListParams params) { return iterate(params, null); }
 
     /**
-     * @param params page size, namespace, status, key and keys, or null
+     * @param params page size, namespace, status, visibility, member, key and keys, or null
      * @param requestOptions deadlines, retries and headers for each page's request
      * @return a lazy iterable over every thread of the project
      */
@@ -3754,6 +3754,24 @@ public final class CalmLensServerClient implements AutoCloseable {
       JsonObject o = threadsQuery(params);
       String path = project("threads");
       return pages(o, cursor -> c.page(path, o, cursor, DiscussionThreadPage.class));
+    }
+
+    /** @param params the thread's key, and for a private thread its visibility and members @return the new thread */
+    public DiscussionThread create(DiscussionThreadCreateParams params) { return create(params, null); }
+
+    /**
+     * Creates a thread before anyone posts in it. A public thread doesn't need this: its first post creates it. A private
+     * thread can only be created here, with the authors who can read and post in it as {@code members}; to everyone else it
+     * doesn't exist. Refused with {@code thread/already-exists}, whose details have the {@code threadId}, when the namespace
+     * already has a thread with the key.
+     *
+     * @param params the thread's key, and for a private thread its visibility and members
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the new thread
+     */
+    public DiscussionThread create(DiscussionThreadCreateParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "threads.create");
+      return c.decode(c.json("POST", project("threads"), null, encode(required(params))), DiscussionThread.class);
     }
 
     /** @param threadId the thread @return the thread */
@@ -3769,12 +3787,12 @@ public final class CalmLensServerClient implements AutoCloseable {
       return c.decode(c.json("GET", "/threads/" + id(threadId), null, null), DiscussionThread.class);
     }
 
-    /** @param threadId the thread @param params the status, pre-moderation, title and URL to change @return the thread */
+    /** @param threadId the thread @param params the status, pre-moderation, title, URL and, for a private thread, members to change @return the thread */
     public DiscussionThread update(String threadId, DiscussionThreadUpdateParams params) { return update(threadId, params, null); }
 
     /**
      * @param threadId the thread
-     * @param params the status, pre-moderation, title and URL to change
+     * @param params the status, pre-moderation, title, URL and, for a private thread, members to change
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the thread
      */

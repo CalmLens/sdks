@@ -110,6 +110,8 @@ export const API_ERROR_CODES = {
   CLIENT_TOKEN_RATE_LIMITED: "client-token/rate-limited",
   DISCUSSIONS_DISABLED: "discussions/disabled",
   THREAD_NOT_FOUND: "thread/not-found",
+  THREAD_ALREADY_EXISTS: "thread/already-exists",
+  THREAD_NOT_PRIVATE: "thread/not-private",
   THREAD_CHANGED: "thread/changed",
   THREAD_CLOSED: "thread/closed",
   POST_NOT_FOUND: "post/not-found",
@@ -621,6 +623,14 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "thread/not-found": {
     status: 404,
     message: "Thread not found.",
+  },
+  "thread/already-exists": {
+    status: 409,
+    message: "This project already has a thread with this key. `details.threadId` is its ID.",
+  },
+  "thread/not-private": {
+    status: 409,
+    message: "Only a private thread has members.",
   },
   "thread/changed": {
     status: 409,

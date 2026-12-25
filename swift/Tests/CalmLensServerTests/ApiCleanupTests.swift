@@ -588,6 +588,53 @@ struct ApiCleanupTests {
     }
   }
 
+  @Test func privateThreadsKeepTheirMembersAndScopeCursors() async throws {
+    let mock = try MockServerClient()
+    let chat = try await mock.threads.create(.init(key: "chat", visibility: .private, members: ["ada", "ben"]))
+    _ = try await mock.threads.create(.init(key: "chat-2", visibility: .private, members: ["ada"]))
+    _ = try await mock.threads.create(.init(key: "article"))
+    do {
+      _ = try await mock.threads.create(.init(key: "chat"))
+      Issue.record("Expected thread/already-exists")
+    } catch let error as CalmLensError {
+      #expect(error.code == ErrorCodes.threadAlreadyExists)
+      #expect(error.details["threadId"]?.string == chat.id)
+    }
+
+    let privateKeys = try await mock.threads.list(.init(visibility: .private)).items.map(\.key)
+    #expect(Set(privateKeys) == ["chat", "chat-2"])
+    let first = try await mock.threads.list(.init(pageSize: 1, memberId: "ada"))
+    let cursor = try #require(first.nextCursor)
+    #expect(try await mock.threads.list(.init(cursor: cursor, pageSize: 1, memberId: "ada")).items.count == 1)
+    for other in [ThreadsListOptions(cursor: cursor, memberId: "ben"), ThreadsListOptions(cursor: cursor, visibility: .private)] {
+      do {
+        _ = try await mock.threads.list(other)
+        Issue.record("Expected cursor/invalid")
+      } catch let error as CalmLensError {
+        #expect(error.code == ErrorCodes.cursorInvalid)
+      }
+    }
+
+    let updated = try await mock.threads.update(chat.id, .init(members: ["cleo"], revision: 1))
+    #expect(updated.members == ["cleo"])
+    #expect(updated.revision == 2)
+    #expect(try await mock.threads.list(.init(memberId: "ben")).items.isEmpty)
+
+    _ = try await mock.discussions.import(.init(posts: [
+      .init(id: "p1", thread: .init(key: "imported"), author: .init(id: "ada", name: "Ada"), body: "one", createdAt: 1_700_000_000_000)
+    ]))
+    let imported = try #require(try await mock.threads.list(.init(key: "imported")).items.first)
+    #expect(imported.visibility == .public)
+    #expect(imported.members.isEmpty)
+    do {
+      // A stale revision too: the thread being public is refused first.
+      _ = try await mock.threads.update(imported.id, .init(members: ["ada"], revision: 9))
+      Issue.record("Expected thread/not-private")
+    } catch let error as CalmLensError {
+      #expect(error.code == ErrorCodes.threadNotPrivate)
+    }
+  }
+
   @Test func threadsListKeysImportThreadStatusAndEventResourceKinds() async throws {
     let mock = try MockServerClient()
     _ = try await mock.discussions.import(.init(posts: [

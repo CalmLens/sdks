@@ -59,7 +59,7 @@ __all__ = [
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
     "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorAvatar", "AuthorProfile", "Author", "AuthorPage", "UploadAuthor",
     "AuthorSignalKind", "AuthorSignalOutcome", "AuthorSignal", "AuthorSignalList", "HumanCheckMode",
-    "DiscussionPremoderation", "DiscussionSort", "DiscussionThreadStatus", "DiscussionPostStatus", "DiscussionImportStatus", "PostAttachmentType", "SiteColorScheme", "SiteThemePalette", "SiteTheme", "DiscussionSignIn", "DiscussionSettings", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "ShareLinkStatus", "ShareLink", "ShareLinkPage", "DiscussionSignInParams", "SiteThemePaletteParams", "SiteThemeParams", "DiscussionSettingsParams", "DiscussionSignInPatch", "DiscussionSettingsPatch", "SiteThemePalettePatch", "SiteThemePatch", "DiscussionImportThreadParams", "DiscussionImportAuthorParams", "DiscussionImportAttachmentParams", "DiscussionImportLineParams", "DiscussionImportFailure", "DiscussionImportResult", "DiscussionThread", "DiscussionThreadPage", "PostAuthor", "PostAttachment", "DiscussionPost", "DiscussionPostPage", "ExportedPost", "ExportedLike", "AuthorExport", "SignClientTokenReadOptions", "SignClientTokenUploadOptions", "SignClientTokenAuthorOptions", "PolicyPresetId", "CategoryPolicySettings", "ProfanityPolicySettings", "ProfanityPolicySettingsParams", "ProfanityPolicySettingsPatch", "CategorySettings", "PolicySettings",
+    "DiscussionPremoderation", "DiscussionSort", "DiscussionThreadStatus", "DiscussionThreadVisibility", "DiscussionPostStatus", "DiscussionImportStatus", "PostAttachmentType", "SiteColorScheme", "SiteThemePalette", "SiteTheme", "DiscussionSignIn", "DiscussionSettings", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "ShareLinkStatus", "ShareLink", "ShareLinkPage", "DiscussionSignInParams", "SiteThemePaletteParams", "SiteThemeParams", "DiscussionSettingsParams", "DiscussionSignInPatch", "DiscussionSettingsPatch", "SiteThemePalettePatch", "SiteThemePatch", "DiscussionImportThreadParams", "DiscussionImportAuthorParams", "DiscussionImportAttachmentParams", "DiscussionImportLineParams", "DiscussionImportFailure", "DiscussionImportResult", "DiscussionThread", "DiscussionThreadPage", "PostAuthor", "PostAttachment", "DiscussionPost", "DiscussionPostPage", "ExportedPost", "ExportedLike", "AuthorExport", "SignClientTokenReadOptions", "SignClientTokenUploadOptions", "SignClientTokenAuthorOptions", "PolicyPresetId", "CategoryPolicySettings", "ProfanityPolicySettings", "ProfanityPolicySettingsParams", "ProfanityPolicySettingsPatch", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
@@ -250,6 +250,10 @@ DiscussionSort = Literal["newest", "oldest", "top"]
 
 #: Whether a discussion thread takes new posts (request values). Responses may add others.
 DiscussionThreadStatus = Literal["open", "closed"]
+
+#: Who can read and post in a discussion thread (request values): anyone (``public``) or only its
+#: members (``private``). Responses may add others.
+DiscussionThreadVisibility = Literal["public", "private"]
 
 #: A discussion post's status (request values): ``published``, ``limited`` (shown with reduced reach),
 #: ``pending`` (waiting for moderation), ``removed`` or ``deleted``. Responses may add others.
@@ -2415,6 +2419,10 @@ class DiscussionThread(CalmLensObject):
     url: Optional[str]
     title: Optional[str]
     status: Union[DiscussionThreadStatus, str]
+    #: ``private`` when only its ``members`` can read it and post in it. It never changes.
+    visibility: Union[DiscussionThreadVisibility, str]
+    #: The author IDs a private thread is for; empty for a public one.
+    members: List[str]
     #: Overrides the project's pre-moderation; ``None`` uses the project's.
     premoderation: Optional[Union[DiscussionPremoderation, str]]
     #: Posts readers can see.

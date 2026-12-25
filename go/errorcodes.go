@@ -221,6 +221,10 @@ const (
 	CodeDiscussionsDisabled ErrorCode = "discussions/disabled"
 	// CodeThreadNotFound is returned with HTTP 404.
 	CodeThreadNotFound ErrorCode = "thread/not-found"
+	// CodeThreadAlreadyExists is returned with HTTP 409.
+	CodeThreadAlreadyExists ErrorCode = "thread/already-exists"
+	// CodeThreadNotPrivate is returned with HTTP 409.
+	CodeThreadNotPrivate ErrorCode = "thread/not-private"
 	// CodeThreadChanged is returned with HTTP 409.
 	CodeThreadChanged ErrorCode = "thread/changed"
 	// CodeThreadClosed is returned with HTTP 409.
@@ -470,6 +474,8 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeClientTokenRateLimited:            429,
 	CodeDiscussionsDisabled:               403,
 	CodeThreadNotFound:                    404,
+	CodeThreadAlreadyExists:               409,
+	CodeThreadNotPrivate:                  409,
 	CodeThreadChanged:                     409,
 	CodeThreadClosed:                      409,
 	CodePostNotFound:                      404,

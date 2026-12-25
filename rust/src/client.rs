@@ -2981,6 +2981,8 @@ impl ThreadsClient<'_> {
         if let Some(keys) = options.keys.as_ref().filter(|keys| !keys.is_empty()) {
             query.push("keys", keys.join(","));
         }
+        query.opt("visibility", options.visibility.as_ref());
+        query.opt("memberId", options.member_id.as_ref());
         let request = self
             .0
             .prepare_for("threads.list", Method::GET, &path, &query.0)?;
@@ -3009,6 +3011,15 @@ impl ThreadsClient<'_> {
             },
         )
     }
+    /// Creates a thread: a public one, or a private one only its members can read and post in.
+    pub async fn create(&self, options: CreateThread) -> Result<DiscussionThread> {
+        let path = self.0.project_path("threads")?;
+        let request = self
+            .0
+            .prepare_for("threads.create", Method::POST, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
+    }
     /// Retrieves a thread.
     pub async fn retrieve(&self, options: ThreadId) -> Result<DiscussionThread> {
         let path = Self::path(&options.thread_id)?;
@@ -3019,7 +3030,8 @@ impl ThreadsClient<'_> {
             )
             .await
     }
-    /// Closes or reopens a thread, or changes its pre-moderation, title or URL.
+    /// Closes or reopens a thread, changes its pre-moderation, title or URL, or replaces a private
+    /// thread's members.
     pub async fn update(&self, options: UpdateThread) -> Result<DiscussionThread> {
         let path = Self::path(&options.thread_id)?;
         let request = self

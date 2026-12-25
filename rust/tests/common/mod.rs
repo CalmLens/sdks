@@ -131,6 +131,7 @@ fn invoke_discussions<'a>(
         "shareLinks.update" => call!(client.share_links().update(input(options)?)),
         "shareLinks.delete" => call!(client.share_links().delete(input(options)?)),
         "threads.list" => call!(client.threads().list(input(options)?)),
+        "threads.create" => call!(client.threads().create(input(options)?)),
         "threads.retrieve" => call!(client.threads().retrieve(input(options)?)),
         "threads.update" => call!(client.threads().update(input(options)?)),
         "posts.list" => call!(client.posts().list(input(options)?)),

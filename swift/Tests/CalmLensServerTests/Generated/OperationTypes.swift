@@ -49,6 +49,7 @@ let operationSignatures: [String: (params: [String], options: Any.Type?, result:
   "authors.endSessions": (["authorId"], nil, nil),
   "threads.list": ([], ThreadsListOptions.self, DiscussionThreadPage.self),
   "threads.retrieve": (["threadId"], nil, DiscussionThread.self),
+  "threads.create": ([], ThreadsCreateOptions.self, DiscussionThread.self),
   "threads.update": (["threadId"], ThreadsUpdateOptions.self, DiscussionThread.self),
   "posts.list": ([], PostsListOptions.self, DiscussionPostPage.self),
   "posts.retrieve": (["postId"], nil, DiscussionPost.self),

@@ -307,7 +307,7 @@ final class MockApi {
       "discussions.import",
       "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
       "shareLinks.list", "shareLinks.iterate", "shareLinks.create", "shareLinks.retrieve", "shareLinks.update", "shareLinks.delete",
-      "threads.list", "threads.iterate", "threads.retrieve", "threads.update",
+      "threads.list", "threads.iterate", "threads.create", "threads.retrieve", "threads.update",
       "posts.list", "posts.iterate", "posts.retrieve", "posts.update", "posts.decide",
       "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update", "hashLists.delete",
       "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry", "hashLists.removeEntry",
@@ -405,6 +405,7 @@ final class MockApi {
         case "GET authors" -> Set.of("authors.list", "authors.iterate");
         case "POST discussion-imports" -> Set.of("discussions.import");
         case "GET threads" -> Set.of("threads.list", "threads.iterate");
+        case "POST threads" -> Set.of("threads.create");
         case "GET posts" -> Set.of("posts.list", "posts.iterate");
         case "GET domains" -> Set.of("domains.list", "domains.iterate");
         case "POST domains" -> Set.of("domains.create");
@@ -942,6 +943,7 @@ final class MockApi {
         case "GET authors": return listAuthors(q);
         case "POST discussion-imports": return importDiscussions(body, now);
         case "GET threads": return listThreads(q);
+        case "POST threads": created = true; return createThread(body, now);
         case "GET posts": return listPosts(q);
         case "GET domains": return listDomains(q);
         case "POST domains": return createDomain(body, now);
@@ -4857,6 +4859,9 @@ final class MockApi {
   /** The longest project origin, page URL, thread title, thread key, source ID, author name and post body the API takes (ProjectPlatformSettings.ts, Discussions.ts). */
   private static final int PROJECT_ORIGIN_MAX_LENGTH = 253, HTTP_URL_MAX_LENGTH = 2048, THREAD_TITLE_MAX_LENGTH = 300,
       THREAD_KEY_MAX_LENGTH = 256, IMPORT_ID_MAX_LENGTH = 256, AUTHOR_NAME_MAX_LENGTH = 64, POST_BODY_MAX_LENGTH = 5_000;
+  /** The most members a private thread has (THREAD_MEMBERS_MAX), and who can read a thread. */
+  private static final int THREAD_MEMBERS_MAX = 100;
+  private static final List<String> THREAD_VISIBILITIES = List.of("public", "private");
   private static final Pattern PROJECT_ORIGIN = Pattern.compile("https?://(?:[a-z0-9.-]+(?::\\d{1,5})?|(?:localhost|127\\.0\\.0\\.1):\\*)|(?:capacitor|ionic|tauri)://[a-z0-9.-]+");
   private static final Pattern HTTP_URL = Pattern.compile("^https?://.*", Pattern.DOTALL);
   private static final Pattern HEX_COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
@@ -5311,6 +5316,8 @@ final class MockApi {
       thread.add("url", JsonNull.INSTANCE);
       thread.add("title", JsonNull.INSTANCE);
       thread.addProperty("status", line.threadStatus() != null ? line.threadStatus() : "open");
+      thread.addProperty("visibility", "public");
+      thread.add("members", new JsonArray());
       thread.add("premoderation", JsonNull.INSTANCE);
       thread.addProperty("createdAt", line.createdAt());
       thread.add("lastPostAt", JsonNull.INSTANCE);
@@ -5385,7 +5392,7 @@ final class MockApi {
     summary.addProperty("average", ratingTotal > 0 ? Math.round(((double) ratingSum / ratingTotal) * 10.0) / 10.0 : 0.0);
     summary.add("counts", counts);
     JsonObject view = new JsonObject();
-    for (String key : List.of("id", "projectId", "namespace", "key", "url", "title", "status", "premoderation")) view.add(key, thread.get(key));
+    for (String key : List.of("id", "projectId", "namespace", "key", "url", "title", "status", "visibility", "members", "premoderation")) view.add(key, thread.get(key));
     view.addProperty("postCount", count);
     view.add("ratingSummary", summary);
     view.add("createdAt", thread.get("createdAt"));
@@ -5394,9 +5401,55 @@ final class MockApi {
     return view;
   }
 
-  /** GET /projects/:projectId/threads: newest first, by {@code status} and {@code key}. */
+  /** A private thread's members: 1 to 100 author IDs, each listed once. */
+  private static JsonArray checkThreadMembers(JsonElement members) throws Failure {
+    if (!members.isJsonArray()) throw Failure.validation("validation/invalid-type", "members", members);
+    JsonArray items = members.getAsJsonArray();
+    Set<String> ids = new HashSet<>();
+    for (int index = 0; index < items.size(); index++) ids.add(checkSourceId(items.get(index), "members." + index));
+    if (items.isEmpty()) throw Failure.validation("validation/too-small", "members", members);
+    if (items.size() > THREAD_MEMBERS_MAX) throw Failure.validation("validation/too-big", "members", members);
+    if (ids.size() != items.size()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "members", members);
+    return items.deepCopy();
+  }
+
+  /** POST /projects/:projectId/threads: a private thread has members, and a public one has none. */
+  private JsonObject createThread(JsonObject body, long now) throws Failure {
+    String namespace = body.has("namespace") ? checkString(body.get("namespace"), "namespace", 1, 64) : "default";
+    String key = checkString(body.get("key"), "key", 1, THREAD_KEY_MAX_LENGTH);
+    if (body.has("visibility")) checkEnum(body.get("visibility"), "visibility", THREAD_VISIBILITIES);
+    String visibility = body.has("visibility") ? str(body, "visibility") : "public";
+    JsonArray members = body.has("members") ? checkThreadMembers(body.get("members")) : null;
+    JsonElement title = body.has("title") ? checkThreadTitle(body.get("title"), "title") : JsonNull.INSTANCE;
+    JsonElement url = body.has("url") ? checkHttpUrl(body.get("url"), "url") : JsonNull.INSTANCE;
+    JsonElement premoderation = body.has("premoderation") ? body.get("premoderation") : JsonNull.INSTANCE;
+    if (!premoderation.isJsonNull()) checkEnum(premoderation, "premoderation", DISCUSSION_PREMODERATIONS);
+    rejectUnknownKeys(body, "", List.of("namespace", "key", "visibility", "members", "title", "url", "premoderation"));
+    if (visibility.equals("private") != (members != null)) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "members", members);
+    for (JsonObject existing : storage.threads.values())
+      if (projectId.equals(str(existing, "projectId")) && namespace.equals(str(existing, "namespace")) && key.equals(str(existing, "key")))
+        throw Failure.of(ErrorCodes.THREAD_ALREADY_EXISTS, Map.of("threadId", str(existing, "id")));
+    JsonObject thread = new JsonObject();
+    thread.addProperty("id", createId("thr"));
+    thread.addProperty("projectId", projectId);
+    thread.addProperty("namespace", namespace);
+    thread.addProperty("key", key);
+    thread.add("url", url);
+    thread.add("title", title);
+    thread.addProperty("status", "open");
+    thread.addProperty("visibility", visibility);
+    thread.add("members", members == null ? new JsonArray() : members);
+    thread.add("premoderation", premoderation);
+    thread.addProperty("createdAt", now);
+    thread.add("lastPostAt", JsonNull.INSTANCE);
+    thread.addProperty("revision", 1);
+    storage.threads.put(str(thread, "id"), thread);
+    return toThread(thread);
+  }
+
+  /** GET /projects/:projectId/threads: newest first, by {@code status}, {@code visibility}, {@code memberId} and {@code key}. */
   private JsonObject listThreads(JsonObject q) throws Failure {
-    checkCursorQuery(q, List.of("status", "key", "keys", "namespace"));
+    checkCursorQuery(q, List.of("status", "key", "keys", "namespace", "visibility", "memberId"));
     String namespace = q.has("namespace") ? checkString(q.get("namespace"), "namespace", 1, 64) : null;
     String status = q.has("status") ? q.get("status").getAsString() : null;
     if (status != null && !status.equals("open") && !status.equals("closed")) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "status", q.get("status"));
@@ -5413,29 +5466,38 @@ final class MockApi {
         keys.add(checkString(new JsonPrimitive(parts[i].strip()), "keys." + i, 1, THREAD_KEY_MAX_LENGTH));
       }
     }
+    if (q.has("visibility")) checkEnum(q.get("visibility"), "visibility", THREAD_VISIBILITIES);
+    String visibility = q.has("visibility") ? str(q, "visibility") : null;
+    String memberId = q.has("memberId") ? checkSourceId(q.get("memberId"), "memberId") : null;
     List<String> finalKeys = keys;
     List<JsonObject> threads = storage.threads.values().stream()
         .filter(thread -> projectId.equals(str(thread, "projectId")) && (status == null || status.equals(str(thread, "status")))
             && (namespace == null || namespace.equals(str(thread, "namespace"))) && (key == null || key.equals(str(thread, "key")))
+            && (visibility == null || visibility.equals(str(thread, "visibility")))
+            && (memberId == null || thread.getAsJsonArray("members").contains(new JsonPrimitive(memberId)))
             && (finalKeys == null || finalKeys.contains(str(thread, "key")))).collect(Collectors.toList());
     List<String> sortedKeys = finalKeys == null ? List.of() : finalKeys.stream().sorted().toList();
-    return newestFirst(threads, q, Json.write(Json.GSON.toJsonTree(List.of("threads", projectId, Objects.requireNonNullElse(status, ""), Objects.requireNonNullElse(namespace, ""), Objects.requireNonNullElse(key, ""), String.join(",", sortedKeys)))),
+    return newestFirst(threads, q, Json.write(Json.GSON.toJsonTree(List.of("threads", projectId, Objects.requireNonNullElse(status, ""), Objects.requireNonNullElse(namespace, ""), Objects.requireNonNullElse(key, ""), String.join(",", sortedKeys),
+        Objects.requireNonNullElse(visibility, ""), Objects.requireNonNullElse(memberId, "")))),
         this::toThread);
   }
 
   /** PATCH /threads/:threadId: each field given changes, and the revision moves on. */
   private JsonObject updateThread(String threadId, JsonObject body) throws Failure {
-    rejectUnknownKeys(body, "", List.of("status", "premoderation", "title", "url", "revision"));
+    rejectUnknownKeys(body, "", List.of("status", "premoderation", "title", "url", "members", "revision"));
     JsonElement status = body.get("status");
     if (status != null) checkEnum(status, "status", List.of("open", "closed"));
     JsonElement premoderation = body.get("premoderation");
     if (premoderation != null && !premoderation.isJsonNull()) checkEnum(premoderation, "premoderation", DISCUSSION_PREMODERATIONS);
     JsonElement title = body.has("title") ? checkThreadTitle(body.get("title"), "title") : null;
     JsonElement url = body.has("url") ? checkHttpUrl(body.get("url"), "url") : null;
+    JsonArray members = body.has("members") ? checkThreadMembers(body.get("members")) : null;
     Long revision = body.has("revision") ? checkInteger(body.get("revision"), "revision", 1, Long.MAX_VALUE) : null;
     JsonObject thread = discussionThread(threadId);
+    if (members != null && !"private".equals(str(thread, "visibility"))) throw new Failure(ErrorCodes.THREAD_NOT_PRIVATE);
     if (revision != null && revision != thread.get("revision").getAsLong()) throw new Failure(ErrorCodes.THREAD_CHANGED);
-    boolean hasChanges = status != null || premoderation != null || title != null || url != null;
+    boolean hasChanges = status != null || premoderation != null || title != null || url != null || members != null;
+    if (members != null) thread.add("members", members);
     if (status != null) thread.add("status", status);
     if (premoderation != null) thread.add("premoderation", premoderation);
     if (title != null) thread.add("title", title);

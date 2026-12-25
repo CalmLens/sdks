@@ -863,7 +863,7 @@ extension CalmLensServerClient.Threads {
   public func list(_ options: ThreadsListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> DiscussionThreadPage {
     try await client.send(
       "threads.list", method: "GET", path: "/projects/\(try client.projectSegment())/threads",
-      options: options, query: ["cursor", "pageSize", "status", "namespace", "key", "keys"], body: false,
+      options: options, query: ["cursor", "pageSize", "status", "namespace", "visibility", "memberId", "key", "keys"], body: false,
       requestOptions: requestOptions)
   }
 
@@ -886,7 +886,16 @@ extension CalmLensServerClient.Threads {
       requestOptions: requestOptions)
   }
 
-  /// Close or reopen a thread, or change its pre-moderation, title or URL.
+  /// Create a thread before anyone posts in it. A public thread doesn't need this: its first post creates it. A private thread can only be created here, with the authors who can read and post in it as `members`. To everyone else it doesn't exist.
+  /// `POST /threads`
+  public func create(_ options: ThreadsCreateOptions, requestOptions: RequestOptions = .init()) async throws -> DiscussionThread {
+    try await client.send(
+      "threads.create", method: "POST", path: "/projects/\(try client.projectSegment())/threads",
+      options: options, query: [], body: true,
+      requestOptions: requestOptions)
+  }
+
+  /// Close or reopen a thread, or change its pre-moderation, title, URL or, for a private thread, its members.
   /// `PATCH /threads/:threadId`
   public func update(_ threadId: String, _ options: ThreadsUpdateOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> DiscussionThread {
     try await client.send(

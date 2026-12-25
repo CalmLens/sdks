@@ -199,6 +199,15 @@
       "message": "Folder name cannot contain slashes"
     },
     {
+      "operation": "threads.create",
+      "path": "members",
+      "code": "validation/invalid-value",
+      "value": [
+        "a"
+      ],
+      "message": "List each member of a private thread once, and none for a public thread"
+    },
+    {
       "operation": "hashLists.create",
       "path": "name",
       "code": "validation/invalid-value",

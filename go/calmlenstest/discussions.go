@@ -32,6 +32,9 @@ const (
 	httpURLMaxLength         = 2048
 	threadTitleMaxLength     = 300
 	threadKeyMaxLength       = 256
+	threadNamespaceMaxLength = 64
+	threadMembersMax         = 100
+	authorIDMaxLength        = 256
 	importIDMaxLength        = 256
 	authorNameMaxLength      = 64
 	postBodyMaxLength        = 5000
@@ -54,6 +57,7 @@ var (
 	discussionThreadID = regexp.MustCompile(`^thr_[0-9A-Za-z]{20}$`)
 
 	discussionPremoderations = []string{"off", "new-authors", "all"}
+	threadVisibilities       = []string{"public", "private"}
 	siteHumanChecks          = []string{"off", "invisible", "always"}
 	discussionSorts          = []string{"newest", "oldest", "top"}
 	postStatuses             = []string{"published", "limited", "pending", "removed", "deleted"}
@@ -230,6 +234,53 @@ func checkThreadTitle(value any, path string) (any, error) {
 		return nil, nil
 	}
 	return checkString(value, path, 0, threadTitleMaxLength)
+}
+
+// checkAuthorID checks an author ID, kept as given.
+func checkAuthorID(value any, path string) (string, error) {
+	id, ok := value.(string)
+	switch {
+	case !ok:
+		return "", validation("validation/invalid-type", path, value)
+	case id == "":
+		return "", validation("validation/too-small", path, value)
+	case utf16Length(id) > authorIDMaxLength:
+		return "", validation("validation/too-big", path, value)
+	}
+	return id, nil
+}
+
+// checkThreadMembers checks a private thread's members: 1 to 100 author IDs, each once.
+func checkThreadMembers(value any) ([]string, error) {
+	list, ok := value.([]any)
+	if !ok {
+		return nil, validation("validation/invalid-type", "members", value)
+	}
+	members := make([]string, len(list))
+	seen := map[string]bool{}
+	for i, entry := range list {
+		member, err := checkAuthorID(entry, "members."+strconv.Itoa(i))
+		if err != nil {
+			return nil, err
+		}
+		members[i] = member
+		seen[member] = true
+	}
+	switch {
+	case len(members) == 0:
+		return nil, validation("validation/too-small", "members", value)
+	case len(members) > threadMembersMax:
+		return nil, validation("validation/too-big", "members", value)
+	case len(seen) != len(members):
+		return nil, validation("validation/invalid-value", "members", value)
+	}
+	return members, nil
+}
+
+// hasThreadMember is whether an author is one of a stored thread's members.
+func hasThreadMember(thread calmlens.JSON, authorID string) bool {
+	members, _ := thread["members"].([]string)
+	return slices.Contains(members, authorID)
 }
 
 // checkDiscussionSettings checks discussion settings to change, as DISCUSSION_SETTINGS_SCHEMA
@@ -726,7 +777,7 @@ func (m *MockServerClient) importThread(projectID string, line importLine) calml
 		thread = calmlens.JSON{
 			"id": m.options.CreateID("thr"), "projectId": m.options.ProjectID, "namespace": line.namespace, "key": line.key,
 			"url": nil, "title": nil, "status": cmp.Or(line.threadStatus, "open"), "premoderation": nil, "createdAt": line.createdAt,
-			"lastPostAt": nil, "revision": int64(1),
+			"lastPostAt": nil, "revision": int64(1), "visibility": "public", "members": []string{},
 		}
 		m.DatabaseStorage.Threads[text(thread["id"])] = thread
 	} else if line.threadStatus != "" {
@@ -824,9 +875,10 @@ func (m *MockServerClient) toThread(thread calmlens.JSON) calmlens.JSON {
 	return view
 }
 
-// listThreads pages a project's threads, newest first, by status, namespace and key.
+// listThreads pages a project's threads, newest first, by status, namespace, key,
+// visibility and member.
 func (m *MockServerClient) listThreads(projectID string, q url.Values) (any, error) {
-	size, err := cursorPageQuery(q, "status", "key", "keys", "namespace")
+	size, err := cursorPageQuery(q, "status", "key", "keys", "namespace", "visibility", "memberId")
 	if err != nil {
 		return nil, err
 	}
@@ -863,20 +915,34 @@ func (m *MockServerClient) listThreads(projectID string, q url.Values) (any, err
 	}
 	namespace := ""
 	if q.Has("namespace") {
-		namespace, err = checkString(q.Get("namespace"), "namespace", 1, 64)
+		namespace, err = checkString(q.Get("namespace"), "namespace", 1, threadNamespaceMaxLength)
 		if err != nil {
+			return nil, err
+		}
+	}
+	visibility, memberID := q.Get("visibility"), q.Get("memberId")
+	if q.Has("visibility") {
+		if err = checkEnum(visibility, "visibility", threadVisibilities); err != nil {
+			return nil, err
+		}
+	}
+	if q.Has("memberId") {
+		if _, err = checkAuthorID(memberID, "memberId"); err != nil {
 			return nil, err
 		}
 	}
 	items := []calmlens.JSON{}
 	for _, thread := range m.DatabaseStorage.Threads {
+		if (q.Has("visibility") && thread["visibility"] != visibility) || (q.Has("memberId") && !hasThreadMember(thread, memberID)) {
+			continue
+		}
 		if thread["projectId"] == projectID && (namespace == "" || thread["namespace"] == namespace) && (!q.Has("status") || thread["status"] == status) && (!q.Has("key") || thread["key"] == key) && (keys == nil || slices.Contains(keys, text(thread["key"]))) {
 			items = append(items, thread)
 		}
 	}
 	sortedKeys := slices.Clone(keys)
 	slices.Sort(sortedKeys)
-	page, err := keysetPage(items, newestFirstOrdering, q.Get("cursor"), "threads:"+projectID+":"+status+":"+key+":"+namespace+":"+strings.Join(sortedKeys, ","), size)
+	page, err := keysetPage(items, newestFirstOrdering, q.Get("cursor"), "threads:"+projectID+":"+status+":"+key+":"+namespace+":"+strings.Join(sortedKeys, ",")+":"+visibility+":"+memberID, size)
 	if err != nil {
 		return nil, err
 	}
@@ -892,6 +958,66 @@ func mapItems(page calmlens.JSON, view func(calmlens.JSON) calmlens.JSON) []calm
 		views[i] = view(item)
 	}
 	return views
+}
+
+// createThread creates a public thread, or a private one for its members.
+func (m *MockServerClient) createThread(projectID string, body calmlens.JSON, now int64) (any, error) {
+	namespace, visibility := "default", "public"
+	var err error
+	if value, ok := body["namespace"]; ok {
+		if namespace, err = checkString(value, "namespace", 1, threadNamespaceMaxLength); err != nil {
+			return nil, err
+		}
+	}
+	key, err := checkString(field(body, "key"), "key", 1, threadKeyMaxLength)
+	if err != nil {
+		return nil, err
+	}
+	if value := body["visibility"]; value != nil {
+		if err = checkEnum(value, "visibility", threadVisibilities); err != nil {
+			return nil, err
+		}
+		visibility = text(value)
+	}
+	members := []string{}
+	sentMembers, hasMembers := body["members"]
+	if hasMembers {
+		if members, err = checkThreadMembers(sentMembers); err != nil {
+			return nil, err
+		}
+	}
+	title, err := checkThreadTitle(body["title"], "title")
+	if err != nil {
+		return nil, err
+	}
+	pageURL, err := checkHTTPURL(body["url"], "url")
+	if err != nil {
+		return nil, err
+	}
+	premoderation := body["premoderation"]
+	if premoderation != nil {
+		if err = checkEnum(premoderation, "premoderation", discussionPremoderations); err != nil {
+			return nil, err
+		}
+	}
+	if err = rejectUnknownKeys(body, "", []string{"namespace", "key", "visibility", "members", "title", "url", "premoderation"}); err != nil {
+		return nil, err
+	}
+	if (visibility == "private") != hasMembers {
+		return nil, validation("validation/invalid-value", "members", field(body, "members"))
+	}
+	for _, existing := range m.DatabaseStorage.Threads {
+		if existing["projectId"] == projectID && existing["namespace"] == namespace && existing["key"] == key {
+			return nil, failWith(calmlens.CodeThreadAlreadyExists, calmlens.JSON{"threadId": existing["id"]})
+		}
+	}
+	thread := calmlens.JSON{
+		"id": m.options.CreateID("thr"), "projectId": projectID, "namespace": namespace, "key": key,
+		"url": pageURL, "title": title, "status": "open", "visibility": visibility, "members": members,
+		"premoderation": premoderation, "createdAt": now, "lastPostAt": nil, "revision": int64(1),
+	}
+	m.DatabaseStorage.Threads[text(thread["id"])] = thread
+	return m.toThread(thread), nil
 }
 
 func (m *MockServerClient) threadRoute(method, id, suffix string, body calmlens.JSON) (any, error) {
@@ -910,7 +1036,7 @@ func (m *MockServerClient) threadRoute(method, id, suffix string, body calmlens.
 
 // updateThread changes each field the body gives, and the revision moves on.
 func (m *MockServerClient) updateThread(id string, body calmlens.JSON) (any, error) {
-	if err := rejectUnknownKeys(body, "", []string{"status", "premoderation", "title", "url", "revision"}); err != nil {
+	if err := rejectUnknownKeys(body, "", []string{"status", "premoderation", "title", "url", "members", "revision"}); err != nil {
 		return nil, err
 	}
 	changes := calmlens.JSON{}
@@ -942,6 +1068,14 @@ func (m *MockServerClient) updateThread(id string, body calmlens.JSON) (any, err
 		}
 		changes["url"] = checked
 	}
+	members, hasMembers := body["members"]
+	if hasMembers {
+		checked, err := checkThreadMembers(members)
+		if err != nil {
+			return nil, err
+		}
+		changes["members"] = checked
+	}
 	revision, hasRevision := body["revision"]
 	if hasRevision {
 		if err := checkInteger(revision, "revision", 1, math.MaxFloat64); err != nil {
@@ -951,6 +1085,9 @@ func (m *MockServerClient) updateThread(id string, body calmlens.JSON) (any, err
 	thread, err := m.findThread(id)
 	if err != nil {
 		return nil, err
+	}
+	if hasMembers && thread["visibility"] != "private" {
+		return nil, fail(calmlens.CodeThreadNotPrivate)
 	}
 	if hasRevision && number(revision) != number(thread["revision"]) {
 		return nil, fail(calmlens.CodeThreadChanged)

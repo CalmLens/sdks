@@ -351,9 +351,10 @@ module CalmLens
   end
 
   class Threads < Resource
-    def list: (?cursor: String, ?page_size: Integer, ?namespace: String, ?status: discussion_thread_status, ?key: String, ?keys: Array[String], ?request_options: request_options) -> DiscussionThreadPage
+    def list: (?cursor: String, ?page_size: Integer, ?namespace: String, ?status: discussion_thread_status, ?key: String, ?keys: Array[String], ?visibility: discussion_thread_visibility, ?member_id: String, ?request_options: request_options) -> DiscussionThreadPage
     def retrieve: (String thread_id, ?request_options: request_options) -> DiscussionThread
-    def update: (String thread_id, ?status: discussion_thread_status, ?premoderation: discussion_premoderation?, ?title: String?, ?url: String?, ?revision: Integer, ?request_options: request_options) -> DiscussionThread
+    def create: (key: String, ?namespace: String, ?visibility: discussion_thread_visibility, ?members: Array[String], ?title: String?, ?url: String?, ?premoderation: discussion_premoderation?, ?request_options: request_options) -> DiscussionThread
+    def update: (String thread_id, ?status: discussion_thread_status, ?premoderation: discussion_premoderation?, ?title: String?, ?url: String?, ?revision: Integer, ?members: Array[String], ?request_options: request_options) -> DiscussionThread
   end
 
   class Posts < Resource

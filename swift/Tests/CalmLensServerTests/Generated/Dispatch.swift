@@ -224,6 +224,10 @@ func dispatchGenerated(
       let threadId = try take(&rest, "threadId")
       try noOptions(rest)
       return returned(try await client.threads.retrieve(threadId, requestOptions: requestOptions))
+    case "threads.create":
+      let rest = args
+      let options = try decodeOptions(ThreadsCreateOptions.self, rest)
+      return returned(try await client.threads.create(options, requestOptions: requestOptions))
     case "threads.update":
       var rest = args
       let threadId = try take(&rest, "threadId")

@@ -4,6 +4,7 @@ import com.calmlens.internal.Json.EpochMillis;
 import com.calmlens.internal.Required;
 import com.google.gson.annotations.JsonAdapter;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -17,6 +18,8 @@ public final class DiscussionThread extends CalmLensObject {
   private String url;
   private String title;
   @Required private DiscussionThreadStatus status;
+  @Required private DiscussionThreadVisibility visibility;
+  @Required private List<String> members;
   private DiscussionPremoderation premoderation;
   @Required private Integer postCount;
   @Required private RatingSummary ratingSummary;
@@ -46,6 +49,12 @@ public final class DiscussionThread extends CalmLensObject {
 
   /** @return whether the thread takes new posts */
   public DiscussionThreadStatus getStatus() { return required(status, "status"); }
+
+  /** @return who can read the thread and post in it */
+  public DiscussionThreadVisibility getVisibility() { return required(visibility, "visibility"); }
+
+  /** @return the author IDs of a private thread's members; empty for a public thread */
+  public List<String> getMembers() { return required(members, "members"); }
 
   /** @return the thread's own pre-moderation; empty when it follows the project's */
   public Optional<DiscussionPremoderation> getPremoderation() { return Optional.ofNullable(premoderation); }

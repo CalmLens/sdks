@@ -113,6 +113,8 @@ module CalmLens
     CLIENT_TOKEN_RATE_LIMITED = 'client-token/rate-limited'
     DISCUSSIONS_DISABLED = 'discussions/disabled'
     THREAD_NOT_FOUND = 'thread/not-found'
+    THREAD_ALREADY_EXISTS = 'thread/already-exists'
+    THREAD_NOT_PRIVATE = 'thread/not-private'
     THREAD_CHANGED = 'thread/changed'
     THREAD_CLOSED = 'thread/closed'
     POST_NOT_FOUND = 'post/not-found'
@@ -293,6 +295,8 @@ module CalmLens
       'client-token/rate-limited' => 429,
       'discussions/disabled' => 403,
       'thread/not-found' => 404,
+      'thread/already-exists' => 409,
+      'thread/not-private' => 409,
       'thread/changed' => 409,
       'thread/closed' => 409,
       'post/not-found' => 404,

@@ -199,6 +199,8 @@ final class FakeAPI: @unchecked Sendable {
   static let discussionImportClockSkewMs = 24 * 60 * 60 * 1000
   static let postStatuses = ["published", "limited", "pending", "removed", "deleted"]
   static let discussionPremoderations = ["off", "new-authors", "all"]
+  static let threadVisibilities = ["public", "private"]
+  static let threadMembersMax = 100
   static let humanCheckModes = ["off", "invisible", "always"]
   static let streamMaxResolutions = ["1080p", "1440p", "2160p"]
   static let usagePeriods = ["month", "year"]
@@ -1299,6 +1301,7 @@ final class FakeAPI: @unchecked Sendable {
     if method == "POST" && route(rest, ["share-links"]) { return try createShareLink(json) }
     if method == "POST" && route(rest, ["discussion-imports"]) { return reply(try importDiscussions(projectId, json)) }
     if get && route(rest, ["threads"]) { return reply(try listThreads(projectId, query)) }
+    if method == "POST" && route(rest, ["threads"]) { return respond(201, try createThread(projectId, json)) }
     if get && route(rest, ["posts"]) { return reply(try listPosts(projectId, query)) }
     if get && route(rest, ["hash-lists"]) { return reply(try page(projectHashLists(), query, J([projectId]).jsonText)) }
     if method == "POST" && route(rest, ["hash-lists"]) { return reply(try createHashList(json)) }

@@ -185,7 +185,7 @@ final class MockServerClient
         'discussions.import', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
         'domains.update', 'domains.delete',
         'shareLinks.list', 'shareLinks.each', 'shareLinks.create', 'shareLinks.retrieve', 'shareLinks.update', 'shareLinks.delete',
-        'threads.list', 'threads.each', 'threads.retrieve',
+        'threads.list', 'threads.each', 'threads.retrieve', 'threads.create',
         'threads.update', 'posts.list', 'posts.each', 'posts.retrieve', 'posts.update', 'posts.decide', 'hashLists.list', 'hashLists.each',
         'hashLists.retrieve', 'hashLists.create', 'hashLists.update', 'hashLists.delete', 'hashLists.listEntries', 'hashLists.eachEntry',
         'hashLists.addEntry', 'hashLists.removeEntry', 'policies.list', 'policies.each', 'policies.retrieve', 'policies.create',
@@ -1082,6 +1082,7 @@ final class MockServerClient
                 'GET authors' => ['authors.list'],
                 'POST discussion-imports' => ['discussions.import'],
                 'GET threads' => ['threads.list', 'threads.each'],
+                'POST threads' => ['threads.create'],
                 'GET posts' => ['posts.list', 'posts.each'],
                 'GET domains' => ['domains.list', 'domains.each'],
                 'POST domains' => ['domains.create'],
@@ -1644,6 +1645,7 @@ final class MockServerClient
                 $route === 'GET authors' => $this->listAuthors($query),
                 $route === 'POST discussion-imports' => $this->importDiscussions($this->projectId, $json),
                 $route === 'GET threads' => $this->listThreads($this->projectId, $query),
+                $route === 'POST threads' => $this->createThread($this->projectId, $json),
                 $route === 'GET posts' => $this->listPosts($this->projectId, $query),
                 $route === 'GET domains' => $this->listDomains($query),
                 $route === 'POST domains' => $this->createDomain($json),
@@ -4806,6 +4808,9 @@ final class MockServerClient
     private const HTTP_URL_MAX_LENGTH = 2048;
     private const THREAD_TITLE_MAX_LENGTH = 300;
     private const THREAD_KEY_MAX_LENGTH = 256;
+    private const AUTHOR_ID_MAX_LENGTH = 256;
+    private const PRIVATE_THREAD_MAX_MEMBERS = 100;
+    private const THREAD_VISIBILITIES = ['public', 'private'];
     private const IMPORT_ID_MAX_LENGTH = 256;
     private const AUTHOR_NAME_MAX_LENGTH = 64;
     private const POST_BODY_MAX_LENGTH = 5000;
@@ -5650,7 +5655,8 @@ final class MockServerClient
         if ($id === null) {
             $id = ($this->createId)('thr');
             $this->threads[$id] = ['id' => $id, 'projectId' => $this->projectId, 'namespace' => $line['namespace'], 'key' => $line['key'],
-                'url' => null, 'title' => null, 'status' => $line['status'] ?? 'open', 'premoderation' => null, 'createdAt' => $createdAt,
+                'url' => null, 'title' => null, 'status' => $line['status'] ?? 'open', 'visibility' => 'public', 'members' => [],
+                'premoderation' => null, 'createdAt' => $createdAt,
                 'lastPostAt' => null, 'revision' => 1];
         } elseif ($line['status'] !== null) {
             $this->threads[$id]['status'] = $line['status'];
@@ -5730,10 +5736,10 @@ final class MockServerClient
         ] + $thread;
     }
 
-    /** `GET /projects/:projectId/threads`: newest first, by `status`, `key`/`keys` and `namespace`. */
+    /** `GET /projects/:projectId/threads`: newest first, by `status`, `key`/`keys`, `namespace`, `visibility` and `memberId`. */
     private function listThreads(string $projectId, array $query): array
     {
-        self::checkCursorQuery($query, ['status', 'key', 'keys', 'namespace']);
+        self::checkCursorQuery($query, ['status', 'key', 'keys', 'namespace', 'visibility', 'memberId']);
         $status = $query['status'] ?? null;
         if ($status !== null && $status !== 'open' && $status !== 'closed') {
             self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'status', $status);
@@ -5764,12 +5770,17 @@ final class MockServerClient
             }
         }
         $namespace = isset($query['namespace']) ? self::checkString($query['namespace'], 'namespace', 1, 64) : null;
+        $visibility = isset($query['visibility']) ? self::checkEnum($query['visibility'], 'visibility', self::THREAD_VISIBILITIES) : null;
+        $memberId = isset($query['memberId']) ? self::checkAuthorId($query['memberId'], 'memberId') : null;
         $threads = array_filter($this->threads, fn (array $thread) => $thread['projectId'] === $projectId && ($namespace === null || $thread['namespace'] === $namespace)
             && ($status === null || $thread['status'] === $status) && ($key === null || $thread['key'] === $key)
-            && ($keys === null || in_array($thread['key'], $keys, true)));
+            && ($keys === null || in_array($thread['key'], $keys, true))
+            && ($visibility === null || $thread['visibility'] === $visibility)
+            && ($memberId === null || in_array($memberId, $thread['members'], true)));
         $sortedKeys = $keys ?? [];
         sort($sortedKeys);
-        $page = $this->page($threads, $query, "threads:$projectId:$namespace:" . ($status ?? '') . ':' . ($key ?? '') . ':' . implode(',', $sortedKeys));
+        $page = $this->page($threads, $query, "threads:$projectId:$namespace:" . ($status ?? '') . ':' . ($key ?? '') . ':' . implode(',', $sortedKeys)
+            . ":$visibility:$memberId");
         $page['items'] = array_map(fn (array $thread) => $this->toThread($thread), $page['items']);
         return $page;
     }
@@ -5789,6 +5800,81 @@ final class MockServerClient
         return $revision;
     }
 
+    /** An author ID, kept as given. */
+    private static function checkAuthorId(mixed $value, string $path): string
+    {
+        if (!is_string($value)) {
+            self::invalid('validation/invalid-type', $path, $value);
+        }
+        if ($value === '') {
+            self::invalid('validation/too-small', $path, $value);
+        }
+        // UTF-16 code units, as the API counts.
+        if (strlen(mb_convert_encoding($value, 'UTF-16LE', 'UTF-8')) / 2 > self::AUTHOR_ID_MAX_LENGTH) {
+            self::invalid('validation/too-big', $path, $value);
+        }
+        return $value;
+    }
+
+    /**
+     * A private thread's members: 1 to 100 author IDs, each listed once.
+     *
+     * @return list<string>
+     */
+    private static function checkThreadMembers(mixed $members): array
+    {
+        if (!is_array($members) || !array_is_list($members)) {
+            self::invalid('validation/invalid-type', 'members', $members);
+        }
+        foreach ($members as $index => $member) {
+            self::checkAuthorId($member, "members.$index");
+        }
+        if ($members === []) {
+            self::invalid('validation/too-small', 'members', $members);
+        }
+        if (count($members) > self::PRIVATE_THREAD_MAX_MEMBERS) {
+            self::invalid('validation/too-big', 'members', $members);
+        }
+        if (count(array_unique($members)) !== count($members)) {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'members', $members);
+        }
+        return $members;
+    }
+
+    /**
+     * `POST /projects/:projectId/threads`: a thread with no posts yet, public unless `visibility`
+     * says `private`, which needs `members`.
+     */
+    private function createThread(string $projectId, array $json): array
+    {
+        $namespace = array_key_exists('namespace', $json) ? self::checkString($json['namespace'], 'namespace', 1, 64) : 'default';
+        $key = self::checkString(self::member($json, 'key'), 'key', 1, self::THREAD_KEY_MAX_LENGTH);
+        $visibility = array_key_exists('visibility', $json)
+            ? self::checkEnum($json['visibility'], 'visibility', self::THREAD_VISIBILITIES) : 'public';
+        $members = array_key_exists('members', $json) ? self::checkThreadMembers($json['members']) : null;
+        $title = self::checkThreadTitle($json['title'] ?? null, 'title');
+        $url = self::checkHttpUrl($json['url'] ?? null, 'url');
+        $premoderation = isset($json['premoderation'])
+            ? self::checkEnum($json['premoderation'], 'premoderation', self::DISCUSSION_PREMODERATIONS) : null;
+        self::rejectUnknownKeys($json, '', ['namespace', 'key', 'visibility', 'members', 'title', 'url', 'premoderation']);
+        if (($visibility === 'private') !== ($members !== null)) {
+            self::refuse(ErrorCodes::VALIDATION_INVALID_VALUE, 'members', self::member($json, 'members'));
+        }
+        foreach ($this->threads as $thread) {
+            if ($thread['projectId'] === $projectId && $thread['namespace'] === $namespace && $thread['key'] === $key) {
+                self::fail(ErrorCodes::THREAD_ALREADY_EXISTS, null, 'The project already has a thread with this key.',
+                    ['threadId' => $thread['id']]);
+            }
+        }
+        $id = ($this->createId)('thr');
+        $this->threads[$id] = ['id' => $id, 'projectId' => $projectId, 'namespace' => $namespace, 'key' => $key,
+            'url' => $url, 'title' => $title, 'status' => 'open', 'visibility' => $visibility, 'members' => $members ?? [],
+            'premoderation' => $premoderation, 'createdAt' => ($this->now)(), 'lastPostAt' => null, 'revision' => 1];
+        // Like the API, a new thread is 201 Created.
+        $this->status = 201;
+        return $this->toThread($this->threads[$id]);
+    }
+
     /** GET and PATCH /threads/:threadId, like the API. */
     private function threadRoute(string $method, string $threadId, array $json): array
     {
@@ -5799,8 +5885,11 @@ final class MockServerClient
             throw new \LogicException("MockServerClient does not emulate $method on a thread; enqueue a response for it");
         }
         // Like the API: the strict body first, then the thread; each field given changes.
-        self::rejectUnknownKeys($json, '', ['status', 'premoderation', 'title', 'url', 'revision']);
+        self::rejectUnknownKeys($json, '', ['status', 'premoderation', 'title', 'url', 'members', 'revision']);
         $changes = [];
+        if (array_key_exists('members', $json)) {
+            $changes['members'] = self::checkThreadMembers($json['members']);
+        }
         if (array_key_exists('status', $json)) {
             $changes['status'] = self::checkEnum($json['status'], 'status', ['open', 'closed']);
         }
@@ -5816,6 +5905,9 @@ final class MockServerClient
         }
         $revision = self::checkPositiveRevision($json);
         $thread = $this->thread($threadId);
+        if (isset($changes['members']) && $thread['visibility'] !== 'private') {
+            self::fail(ErrorCodes::THREAD_NOT_PRIVATE);
+        }
         if ($revision !== null && $revision !== $thread['revision']) {
             self::fail(ErrorCodes::THREAD_CHANGED);
         }

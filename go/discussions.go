@@ -435,6 +435,18 @@ const (
 	DiscussionThreadStatusClosed DiscussionThreadStatus = "closed"
 )
 
+// DiscussionThreadVisibility is who can read and post in a thread. It is set when the thread is
+// created and never changes.
+type DiscussionThreadVisibility string
+
+// Thread visibilities.
+const (
+	// DiscussionThreadVisibilityPublic is open to every visitor.
+	DiscussionThreadVisibilityPublic DiscussionThreadVisibility = "public"
+	// DiscussionThreadVisibilityPrivate is only for the thread's Members.
+	DiscussionThreadVisibilityPrivate DiscussionThreadVisibility = "private"
+)
+
 // RatingCounts holds the number of published/limited top-level ratings for each star value 1..5.
 type RatingCounts struct {
 	responseJSON
@@ -473,6 +485,10 @@ type DiscussionThread struct {
 	// LastPostAt is when the latest post readers can see was posted, nil without one.
 	LastPostAt *int64 `json:"lastPostAt"`
 	Revision   int    `json:"revision"`
+	// Visibility is private for a thread only its Members can read and post in.
+	Visibility DiscussionThreadVisibility `json:"visibility"`
+	// Members are a private thread's members, as author IDs; empty for a public thread.
+	Members []string `json:"members"`
 	APIResource
 }
 
@@ -486,7 +502,8 @@ type DiscussionThreadPage struct {
 }
 
 // ListThreadsOptions selects a page of a project's threads, newest first. Status and Key
-// keep only matching threads; Cursor and PageSize work as in ListPostsOptions.
+// keep only matching threads, Visibility only public or private ones, and MemberID only private
+// threads with that author as a member; Cursor and PageSize work as in ListPostsOptions.
 type ListThreadsOptions struct {
 	Namespace string                 `json:"namespace,omitempty"`
 	Cursor    string                 `json:"cursor,omitempty"`
@@ -494,7 +511,34 @@ type ListThreadsOptions struct {
 	Status    DiscussionThreadStatus `json:"status,omitempty"`
 	Key       string                 `json:"key,omitempty"`
 	Keys      []string               `json:"keys,omitempty"`
-	Params    `json:"-"`
+	// Visibility keeps only public or private threads.
+	Visibility DiscussionThreadVisibility `json:"visibility,omitempty"`
+	// MemberID keeps only private threads with this author as a member.
+	MemberID string `json:"memberId,omitempty"`
+	Params   `json:"-"`
+}
+
+// CreateThreadOptions creates a discussion thread before its first post. A private thread is only
+// for the authors in Members: the widgets and SDKs show it to nobody else. A public thread needs no
+// creating, as its first post does that. Creating a Key that already has a thread in its Namespace
+// fails with CodeThreadAlreadyExists, whose Details hold the existing thread's threadId.
+type CreateThreadOptions struct {
+	// Key identifies the thread within its Namespace, up to 256 characters.
+	Key string `json:"key"`
+	// Namespace groups keys, up to 64 characters; empty uses "default".
+	Namespace string `json:"namespace,omitempty"`
+	// Visibility is who can read and post in the thread; empty makes it public.
+	Visibility DiscussionThreadVisibility `json:"visibility,omitempty"`
+	// Members are a private thread's members: 1 to 100 author IDs, each once. Required for a
+	// private thread and refused for a public one.
+	Members []string `json:"members,omitzero"`
+	// Title is the page's title, up to 300 characters.
+	Title string `json:"title,omitempty"`
+	// URL is the page's http or https URL.
+	URL string `json:"url,omitempty"`
+	// Premoderation overrides the project's pre-moderation; empty uses the project's.
+	Premoderation DiscussionPremoderation `json:"premoderation,omitempty"`
+	Params        `json:"-"`
 }
 
 // ThreadIDOptions identifies a discussion thread.
@@ -503,8 +547,8 @@ type ThreadIDOptions struct {
 	Params   `json:"-"`
 }
 
-// UpdateThreadOptions closes or reopens a thread, or changes its pre-moderation, title or
-// URL. Fields left unset are unchanged; calmlens.Null clears Premoderation (to use the project's),
+// UpdateThreadOptions closes or reopens a thread, changes its pre-moderation, title or URL, or
+// replaces a private thread's members. Fields left unset are unchanged; calmlens.Null clears Premoderation (to use the project's),
 // Title or URL. Send the Revision you last read to refuse the update with CodeThreadChanged if
 // the thread changed since.
 type UpdateThreadOptions struct {
@@ -514,7 +558,10 @@ type UpdateThreadOptions struct {
 	Title         Patch[string]                  `json:"title"`
 	URL           Patch[string]                  `json:"url"`
 	Revision      *int                           `json:"revision"`
-	Params        `json:"-"`
+	// Members replaces a private thread's members: 1 to 100 author IDs, each once. A public thread
+	// refuses it with CodeThreadNotPrivate. Nil leaves them unchanged.
+	Members []string `json:"members"`
+	Params  `json:"-"`
 }
 
 // MarshalJSON encodes the request body: only the fields that are set, without ThreadID.
@@ -528,6 +575,9 @@ func (o UpdateThreadOptions) MarshalJSON() ([]byte, error) {
 	o.URL.put(body, "url")
 	if o.Revision != nil {
 		body["revision"] = *o.Revision
+	}
+	if o.Members != nil {
+		body["members"] = o.Members
 	}
 	return json.Marshal(body)
 }
@@ -774,6 +824,20 @@ func (s *ThreadsService) List(ctx context.Context, options ListThreadsOptions) (
 	return &result, nil
 }
 
+// Create creates a discussion thread: a public one, or a private one only its Members can read and
+// post in.
+func (s *ThreadsService) Create(ctx context.Context, options CreateThreadOptions) (*DiscussionThread, error) {
+	ctx, paramsErr := withCall(ctx, "threads.create", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	var result DiscussionThread
+	if err := s.c.request(ctx, "POST", s.c.project("threads"), nil, options, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 // Retrieve returns a discussion thread.
 func (s *ThreadsService) Retrieve(ctx context.Context, options ThreadIDOptions) (*DiscussionThread, error) {
 	ctx, paramsErr := withCall(ctx, "threads.retrieve", options.Params)
@@ -783,7 +847,8 @@ func (s *ThreadsService) Retrieve(ctx context.Context, options ThreadIDOptions) 
 	return s.threadRequest(ctx, "GET", options.ThreadID, nil)
 }
 
-// Update closes or reopens a thread, or changes its pre-moderation, title or URL.
+// Update closes or reopens a thread, changes its pre-moderation, title or URL, or replaces a private
+// thread's members.
 func (s *ThreadsService) Update(ctx context.Context, options UpdateThreadOptions) (*DiscussionThread, error) {
 	ctx, paramsErr := withCall(ctx, "threads.update", options.Params)
 	if paramsErr != nil {

@@ -1021,6 +1021,9 @@ _SITE_ORIGIN_MAX_LENGTH = 253
 _HTTP_URL_MAX_LENGTH = 2048
 _THREAD_TITLE_MAX_LENGTH = 300
 _THREAD_KEY_MAX_LENGTH = 256
+_AUTHOR_ID_MAX_LENGTH = 256
+_PRIVATE_THREAD_MAX_MEMBERS = 100
+_THREAD_VISIBILITIES = ("public", "private")
 _IMPORT_ID_MAX_LENGTH = 256
 _AUTHOR_NAME_MAX_LENGTH = 64
 _POST_BODY_MAX_LENGTH = 5_000
@@ -1062,7 +1065,7 @@ _OPERATIONS = frozenset({
     "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
     "shareLinks.list", "shareLinks.iterate", "shareLinks.create", "shareLinks.retrieve", "shareLinks.update",
     "shareLinks.delete",
-    "threads.list", "threads.iterate", "threads.retrieve",
+    "threads.list", "threads.iterate", "threads.retrieve", "threads.create",
     "threads.update", "posts.list", "posts.iterate", "posts.retrieve", "posts.update", "posts.decide",
     "policies.list", "policies.iterate", "policies.retrieve", "policies.create",
     "policies.update", "policies.reset", "policies.upgrade", "policies.setAutomaticUpdates", "policies.delete",
@@ -2027,6 +2030,31 @@ def _check_thread_title(title: Any, path: str) -> str | None:
     return None if title is None else _check_string(title, path, 0, _THREAD_TITLE_MAX_LENGTH)
 
 
+def _check_author_id(value: Any, path: str) -> str:
+    """An author ID, kept as given."""
+    if not isinstance(value, str):
+        raise _invalid_field("validation/invalid-type", path, value)
+    if not value:
+        raise _invalid_field("validation/too-small", path, value)
+    if _js_length(value) > _AUTHOR_ID_MAX_LENGTH:
+        raise _invalid_field("validation/too-big", path, value)
+    return value
+
+
+def _check_thread_members(members: Any) -> list[str]:
+    """A private thread's members: 1 to 100 author IDs, each listed once."""
+    if not isinstance(members, list):
+        raise _invalid_field("validation/invalid-type", "members", members)
+    ids = [_check_author_id(member, f"members.{index}") for index, member in enumerate(members)]
+    if not ids:
+        raise _invalid_field("validation/too-small", "members", members)
+    if len(ids) > _PRIVATE_THREAD_MAX_MEMBERS:
+        raise _invalid_field("validation/too-big", "members", members)
+    if len(set(ids)) != len(ids):
+        raise _invalid_field("validation/invalid-value", "members", members)
+    return ids
+
+
 def _check_discussion_settings(value: Any, path: str, *, patch: bool = False) -> dict[str, Any] | None:
     """Discussions settings to change: every key optional. ``None`` when left out (or reset on patch)."""
     if value is _ABSENT or (patch and value is None):
@@ -2966,7 +2994,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if route == "posts":
                 return ["posts.list", "posts.iterate"]
             if route == "threads":
-                return ["threads.list", "threads.iterate"]
+                return {"GET": ["threads.list", "threads.iterate"], "POST": ["threads.create"]}.get(method, [])
             if route == "domains":
                 return ["domains.list", "domains.iterate"] if method == "GET" else ["domains.create"]
             if route == "share-links":
@@ -3192,7 +3220,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             # Like the API: a new folder or hash list is 201 Created, a queued batch 202 Accepted,
             # and deletes answer 200 with an empty object.
             status = {"folders.create": 201, "hashLists.create": 201, "domains.create": 201, "policies.create": 201,
-                      "shareLinks.create": 201,
+                      "shareLinks.create": 201, "threads.create": 201,
                       "lenses.create": 201, "uploaders.create": 201, "metadataFields.create": 201,
                       "assets.batch": 202}.get(operation, 200)
             if isinstance(result, _Answer):
@@ -3380,6 +3408,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return self._list_posts(self.project_id, query)
             if resource == "threads" and method == "GET":
                 return self._list_threads(self.project_id, query)
+            if resource == "threads" and method == "POST":
+                return self._create_thread(self.project_id, body)
         if resource == "domains":
             if len(parts) > 1 or method not in ("GET", "POST"):
                 raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
@@ -5136,6 +5166,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if thread is None:
             thread = {"id": self.create_id("thr"), "projectId": self.project_id, "namespace": line_thread["namespace"],
                       "key": line_thread["key"], "url": None, "title": None, "status": line_thread.get("status") or "open",
+                      "visibility": "public", "members": [],
                       "premoderation": None, "createdAt": created_at, "lastPostAt": None, "revision": 1}
             self._threads[thread["id"]] = thread
         elif line_thread.get("status"):
@@ -5191,8 +5222,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         }}
 
     def _list_threads(self, project_id: str, query: dict[str, Any]) -> dict[str, Any]:
-        """``GET /projects/:projectId/threads``: newest first, by ``status``, ``key``/``keys``, and ``namespace``."""
-        self._cursor_page_query(query, ("status", "key", "keys", "namespace"))
+        """``GET /projects/:projectId/threads``: newest first, by ``status``, ``key``/``keys``,
+        ``namespace``, ``visibility`` and ``memberId``."""
+        self._cursor_page_query(query, ("status", "key", "keys", "namespace", "visibility", "memberId"))
         status = query.get("status")
         if status is not None and status not in ("open", "closed"):
             raise _invalid_field("validation/invalid-value", "status", status)
@@ -5215,11 +5247,18 @@ class MockCalmLensServerClient(CalmLensServerClient):
             keys = [_check_string(entry.strip() if isinstance(entry, str) else entry, f"keys.{index}", 1, _THREAD_KEY_MAX_LENGTH)
                     for index, entry in enumerate(keys)]
         namespace = _check_string(query["namespace"], "namespace", 1, 64) if "namespace" in query else None
+        visibility = query.get("visibility")
+        if visibility is not None:
+            _check_enum(visibility, "visibility", _THREAD_VISIBILITIES)
+        member_id = _check_author_id(query["memberId"], "memberId") if "memberId" in query else None
         threads = [thread for thread in self._threads.values() if thread["projectId"] == project_id and (namespace is None or thread["namespace"] == namespace)
                    and (status is None or thread["status"] == status) and (key is None or thread["key"] == key)
-                   and (keys is None or thread["key"] in keys)]
+                   and (keys is None or thread["key"] in keys)
+                   and (visibility is None or thread["visibility"] == visibility)
+                   and (member_id is None or member_id in thread["members"])]
         sorted_keys = ",".join(sorted(keys)) if keys is not None else ""
-        page = self._page(threads, query, f"threads:{project_id}:{namespace}:{status or ''}:{key or ''}:{sorted_keys}")
+        page = self._page(threads, query, f"threads:{project_id}:{namespace}:{status or ''}:{key or ''}:{sorted_keys}"
+                                          f":{visibility or ''}:{member_id or ''}")
         page["items"] = [self._thread_view(thread) for thread in page["items"]]
         return page
 
@@ -5234,9 +5273,36 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _invalid_field("validation/too-small", "revision", revision)
         return int(revision)
 
+    def _create_thread(self, project_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        """``POST /projects/:projectId/threads``: a thread with no posts yet, public unless
+        ``visibility`` says ``private``, which needs ``members``."""
+        namespace = _check_string(body["namespace"], "namespace", 1, 64) if "namespace" in body else "default"
+        key = _check_string(body.get("key", _ABSENT), "key", 1, _THREAD_KEY_MAX_LENGTH)
+        visibility = body.get("visibility", "public")
+        _check_enum(visibility, "visibility", _THREAD_VISIBILITIES)
+        members = _check_thread_members(body["members"]) if "members" in body else None
+        title = _check_thread_title(body.get("title"), "title")
+        url = _check_http_url(body.get("url"), "url")
+        premoderation = body.get("premoderation")
+        if premoderation is not None:
+            _check_enum(premoderation, "premoderation", _DISCUSSION_PREMODERATIONS)
+        _reject_unknown_keys(body, "", ("namespace", "key", "visibility", "members", "title", "url", "premoderation"))
+        if (visibility == "private") != (members is not None):
+            raise _invalid_field("validation/invalid-value", "members", body.get("members", _ABSENT))
+        existing = next((thread for thread in self._threads.values() if thread["projectId"] == project_id
+                         and thread["namespace"] == namespace and thread["key"] == key), None)
+        if existing is not None:
+            raise _Failure(error_codes.THREAD_ALREADY_EXISTS, details={"threadId": existing["id"]})
+        thread = {"id": self.create_id("thr"), "projectId": project_id, "namespace": namespace, "key": key,
+                  "url": url, "title": title, "status": "open", "visibility": visibility, "members": members or [],
+                  "premoderation": premoderation, "createdAt": self.now(), "lastPostAt": None, "revision": 1}
+        self._threads[thread["id"]] = thread
+        return self._thread_view(thread)
+
     def _update_thread(self, thread_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """``PATCH /threads/:threadId``: each field given changes, and the revision moves on."""
-        _reject_unknown_keys(body, "", ("status", "premoderation", "title", "url", "revision"))
+        _reject_unknown_keys(body, "", ("status", "premoderation", "title", "url", "members", "revision"))
+        members = _check_thread_members(body["members"]) if "members" in body else None
         if "status" in body and body["status"] not in ("open", "closed"):
             raise _invalid_field("validation/invalid-value", "status", body["status"])
         if body.get("premoderation") is not None:
@@ -5246,8 +5312,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
             changes["title"] = _check_thread_title(body["title"], "title")
         if "url" in body:
             changes["url"] = _check_http_url(body["url"], "url")
+        if members is not None:
+            changes["members"] = members
         revision = self._check_positive_revision(body)
         thread = self._thread(thread_id)
+        if members is not None and thread["visibility"] != "private":
+            raise _Failure(error_codes.THREAD_NOT_PRIVATE)
         if revision is not None and revision != thread["revision"]:
             raise _Failure(error_codes.THREAD_CHANGED)
         if changes:

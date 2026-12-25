@@ -58,6 +58,7 @@ import type {
   CreateBundleAssetOptions,
   CreateBundleOptions,
   CreateCustomDomainOptions,
+  CreateDiscussionThreadOptions,
   CreateFolderOptions,
   CreateHashListOptions,
   CreateLensOptions,
@@ -1610,6 +1611,18 @@ export default class CalmLensServerClient {
           });
         }),
 
+      /**
+       * Creates a thread before anyone posts in it, such as a `private` one for its `members`. A
+       * public thread doesn't need this: its first post creates it.
+       */
+      create: async (
+        options: CreateDiscussionThreadOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<DiscussionThread>> =>
+        this.#send("threads.create", requestOptions, "POST", `${this.#projectPath}/threads`, {
+          body: checked("threads.create", options),
+        }),
+
       retrieve: async (
         options: DiscussionThreadIdOptions,
         requestOptions?: RequestOptions,
@@ -1618,7 +1631,10 @@ export default class CalmLensServerClient {
         return this.#send("threads.retrieve", requestOptions, "GET", threadPath(threadId));
       },
 
-      /** Closes or reopens a thread, or changes its pre-moderation, title or URL. */
+      /**
+       * Closes or reopens a thread, or changes its pre-moderation, title or URL, or a private
+       * thread's `members`.
+       */
       update: async (
         options: UpdateDiscussionThreadOptions,
         requestOptions?: RequestOptions,

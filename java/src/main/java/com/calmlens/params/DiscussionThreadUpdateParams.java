@@ -3,6 +3,9 @@ package com.calmlens.params;
 import com.calmlens.internal.Patch;
 import com.calmlens.models.DiscussionPremoderation;
 import com.calmlens.models.DiscussionThreadStatus;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /** Options for {@code threads().update}; unset options keep their value. */
@@ -11,6 +14,7 @@ public final class DiscussionThreadUpdateParams extends ApiParams {
   private final @Nullable Patch<DiscussionPremoderation> premoderation;
   private final @Nullable Patch<String> title;
   private final @Nullable Patch<String> url;
+  private final @Nullable List<String> members;
   private final @Nullable Integer revision;
 
   private DiscussionThreadUpdateParams(Builder builder) {
@@ -19,6 +23,7 @@ public final class DiscussionThreadUpdateParams extends ApiParams {
     this.premoderation = builder.premoderation;
     this.title = builder.title;
     this.url = builder.url;
+    this.members = builder.members;
     this.revision = builder.revision;
   }
 
@@ -36,6 +41,9 @@ public final class DiscussionThreadUpdateParams extends ApiParams {
 
   /** @return the page's http or https URL, up to 2,048 characters: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getUrl() { return java.util.Optional.ofNullable(url == null ? null : url.get()); }
+
+  /** @return the author IDs that replace a private thread's members; empty when unset */
+  public java.util.Optional<List<String>> getMembers() { return java.util.Optional.ofNullable(members); }
 
   /** @return the thread's {@code revision} you last read; empty when unset */
   public java.util.Optional<Integer> getRevision() { return java.util.Optional.ofNullable(revision); }
@@ -56,6 +64,7 @@ public final class DiscussionThreadUpdateParams extends ApiParams {
     private @Nullable Patch<DiscussionPremoderation> premoderation;
     private @Nullable Patch<String> title;
     private @Nullable Patch<String> url;
+    private @Nullable List<String> members;
     private @Nullable Integer revision;
 
     private Builder() {}
@@ -104,6 +113,12 @@ public final class DiscussionThreadUpdateParams extends ApiParams {
      * @return this builder
      */
     public Builder clearUrl() { this.url = Patch.clear(); return this; }
+
+    /**
+     * @param value the author IDs that replace a private thread's members, 1 to 100, each listed once; a public thread refuses them with {@code thread/not-private}; null unsets it
+     * @return this builder
+     */
+    public Builder setMembers(@Nullable List<String> value) { this.members = value == null ? null : Collections.unmodifiableList(new ArrayList<>(value)); return this; }
 
     /**
      * @param value the thread's {@code revision} you last read, so the update is refused with {@code thread/changed} if the thread changed since; null unsets it

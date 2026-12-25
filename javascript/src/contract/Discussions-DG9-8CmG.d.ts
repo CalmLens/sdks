@@ -105,6 +105,15 @@ declare const DISCUSSION_THREAD_STATUS_SCHEMA: zod.ZodEnum<{
   open: "open";
 }>;
 type DiscussionThreadStatus = zod.infer<typeof DISCUSSION_THREAD_STATUS_SCHEMA>;
+/**
+ * Who can read a thread and post in it: everyone, or only the authors its `members` lists. Set when
+ * the thread is created and never changed, so what was said in private can't become public.
+ */
+declare const DISCUSSION_THREAD_VISIBILITY_SCHEMA: zod.ZodEnum<{
+  private: "private";
+  public: "public";
+}>;
+type DiscussionThreadVisibility = zod.infer<typeof DISCUSSION_THREAD_VISIBILITY_SCHEMA>;
 declare const DISCUSSION_THREAD_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
   projectId: zod.ZodString;
@@ -116,6 +125,11 @@ declare const DISCUSSION_THREAD_SCHEMA: zod.ZodObject<{
     closed: "closed";
     open: "open";
   }>;
+  visibility: zod.ZodEnum<{
+    private: "private";
+    public: "public";
+  }>;
+  members: zod.ZodArray<zod.ZodString>;
   premoderation: zod.ZodNullable<zod.ZodEnum<{
     all: "all";
     "new-authors": "new-authors";
@@ -250,6 +264,8 @@ interface WidgetPost {
   editedAt: number | null;
   masked?: boolean;
   removedCategories?: ClassificationCategory[];
+  covered?: boolean;
+  coveredCategories?: ClassificationCategory[];
   replies?: WidgetPost[];
 }
 /** What the widget needs about the thread and the project to render. */
@@ -258,6 +274,10 @@ declare const WIDGET_THREAD_SCHEMA: zod.ZodObject<{
   status: zod.ZodEnum<{
     closed: "closed";
     open: "open";
+  }>;
+  visibility: zod.ZodEnum<{
+    private: "private";
+    public: "public";
   }>;
   postCount: zod.ZodNumber;
   ratingSummary: zod.ZodObject<{
@@ -330,6 +350,23 @@ interface WidgetPostPage {
   /** The signed-in author's restriction, so the widget hides the composer; `null` otherwise. */
   restriction: AuthorRestriction | null;
 }
+declare const POST_DISCUSSION_THREAD_BODY_SCHEMA: zod.ZodObject<{
+  namespace: zod.ZodOptional<zod.ZodString>;
+  key: zod.ZodString;
+  visibility: zod.ZodDefault<zod.ZodEnum<{
+    private: "private";
+    public: "public";
+  }>>;
+  members: zod.ZodOptional<zod.ZodArray<zod.ZodString>>;
+  title: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+  url: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+  premoderation: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
+    all: "all";
+    "new-authors": "new-authors";
+    off: "off";
+  }>>>;
+}, zod.core.$strict>;
+type PostDiscussionThreadInput = zod.input<typeof POST_DISCUSSION_THREAD_BODY_SCHEMA>;
 declare const PATCH_DISCUSSION_THREAD_BODY_SCHEMA: zod.ZodObject<{
   status: zod.ZodOptional<zod.ZodEnum<{
     closed: "closed";
@@ -342,6 +379,7 @@ declare const PATCH_DISCUSSION_THREAD_BODY_SCHEMA: zod.ZodObject<{
   }>>>;
   title: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   url: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+  members: zod.ZodOptional<zod.ZodArray<zod.ZodString>>;
   revision: zod.ZodOptional<zod.ZodNumber>;
 }, zod.core.$strict>;
 type PatchDiscussionThreadBody = zod.infer<typeof PATCH_DISCUSSION_THREAD_BODY_SCHEMA>;
@@ -434,4 +472,4 @@ declare const DISCUSSION_IMPORT_RESULT_SCHEMA: zod.ZodObject<{
   }, zod.core.$strip>>;
 }, zod.core.$strip>;
 type DiscussionImportResult = zod.infer<typeof DISCUSSION_IMPORT_RESULT_SCHEMA>;
-export { WidgetPostPage as A, PatchDiscussionPostBody as C, RatingSummary as D, PostStatus as E, THREAD_KEY_MAX_LENGTH as O, POST_TITLE_MAX_LENGTH as S, PostRating as T, POST_ATTACHMENT_MAX_BYTES as _, DISCUSSION_IMPORT_MAX_LINES as a, POST_REPORT_REASON_MAX_LENGTH as b, DiscussionImportLine as c, DiscussionSettings as d, DiscussionSort as f, POST_ATTACHMENTS_MAX as g, DiscussionThreadStatus as h, DEFAULT_REVIEWS_NAMESPACE as i, ratingSummaryFromBuckets as j, WidgetPost as k, DiscussionImportResult as l, DiscussionThreadSort as m, AUTHOR_NAME_MAX_LENGTH as n, DISCUSSION_SORTS as o, DiscussionThread as p, DEFAULT_DISCUSSION_SETTINGS as r, DiscussionImportBody as s, AUTHOR_AVATAR_MAX_BYTES as t, DiscussionPost as u, POST_BODY_MAX_LENGTH as v, PatchDiscussionThreadBody as w, POST_STATUSES as x, POST_MAX_DEPTH as y };
+export { THREAD_KEY_MAX_LENGTH as A, POST_TITLE_MAX_LENGTH as C, PostRating as D, PostDiscussionThreadInput as E, WidgetPostPage as M, ratingSummaryFromBuckets as N, PostStatus as O, POST_STATUSES as S, PatchDiscussionThreadBody as T, POST_ATTACHMENTS_MAX as _, DISCUSSION_IMPORT_MAX_LINES as a, POST_MAX_DEPTH as b, DiscussionImportLine as c, DiscussionSettings as d, DiscussionSort as f, DiscussionThreadVisibility as g, DiscussionThreadStatus as h, DEFAULT_REVIEWS_NAMESPACE as i, WidgetPost as j, RatingSummary as k, DiscussionImportResult as l, DiscussionThreadSort as m, AUTHOR_NAME_MAX_LENGTH as n, DISCUSSION_SORTS as o, DiscussionThread as p, DEFAULT_DISCUSSION_SETTINGS as r, DiscussionImportBody as s, AUTHOR_AVATAR_MAX_BYTES as t, DiscussionPost as u, POST_ATTACHMENT_MAX_BYTES as v, PatchDiscussionPostBody as w, POST_REPORT_REASON_MAX_LENGTH as x, POST_BODY_MAX_LENGTH as y };

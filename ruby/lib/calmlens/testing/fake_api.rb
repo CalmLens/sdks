@@ -129,6 +129,9 @@ module CalmLens
       HTTP_URL_MAX_LENGTH = 2048
       THREAD_TITLE_MAX_LENGTH = 300
       THREAD_KEY_MAX_LENGTH = 256
+      AUTHOR_ID_MAX_LENGTH = 256
+      PRIVATE_THREAD_MAX_MEMBERS = 100
+      THREAD_VISIBILITIES = %w[public private].freeze
       IMPORT_ID_MAX_LENGTH = 256
       AUTHOR_NAME_MAX_LENGTH = 64
       POST_BODY_MAX_LENGTH = 5_000
@@ -1205,6 +1208,7 @@ module CalmLens
         case [method, parts[2..]]
         in ['POST', ['discussion-imports']] then import_discussions(@project_id, json)
         in ['GET', ['threads']] then list_threads(@project_id, query)
+        in ['POST', ['threads']] then create_thread(@project_id, json)
         in ['GET', ['posts']] then list_posts(@project_id, query)
         in ['GET', ['authors']] then list_authors(query)
         in [_, ['authors', String => author_id]] then author(method, author_id, json)
@@ -3959,6 +3963,24 @@ module CalmLens
       # A thread title of up to THREAD_TITLE_MAX_LENGTH characters, or nil.
       def check_thread_title(title, path) = title.nil? ? nil : check_text(title, path, 0, THREAD_TITLE_MAX_LENGTH)
 
+      # An author ID, kept as given.
+      def check_author_id(value, path)
+        invalid!('validation/invalid-type', path, value) unless value.is_a?(String)
+        invalid!('validation/too-small', path, value) if value.empty?
+        invalid!('validation/too-big', path, value) if js_length(value) > AUTHOR_ID_MAX_LENGTH
+        value
+      end
+
+      # A private thread's members: 1 to 100 author IDs, each listed once.
+      def check_thread_members(members)
+        invalid!('validation/invalid-type', 'members', members) unless members.is_a?(Array)
+        members.each_with_index { |member, index| check_author_id(member, "members.#{index}") }
+        invalid!('validation/too-small', 'members', members) if members.empty?
+        invalid!('validation/too-big', 'members', members) if members.size > PRIVATE_THREAD_MAX_MEMBERS
+        invalid!('validation/invalid-value', 'members', members) if members.uniq.size != members.size
+        members
+      end
+
       # Discussions settings to change, as DISCUSSION_SETTINGS_UPDATE_SCHEMA reads them: every key optional,
       # `signIn` a whole object of its own.
       def check_discussion_settings(value, path)
@@ -4452,7 +4474,8 @@ module CalmLens
         else
           thread = { 'id' => @create_id.call('thr'), 'projectId' => @project_id, 'namespace' => line_thread['namespace'],
                      'key' => line_thread['key'],
-                     'url' => nil, 'title' => nil, 'status' => line_thread['status'] || 'open', 'premoderation' => nil,
+                     'url' => nil, 'title' => nil, 'status' => line_thread['status'] || 'open',
+                     'visibility' => 'public', 'members' => [], 'premoderation' => nil,
                      'createdAt' => created_at, 'lastPostAt' => nil, 'revision' => 1 }
           @state.threads[thread['id']] = thread
         end
@@ -4522,22 +4545,67 @@ module CalmLens
         end
       end
 
+      # The `visibility` and `memberId` filters of a threads list, nil for one left out.
+      def check_thread_audience(query)
+        visibility = query['visibility']
+        check_enum(visibility, 'visibility', THREAD_VISIBILITIES) unless visibility.nil?
+        [visibility, query.key?('memberId') ? check_author_id(query['memberId'], 'memberId') : nil]
+      end
+
+      def thread_for?(thread, visibility, member_id)
+        (visibility.nil? || thread['visibility'] == visibility) && (member_id.nil? || thread['members'].include?(member_id))
+      end
+
       def list_threads(project_id, query)
-        check_list_query(query, %w[status key keys namespace])
+        check_list_query(query, %w[status key keys namespace visibility memberId])
         status = query['status']
         invalid!('validation/invalid-value', 'status', status) unless status.nil? || %w[open closed].include?(status)
         key = query['key']&.strip
         invalid!('validation/too-small', 'key', key) if key && key.empty?
         keys = parse_thread_keys(query)
         namespace = check_text(query['namespace'], 'namespace', 1, 64) if query.key?('namespace')
+        visibility, member_id = check_thread_audience(query)
         threads = @state.threads.values.select do |thread|
           thread['projectId'] == project_id && (namespace.nil? || namespace == thread['namespace']) &&
             (status.nil? || thread['status'] == status) && (key.nil? || thread['key'] == key) &&
-            (keys.nil? || keys.include?(thread['key']))
+            (keys.nil? || keys.include?(thread['key'])) && thread_for?(thread, visibility, member_id)
         end
         sorted_keys = (keys || []).sort.join(',')
-        result = page(threads, query, "threads:#{project_id}:#{namespace}:#{status}:#{key}:#{sorted_keys}")
+        result = page(threads, query, "threads:#{project_id}:#{namespace}:#{status}:#{key}:#{sorted_keys}:#{visibility}:#{member_id}")
         result.merge('items' => result['items'].map { |thread| show_thread(thread) })
+      end
+
+      # `POST /projects/:projectId/threads`: a thread with no posts yet, public unless `visibility`
+      # says `private`, which needs `members`.
+      def create_thread(project_id, json)
+        values = check_new_thread(json)
+        holder = @state.threads.each_value.find do |item|
+          item['projectId'] == project_id && item['namespace'] == values['namespace'] && item['key'] == values['key']
+        end
+        fail!(ErrorCodes::THREAD_ALREADY_EXISTS, details: { 'threadId' => holder['id'] }) if holder
+        thread = { 'id' => @create_id.call('thr'), 'projectId' => project_id, **values, 'status' => 'open',
+                   'createdAt' => @now.call, 'lastPostAt' => nil, 'revision' => 1 }
+        @state.threads[thread['id']] = thread
+        # Like the API, a new thread is 201 Created.
+        respond(201, deep_copy(show_thread(thread)))
+      end
+
+      # A new thread's fields, checked as the API's schema checks them, with its defaults.
+      def check_new_thread(json)
+        invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
+        values = { 'namespace' => check_text(json.fetch('namespace', 'default'), 'namespace', 1, 64),
+                   'key' => check_text(json.fetch('key', MockValidation::ABSENT), 'key', 1, THREAD_KEY_MAX_LENGTH),
+                   'visibility' => json.fetch('visibility', 'public') }
+        check_enum(values['visibility'], 'visibility', THREAD_VISIBILITIES)
+        values['members'] = json.key?('members') ? check_thread_members(json['members']) : []
+        values['title'] = check_thread_title(json['title'], 'title')
+        values['url'] = check_http_url(json['url'], 'url')
+        values['premoderation'] = json['premoderation']
+        check_enum(values['premoderation'], 'premoderation', DISCUSSION_PREMODERATIONS) unless values['premoderation'].nil?
+        reject_unknown_keys(json, '', values.keys)
+        return values if (values['visibility'] == 'private') == json.key?('members')
+
+        invalid!('validation/invalid-value', 'members', json.fetch('members', MockValidation::ABSENT))
       end
 
       def discussion_thread(method, parts, json)
@@ -4561,14 +4629,17 @@ module CalmLens
       # `PATCH /threads/:threadId`: each field given changes, and the revision moves on.
       def update_thread(thread_id, json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', %w[status premoderation title url revision])
+        reject_unknown_keys(json, '', %w[status premoderation title url members revision])
+        members = check_thread_members(json['members']) if json.key?('members')
         invalid!('validation/invalid-value', 'status', json['status']) if json.key?('status') && !%w[open closed].include?(json['status'])
         check_enum(json['premoderation'], 'premoderation', DISCUSSION_PREMODERATIONS) unless json['premoderation'].nil?
         changes = json.slice('status', 'premoderation')
         changes['title'] = check_thread_title(json['title'], 'title') if json.key?('title')
         changes['url'] = check_http_url(json['url'], 'url') if json.key?('url')
+        changes['members'] = members if members
         revision = check_positive_revision(json)
         thread = find_thread(thread_id)
+        fail!(ErrorCodes::THREAD_NOT_PRIVATE) if members && thread['visibility'] != 'private'
         fail!(ErrorCodes::THREAD_CHANGED) if revision && revision != thread['revision']
         thread.merge!(changes, 'revision' => thread['revision'] + 1) unless changes.empty?
         show_thread(thread)

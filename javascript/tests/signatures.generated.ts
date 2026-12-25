@@ -391,8 +391,23 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.threads.list({"status":"open"});
   void client.threads.list({"status":"closed"});
   void client.threads.list({"namespace":"example"});
+  void client.threads.list({"visibility":"public"});
+  void client.threads.list({"visibility":"private"});
+  void client.threads.list({"memberId":"example"});
   void client.threads.list({"key":"example"});
   void client.threads.list({"keys":["example"]});
+  void client.threads.create({"key":"article-1842"});
+  // @ts-expect-error threads.create requires key
+  void client.threads.create({});
+  void client.threads.create({"key":"article-1842","namespace":"example","title":"News"});
+  void client.threads.create({"key":"example","namespace":"articles","title":"News"});
+  void client.threads.create({"key":"article-1842","namespace":"articles","title":"News","visibility":"public"});
+  void client.threads.create({"key":"article-1842","namespace":"articles","title":"News","visibility":"private"});
+  void client.threads.create({"key":"article-1842","namespace":"articles","title":"News","members":["example"]});
+  void client.threads.create({"key":"article-1842","namespace":"articles","title":"example"});
+  void client.threads.create({"key":"article-1842","namespace":"articles","title":"News","premoderation":"off"});
+  void client.threads.create({"key":"article-1842","namespace":"articles","title":"News","premoderation":"new-authors"});
+  void client.threads.create({"key":"article-1842","namespace":"articles","title":"News","premoderation":"all"});
   void client.threads.retrieve({"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C"});
   // @ts-expect-error threads.retrieve requires threadId
   void client.threads.retrieve({});
@@ -407,6 +422,7 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.threads.update({"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":"new-authors","title":null});
   void client.threads.update({"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":"all","title":null});
   void client.threads.update({"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":null,"title":"example"});
+  void client.threads.update({"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":null,"title":null,"members":["example"]});
   void client.threads.update({"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":null,"title":null,"revision":1});
   void client.posts.list({});
   void client.posts.list({"cursor":"example"});

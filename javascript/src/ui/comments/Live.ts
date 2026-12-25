@@ -27,6 +27,10 @@ export interface SubscribeToCommentsOptions {
   onReconnect?: () => void;
   /** Interval for lightweight heartbeat checks, in milliseconds. Defaults to 30s. */
   pingIntervalMs?: number;
+  /** The subprotocols each connection offers, such as a private thread's reader's session. */
+  protocols?: () => string[];
+  /** Called when the server closes the connection for good, such as for a reader it no longer allows. */
+  onEnd?: () => void;
 }
 
 /** One reconnecting subscription per mounted thread. */
@@ -102,7 +106,7 @@ export function subscribeToComments(
     }
     let active: WebSocket;
     try {
-      active = new Socket(url);
+      active = options.protocols ? new Socket(url, options.protocols()) : new Socket(url);
     } catch {
       consecutiveFailures++;
       scheduleReconnect();
@@ -167,7 +171,10 @@ export function subscribeToComments(
       stopHeartbeat();
       if (unsubscribed) return;
       const code = (event as CloseEvent | undefined)?.code;
-      if (code !== undefined && PERMANENT_CLOSE_CODES.has(code)) return;
+      if (code !== undefined && PERMANENT_CLOSE_CODES.has(code)) {
+        options.onEnd?.();
+        return;
+      }
       if (!openedThisAttempt) consecutiveFailures++;
       scheduleReconnect();
     };

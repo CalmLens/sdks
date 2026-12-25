@@ -1145,6 +1145,20 @@ public final class CalmLensServerClientAsync {
     public CompletableFuture<DiscussionThreadPage> list(@Nullable DiscussionThreadListParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.threads().list(params, requestOptions)); }
 
     /**
+     * {@link CalmLensServerClient.ThreadService#create(DiscussionThreadCreateParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<DiscussionThread> create(DiscussionThreadCreateParams params) { return run(() -> sync.threads().create(params)); }
+
+    /**
+     * {@link CalmLensServerClient.ThreadService#create(DiscussionThreadCreateParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<DiscussionThread> create(DiscussionThreadCreateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.threads().create(params, requestOptions)); }
+
+    /**
      * {@link CalmLensServerClient.ThreadService#retrieve(String)}, run on the async executor.
      *
      * @return the result, or the exception the call throws

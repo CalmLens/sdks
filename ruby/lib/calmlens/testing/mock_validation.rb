@@ -81,6 +81,7 @@ module CalmLens
         'PATCH share-links/*' => 'shareLinks.update',
         'POST projects/*/discussion-imports' => 'discussions.import',
         'GET projects/*/threads' => 'threads.list',
+        'POST projects/*/threads' => 'threads.create',
         'GET projects/*/posts' => 'posts.list',
         'PATCH threads/*' => 'threads.update',
         'PATCH posts/*' => 'posts.update',

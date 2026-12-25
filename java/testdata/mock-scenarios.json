@@ -7146,6 +7146,292 @@
       ]
     },
     {
+      "name": "a private thread is created with its members, who can be replaced",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "threads.create",
+          "args": {
+            "key": "chat-1",
+            "visibility": "private",
+            "members": [
+              "ada",
+              "ben"
+            ],
+            "title": "Ada and Ben"
+          },
+          "save": "chat",
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "key": "chat-1",
+              "namespace": "default",
+              "title": "Ada and Ben",
+              "visibility": "private",
+              "members": [
+                "ada",
+                "ben"
+              ],
+              "status": "open",
+              "postCount": 0,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "operation": "threads.create",
+          "args": {
+            "key": "article-1"
+          },
+          "save": "article",
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "visibility": "public",
+              "members": []
+            }
+          }
+        },
+        {
+          "operation": "threads.create",
+          "args": {
+            "key": "chat-1"
+          },
+          "expect": {
+            "error": {
+              "code": "thread/already-exists",
+              "status": 409,
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "threads.create",
+          "args": {
+            "key": "chat-1",
+            "namespace": "support"
+          },
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "namespace": "support"
+            }
+          }
+        },
+        {
+          "operation": "threads.list",
+          "args": {
+            "memberId": "ben"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.id": {
+                "$ref": "chat.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "threads.list",
+          "args": {
+            "visibility": "public",
+            "key": "article-1"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.id": {
+                "$ref": "article.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "threads.update",
+          "args": {
+            "threadId": {
+              "$ref": "chat.id"
+            },
+            "members": [
+              "ada"
+            ]
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "members": [
+                "ada"
+              ],
+              "revision": 2
+            }
+          }
+        },
+        {
+          "operation": "threads.list",
+          "args": {
+            "memberId": "ben"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 0
+            }
+          }
+        },
+        {
+          "operation": "threads.update",
+          "args": {
+            "threadId": {
+              "$ref": "article.id"
+            },
+            "members": [
+              "ada"
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "thread/not-private",
+              "status": 409,
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "threads.create",
+          "args": {
+            "key": "x",
+            "visibility": "private"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "members: List each member of a private thread once, and none for a public thread",
+              "details": {
+                "issues": [
+                  {
+                    "path": "members",
+                    "message": "List each member of a private thread once, and none for a public thread",
+                    "code": "validation/invalid-value"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "threads.create",
+          "args": {
+            "key": "x",
+            "members": [
+              "ada"
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "members: List each member of a private thread once, and none for a public thread",
+              "details": {
+                "issues": [
+                  {
+                    "path": "members",
+                    "message": "List each member of a private thread once, and none for a public thread",
+                    "code": "validation/invalid-value"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "threads.create",
+          "args": {
+            "key": "x",
+            "visibility": "private",
+            "members": []
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "members: Too small: expected array to have >=1 items",
+              "details": {
+                "issues": [
+                  {
+                    "path": "members",
+                    "message": "Too small: expected array to have >=1 items",
+                    "code": "validation/too-small"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "threads.create",
+          "args": {
+            "key": "x",
+            "visibility": "private",
+            "members": [
+              "ada",
+              "ada"
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "members: List each member of a private thread once, and none for a public thread",
+              "details": {
+                "issues": [
+                  {
+                    "path": "members",
+                    "message": "List each member of a private thread once, and none for a public thread",
+                    "code": "validation/invalid-value"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "threads.create",
+          "args": {
+            "key": "x",
+            "visibility": "private",
+            "members": [
+              ""
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "members.0: Too small: expected string to have >=1 characters",
+              "details": {
+                "issues": [
+                  {
+                    "path": "members.0",
+                    "message": "Too small: expected string to have >=1 characters",
+                    "code": "validation/too-small"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "a project accepts a localhost origin on any port",
       "mock": {},
       "steps": [
@@ -22473,6 +22759,13 @@
           "args": {
             "failure": "transport-error",
             "operation": "threads.retrieve"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "threads.create"
           }
         },
         {

@@ -1352,6 +1352,45 @@ class StatefulMockTest {
     assertEquals(iterated, defaultIterated);
   }
 
+  @Test void privateThreadsKeepTheirMembersAndScopeCursors() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    CalmLensServerClient client = mock.client();
+    DiscussionThread chat = client.threads().create(DiscussionThreadCreateParams.builder().setKey("chat")
+        .setVisibility(DiscussionThreadVisibility.PRIVATE).setMembers(List.of("ada", "ben")).build());
+    client.async().threads().create(DiscussionThreadCreateParams.builder().setKey("chat-2")
+        .setVisibility(DiscussionThreadVisibility.PRIVATE).setMembers(List.of("ada")).build()).join();
+    client.threads().create(DiscussionThreadCreateParams.builder().setKey("article").build());
+    ConflictException taken = assertThrows(ConflictException.class,
+        () -> client.threads().create(DiscussionThreadCreateParams.builder().setKey("chat").build()));
+    assertEquals(ErrorCodes.THREAD_ALREADY_EXISTS, taken.getCode());
+    assertEquals(chat.getId(), taken.getDetails().get("threadId"));
+
+    assertEquals(java.util.Set.of("chat", "chat-2"), client.threads().list(DiscussionThreadListParams.builder()
+        .setVisibility(DiscussionThreadVisibility.PRIVATE).build()).getItems().stream().map(DiscussionThread::getKey).collect(java.util.stream.Collectors.toSet()));
+    String cursor = client.threads().list(DiscussionThreadListParams.builder().setMemberId("ada").setPageSize(1).build()).getNextCursor().orElseThrow();
+    assertEquals(1, client.threads().list(DiscussionThreadListParams.builder().setMemberId("ada").setPageSize(1).setCursor(cursor).build()).getItems().size());
+    for (DiscussionThreadListParams other : List.of(DiscussionThreadListParams.builder().setMemberId("ben").setCursor(cursor).build(),
+        DiscussionThreadListParams.builder().setVisibility(DiscussionThreadVisibility.PRIVATE).setCursor(cursor).build()))
+      assertEquals(ErrorCodes.CURSOR_INVALID, assertThrows(BadRequestException.class, () -> client.threads().list(other)).getCode());
+
+    DiscussionThread updated = client.threads().update(chat.getId(),
+        DiscussionThreadUpdateParams.builder().setMembers(List.of("cleo")).setRevision(1).build());
+    assertEquals(List.of("cleo"), updated.getMembers());
+    assertEquals(2, updated.getRevision());
+    assertEquals(List.of(), client.threads().list(DiscussionThreadListParams.builder().setMemberId("ben").build()).getItems());
+
+    client.discussions().importPosts(DiscussionImportParams.builder().setPosts(List.of(DiscussionImportLineParams.builder().setId("p1")
+        .setThread(DiscussionImportThreadParams.builder().setKey("imported").build())
+        .setAuthor(DiscussionImportAuthorParams.builder().setId("ada").setName("Ada").build())
+        .setBody("Hello").setCreatedAt(java.time.Instant.ofEpochMilli(1_699_000_000_000L)).build())).build());
+    DiscussionThread imported = client.threads().list(DiscussionThreadListParams.builder().setKey("imported").build()).getItems().get(0);
+    assertEquals(DiscussionThreadVisibility.PUBLIC, imported.getVisibility());
+    assertEquals(List.of(), imported.getMembers());
+    // A stale revision too: the thread being public is refused first.
+    assertEquals(ErrorCodes.THREAD_NOT_PRIVATE, assertThrows(ConflictException.class, () -> client.threads().update(imported.getId(),
+        DiscussionThreadUpdateParams.builder().setMembers(List.of("ada")).setRevision(9).build())).getCode());
+  }
+
   @Test void discussionsRevisionConflictsFeaturedEventsAndMalformedAssetIds() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     assertEquals(ErrorCodes.VALIDATION_INVALID_REQUEST,

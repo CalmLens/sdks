@@ -284,7 +284,14 @@ export class CommentsApi {
 
   postComment(
     body: {
-      thread: { key: string; namespace?: string; url?: string; title?: string };
+      thread: {
+        key: string;
+        namespace?: string;
+        url?: string;
+        title?: string;
+        /** Only post in a private thread that already exists. */
+        visibility?: "private";
+      };
       parentId?: string;
       body: string;
       /** Optional headline for a top-level review post. */
@@ -325,6 +332,14 @@ export class CommentsApi {
       headers: turnstileToken ? { [DISCUSSION_WIDGET_TURNSTILE_HEADER]: turnstileToken } : {},
     });
     return this.humanPass;
+  }
+
+  /** One post in full, which opens a private thread's covered post. */
+  getComment(postId: string, options: { signal?: AbortSignal } = {}): Promise<WidgetPost> {
+    return this.#request("GET", this.paths.post(postId), {
+      session: true,
+      signal: options.signal,
+    });
   }
 
   editComment(
@@ -504,15 +519,22 @@ export class CommentsApi {
 
   /**
    * Starts a post's pictures and videos: a bundle they upload into, through the project's
-   * attachment uploader, with one upload token per file. Post with the bundle's ID.
+   * attachment uploader, with one upload token per file. Post with the bundle's ID. Name the
+   * `thread` when it's private, so the files are too.
    */
-  startAttachments(options: { signal?: AbortSignal } = {}): Promise<{
+  startAttachments(options: { thread?: string; signal?: AbortSignal } = {}): Promise<{
     bundleId: string;
     uploaderId: string;
     tokens: string[];
     expiresAt: number;
   }> {
+    const { thread } = options;
     return this.#request("POST", this.paths.postAttachments, {
+      ...(thread !== undefined && {
+        body: {
+          thread: { key: thread, ...(this.namespace && { namespace: this.namespace }) },
+        },
+      }),
       session: true,
       signal: options.signal,
     });

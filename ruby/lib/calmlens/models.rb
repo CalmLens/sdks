@@ -404,6 +404,8 @@ module CalmLens
     url: ["url", nil],
     title: ["title", nil],
     status: ["status", nil],
+    visibility: ["visibility", nil],
+    members: ["members", [:array, nil]],
     premoderation: ["premoderation", nil],
     post_count: ["postCount", nil],
     rating_summary: ["ratingSummary", [:model, "CalmLens::DiscussionThread::RatingSummary"]],

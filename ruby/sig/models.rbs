@@ -250,6 +250,8 @@ module CalmLens
     def url: () -> String?
     def title: () -> String?
     def status: () -> discussion_thread_status
+    def visibility: () -> asset_visibility
+    def members: () -> Array[String]
     def premoderation: () -> discussion_premoderation?
     def post_count: () -> Integer
     def rating_summary: () -> DiscussionThread::RatingSummary

@@ -216,6 +216,10 @@ error_codes! {
     DiscussionsDisabled = "discussions/disabled", 403;
     /// `thread/not-found` (HTTP 404): Thread not found.
     ThreadNotFound = "thread/not-found", 404;
+    /// `thread/already-exists` (HTTP 409): This project already has a thread with this key. `details.threadId` is its ID.
+    ThreadAlreadyExists = "thread/already-exists", 409;
+    /// `thread/not-private` (HTTP 409): Only a private thread has members.
+    ThreadNotPrivate = "thread/not-private", 409;
     /// `thread/changed` (HTTP 409): The thread changed after you read it. Read the thread again and retry with its new `revision`.
     ThreadChanged = "thread/changed", 409;
     /// `thread/closed` (HTTP 409): This thread is closed to new posts.

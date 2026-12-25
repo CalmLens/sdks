@@ -293,5 +293,23 @@ class MockServerChecksTest < Minitest::Test
     page = mock.threads.list(keys: %w[alpha gamma])
     assert_equal({ 'gamma' => 'open', 'alpha' => 'closed' }, page.items.to_h { |t| [t.key, t.status] })
     assert_equal({ 'keys' => 'alpha,gamma' }, mock.requests.last.query)
+    assert_equal [['public', []]], page.items.map { |t| [t.visibility, t.members] }.uniq
+  end
+
+  def test_thread_conflicts_name_the_thread_and_check_privacy_before_the_revision
+    mock = CalmLens::MockServerClient.new
+    chat = mock.threads.create(key: 'chat-1', visibility: 'private', members: %w[ada ben])
+    mock.threads.create(key: 'chat-2', visibility: 'private', members: %w[ada])
+    article = mock.threads.create(key: 'article-1')
+    error = assert_raises(CalmLens::Error) { mock.threads.create(key: 'chat-1') }
+    assert_equal ['thread/already-exists', chat.id], [error.code, error.details['threadId']]
+    error = assert_raises(CalmLens::Error) { mock.threads.update(article.id, members: ['ada'], revision: 9) }
+    assert_equal 'thread/not-private', error.code
+    error = assert_raises(CalmLens::Error) { mock.threads.update(chat.id, members: ['ada'], revision: 9) }
+    assert_equal 'thread/changed', error.code
+    cursor = mock.threads.list(member_id: 'ada', page_size: 1).next_cursor
+    assert_equal [chat.id], mock.threads.list(member_id: 'ada', page_size: 1, cursor: cursor).items.map(&:id)
+    error = assert_raises(CalmLens::Error) { mock.threads.list(member_id: 'ben', page_size: 1, cursor: cursor) }
+    assert_equal 'cursor/invalid', error.code
   end
 end

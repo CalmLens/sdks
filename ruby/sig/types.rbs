@@ -490,6 +490,7 @@ module CalmLens
   type discussion_sort = "newest" | "oldest" | "top"
   type discussion_post_status = "published" | "limited" | "pending" | "removed" | "deleted"
   type discussion_thread_status = "open" | "closed"
+  type discussion_thread_visibility = "public" | "private"
   # A project's discussions settings to set: those left out take their defaults (create) or keep
   # their values (update). `sign_in` is a whole object of its own.
   type discussion_settings_input = {

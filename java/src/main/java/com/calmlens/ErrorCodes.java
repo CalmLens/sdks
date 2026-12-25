@@ -241,6 +241,10 @@ public final class ErrorCodes {
   public static final String DISCUSSIONS_DISABLED = "discussions/disabled";
   /** {@code thread/not-found} (HTTP 404). */
   public static final String THREAD_NOT_FOUND = "thread/not-found";
+  /** {@code thread/already-exists} (HTTP 409). */
+  public static final String THREAD_ALREADY_EXISTS = "thread/already-exists";
+  /** {@code thread/not-private} (HTTP 409). */
+  public static final String THREAD_NOT_PRIVATE = "thread/not-private";
   /** {@code thread/changed} (HTTP 409). */
   public static final String THREAD_CHANGED = "thread/changed";
   /** {@code thread/closed} (HTTP 409). */
@@ -512,6 +516,8 @@ public final class ErrorCodes {
       Map.entry(CLIENT_TOKEN_RATE_LIMITED, 429),
       Map.entry(DISCUSSIONS_DISABLED, 403),
       Map.entry(THREAD_NOT_FOUND, 404),
+      Map.entry(THREAD_ALREADY_EXISTS, 409),
+      Map.entry(THREAD_NOT_PRIVATE, 409),
       Map.entry(THREAD_CHANGED, 409),
       Map.entry(THREAD_CLOSED, 409),
       Map.entry(POST_NOT_FOUND, 404),

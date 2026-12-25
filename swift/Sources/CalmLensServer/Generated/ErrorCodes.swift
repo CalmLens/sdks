@@ -273,11 +273,15 @@ public enum ErrorCodes {
   /// HTTP 404.
   public static let supportTicketNotFound = "support-ticket/not-found"
   /// HTTP 409.
+  public static let threadAlreadyExists = "thread/already-exists"
+  /// HTTP 409.
   public static let threadChanged = "thread/changed"
   /// HTTP 409.
   public static let threadClosed = "thread/closed"
   /// HTTP 404.
   public static let threadNotFound = "thread/not-found"
+  /// HTTP 409.
+  public static let threadNotPrivate = "thread/not-private"
   /// HTTP 400.
   public static let transformInvalid = "transform/invalid"
   /// HTTP 400.
@@ -494,9 +498,11 @@ public enum ErrorCodes {
     "signed-url/not-granted": 403,
     "signed-url/signer-cannot-share": 403,
     "support-ticket/not-found": 404,
+    "thread/already-exists": 409,
     "thread/changed": 409,
     "thread/closed": 409,
     "thread/not-found": 404,
+    "thread/not-private": 409,
     "transform/invalid": 400,
     "transform-options/invalid": 400,
     "transform/signature-invalid": 403,

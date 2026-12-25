@@ -14,6 +14,8 @@ module CalmLens
     # @option options [String] :key the thread of one page
     # @option options [Array<String>] :keys up to 50 page keys to look up
     # @option options [String] :namespace the thread's namespace
+    # @option options [String] :visibility `public` or `private`
+    # @option options [String] :member_id only private threads with this author as a member
     # @return [DiscussionThreadPage] {Page#auto_paging_each} fetches the rest.
     def list(**options)
       call(options, __method__) do |api, request|
@@ -41,12 +43,31 @@ module CalmLens
       end
     end
 
-    # Closes or reopens a thread, or changes its pre-moderation, title or URL.
+    # Creates a thread before anyone posts in it, such as a `private` one for its `members`. A public
+    # thread doesn't need this: its first post creates it.
+    # @option options [String] :key the page or topic the thread is for
+    # @option options [String] :namespace `default` when left out
+    # @option options [String] :visibility `public` (the default) or `private`; it can't change later
+    # @option options [Array<String>] :members the 1 to 100 author IDs a private thread is for, the
+    #   ones you sign author tokens for; only for a private thread
+    # @option options [String, nil] :title
+    # @option options [String, nil] :url
+    # @option options [String, nil] :premoderation `off`, `new-authors` or `all`; nil follows the project
+    # @return [DiscussionThread]
+    def create(**options)
+      call(options, __method__) do |api, request|
+        build(DiscussionThread, request('POST', project('threads'), body: api, request_options: request))
+      end
+    end
+
+    # Closes or reopens a thread, or changes its pre-moderation, title or URL, or a private thread's
+    # members.
     # @param thread_id [String]
     # @option options [String] :status `open` or `closed`
     # @option options [String, nil] :premoderation `off`, `new-authors` or `all`; nil follows the project
     # @option options [String, nil] :title
     # @option options [String, nil] :url
+    # @option options [Array<String>] :members replaces a private thread's members
     # @option options [Integer] :revision current revision to refuse stale updates (`thread/changed`)
     # @return [DiscussionThread]
     def update(thread_id, **options)

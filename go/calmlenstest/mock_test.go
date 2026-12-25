@@ -3291,6 +3291,53 @@ func TestThreadsListKeysAndImportThreadStatus(t *testing.T) {
 	}
 }
 
+func TestThreadsCreateRefusalsAndListScope(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	create := func(key string) *calmlens.DiscussionThread {
+		t.Helper()
+		thread, err := c.Threads.Create(ctx, calmlens.CreateThreadOptions{Key: key, Visibility: calmlens.DiscussionThreadVisibilityPrivate, Members: []string{"ada", "ben"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return thread
+	}
+	chat := create("chat-1")
+	create("chat-2")
+	var refused *calmlens.Error
+	if _, err = c.Threads.Create(ctx, calmlens.CreateThreadOptions{Key: "chat-1"}); !errors.As(err, &refused) || refused.Code != calmlens.CodeThreadAlreadyExists || refused.Details["threadId"] != chat.ID {
+		t.Fatalf("creating a taken key: %v, want %q naming %s", err, calmlens.CodeThreadAlreadyExists, chat.ID)
+	}
+	// A public thread refuses members whatever revision the update names.
+	article, err := c.Threads.Create(ctx, calmlens.CreateThreadOptions{Key: "article-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.Threads.Update(ctx, calmlens.UpdateThreadOptions{ThreadID: article.ID, Members: []string{"ada"}, Revision: calmlens.Ptr(9)}); calmlens.CodeOf(err) != calmlens.CodeThreadNotPrivate {
+		t.Fatalf("members of a public thread: %v, want %q", err, calmlens.CodeThreadNotPrivate)
+	}
+	// A cursor only continues the list it came from.
+	page, err := c.Threads.List(ctx, calmlens.ListThreadsOptions{MemberID: "ada", PageSize: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.NextCursor == nil {
+		t.Fatal("the first of two private threads has no next page")
+	}
+	if _, err = c.Threads.List(ctx, calmlens.ListThreadsOptions{MemberID: "ada", PageSize: 1, Cursor: *page.NextCursor}); err != nil {
+		t.Fatal(err)
+	}
+	for _, other := range []calmlens.ListThreadsOptions{{MemberID: "ben"}, {MemberID: "ada", Visibility: calmlens.DiscussionThreadVisibilityPrivate}} {
+		other.Cursor = *page.NextCursor
+		if _, err = c.Threads.List(ctx, other); !errors.As(err, &refused) || refused.Status != 400 {
+			t.Fatalf("a cursor from another list: %v, want a 400", err)
+		}
+	}
+}
+
 func TestPlaintextDocumentServesRenderedUTF8WithoutModelRenderedField(t *testing.T) {
 	m, err := NewServerClient(Options{})
 	if err != nil {

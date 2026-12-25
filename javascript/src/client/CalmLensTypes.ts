@@ -46,8 +46,10 @@ import type {
   DiscussionPost,
   DiscussionThread,
   DiscussionThreadStatus,
+  DiscussionThreadVisibility,
   PatchDiscussionPostBody,
   PatchDiscussionThreadBody,
+  PostDiscussionThreadInput,
   PostStatus as SharedPostStatus,
 } from "../contract/Discussions.js";
 import type { TypedEvent as SharedTypedEvent } from "../contract/Event.js";
@@ -1225,9 +1227,18 @@ export type DiscussionImportLine = Omit<DiscussionImportBody["posts"][number], "
 export type ImportDiscussionsOptions = Omit<DiscussionImportBody, "posts"> & {
   posts: DiscussionImportLine[];
 };
-export type { DiscussionImportResult, DiscussionThread, DiscussionThreadStatus };
+export type {
+  DiscussionImportResult,
+  DiscussionThread,
+  DiscussionThreadStatus,
+  DiscussionThreadVisibility,
+};
 /** `threads.list` options: a page of a project's discussion threads, newest first. */
 export type ListDiscussionThreadsOptions = CursorListOptions & {
+  /** Only public or private threads. */
+  visibility?: DiscussionThreadVisibility;
+  /** Only private threads with this author as a member. */
+  memberId?: string;
   namespace?: string;
   status?: DiscussionThreadStatus;
   key?: string;
@@ -1237,6 +1248,11 @@ export type DiscussionThreadPage = GetThreadsResponse;
 export interface DiscussionThreadIdOptions {
   threadId: string;
 }
+/**
+ * `threads.create` options. A `private` thread is only for the authors in `members`: the
+ * `user.id`s of the author tokens you sign. Its visibility can't change later.
+ */
+export type CreateDiscussionThreadOptions = PostDiscussionThreadInput;
 export type UpdateDiscussionThreadOptions = PatchDiscussionThreadBody & DiscussionThreadIdOptions;
 export type DiscussionPostStatus = SharedPostStatus;
 export type { DiscussionPost };

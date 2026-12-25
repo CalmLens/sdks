@@ -2264,10 +2264,29 @@ final class MockServerClientTest extends TestCase
         $byKey = [];
         foreach ($page->items as $thread) {
             $byKey[$thread->key] = $thread->status;
+            self::assertSame(['public', []], [$thread->visibility, $thread->members]);
         }
         self::assertSame(['gamma' => 'open', 'alpha' => 'closed'], $byKey);
         $last = $mock->requests()[array_key_last($mock->requests())];
         self::assertSame(['keys' => 'alpha,gamma'], $last->query);
         self::assertSame(['author', 'post', 'thread'], [EventResource::KIND_AUTHOR, EventResource::KIND_POST, EventResource::KIND_THREAD]);
+    }
+
+    public function testThreadConflictsNameTheThreadAndCheckPrivacyBeforeTheRevision(): void
+    {
+        $client = (new MockServerClient())->client();
+        $chat = $client->threads->create(['key' => 'chat-1', 'visibility' => 'private', 'members' => ['ada', 'ben']]);
+        $client->threads->create(['key' => 'chat-2', 'visibility' => 'private', 'members' => ['ada']]);
+        $article = $client->threads->create(['key' => 'article-1']);
+
+        $error = self::error(fn () => $client->threads->create(['key' => 'chat-1']));
+        self::assertSame(['thread/already-exists', $chat->id], [$error->errorCode, $error->details['threadId']]);
+        self::assertSame('thread/not-private', self::code(fn () => $client->threads->update(['threadId' => $article->id, 'members' => ['ada'], 'revision' => 9])));
+        self::assertSame('thread/changed', self::code(fn () => $client->threads->update(['threadId' => $chat->id, 'members' => ['ada'], 'revision' => 9])));
+
+        $cursor = $client->threads->list(['memberId' => 'ada', 'pageSize' => 1])->nextCursor;
+        $next = $client->threads->list(['memberId' => 'ada', 'pageSize' => 1, 'cursor' => $cursor]);
+        self::assertSame([$chat->id], array_map(fn ($thread) => $thread->id, $next->items));
+        self::assertSame('cursor/invalid', self::code(fn () => $client->threads->list(['memberId' => 'ben', 'pageSize' => 1, 'cursor' => $cursor])));
     }
 }

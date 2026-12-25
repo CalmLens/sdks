@@ -19058,6 +19058,22 @@
               "type": "string"
             }
           },
+          "visibility": {
+            "location": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "public",
+                "private"
+              ]
+            }
+          },
+          "memberId": {
+            "location": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
           "key": {
             "location": "query",
             "schema": {
@@ -19128,6 +19144,106 @@
         },
         "required": [
           "threadId"
+        ],
+        "clientOptions": []
+      },
+      "result": {
+        "$ref": "#/definitions/shared.67"
+      }
+    },
+    {
+      "id": "threads.create",
+      "method": "POST",
+      "names": {
+        "javascript": "threads.create",
+        "python": "threads.create",
+        "go": "Threads.Create",
+        "rust": "threads().create",
+        "java": "threads().create",
+        "ruby": "threads.create",
+        "php": "threads->create",
+        "swift": "threads.create"
+      },
+      "options": {
+        "properties": {
+          "namespace": {
+            "location": "body",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "key": {
+            "location": "body",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "visibility": {
+            "location": "body",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "public",
+                "private"
+              ]
+            }
+          },
+          "members": {
+            "location": "body",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "location": "body",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "url": {
+            "location": "body",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "premoderation": {
+            "location": "body",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "off",
+                    "new-authors",
+                    "all"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "key"
         ],
         "clientOptions": []
       },
@@ -19208,6 +19324,15 @@
                   "type": "null"
                 }
               ]
+            }
+          },
+          "members": {
+            "location": "body",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           },
           "revision": {
@@ -28056,6 +28181,19 @@
             "closed"
           ]
         },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "public",
+            "private"
+          ]
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "premoderation": {
           "anyOf": [
             {
@@ -28102,6 +28240,8 @@
         "url",
         "title",
         "status",
+        "visibility",
+        "members",
         "premoderation",
         "postCount",
         "ratingSummary",

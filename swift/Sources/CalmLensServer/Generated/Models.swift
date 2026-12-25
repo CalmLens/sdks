@@ -1963,6 +1963,8 @@ public struct DiscussionThread: CalmLensResult {
   public var url: String?
   public var title: String?
   public var status: DiscussionThread.Status
+  public var visibility: Asset.Visibility
+  public var members: [String]
   public var premoderation: DiscussionThread.Premoderation?
   public var postCount: Int
   public var ratingSummary: DiscussionThread.RatingSummary
@@ -1974,7 +1976,7 @@ public struct DiscussionThread: CalmLensResult {
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(id: String, projectId: String, namespace: String, key: String, url: String? = nil, title: String? = nil, status: DiscussionThread.Status, premoderation: DiscussionThread.Premoderation? = nil, postCount: Int, ratingSummary: DiscussionThread.RatingSummary, createdAt: Int, lastPostAt: Int? = nil, revision: Int) {
+  public init(id: String, projectId: String, namespace: String, key: String, url: String? = nil, title: String? = nil, status: DiscussionThread.Status, visibility: Asset.Visibility = .public, members: [String] = [], premoderation: DiscussionThread.Premoderation? = nil, postCount: Int, ratingSummary: DiscussionThread.RatingSummary, createdAt: Int, lastPostAt: Int? = nil, revision: Int) {
     self.id = id
     self.projectId = projectId
     self.namespace = namespace
@@ -1982,6 +1984,8 @@ public struct DiscussionThread: CalmLensResult {
     self.url = url
     self.title = title
     self.status = status
+    self.visibility = visibility
+    self.members = members
     self.premoderation = premoderation
     self.postCount = postCount
     self.ratingSummary = ratingSummary
@@ -1990,7 +1994,7 @@ public struct DiscussionThread: CalmLensResult {
     self.revision = revision
   }
 
-  public static let knownKeys: Set<String> = ["id", "projectId", "namespace", "key", "url", "title", "status", "premoderation", "postCount", "ratingSummary", "createdAt", "lastPostAt", "revision"]
+  public static let knownKeys: Set<String> = ["id", "projectId", "namespace", "key", "url", "title", "status", "visibility", "members", "premoderation", "postCount", "ratingSummary", "createdAt", "lastPostAt", "revision"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -2001,6 +2005,8 @@ public struct DiscussionThread: CalmLensResult {
     self.url = try container.decodeIfPresent(String.self, forKey: "url")
     self.title = try container.decodeIfPresent(String.self, forKey: "title")
     self.status = try container.decode(DiscussionThread.Status.self, forKey: "status")
+    self.visibility = try container.decode(Asset.Visibility.self, forKey: "visibility")
+    self.members = try container.decode([String].self, forKey: "members")
     self.premoderation = try container.decodeIfPresent(DiscussionThread.Premoderation.self, forKey: "premoderation")
     self.postCount = try container.decode(Int.self, forKey: "postCount")
     self.ratingSummary = try container.decode(DiscussionThread.RatingSummary.self, forKey: "ratingSummary")
@@ -2019,6 +2025,8 @@ public struct DiscussionThread: CalmLensResult {
     try container.encodeOrNull(self.url, forKey: "url")
     try container.encodeOrNull(self.title, forKey: "title")
     try container.encode(self.status, forKey: "status")
+    try container.encode(self.visibility, forKey: "visibility")
+    try container.encode(self.members, forKey: "members")
     try container.encodeOrNull(self.premoderation, forKey: "premoderation")
     try container.encode(self.postCount, forKey: "postCount")
     try container.encode(self.ratingSummary, forKey: "ratingSummary")
@@ -5062,27 +5070,80 @@ public struct TextClassifyOptions: CalmLensModel {
   }
 }
 
+/// The options of `threads.create`.
+public struct ThreadsCreateOptions: CalmLensModel {
+  public var namespace: String?
+  public var key: String
+  public var visibility: Asset.Visibility?
+  public var members: [String]?
+  public var title: Nullable<String>?
+  public var url: Nullable<String>?
+  public var premoderation: Nullable<DiscussionThread.Premoderation>?
+  /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+  public var additionalFields: [String: JSONValue] = [:]
+
+  public init(namespace: String? = nil, key: String, visibility: Asset.Visibility? = nil, members: [String]? = nil, title: Nullable<String>? = nil, url: Nullable<String>? = nil, premoderation: Nullable<DiscussionThread.Premoderation>? = nil) {
+    self.namespace = namespace
+    self.key = key
+    self.visibility = visibility
+    self.members = members
+    self.title = title
+    self.url = url
+    self.premoderation = premoderation
+  }
+
+  public static let knownKeys: Set<String> = ["namespace", "key", "visibility", "members", "title", "url", "premoderation"]
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: JSONKey.self)
+    self.namespace = try container.decodeIfPresent(String.self, forKey: "namespace")
+    self.key = try container.decode(String.self, forKey: "key")
+    self.visibility = try container.decodeIfPresent(Asset.Visibility.self, forKey: "visibility")
+    self.members = try container.decodeIfPresent([String].self, forKey: "members")
+    self.title = try container.decodeNullable(String.self, forKey: "title")
+    self.url = try container.decodeNullable(String.self, forKey: "url")
+    self.premoderation = try container.decodeNullable(DiscussionThread.Premoderation.self, forKey: "premoderation")
+    self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: JSONKey.self)
+    try container.encodeIfPresent(self.namespace, forKey: "namespace")
+    try container.encode(self.key, forKey: "key")
+    try container.encodeIfPresent(self.visibility, forKey: "visibility")
+    try container.encodeIfPresent(self.members, forKey: "members")
+    try container.encodeNullable(self.title, forKey: "title")
+    try container.encodeNullable(self.url, forKey: "url")
+    try container.encodeNullable(self.premoderation, forKey: "premoderation")
+    try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+  }
+}
+
 /// The options of `threads.list`.
 public struct ThreadsListOptions: CalmLensModel {
   public var cursor: String?
   public var pageSize: Int?
   public var status: DiscussionThread.Status?
   public var namespace: String?
+  public var visibility: Asset.Visibility?
+  public var memberId: String?
   public var key: String?
   public var keys: [String]?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(cursor: String? = nil, pageSize: Int? = nil, status: DiscussionThread.Status? = nil, namespace: String? = nil, key: String? = nil, keys: [String]? = nil) {
+  public init(cursor: String? = nil, pageSize: Int? = nil, status: DiscussionThread.Status? = nil, namespace: String? = nil, visibility: Asset.Visibility? = nil, memberId: String? = nil, key: String? = nil, keys: [String]? = nil) {
     self.cursor = cursor
     self.pageSize = pageSize
     self.status = status
     self.namespace = namespace
+    self.visibility = visibility
+    self.memberId = memberId
     self.key = key
     self.keys = keys
   }
 
-  public static let knownKeys: Set<String> = ["cursor", "pageSize", "status", "namespace", "key", "keys"]
+  public static let knownKeys: Set<String> = ["cursor", "pageSize", "status", "namespace", "visibility", "memberId", "key", "keys"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -5090,6 +5151,8 @@ public struct ThreadsListOptions: CalmLensModel {
     self.pageSize = try container.decodeIfPresent(Int.self, forKey: "pageSize")
     self.status = try container.decodeIfPresent(DiscussionThread.Status.self, forKey: "status")
     self.namespace = try container.decodeIfPresent(String.self, forKey: "namespace")
+    self.visibility = try container.decodeIfPresent(Asset.Visibility.self, forKey: "visibility")
+    self.memberId = try container.decodeIfPresent(String.self, forKey: "memberId")
     self.key = try container.decodeIfPresent(String.self, forKey: "key")
     self.keys = try container.decodeIfPresent([String].self, forKey: "keys")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
@@ -5101,6 +5164,8 @@ public struct ThreadsListOptions: CalmLensModel {
     try container.encodeIfPresent(self.pageSize, forKey: "pageSize")
     try container.encodeIfPresent(self.status, forKey: "status")
     try container.encodeIfPresent(self.namespace, forKey: "namespace")
+    try container.encodeIfPresent(self.visibility, forKey: "visibility")
+    try container.encodeIfPresent(self.memberId, forKey: "memberId")
     try container.encodeIfPresent(self.key, forKey: "key")
     try container.encodeIfPresent(self.keys, forKey: "keys")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
@@ -5113,19 +5178,21 @@ public struct ThreadsUpdateOptions: CalmLensModel {
   public var premoderation: Nullable<DiscussionThread.Premoderation>?
   public var title: Nullable<String>?
   public var url: Nullable<String>?
+  public var members: [String]?
   public var revision: Int?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(status: DiscussionThread.Status? = nil, premoderation: Nullable<DiscussionThread.Premoderation>? = nil, title: Nullable<String>? = nil, url: Nullable<String>? = nil, revision: Int? = nil) {
+  public init(status: DiscussionThread.Status? = nil, premoderation: Nullable<DiscussionThread.Premoderation>? = nil, title: Nullable<String>? = nil, url: Nullable<String>? = nil, members: [String]? = nil, revision: Int? = nil) {
     self.status = status
     self.premoderation = premoderation
     self.title = title
     self.url = url
+    self.members = members
     self.revision = revision
   }
 
-  public static let knownKeys: Set<String> = ["status", "premoderation", "title", "url", "revision"]
+  public static let knownKeys: Set<String> = ["status", "premoderation", "title", "url", "members", "revision"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -5133,6 +5200,7 @@ public struct ThreadsUpdateOptions: CalmLensModel {
     self.premoderation = try container.decodeNullable(DiscussionThread.Premoderation.self, forKey: "premoderation")
     self.title = try container.decodeNullable(String.self, forKey: "title")
     self.url = try container.decodeNullable(String.self, forKey: "url")
+    self.members = try container.decodeIfPresent([String].self, forKey: "members")
     self.revision = try container.decodeIfPresent(Int.self, forKey: "revision")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
@@ -5143,6 +5211,7 @@ public struct ThreadsUpdateOptions: CalmLensModel {
     try container.encodeNullable(self.premoderation, forKey: "premoderation")
     try container.encodeNullable(self.title, forKey: "title")
     try container.encodeNullable(self.url, forKey: "url")
+    try container.encodeIfPresent(self.members, forKey: "members")
     try container.encodeIfPresent(self.revision, forKey: "revision")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }

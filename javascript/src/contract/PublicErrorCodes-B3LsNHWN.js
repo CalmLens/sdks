@@ -825,6 +825,16 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "Thread not found.",
 		status: 404
 	}),
+	THREAD_ALREADY_EXISTS: new ErrorCode({
+		id: "thread/already-exists",
+		defaultMessage: "This project already has a thread with this key. `details.threadId` is its ID.",
+		status: 409
+	}),
+	THREAD_NOT_PRIVATE: new ErrorCode({
+		id: "thread/not-private",
+		defaultMessage: "Only a private thread has members.",
+		status: 409
+	}),
 	THREAD_CHANGED: new ErrorCode({
 		id: "thread/changed",
 		defaultMessage: "The thread changed after you read it. Read the thread again and retry with its new `revision`.",

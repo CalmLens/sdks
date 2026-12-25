@@ -1,6 +1,7 @@
 package com.calmlens.params;
 
 import com.calmlens.models.DiscussionThreadStatus;
+import com.calmlens.models.DiscussionThreadVisibility;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -14,6 +15,8 @@ public final class DiscussionThreadListParams extends ApiParams {
   private final @Nullable String key;
   private final @Nullable List<String> keys;
   private final @Nullable String namespace;
+  private final @Nullable DiscussionThreadVisibility visibility;
+  private final @Nullable String memberId;
 
   private DiscussionThreadListParams(Builder builder) {
     super(builder);
@@ -23,6 +26,8 @@ public final class DiscussionThreadListParams extends ApiParams {
     this.key = builder.key;
     this.keys = builder.keys;
     this.namespace = builder.namespace;
+    this.visibility = builder.visibility;
+    this.memberId = builder.memberId;
   }
 
   /** @return the thread namespace, empty when unset */
@@ -46,6 +51,12 @@ public final class DiscussionThreadListParams extends ApiParams {
   /** @return up to 50 page keys to look up; empty when unset */
   public java.util.Optional<List<String>> getKeys() { return java.util.Optional.ofNullable(keys); }
 
+  /** @return only threads with this visibility; empty when unset */
+  public java.util.Optional<DiscussionThreadVisibility> getVisibility() { return java.util.Optional.ofNullable(visibility); }
+
+  /** @return only private threads with this author as a member; empty when unset */
+  public java.util.Optional<String> getMemberId() { return java.util.Optional.ofNullable(memberId); }
+
   /** Builds {@link DiscussionThreadListParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable String cursor;
@@ -54,6 +65,8 @@ public final class DiscussionThreadListParams extends ApiParams {
     private @Nullable String key;
     private @Nullable List<String> keys;
     private @Nullable String namespace;
+    private @Nullable DiscussionThreadVisibility visibility;
+    private @Nullable String memberId;
 
     private Builder() {}
 
@@ -89,6 +102,18 @@ public final class DiscussionThreadListParams extends ApiParams {
      * @return this builder
      */
     public Builder setKeys(@Nullable List<String> value) { this.keys = value == null ? null : Collections.unmodifiableList(new ArrayList<>(value)); return this; }
+
+    /**
+     * @param value only threads with this visibility; null unsets it
+     * @return this builder
+     */
+    public Builder setVisibility(@Nullable DiscussionThreadVisibility value) { this.visibility = value; return this; }
+
+    /**
+     * @param value an author ID: only private threads with this author as a member; null unsets it
+     * @return this builder
+     */
+    public Builder setMemberId(@Nullable String value) { this.memberId = value; return this; }
 
     /**
      * @return the params

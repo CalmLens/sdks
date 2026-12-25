@@ -152,6 +152,9 @@ imported = client.discussions.import(posts: [
                                      ], classify: false)
 imported.failed.map(&:code)
 thread = client.threads.list(status: 'open', key: 'article-1').items.first
+client.threads.list(visibility: 'private', member_id: 'user-1').items.flat_map(&:members)
+chat = client.threads.create(key: 'chat-1', visibility: 'private', members: %w[user-1 user-2], title: nil)
+client.threads.update(chat.id, members: ['user-1'], revision: chat.revision).visibility
 client.threads.update(thread.id, status: 'closed', premoderation: nil, title: 'Council votes', url: nil) if thread
 post_item = client.posts.list(status: 'published').auto_paging_each.first
 client.posts.update(post_item.id, featured: true).featured if post_item

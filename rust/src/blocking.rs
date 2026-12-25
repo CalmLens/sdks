@@ -493,6 +493,8 @@ pub struct ThreadsClient<'a>(&'a ServerClient);
 blocking_methods!(ThreadsClient => threads {
     /// See [`crate::ThreadsClient::list`].
     fn list(options: ListThreads) -> Result<DiscussionThreadPage>;
+    /// See [`crate::ThreadsClient::create`].
+    fn create(options: CreateThread) -> Result<DiscussionThread>;
     /// See [`crate::ThreadsClient::retrieve`].
     fn retrieve(options: ThreadId) -> Result<DiscussionThread>;
     /// See [`crate::ThreadsClient::update`].
