@@ -168,6 +168,9 @@ type AssetInfo struct {
 	// Availability is one of the AssetAvailability constants, for the request's viewer claims.
 	// The CDN's resources refuse exactly what it refuses.
 	Availability AssetAvailability `json:"availability"`
+	// ModerationPending is whether the content is unavailable only until its moderation finishes.
+	// Its blurred placeholder is served meanwhile.
+	ModerationPending bool `json:"moderationPending"`
 	APIResource
 }
 

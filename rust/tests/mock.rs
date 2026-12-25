@@ -937,6 +937,8 @@ async fn asset_info_is_read_without_the_api_key_and_with_the_urls_viewer_claims(
         .await
         .unwrap();
     assert_eq!(read.availability, AssetAvailability::AgeRestricted);
+    // An older response leaves it out.
+    assert!(!read.moderation_pending);
     let request = mock.last_request().unwrap();
     assert_eq!(request.header("x-api-key"), None);
     assert_eq!(

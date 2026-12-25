@@ -1767,6 +1767,12 @@ pub struct SubmitAsset {
     /// The folder to put the asset in.
     #[serde(default)]
     pub folder_id: Patch<String>,
+    /// The folder to put the asset in, by its path from the project's root, instead of
+    /// `folder_id`. With `create_if_missing`, the folders that don't exist yet are
+    /// created, which needs `folders:create`; without it, a missing folder is refused with
+    /// `folder/not-found`.
+    #[serde(default)]
+    pub folder: Option<UploadFolder>,
     /// The uploader to apply: its folder, visibility, file types, size limit, moderation
     /// policy and processing options. `processing_options`, when set, replace the uploader's.
     #[serde(default)]
@@ -1801,6 +1807,7 @@ impl SubmitAsset {
             parent_id: Default::default(),
             external_url: Default::default(),
             folder_id: Default::default(),
+            folder: Default::default(),
             uploader_id: Default::default(),
             total_size_in_bytes: Default::default(),
             idempotency_key: Default::default(),
@@ -1900,6 +1907,14 @@ impl SubmitAsset {
     /// Clears `folder_id`: sends `null`, where leaving it out keeps the current value.
     pub fn clear_folder_id(mut self) -> Self {
         self.folder_id = Patch::Null;
+        self
+    }
+    /// The folder to put the asset in, by its path from the project's root, instead of
+    /// `folder_id`. With `create_if_missing`, the folders that don't exist yet are
+    /// created, which needs `folders:create`; without it, a missing folder is refused with
+    /// `folder/not-found`.
+    pub fn folder(mut self, value: impl Into<UploadFolder>) -> Self {
+        self.folder = Some(value.into());
         self
     }
     /// The uploader to apply: its folder, visibility, file types, size limit, moderation
@@ -2003,6 +2018,12 @@ pub struct CreateBundle {
     /// The folder to put the bundle in, which the sub-assets take.
     #[serde(default)]
     pub folder_id: Patch<String>,
+    /// The folder to put the bundle in, by its path from the project's root, instead of
+    /// `folder_id`. With `create_if_missing`, the folders that don't exist yet are
+    /// created, which needs `folders:create`; without it, a missing folder is refused with
+    /// `folder/not-found`.
+    #[serde(default)]
+    pub folder: Option<UploadFolder>,
     /// The uploader to apply; see [`SubmitAsset::uploader_id`].
     #[serde(default)]
     pub uploader_id: Option<String>,
@@ -2031,6 +2052,7 @@ impl CreateBundle {
             external_id: None,
             external_url: None,
             folder_id: Patch::Missing,
+            folder: None,
             uploader_id: None,
             idempotency_key: None,
         }
@@ -2086,6 +2108,14 @@ impl CreateBundle {
         self.folder_id = Patch::Value(value.into());
         self
     }
+    /// The folder to put the bundle in, by its path from the project's root, instead of
+    /// `folder_id`. With `create_if_missing`, the folders that don't exist yet are
+    /// created, which needs `folders:create`; without it, a missing folder is refused with
+    /// `folder/not-found`.
+    pub fn folder(mut self, value: impl Into<UploadFolder>) -> Self {
+        self.folder = Some(value.into());
+        self
+    }
     /// The uploader to apply; see [`SubmitAsset::uploader_id`].
     pub fn uploader_id(mut self, value: impl Into<String>) -> Self {
         self.uploader_id = Some(value.into());
@@ -2114,6 +2144,7 @@ impl CreateBundle {
             external_id: self.external_id.clone(),
             external_url: self.external_url.clone(),
             folder_id: self.folder_id.clone(),
+            folder: self.folder.clone(),
             uploader_id: self.uploader_id.clone(),
             ..SubmitAsset::blank()
         }
@@ -2241,6 +2272,46 @@ impl BundleSubAsset {
             parent_id: Some(parent_id.to_owned()),
             ..SubmitAsset::blank()
         }
+    }
+}
+
+/// A folder named by its path, such as `users/123`, for an upload's `folder`.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct UploadFolder {
+    /// The folder's path from the project's root: up to 10 folder names separated by slashes.
+    /// Names match exactly, including their case.
+    pub path: String,
+    /// Create the folders in `path` that don't exist yet. Defaults to `false`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub create_if_missing: Option<bool>,
+}
+impl UploadFolder {
+    /// Every field empty, for the constructors to fill in.
+    #[allow(dead_code)]
+    pub(crate) fn blank() -> Self {
+        Self {
+            path: Default::default(),
+            create_if_missing: Default::default(),
+        }
+    }
+    /// The folder at `path`, such as `users/123`.
+    pub fn new(path: impl Into<String>) -> Self {
+        Self {
+            path: path.into(),
+            create_if_missing: None,
+        }
+    }
+    /// Create the folders in `path` that don't exist yet, which needs `folders:create`. Defaults
+    /// to `false`.
+    pub fn create_if_missing(mut self, value: bool) -> Self {
+        self.create_if_missing = Some(value);
+        self
     }
 }
 
@@ -6717,6 +6788,10 @@ pub struct AssetInfo {
     /// Whether the viewer the request's claims describe can see the content. The CDN's resources
     /// refuse exactly what it refuses.
     pub availability: AssetAvailability,
+    /// Whether the content is unavailable only until its moderation finishes. Its blurred
+    /// placeholder is served meanwhile.
+    #[serde(default)]
+    pub moderation_pending: bool,
     /// Fields this SDK version does not know.
     #[serde(flatten, deserialize_with = "extra_fields::<AssetInfo, _>")]
     pub extra: HashMap<String, Value>,
@@ -9126,6 +9201,12 @@ pub struct ClassifyText {
     /// The folder.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub folder_id: Patch<String>,
+    /// The folder to put the asset in, by its path from the project's root, instead of
+    /// `folder_id`. With `create_if_missing`, the folders that don't exist yet are
+    /// created, which needs `folders:create`; without it, a missing folder is refused with
+    /// `folder/not-found`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<UploadFolder>,
     /// The uploader to apply.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uploader_id: Option<String>,
@@ -9152,6 +9233,7 @@ impl ClassifyText {
             parent_id: Default::default(),
             external_url: Default::default(),
             folder_id: Default::default(),
+            folder: Default::default(),
             uploader_id: Default::default(),
             idempotency_key: Default::default(),
         }
@@ -9237,6 +9319,14 @@ impl ClassifyText {
     /// Clears `folder_id`: sends `null`, where leaving it out keeps the current value.
     pub fn clear_folder_id(mut self) -> Self {
         self.folder_id = Patch::Null;
+        self
+    }
+    /// The folder to put the asset in, by its path from the project's root, instead of
+    /// `folder_id`. With `create_if_missing`, the folders that don't exist yet are
+    /// created, which needs `folders:create`; without it, a missing folder is refused with
+    /// `folder/not-found`.
+    pub fn folder(mut self, value: impl Into<UploadFolder>) -> Self {
+        self.folder = Some(value.into());
         self
     }
     /// The uploader to apply.

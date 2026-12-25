@@ -751,7 +751,12 @@ extension FakeAPI {
   ) throws -> J {
     let options = options["parentId"].truthy ? asBundleSubAsset(options) : options
     try checkUpload(options)
-    if options["folderId"].truthy { try checkFolder(assetsIdText(options["folderId"])) }
+    var folderId = options["folderId"]
+    if options["folder"].truthy {
+      folderId = try findFolderPath(options["folder"])
+    } else if folderId.truthy {
+      try checkFolder(assetsIdText(folderId))
+    }
     let (externalId, versionExternalId) = try resolveOverwriteExternalId(options)
     let now = now()
     let mime = options["contentType"].string ?? ""
@@ -767,7 +772,7 @@ extension FakeAPI {
     // Fields the API returns as null when they are not set.
     let asset = J([
       ("id", J(createId("asset"))), ("projectId", J(projectId)), ("parentId", options["parentId"]), ("parentPages", .array()),
-      ("folderId", options["folderId"]), ("uploaderId", options["uploaderId"]),
+      ("folderId", folderId), ("uploaderId", options["uploaderId"]),
       ("trashedAt", .null), ("versionExternalId", J(versionExternalId)), ("previousAssetId", .null),
       ("replacedByAssetId", .null), ("createdAt", J(now)), ("updatedAt", J(now)), ("name", options["name"]),
       ("externalId", J(externalId)), ("externalUrl", url.map { J($0) } ?? options["externalUrl"]),
@@ -982,6 +987,7 @@ extension FakeAPI {
   /// types and sizes it doesn't accept.
   func applyUploader(_ fields: J, _ data: Data? = nil) throws -> J {
     try checkProcessingOptions(fields["processingOptions"], "processingOptions")
+    try checkUploadFolder(fields)
     guard fields["uploaderId"].truthy else {
       return fields
     }
@@ -1006,6 +1012,7 @@ extension FakeAPI {
     if uploader["folderId"].truthy && fields["folderId"].truthy && fields["folderId"] != uploader["folderId"] {
       try fail(ErrorCodes.uploaderFieldNotAllowed, details: ["field": "folderId"])
     }
+    if uploader["folderId"].truthy && fields["folder"].truthy { try fail(ErrorCodes.uploaderFieldNotAllowed, details: ["field": "folder"]) }
     if fields["visibility"].truthy && fields["visibility"] != uploader["visibility"] {
       try fail(ErrorCodes.uploaderFieldNotAllowed, details: ["field": "visibility"])
     }
@@ -2041,7 +2048,7 @@ private enum FakeAPIAssetsKeys {
   /// The asset fields an upload sends in its body (Ruby `Assets::UPLOAD_OPTION_KEYS`).
   static let uploadOptionKeys = [
     "name", "processingOptions", "visibility", "metadata", "tags", "altText", "authorId", "context", "externalId", "overwrite", "parentId",
-    "externalUrl", "folderId", "uploaderId",
+    "externalUrl", "folderId", "folder", "uploaderId",
   ]
 
   /// A path segment percent-encoded, as `encodeURIComponent` does.

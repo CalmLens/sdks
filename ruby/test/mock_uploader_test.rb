@@ -110,6 +110,29 @@ class MockUploaderTest < Minitest::Test
     assert_equal ['client-token/invalid', 401], [error.code, error.status]
   end
 
+  def test_an_upload_names_its_folder_by_path
+    mock = CalmLens::MockServerClient.new(api_key: CalmLens::MockServerClient.create_api_key)
+    upload = { name: 'a.png', content: { data: "\x89PNG".b, type: 'image/png' } }
+    made = mock.assets.create(**upload, folder: { path: ' users / 123 ', create_if_missing: true })
+    assert_equal '123', mock.folders.retrieve(made.folder_id).name
+    # Text, a bundle and the first part of an upload find the same folder.
+    folder = { path: 'users/123' }
+    bundle = mock.assets.create(type: 'bundle', name: 'Post', folder: folder)
+    part = mock.assets.create(name: 'a.png', part: { **upload[:content], is_final: true }, folder: folder)
+    assert_equal [made.folder_id] * 3, [mock.text.classify(text: 'hi', folder: folder), bundle, part].map(&:folder_id)
+    whole = mock.assets.create_bundle(name: 'Post', folder: { path: 'posts', create_if_missing: true }, sub_assets: [upload])
+    assert_equal 'posts', mock.folders.retrieve(whole.folder_id).name
+    uploader = mock.uploaders.create(key: 'avatars', name: 'Avatars', folder_id: made.folder_id)
+    [[{ parent_id: bundle.id }, CalmLens::ErrorCodes::BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, 'folder'],
+     [{ uploader_id: uploader.id }, CalmLens::ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, 'folder'],
+     [{ folder: { path: '', create_if_missing: true } }, CalmLens::ErrorCodes::VALIDATION_INVALID_REQUEST, nil],
+     [{ folder: { path: (['a'] * 11).join('/'), create_if_missing: true } },
+      CalmLens::ErrorCodes::VALIDATION_INVALID_REQUEST, nil]].each do |options, code, field|
+      error = assert_raises(CalmLens::APIError) { mock.assets.create(**upload, folder: folder, **options) }
+      assert_equal [code, field], [error.code, error.details['field']]
+    end
+  end
+
   def test_a_browser_upload_joins_the_bundle_its_token_names_as_a_queued_sub_asset
     key = CalmLens::MockServerClient.create_api_key
     mock = CalmLens::MockServerClient.new(api_key: key)

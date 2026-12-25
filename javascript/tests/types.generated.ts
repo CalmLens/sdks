@@ -1659,6 +1659,7 @@ export function checkTypes(): void {
         externalId?: string | null;
         externalUrl?: string | null;
         folderId?: string | null;
+        folder?: { path: string; createIfMissing?: boolean } | null;
         authorId?: string | null;
         context?: { items: { assetId: string }[] } | null;
         overwrite?: boolean | string | null;

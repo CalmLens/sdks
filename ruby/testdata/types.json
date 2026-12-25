@@ -534,6 +534,31 @@
               ]
             }
           },
+          "folder": {
+            "location": "body",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "createIfMissing": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "path"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
           "authorId": {
             "location": "body",
             "schema": {

@@ -2601,6 +2601,7 @@ public final class CalmLensServerClient implements AutoCloseable {
           .setExternalId(params.getExternalId().orElse(null))
           .setExternalUrl(params.getExternalUrl().orElse(null))
           .setFolderId(params.getFolderId().orElse(null))
+          .setFolder(params.getFolder().orElse(null))
           .setUploaderId(params.getUploaderId().orElse(null))
           .putAllExtraParam(params.getExtraParams());
       if (params.isCleared("folderId")) bundle.clearFolderId();

@@ -324,6 +324,17 @@ final class ClientTest extends TestCase
         self::assertSame('bytes=1-3', $mock->requests()[0]->request->getHeaderLine('Range'));
     }
 
+    public function testAssetInfoModerationPendingIsFalseWhenAnOlderResponseLacksIt(): void
+    {
+        $info = ['id' => 'asset-1', 'projectId' => 'project-1', 'type' => 'image', 'content' => [], 'availability' => 'unavailable'];
+        $mock = new MockTransport();
+        $mock->enqueueJson($info)->enqueueJson($info + ['moderationPending' => true]);
+        $url = 'https://cdn.calmlens.com/v1/assets/project-1/asset-1';
+        $older = $mock->client()->cdn->getAssetInfo($url);
+        self::assertSame([false, false], [$older->moderationPending, $older['moderationPending']]);
+        self::assertTrue($mock->client()->cdn->getAssetInfo($url)->moderationPending);
+    }
+
     /** getAssetInfo reads `{url}/info` without the API key, with the URL's claims unless the options give others, and raises a CDN refusal by its code. */
     public function testGetAssetInfoKeepsOrReplacesTheUrlsClaims(): void
     {

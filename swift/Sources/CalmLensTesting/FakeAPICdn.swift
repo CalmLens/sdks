@@ -175,6 +175,9 @@ extension FakeAPI {
     if restricted && !authorised { return notAvailable() }
 
     let claims = try MockViewerClaims.parse(params["viewerClaims"])
+    let availability = try availability(item, claims)
+    let waits = item["upload"]["status"].string != "uploading" && !item["content"]["safetyHold"].truthy
+    let pending = try availability == "unavailable" && waits && moderationPending(item)
     let body = J([
       ("id", item["id"].copy()), ("projectId", item["projectId"].copy()), ("type", item["type"].copy()),
       ("externalUrl", item["externalUrl"].copy()),
@@ -182,7 +185,7 @@ extension FakeAPI {
         "content",
         item["content"].slice(["format", "width", "height", "durationSeconds", "pageCount", "rendered", "preview", "hls", "captions"]).copy()
       ),
-      ("availability", J(try availability(item, claims))),
+      ("availability", J(availability)), ("moderationPending", J(pending)),
     ])
     return cdnResponse(
       method, body.jsonData,

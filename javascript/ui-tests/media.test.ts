@@ -7,6 +7,7 @@ import { flushSync as flushSvelte, mount as mountSvelte, unmount as unmountSvelt
 import { CalmLensImage } from "../src/react";
 import { CalmLensImage as SvelteCalmLensImage } from "../src/svelte/index.js";
 import { createMediaPicker, enableHls, type PickedAsset, type PickerPage } from "../src/ui";
+import { attachImage } from "../src/ui/AttachImage";
 import { MEDIA_BINDINGS, type Mounted } from "./media-bindings";
 
 const ASSET = "https://cdn.calmlens.com/v1/assets/proj_1/ast_1";
@@ -102,6 +103,73 @@ const TOP: PickerPage = {
   nextCursor: null,
 };
 
+describe("attachImage", () => {
+  it("shows the asset in an image already on the page, once it has been moderated", async () => {
+    const original = globalThis.fetch;
+    const answers = [{ moderationPending: true }, { moderationPending: false }];
+    const asked: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      asked.push(String(url));
+      return Response.json(answers.shift());
+    }) as unknown as typeof fetch;
+    onTestFinished(() => {
+      globalThis.fetch = original;
+    });
+    const image = document.createElement("img");
+    image.className = "portrait";
+    const loaded = mock();
+    const failed = mock();
+    const attached = attachImage(image, {
+      src: ASSET,
+      alt: "A cat",
+      onLoad: loaded,
+      onError: failed,
+    });
+    onTestFinished(() => attached.destroy());
+    const src = image.getAttribute("src")!;
+    expect(image.className).toBe("portrait");
+    expect(image.getAttribute("srcset")).toContain("640w");
+
+    fireEvent.error(image);
+    expect(failed).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(image.getAttribute("src")).toStartWith("data:image/gif"));
+    fireEvent.load(image);
+    expect(loaded).not.toHaveBeenCalled();
+    await waitFor(() => expect(image.getAttribute("src")).toBe(src), { timeout: 3000 });
+    fireEvent.load(image);
+    expect(loaded).toHaveBeenCalledTimes(1);
+
+    // Another image takes its place, and nothing is asked once it is let go
+    const other = ASSET.replace("ast_1", "ast_2");
+    attached.update({ src: other, alt: "" });
+    expect(image.getAttribute("src")).toStartWith(other);
+    attached.destroy();
+    fireEvent.error(image);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(asked.every((url) => url === `${ASSET}/info`)).toBe(true);
+  }, 10_000);
+});
+
+describe("attachImage to another element", () => {
+  it("takes the element's place and styling, and puts it back", () => {
+    const parent = document.createElement("div");
+    parent.innerHTML =
+      '<i></i><div id="portrait" class="round" style="width: 200px"><b>Photo</b></div><u></u>';
+    const element = parent.querySelector("#portrait")!;
+    const attached = attachImage(element, { src: ASSET, alt: "A cat" });
+    expect([...parent.children].map((child) => child.localName)).toEqual(["i", "img", "u"]);
+    expect(parent.children[1]).toBe(attached.image);
+    expect(attached.image.id).toBe("portrait");
+    expect(attached.image.className).toBe("round");
+    expect(attached.image.style.width).toBe("200px");
+    expect(attached.image.getAttribute("src")).toStartWith(ASSET);
+
+    attached.destroy();
+    expect(parent.children[1]).toBe(element);
+    expect(element.textContent).toBe("Photo");
+  });
+});
+
 describe.each(MEDIA_BINDINGS)("CalmLensImage ($name)", (binding) => {
   it("offers each built-in lens width through the CDN in srcset, largest as src, lazily", () => {
     mounted = binding.mount("image", { src: ASSET, alt: "A cat", widths: [768, 640] });
@@ -132,6 +200,81 @@ describe.each(MEDIA_BINDINGS)("CalmLensImage ($name)", (binding) => {
     expect(image.hasAttribute("loading")).toBe(false);
     expect(image.getAttribute("sizes")).toBe("100vw");
     expect(image.getAttribute("fetchpriority")).toBe("high");
+  });
+
+  describe("while its asset is being moderated", () => {
+    const THUMBHASH = "1QcSHQRnh493V4dIh4eXh1h4kJUI";
+    /** Answers `/info` with each of these in turn, then the last. */
+    const answerInfo = (answers: (object | 403)[]) => {
+      const original = globalThis.fetch;
+      const asked: string[] = [];
+      globalThis.fetch = (async (url: string) => {
+        asked.push(String(url));
+        const answer = answers.length > 1 ? answers.shift()! : answers[0]!;
+        return answer === 403
+          ? Response.json({ code: "asset/not-available" }, { status: 403 })
+          : Response.json(answer);
+      }) as unknown as typeof fetch;
+      onTestFinished(() => {
+        globalThis.fetch = original;
+      });
+      return asked;
+    };
+    const pending = (thumbhash?: string) => ({
+      moderationPending: true,
+      content: { width: 640, height: 480, preview: { thumbhash } },
+    });
+    const src = `${ASSET}/rendered/@2xl`;
+
+    it("keeps the blur, then shows the image once it's allowed", async () => {
+      const asked = answerInfo([pending(), pending(THUMBHASH), { moderationPending: false }]);
+      mounted = binding.mount("image", { src: ASSET, alt: "A cat" });
+      const image = mounted.container.querySelector("img")!;
+      const srcset = image.getAttribute("srcset");
+      fireEvent.error(image);
+
+      await waitFor(() => expect(image.getAttribute("src")).toStartWith("data:image/gif"));
+      expect(image.getAttribute("width")).toBe("640");
+      await waitFor(() => expect(image.getAttribute("src")).toBe(`${ASSET}/placeholder`), {
+        timeout: 3000,
+      });
+      expect(image.hasAttribute("srcset")).toBe(false);
+      // The placeholder loading isn't the image loading
+      fireEvent.load(image);
+      expect(image.hasAttribute("data-cl-loaded")).toBe(false);
+
+      await waitFor(() => expect(image.getAttribute("src")).toBe(src), { timeout: 4000 });
+      expect(image.getAttribute("srcset")).toBe(srcset);
+      expect(image.hasAttribute("width")).toBe(false);
+      fireEvent.load(image);
+      await waitFor(() => expect(image.hasAttribute("data-cl-loaded")).toBe(true));
+      expect(new Set(asked)).toEqual(new Set([`${ASSET}/info`]));
+    }, 10_000);
+
+    it("stops waiting for one that is refused, or that failed for another reason", async () => {
+      const asked = answerInfo([pending(THUMBHASH), 403]);
+      mounted = binding.mount("image", { src: ASSET, alt: "" });
+      const image = mounted.container.querySelector("img")!;
+      fireEvent.error(image);
+      await waitFor(() => expect(image.getAttribute("src")).toBe(`${ASSET}/placeholder`));
+      await waitFor(() => expect(image.getAttribute("src")).toBe(src), { timeout: 3000 });
+
+      fireEvent.error(image);
+      await waitFor(() => expect(asked).toHaveLength(3));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(image.getAttribute("src")).toBe(src);
+    }, 10_000);
+
+    it("stops asking once it is unmounted", async () => {
+      const asked = answerInfo([pending(THUMBHASH)]);
+      mounted = binding.mount("image", { src: ASSET, alt: "" });
+      fireEvent.error(mounted.container.querySelector("img")!);
+      await waitFor(() => expect(asked).toHaveLength(1));
+      mounted.unmount();
+      mounted = undefined;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      expect(asked).toHaveLength(1);
+    }, 10_000);
   });
 
   it("applies the lens and the viewer's claims to every URL", () => {

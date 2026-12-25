@@ -839,6 +839,47 @@ fn check_folder_name(value: Option<&Value>) -> Outcome<&str> {
     }
     Ok(name)
 }
+/// Refuses an upload's `folder` the API's schema refuses: a `path` of up to 10 folder names
+/// separated by slashes, sent instead of `folderId`.
+fn check_upload_folder(options: &Map<String, Value>) -> Outcome<()> {
+    let Some(folder) = options.get("folder").filter(|folder| !folder.is_null()) else {
+        return Ok(());
+    };
+    if !folder.is_object() {
+        return Err(validation(IssueCode::InvalidType, "folder", Some(folder)));
+    }
+    let sent = folder.get("path");
+    let Some(path) = sent.and_then(Value::as_str) else {
+        return Err(validation(IssueCode::InvalidType, "folder.path", sent));
+    };
+    let create = folder.get("createIfMissing");
+    if create.is_some_and(|create| !create.is_boolean()) {
+        return Err(validation(
+            IssueCode::InvalidType,
+            "folder.createIfMissing",
+            create,
+        ));
+    }
+    let names: Vec<&str> = path.split('/').map(str::trim).collect();
+    if names.len() > 10
+        || names.iter().any(|&name| {
+            name.is_empty() || name.encode_utf16().count() > 100 || name == "." || name == ".."
+        })
+    {
+        return Err(validation(IssueCode::InvalidValue, "folder.path", sent));
+    }
+    if options
+        .get("folderId")
+        .and_then(Value::as_str)
+        .is_some_and(|id| !id.is_empty())
+    {
+        return Err(fail(
+            ErrorCode::ValidationInvalidRequest,
+            "Send either folderId or folder",
+        ));
+    }
+    Ok(())
+}
 /// [`coerced_count`] for query parameter `key`: `None` when it isn't sent, unless `required`.
 fn query_count(q: &HashMap<String, String>, key: &str, required: bool) -> Outcome<Option<u64>> {
     match q.get(key) {
@@ -1443,7 +1484,7 @@ pub(super) fn under<'a>(url: &'a reqwest::Url, base: &str) -> Option<&'a str> {
     (rest.is_empty() || rest.starts_with('/')).then_some(rest)
 }
 /// The asset fields an upload carries in its body: the API refuses them in the query string.
-const UPLOAD_OPTION_KEYS: [&str; 14] = [
+const UPLOAD_OPTION_KEYS: [&str; 15] = [
     "name",
     "altText",
     "processingOptions",
@@ -1457,6 +1498,7 @@ const UPLOAD_OPTION_KEYS: [&str; 14] = [
     "parentId",
     "externalUrl",
     "folderId",
+    "folder",
     "uploaderId",
 ];
 
@@ -4718,6 +4760,31 @@ impl Backend {
         Ok(folder)
     }
 
+    /// The ID of the folder at an upload `folder`'s path from the root, made with those above it
+    /// when its `createIfMissing` says so.
+    fn find_folder_path(&mut self, folder: &Value, now: u64) -> Outcome<Value> {
+        let mut parent = Value::Null;
+        for name in text(&folder["path"]).split('/').map(str::trim) {
+            let existing = self.storage.folders.iter().find(|(_, stored)| {
+                stored["projectId"] == self.options.project_id.as_str()
+                    && stored["name"] == name
+                    && stored["parentId"] == parent
+            });
+            parent = match existing {
+                Some((id, _)) => id.as_str().into(),
+                None if folder["createIfMissing"] == true => {
+                    let body = Map::from_iter([
+                        ("name".to_owned(), name.into()),
+                        ("parentId".to_owned(), parent),
+                    ]);
+                    self.create_folder(body, now)?["id"].clone()
+                }
+                None => return Err(fail(ErrorCode::FolderNotFound, "Folder not found")),
+            };
+        }
+        Ok(parent)
+    }
+
     fn folder_route(
         &mut self,
         method: &str,
@@ -5688,7 +5755,9 @@ impl Backend {
                 }
             }
         }
-        if let Some(folder) = options.get("folderId").and_then(Value::as_str) {
+        if let Some(folder) = options.remove("folder").filter(|folder| !folder.is_null()) {
+            options.insert("folderId".into(), self.find_folder_path(&folder, now)?);
+        } else if let Some(folder) = options.get("folderId").and_then(Value::as_str) {
             self.folder(folder)?;
         }
         let (external_id, version_external_id) = self.resolve_overwrite_external_id(&options)?;
@@ -5919,9 +5988,15 @@ impl Backend {
             sent.get(field)
                 .is_some_and(|value| !value.is_null() && *value != false)
         };
-        if let Some(field) = ["externalId", "overwrite", "folderId", "visibility"]
-            .into_iter()
-            .find(|field| set(field))
+        if let Some(field) = [
+            "externalId",
+            "overwrite",
+            "folderId",
+            "folder",
+            "visibility",
+        ]
+        .into_iter()
+        .find(|field| set(field))
         {
             let mut failure = fail(
                 ErrorCode::BundleSubAssetFieldNotAllowed,

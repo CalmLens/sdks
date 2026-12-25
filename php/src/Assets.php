@@ -24,8 +24,8 @@ use Psr\Http\Message\StreamInterface;
  * @phpstan-type CreateAssetOptions array{
  *     type?: 'bundle', externalUrl?: ?string, name: string, visibility?: 'public'|'private'|null,
  *     metadata?: MetadataInput|null, tags?: list<string>|null, altText?: ?string,
- *     externalId?: ?string, overwrite?: bool|string|null, parentId?: ?string, folderId?: ?string, authorId?: ?string,
- *     context?: ?AssetContextParams,
+ *     externalId?: ?string, overwrite?: bool|string|null, parentId?: ?string, folderId?: ?string,
+ *     folder?: UploadFolder|null, authorId?: ?string, context?: ?AssetContextParams,
  *     uploaderId?: ?string,
  *     processingOptions?: array{
  *         retainContent?: bool|string|null, storeSensitiveMetadata?: bool|string|null,
@@ -56,6 +56,7 @@ use Psr\Http\Message\StreamInterface;
  * @phpstan-import-type RequestOptions from Types
  * @phpstan-import-type StreamMaxResolution from Types
  * @phpstan-import-type UploadContent from Types
+ * @phpstan-import-type UploadFolder from Types
  * @phpstan-import-type UploadPart from Types
  */
 final class Assets extends Resource
@@ -565,7 +566,7 @@ final class Assets extends Resource
     /**
      * Creates a bundle, uploads each of `subAssets` in order as one of its sub-assets and completes it, so
      * CalmLens moderates the sub-assets together and gives the bundle one decision. Takes the bundle's
-     * own fields (`name`, `visibility`, `folderId`, `authorId`, `metadata`, ...) and `subAssets`, 1 to
+     * own fields (`name`, `visibility`, `folderId` or `folder`, `authorId`, `metadata`, ...) and `subAssets`, 1 to
      * 20 uploads, each with `content` or a `url` and its own `name`, `metadata`, `tags`,
      * `authorId`, `context`, `processingOptions` and `externalUrl`; a sub-asset takes the bundle's
      * folder and visibility. Returns the completed bundle, still pending; its sub-assets are its
@@ -577,8 +578,8 @@ final class Assets extends Resource
      * @param array{
      *     name: string, visibility?: 'public'|'private'|null,
      *     metadata?: MetadataInput|null, tags?: list<string>|null, altText?: ?string,
-     *     externalId?: ?string, externalUrl?: ?string, folderId?: ?string, authorId?: ?string,
-     *     context?: ?AssetContextParams, uploaderId?: ?string,
+     *     externalId?: ?string, externalUrl?: ?string, folderId?: ?string, folder?: UploadFolder|null,
+     *     authorId?: ?string, context?: ?AssetContextParams, uploaderId?: ?string,
      *     processingOptions?: array<string, mixed>|null, subAssets: list<BundleSubAssetOptions>,
      * } $params
      * @param RequestOptions $requestOptions
@@ -614,6 +615,11 @@ final class Assets extends Resource
      * it with `completeBundle` (or do all three with `createBundle`). `parentId` names the open
      * bundle an upload joins as one of its sub-assets; a sub-asset takes the bundle's folder and visibility,
      * has no `externalId` of its own, and is decided with the bundle.
+     *
+     * `folder` (`['path' => 'users/123', 'createIfMissing' => true]`) is the folder to put the asset
+     * in, by its path from the project's root, instead of `folderId`. With `createIfMissing`, the
+     * folders that don't exist yet are created, which needs `folders:create`; without it, a missing
+     * folder is refused with `folder/not-found`.
      *
      * @param CreateAssetOptions $params
      * @param RequestOptions $requestOptions

@@ -463,6 +463,13 @@ class AssetInfoTests(ClientTestCase):
         self.assertEqual(request.get_header("Accept"), "application/json")
         self.assertIsNone(request.get_header("X-api-key"))
 
+    def test_moderation_pending_is_false_when_an_older_response_lacks_it(self):
+        url = "https://cdn.example.test/v1/assets/p/a"
+        self.result = INFO
+        self.assertIs(self.client.cdn.get_asset_info(url).moderation_pending, False)
+        self.result = {**INFO, "availability": "unavailable", "moderationPending": True}
+        self.assertIs(self.client.cdn.get_asset_info(url).moderation_pending, True)
+
     def test_given_viewer_claims_replace_the_urls_and_default_claims_are_left_out(self):
         self.result = INFO
         url = "https://cdn.example.test/v1/assets/p/a?viewerClaims=%7B%22region%22%3A%22DE%22%7D"

@@ -323,6 +323,9 @@ func (m *MockServerClient) applyUploader(options calmlens.JSON, hasContent bool,
 	if err := checkProcessingOptions(options["processingOptions"], "processingOptions"); err != nil {
 		return nil, err
 	}
+	if err := checkUploadFolder(options); err != nil {
+		return nil, err
+	}
 	id := text(options["uploaderId"])
 	if id == "" {
 		return options, nil
@@ -346,6 +349,9 @@ func (m *MockServerClient) applyUploader(options calmlens.JSON, hasContent bool,
 	}
 	if folder := text(uploader["folderId"]); folder != "" && text(options["folderId"]) != "" && options["folderId"] != folder {
 		return nil, notAllowed("folderId")
+	}
+	if text(uploader["folderId"]) != "" && options["folder"] != nil {
+		return nil, notAllowed("folder")
 	}
 	if text(options["visibility"]) != "" && options["visibility"] != uploader["visibility"] {
 		return nil, notAllowed("visibility")

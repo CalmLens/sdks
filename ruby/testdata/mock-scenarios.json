@@ -3169,7 +3169,8 @@
               "id": {
                 "$ref": "queued.id"
               },
-              "availability": "unavailable"
+              "availability": "unavailable",
+              "moderationPending": true
             }
           }
         },
@@ -3212,7 +3213,8 @@
           },
           "expect": {
             "result": {
-              "availability": "available"
+              "availability": "available",
+              "moderationPending": false
             }
           }
         },
@@ -11017,6 +11019,176 @@
               "code": "asset/not-found",
               "status": 404,
               "kind": "not-found"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "an upload names its folder by path, and makes the missing ones only when asked",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "a.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "folder": {
+              "path": "users/123"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "folder/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "folders.list",
+          "args": {},
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 0
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "a.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "folder": {
+              "path": "users/123",
+              "createIfMissing": true
+            }
+          },
+          "save": "a",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "folders.list",
+          "args": {},
+          "save": "roots",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.name": "users"
+            }
+          }
+        },
+        {
+          "operation": "folders.list",
+          "args": {
+            "parentId": {
+              "$ref": "roots.items.0.id"
+            }
+          },
+          "save": "people",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.name": "123",
+              "items.0.id": {
+                "$ref": "a.folderId"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "b.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "folder": {
+              "path": "users/123"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "folderId": {
+                "$ref": "a.folderId"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "c.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "folder": {
+              "path": "Users/123"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "folder/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "d.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "folder": {
+              "path": "users//123",
+              "createIfMissing": true
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "e.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "folderId": {
+              "$ref": "a.folderId"
+            },
+            "folder": {
+              "path": "users/123"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "kind": "bad-request"
             }
           }
         }
@@ -23995,7 +24167,8 @@
           },
           "expect": {
             "result": {
-              "availability": "unavailable"
+              "availability": "unavailable",
+              "moderationPending": false
             }
           }
         },

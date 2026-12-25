@@ -21,6 +21,7 @@ import {
 } from "../ui/Image";
 import { MediaStreamPlayer } from "../ui/MediaStream";
 import { mediaSheets } from "../ui/MediaStyles";
+import { hasFailed, PendingImage } from "../ui/PendingImage";
 import { useCalmLensContext } from "../ui/ReactContext";
 import { WidgetStyles } from "../ui/ReactStyles";
 import { getVideoView, type VideoOptions } from "../ui/Video";
@@ -95,13 +96,19 @@ export const CalmLensImage = /* @__PURE__ */ forwardRef<HTMLImageElement, CalmLe
     const view = getImageView(effectiveOptions);
     const image = useRef<HTMLImageElement>(null);
     useImperativeHandle(ref, () => image.current!, []);
+    const [pending] = useState(() => new PendingImage());
+    const viewRef = useRef(view);
+    viewRef.current = view;
     // An image that loaded before hydration fires no `load` for React; reset loaded state when src changes.
     useEffect(() => {
       const current = image.current;
       if (!current) return;
       if (current.complete && current.naturalWidth > 0) current.dataset.clLoaded = "";
       else delete current.dataset.clLoaded;
-    }, [view.src]);
+      // One that failed before hydration fires no `error` either.
+      if (hasFailed(current)) pending.failed(current, viewRef.current);
+      return () => pending.stop();
+    }, [view.src, pending]);
     return (
       <>
         <WidgetStyles sheets={mediaSheets} unstyled={unstyled} nonce={styleNonce} />
@@ -129,10 +136,13 @@ export const CalmLensImage = /* @__PURE__ */ forwardRef<HTMLImageElement, CalmLe
               : style
           }
           onLoad={(event: SyntheticEvent<HTMLImageElement>) => {
+            if (pending.waiting) return;
             event.currentTarget.dataset.clLoaded = "";
             onLoad?.(event);
           }}
           onError={(event: SyntheticEvent<HTMLImageElement>) => {
+            if (pending.waiting) return;
+            pending.failed(event.currentTarget, view);
             const callback = onExpiredRef.current;
             if (callback && attemptedRef.current !== view.src) {
               attemptedRef.current = view.src;

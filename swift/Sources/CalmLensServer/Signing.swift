@@ -145,6 +145,23 @@ public struct AssetInfo: Sendable, Hashable, Codable {
   public var content: JSONValue
   /// `available`, `age-restricted` or `unavailable` for this viewer.
   public var availability: String
+  /// Whether the content is unavailable only until its moderation finishes. Its blurred placeholder
+  /// is served meanwhile.
+  public var moderationPending: Bool
+}
+
+extension AssetInfo {
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    id = try container.decode(String.self, forKey: .id)
+    projectId = try container.decode(String.self, forKey: .projectId)
+    type = try container.decode(String.self, forKey: .type)
+    externalUrl = try container.decodeIfPresent(String.self, forKey: .externalUrl)
+    content = try container.decode(JSONValue.self, forKey: .content)
+    availability = try container.decode(String.self, forKey: .availability)
+    // An older response leaves it out.
+    moderationPending = try container.decodeIfPresent(Bool.self, forKey: .moderationPending) ?? false
+  }
 }
 
 /// A CDN response, whatever its status.

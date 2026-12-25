@@ -256,7 +256,7 @@ final class FakeAPI: @unchecked Sendable {
   /// unless it is completed. The mock doesn't expire bundles: they stay open until completed.
   static let bundleOpenMs = 3_600_000
   /// The fields an upload joining a bundle may not set, checked in this order.
-  static let bundleSubAssetFieldsNotAllowed = ["externalId", "overwrite", "folderId", "visibility"]
+  static let bundleSubAssetFieldsNotAllowed = ["externalId", "overwrite", "folderId", "folder", "visibility"]
   /// The ThumbHash the mock gives every processed asset's preview.
   static let thumbhash = "1QcSHQRnh493V4dIh4eXh1h4kJUI"
   static var noRendering: [(String, J)] { [("rendered", .null), ("hls", .null), ("captions", .null), ("preview", .null)] }
@@ -986,6 +986,29 @@ final class FakeAPI: @unchecked Sendable {
     if trimmed.count > 100 { try invalid("validation/too-big", "name", J(trimmed)) }
     if [".", ".."].contains(trimmed) { try invalid("validation/invalid-value", "name", J(trimmed), variant: "reserved") }
     if trimmed.contains("/") { try invalid("validation/invalid-value", "name", J(trimmed), variant: "slash") }
+  }
+
+  /// An upload's `folder` as the API reads it: a `path` of up to 10 folder names separated by
+  /// slashes, sent instead of `folderId`.
+  func checkUploadFolder(_ fields: J) throws {
+    let folder = fields["folder"]
+    if folder.isNull { return }
+    if !folder.isObject { try invalid("validation/invalid-type", "folder", folder) }
+    let sent = MockValidation.at(folder, "path")
+    guard let path = sent?.string else { try invalid("validation/invalid-type", "folder.path", sent) }
+    if folder.has("createIfMissing"), !folder["createIfMissing"].isBool {
+      try invalid("validation/invalid-type", "folder.createIfMissing", folder["createIfMissing"])
+    }
+    let names = folderNames(path)
+    if names.count > 10 || names.contains(where: { $0.isEmpty || $0.utf16.count > 100 || $0 == "." || $0 == ".." }) {
+      try invalid("validation/invalid-value", "folder.path", sent)
+    }
+    if fields["folderId"].truthy { try fail(ErrorCodes.validationInvalidRequest, "Send either folderId or folder") }
+  }
+
+  /// The folder names in a path such as `users/123`, from the root down.
+  func folderNames(_ path: String) -> [String] {
+    path.split(separator: "/", omittingEmptySubsequences: false).map { strip(String($0)) }
   }
 
   /// Normalizes an input metadata object or legacy `[{ id, value }]` array into a plain object.

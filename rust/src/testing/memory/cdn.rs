@@ -156,6 +156,10 @@ pub(super) fn serve_info(
             Ok(_) => "available",
         }
     };
+    let moderation_pending = availability == "unavailable"
+        && asset["upload"]["status"] != "uploading"
+        && content["safetyHold"].is_null()
+        && withheld_unmoderated(asset, settings);
     let info = json!({
         "id": asset["id"], "projectId": asset["projectId"], "type": asset["type"],
         "externalUrl": asset["externalUrl"],
@@ -165,7 +169,7 @@ pub(super) fn serve_info(
             "rendered": content["rendered"], "preview": content["preview"], "hls": content["hls"],
             "captions": content["captions"],
         },
-        "availability": availability,
+        "availability": availability, "moderationPending": moderation_pending,
     });
     let cache = if restricted {
         "private, no-store"

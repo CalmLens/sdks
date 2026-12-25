@@ -64,7 +64,7 @@ from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, Bun
                     UploaderPage, UploaderTypeSettingsParams,
                     ViewerClaims, Visibility, ModerationContextParams, PolicySettingsParams, PolicySettingsPatch,
                     PublicProjectSettingsPatch, ClassificationCategory, DecisionReason, ModerationCategory,
-                    ProcessingParams, SimilarAssets, SimilarAssetsMode)
+                    ProcessingParams, SimilarAssets, SimilarAssetsMode, UploadFolder)
 from .webhooks import parse_webhook_event, verify_webhook_signature
 
 __all__ = ["CalmLensServerClient", "CDNResponse", "Transport", "TransportRequest", "TransportResponse",
@@ -2199,7 +2199,8 @@ def _is_asset_info(data: Any) -> bool:
 #: The asset fields an upload carries in its body (the JSON body or the form's ``options`` part):
 #: the API refuses them in the query string.
 _UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "altText", "authorId",
-                       "context", "externalId", "overwrite", "parentId", "externalUrl", "folderId", "uploaderId")
+                       "context", "externalId", "overwrite", "parentId", "externalUrl", "folderId", "folder",
+                       "uploaderId")
 
 
 @_resource("assets")
@@ -2444,8 +2445,8 @@ class Assets:
                processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
                metadata: MetadataInput | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET,
                author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str,
-               external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
-               total_size_in_bytes: int = _UNSET, parent_id: str | None = _UNSET,
+               external_url: str = _UNSET, folder_id: str | None = _UNSET, folder: UploadFolder | None = _UNSET,
+               uploader_id: str = _UNSET, total_size_in_bytes: int = _UNSET, parent_id: str | None = _UNSET,
                options: RequestOptions | None = None) -> Asset:
         """Queue a replacement under an existing external ID."""
         if not external_id:
@@ -2453,17 +2454,17 @@ class Assets:
         return self.create(name=name, content=content, part=part, url=url, type=type, processing_options=processing_options,
                            visibility=visibility, metadata=metadata, tags=tags, alt_text=alt_text, author_id=author_id,
                            context=context, external_id=external_id, external_url=external_url, folder_id=folder_id,
-                           uploader_id=uploader_id, total_size_in_bytes=total_size_in_bytes, overwrite=True,
-                           parent_id=parent_id, options=options)
+                           folder=folder, uploader_id=uploader_id, total_size_in_bytes=total_size_in_bytes,
+                           overwrite=True, parent_id=parent_id, options=options)
 
     def create(self, *, name: str, content: Content = _UNSET,
                part: Content = _UNSET, url: str = _UNSET, type: Literal["bundle"] = _UNSET,
                processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
                metadata: MetadataInput | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET,
                author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET,
-               external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
-               total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET, parent_id: str | None = _UNSET,
-               options: RequestOptions | None = None) -> Asset:
+               external_url: str = _UNSET, folder_id: str | None = _UNSET, folder: UploadFolder | None = _UNSET,
+               uploader_id: str = _UNSET, total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET,
+               parent_id: str | None = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Upload content (or submit a ``url``) and return without waiting for its decision
         (``wait=false``): the asset's ``classification.status`` is ``queued``.
 
@@ -2486,6 +2487,11 @@ class Assets:
         ``project_id`` names the project's project the content came from, so the project's lists include it;
         an upload through an uploader takes the uploader's project.
 
+        ``folder`` (``{"path": "users/123", "create_if_missing": True}``) is the folder to put the
+        asset in, by its path from the project's root, instead of ``folder_id``. With
+        ``create_if_missing``, the folders that don't exist yet are created, which needs
+        ``folders:create``; without it, a missing folder is refused with ``folder/not-found``.
+
         ``overwrite=True`` uploads a new version of the asset that holds ``external_id`` instead of
         raising ``asset/duplicate-external-id``. The upload is a new asset; once it is approved it
         takes over the external ID and the earlier asset becomes a previous version
@@ -2498,14 +2504,14 @@ class Assets:
 
         ``parent_id`` adds the upload to that open bundle as one of its sub-assets. A sub-asset takes the
         bundle's folder and visibility, and its author unless it names its own; it can't set
-        ``external_id``, ``overwrite``, ``folder_id`` or ``visibility``
+        ``external_id``, ``overwrite``, ``folder_id``, ``folder`` or ``visibility``
         (``bundle/sub-asset-field-not-allowed``). It is decided with the bundle once the bundle is
         completed.
         """
         merged = _merge("assets.create", name=name, content=content, part=part, url=url, type=type,
                         processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags,
                         alt_text=alt_text, author_id=author_id, context=context, external_id=external_id,
-                        external_url=external_url, folder_id=folder_id, uploader_id=uploader_id,
+                        external_url=external_url, folder_id=folder_id, folder=folder, uploader_id=uploader_id,
                         total_size_in_bytes=total_size_in_bytes, overwrite=overwrite, parent_id=parent_id)
         return self._submit(merged, False, _call_options().get("idempotency_key"))
 
@@ -2514,16 +2520,16 @@ class Assets:
                  processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
                  metadata: MetadataInput | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET,
                  author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET,
-                 external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
-                 total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET, parent_id: str | None = _UNSET,
-                 options: RequestOptions | None = None) -> Asset:
+                 external_url: str = _UNSET, folder_id: str | None = _UNSET, folder: UploadFolder | None = _UNSET,
+                 uploader_id: str = _UNSET, total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET,
+                 parent_id: str | None = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`create`, but waits for the decision where supported (audio and video
         are always asynchronous and return before moderation decides them). A bundle's sub-asset
         (``parent_id``) is always queued: it is decided with its bundle."""
         merged = _merge("assets.classify", name=name, content=content, part=part, url=url,
                         processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags,
                         alt_text=alt_text, author_id=author_id, context=context, external_id=external_id,
-                        external_url=external_url, folder_id=folder_id, uploader_id=uploader_id,
+                        external_url=external_url, folder_id=folder_id, folder=folder, uploader_id=uploader_id,
                         total_size_in_bytes=total_size_in_bytes, overwrite=overwrite, parent_id=parent_id)
         return self._classify(merged, _call_options().get("idempotency_key"))
 
@@ -2748,8 +2754,8 @@ class Assets:
                       processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
                       metadata: MetadataInput = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
                       context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET,
-                      folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
-                      options: RequestOptions | None = None) -> Asset:
+                      folder_id: str | None = _UNSET, folder: UploadFolder | None = _UNSET,
+                      uploader_id: str = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Create a bundle, upload ``sub_assets`` in order and complete it,
         so CalmLens moderates the sub-assets together and gives the bundle one decision. Returns the
         completed bundle, still ``pending``; its sub-assets are its children (:meth:`list_children`).
@@ -2767,7 +2773,7 @@ class Assets:
         merged = _merge("assets.createBundle", name=name, sub_assets=sub_assets, processing_options=processing_options,
                         visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context,
                         external_id=external_id, external_url=external_url, folder_id=folder_id,
-                        uploader_id=uploader_id)
+                        folder=folder, uploader_id=uploader_id)
         bundle_sub_assets = merged.pop("subAssets", None)
         if not isinstance(bundle_sub_assets, list) or not bundle_sub_assets:
             raise _invalid("sub_assets must list at least one sub-asset")
@@ -4205,8 +4211,8 @@ class Text:
                  processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
                  metadata: MetadataInput | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET,
                  author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET,
-                 external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
-                 overwrite: bool = _UNSET, parent_id: str | None = _UNSET,
+                 external_url: str = _UNSET, folder_id: str | None = _UNSET, folder: UploadFolder | None = _UNSET,
+                 uploader_id: str = _UNSET, overwrite: bool = _UNSET, parent_id: str | None = _UNSET,
                  options: RequestOptions | None = None) -> Asset:
         """Classify UTF-8 text and wait for the decision. The asset's name defaults to its
         ``external_id``, else ``text``.
@@ -4215,7 +4221,7 @@ class Text:
         merged = _merge("text.classify", text=text, name=name, processing_options=processing_options,
                         visibility=visibility, metadata=metadata, tags=tags, alt_text=alt_text, author_id=author_id,
                         context=context, external_id=external_id, external_url=external_url, folder_id=folder_id,
-                        uploader_id=uploader_id, overwrite=overwrite, parent_id=parent_id)
+                        folder=folder, uploader_id=uploader_id, overwrite=overwrite, parent_id=parent_id)
         value = merged.pop("text", None)
         if not isinstance(value, str):
             raise _invalid("text must be a string")

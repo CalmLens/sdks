@@ -16,6 +16,8 @@ use CalmLens\CalmLensObject;
  * @property-read null|string $externalUrl
  * @property-read AssetInfoContent $content
  * @property-read self::AVAILABILITY_* $availability
+ * @property-read bool $moderationPending Whether the content is unavailable only until its
+ *     moderation finishes. Its blurred placeholder is served meanwhile.
  */
 final class AssetInfo extends CalmLensObject
 {
@@ -26,4 +28,15 @@ final class AssetInfo extends CalmLensObject
     protected const FIELDS = [
         'content' => AssetInfoContent::class,
     ];
+
+    /** `moderationPending` is false when an older response lacks it. */
+    public function __get(string $name): mixed
+    {
+        return parent::__get($name) ?? ($name === 'moderationPending' ? false : null);
+    }
+
+    public function offsetGet(mixed $offset): mixed
+    {
+        return $this->__get((string) $offset);
+    }
 }

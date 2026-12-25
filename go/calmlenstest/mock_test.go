@@ -2025,6 +2025,75 @@ func TestMockReceivesUploaderUploads(t *testing.T) {
 }
 
 // A browser upload joins the bundle its token names (claim p) as a sub-asset, and can't name another.
+// An upload's folder path is sent in an upload form's options and kept by createBundle, and is
+// refused where the API refuses it.
+func TestMockUploadFolderPath(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	content := &calmlens.Content{Type: "image/png", Bytes: []byte("png")}
+	folder := func(path string) *calmlens.UploadFolder {
+		return &calmlens.UploadFolder{Path: path, CreateIfMissing: true}
+	}
+	raw, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: "a.png", Content: content, Folder: folder("users / 123")})
+	if err != nil || raw.FolderID == nil {
+		t.Fatalf("raw upload: %+v, %v", raw, err)
+	}
+	if made, err := c.Folders.Retrieve(ctx, calmlens.FolderIDOptions{FolderID: *raw.FolderID}); err != nil || made.Name != "123" || made.ParentID == nil {
+		t.Fatalf("folder: %+v, %v", made, err)
+	}
+	bundle, err := c.Assets.CreateBundle(ctx, calmlens.CreateBundleOptions{
+		Name: "Post", Folder: folder("users/123"), SubAssets: []calmlens.BundleSubAsset{{Name: "b.png", Content: content}},
+	})
+	if err != nil || bundle.FolderID == nil || *bundle.FolderID != *raw.FolderID {
+		t.Fatalf("bundle: %+v, %v", bundle, err)
+	}
+	if text, err := c.Text.Classify(ctx, calmlens.ClassifyTextOptions{Text: "hello", Folder: folder("users/123")}); err != nil || text.FolderID == nil || *text.FolderID != *raw.FolderID {
+		t.Fatalf("text: %+v, %v", text, err)
+	}
+
+	refusal := func(options calmlens.SubmitAssetOptions) *calmlens.Error {
+		t.Helper()
+		options.Name, options.Content = "c.png", content
+		var refused *calmlens.Error
+		if _, err := c.Assets.Create(ctx, options); !errors.As(err, &refused) {
+			t.Fatalf("got %v, want a refusal", err)
+		}
+		return refused
+	}
+	for _, path := range []string{"", "/a", "a/", "a//b", "a/../b", strings.Repeat("a", 101), "a" + strings.Repeat("/a", 10)} {
+		refused := refusal(calmlens.SubmitAssetOptions{Folder: folder(path)})
+		if refused.Code != calmlens.CodeValidationInvalidRequest || !reflect.DeepEqual(withoutIssueMessages(refused.Details), issue("validation/invalid-value", "folder.path")) {
+			t.Errorf("path %q: %v", path, refused)
+		}
+	}
+	if refused := refusal(calmlens.SubmitAssetOptions{Folder: folder("a"), FolderID: raw.FolderID}); refused.Code != calmlens.CodeValidationInvalidRequest {
+		t.Errorf("both folders: %v", refused)
+	}
+
+	open, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Type: calmlens.AssetTypeBundle, Name: "Open"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if refused := refusal(calmlens.SubmitAssetOptions{Folder: folder("a"), ParentID: &open.ID}); refused.Code != calmlens.CodeBundleSubAssetFieldNotAllowed || refused.Details["field"] != "folder" {
+		t.Errorf("sub-asset: %v", refused)
+	}
+	uploaders, err := c.Uploaders.Ensure(ctx, calmlens.EnsureUploadersOptions{Uploaders: []calmlens.UploaderDefinition{
+		{Key: "own", Name: "Own", FolderID: calmlens.Set(*raw.FolderID)}, {Key: "none", Name: "None"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if refused := refusal(calmlens.SubmitAssetOptions{Folder: folder("a"), UploaderID: &uploaders.Uploaders[0].ID}); refused.Code != calmlens.CodeUploaderFieldNotAllowed || refused.Details["field"] != "folder" {
+		t.Errorf("uploader with a folder: %v", refused)
+	}
+	if asset, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: "d.png", Content: content, Folder: folder("users/123"), UploaderID: &uploaders.Uploaders[1].ID}); err != nil || asset.FolderID == nil || *asset.FolderID != *raw.FolderID {
+		t.Errorf("uploader without a folder: %+v, %v", asset, err)
+	}
+}
+
 func TestMockUploaderUploadsJoinTheTokensBundle(t *testing.T) {
 	c, err := NewServerClient(Options{})
 	if err != nil {

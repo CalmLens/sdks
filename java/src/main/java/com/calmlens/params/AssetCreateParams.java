@@ -33,6 +33,7 @@ public final class AssetCreateParams extends ApiParams {
   private final @Nullable String parentId;
   private final @Nullable String externalUrl;
   private final @Nullable Patch<String> folderId;
+  private final @Nullable UploadFolderParams folder;
   private final @Nullable String uploaderId;
   private final @Nullable Long sizeInBytes;
   private final @Nullable Long totalSizeInBytes;
@@ -56,6 +57,7 @@ public final class AssetCreateParams extends ApiParams {
     this.parentId = builder.parentId;
     this.externalUrl = builder.externalUrl;
     this.folderId = builder.folderId;
+    this.folder = builder.folder;
     this.uploaderId = builder.uploaderId;
     this.sizeInBytes = builder.sizeInBytes;
     this.totalSizeInBytes = builder.totalSizeInBytes;
@@ -115,6 +117,9 @@ public final class AssetCreateParams extends ApiParams {
   /** @return the folder; the uploader's folder, else its project's default folder, when unset, and the project root when cleared: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getFolderId() { return java.util.Optional.ofNullable(folderId == null ? null : folderId.get()); }
 
+  /** @return the folder to put the asset in, by its path from the project's root, instead of the folder ID; empty when unset */
+  public java.util.Optional<UploadFolderParams> getFolder() { return java.util.Optional.ofNullable(folder); }
+
   /** @return the uploader to apply: its folder, visibility, file types, size limit, moderation policy and processing options; empty when unset */
   public java.util.Optional<String> getUploaderId() { return java.util.Optional.ofNullable(uploaderId); }
 
@@ -149,6 +154,7 @@ public final class AssetCreateParams extends ApiParams {
     private @Nullable String parentId;
     private @Nullable String externalUrl;
     private @Nullable Patch<String> folderId;
+    private @Nullable UploadFolderParams folder;
     private @Nullable String uploaderId;
     private @Nullable Long sizeInBytes;
     private @Nullable Long totalSizeInBytes;
@@ -253,8 +259,8 @@ public final class AssetCreateParams extends ApiParams {
     /**
      * Adds the upload to an open bundle (an asset created with {@code type} {@code bundle}) as one
      * of its sub-assets. A sub-asset takes the bundle's folder and visibility, and the bundle's author unless
-     * it names its own; it can't set {@code externalId}, {@code overwrite}, {@code folderId} or
-     * {@code visibility}. It is decided with the bundle once the bundle is completed with {@code
+     * it names its own; it can't set {@code externalId}, {@code overwrite}, {@code folderId},
+     * {@code folder} or {@code visibility}. It is decided with the bundle once the bundle is completed with {@code
      * assets().completeBundle}.
      *
      * @param value the bundle's ID; null unsets it
@@ -280,6 +286,16 @@ public final class AssetCreateParams extends ApiParams {
      * @return this builder
      */
     public Builder clearFolderId() { this.folderId = Patch.clear(); return this; }
+
+    /**
+     * The folder to put the asset in, by its path from the project's root, instead of the folder ID.
+     * With {@code createIfMissing}, the folders that don't exist yet are created, which needs {@code
+     * folders:create}; without it, a missing folder is refused with {@code folder/not-found}.
+     *
+     * @param value the folder's path, and whether to create it; null unsets it
+     * @return this builder
+     */
+    public Builder setFolder(@Nullable UploadFolderParams value) { this.folder = value; return this; }
 
     /**
      * @param value the uploader to apply: its folder, visibility, file types, size limit, moderation policy and processing options; null unsets it

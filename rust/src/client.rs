@@ -1146,6 +1146,7 @@ impl ServerClient {
                 Patch::Value(folder) => Some(folder),
                 _ => None,
             },
+            folder: options.folder.as_ref(),
             uploader_id: options.uploader_id.as_ref(),
         })
         .map_err(|cause| invalid_argument(cause.to_string()).with_source(cause))?;
@@ -1201,6 +1202,8 @@ impl ServerClient {
                 #[serde(skip_serializing_if = "Patch::is_missing")]
                 folder_id: &'a Patch<String>,
                 #[serde(skip_serializing_if = "Option::is_none")]
+                folder: Option<&'a UploadFolder>,
+                #[serde(skip_serializing_if = "Option::is_none")]
                 uploader_id: Option<&'a String>,
             }
             let request = self
@@ -1226,6 +1229,7 @@ impl ServerClient {
                     parent_id: options.parent_id.as_ref(),
                     external_url: options.external_url.as_ref(),
                     folder_id: &options.folder_id,
+                    folder: options.folder.as_ref(),
                     uploader_id: options.uploader_id.as_ref(),
                 })?;
             return self.call_upload(request).await;
@@ -1714,6 +1718,8 @@ struct UploadFields<'a> {
     external_url: Option<&'a String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     folder_id: Option<&'a String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    folder: Option<&'a UploadFolder>,
     #[serde(skip_serializing_if = "Option::is_none")]
     uploader_id: Option<&'a String>,
 }
@@ -4134,6 +4140,7 @@ impl TextClient<'_> {
             parent_id: options.parent_id,
             external_url: options.external_url,
             folder_id: options.folder_id,
+            folder: options.folder,
             uploader_id: options.uploader_id,
             idempotency_key: options.idempotency_key,
             ..SubmitAsset::blank()

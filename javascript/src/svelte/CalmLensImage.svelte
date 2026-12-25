@@ -8,6 +8,7 @@
     type ImageOptions,
     placeholderCssValue,
   } from "../ui/Image.js";
+  import { hasFailed, PendingImage } from "../ui/PendingImage.js";
   import { getCalmLensContext } from "./context.js";
 
   let {
@@ -78,6 +79,7 @@
   );
   let image: HTMLImageElement | undefined = $state();
   let loaded = $state(false);
+  const pending = new PendingImage();
 
   const combinedStyle = $derived(
     [
@@ -94,6 +96,11 @@
     // A new image loads afresh; one already loaded (from the cache) shows at once.
     void view.src;
     loaded = untrack(() => Boolean(image?.complete && image.naturalWidth > 0));
+    untrack(() => {
+      // One that failed before hydration fires no `error`.
+      if (image && hasFailed(image)) pending.failed(image, view);
+    });
+    return () => pending.stop();
   });
 </script>
 
@@ -115,10 +122,13 @@
   data-cl-loaded={loaded ? "" : undefined}
   style={combinedStyle}
   onload={(event) => {
+    if (pending.waiting) return;
     loaded = true;
     userOnLoad?.(event);
   }}
   onerror={(event) => {
+    if (pending.waiting) return;
+    pending.failed(event.currentTarget as HTMLImageElement, view);
     if (onExpired && attemptedSrc !== view.src) {
       attemptedSrc = view.src;
       try {

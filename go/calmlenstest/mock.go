@@ -3021,7 +3021,14 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 			return nil, err
 		}
 	}
-	if folder := text(options["folderId"]); folder != "" {
+	if options["folder"] != nil && !isSubAsset {
+		folderID, err := m.findFolderPath(asJSON(options["folder"]), now)
+		if err != nil {
+			return nil, err
+		}
+		options = maps.Clone(options)
+		options["folderId"] = folderID
+	} else if folder := text(options["folderId"]); folder != "" {
 		if _, err := m.folder(folder); err != nil {
 			return nil, err
 		}
@@ -3198,7 +3205,7 @@ func (m *MockServerClient) asBundleSubAsset(sent, options calmlens.JSON) (calmle
 		failure.details = calmlens.JSON{"limit": maxBundleSubAssets}
 		return nil, failure
 	}
-	for _, name := range []string{"externalId", "overwrite", "folderId", "visibility"} {
+	for _, name := range []string{"externalId", "overwrite", "folderId", "folder", "visibility"} {
 		if value := sent[name]; value != nil && value != false {
 			failure := fail(calmlens.CodeBundleSubAssetFieldNotAllowed).(*apiError)
 			failure.details = calmlens.JSON{"field": name}
@@ -5229,6 +5236,70 @@ func folderName(value any) (string, error) {
 	return name, nil
 }
 
+// maxFolderPathDepth is how deep a folder path given to an upload may go (MAX_FOLDER_PATH_DEPTH).
+const maxFolderPathDepth = 10
+
+// checkUploadFolder checks an upload's folder as the API's schema does: up to 10 folder names
+// separated by slashes, sent instead of folderId.
+func checkUploadFolder(options calmlens.JSON) error {
+	if options["folder"] == nil {
+		return nil
+	}
+	folder, isObject := options["folder"].(map[string]any)
+	if !isObject {
+		return validation("validation/invalid-type", "folder", options["folder"])
+	}
+	path, isText := folder["path"].(string)
+	if !isText {
+		return validation("validation/invalid-type", "folder.path", field(folder, "path"))
+	}
+	if create, sent := folder["createIfMissing"]; sent {
+		if _, isBool := create.(bool); !isBool {
+			return validation("validation/invalid-type", "folder.createIfMissing", create)
+		}
+	}
+	names := strings.Split(path, "/")
+	if len(names) > maxFolderPathDepth || slices.ContainsFunc(names, func(name string) bool {
+		_, err := folderName(name)
+		return err != nil
+	}) {
+		return validation("validation/invalid-value", "folder.path", path)
+	}
+	if text(options["folderId"]) != "" {
+		failure := fail(calmlens.CodeValidationInvalidRequest).(*apiError)
+		failure.message = "Send either folderId or folder"
+		return failure
+	}
+	return nil
+}
+
+// findFolderPath is the ID of the folder at an upload's folder path from the root, made with those
+// above it when createIfMissing says so.
+func (m *MockServerClient) findFolderPath(folder calmlens.JSON, now int64) (string, error) {
+	var parentID any
+	for _, part := range strings.Split(text(folder["path"]), "/") {
+		name := strings.TrimSpace(part)
+		var found calmlens.JSON
+		for _, candidate := range m.DatabaseStorage.Folders {
+			if candidate["projectId"] == m.options.ProjectID && text(candidate["parentId"]) == text(parentID) && candidate["name"] == name {
+				found = candidate
+			}
+		}
+		if found == nil {
+			if folder["createIfMissing"] != true {
+				return "", fail(calmlens.CodeFolderNotFound)
+			}
+			created, err := m.createFolder(calmlens.JSON{"name": name, "parentId": parentID}, now)
+			if err != nil {
+				return "", err
+			}
+			found = asJSON(created)
+		}
+		parentID = text(found["id"])
+	}
+	return text(parentID), nil
+}
+
 // saneName checks a display name as the API's saneString schema does: a string, trimmed, of at
 // least 1 and under 200 characters. It returns the trimmed name.
 func saneName(path string, value any) (string, error) {
@@ -6114,6 +6185,9 @@ func (m *MockServerClient) serveInfo(req *http.Request, asset calmlens.JSON, aut
 	case regional == string(calmlens.ModerationStatusAgeRestricted) && claims["ageConfirmed"] != true:
 		availability = string(calmlens.AssetAvailabilityAgeRestricted)
 	}
+	// One whose moderation failed waits for nothing.
+	moderationPending := availability == string(calmlens.AssetAvailabilityUnavailable) &&
+		section(asset, "upload")["status"] != "uploading" && content["safetyHold"] == nil && m.withheldUnmoderated(asset)
 	info := calmlens.JSON{
 		"id": asset["id"], "projectId": asset["projectId"], "type": asset["type"], "externalUrl": asset["externalUrl"],
 		"content": calmlens.JSON{
@@ -6122,7 +6196,7 @@ func (m *MockServerClient) serveInfo(req *http.Request, asset calmlens.JSON, aut
 			"rendered": content["rendered"], "preview": content["preview"], "hls": content["hls"],
 			"captions": content["captions"],
 		},
-		"availability": availability,
+		"availability": availability, "moderationPending": moderationPending,
 	}
 	data, _ := json.Marshal(info)
 	header.Set("Cache-Control", "public, no-cache")

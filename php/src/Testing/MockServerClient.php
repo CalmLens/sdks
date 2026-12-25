@@ -150,7 +150,9 @@ final class MockServerClient
     /** Like the API (BUNDLE_OPEN_MS): how long a bundle stays open, in milliseconds. The mock never expires one. */
     private const BUNDLE_OPEN_MS = 3_600_000;
     /** The fields a bundle's sub-asset may not set, in the order the API checks them. */
-    private const BUNDLE_SUB_ASSET_REFUSED_FIELDS = ['externalId', 'overwrite', 'folderId', 'visibility'];
+    private const BUNDLE_SUB_ASSET_REFUSED_FIELDS = ['externalId', 'overwrite', 'folderId', 'folder', 'visibility'];
+    /** Like the API (MAX_FOLDER_PATH_DEPTH): an upload's `folder` path has at most this many names. */
+    private const MAX_FOLDER_PATH_DEPTH = 10;
     /** An asset ID as the API's schema accepts it: `asset_` and 20 base62 characters. */
     private const ASSET_ID_PATTERN = '/^asset_[0-9A-Za-z]{20}$/D';
     /** A folder ID as the API's schema accepts it: `fldr_` and 20 base62 characters. */
@@ -1402,6 +1404,42 @@ final class MockServerClient
         return $trimmed;
     }
 
+    /** @return list<string> the folder names in a path such as `users/123`, from the root down */
+    private static function folderNames(string $path): array
+    {
+        return array_map(trim(...), explode('/', $path));
+    }
+
+    /**
+     * An upload's `folder` as the API reads it: up to 10 folder names separated by slashes, sent
+     * instead of `folderId`.
+     */
+    private static function checkUploadFolder(array $options): void
+    {
+        $folder = $options['folder'] ?? null;
+        if ($folder === null) {
+            return;
+        }
+        if (!is_array($folder)) {
+            self::invalid('validation/invalid-type', 'folder', $folder);
+        }
+        $path = $folder['path'] ?? null;
+        if (!is_string($path)) {
+            self::invalidMember('validation/invalid-type', 'folder', $folder, 'path');
+        }
+        if (array_key_exists('createIfMissing', $folder) && !is_bool($folder['createIfMissing'])) {
+            self::invalid('validation/invalid-type', 'folder.createIfMissing', $folder['createIfMissing']);
+        }
+        $names = self::folderNames($path);
+        $invalid = array_filter($names, static fn (string $name): bool => in_array($name, ['', '.', '..'], true) || mb_strlen($name) > 100);
+        if ($invalid !== [] || count($names) > self::MAX_FOLDER_PATH_DEPTH) {
+            self::invalid('validation/invalid-value', 'folder.path', $path);
+        }
+        if (isset($options['folderId'])) {
+            self::fail(ErrorCodes::VALIDATION_INVALID_REQUEST, null, 'Send either folderId or folder');
+        }
+    }
+
     /** A request the API's schema refuses for an unknown field `$key` in the object at `$parent`. */
     private static function unknownField(string $parent, string $key): never
     {
@@ -2229,6 +2267,7 @@ final class MockServerClient
     {
         $sent = $options;
         self::checkProcessingOptions($options['processingOptions'] ?? null, 'processingOptions');
+        self::checkUploadFolder($options);
         $isBundle = $type === 'bundle';
         unset($options['type']);
         $options = $this->applyUploader($options, $bytes);
@@ -2273,7 +2312,9 @@ final class MockServerClient
         } elseif ($bytes !== null && $fetchedFrom === null) {
             self::checkSize($mime, $type, $size, false);
         }
-        if (isset($options['folderId'])) {
+        if (isset($options['folder']) && $parentId === null) {
+            $options['folderId'] = $this->folderAtPath($options['folder']);
+        } elseif (isset($options['folderId'])) {
             $this->folder($options['folderId']);
         }
         [$externalId, $versionExternalId] = $this->resolveOverwriteExternalId($options);
@@ -2550,6 +2591,9 @@ final class MockServerClient
         $uploader = $this->uploader($id);
         if ($uploader['folderId'] !== null && isset($options['folderId']) && $options['folderId'] !== $uploader['folderId']) {
             self::fail(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, null, 'The uploader sets the folder.', ['field' => 'folderId']);
+        }
+        if ($uploader['folderId'] !== null && isset($options['folder'])) {
+            self::fail(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, null, 'The uploader sets the folder.', ['field' => 'folder']);
         }
         if (isset($options['visibility']) && $options['visibility'] !== $uploader['visibility']) {
             self::fail(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, null, 'The uploader sets the visibility.', ['field' => 'visibility']);
@@ -4396,12 +4440,40 @@ final class MockServerClient
             $this->folder($parentId);
         }
         $this->uniqueFolderName($json['name'], $parentId);
-        $now = ($this->now)();
-        $folder = ['id' => ($this->createId)('fldr'), 'projectId' => $this->projectId, 'parentId' => $parentId, 'name' => $json['name'],
-            'createdAt' => $now, 'updatedAt' => $now];
         // Like the API, a new folder is 201 Created.
         $this->status = 201;
+        return $this->storeFolder($json['name'], $parentId);
+    }
+
+    private function storeFolder(string $name, ?string $parentId): array
+    {
+        $now = ($this->now)();
+        $folder = ['id' => ($this->createId)('fldr'), 'projectId' => $this->projectId, 'parentId' => $parentId, 'name' => $name,
+            'createdAt' => $now, 'updatedAt' => $now];
         return $this->folders[$folder['id']] = $folder;
+    }
+
+    /**
+     * The ID of the folder at a checked path from the root, made with those above it when
+     * `createIfMissing` says so.
+     */
+    private function folderAtPath(array $folder): string
+    {
+        $parentId = null;
+        foreach (self::folderNames($folder['path']) as $name) {
+            $found = null;
+            foreach ($this->folders as $candidate) {
+                if ($candidate['parentId'] === $parentId && $candidate['name'] === $name) {
+                    $found = $candidate;
+                    break;
+                }
+            }
+            if ($found === null && ($folder['createIfMissing'] ?? false) !== true) {
+                self::fail(ErrorCodes::FOLDER_NOT_FOUND, null, 'Folder not found');
+            }
+            $parentId = ($found ?? $this->storeFolder($name, $parentId))['id'];
+        }
+        return (string) $parentId;
     }
 
     /**
@@ -7327,7 +7399,10 @@ final class MockServerClient
                 'durationSeconds' => $content['durationSeconds'] ?? null, 'pageCount' => $content['pageCount'] ?? null,
                 'rendered' => $content['rendered'] ?? null, 'preview' => $content['preview'] ?? null, 'hls' => $content['hls'] ?? null,
                 'captions' => $content['captions'] ?? null],
-            'availability' => $availability];
+            'availability' => $availability,
+            // One whose moderation failed waits for nothing.
+            'moderationPending' => $availability === Cdn::AVAILABILITY_UNAVAILABLE && $asset['upload']['status'] !== 'uploading'
+                && ($content['safetyHold'] ?? null) === null && $this->moderationPending($asset)];
         return $this->cdnResponse($method, json_encode($info, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
             ['Content-Type' => 'application/json', 'Cache-Control' => $restricted ? 'private, no-store' : 'public, no-cache', 'Cache-Tag' => 'asset-' . $asset['id']]);
     }

@@ -1095,6 +1095,77 @@ async fn an_undecodable_stored_asset_never_reaches_moderate() {
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
 
+/// The shared scenario covers finding and making a folder by its path; this is what refuses one,
+/// and each upload that takes one.
+#[tokio::test]
+async fn an_upload_names_its_folder_by_path() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let made = |path: &str| UploadFolder::new(path).create_if_missing(true);
+    for path in [
+        "",
+        "/a",
+        "a/",
+        "a/../b",
+        &["a"; 11].join("/"),
+        &"a".repeat(101),
+    ] {
+        let error = mock
+            .assets()
+            .create(named("x").folder(made(path)))
+            .await
+            .unwrap_err();
+        assert_eq!(error.code(), &ErrorCode::ValidationInvalidRequest, "{path}");
+    }
+    assert!(mock.with_storage(|storage| storage.folders.is_empty()));
+
+    let text = mock
+        .text()
+        .classify(ClassifyText::new("hello").folder(made(" posts / 1 ")))
+        .await
+        .unwrap();
+    let mut first = Content::bytes(b"png".as_slice(), "image/png");
+    first.is_final = Some(true);
+    let image = SubmitAsset::multipart("a.png", first);
+    let part = mock
+        .assets()
+        .create(image.folder(UploadFolder::new("posts/1")))
+        .await
+        .unwrap();
+    assert!(text.folder_id.is_some());
+    assert_eq!(part.folder_id, text.folder_id);
+    let bundle = CreateBundle::new("Post", [BundleSubAsset::text("a", "hello")]);
+    let bundle = mock
+        .assets()
+        .create_bundle(bundle.folder(UploadFolder::new("posts/1")))
+        .await
+        .unwrap();
+    assert_eq!(bundle.folder_id, text.folder_id);
+
+    let field = |error: calmlens::Error| error.details()["field"].clone();
+    let open = mock
+        .assets()
+        .create(SubmitAsset::bundle("Open"))
+        .await
+        .unwrap();
+    let error = mock
+        .assets()
+        .create(named("x").parent_id(&open.id).folder(made("new")))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::BundleSubAssetFieldNotAllowed);
+    assert_eq!(field(error), "folder");
+    let uploader = CreateUploader::new("posts", "Posts").folder_id(text.folder_id.unwrap());
+    let uploader = mock.uploaders().create(uploader).await.unwrap();
+    let error = mock
+        .assets()
+        .create(named("x").uploader_id(&uploader.id).folder(made("new")))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::UploaderFieldNotAllowed);
+    assert_eq!(field(error), "folder");
+    assert_eq!(mock.with_storage(|storage| storage.folders.len()), 2);
+}
+
 /// The shared scenario covers ensuring by key; this is what a replace does to fields left out,
 /// and what a refused revision reports.
 #[tokio::test]

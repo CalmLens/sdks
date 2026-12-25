@@ -9,6 +9,12 @@ require 'calmlens/testing'
 class MockSignedUrlTest < Minitest::Test
   SHARE = CalmLens::MockServerClient.create_api_key([{ actions: %w[assets:share] }])
 
+  def test_asset_info_moderation_pending_is_false_when_an_older_response_lacks_it
+    older = { 'id' => 'a', 'projectId' => 'project', 'type' => 'image', 'content' => {}, 'availability' => 'unavailable' }
+    assert_equal false, CalmLens::AssetInfo.new(older).moderation_pending
+    assert_equal true, CalmLens::AssetInfo.new(older.merge('moderationPending' => true)).moderation_pending
+  end
+
   def test_only_a_url_signed_for_the_original_serves_it
     mock = CalmLens::MockServerClient.new(api_key: SHARE)
     asset = mock.assets.classify(name: 'photo.png', content: { data: 'hello', type: 'image/png' },

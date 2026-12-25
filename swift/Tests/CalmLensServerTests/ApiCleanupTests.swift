@@ -182,6 +182,53 @@ struct ApiCleanupTests {
     }
   }
 
+  /// The shared scenario covers finding and making a folder by its path; this is what refuses one,
+  /// and each upload that takes one.
+  @Test func anUploadNamesItsFolderByPath() async throws {
+    let mock = try MockServerClient()
+    func refusal(_ options: AssetsCreateOptions) async throws -> CalmLensError? {
+      do {
+        _ = try await mock.assets.create(.content(.text("hello")), options)
+        return nil
+      } catch let error as CalmLensError { return error }
+    }
+    let tooDeep = Array(repeating: "a", count: 11).joined(separator: "/")
+    for path in ["", "/a", "a/", "a/../b", tooDeep, String(repeating: "a", count: 101)] {
+      let error = try await refusal(.init(name: "x", folder: .value(.init(path: path, createIfMissing: true))))
+      #expect(error?.code == ErrorCodes.validationInvalidRequest, "\(path)")
+    }
+    #expect(try await mock.folders.list().items.isEmpty)
+
+    let text = try await mock.text.classify("hello", .init(folder: .value(.init(path: " posts / 1 ", createIfMissing: true))))
+    #expect(text.folderId != nil)
+    let there = AssetsCreateOptions.Folder(path: "posts/1")
+    let part = try await mock.assets.create(
+      .part(.bytes(Data([1]), type: "image/png"), isFinal: true), .init(name: "a.png", folder: .value(there)))
+    #expect(part.folderId == text.folderId)
+    let bundle = try await mock.assets.createBundle(
+      .init(name: "Post", folder: .value(there)), subAssets: [.init(.content(.text("hello")), .init(name: "a"))])
+    #expect(bundle.folderId == text.folderId)
+
+    let new = AssetsCreateOptions.Folder(path: "new", createIfMissing: true)
+    let open = try await mock.assets.create(.init(type: .bundle, name: "Open"))
+    let inBundle = try await refusal(.init(name: "x", folder: .value(new), parentId: .value(open.id)))
+    #expect(inBundle?.code == ErrorCodes.bundleSubAssetFieldNotAllowed)
+    #expect(inBundle?.details["field"]?.string == "folder")
+    let folderId = try #require(text.folderId)
+    let uploader = try await mock.uploaders.create(.init(key: "posts", name: "Posts", folderId: .value(folderId)))
+    let throughUploader = try await refusal(.init(name: "x", folder: .value(new), uploaderId: .value(uploader.id)))
+    #expect(throughUploader?.code == ErrorCodes.uploaderFieldNotAllowed)
+    #expect(throughUploader?.details["field"]?.string == "folder")
+    #expect(try await mock.folders.list().items.map(\.name) == ["posts"])
+  }
+
+  @Test func assetInfoFromAnOlderResponseIsNotPending() async throws {
+    let mock = try MockServerClient()
+    mock.enqueue(body: ["id": "asset-1", "projectId": "project-1", "type": "image", "content": [:], "availability": "available"])
+    let info = try await mock.cdn.getAssetInfo("https://cdn.calmlens.com/v1/assets/project-1/asset-1")
+    #expect(!info.moderationPending)
+  }
+
   @Test func anUploaderTakesAndLimitsFileTypesOfEveryKind() async throws {
     let mock = try MockServerClient()
     let uploader = try await mock.uploaders.create(

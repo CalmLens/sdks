@@ -49,6 +49,7 @@ first = client.assets.classify(name: 'big.png', part: { type: 'image/png', base6
                                total_size_in_bytes: 12_000_000)
 client.assets.upload_part(first.id, part: { part_number: 2, data: 'bytes', is_final: true }, wait: false)
 client.assets.classify(name: 'page', url: 'https://example.com')
+client.assets.create(name: 'avatar', url: 'https://example.com/avatar.png', folder: { path: 'users/123', create_if_missing: true })
 post = client.text.classify(text: 'Nice photo!', author_id: 'user-1')
 reply = client.text.classify(text: 'Same to you', author_id: 'user-9', context: { items: [{ asset_id: post.id }] })
 earlier = reply.context&.items&.map(&:asset_id)
@@ -88,6 +89,7 @@ signed = client.cdn.sign_asset_url(asset_id: updated.id, expires_in: 600, resour
                                    transform: { width: 200, fit: 'cover' })
 expires = signed.expires_at
 info = client.cdn.get_asset_info(signed.url, viewer_claims: { region: 'DE' })
+blurred = info.moderation_pending
 available = info.availability == 'available' && info.content.rendered&.kind
 tagged = uploaded.auto_tagging_status == 'done' && uploaded.alt_text
 trashed = client.assets.delete(updated.id).asset&.trashed_at
@@ -350,7 +352,7 @@ phrase = CalmLens::TestInputs.generate_media_code('violence', test_input_key)
 painted = CalmLens::TestInputs.paint_image('violence', test_input_key).png
 
 [decision, request_id, processing, failure, history, removal, format, camera, score, ages, matched_decision, raw, names, more,
- children, matched, expires, available, lens_width, url, renditions, embed, hls, bytes, webhook_status, webhook_test, earlier,
+ children, matched, expires, available, blurred, lens_width, url, renditions, embed, hls, bytes, webhook_status, webhook_test, earlier,
  author, completed, answered, fetched, signed_code, scored, phrase, painted, automated, decided_by, reviewer_note, regional, batched,
  webhook_actor, segments, lens_names, mode, token, flagged, webhook_facts, sampled_percent, custom_call, from_env, queued_review,
  mock_key_id, tagged, trashed, restored, trash, versions, rolled_back, bundle_state, completed_bundle, created_bundle, sub_asset_token]

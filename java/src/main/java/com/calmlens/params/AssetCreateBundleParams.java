@@ -27,6 +27,7 @@ public final class AssetCreateBundleParams extends ApiParams {
   private final @Nullable String externalId;
   private final @Nullable String externalUrl;
   private final @Nullable Patch<String> folderId;
+  private final @Nullable UploadFolderParams folder;
   private final @Nullable String uploaderId;
 
   private AssetCreateBundleParams(Builder builder) {
@@ -43,6 +44,7 @@ public final class AssetCreateBundleParams extends ApiParams {
     this.externalId = builder.externalId;
     this.externalUrl = builder.externalUrl;
     this.folderId = builder.folderId;
+    this.folder = builder.folder;
     this.uploaderId = builder.uploaderId;
   }
 
@@ -85,6 +87,9 @@ public final class AssetCreateBundleParams extends ApiParams {
   /** @return the folder of the bundle and its sub-assets: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getFolderId() { return java.util.Optional.ofNullable(folderId == null ? null : folderId.get()); }
 
+  /** @return the folder of the bundle and its sub-assets, by its path from the project's root, instead of the folder ID; empty when unset */
+  public java.util.Optional<UploadFolderParams> getFolder() { return java.util.Optional.ofNullable(folder); }
+
   /** @return the uploader to apply; empty when unset */
   public java.util.Optional<String> getUploaderId() { return java.util.Optional.ofNullable(uploaderId); }
 
@@ -108,6 +113,7 @@ public final class AssetCreateBundleParams extends ApiParams {
     private @Nullable String externalId;
     private @Nullable String externalUrl;
     private @Nullable Patch<String> folderId;
+    private @Nullable UploadFolderParams folder;
     private @Nullable String uploaderId;
 
     private Builder() {}
@@ -190,6 +196,16 @@ public final class AssetCreateBundleParams extends ApiParams {
      * @return this builder
      */
     public Builder clearFolderId() { this.folderId = Patch.clear(); return this; }
+
+    /**
+     * The folder to put the bundle and its sub-assets in, by its path from the project's root, instead of the folder ID.
+     * With {@code createIfMissing}, the folders that don't exist yet are created, which needs {@code
+     * folders:create}; without it, a missing folder is refused with {@code folder/not-found}.
+     *
+     * @param value the folder's path, and whether to create it; null unsets it
+     * @return this builder
+     */
+    public Builder setFolder(@Nullable UploadFolderParams value) { this.folder = value; return this; }
 
     /**
      * @param value the uploader to apply; null unsets it

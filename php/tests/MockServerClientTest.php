@@ -1572,6 +1572,36 @@ final class MockServerClientTest extends TestCase
     }
 
     /** A token signed with a bundle's ID (`parentId`, claim `p`) makes the browser's upload one of the bundle's sub-assets. */
+    public function testAnUploadNamesItsFolderByPath(): void
+    {
+        $client = (new MockServerClient())->client();
+        $upload = ['name' => 'a.png', 'content' => ['data' => 'png', 'type' => 'image/png']];
+        $made = $client->assets->create($upload + ['folder' => ['path' => ' users / 123 ', 'createIfMissing' => true]]);
+        self::assertSame('123', $client->folders->retrieve(['folderId' => $made->folderId])->name);
+        self::assertSame(200, $made->getLastResponse()?->status);
+        // Text, a bundle and the first part of an upload find the same folder.
+        $folder = ['path' => 'users/123'];
+        $bundle = $client->assets->create(['type' => 'bundle', 'name' => 'Post', 'folder' => $folder]);
+        $text = $client->text->classify(['text' => 'hi', 'folder' => $folder]);
+        $part = $client->assets->create(['name' => 'a.png', 'part' => $upload['content'] + ['isFinal' => true], 'folder' => $folder]);
+        self::assertSame(array_fill(0, 3, $made->folderId), [$bundle->folderId, $text->folderId, $part->folderId]);
+        $whole = $client->assets->createBundle(['name' => 'Post', 'folder' => ['path' => 'posts', 'createIfMissing' => true], 'subAssets' => [$upload]]);
+        self::assertSame('posts', $client->folders->retrieve(['folderId' => $whole->folderId])->name);
+        $uploader = $client->uploaders->create(['key' => 'avatars', 'name' => 'Avatars', 'folderId' => $made->folderId]);
+        foreach ([
+            [['parentId' => $bundle->id], ErrorCodes::BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, 'folder'],
+            [['uploaderId' => $uploader->id], ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, 'folder'],
+            [['folder' => ['path' => implode('/', array_fill(0, 11, 'a')), 'createIfMissing' => true]], ErrorCodes::VALIDATION_INVALID_REQUEST, null],
+        ] as [$options, $code, $field]) {
+            try {
+                $client->assets->create($options + $upload + ['folder' => $folder]);
+                self::fail("Expected $code");
+            } catch (CalmLensException $error) {
+                self::assertSame([$code, $field], [$error->errorCode, $error->details['field'] ?? null]);
+            }
+        }
+    }
+
     public function testABrowserUploadWithABundleTokenJoinsTheBundleAsASubAsset(): void
     {
         $mock = new MockServerClient();

@@ -17,6 +17,7 @@ module CalmLens
     # @option options [String] :name the `external_id` when one is given, else `text`
     # @option options [String] :author_id who wrote the text, as for {Assets#create}
     # @option options [Hash] :context earlier posts in the conversation, as for {Assets#create}
+    # @option options [Hash] :folder the folder to put the asset in, by its path, as for {Assets#create}
     # @return [Asset] show it to everyone only when `classification.moderation.decision` is
     #   `allowed` or `limited` (reduce the reach of `limited` content).
     def classify(**options)

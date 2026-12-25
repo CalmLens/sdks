@@ -991,6 +991,7 @@ const UPLOAD_OPTION_KEYS = [
   "parentId",
   "externalUrl",
   "folderId",
+  "folder",
   "uploaderId",
 ] as const;
 
@@ -1355,6 +1356,30 @@ const checkFolderName = (name: unknown): string => {
   if (trimmed.includes("/"))
     throw invalidField("validation/invalid-value", "name", trimmed, undefined, "slash");
   return trimmed;
+};
+
+/**
+ * An upload's `folder` as the API reads it: up to 10 folder names separated by slashes, sent
+ * instead of `folderId`.
+ */
+const checkUploadFolder = ({ folder, folderId }: UploadFields): void => {
+  if (folder === undefined || folder === null) return;
+  if (typeof folder !== "object" || Array.isArray(folder))
+    throw invalidField("validation/invalid-type", "folder", folder);
+  const { path, createIfMissing } = folder as { path?: unknown; createIfMissing?: unknown };
+  if (typeof path !== "string") throw invalidField("validation/invalid-type", "folder.path", path);
+  if (createIfMissing !== undefined && typeof createIfMissing !== "boolean")
+    throw invalidField("validation/invalid-type", "folder.createIfMissing", createIfMissing);
+  const names = path.split("/").map((name) => name.trim());
+  if (
+    names.length > 10 ||
+    names.some((name) => !name || name.length > 100 || name === "." || name === "..")
+  )
+    throw invalidField("validation/invalid-value", "folder.path", path);
+  if (folderId)
+    throw fail(API_ERROR_CODES.VALIDATION_INVALID_REQUEST, {
+      message: "Send either folderId or folder",
+    });
 };
 
 /**
@@ -2165,6 +2190,8 @@ interface UploadFields {
   parentId?: string | null;
   externalUrl?: string;
   folderId?: string;
+  /** The folder by its path, made with `createIfMissing`, instead of `folderId`. */
+  folder?: { path: string; createIfMissing?: boolean } | null;
   uploaderId?: string;
   /** Whether a reviewer must decide the upload before what it holds shows. */
   reviewHold?: boolean;
@@ -7012,6 +7039,7 @@ export class MockCalmLensApi {
   private async createAsset(request: MockRequest): Promise<Asset> {
     const sent = this.uploadFields(request);
     checkProcessingOptions(sent.processingOptions, "processingOptions");
+    checkUploadFolder(sent);
     const fields = this.applyUploader(sent);
     if (fields.type === "bundle") {
       // Like the API (privatePostUploadAsset.ts), a bundle can't be a sub-asset of another.
@@ -7046,7 +7074,7 @@ export class MockCalmLensApi {
       throw fail(API_ERROR_CODES.BUNDLE_TOO_MANY_SUB_ASSETS, {
         details: { limit: MAX_BUNDLE_SUB_ASSETS },
       });
-    for (const field of ["externalId", "overwrite", "folderId", "visibility"] as const) {
+    for (const field of ["externalId", "overwrite", "folderId", "folder", "visibility"] as const) {
       const value = sent[field];
       if (value !== undefined && value !== null && value !== false)
         throw fail(API_ERROR_CODES.BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, { details: { field } });
@@ -7097,6 +7125,9 @@ export class MockCalmLensApi {
       throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, {
         details: { field: "folderId" },
       });
+    }
+    if (uploader.folderId && fields.folder) {
+      throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, { details: { field: "folder" } });
     }
     if (fields.visibility && fields.visibility !== uploader.visibility) {
       throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, {
@@ -7193,7 +7224,9 @@ export class MockCalmLensApi {
         if (totalError) throw fail(totalError);
       }
     }
-    if (fields.folderId) await this.findOwnFolder(fields.folderId);
+    if (fields.folder && !fields.parentId)
+      fields = { ...fields, folderId: await this.findFolderPath(fields.folder) };
+    else if (fields.folderId) await this.findOwnFolder(fields.folderId);
     const { externalId, versionExternalId } = await this.resolveOverwriteExternalId(fields);
 
     const id = this.createId("asset");
@@ -8619,6 +8652,22 @@ export class MockCalmLensApi {
     return this.databaseStorage.updateFolder(updated);
   }
 
+  /** The folder at a path from the root, made with those above it when `createIfMissing` says so. */
+  private async findFolderPath(folder: { path: string; createIfMissing?: boolean }) {
+    let folderId: string | undefined;
+    for (const part of folder.path.split("/")) {
+      const name = part.trim();
+      const folders = await this.databaseStorage.listFolders(this.projectId);
+      const existing = folders.find(
+        (candidate) =>
+          (candidate.parentId ?? null) === (folderId ?? null) && candidate.name === name,
+      );
+      if (!existing && !folder.createIfMissing) throw fail(API_ERROR_CODES.FOLDER_NOT_FOUND);
+      folderId = (existing ?? (await this.createFolder({ name, parentId: folderId ?? null }))).id;
+    }
+    return folderId;
+  }
+
   private async resolveFolder(folderId: string): Promise<Folder | undefined> {
     const folder = await this.databaseStorage.getFolder(folderId);
     return folder && folder.projectId === this.projectId ? folder : undefined;
@@ -9754,6 +9803,13 @@ export class MockCalmLensApi {
       asset.content.status === "removed"
         ? "unavailable"
         : this.viewerAvailability(asset, claims).availability;
+    // One whose moderation failed waits for nothing.
+    const moderationPending =
+      availability === "unavailable" &&
+      asset.upload.status !== "uploading" &&
+      !asset.content.safetyHold &&
+      (asset.classification.status === "queued" || asset.classification.status === "processing") &&
+      this.toProjectSettings().settings.blockUnmoderatedAssets;
     const { content } = asset;
     const info = {
       id: asset.id,
@@ -9772,6 +9828,7 @@ export class MockCalmLensApi {
         captions: content.captions,
       },
       availability,
+      moderationPending,
     };
     const bytes = new TextEncoder().encode(JSON.stringify(info));
     return this.cdnResponse(request.method === "HEAD", bytes, url, {

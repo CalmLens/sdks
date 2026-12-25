@@ -1447,6 +1447,7 @@ final class MockApi {
       checkUploadSize(assetType(mime), mime, declared instanceof JsonPrimitive d && d.isNumber() ? d.getAsLong() : size, true);
     }
     checkProcessingOptions(o.get("processingOptions"), "processingOptions");
+    checkUploadFolder(o);
     if (str(o, "uploaderId") != null) {
       JsonElement declaredTotal = t.get("totalSizeInBytes");
       Long uploadSize = !rawUpload ? null : multipart && declaredTotal != null ? Long.valueOf(declaredTotal.getAsLong()) : Long.valueOf(size);
@@ -1468,7 +1469,10 @@ final class MockApi {
       if (!last && size < MIN_PART_BYTES) throw new Failure(ErrorCodes.UPLOAD_PAYLOAD_INVALID, "Multipart upload parts must be at least 5MiB except the final part.");
       if (!last) check(totalSizeError(total, size, false));
     }
-    if (str(o, "folderId") != null) folder(str(o, "folderId"));
+    if (o.get("folder") instanceof JsonObject path && !isSubAsset) {
+      o = o.deepCopy();
+      o.addProperty("folderId", findFolderPath(path, now));
+    } else if (str(o, "folderId") != null) folder(str(o, "folderId"));
     // Like the API (resolveOverwriteExternalId): without overwrite, an external ID another asset
     // holds is refused; with it, the upload only claims it, for settleVersion to take over once
     // the upload is approved.
@@ -1637,6 +1641,8 @@ final class MockApi {
     String uploaderFolder = str(uploader, "folderId"), folder = str(fields, "folderId");
     if (uploaderFolder != null && folder != null && !folder.equals(uploaderFolder))
       throw Failure.of(ErrorCodes.UPLOADER_FIELD_NOT_ALLOWED, Map.of("field", "folderId"));
+    if (uploaderFolder != null && fields.get("folder") instanceof JsonObject)
+      throw Failure.of(ErrorCodes.UPLOADER_FIELD_NOT_ALLOWED, Map.of("field", "folder"));
     String visibility = str(fields, "visibility");
     if (visibility != null && !visibility.equals(str(uploader, "visibility")))
       throw Failure.of(ErrorCodes.UPLOADER_FIELD_NOT_ALLOWED, Map.of("field", "visibility"));
@@ -1737,7 +1743,7 @@ final class MockApi {
     if (bundleSubAssets(bundle) >= MAX_BUNDLE_SUB_ASSETS)
       throw new Failure(ErrorCodes.BUNDLE_TOO_MANY_SUB_ASSETS, 409, "The bundle already has the most sub-assets a bundle takes (`details.limit`). Complete it,"
           + " or split the content into several bundles.", Map.of("limit", MAX_BUNDLE_SUB_ASSETS));
-    for (String field : List.of("externalId", "overwrite", "folderId", "visibility")) {
+    for (String field : List.of("externalId", "overwrite", "folderId", "folder", "visibility")) {
       JsonElement value = sent.get(field);
       if (value != null && !value.isJsonNull() && !(value instanceof JsonPrimitive flag && flag.isBoolean() && !flag.getAsBoolean()))
         throw new Failure(ErrorCodes.BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, 400, "A bundle's sub-asset can't have this field (`details.field`): a sub-asset is"
@@ -4245,6 +4251,50 @@ final class MockApi {
     if (name.equals(".") || name.equals("..")) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "name", value, "reserved", null);
     if (name.contains("/")) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "name", value, "slash", null);
     return name;
+  }
+
+  /** How deep a folder path given to an upload may go (MAX_FOLDER_PATH_DEPTH). */
+  private static final int MAX_FOLDER_PATH_DEPTH = 10;
+
+  /**
+   * An upload's {@code folder} as the API's schema reads it: up to 10 folder names separated by
+   * slashes, sent instead of {@code folderId}.
+   */
+  private static void checkUploadFolder(JsonObject fields) throws Failure {
+    JsonElement value = fields.get("folder");
+    if (value == null || value.isJsonNull()) return;
+    if (!(value instanceof JsonObject folder)) throw Failure.validation("validation/invalid-type", "folder", value);
+    JsonElement path = folder.get("path"), create = folder.get("createIfMissing");
+    if (!isString(path)) throw Failure.validation("validation/invalid-type", "folder.path", path);
+    if (create != null && !(create instanceof JsonPrimitive flag && flag.isBoolean()))
+      throw Failure.validation("validation/invalid-type", "folder.createIfMissing", create);
+    String[] names = path.getAsString().split("/", -1);
+    boolean valid = names.length <= MAX_FOLDER_PATH_DEPTH;
+    for (String part : names) {
+      String name = part.strip();
+      valid = valid && !name.isEmpty() && name.length() <= 100 && !name.equals(".") && !name.equals("..");
+    }
+    if (!valid) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "folder.path", path);
+    if (str(fields, "folderId") != null) throw new Failure(ErrorCodes.VALIDATION_INVALID_REQUEST, "Send either folderId or folder");
+  }
+
+  /** The ID of the folder at a path from the root, made with those above it when {@code createIfMissing} says so. */
+  private String findFolderPath(JsonObject folder, long now) throws Failure {
+    String parentId = null;
+    for (String part : str(folder, "path").split("/", -1)) {
+      String name = part.strip(), parent = parentId;
+      JsonObject found = projectFolders().stream()
+          .filter(f -> name.equals(str(f, "name")) && Objects.equals(str(f, "parentId"), parent)).findFirst().orElse(null);
+      if (found == null) {
+        if (!bool(folder, "createIfMissing")) throw new Failure(ErrorCodes.FOLDER_NOT_FOUND, "Folder not found");
+        JsonObject body = new JsonObject();
+        body.addProperty("name", name);
+        body.add("parentId", nullable(parent));
+        found = createFolder(body, now);
+      }
+      parentId = str(found, "id");
+    }
+    return parentId;
   }
 
   /**
@@ -6951,6 +7001,9 @@ final class MockApi {
           case AGE_RESTRICTED -> "age-restricted";
           case AVAILABLE -> "available";
         };
+    // One whose moderation failed waits for nothing.
+    boolean moderationPending = availability.equals("unavailable") && !held(asset)
+        && !"uploading".equals(str(asset.getAsJsonObject("upload"), "status")) && withheldUnmoderated(asset);
     JsonObject shown = new JsonObject();
     for (String key : List.of("format", "width", "height", "durationSeconds", "pageCount", "rendered", "preview", "hls", "captions"))
       shown.add(key, Objects.requireNonNullElse(content.get(key), JsonNull.INSTANCE));
@@ -6961,9 +7014,17 @@ final class MockApi {
     info.add("externalUrl", Objects.requireNonNullElse(asset.get("externalUrl"), JsonNull.INSTANCE));
     info.add("content", shown);
     info.addProperty("availability", availability);
+    info.addProperty("moderationPending", moderationPending);
     return served(request, Json.write(info).getBytes(StandardCharsets.UTF_8), "application/json",
         "Cache-Control", restricted ? "private, no-store" : "public, no-cache",
         "Cache-Tag", "asset-" + str(asset, "id"));
+  }
+
+  /** Whether an asset is still being moderated while the project's {@code blockUnmoderatedAssets} is on. */
+  private boolean withheldUnmoderated(JsonObject asset) {
+    String processing = str(asset.getAsJsonObject("classification"), "status");
+    return bool(toProjectSettings().getAsJsonObject("settings"), "blockUnmoderatedAssets")
+        && ("queued".equals(processing) || "processing".equals(processing));
   }
 
   /** What the viewer the claims describe may see of an asset that passed the delivery checks. */
@@ -6982,11 +7043,8 @@ final class MockApi {
    * connection, so it needs the claim.
    */
   private ViewerAvailability viewerAvailability(JsonObject asset, JsonObject claims) {
-    JsonObject settings = toProjectSettings().getAsJsonObject("settings");
     JsonObject classification = asset.getAsJsonObject("classification");
-    String processing = str(classification, "status");
-    if (bool(settings, "blockUnmoderatedAssets") && ("queued".equals(processing) || "processing".equals(processing)))
-      return ViewerAvailability.NOT_AVAILABLE;
+    if (withheldUnmoderated(asset)) return ViewerAvailability.NOT_AVAILABLE;
     if (unmetRule(asset)) return ViewerAvailability.NOT_AVAILABLE;
     JsonObject moderation = classification.getAsJsonObject("moderation");
     String status = str(moderation, "decision");

@@ -43,6 +43,11 @@ extension FakeAPI {
   }
 
   func createFolder(_ json: J) throws -> HTTPResponse {
+    // Like the API, a new folder is 201 Created.
+    respond(201, try storeFolder(json).copy())
+  }
+
+  func storeFolder(_ json: J) throws -> J {
     try checkFolderName(MockValidation.at(json, "name") ?? .null)
     if json["parentId"].truthy { try checkFolder(json["parentId"].string ?? "") }
     try uniqueName(json["name"], json["parentId"])
@@ -52,8 +57,19 @@ extension FakeAPI {
       ("name", json["name"].copy()), ("createdAt", J(time)), ("updatedAt", J(time)),
     ])
     state.folders[item["id"].string!] = item
-    // Like the API, a new folder is 201 Created.
-    return respond(201, item.copy())
+    return item
+  }
+
+  /// The ID of the folder at an upload `folder`'s path from the root, made with those above it when
+  /// its `createIfMissing` says so.
+  func findFolderPath(_ folder: J) throws -> J {
+    var parentId = J.null
+    for name in folderNames(folder["path"].string ?? "") {
+      let existing = projectFolders().first { $0["parentId"] == parentId && $0["name"].string == name }
+      if existing == nil, !folder["createIfMissing"].truthy { try fail(ErrorCodes.folderNotFound) }
+      parentId = try (existing ?? storeFolder(J([("name", J(name)), ("parentId", parentId)])))["id"]
+    }
+    return parentId
   }
 
   func moveFolder(_ item: J, _ parentId: J) throws -> J {

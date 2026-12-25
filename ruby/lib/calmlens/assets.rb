@@ -33,7 +33,7 @@ module CalmLens
     # an upload form for files. They never go in the URL, which proxies and servers log, and the
     # API refuses them there.
     UPLOAD_OPTION_KEYS = %w[name processingOptions visibility metadata tags altText authorId context externalId overwrite
-                            parentId externalUrl folderId uploaderId].freeze
+                            parentId externalUrl folderId folder uploaderId].freeze
     # The options of one of {#create_bundle}'s sub-assets: content or a URL, with the fields a sub-asset may
     # have. A sub-asset takes its bundle's folder and visibility and has no external ID of its own.
     BUNDLE_SUB_ASSET_OPTION_KEYS = %w[name content url sizeInBytes metadata tags altText authorId context processingOptions
@@ -415,6 +415,10 @@ module CalmLens
     # @option options [Hash] :context `{items: [{asset_id:}]}`, the earlier posts in the conversation,
     #   oldest first, as references to their assets in this project. CalmLens reads each post's text
     #   and author from its asset and uses the most recent ones it needs.
+    # @option options [Hash] :folder `{path: 'users/123', create_if_missing: true}`, the folder to put the
+    #   asset in, by its path from the project's root, instead of `folder_id`. With `create_if_missing`,
+    #   the folders that don't exist yet are created, which needs `folders:create`; without it, a
+    #   missing folder is refused with `folder/not-found`.
     # @option options [String] :uploader_id an uploader whose rules apply to the upload
 
     #   include it; an upload through an uploader takes the uploader's project

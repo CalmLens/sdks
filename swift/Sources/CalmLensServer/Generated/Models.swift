@@ -415,6 +415,7 @@ public struct AssetsCreateOptions: CalmLensModel {
   public var externalId: Nullable<String>?
   public var externalUrl: Nullable<String>?
   public var folderId: Nullable<String>?
+  public var folder: Nullable<AssetsCreateOptions.Folder>?
   public var authorId: Nullable<String>?
   public var context: Nullable<AssetsCreateOptions.Context>?
   public var overwrite: Nullable<Bool>?
@@ -424,7 +425,7 @@ public struct AssetsCreateOptions: CalmLensModel {
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(type: AssetsCreateOptions.AssetsCreateOptionsType? = nil, name: String, visibility: Nullable<Asset.Visibility>? = nil, metadata: Nullable<JSONValue>? = nil, tags: Nullable<[String]>? = nil, altText: Nullable<String>? = nil, externalId: Nullable<String>? = nil, externalUrl: Nullable<String>? = nil, folderId: Nullable<String>? = nil, authorId: Nullable<String>? = nil, context: Nullable<AssetsCreateOptions.Context>? = nil, overwrite: Nullable<Bool>? = nil, parentId: Nullable<String>? = nil, uploaderId: Nullable<String>? = nil, processingOptions: Nullable<AssetsCreateOptions.ProcessingOptions>? = nil) {
+  public init(type: AssetsCreateOptions.AssetsCreateOptionsType? = nil, name: String, visibility: Nullable<Asset.Visibility>? = nil, metadata: Nullable<JSONValue>? = nil, tags: Nullable<[String]>? = nil, altText: Nullable<String>? = nil, externalId: Nullable<String>? = nil, externalUrl: Nullable<String>? = nil, folderId: Nullable<String>? = nil, folder: Nullable<AssetsCreateOptions.Folder>? = nil, authorId: Nullable<String>? = nil, context: Nullable<AssetsCreateOptions.Context>? = nil, overwrite: Nullable<Bool>? = nil, parentId: Nullable<String>? = nil, uploaderId: Nullable<String>? = nil, processingOptions: Nullable<AssetsCreateOptions.ProcessingOptions>? = nil) {
     self.type = type
     self.name = name
     self.visibility = visibility
@@ -434,6 +435,7 @@ public struct AssetsCreateOptions: CalmLensModel {
     self.externalId = externalId
     self.externalUrl = externalUrl
     self.folderId = folderId
+    self.folder = folder
     self.authorId = authorId
     self.context = context
     self.overwrite = overwrite
@@ -442,7 +444,7 @@ public struct AssetsCreateOptions: CalmLensModel {
     self.processingOptions = processingOptions
   }
 
-  public static let knownKeys: Set<String> = ["type", "name", "visibility", "metadata", "tags", "altText", "externalId", "externalUrl", "folderId", "authorId", "context", "overwrite", "parentId", "uploaderId", "processingOptions"]
+  public static let knownKeys: Set<String> = ["type", "name", "visibility", "metadata", "tags", "altText", "externalId", "externalUrl", "folderId", "folder", "authorId", "context", "overwrite", "parentId", "uploaderId", "processingOptions"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -455,6 +457,7 @@ public struct AssetsCreateOptions: CalmLensModel {
     self.externalId = try container.decodeNullable(String.self, forKey: "externalId")
     self.externalUrl = try container.decodeNullable(String.self, forKey: "externalUrl")
     self.folderId = try container.decodeNullable(String.self, forKey: "folderId")
+    self.folder = try container.decodeNullable(AssetsCreateOptions.Folder.self, forKey: "folder")
     self.authorId = try container.decodeNullable(String.self, forKey: "authorId")
     self.context = try container.decodeNullable(AssetsCreateOptions.Context.self, forKey: "context")
     self.overwrite = try container.decodeNullable(Bool.self, forKey: "overwrite")
@@ -475,6 +478,7 @@ public struct AssetsCreateOptions: CalmLensModel {
     try container.encodeNullable(self.externalId, forKey: "externalId")
     try container.encodeNullable(self.externalUrl, forKey: "externalUrl")
     try container.encodeNullable(self.folderId, forKey: "folderId")
+    try container.encodeNullable(self.folder, forKey: "folder")
     try container.encodeNullable(self.authorId, forKey: "authorId")
     try container.encodeNullable(self.context, forKey: "context")
     try container.encodeNullable(self.overwrite, forKey: "overwrite")
@@ -2644,16 +2648,16 @@ public struct Folder: CalmLensResult {
 }
 
 public struct FolderPage: CalmLensResult {
-  public var items: [Folder]
+  public var items: [CalmLensServer.Folder]
   public var nextCursor: String?
   public var hasMore: Bool
-  public var ancestors: [Folder]
+  public var ancestors: [CalmLensServer.Folder]
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(items: [Folder], nextCursor: String? = nil, hasMore: Bool, ancestors: [Folder]) {
+  public init(items: [CalmLensServer.Folder], nextCursor: String? = nil, hasMore: Bool, ancestors: [CalmLensServer.Folder]) {
     self.items = items
     self.nextCursor = nextCursor
     self.hasMore = hasMore
@@ -2664,10 +2668,10 @@ public struct FolderPage: CalmLensResult {
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
-    self.items = try container.decode([Folder].self, forKey: "items")
+    self.items = try container.decode([CalmLensServer.Folder].self, forKey: "items")
     self.nextCursor = try container.decodeIfPresent(String.self, forKey: "nextCursor")
     self.hasMore = try container.decode(Bool.self, forKey: "hasMore")
-    self.ancestors = try container.decode([Folder].self, forKey: "ancestors")
+    self.ancestors = try container.decode([CalmLensServer.Folder].self, forKey: "ancestors")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
 
@@ -5000,6 +5004,7 @@ public struct TextClassifyOptions: CalmLensModel {
   public var externalId: Nullable<String>?
   public var externalUrl: Nullable<String>?
   public var folderId: Nullable<String>?
+  public var folder: Nullable<AssetsCreateOptions.Folder>?
   public var authorId: Nullable<String>?
   public var context: Nullable<AssetsCreateOptions.Context>?
   public var overwrite: Nullable<Bool>?
@@ -5009,7 +5014,7 @@ public struct TextClassifyOptions: CalmLensModel {
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(type: AssetsCreateOptions.AssetsCreateOptionsType? = nil, name: String? = nil, visibility: Nullable<Asset.Visibility>? = nil, metadata: Nullable<JSONValue>? = nil, tags: Nullable<[String]>? = nil, altText: Nullable<String>? = nil, externalId: Nullable<String>? = nil, externalUrl: Nullable<String>? = nil, folderId: Nullable<String>? = nil, authorId: Nullable<String>? = nil, context: Nullable<AssetsCreateOptions.Context>? = nil, overwrite: Nullable<Bool>? = nil, parentId: Nullable<String>? = nil, uploaderId: Nullable<String>? = nil, processingOptions: Nullable<AssetsCreateOptions.ProcessingOptions>? = nil) {
+  public init(type: AssetsCreateOptions.AssetsCreateOptionsType? = nil, name: String? = nil, visibility: Nullable<Asset.Visibility>? = nil, metadata: Nullable<JSONValue>? = nil, tags: Nullable<[String]>? = nil, altText: Nullable<String>? = nil, externalId: Nullable<String>? = nil, externalUrl: Nullable<String>? = nil, folderId: Nullable<String>? = nil, folder: Nullable<AssetsCreateOptions.Folder>? = nil, authorId: Nullable<String>? = nil, context: Nullable<AssetsCreateOptions.Context>? = nil, overwrite: Nullable<Bool>? = nil, parentId: Nullable<String>? = nil, uploaderId: Nullable<String>? = nil, processingOptions: Nullable<AssetsCreateOptions.ProcessingOptions>? = nil) {
     self.type = type
     self.name = name
     self.visibility = visibility
@@ -5019,6 +5024,7 @@ public struct TextClassifyOptions: CalmLensModel {
     self.externalId = externalId
     self.externalUrl = externalUrl
     self.folderId = folderId
+    self.folder = folder
     self.authorId = authorId
     self.context = context
     self.overwrite = overwrite
@@ -5027,7 +5033,7 @@ public struct TextClassifyOptions: CalmLensModel {
     self.processingOptions = processingOptions
   }
 
-  public static let knownKeys: Set<String> = ["type", "name", "visibility", "metadata", "tags", "altText", "externalId", "externalUrl", "folderId", "authorId", "context", "overwrite", "parentId", "uploaderId", "processingOptions"]
+  public static let knownKeys: Set<String> = ["type", "name", "visibility", "metadata", "tags", "altText", "externalId", "externalUrl", "folderId", "folder", "authorId", "context", "overwrite", "parentId", "uploaderId", "processingOptions"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -5040,6 +5046,7 @@ public struct TextClassifyOptions: CalmLensModel {
     self.externalId = try container.decodeNullable(String.self, forKey: "externalId")
     self.externalUrl = try container.decodeNullable(String.self, forKey: "externalUrl")
     self.folderId = try container.decodeNullable(String.self, forKey: "folderId")
+    self.folder = try container.decodeNullable(AssetsCreateOptions.Folder.self, forKey: "folder")
     self.authorId = try container.decodeNullable(String.self, forKey: "authorId")
     self.context = try container.decodeNullable(AssetsCreateOptions.Context.self, forKey: "context")
     self.overwrite = try container.decodeNullable(Bool.self, forKey: "overwrite")
@@ -5060,6 +5067,7 @@ public struct TextClassifyOptions: CalmLensModel {
     try container.encodeNullable(self.externalId, forKey: "externalId")
     try container.encodeNullable(self.externalUrl, forKey: "externalUrl")
     try container.encodeNullable(self.folderId, forKey: "folderId")
+    try container.encodeNullable(self.folder, forKey: "folder")
     try container.encodeNullable(self.authorId, forKey: "authorId")
     try container.encodeNullable(self.context, forKey: "context")
     try container.encodeNullable(self.overwrite, forKey: "overwrite")
@@ -6012,6 +6020,34 @@ extension AssetsCreateOptions {
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
       try container.encode(self.items, forKey: "items")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+
+  public struct Folder: CalmLensModel {
+    public var path: String
+    public var createIfMissing: Bool?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(path: String, createIfMissing: Bool? = nil) {
+      self.path = path
+      self.createIfMissing = createIfMissing
+    }
+
+    public static let knownKeys: Set<String> = ["path", "createIfMissing"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.path = try container.decode(String.self, forKey: "path")
+      self.createIfMissing = try container.decodeIfPresent(Bool.self, forKey: "createIfMissing")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encode(self.path, forKey: "path")
+      try container.encodeIfPresent(self.createIfMissing, forKey: "createIfMissing")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }

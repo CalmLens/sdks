@@ -994,6 +994,41 @@ class StatefulMockTest {
         () -> mock.receiveBrowserUpload("upl_00000000000000000000", MockCalmLensServerClient.BrowserUpload.of("me.png", PNG, "image/png"))).getCode());
   }
 
+  /** An upload's folder path goes in an upload form's options and with createBundle, and is refused where the API refuses it. */
+  @Test void anUploadNamesItsFolderByPath() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    var assets = mock.client().assets();
+    java.util.function.Function<String, UploadFolderParams> folder = path -> UploadFolderParams.builder().setPath(path).setCreateIfMissing(true).build();
+    Optional<String> made = assets.create(kept("a.png").setFolder(folder.apply("users / 123")).build()).getFolderId();
+    Folder person = mock.client().folders().retrieve(made.orElseThrow());
+    assertEquals("123", person.getName());
+    assertEquals("users", mock.client().folders().retrieve(person.getParentId().orElseThrow()).getName());
+    assertEquals(made, assets.createBundle(AssetCreateBundleParams.builder().setName("Post").setFolder(folder.apply("users/123"))
+        .setSubAssets(List.of(BundleSubAssetParams.builder().setName("b.png").setContent(Content.bytes(PNG, "image/png")).build())).build()).getFolderId());
+    assertEquals(made, mock.client().text().classify(TextClassifyParams.builder().setText("hello").setFolder(folder.apply("users/123")).build()).getFolderId());
+
+    for (String path : List.of("", "/a", "a/", "a//b", "a/../b", "a".repeat(101), "a" + "/a".repeat(10))) {
+      ApiException refused = assertThrows(ApiException.class, () -> assets.create(kept("c.png").setFolder(folder.apply(path)).build()), path);
+      assertEquals(ErrorCodes.VALIDATION_INVALID_REQUEST, refused.getCode());
+      assertTrue(refused.getMessage().contains("folder.path"), refused.getMessage());
+    }
+    assertEquals(ErrorCodes.VALIDATION_INVALID_REQUEST, assertThrows(ApiException.class,
+        () -> assets.create(kept("c.png").setFolder(folder.apply("a")).setFolderId(person.getId()).build())).getCode());
+
+    Asset open = assets.create(AssetCreateParams.builder().setType(AssetCreateType.BUNDLE).setName("Open").build());
+    ApiException subAsset = assertThrows(ApiException.class, () -> assets.create(
+        AssetCreateParams.builder().setName("c.png").setContent(Content.bytes(PNG, "image/png")).setParentId(open.getId()).setFolder(folder.apply("a")).build()));
+    assertEquals(ErrorCodes.BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, subAsset.getCode());
+    assertEquals("folder", subAsset.getDetails().get("field"));
+    List<Uploader> uploaders = mock.client().uploaders().ensure(List.of(
+        uploader("own", "Own").setFolderId(person.getId()).build(), uploader("none", "None").build())).getUploaders();
+    ApiException fixed = assertThrows(ApiException.class,
+        () -> assets.create(kept("c.png").setUploaderId(uploaders.get(0).getId()).setFolder(folder.apply("a")).build()));
+    assertEquals(ErrorCodes.UPLOADER_FIELD_NOT_ALLOWED, fixed.getCode());
+    assertEquals("folder", fixed.getDetails().get("field"));
+    assertEquals(made, assets.create(kept("d.png").setUploaderId(uploaders.get(1).getId()).setFolder(folder.apply("users/123")).build()).getFolderId());
+  }
+
   @Test void anUploaderWithoutAFolderKeepsTheUploadsOwn() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     Folder folder = mock.client().folders().create(FolderCreateParams.builder().setName("Own").build());

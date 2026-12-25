@@ -15,10 +15,10 @@ final class OptionKeys
 {
     public const KEYS = [
         'assets.batch' => ['assetIds', 'folderId', 'metadata', 'operation', 'tags', 'visibility'],
-        'assets.classify' => ['altText', 'authorId', 'content', 'context', 'externalId', 'externalUrl', 'folderId', 'isFinal', 'metadata', 'name', 'overwrite', 'parentId', 'part', 'processingOptions', 'sizeInBytes', 'tags', 'totalSizeInBytes', 'type', 'uploaderId', 'url', 'visibility'],
+        'assets.classify' => ['altText', 'authorId', 'content', 'context', 'externalId', 'externalUrl', 'folder', 'folderId', 'isFinal', 'metadata', 'name', 'overwrite', 'parentId', 'part', 'processingOptions', 'sizeInBytes', 'tags', 'totalSizeInBytes', 'type', 'uploaderId', 'url', 'visibility'],
         'assets.classifyFeatures' => ['assetId', 'features'],
         'assets.completeBundle' => ['assetId'],
-        'assets.create' => ['altText', 'authorId', 'content', 'context', 'externalId', 'externalUrl', 'folderId', 'isFinal', 'metadata', 'name', 'overwrite', 'parentId', 'part', 'processingOptions', 'sizeInBytes', 'tags', 'totalSizeInBytes', 'type', 'uploaderId', 'url', 'visibility'],
+        'assets.create' => ['altText', 'authorId', 'content', 'context', 'externalId', 'externalUrl', 'folder', 'folderId', 'isFinal', 'metadata', 'name', 'overwrite', 'parentId', 'part', 'processingOptions', 'sizeInBytes', 'tags', 'totalSizeInBytes', 'type', 'uploaderId', 'url', 'visibility'],
         'assets.decide' => ['assetId', 'categories', 'confirmPurge', 'decision', 'note', 'reason'],
         'assets.delete' => ['assetId', 'permanent'],
         'assets.each' => ['accept', 'cursor', 'filter', 'folderId', 'pageSize', 'sort', 'trashed', 'uploaderId'],
@@ -114,7 +114,7 @@ final class OptionKeys
         'shareLinks.list' => ['cursor', 'folderId', 'pageSize'],
         'shareLinks.retrieve' => ['shareLinkId'],
         'shareLinks.update' => ['allowDownload', 'excludeAiSafetyFlagged', 'expiresAt', 'maxDownloads', 'message', 'notifyCreator', 'password', 'shareLinkId', 'title'],
-        'text.classify' => ['altText', 'authorId', 'context', 'externalId', 'externalUrl', 'folderId', 'metadata', 'name', 'overwrite', 'parentId', 'processingOptions', 'tags', 'text', 'uploaderId', 'visibility'],
+        'text.classify' => ['altText', 'authorId', 'context', 'externalId', 'externalUrl', 'folder', 'folderId', 'metadata', 'name', 'overwrite', 'parentId', 'processingOptions', 'tags', 'text', 'uploaderId', 'visibility'],
         'threads.create' => ['key', 'members', 'namespace', 'premoderation', 'title', 'url', 'visibility'],
         'threads.delete' => ['threadId'],
         'threads.list' => ['cursor', 'key', 'keys', 'memberId', 'namespace', 'pageSize', 'status', 'visibility'],
@@ -135,8 +135,8 @@ final class OptionKeys
      */
     public const NULLABLE = [
         'assets.batch' => ['folderId'],
-        'assets.classify' => ['altText', 'authorId', 'context', 'externalId', 'folderId', 'metadata', 'overwrite', 'parentId', 'processingOptions', 'tags', 'uploaderId', 'visibility'],
-        'assets.create' => ['altText', 'authorId', 'context', 'externalId', 'folderId', 'metadata', 'overwrite', 'parentId', 'processingOptions', 'tags', 'uploaderId', 'visibility'],
+        'assets.classify' => ['altText', 'authorId', 'context', 'externalId', 'folder', 'folderId', 'metadata', 'overwrite', 'parentId', 'processingOptions', 'tags', 'uploaderId', 'visibility'],
+        'assets.create' => ['altText', 'authorId', 'context', 'externalId', 'folder', 'folderId', 'metadata', 'overwrite', 'parentId', 'processingOptions', 'tags', 'uploaderId', 'visibility'],
         'assets.each' => ['filter', 'folderId'],
         'assets.list' => ['filter', 'folderId'],
         'assets.move' => ['folderId'],
@@ -152,7 +152,7 @@ final class OptionKeys
         'metadataFields.update' => ['description'],
         'shareLinks.create' => ['expiresAt', 'maxDownloads'],
         'shareLinks.update' => ['expiresAt', 'maxDownloads', 'message', 'password', 'title'],
-        'text.classify' => ['altText', 'authorId', 'context', 'externalId', 'folderId', 'metadata', 'overwrite', 'parentId', 'processingOptions', 'tags', 'uploaderId', 'visibility'],
+        'text.classify' => ['altText', 'authorId', 'context', 'externalId', 'folder', 'folderId', 'metadata', 'overwrite', 'parentId', 'processingOptions', 'tags', 'uploaderId', 'visibility'],
         'threads.create' => ['premoderation', 'title', 'url'],
         'threads.update' => ['premoderation', 'title', 'url'],
         'uploaders.create' => ['allowedContentTypes', 'byType', 'dailyUploadLimit', 'folderId', 'maxSizeInBytes', 'policyId', 'processingOptions'],

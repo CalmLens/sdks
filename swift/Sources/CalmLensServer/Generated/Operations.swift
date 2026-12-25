@@ -377,7 +377,7 @@ extension CalmLensServerClient.Folders {
   }
 
   /// Every item of `list`, fetching each page as the loop reaches it.
-  public func iterate(_ options: FoldersListOptions = .init(), requestOptions: RequestOptions = .init()) -> CalmLensPages<Folder> {
+  public func iterate(_ options: FoldersListOptions = .init(), requestOptions: RequestOptions = .init()) -> CalmLensPages<CalmLensServer.Folder> {
     CalmLensPages(firstCursor: options.cursor) { cursor in
       var options = options
       options.cursor = cursor

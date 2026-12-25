@@ -4,10 +4,10 @@
 /** The option keys each `CalmLensServerClient` method sends to the API. */
 export const SERVER_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "assets.batch": ["assetIds", "folderId", "metadata", "operation", "tags", "visibility"],
-  "assets.classify": ["altText", "authorId", "content", "context", "externalId", "externalUrl", "folderId", "isFinal", "metadata", "name", "overwrite", "parentId", "part", "processingOptions", "sizeInBytes", "tags", "totalSizeInBytes", "type", "uploaderId", "url", "visibility"],
+  "assets.classify": ["altText", "authorId", "content", "context", "externalId", "externalUrl", "folder", "folderId", "isFinal", "metadata", "name", "overwrite", "parentId", "part", "processingOptions", "sizeInBytes", "tags", "totalSizeInBytes", "type", "uploaderId", "url", "visibility"],
   "assets.classifyFeatures": ["assetId", "features"],
   "assets.completeBundle": ["assetId"],
-  "assets.create": ["altText", "authorId", "content", "context", "externalId", "externalUrl", "folderId", "isFinal", "metadata", "name", "overwrite", "parentId", "part", "processingOptions", "sizeInBytes", "tags", "totalSizeInBytes", "type", "uploaderId", "url", "visibility"],
+  "assets.create": ["altText", "authorId", "content", "context", "externalId", "externalUrl", "folder", "folderId", "isFinal", "metadata", "name", "overwrite", "parentId", "part", "processingOptions", "sizeInBytes", "tags", "totalSizeInBytes", "type", "uploaderId", "url", "visibility"],
   "assets.decide": ["assetId", "categories", "confirmPurge", "decision", "note", "reason"],
   "assets.delete": ["assetId", "permanent"],
   "assets.eachVersion": ["assetId", "cursor", "pageSize"],
@@ -93,7 +93,7 @@ export const SERVER_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "shareLinks.list": ["cursor", "folderId", "pageSize"],
   "shareLinks.retrieve": ["shareLinkId"],
   "shareLinks.update": ["allowDownload", "excludeAiSafetyFlagged", "expiresAt", "maxDownloads", "message", "notifyCreator", "password", "shareLinkId", "title"],
-  "text.classify": ["altText", "authorId", "context", "externalId", "externalUrl", "folderId", "metadata", "name", "overwrite", "parentId", "processingOptions", "tags", "text", "uploaderId", "visibility"],
+  "text.classify": ["altText", "authorId", "context", "externalId", "externalUrl", "folder", "folderId", "metadata", "name", "overwrite", "parentId", "processingOptions", "tags", "text", "uploaderId", "visibility"],
   "threads.create": ["key", "members", "namespace", "premoderation", "title", "url", "visibility"],
   "threads.delete": ["threadId"],
   "threads.list": ["cursor", "key", "keys", "memberId", "namespace", "pageSize", "status", "visibility"],
@@ -121,8 +121,8 @@ export const APP_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
  */
 export const NULLABLE_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "assets.batch": ["folderId"],
-  "assets.classify": ["altText", "authorId", "context", "externalId", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "tags", "uploaderId", "visibility"],
-  "assets.create": ["altText", "authorId", "context", "externalId", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "tags", "uploaderId", "visibility"],
+  "assets.classify": ["altText", "authorId", "context", "externalId", "folder", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "tags", "uploaderId", "visibility"],
+  "assets.create": ["altText", "authorId", "context", "externalId", "folder", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "tags", "uploaderId", "visibility"],
   "assets.list": ["filter", "folderId"],
   "assets.move": ["folderId"],
   "assets.update": ["altText", "autoTags", "externalId", "externalUrl", "metadata", "tags", "visibility"],
@@ -137,7 +137,7 @@ export const NULLABLE_OPTION_KEYS: Readonly<Record<string, readonly string[]>> =
   "metadataFields.update": ["description"],
   "shareLinks.create": ["expiresAt", "maxDownloads"],
   "shareLinks.update": ["expiresAt", "maxDownloads", "message", "password", "title"],
-  "text.classify": ["altText", "authorId", "context", "externalId", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "tags", "uploaderId", "visibility"],
+  "text.classify": ["altText", "authorId", "context", "externalId", "folder", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "tags", "uploaderId", "visibility"],
   "threads.create": ["premoderation", "title", "url"],
   "threads.update": ["premoderation", "title", "url"],
   "uploaders.create": ["allowedContentTypes", "byType", "dailyUploadLimit", "folderId", "maxSizeInBytes", "policyId", "processingOptions"],

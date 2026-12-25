@@ -65,6 +65,7 @@ declare const ASSET_INFO_SCHEMA: zod.ZodObject<{
     available: "available";
     unavailable: "unavailable";
   }>;
+  moderationPending: zod.ZodBoolean;
   id: zod.ZodString;
   projectId: zod.ZodString;
   externalUrl: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;

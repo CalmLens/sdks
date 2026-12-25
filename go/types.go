@@ -1628,6 +1628,10 @@ type SubmitAssetOptions struct {
 	ParentID    *string `json:"parentId,omitempty"`
 	ExternalURL *string `json:"externalUrl,omitempty"`
 	FolderID    *string `json:"folderId,omitempty"`
+	// Folder is the folder to put the asset in, by its path from the project's root, instead of
+	// FolderID. With CreateIfMissing, the folders that don't exist yet are created, which needs
+	// folders:create; without it, a missing folder is refused with CodeFolderNotFound.
+	Folder *UploadFolder `json:"folder,omitempty"`
 	// UploaderID applies an uploader: its folder, visibility, file types, size limit,
 	// moderation policy and processing options apply to the upload. ProcessingOptions, when
 	// set, replace the uploader's.
@@ -1636,6 +1640,15 @@ type SubmitAssetOptions struct {
 	// (Part), so CalmLens can reject an upload that could never complete before storing it.
 	TotalSizeInBytes *int64 `json:"totalSizeInBytes,omitempty"`
 	Params           `json:"-"`
+}
+
+// UploadFolder names a folder by its path, such as users/123.
+type UploadFolder struct {
+	// Path is the folder names from the project's root down, separated by slashes: up to 10 levels.
+	// Names match exactly, including their case.
+	Path string `json:"path"`
+	// CreateIfMissing creates the folders in Path that don't exist yet.
+	CreateIfMissing bool `json:"createIfMissing,omitempty"`
 }
 
 // CreateBundleOptions describes a bundle for Assets.CreateBundle: the bundle's own fields, which
@@ -1653,7 +1666,9 @@ type CreateBundleOptions struct {
 	ExternalID  *string
 	ExternalURL *string
 	// FolderID is the bundle's folder; the sub-assets take it.
-	FolderID   *string
+	FolderID *string
+	// Folder is the bundle's folder by its path, instead of FolderID, as in SubmitAssetOptions.
+	Folder     *UploadFolder
 	UploaderID *string
 	// SubAssets are the bundle's sub-assets, uploaded in order: 1 to 20 of them.
 	SubAssets []BundleSubAsset
@@ -2565,6 +2580,8 @@ type ClassifyTextOptions struct {
 	ParentID    *string
 	ExternalURL *string
 	FolderID    *string
+	// Folder works as in SubmitAssetOptions.
+	Folder *UploadFolder
 	// ProjectID works as in SubmitAssetOptions.
 	UploaderID *string
 	Params     `json:"-"`

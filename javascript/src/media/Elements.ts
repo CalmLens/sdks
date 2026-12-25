@@ -3,6 +3,7 @@
 // shadow DOM), so the stylesheet and your own CSS apply.
 
 import type { CdnTransform, ViewerClaims } from "../client/CalmLensTypes";
+import { type AttachedImage, type AttachImageOptions, attachImage } from "../ui/AttachImage";
 import {
   BaseElement,
   type CustomElementAttributes,
@@ -16,12 +17,7 @@ import {
   upgradeProperties,
 } from "../ui/ElementUtils";
 import type { WidgetIcons } from "../ui/Icons";
-import {
-  getImageView,
-  IMAGE_PLACEHOLDER_PROPERTY,
-  type ImageOptions,
-  placeholderCssValue,
-} from "../ui/Image";
+import type { ImageOptions } from "../ui/Image";
 import { MediaStreamPlayer } from "../ui/MediaStream";
 import type { CalmLensMessages } from "../ui/Messages";
 import type { PickedAsset, PickerFetch, PickerPage, PickerTokenSource } from "../ui/picker/Api";
@@ -106,6 +102,7 @@ export class CalmLensImageElement extends BaseElement {
 
   #upgrading = false;
   #image?: HTMLImageElement;
+  #attached?: AttachedImage;
 
   get src(): string {
     return this.getAttribute("src") ?? "";
@@ -220,19 +217,29 @@ export class CalmLensImageElement extends BaseElement {
     this.#render();
   }
 
+  disconnectedCallback() {
+    this.#detach();
+  }
+
   attributeChangedCallback() {
     if (!this.#upgrading) this.#render();
+  }
+
+  #detach() {
+    this.#attached?.destroy();
+    this.#attached = undefined;
   }
 
   #render() {
     if (!this.isConnected) return;
     const src = this.getAttribute("src");
     if (!src) {
+      this.#detach();
       this.replaceChildren();
       this.#image = undefined;
       return;
     }
-    const view = getImageView({
+    const options: AttachImageOptions = {
       src,
       alt: this.alt,
       widths: this.widths,
@@ -245,34 +252,17 @@ export class CalmLensImageElement extends BaseElement {
       fetchPriority: this.fetchPriority,
       placeholder: this.placeholder,
       viewerClaims: this.viewerClaims,
-    });
-    let image = this.#image;
-    if (!image) {
-      image = document.createElement("img");
-      image.setAttribute("data-cl-widget", "image");
-      image.addEventListener("load", () => {
-        image!.dataset.clLoaded = "";
-        dispatchElementEvent(this, "calmlens-load");
-      });
-      image.addEventListener("error", () => dispatchElementEvent(this, "calmlens-error"));
-      this.#image = image;
-      this.replaceChildren(image);
+      onLoad: () => dispatchElementEvent(this, "calmlens-load"),
+      onError: () => dispatchElementEvent(this, "calmlens-error"),
+    };
+    if (this.#attached) {
+      this.#attached.update(options);
+      return;
     }
-    // `loading` and `sizes` go before `srcset` and `src`, so a lazy image isn't fetched eagerly.
-    setStringAttr(image, "loading", view.loading);
-    setStringAttr(image, "decoding", view.decoding);
-    setStringAttr(image, "fetchpriority", view.fetchPriority);
-    setNumberAttr(image, "width", view.width);
-    setNumberAttr(image, "height", view.height);
-    setStringAttr(image, "alt", this.alt);
-    setStringAttr(image, "sizes", view.sizes);
-    if (image.getAttribute("src") !== view.src) delete image.dataset.clLoaded;
-    setStringAttr(image, "srcset", view.srcSet);
-    setStringAttr(image, "src", view.src);
-    if (view.placeholderUrl) {
-      image.style.setProperty(IMAGE_PLACEHOLDER_PROPERTY, placeholderCssValue(view.placeholderUrl));
-    } else image.style.removeProperty(IMAGE_PLACEHOLDER_PROPERTY);
-    if (image.complete && image.naturalWidth > 0) image.dataset.clLoaded = "";
+    this.#image ??= document.createElement("img");
+    this.#image.setAttribute("data-cl-widget", "image");
+    this.#attached = attachImage(this.#image, options);
+    if (this.#image.parentNode !== this) this.replaceChildren(this.#image);
   }
 }
 

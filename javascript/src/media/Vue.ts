@@ -22,6 +22,7 @@ import {
 } from "../ui/Image";
 import { MediaStreamPlayer } from "../ui/MediaStream";
 import type { CalmLensMessages } from "../ui/Messages";
+import { hasFailed, PendingImage } from "../ui/PendingImage";
 import type { PickedAsset, PickerFetch, PickerPage, PickerTokenSource } from "../ui/picker/Api";
 import { createMediaPicker, type MediaPicker, type MediaPickerOptions } from "../ui/picker/Widget";
 import { renderPickerPreview } from "../ui/ServerPreview";
@@ -55,22 +56,30 @@ export const CalmLensImage = /* @__PURE__ */ defineComponent({
   setup(props, { emit, expose }) {
     const provided = useCalmLensProvided();
     const image = ref<HTMLImageElement>();
-    const markLoaded = () => {
-      const current = image.value;
-      if (!current) return;
-      if (current.complete && current.naturalWidth > 0) current.dataset.clLoaded = "";
-      else delete current.dataset.clLoaded;
-    };
-    onMounted(markLoaded);
-    watch(() => props.src, markLoaded, { flush: "post" });
-    expose({ element: image });
-    return () => {
+    const pending = new PendingImage();
+    const getView = () => {
       const defaults = provided?.value;
       const viewerClaims =
         defaults?.viewerClaims || props.viewerClaims
           ? { ...defaults?.viewerClaims, ...props.viewerClaims }
           : undefined;
-      const view = getImageView({ ...(props as ImageOptions), viewerClaims });
+      return getImageView({ ...(props as ImageOptions), viewerClaims });
+    };
+    const markLoaded = () => {
+      pending.stop();
+      const current = image.value;
+      if (!current) return;
+      if (current.complete && current.naturalWidth > 0) current.dataset.clLoaded = "";
+      else delete current.dataset.clLoaded;
+      // One that failed before hydration fires no `error`.
+      if (hasFailed(current)) pending.failed(current, getView());
+    };
+    onMounted(markLoaded);
+    watch(() => getView().src, markLoaded, { flush: "post" });
+    onBeforeUnmount(() => pending.stop());
+    expose({ element: image });
+    return () => {
+      const view = getView();
       return h("img", {
         ref: image,
         "data-cl-widget": "image",
@@ -87,10 +96,15 @@ export const CalmLensImage = /* @__PURE__ */ defineComponent({
           ? { [IMAGE_PLACEHOLDER_PROPERTY]: placeholderCssValue(view.placeholderUrl) }
           : undefined,
         onLoad: (event: Event) => {
+          if (pending.waiting) return;
           (event.currentTarget as HTMLImageElement).dataset.clLoaded = "";
           emit("load", event);
         },
-        onError: (event: Event) => emit("error", event),
+        onError: (event: Event) => {
+          if (pending.waiting) return;
+          pending.failed(event.currentTarget as HTMLImageElement, view);
+          emit("error", event);
+        },
       });
     };
   },

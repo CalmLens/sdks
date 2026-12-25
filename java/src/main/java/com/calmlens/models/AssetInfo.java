@@ -15,6 +15,7 @@ public final class AssetInfo extends CalmLensObject {
   private String externalUrl;
   @Required private AssetInfoContent content;
   @Required private AssetAvailability availability;
+  private Boolean moderationPending;
 
   private AssetInfo() {}
 
@@ -35,4 +36,7 @@ public final class AssetInfo extends CalmLensObject {
 
   /** @return whether the viewer the request's claims describe can see it; the CDN's resources refuse exactly what it refuses */
   public AssetAvailability getAvailability() { return required(availability, "availability"); }
+
+  /** @return whether the content is unavailable only until its moderation finishes; its blurred placeholder is served meanwhile. False when the response lacks it */
+  public boolean getModerationPending() { return Boolean.TRUE.equals(moderationPending); }
 }

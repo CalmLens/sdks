@@ -374,12 +374,15 @@ _INT_QUERY = {"pageSize", "partNumber", "sizeInBytes", "totalSizeInBytes", "revi
 _BOOL_QUERY = {"wait", "isFinal", "trashed", "includeTrashed", "permanent"}
 #: The asset fields an upload carries in its body: the API refuses them in the query string.
 _UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "altText", "authorId",
-                       "context", "externalId", "overwrite", "parentId", "externalUrl", "folderId", "uploaderId")
+                       "context", "externalId", "overwrite", "parentId", "externalUrl", "folderId", "folder",
+                       "uploaderId")
 _MIB = 1024 * 1024
 #: Like the API (BUNDLE_OPEN_MS): how long a bundle stays open for sub-assets, in milliseconds.
 _BUNDLE_OPEN_MS = 60 * 60 * 1000
 #: Like the API (MAX_BUNDLE_SUB_ASSETS): the most sub-assets a bundle takes.
 _MAX_BUNDLE_SUB_ASSETS = 20
+#: Like the API (MAX_FOLDER_PATH_DEPTH): the most folder names in an upload's ``folder`` path.
+_MAX_FOLDER_PATH_DEPTH = 10
 
 
 def _classifies_in_background(asset: Mapping[str, Any]) -> bool:
@@ -1473,6 +1476,26 @@ def _folder_name(name: Any) -> str:
     if "/" in trimmed:
         raise _invalid_field("validation/invalid-value", "name", trimmed, variant="slash")
     return trimmed
+
+
+def _check_upload_folder(options: Mapping[str, Any]) -> None:
+    """An upload's ``folder`` as the API reads it: up to 10 folder names separated by slashes, sent
+    instead of ``folderId``."""
+    folder = options.get("folder")
+    if folder is None:
+        return
+    if not isinstance(folder, dict):
+        raise _invalid_field("validation/invalid-type", "folder", folder)
+    path = folder.get("path", _ABSENT)
+    if not isinstance(path, str):
+        raise _invalid_field("validation/invalid-type", "folder.path", path)
+    if "createIfMissing" in folder and not isinstance(folder["createIfMissing"], bool):
+        raise _invalid_field("validation/invalid-type", "folder.createIfMissing", folder["createIfMissing"])
+    names = [name.strip() for name in path.split("/")]
+    if len(names) > _MAX_FOLDER_PATH_DEPTH or any(not name or len(name) > 100 or name in (".", "..") for name in names):
+        raise _invalid_field("validation/invalid-value", "folder.path", path)
+    if options.get("folderId"):
+        raise _Failure(error_codes.VALIDATION_INVALID_REQUEST, "Send either folderId or folder")
 
 
 def _sane_name(name: Any, path: str) -> str:
@@ -3265,6 +3288,27 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _Failure(error_codes.FOLDER_NOT_FOUND)
         return folder
 
+    def _create_folder(self, name: str, parent_id: str | None, now: int) -> dict[str, Any]:
+        folder: dict[str, Any] = {"id": self.create_id("fldr"), "projectId": self.project_id,
+                                  "parentId": parent_id, "name": name, "createdAt": now, "updatedAt": now}
+        self.database_storage.folders[folder["id"]] = folder
+        return folder
+
+    def _folder_at_path(self, folder: Mapping[str, Any], now: int) -> str:
+        """The ID of the folder at a checked path from the root, made with those above it when
+        ``createIfMissing`` says so."""
+        parent_id: str | None = None
+        for part in folder["path"].split("/"):
+            name = part.strip()
+            found = next((item for item in self._project_folders()
+                          if item.get("parentId") == parent_id and item["name"] == name), None)
+            if found is None:
+                if not folder.get("createIfMissing"):
+                    raise _Failure(error_codes.FOLDER_NOT_FOUND)
+                found = self._create_folder(name, parent_id, now)
+            parent_id = found["id"]
+        return cast(str, parent_id)
+
     def _asset(self, asset_id: str, include_trashed: bool = False) -> dict[str, Any]:
         """The project's asset with this ID. Like the API (uzeAssetWithAccessOrThrow), an asset in
         the trash acts as deleted unless ``include_trashed`` asks for it: only the trash's own
@@ -3386,10 +3430,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if body.get("parentId"):
                 self._folder(body["parentId"])
             self._unique(name, body.get("parentId"))
-            folder: dict[str, Any] = {"id": self.create_id("fldr"), "projectId": self.project_id,
-                                      "parentId": body.get("parentId"), "name": name, "createdAt": now, "updatedAt": now}
-            self.database_storage.folders[folder["id"]] = folder
-            return folder
+            return self._create_folder(name, body.get("parentId"), now)
         if resource == "policy":
             self._ensure_policies()
             if method == "GET":
@@ -3622,6 +3663,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                       raw: bytes | None, now: int) -> dict[str, Any]:
         options, content, multipart, final, total = self._upload_fields(upload, content_type, query, body, raw)
         _check_processing_options(options.get("processingOptions"))
+        _check_upload_folder(options)
         # Like the API's schema, the sizes and a first part's number are whole numbers from 1, read
         # as numbers (in the query of an upload form, or the JSON body).
         sizes = query if upload in ("content", "part") else body
@@ -3688,7 +3730,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if content is not None:
             declared = body.get("sizeInBytes") if upload not in ("content", "part") else query.get("sizeInBytes")
             self._check_payload_size(_query_number(declared), len(content), multipart, final)
-        if options.get("folderId"):
+        if options.get("folder") and parent_id is None:
+            options = {**options, "folderId": self._folder_at_path(options["folder"], now)}
+        elif options.get("folderId"):
             self._folder(options["folderId"])
         external_id, version_external_id = self._resolve_overwrite_external_id(options)
         # ``wait=false`` queues the upload; ``wait=true`` waits for its decision. A bundle's sub-assets are
@@ -3796,7 +3840,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _Failure(error_codes.BUNDLE_CLOSED, details={"status": status})
         if sum(1 for asset in self._project_assets() if asset.get("parentId") == bundle["id"]) >= _MAX_BUNDLE_SUB_ASSETS:
             raise _Failure(error_codes.BUNDLE_TOO_MANY_SUB_ASSETS, details={"limit": _MAX_BUNDLE_SUB_ASSETS})
-        for name in ("externalId", "overwrite", "folderId", "visibility"):
+        for name in ("externalId", "overwrite", "folderId", "folder", "visibility"):
             value = sent.get(name)
             if value is not None and value is not False:
                 raise _Failure(error_codes.BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, details={"field": name})
@@ -3846,6 +3890,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         settings = self._project_settings_view()["settings"]
         if uploader["folderId"] and options.get("folderId") and options["folderId"] != uploader["folderId"]:
             raise _Failure(error_codes.UPLOADER_FIELD_NOT_ALLOWED, details={"field": "folderId"})
+        if uploader["folderId"] and options.get("folder"):
+            raise _Failure(error_codes.UPLOADER_FIELD_NOT_ALLOWED, details={"field": "folder"})
         if options.get("visibility") and options["visibility"] != uploader["visibility"]:
             raise _Failure(error_codes.UPLOADER_FIELD_NOT_ALLOWED, details={"field": "visibility"})
         # Like the API, replacing an asset by external ID is the uploader's to allow.
@@ -6747,7 +6793,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "externalUrl": asset.get("externalUrl"),
                 "content": {key: content.get(key) for key in (
                     "format", "width", "height", "durationSeconds", "pageCount", "rendered", "preview", "hls", "captions")},
-                "availability": availability}
+                "availability": availability,
+                # One whose moderation failed waits for nothing.
+                "moderationPending": (availability == "unavailable" and asset["upload"]["status"] != "uploading"
+                                      and not content.get("safetyHold") and self._withholds_unmoderated(asset))}
         return self._cdn_response(method, _json(info).encode("utf-8"), {
             "Content-Type": "application/json", "Cache-Control": "private, no-store" if restricted else "public, no-cache",
             "Cache-Tag": f"asset-{asset['id']}"})

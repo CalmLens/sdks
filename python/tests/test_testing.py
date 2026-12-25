@@ -730,6 +730,31 @@ class MockTests(unittest.TestCase):
         self.assertEqual([c.assets.retrieve(asset_id=a.id).folder_id for a in (parent, child, grandchild)],
                          [None, None, None])
 
+    def test_an_upload_names_its_folder_by_path(self):
+        c = self.client
+        upload = {"name": "a.png", "content": {"data": b"png", "type": "image/png"}}
+        made = c.assets.create(**upload, folder={"path": " users / 123 ", "create_if_missing": True})
+        self.assertEqual(c.folders.retrieve(folder_id=made.folder_id).name, "123")
+        # Text, a bundle and the first part of an upload find the same folder.
+        folder = {"path": "users/123"}
+        self.assertEqual(c.text.classify(text="hi", folder=folder).folder_id, made.folder_id)
+        bundle = c.assets.create(name="post", type="bundle", folder=folder)
+        self.assertEqual(bundle.folder_id, made.folder_id)
+        part = c.assets.create(name="a.png", part={**upload["content"], "isFinal": True}, folder=folder)
+        self.assertEqual(part.folder_id, made.folder_id)
+        whole = c.assets.create_bundle(name="post", folder={"path": "posts", "create_if_missing": True},
+                                       sub_assets=[upload])
+        self.assertEqual(c.folders.retrieve(folder_id=whole.folder_id).name, "posts")
+        uploader = c.uploaders.create(key="avatars", name="Avatars", folder_id=made.folder_id)
+        for options, code, field in (
+                ({"parent_id": bundle.id}, error_codes.BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, "folder"),
+                ({"uploader_id": uploader.id}, error_codes.UPLOADER_FIELD_NOT_ALLOWED, "folder"),
+                ({"folder": {"path": "/".join("a" * 11), "create_if_missing": True}},
+                 error_codes.VALIDATION_INVALID_REQUEST, None)):
+            with self.subTest(code=code), self.assertRaises(CalmLensAPIError) as raised:
+                c.assets.create(**{**upload, "folder": folder, **options})
+            self.assertEqual((raised.exception.code, raised.exception.details.get("field")), (code, field))
+
     def test_find_similar_finds_nothing_and_refuses_what_the_api_refuses(self):
         c = self.client
         asset = c.assets.classify(name="a", content={"plainText": "a", "type": "text/plain"})

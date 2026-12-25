@@ -1505,11 +1505,24 @@ export interface SubmitAssetCommonOptions extends IdempotencyOptions {
   externalUrl?: string;
   folderId?: string | null;
   /**
+   * The folder to put the asset in, by its path from the project's root, instead of `folderId`.
+   * With `createIfMissing`, the folders that don't exist yet are created, which needs
+   * `folders:create`; without it, a missing folder is refused with `folder/not-found`.
+   */
+  folder?: UploadFolder | null;
+  /**
    * An uploader whose folder, visibility, file types, size limit, moderation policy and
    * processing options apply. `processingOptions` override individual settings. Omitted or null values inherit.
    */
   uploaderId?: string;
   isFinal?: never;
+}
+
+/** A folder named by its path, such as `users/123`. */
+export interface UploadFolder {
+  path: string;
+  /** Create the folders in `path` that don't exist yet. Defaults to `false`. */
+  createIfMissing?: boolean;
 }
 
 /**
@@ -1567,6 +1580,7 @@ export type BundleSubAssetOptions = Omit<
   | "externalId"
   | "overwrite"
   | "folderId"
+  | "folder"
   | "visibility"
   | "parentId"
   | "uploaderId"

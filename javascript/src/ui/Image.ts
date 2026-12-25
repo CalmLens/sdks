@@ -39,7 +39,7 @@ export interface ImageOptions {
   /** The image's fetch priority; `high` for the page's largest image. */
   fetchPriority?: "high" | "low" | "auto";
   /**
-   * What shows while the image loads: `blur` (the default), the asset's blurred placeholder from
+   * What shows while the image loads, and while its asset is still being moderated: `blur` (the default), the asset's blurred placeholder from
    * the CDN; a ThumbHash or a URL of your own; or `none`.
    */
   placeholder?: "blur" | "none" | (string & {});
@@ -57,6 +57,8 @@ export interface ImageView {
   loading?: "lazy";
   decoding: "async";
   fetchPriority?: "high" | "low" | "auto";
+  /** Where the CDN says whether the asset can be seen yet. */
+  infoUrl: string;
   /** Shown behind the image until it loads, as the `--calmlens-placeholder` custom property. */
   placeholderUrl?: string;
 }
@@ -200,6 +202,7 @@ export const getImageView = (options: ImageOptions): ImageView => {
     loading: options.eager ? undefined : "lazy",
     decoding: "async",
     fetchPriority: options.fetchPriority,
+    infoUrl: appendAssetLocation(base, { resource: "info", viewerClaims: claims }),
     placeholderUrl: placeholderOf(options.placeholder ?? "blur", base, claims),
   };
 };

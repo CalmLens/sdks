@@ -397,7 +397,12 @@ module CalmLens
               captions: ['captions', [:model, 'CalmLens::Asset::Content::Captions']])
     end
 
+    # Whether the content is unavailable only until its moderation finishes. Its blurred placeholder
+    # is served meanwhile. `false` when an older response lacks it.
+    def moderation_pending = self[:moderation_pending] || false
+
     declare(id: ['id', nil], project_id: ['projectId', nil], type: ['type', nil], external_url: ['externalUrl', nil],
-            content: ['content', [:model, 'CalmLens::AssetInfo::Content']], availability: ['availability', nil])
+            content: ['content', [:model, 'CalmLens::AssetInfo::Content']], availability: ['availability', nil],
+            moderation_pending: ['moderationPending', nil])
   end
 end

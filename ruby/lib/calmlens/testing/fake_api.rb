@@ -219,7 +219,9 @@ module CalmLens
       # unless it is completed. The mock doesn't expire bundles: they stay open until completed.
       BUNDLE_OPEN_MS = 3_600_000
       # The fields an upload joining a bundle may not set, checked in this order.
-      BUNDLE_SUB_ASSET_FIELDS_NOT_ALLOWED = %w[externalId overwrite folderId visibility].freeze
+      BUNDLE_SUB_ASSET_FIELDS_NOT_ALLOWED = %w[externalId overwrite folderId folder visibility].freeze
+      # Like the API (MAX_FOLDER_PATH_DEPTH): an upload's `folder` path has at most this many names.
+      MAX_FOLDER_PATH_DEPTH = 10
       # The ThumbHash the mock gives every processed asset's preview, standing in for one computed
       # from its pixels. The `placeholder` resource serves it as a PNG, like the CDN.
       THUMBHASH = '1QcSHQRnh493V4dIh4eXh1h4kJUI'
@@ -2338,7 +2340,11 @@ module CalmLens
       def new_asset(options, url:, data:, open:, type:)
         options = as_bundle_sub_asset(options) if options['parentId']
         check_upload(options)
-        check_folder(options['folderId']) if options['folderId']
+        if options['folder'] && !options['parentId']
+          options = options.merge('folderId' => folder_at_path(options['folder']))
+        elsif options['folderId']
+          check_folder(options['folderId'])
+        end
         external_id, version_external_id = resolve_overwrite_external_id(options)
         now = @now.call
         mime = options['contentType'].to_s
@@ -2543,6 +2549,7 @@ module CalmLens
       # project's projects.
       def apply_uploader(fields, data = nil)
         check_processing_options(fields['processingOptions'])
+        check_upload_folder(fields)
         return fields unless fields['uploaderId']
 
         uploader = @uploaders.values.find { |item| item['id'] == fields['uploaderId'] }
@@ -2561,6 +2568,7 @@ module CalmLens
         if uploader['folderId'] && fields['folderId'] && fields['folderId'] != uploader['folderId']
           fail!(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, details: { 'field' => 'folderId' })
         end
+        fail!(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, details: { 'field' => 'folder' }) if uploader['folderId'] && fields['folder']
         if fields['visibility'] && fields['visibility'] != uploader['visibility']
           fail!(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, details: { 'field' => 'visibility' })
         end
@@ -3442,6 +3450,37 @@ module CalmLens
         end
       end
 
+      # An upload's `folder` as the API reads it: up to 10 folder names separated by slashes, sent
+      # instead of `folderId`.
+      def check_upload_folder(fields)
+        folder = fields['folder']
+        return if folder.nil?
+
+        invalid!('validation/invalid-type', 'folder', folder) unless folder.is_a?(Hash)
+        path = MockValidation.at(folder, 'path')
+        invalid!('validation/invalid-type', 'folder.path', path) unless path.is_a?(String)
+        create = folder.fetch('createIfMissing', false)
+        invalid!('validation/invalid-type', 'folder.createIfMissing', create) unless [true, false].include?(create)
+        names = folder_names(path)
+        if names.length > MAX_FOLDER_PATH_DEPTH || names.any? { |name| name.empty? || name.length > 100 || %w[. ..].include?(name) }
+          invalid!('validation/invalid-value', 'folder.path', path)
+        end
+        fail!(ErrorCodes::VALIDATION_INVALID_REQUEST, 'Send either folderId or folder') if fields['folderId']
+      end
+
+      # An empty path is one empty name, which String#split leaves out.
+      def folder_names(path) = path.empty? ? [''] : path.split('/', -1).map(&:strip)
+
+      # The ID of the folder at a checked path from the root, made with those above it when
+      # `createIfMissing` says so.
+      def folder_at_path(folder)
+        folder_names(folder['path']).reduce(nil) do |parent_id, name|
+          found = project_folders.find { |item| item['parentId'] == parent_id && item['name'] == name }
+          fail!(ErrorCodes::FOLDER_NOT_FOUND) unless found || folder['createIfMissing']
+          (found || store_folder(name, parent_id))['id']
+        end
+      end
+
       def check_folder(id)
         item = @state.folders[id]
         fail!(ErrorCodes::FOLDER_NOT_FOUND) unless item && item['projectId'] == @project_id
@@ -3458,12 +3497,15 @@ module CalmLens
         check_folder_name(MockValidation.at(json, 'name'))
         check_folder(json['parentId']) if json['parentId']
         unique_name(json['name'], json['parentId'])
+        # Like the API, a new folder is 201 Created.
+        respond(201, deep_copy(store_folder(json['name'], json['parentId'])))
+      end
+
+      def store_folder(name, parent_id)
         now = @now.call
-        item = { 'id' => @create_id.call('fldr'), 'projectId' => @project_id, 'parentId' => json['parentId'], 'name' => json['name'],
+        item = { 'id' => @create_id.call('fldr'), 'projectId' => @project_id, 'parentId' => parent_id, 'name' => name,
                  'createdAt' => now, 'updatedAt' => now }
         @state.folders[item['id']] = item
-        # Like the API, a new folder is 201 Created.
-        respond(201, deep_copy(item))
       end
 
       def move_folder(item, parent_id)
@@ -5069,9 +5111,10 @@ module CalmLens
         return not_available if restricted && !authorised
 
         claims = MockViewerClaims.parse(params['viewerClaims'])
+        available = availability(item, claims)
         body = { 'id' => item['id'], 'projectId' => item['projectId'], 'type' => item['type'], 'externalUrl' => item['externalUrl'],
                  'content' => item['content'].slice(*%w[format width height durationSeconds pageCount rendered preview hls captions]),
-                 'availability' => availability(item, claims) }
+                 'availability' => available, 'moderationPending' => available == 'unavailable' && awaits_moderation?(item) }
         cdn_response(method, JSON.generate(body), { 'content-type' => 'application/json',
                                                     'cache-control' => restricted ? 'private, no-store' : 'public, no-cache',
                                                     'cache-tag' => "asset-#{item['id']}" })
@@ -5098,6 +5141,12 @@ module CalmLens
       def moderation_pending?(item)
         %w[queued processing].include?(item['classification']['status']) &&
           show_project_settings['settings']['blockUnmoderatedAssets'] == true
+      end
+
+      # Whether an unavailable asset is so only until its moderation finishes. One whose moderation
+      # failed waits for nothing.
+      def awaits_moderation?(item)
+        item['upload']['status'] != 'uploading' && !item['content']['safetyHold'] && moderation_pending?(item)
       end
 
       # The moderation status that applies to the viewer the claims describe (Jurisdiction.ts,

@@ -131,6 +131,7 @@ namespace CalmLens;
  *     base64?: string, data?: string|open-resource|\Psr\Http\Message\StreamInterface,
  *     bytes?: string|open-resource|\Psr\Http\Message\StreamInterface, type: string, sizeInBytes?: int,
  * }
+ * @phpstan-type UploadFolder array{path: string, createIfMissing?: bool}
  * @phpstan-type UploadPart array{
  *     plainText?: string, base64?: string, data?: string|open-resource|\Psr\Http\Message\StreamInterface,
  *     bytes?: string|open-resource|\Psr\Http\Message\StreamInterface, type?: string, sizeInBytes?: int,

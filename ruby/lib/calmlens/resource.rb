@@ -19,8 +19,8 @@ module CalmLens
     # beside a request's; Internal::OPTION_KEYS, generated from the API, has the rest.
     LOCAL_OPTION_KEYS = {
       'assets.createBundle' => %w[
-        authorId context externalId externalUrl folderId metadata name processingOptions subAssets tags uploaderId
-        visibility
+        authorId context externalId externalUrl folder folderId metadata name processingOptions subAssets tags
+        uploaderId visibility
       ].freeze,
       'assets.waitForDecision' => %w[assetId timeout].freeze,
       'cdn.getAssetUrl' => %w[assetId externalId lens projectId resource transform viewerClaims].freeze,

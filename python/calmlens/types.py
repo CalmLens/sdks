@@ -57,7 +57,7 @@ __all__ = [
     "SemanticStatus", "ServeInit", "SignedAssetUrl", "StoredExtractedText", "SignedClientToken", "Visibility",
     "WebhookEventPayload", "ImageTransformRedaction", "TextRegion", "DetectedQrCode", "DetectedLink", "EvaluatedLinkDetectionResult", "LinkDetectionResult",
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
-    "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorAvatar", "AuthorProfile", "Author", "AuthorPage", "UploadAuthor",
+    "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorAvatar", "AuthorProfile", "Author", "AuthorPage", "UploadAuthor", "UploadFolder",
     "AuthorSignalKind", "AuthorSignalOutcome", "AuthorSignal", "AuthorSignalList", "HumanCheckMode",
     "DiscussionPremoderation", "DiscussionSort", "DiscussionThreadStatus", "DiscussionThreadVisibility", "DiscussionPostStatus", "DiscussionImportStatus", "PostAttachmentType", "SiteColorScheme", "SiteThemePalette", "SiteTheme", "DiscussionSignIn", "DiscussionSettings", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "ShareLinkStatus", "ShareLink", "ShareLinkPage", "DiscussionSignInParams", "SiteThemePaletteParams", "SiteThemeParams", "DiscussionSettingsParams", "DiscussionSignInPatch", "DiscussionSettingsPatch", "SiteThemePalettePatch", "SiteThemePatch", "DiscussionImportThreadParams", "DiscussionImportAuthorParams", "DiscussionImportAttachmentParams", "DiscussionImportLineParams", "DiscussionImportFailure", "DiscussionImportResult", "DiscussionThread", "DiscussionThreadPage", "PostAuthor", "PostAttachment", "DiscussionPost", "DiscussionPostPage", "ExportedPost", "ExportedLike", "AuthorExport", "SignClientTokenReadOptions", "SignClientTokenUploadOptions", "SignClientTokenAuthorOptions", "PolicyPresetId", "CategoryPolicySettings", "ProfanityPolicySettings", "ProfanityPolicySettingsParams", "ProfanityPolicySettingsPatch", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
@@ -522,6 +522,18 @@ class MetadataItemParams(TypedDict):
 
 #: Custom metadata values by field ID (or legacy ``[{id, value}]`` entries).
 MetadataInput = Union[Mapping[str, Any], List[MetadataItemParams]]
+
+
+class _UploadFolderRequired(TypedDict):
+    path: str
+
+
+class UploadFolder(_UploadFolderRequired, total=False):
+    """A folder named by its path from the project's root, such as ``users/123``: an upload's
+    ``folder``, instead of its ``folder_id``."""
+    #: Create the folders in ``path`` that don't exist yet, which needs ``folders:create``. Defaults
+    #: to false: a missing folder is refused with ``folder/not-found``.
+    create_if_missing: bool
 
 
 class BundleSubAssetParams(_BundleSubAssetRequired, total=False):
@@ -1403,8 +1415,15 @@ class AssetInfo(CalmLensObject):
     type: AssetType
     content: AssetInfoContent
     availability: AssetAvailability
+    #: Whether the content is unavailable only until its moderation finishes. Its blurred placeholder
+    #: is served meanwhile. ``False`` when an older response lacks it.
+    moderation_pending: bool
     #: A website asset's page.
     external_url: Optional[str]
+
+    def _field(self, name: str) -> Any:
+        value = super()._field(name)
+        return False if name == "moderation_pending" and value is None else value
 
 
 # ---- Folders ----------------------------------------------------------------------------------

@@ -10,8 +10,8 @@ use super::discussions::{
 };
 use super::Backend;
 use super::{
-    bounded, check_sane_name, cursor_ordering, fail, keyset_page, merge_patch, query_validation,
-    text, unknown_field, validation, IssueCode, Outcome,
+    bounded, check_sane_name, check_upload_folder, cursor_ordering, fail, keyset_page, merge_patch,
+    query_validation, text, unknown_field, validation, IssueCode, Outcome,
 };
 use crate::error::ErrorCode;
 use crate::file_types::{largest_by_file_type, matches_file_type};
@@ -362,6 +362,7 @@ impl Backend {
         size: Option<u64>,
     ) -> Outcome<()> {
         check_processing_options(options.get("processingOptions"), "processingOptions")?;
+        check_upload_folder(options)?;
         let Some(id) = options.get("uploaderId").and_then(Value::as_str) else {
             return Ok(());
         };
@@ -387,6 +388,12 @@ impl Backend {
             .into_iter()
             .filter(|field| !uploader[*field].is_null())
             .find(|field| differs(field))
+            .or_else(|| {
+                let named = options
+                    .get("folder")
+                    .is_some_and(|folder| !folder.is_null());
+                (named && !uploader["folderId"].is_null()).then_some("folder")
+            })
             // Like the API, replacing an asset by external ID is the uploader's to allow.
             .or_else(|| {
                 (options.get("overwrite") == Some(&Value::Bool(true))
