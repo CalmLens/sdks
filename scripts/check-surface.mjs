@@ -133,7 +133,13 @@ export function declarationExports(source) {
 }
 
 const gitRunner = (cwd) => (args) =>
-  execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  execFileSync("git", args, {
+    cwd,
+    encoding: "utf8",
+    // The bundled declarations are over Node's 1 MiB default.
+    maxBuffer: 1 << 28,
+    stdio: ["ignore", "pipe", "ignore"],
+  });
 
 /** Reads a file at a commit, or from the working tree when `ref` is undefined. */
 function reader(cwd, ref) {
