@@ -9,9 +9,7 @@ import { testdata } from "./testdata";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type Content =
-  | { bytesBase64: string }
-  | { fill: { byte: number; length: number } }
-  | { text: string };
+  { bytesBase64: string } | { fill: { byte: number; length: number } } | { text: string };
 
 interface Exchange {
   request: {

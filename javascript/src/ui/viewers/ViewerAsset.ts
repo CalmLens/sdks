@@ -63,13 +63,7 @@ export interface ViewerAsset {
  * `none` when there is nothing to show yet.
  */
 export type AssetViewerKind =
-  | "image"
-  | "website"
-  | "text"
-  | "document"
-  | "spreadsheet"
-  | "media"
-  | "none";
+  "image" | "website" | "text" | "document" | "spreadsheet" | "media" | "none";
 
 /** Spreadsheet MIME types, as `content.format` reports them (compared lower-cased). */
 const SPREADSHEET_FORMATS = new Set([

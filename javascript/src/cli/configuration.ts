@@ -524,13 +524,7 @@ const canonical = (value: unknown): string =>
 const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
 
 export type ChangeKind =
-  | "project"
-  | "policy"
-  | "assignment"
-  | "metadataField"
-  | "settings"
-  | "lens"
-  | "uploader";
+  "project" | "policy" | "assignment" | "metadataField" | "settings" | "lens" | "uploader";
 
 export interface Change {
   kind: ChangeKind;

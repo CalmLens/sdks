@@ -11,10 +11,7 @@ import * as vue from "../src/vue";
 import ChangingWidget from "./ChangingWidget.svelte";
 
 export type WidgetName =
-  | "CalmLensChat"
-  | "CalmLensReportDialog"
-  | "CalmLensPhotoEditor"
-  | "CalmLensReviewQueue";
+  "CalmLensChat" | "CalmLensReportDialog" | "CalmLensPhotoEditor" | "CalmLensReviewQueue";
 
 export interface MountedBinding {
   container: HTMLElement;

@@ -8,13 +8,7 @@ import { MOCK_CATEGORIES, MOCK_QUALIFIERS } from "./MockClassification";
  * removes the content).
  */
 export type MockAssetOutcome =
-  | "pending"
-  | "failed"
-  | "allowed"
-  | "limited"
-  | "age-restricted"
-  | "blocked"
-  | "purged";
+  "pending" | "failed" | "allowed" | "limited" | "age-restricted" | "blocked" | "purged";
 
 const OUTCOMES: readonly MockAssetOutcome[] = [
   "pending",

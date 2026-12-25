@@ -12,7 +12,7 @@
     "swift"
   ],
   "devDependencies": {
-    "@biomejs/biome": "^2.5.15",
+    "@biomejs/biome": "^2.6.12",
     "@changesets/cli": "^3.0.3",
     "dev-pad": "^0.5.0"
   },

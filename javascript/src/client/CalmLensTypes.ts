@@ -159,8 +159,7 @@ export type AssetClassificationStatus = KnownAssetClassificationStatus | (string
  * `free-upload-text-limit`, `media-limit`, `uploads-paused`, `too-many-items`, `website-unavailable` or `processing-error`.
  */
 export type AssetClassificationFailureReason =
-  | NonNullable<SharedAssetClassification["failureReason"]>
-  | (string & {});
+  NonNullable<SharedAssetClassification["failureReason"]> | (string & {});
 /**
  * The moderation decision in force, which also decides delivery: `pending`, then `allowed`,
  * `limited` (delivered like `allowed`, but marked so your app can reduce its reach, such as
@@ -945,8 +944,7 @@ export type AssetAvailability = AssetInfo["availability"];
 
 /** An asset, by its ID or by the external ID it was uploaded with: exactly one of them. */
 export type CdnAssetReference =
-  | { assetId: string; externalId?: undefined }
-  | { externalId: string; assetId?: undefined };
+  { assetId: string; externalId?: undefined } | { externalId: string; assetId?: undefined };
 
 /** A resource beneath an asset URL, with its selector and viewer claims. */
 export interface CdnAssetLocation {

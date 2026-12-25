@@ -76,9 +76,7 @@ export interface UploadItem<F extends UploadFile = UploadFile> {
 
 /** Why an upload doesn't meet its uploader's face rule, which is also its message's key. */
 export type UnmetRequirement =
-  | "face-detection/too-few"
-  | "face-detection/too-many"
-  | "face-detection/not-evaluated";
+  "face-detection/too-few" | "face-detection/too-many" | "face-detection/not-evaluated";
 
 export interface UploadNotice {
   readonly code: "file/too-many" | "file/directory";

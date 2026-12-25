@@ -224,9 +224,7 @@ const LIVE_BATCH_MS = 80;
 type DraftKey = "root" | `reply:${string}` | `edit:${string}` | `report:${string}`;
 
 type SignInStep =
-  | { step: "idle" }
-  | { step: "email" }
-  | { step: "code"; email: string; sent: boolean };
+  { step: "idle" } | { step: "email" } | { step: "code"; email: string; sent: boolean };
 
 const isVisible = (comment: WidgetPost) =>
   comment.status === "published" || comment.status === "limited";
