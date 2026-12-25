@@ -100,6 +100,13 @@ const locate = (root: HTMLElement, id: string): Element | null => {
         return find(`${part("chat-note")} button`, item);
       case "report":
         return find(part("chat-report"), item);
+      case "react":
+        return index === undefined
+          ? find(part("chat-react"), item)
+          : (item?.querySelectorAll(`${part("chat-reaction-choices")} button`)[Number(index)] ??
+              null);
+      case "reactions":
+        return find(part("chat-reactions"), item);
       case "attachment":
         return bubble?.querySelectorAll("img, video, audio, a")[Number(index)] ?? null;
       default:
@@ -245,6 +252,9 @@ const mount = (uiCase: UiCase) => {
           ...when("onRetry", idOnly("onRetry")),
           ...when("onReveal", idOnly("onReveal")),
           ...when("onReport", ({ id }: { id: string }) => respond("onReport", { id })),
+          ...when("onReact", async ({ id }: { id: string }, emoji: string | null) =>
+            respond("onReact", { id, emoji }),
+          ),
           ...when("onLoadOlder", async () => respond("onLoadOlder", {})),
           ...when("onTyping", () => respond("onTyping", {})),
         };

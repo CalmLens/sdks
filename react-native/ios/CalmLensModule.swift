@@ -795,6 +795,8 @@ final class CalmLensChatProps: ExpoSwiftUI.ViewProps {
   /// The message box's options, as JSON.
   @Field var composer: String?
   @Field var composerMessages: [String: String] = [:]
+  /// The reactions to choose from, as JSON; the usual ones by default.
+  @Field var reactionChoices: String?
   /// The callbacks the app gave.
   @Field var callbacks: [String] = []
   @Field var requestsTokens: Bool = false
@@ -816,13 +818,17 @@ struct CalmLensChatView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
       typing: props.typing,
       disabled: props.disabled,
       composer: composer,
+      reactionChoices: props.reactionChoices.map { (parsed($0).array ?? []).compactMap(ChatReactionChoice.init(json:)) } ?? ChatReactionChoice.defaults,
       messages: CalmLensMessages.chat.with(props.messages),
       onSend: app.has("onSend") ? { try await app.call("onSend", payload($0)) } : nil,
       onRetry: app.has("onRetry") ? { try await app.call("onRetry", .object(["id": .string($0.id)])) } : nil,
       onReveal: app.has("onReveal") ? { ChatRevealed(json: try await app.call("onReveal", .object(["id": .string($0.id)]))) } : nil,
       onReport: app.has("onReport") ? { app.tell("onReport", .object(["id": .string($0.id)])) } : nil,
       onLoadOlder: app.has("onLoadOlder") ? { try await app.call("onLoadOlder") } : nil,
-      onTyping: app.has("onTyping") ? { app.tell("onTyping") } : nil
+      onTyping: app.has("onTyping") ? { app.tell("onTyping") } : nil,
+      onReact: app.has("onReact") ? { item, emoji in
+        try await app.call("onReact", .object(["id": .string(item.id), "emoji": emoji.map(JSONValue.string) ?? .null]))
+      } : nil
     )
     .calmLensStyle(style(props.theme))
   }
@@ -831,6 +837,7 @@ struct CalmLensChatView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
     let options = parsed(props.composer)
     let request = SendableEventDispatcher(dispatch: props.onTokenRequest)
     var composer = ChatComposerOptions(messages: CalmLensMessages.composer.with(props.composerMessages))
+    composer.defaultValue = options["defaultValue"]?.string ?? composer.defaultValue
     composer.placeholder = options["placeholder"]?.string
     composer.maxLength = options["maxLength"]?.int
     composer.attachments = options["attachments"]?.bool ?? composer.attachments

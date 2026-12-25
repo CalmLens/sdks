@@ -6650,6 +6650,321 @@
       ]
     },
     {
+      "name": "the app's note is on a covered message's cover, and under a message the reader can see",
+      "view": "chat",
+      "props": {
+        "items": [
+          {
+            "id": "m1",
+            "author": {
+              "name": "Sam"
+            },
+            "text": null,
+            "sentAt": 1765000000000,
+            "covered": true,
+            "statusText": "This may be sexual."
+          },
+          {
+            "id": "m2",
+            "author": {
+              "name": "Sam"
+            },
+            "text": "Text of m2",
+            "sentAt": 1765000000000,
+            "statusText": "Keep your number to yourself for now."
+          }
+        ],
+        "callbacks": [
+          "onReveal"
+        ],
+        "answers": {
+          "onReveal": [
+            {
+              "returns": {
+                "text": "Held back"
+              }
+            }
+          ]
+        }
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "chat.message.m1.covered",
+            "text": {
+              "literal": "This may be sexual."
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.status",
+            "exists": false
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m2.status",
+            "text": {
+              "literal": "Keep your number to yourself for now."
+            }
+          }
+        },
+        {
+          "tap": "chat.message.m1.reveal"
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.text",
+            "text": {
+              "literal": "Held back"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.status",
+            "text": {
+              "literal": "This may be sexual."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a reader reacts to someone else's message, and takes the reaction back",
+      "view": "chat",
+      "props": {
+        "items": [
+          {
+            "id": "m1",
+            "author": {
+              "name": "Sam"
+            },
+            "text": "Text of m1",
+            "sentAt": 1765000000000
+          },
+          {
+            "id": "m2",
+            "mine": true,
+            "text": "Text of m2",
+            "sentAt": 1765000000000,
+            "reactions": [
+              {
+                "emoji": "👍",
+                "count": 2
+              }
+            ]
+          },
+          {
+            "id": "m3",
+            "author": {
+              "name": "Sam"
+            },
+            "text": null,
+            "sentAt": 1765000000000,
+            "covered": true
+          }
+        ],
+        "callbacks": [
+          "onReact"
+        ],
+        "answers": {
+          "onReact": [
+            {
+              "returns": null
+            },
+            {
+              "fails": true
+            }
+          ]
+        }
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "chat.message.m2.reactions",
+            "text": {
+              "literal": "👍 2"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m2.react",
+            "exists": false
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m3.react",
+            "exists": false
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.react",
+            "label": {
+              "message": "chat.react",
+              "values": {
+                "name": "Sam"
+              }
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.react.0",
+            "exists": false
+          }
+        },
+        {
+          "tap": "chat.message.m1.react"
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.react.1",
+            "label": {
+              "literal": "Funny"
+            }
+          }
+        },
+        {
+          "tap": "chat.message.m1.react.1"
+        },
+        {
+          "called": {
+            "callback": "onReact",
+            "times": 1,
+            "with": {
+              "id": "m1",
+              "emoji": "😂"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.react.1",
+            "exists": false
+          }
+        },
+        {
+          "set": {
+            "items": [
+              {
+                "id": "m1",
+                "author": {
+                  "name": "Sam"
+                },
+                "text": "Text of m1",
+                "sentAt": 1765000000000,
+                "reactions": [
+                  {
+                    "emoji": "😂",
+                    "mine": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.reactions",
+            "text": {
+              "literal": "😂"
+            }
+          }
+        },
+        {
+          "tap": "chat.message.m1.react"
+        },
+        {
+          "tap": "chat.message.m1.react.1"
+        },
+        {
+          "called": {
+            "callback": "onReact",
+            "times": 2,
+            "with": {
+              "id": "m1",
+              "emoji": null
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.status",
+            "text": {
+              "message": "chat.reactFailed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "an app gives its own reactions to choose from",
+      "view": "chat",
+      "props": {
+        "items": [
+          {
+            "id": "m1",
+            "author": {
+              "name": "Sam"
+            },
+            "text": "Text of m1",
+            "sentAt": 1765000000000
+          }
+        ],
+        "reactionChoices": [
+          {
+            "emoji": "🌱",
+            "label": "Growing"
+          }
+        ],
+        "callbacks": [
+          "onReact"
+        ]
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "tap": "chat.message.m1.react"
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.react.0",
+            "label": {
+              "literal": "Growing"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.react.1",
+            "exists": false
+          }
+        },
+        {
+          "tap": "chat.message.m1.react"
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.react.0",
+            "exists": false
+          }
+        },
+        {
+          "called": {
+            "callback": "onReact",
+            "times": 0
+          }
+        }
+      ]
+    },
+    {
       "name": "a message is sent through the app, and an empty one isn't",
       "view": "chat",
       "props": {

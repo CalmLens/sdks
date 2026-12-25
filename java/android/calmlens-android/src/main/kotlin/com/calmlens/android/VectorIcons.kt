@@ -315,6 +315,22 @@ internal object CalmLensVectors {
     }
   }
 
+  val React: ImageVector by lazy {
+    strokeIcon("CalmLensReact") {
+      moveTo(21f, 12f)
+      arcToRelative(9f, 9f, 0f, isMoreThanHalf = true, isPositiveArc = true, dx1 = -18f, dy1 = 0f)
+      arcToRelative(9f, 9f, 0f, isMoreThanHalf = false, isPositiveArc = true, dx1 = 18f, dy1 = 0f)
+      close()
+      moveTo(8.5f, 14.5f)
+      curveToRelative(0.9f, 1.2f, 2.1f, 1.8f, 3.5f, 1.8f)
+      reflectiveCurveToRelative(2.6f, -0.6f, 3.5f, -1.8f)
+      moveTo(9f, 9.5f)
+      horizontalLineToRelative(0.01f)
+      moveTo(15f, 9.5f)
+      horizontalLineToRelative(0.01f)
+    }
+  }
+
   val Earlier: ImageVector by lazy {
     strokeIcon("CalmLensEarlier") {
       moveTo(15f, 6f)

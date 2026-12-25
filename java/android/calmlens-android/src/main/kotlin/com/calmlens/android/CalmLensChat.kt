@@ -1,12 +1,15 @@
 package com.calmlens.android
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -50,14 +54,18 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.calmlens.app.CalmLensAppClient
 import java.time.Instant
 import java.time.LocalDate
@@ -126,6 +134,32 @@ public data class ChatItemState(public val status: ChatItemStatus, public val co
   }
 }
 
+/** An emoji people reacted to a message with. */
+public data class ChatReaction(
+  public val emoji: String,
+  /** How many people did. Shown from two. */
+  public val count: Int = 1,
+  /** Whether the reader is one of them. */
+  public val mine: Boolean = false,
+) {
+  internal val text: String get() = if (count > 1) "$emoji $count" else emoji
+}
+
+/** An emoji the reader can react with, and its name for a screen reader. */
+public data class ChatReactionChoice(public val emoji: String, public val label: String) {
+  public companion object {
+    /** Five common ones, named in English. */
+    @JvmField
+    public val defaults: List<ChatReactionChoice> = listOf(
+      ChatReactionChoice("❤️", "Love"),
+      ChatReactionChoice("😂", "Funny"),
+      ChatReactionChoice("😮", "Surprised"),
+      ChatReactionChoice("😢", "Sad"),
+      ChatReactionChoice("👍", "Like"),
+    )
+  }
+}
+
 /** A message in a [CalmLensChat]. */
 public data class ChatItem(
   public val id: String,
@@ -137,7 +171,10 @@ public data class ChatItem(
   public val sentAt: Instant? = null,
   /** Someone else's message only shows once it's [ChatItemStatus.SENT]. */
   public val status: ChatItemStatus = ChatItemStatus.SENT,
-  /** Your own note in place of the usual one for its status, such as why it was refused. */
+  /**
+   * Your own note in place of the usual one for its status, such as why it was refused, or on a
+   * covered message's cover. On someone else's message it shows under it, such as a safety tip.
+   */
   public val statusText: String? = null,
   /**
    * Hides the message behind a cover until the reader chooses to see it. Leave its [text] and
@@ -146,10 +183,14 @@ public data class ChatItem(
   public val covered: Boolean = false,
   /** Whether the other person has read it. */
   public val read: Boolean = false,
+  public val reactions: List<ChatReaction> = emptyList(),
 ) {
   public data class Author(public val name: String, public val avatarUrl: String? = null)
 
   internal val shows: Boolean get() = mine || status == ChatItemStatus.SENT
+
+  /** Whether the reader reacted with [emoji]. */
+  internal fun reacted(emoji: String): Boolean = reactions.any { it.mine && it.emoji == emoji }
 }
 
 /** The content of a covered message, for one you held back on your server. */
@@ -176,6 +217,8 @@ public data class ChatComposerOptions(
   /** The composer's own messages, such as `attach` and `tooManyAttachments`. */
   public val messages: CalmLensMessages? = null,
   public val filePicker: CalmLensFilePicker? = null,
+  /** The text the box starts with. A later change to it does nothing. */
+  public val defaultValue: String = "",
 )
 
 /**
@@ -184,8 +227,8 @@ public data class ChatComposerOptions(
  * `Modifier.weight(1f)`: its messages scroll within it.
  *
  * Test tags follow the SDK's UI contract: `chat.message.<id>` with `.text`, `.status`, `.covered`,
- * `.reveal`, `.retry` and `.report`, `chat.older`, `chat.typing`, `composer.input` and
- * `composer.submit`.
+ * `.reveal`, `.retry`, `.report`, `.react`, `.react.<n>` (each reaction to choose from) and
+ * `.reactions`, `chat.older`, `chat.typing`, `composer.input` and `composer.submit`.
  *
  * @param items the messages, oldest first. They come from your own chat service, so pass new ones as they arrive
  * @param label the accessible name of the list of messages, such as `Chat with Sam`
@@ -196,6 +239,8 @@ public data class ChatComposerOptions(
  * @param onRetry sends a failed message again
  * @param onReveal the reader chose to see a covered message. Return its content if you held it back
  * @param onTyping the reader is typing. Called at most every three seconds
+ * @param reactionChoices the emoji offered with [onReact], five common ones by default
+ * @param onReact the reader reacted to someone else's message, or took their reaction back (null)
  */
 @Composable
 public fun CalmLensChat(
@@ -214,12 +259,15 @@ public fun CalmLensChat(
   onReport: ((ChatItem) -> Unit)? = null,
   onLoadOlder: (suspend () -> Unit)? = null,
   onTyping: (() -> Unit)? = null,
+  // Before onError, so a call that gives onError as its trailing lambda still does.
+  reactionChoices: List<ChatReactionChoice> = ChatReactionChoice.defaults,
+  onReact: (suspend (ChatItem, String?) -> Unit)? = null,
   onError: ((Exception) -> Unit)? = null,
 ) {
   val style = LocalCalmLensStyle.current
   val shown = items.filter { it.shows }
   val state = remember { ChatState() }
-  val callbacks by rememberUpdatedState(ChatCallbacks(messages, onRetry, onReveal, onLoadOlder, onError))
+  val callbacks by rememberUpdatedState(ChatCallbacks(messages, reactionChoices, onRetry, onReveal, onReact, onLoadOlder, onError))
   LaunchedEffect(shown) { state.keep(shown) }
 
   Column(modifier.fillMaxWidth().background(style.background ?: MaterialTheme.colorScheme.surface)) {
@@ -238,8 +286,10 @@ public fun CalmLensChat(
 
 private class ChatCallbacks(
   val messages: CalmLensMessages,
+  val reactionChoices: List<ChatReactionChoice>,
   val onRetry: (suspend (ChatItem) -> Unit)?,
   val onReveal: (suspend (ChatItem) -> ChatRevealed?)?,
+  val onReact: (suspend (ChatItem, String?) -> Unit)?,
   val onLoadOlder: (suspend () -> Unit)?,
   val onError: ((Exception) -> Unit)?,
 )
@@ -251,10 +301,24 @@ private class ChatState {
   var loadingOlder by mutableStateOf(false)
     private set
 
+  /** The message whose reactions are open to choose from. */
+  var reacting by mutableStateOf<String?>(null)
+    private set
+
   suspend fun retry(item: ChatItem, chat: ChatCallbacks) = run(item, chat, "sendFailed") { chat.onRetry?.invoke(item) }
 
   suspend fun reveal(item: ChatItem, chat: ChatCallbacks) = run(item, chat, "revealFailed") {
     revealed[item.id] = chat.onReveal?.invoke(item) ?: ChatRevealed()
+  }
+
+  fun toggleReactions(item: ChatItem) {
+    reacting = if (reacting == item.id) null else item.id
+  }
+
+  /** Reacts with [emoji], or takes it back when it's the reader's already. */
+  suspend fun react(item: ChatItem, emoji: String, chat: ChatCallbacks) {
+    reacting = null
+    run(item, chat, "reactFailed") { chat.onReact?.invoke(item, emoji.takeUnless(item::reacted)) }
   }
 
   /** Runs one message's action, showing it as busy, and what went wrong. */
@@ -293,6 +357,7 @@ private class ChatState {
     val ids = items.mapTo(HashSet()) { it.id }
     revealed.keys.retainAll(ids)
     errors.keys.retainAll(ids)
+    if (reacting !in ids) reacting = null
   }
 }
 
@@ -305,7 +370,7 @@ private fun ChatComposer(
   onTyping: (() -> Unit)?,
   onError: ((Exception) -> Unit)?,
 ) {
-  var draft by rememberSaveable { mutableStateOf("") }
+  var draft by rememberSaveable { mutableStateOf(options.defaultValue) }
   var typedAt by remember { mutableStateOf(0L) }
   val baseUrl = LocalCalmLensBaseUrl.current
   val cdnBaseUrl = LocalCalmLensCdnBaseUrl.current
@@ -445,6 +510,8 @@ private fun ChatRow(
   val name = if (item.mine) messages["you"] else item.author?.name ?: messages["them"]
   val avatar = if (item.mine) null else safeMediaUrl(item.author?.avatarUrl)
   val inset = if (avatar == null) 0.dp else AVATAR + 8.dp
+  val canReact = !item.mine && callbacks().onReact != null && !(item.covered && item.id !in state.revealed)
+  val reacting = canReact && state.reacting == item.id
 
   Column(
     Modifier.fillMaxWidth().padding(top = if (grouped) 4.dp else 12.dp).testTag(tag),
@@ -476,14 +543,36 @@ private fun ChatRow(
         }
       }
       ChatBubble(item, name, tag, state, callbacks, imageLoader, Modifier.weight(1f, fill = false).widthIn(max = 300.dp))
-      if (!item.mine && onReport != null) {
-        IconButton(
-          onClick = { onReport(item) },
-          modifier = Modifier.testTag("$tag.report").semantics { contentDescription = messages.format("report", "name" to name) },
-        ) { Icon(CalmLensVectors.Flag, contentDescription = null, modifier = Modifier.size(16.dp), tint = style.mutedColor()) }
+      Row {
+        if (canReact) {
+          IconButton(
+            onClick = { state.toggleReactions(item) },
+            modifier = Modifier.testTag("$tag.react").semantics {
+              contentDescription = messages.format("react", "name" to name)
+              val toggle = {
+                state.toggleReactions(item)
+                true
+              }
+              if (reacting) collapse(action = toggle) else expand(action = toggle)
+            },
+          ) { Icon(CalmLensVectors.React, contentDescription = null, modifier = Modifier.size(16.dp), tint = style.mutedColor()) }
+        }
+        if (!item.mine && onReport != null) {
+          IconButton(
+            onClick = { onReport(item) },
+            modifier = Modifier.testTag("$tag.report").semantics { contentDescription = messages.format("report", "name" to name) },
+          ) { Icon(CalmLensVectors.Flag, contentDescription = null, modifier = Modifier.size(16.dp), tint = style.mutedColor()) }
+        }
       }
     }
-    ChatMeta(item, state.errors[item.id], messages, tag, Modifier.padding(start = inset)) {
+    if (reacting) {
+      ChatReactionChoices(item, callbacks().reactionChoices, messages, tag, Modifier.padding(start = inset)) { emoji ->
+        scope.launch { state.react(item, emoji, callbacks()) }
+      }
+    }
+    if (item.reactions.isNotEmpty()) ChatReactions(item.reactions, messages, tag, Modifier.padding(start = inset))
+    val note = if (item.covered && item.id !in state.revealed && !item.mine) null else item.statusText
+    ChatMeta(item, note, state.errors[item.id], messages, tag, Modifier.padding(start = inset)) {
       if (item.mine && item.status == ChatItemStatus.FAILED && item.id !in state.errors && callbacks().onRetry != null) {
         TextButton(
           onClick = { scope.launch { state.retry(item, callbacks()) } },
@@ -491,6 +580,59 @@ private fun ChatRow(
           modifier = Modifier.testTag("$tag.retry"),
         ) { Text(messages["retry"]) }
       }
+    }
+  }
+}
+
+@Composable
+private fun ChatReactionChoices(
+  item: ChatItem,
+  choices: List<ChatReactionChoice>,
+  messages: CalmLensMessages,
+  tag: String,
+  modifier: Modifier,
+  onChoose: (String) -> Unit,
+) {
+  val style = LocalCalmLensStyle.current
+  FlowRow(modifier.semantics { contentDescription = messages["reactions"] }) {
+    choices.forEachIndexed { index, choice ->
+      val chosen = item.reacted(choice.emoji)
+      Box(
+        Modifier
+          .defaultMinSize(48.dp, 48.dp)
+          .clip(CircleShape)
+          .then(if (chosen) Modifier.background(style.surfaceColor()).border(1.dp, style.accentColor(), CircleShape) else Modifier)
+          .selectable(selected = chosen, role = Role.Button) { onChoose(choice.emoji) }
+          .testTag("$tag.react.$index")
+          .semantics { contentDescription = choice.label },
+        contentAlignment = Alignment.Center,
+      ) { Text(choice.emoji, Modifier.padding(4.dp).clearAndSetSemantics {}, fontSize = 20.sp) }
+    }
+  }
+}
+
+@Composable
+private fun ChatReactions(reactions: List<ChatReaction>, messages: CalmLensMessages, tag: String, modifier: Modifier) {
+  val style = LocalCalmLensStyle.current
+  FlowRow(
+    modifier.testTag("$tag.reactions").semantics(mergeDescendants = true) {
+      contentDescription = messages["reactions"]
+      stateDescription = reactions.joinToString { it.text }
+    },
+    horizontalArrangement = Arrangement.spacedBy(4.dp),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    for (reaction in reactions) {
+      Text(
+        reaction.text,
+        Modifier
+          .clip(CircleShape)
+          .background(style.surfaceColor())
+          .then(if (reaction.mine) Modifier.border(1.dp, style.accentColor(), CircleShape) else Modifier)
+          .padding(horizontal = 8.dp, vertical = 2.dp),
+        color = style.textColor(),
+        style = MaterialTheme.typography.labelMedium,
+      )
     }
   }
 }
@@ -517,7 +659,7 @@ private fun ChatBubble(
   ) {
     Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       if (item.covered && revealed == null) {
-        Text(messages["covered"], Modifier.testTag("$tag.covered"))
+        Text(item.statusText ?: messages["covered"], Modifier.testTag("$tag.covered"))
         OutlinedButton(
           onClick = { scope.launch { state.reveal(item, callbacks()) } },
           enabled = item.id !in state.busy,
@@ -568,6 +710,7 @@ internal fun FileLink(name: String, url: String, tag: String) {
 @Composable
 private fun ChatMeta(
   item: ChatItem,
+  statusText: String?,
   error: String?,
   messages: CalmLensMessages,
   tag: String,
@@ -578,9 +721,9 @@ private fun ChatMeta(
   val context = LocalContext.current
   val note = when {
     error != null -> error
-    !item.mine -> null
-    item.status == ChatItemStatus.SENT -> item.statusText ?: if (item.read) messages["read"] else null
-    else -> item.statusText ?: messages[item.status.name.lowercase()]
+    !item.mine -> statusText?.ifEmpty { null }
+    item.status == ChatItemStatus.SENT -> statusText ?: if (item.read) messages["read"] else null
+    else -> statusText ?: messages[item.status.name.lowercase()]
   }
   val problem = error != null || item.status == ChatItemStatus.REFUSED || item.status == ChatItemStatus.FAILED
   Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

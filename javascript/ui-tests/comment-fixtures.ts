@@ -28,6 +28,7 @@ const thread = (
   overrides: Partial<WidgetPostPage["thread"]> = {},
   settings: Partial<WidgetPostPage["thread"]["settings"]> = {},
 ): WidgetPostPage["thread"] => ({
+  visibility: "public",
   threadId: "thr_1",
   status: "open",
   postCount: 2,

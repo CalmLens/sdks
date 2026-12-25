@@ -5,6 +5,8 @@ import android.os.Looper
 import com.calmlens.android.ChatAttachment
 import com.calmlens.android.ChatItem
 import com.calmlens.android.ChatItemStatus
+import com.calmlens.android.ChatReaction
+import com.calmlens.android.ChatReactionChoice
 import com.calmlens.android.ChatRevealed
 import com.calmlens.android.EditorPhoto
 import com.calmlens.android.EditorPhotoStatus
@@ -64,7 +66,18 @@ internal fun chatItems(json: String): List<ChatItem> = objects(JsonParser.parseS
     statusText = item.string("statusText"),
     covered = item.flag("covered"),
     read = item.flag("read"),
+    reactions = item.objects("reactions").mapNotNull { reaction ->
+      ChatReaction(
+        emoji = reaction.string("emoji") ?: return@mapNotNull null,
+        count = reaction.string("count")?.toDoubleOrNull()?.toInt() ?: 1,
+        mine = reaction.flag("mine"),
+      )
+    },
   )
+}
+
+internal fun chatReactionChoices(json: String): List<ChatReactionChoice> = objects(JsonParser.parseString(json)).mapNotNull { choice ->
+  ChatReactionChoice(choice.string("emoji") ?: return@mapNotNull null, choice.string("label") ?: return@mapNotNull null)
 }
 
 internal fun chatRevealed(json: String?): ChatRevealed = jsonObject(json).let { shown ->

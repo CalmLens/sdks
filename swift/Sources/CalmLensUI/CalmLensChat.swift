@@ -63,6 +63,43 @@ public struct ChatItemState: Sendable, Equatable {
   }
 }
 
+/// An emoji people reacted to a message with.
+public struct ChatReaction: Sendable, Equatable {
+  public var emoji: String
+  /// How many people did. Shown from two.
+  public var count: Int
+  /// Whether the reader is one of them.
+  public var mine: Bool
+
+  public init(emoji: String, count: Int = 1, mine: Bool = false) {
+    self.emoji = emoji
+    self.count = count
+    self.mine = mine
+  }
+
+  var text: String { count > 1 ? "\(emoji) \(count)" : emoji }
+}
+
+/// An emoji the reader can react with, and its name for VoiceOver.
+public struct ChatReactionChoice: Sendable, Equatable {
+  public var emoji: String
+  public var label: String
+
+  public init(emoji: String, label: String) {
+    self.emoji = emoji
+    self.label = label
+  }
+
+  /// Five common ones, named in English.
+  public static let defaults = [
+    ChatReactionChoice(emoji: "❤️", label: "Love"),
+    ChatReactionChoice(emoji: "😂", label: "Funny"),
+    ChatReactionChoice(emoji: "😮", label: "Surprised"),
+    ChatReactionChoice(emoji: "😢", label: "Sad"),
+    ChatReactionChoice(emoji: "👍", label: "Like"),
+  ]
+}
+
 /// A message in a ``CalmLensChat``.
 public struct ChatItem: Sendable, Equatable, Identifiable {
   public struct Author: Sendable, Equatable {
@@ -84,16 +121,19 @@ public struct ChatItem: Sendable, Equatable, Identifiable {
   public var sentAt: Date?
   /// Someone else's message only shows once it's `sent`.
   public var status: ChatItemStatus
-  /// Your own note in place of the usual one for its status, such as why it was refused.
+  /// Your own note in place of the usual one for its status, such as why it was refused, or on a
+  /// covered message's cover. On someone else's message it shows under it, such as a safety tip.
   public var statusText: String?
   /// Hides the message behind a cover until the reader chooses to see it. Leave its `text` and
   /// `attachments` out to keep them on your server until then, and return them from `onReveal`.
   public var covered: Bool
   /// Whether the other person has read it.
   public var read: Bool
+  public var reactions: [ChatReaction]
 
   public init(id: String, mine: Bool = false, author: Author? = nil, text: String? = nil, attachments: [ChatAttachment] = [],
-    sentAt: Date?, status: ChatItemStatus = .sent, statusText: String? = nil, covered: Bool = false, read: Bool = false)
+    sentAt: Date?, status: ChatItemStatus = .sent, statusText: String? = nil, covered: Bool = false, read: Bool = false,
+    reactions: [ChatReaction] = [])
   {
     self.id = id
     self.mine = mine
@@ -105,9 +145,13 @@ public struct ChatItem: Sendable, Equatable, Identifiable {
     self.statusText = statusText
     self.covered = covered
     self.read = read
+    self.reactions = reactions
   }
 
   var shows: Bool { mine || status == .sent }
+
+  /// Whether the reader reacted with `emoji`.
+  func reacted(_ emoji: String) -> Bool { reactions.contains { $0.mine && $0.emoji == emoji } }
 }
 
 /// The content of a covered message, for one you held back on your server.
@@ -139,11 +183,13 @@ public struct ChatComposerOptions: Sendable {
   public var projectId: String?
   /// The composer's own messages, such as `attach` and `tooManyAttachments`.
   public var messages: CalmLensMessages
+  /// The text the box starts with. A later change to it does nothing.
+  public var defaultValue: String
 
   public init(placeholder: String? = nil, maxLength: Int? = nil, attachments: Bool = false, accept: String? = "image/*,video/*",
     multiple: Bool = true, maxFiles: Int = 4, uploaderId: String? = nil, token: String? = nil,
     getToken: (@Sendable () async throws -> String)? = nil, tokenURL: String? = nil, projectId: String? = nil,
-    messages: CalmLensMessages = .composer)
+    messages: CalmLensMessages = .composer, defaultValue: String = "")
   {
     self.placeholder = placeholder
     self.maxLength = maxLength
@@ -157,6 +203,7 @@ public struct ChatComposerOptions: Sendable {
     self.tokenURL = tokenURL
     self.projectId = projectId
     self.messages = messages
+    self.defaultValue = defaultValue
   }
 }
 
@@ -169,10 +216,10 @@ public struct ChatComposerOptions: Sendable {
 /// ```
 ///
 /// Accessibility identifiers follow the SDK's UI contract: `chat.message.<id>` with `.text`,
-/// `.status`, `.covered`, `.reveal`, `.retry` and `.report`, `chat.older`, `chat.typing`,
-/// `composer.input` and `composer.submit`.
+/// `.status`, `.covered`, `.reveal`, `.retry`, `.report`, `.react`, `.react.<n>` (each reaction to
+/// choose from) and `.reactions`, `chat.older`, `chat.typing`, `composer.input` and `composer.submit`.
 public struct CalmLensChat: View {
-  @StateObject private var model = ChatModel()
+  @StateObject private var model: ChatModel
   @StateObject private var webCheck: WebViewHumanCheck
   private var configuration: ChatConfiguration
   private let composer: ChatComposerOptions
@@ -187,13 +234,16 @@ public struct CalmLensChat: View {
   ///   - label: the accessible name of the list of messages, such as `Chat with Sam`
   ///   - hasOlder: shows a button that loads earlier messages
   ///   - typing: who's typing
+  ///   - reactionChoices: the emoji offered with `onReact`, five common ones by default
   ///   - onSend: sends a message through your server. An error keeps what was written and shows its
   ///     description. Without it there's no message box
   ///   - onRetry: sends a failed message again
   ///   - onReveal: the reader chose to see a covered message. Return its content if you held it back
   ///   - onTyping: the reader is typing. Called at most every three seconds
+  ///   - onReact: the reader reacted to someone else's message, or took their reaction back (`nil`)
   public init(items: [ChatItem], label: String? = nil, hasOlder: Bool = false, typing: [String] = [], disabled: Bool = false,
-    composer: ChatComposerOptions = ChatComposerOptions(), messages: CalmLensMessages = .chat,
+    composer: ChatComposerOptions = ChatComposerOptions(), reactionChoices: [ChatReactionChoice] = ChatReactionChoice.defaults,
+    messages: CalmLensMessages = .chat,
     imageLoader: (any CalmLensImageLoader)? = nil,
     onSend: (@MainActor (ComposerSubmission) async throws -> Void)? = nil,
     onRetry: (@MainActor (ChatItem) async throws -> Void)? = nil,
@@ -201,14 +251,16 @@ public struct CalmLensChat: View {
     onReport: (@MainActor (ChatItem) -> Void)? = nil,
     onLoadOlder: (@MainActor () async throws -> Void)? = nil,
     onTyping: (@MainActor () -> Void)? = nil,
-    onError: (@MainActor (any Error) -> Void)? = nil)
+    onError: (@MainActor (any Error) -> Void)? = nil,
+    onReact: (@MainActor (ChatItem, String?) async throws -> Void)? = nil)
   {
+    _model = StateObject(wrappedValue: ChatModel(draft: composer.defaultValue))
     _webCheck = StateObject(wrappedValue: WebViewHumanCheck(cdnBaseURL: WebViewHumanCheck.defaultCDNBaseURL, projectId: composer.projectId))
     self.composer = composer
     self.imageLoader = imageLoader
     configuration = ChatConfiguration(items: items, label: label, hasOlder: hasOlder, typing: typing, disabled: disabled,
       messages: messages, onSend: onSend, onRetry: onRetry, onReveal: onReveal, onReport: onReport, onLoadOlder: onLoadOlder,
-      onTyping: onTyping, onError: onError)
+      onTyping: onTyping, onError: onError, reactionChoices: reactionChoices, onReact: onReact)
     configuration.composer = Self.composer(composer, configuration)
   }
 
@@ -266,6 +318,8 @@ struct ChatConfiguration {
   var onLoadOlder: (@MainActor () async throws -> Void)?
   var onTyping: (@MainActor () -> Void)?
   var onError: (@MainActor (any Error) -> Void)?
+  var reactionChoices = ChatReactionChoice.defaults
+  var onReact: (@MainActor (ChatItem, String?) async throws -> Void)?
 }
 
 @MainActor
@@ -273,12 +327,16 @@ final class ChatModel: ObservableObject {
   static let typingInterval: TimeInterval = 3
 
   let composer = ComposerModel()
-  @Published var draft = ""
+  @Published var draft: String
   @Published private(set) var revealed: [String: ChatRevealed] = [:]
   @Published private(set) var busy: Set<String> = []
   @Published private(set) var errors: [String: String] = [:]
   @Published private(set) var loadingOlder = false
+  /// The message whose reactions are open to choose from.
+  @Published private(set) var reacting: String?
   private var typedAt = Date.distantPast
+
+  init(draft: String = "") { self.draft = draft }
 
   func write(_ text: String, _ chat: ChatConfiguration) {
     let clamped = chat.composer?.maxLength.map { String(text.prefix($0)) } ?? text
@@ -297,6 +355,15 @@ final class ChatModel: ObservableObject {
 
   func reveal(_ item: ChatItem, _ chat: ChatConfiguration) async {
     await run(item, chat, fallback: "revealFailed") { self.revealed[item.id] = try await chat.onReveal?(item) ?? ChatRevealed() }
+  }
+
+  func toggleReactions(_ item: ChatItem) { reacting = reacting == item.id ? nil : item.id }
+
+  /// Reacts with `emoji`, or takes it back when it's the reader's already.
+  func react(_ item: ChatItem, _ emoji: String, _ chat: ChatConfiguration) async {
+    reacting = nil
+    let chosen = item.reacted(emoji)
+    await run(item, chat, fallback: "reactFailed") { try await chat.onReact?(item, chosen ? nil : emoji) }
   }
 
   /// Runs one message's action, showing it as busy, and what went wrong.
@@ -326,6 +393,7 @@ final class ChatModel: ObservableObject {
     let ids = Set(items.map(\.id))
     revealed = revealed.filter { ids.contains($0.key) }
     errors = errors.filter { ids.contains($0.key) }
+    if let reacting, !ids.contains(reacting) { self.reacting = nil }
   }
 }
 
@@ -410,12 +478,13 @@ struct ChatContent: View {
         }
       }
       .onAppear { proxy.scrollTo(Self.end, anchor: .bottom) }
+      .onChange(of: model.reacting) { _ in stay(proxy) }
       .onChange(of: shown) { [shown] next in moved(from: shown, to: next, proxy) }
     }
   }
 
-  /// Keeps the end in view as the keyboard, or a longer draft, takes some of the list's height. That
-  /// can push the end out of view just before the height's change is known.
+  /// Keeps the end in view as the keyboard, a longer draft or the reactions to choose from take some
+  /// of the list's height. That can push the end out of view just before the change is known.
   private func stay(_ proxy: ScrollViewProxy) {
     guard atEnd || Date().timeIntervalSince(leftEnd) < 0.5 else { return }
     Task { @MainActor in proxy.scrollTo(Self.end, anchor: .bottom) }
@@ -482,11 +551,18 @@ private struct ChatRow: View {
         if item.mine { Spacer(minLength: 48) } else if avatarSpace > 0 { avatar }
         bubble
         if !item.mine {
-          if configuration.onReport != nil { reportButton }
+          HStack(spacing: 0) {
+            if configuration.onReact != nil, !covered { reactButton }
+            if configuration.onReport != nil { reportButton }
+          }
           Spacer(minLength: 24)
         }
       }
-      meta.padding(.leading, item.mine ? 0 : avatarSpace)
+      if model.reacting == item.id, !item.mine, configuration.onReact != nil, !covered {
+        reactionChoices.padding(.leading, avatarSpace)
+      }
+      if !item.reactions.isEmpty { reactions.padding(.leading, avatarSpace) }
+      meta.padding(.leading, avatarSpace)
     }
     .frame(maxWidth: .infinity, alignment: item.mine ? .trailing : .leading)
     .padding(.top, grouped ? 4 : 12)
@@ -510,7 +586,7 @@ private struct ChatRow: View {
   private var bubble: some View {
     VStack(alignment: .leading, spacing: 8) {
       if covered {
-        Text(messages["covered"]).foregroundStyle(style.muted).accessibilityIdentifier("\(tag).covered")
+        Text(item.statusText ?? messages["covered"]).foregroundStyle(style.muted).accessibilityIdentifier("\(tag).covered")
         Button(messages["reveal"]) { Task { await model.reveal(item, configuration) } }
           .buttonStyle(.bordered)
           .controlSize(.small)
@@ -563,12 +639,61 @@ private struct ChatRow: View {
 
   private var reportButton: some View {
     Button { configuration.onReport?(item) } label: {
-      Image(systemName: "flag").font(.footnote).frame(width: 32, height: 32).contentShape(Rectangle())
+      Image(systemName: "flag").font(.footnote).frame(width: 44, height: 44).contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .foregroundStyle(style.muted)
     .accessibilityLabel(messages.format("report", ["name": name]))
     .accessibilityIdentifier("\(tag).report")
+  }
+
+  private var reactButton: some View {
+    Button { model.toggleReactions(item) } label: {
+      Image(systemName: "face.smiling").font(.footnote).frame(width: 44, height: 44).contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .foregroundStyle(style.muted)
+    .accessibilityLabel(messages.format("react", ["name": name]))
+    .accessibilityAddTraits(model.reacting == item.id ? .isSelected : [])
+    .accessibilityIdentifier("\(tag).react")
+  }
+
+  private var reactionChoices: some View {
+    FlowLayout {
+      ForEach(Array(configuration.reactionChoices.enumerated()), id: \.offset) { index, choice in
+        let chosen = item.reacted(choice.emoji)
+        Button { Task { await model.react(item, choice.emoji, configuration) } } label: {
+          Text(choice.emoji).font(.title3).padding(4).frame(minWidth: 44, minHeight: 44)
+            .background(chosen ? style.surface : .clear, in: Capsule())
+            .overlay(Capsule().strokeBorder(chosen ? style.accent : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(choice.label)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityIdentifier("\(tag).react.\(index)")
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(messages["reactions"])
+  }
+
+  private var reactions: some View {
+    FlowLayout {
+      ForEach(Array(item.reactions.enumerated()), id: \.offset) { _, reaction in
+        Text(reaction.text)
+          .font(.footnote)
+          .foregroundStyle(style.text)
+          .padding(.horizontal, 8)
+          .padding(.vertical, 2)
+          .background(style.surface, in: Capsule())
+          .overlay(Capsule().strokeBorder(reaction.mine ? style.accent : .clear))
+      }
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(messages["reactions"])
+    .accessibilityValue(item.reactions.map(\.text).joined(separator: ", "))
+    .accessibilityIdentifier("\(tag).reactions")
   }
 
   private var meta: some View {
@@ -588,7 +713,9 @@ private struct ChatRow: View {
 
   private var note: (text: String, problem: Bool)? {
     if let error = model.errors[item.id] { return (error, true) }
-    guard item.mine else { return nil }
+    guard item.mine else {
+      return covered ? nil : item.statusText.flatMap { $0.isEmpty ? nil : ($0, false) }
+    }
     if item.status == .sent {
       let text = item.statusText ?? (item.read ? messages["read"] : nil)
       return text.map { ($0, false) }
@@ -600,6 +727,50 @@ private struct ChatRow: View {
     if Calendar.current.isDateInToday(date) { return messages["today"] }
     if Calendar.current.isDateInYesterday(date) { return messages["yesterday"] }
     return date.formatted(date: .long, time: .omitted)
+  }
+}
+
+/// Lays views out in lines, as text does, starting another when one is full.
+private struct FlowLayout: Layout {
+  private static let spacing: CGFloat = 4
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    arrange(subviews, width: proposal.width ?? .infinity).size
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    for (subview, place) in zip(subviews, arrange(subviews, width: bounds.width).places) {
+      subview.place(at: CGPoint(x: bounds.minX + place.x, y: bounds.minY + place.y), proposal: .unspecified)
+    }
+  }
+
+  private func arrange(_ subviews: Subviews, width: CGFloat) -> (places: [CGPoint], size: CGSize) {
+    var places: [CGPoint] = []
+    var size = CGSize.zero
+    var next = CGPoint.zero
+    for subview in subviews {
+      let fitted = subview.sizeThatFits(.unspecified)
+      // Half a point, as the width given back can be rounded down from the one asked for.
+      if next.x > 0, next.x + fitted.width > width + 0.5 { next = CGPoint(x: 0, y: size.height + Self.spacing) }
+      places.append(next)
+      size = CGSize(width: max(size.width, next.x + fitted.width), height: max(size.height, next.y + fitted.height))
+      next.x += fitted.width + Self.spacing
+    }
+    return (places, size)
+  }
+}
+
+extension ChatReaction {
+  init?(json: JSONValue) {
+    guard let emoji = json["emoji"]?.string else { return nil }
+    self.init(emoji: emoji, count: json["count"]?.int ?? 1, mine: json["mine"]?.bool ?? false)
+  }
+}
+
+extension ChatReactionChoice {
+  init?(json: JSONValue) {
+    guard let emoji = json["emoji"]?.string, let label = json["label"]?.string else { return nil }
+    self.init(emoji: emoji, label: label)
   }
 }
 
@@ -619,7 +790,8 @@ extension ChatItem {
       text: json["text"]?.string, attachments: (json["attachments"]?.array ?? []).compactMap(ChatAttachment.init(json:)),
       sentAt: json["sentAt"]?.double.map { Date(timeIntervalSince1970: $0 / 1000) },
       status: json["status"]?.string.flatMap(ChatItemStatus.init(rawValue:)) ?? .sent, statusText: json["statusText"]?.string,
-      covered: json["covered"]?.bool ?? false, read: json["read"]?.bool ?? false)
+      covered: json["covered"]?.bool ?? false, read: json["read"]?.bool ?? false,
+      reactions: (json["reactions"]?.array ?? []).compactMap(ChatReaction.init(json:)))
   }
 }
 

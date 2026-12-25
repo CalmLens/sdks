@@ -6,6 +6,7 @@
 export * from "./hooks";
 import type {
   ChatItem,
+  ChatReactionChoice,
   ChatRevealed,
   EditorPhoto,
   ReportReason,
@@ -43,6 +44,8 @@ export type {
   ChatAttachment,
   ChatItem,
   ChatItemStatus,
+  ChatReaction,
+  ChatReactionChoice,
   ChatRevealed,
   EditorPhoto,
   EditorPhotoStatus,
@@ -1038,6 +1041,8 @@ export function CalmLensComposer({
 
 /** Options for the chat's message box. */
 export interface ChatComposerOptions {
+  /** The text the box starts with. A later change to it does nothing. */
+  defaultValue?: string;
   placeholder?: string;
   maxLength?: number;
   /** Whether it takes files. They upload through `uploaderId` before `onSend`, which gets their asset IDs. */
@@ -1066,6 +1071,8 @@ export interface CalmLensChatProps {
   disabled?: boolean;
   /** Options for the message box. It takes files with `attachments: true`. */
   composer?: ChatComposerOptions;
+  /** The emoji offered with `onReact`, five common ones by default. Each has a name of its own. */
+  reactionChoices?: readonly ChatReactionChoice[];
   messages?: CalmLensMessageOverrides;
   theme?: CalmLensTheme;
   /**
@@ -1078,6 +1085,8 @@ export interface CalmLensChatProps {
   /** The reader chose to see a covered message. Return its content if you held it back. */
   onReveal?: (item: ChatItem) => undefined | ChatRevealed | void | Promise<undefined | ChatRevealed | void>;
   onReport?: (item: ChatItem) => void;
+  /** The reader reacted to someone else's message, or took their reaction back (`null`). */
+  onReact?: (item: ChatItem, emoji: string | null) => void | Promise<void>;
   onLoadOlder?: () => void | Promise<void>;
   /** The reader is typing. Called at most every three seconds. */
   onTyping?: () => void;
@@ -1094,11 +1103,13 @@ export function CalmLensChat({
   items,
   typing,
   composer: { getToken, tokenUrl, messages: composerMessages, ...composer } = {},
+  reactionChoices,
   theme,
   onSend,
   onRetry,
   onReveal,
   onReport,
+  onReact,
   onLoadOlder,
   onTyping,
   style,
@@ -1118,8 +1129,9 @@ export function CalmLensChat({
       typing={typing ? [...typing] : undefined}
       composer={JSON.stringify(composer)}
       composerMessages={composerMessages}
+      reactionChoices={reactionChoices && JSON.stringify(reactionChoices)}
       theme={themeProp(theme)}
-      callbacks={given({ onSend, onRetry, onReveal, onReport, onLoadOlder, onTyping })}
+      callbacks={given({ onSend, onRetry, onReveal, onReport, onReact, onLoadOlder, onTyping })}
       requestsTokens={tokenSource !== undefined}
       onTokenRequest={(event: Event<{ requestId: string }>) =>
         answerText(event.nativeEvent.requestId, tokenSource)
@@ -1130,6 +1142,8 @@ export function CalmLensChat({
           onRetry: on(onRetry),
           onReveal: on(onReveal),
           onReport: on(onReport),
+          onReact: ({ id, emoji }: { id: string; emoji: string | null }) =>
+            on(onReact && ((item) => onReact(item, emoji ?? null)))({ id }),
           onLoadOlder: () => onLoadOlder?.(),
           onTyping: () => onTyping?.(),
         })

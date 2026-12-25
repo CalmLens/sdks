@@ -614,6 +614,9 @@
         "composer": {
           "type": "ChatComposerOptions"
         },
+        "reactionChoices": {
+          "type": "ChatReactionChoice[]"
+        },
         "messages": {
           "type": "ChatMessages"
         },
@@ -643,6 +646,9 @@
         },
         "onReport": {
           "type": "(item: ChatItem) => void"
+        },
+        "onReact": {
+          "type": "(item: ChatItem, emoji: string | null) => Promise<void> | void"
         },
         "onLoadOlder": {
           "type": "() => Promise<void> | void"

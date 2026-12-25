@@ -38,6 +38,7 @@ import com.calmlens.android.CalmLensStyle
 import com.calmlens.android.CalmLensUploader
 import com.calmlens.android.CalmLensVideo
 import com.calmlens.android.ChatComposerOptions
+import com.calmlens.android.ChatReactionChoice
 import com.calmlens.android.ComposerSubmission
 import com.calmlens.android.LocalCalmLensStyle
 import com.calmlens.android.MediaPlayback
@@ -221,6 +222,8 @@ data class CalmLensChatProps(
   /** The message box's options, as JSON. */
   val composer: String? = null,
   val composerMessages: Map<String, String> = emptyMap(),
+  /** The reactions to choose from, as JSON; the usual ones by default. */
+  val reactionChoices: String? = null,
   /** The callbacks the app gave. */
   val callbacks: List<String> = emptyList(),
   val requestsTokens: Boolean = false,
@@ -620,6 +623,14 @@ class CalmLensModule : Module() {
             onReport = if (has("onReport")) { item -> CallRequests.tell("onReport", mapOf("id" to item.id)) { onCall(it) } } else null,
             onLoadOlder = if (has("onLoadOlder")) { -> call("onLoadOlder") } else null,
             onTyping = if (has("onTyping")) { -> CallRequests.tell("onTyping", emptyMap()) { onCall(it) } } else null,
+            reactionChoices = remember(props.reactionChoices) {
+              props.reactionChoices?.let(::chatReactionChoices) ?: ChatReactionChoice.defaults
+            },
+            onReact = if (has("onReact")) {
+              { item, emoji -> call("onReact", mapOf("id" to item.id, "emoji" to emoji)) }
+            } else {
+              null
+            },
           )
         }
       }
@@ -732,6 +743,7 @@ class CalmLensModule : Module() {
       getToken = tokens,
       projectId = text("projectId"),
       messages = CalmLensMessages.composer.with(props.composerMessages),
+      defaultValue = text("defaultValue") ?: defaults.defaultValue,
     )
   }
 

@@ -26,6 +26,8 @@ export type {
   ChatComposerOptions,
   ChatItem,
   ChatItemStatus,
+  ChatReaction,
+  ChatReactionChoice,
   ChatRevealed,
   ComposerSubmission,
   EditorPhoto,

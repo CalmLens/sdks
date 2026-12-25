@@ -98,6 +98,10 @@ import ViewInspector
         if app.has("onRetry") { chat.onRetry = { try app.call("onRetry", ["id": .string($0.id)]) } }
         if app.has("onReveal") { chat.onReveal = { try app.call("onReveal", ["id": .string($0.id)]).map(ChatRevealed.init(json:)) } }
         if app.has("onReport") { chat.onReport = { _ = try? app.call("onReport", ["id": .string($0.id)]) } }
+        if app.has("onReact") {
+          chat.onReact = { try app.call("onReact", ["id": .string($0.id), "emoji": $1.map(JSONValue.string) ?? .null]) }
+        }
+        if props["reactionChoices"] != nil { chat.reactionChoices = props.array("reactionChoices").compactMap(ChatReactionChoice.init(json:)) }
         if app.has("onLoadOlder") { chat.onLoadOlder = { try app.call("onLoadOlder", [:]) } }
         if app.has("onTyping") { chat.onTyping = { _ = try? app.call("onTyping", [:]) } }
         chat.composer = CalmLensChat.composer(ChatComposerOptions(), chat)
@@ -305,6 +309,8 @@ import ViewInspector
       let shown = (try? element.text().string()) ?? (try? element.button().labelView().text().string())
         ?? (try? element.link().labelView().text().string())
         ?? (try? element.button().labelView().find(ViewType.Text.self).string())
+        // A view that VoiceOver reads as one, such as a message's reactions.
+        ?? element.findAll(ViewType.Text.self).compactMap { try? $0.string() }.joined(separator: " ")
       let input = try? element.textField().input()
       text = shown ?? ""
       label = (try? element.accessibilityLabel().string()) ?? shown ?? ""

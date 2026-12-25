@@ -51,6 +51,13 @@ export const CHAT_RULES = `
   border-radius: calc(var(--calmlens-radius) / 2);
 }
 [data-cl-part="chat-bubble"] audio { max-inline-size: 100%; inline-size: 16rem; block-size: 40px; }
+[data-cl-part="chat-reaction-choices"], [data-cl-part="chat-reactions"] { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+[data-cl-part="chat-reaction-choices"] [data-cl-button] { font-size: 1.25em; }
+[data-cl-part="chat-reaction-choices"] [aria-pressed="true"],
+[data-cl-part="chat-reactions"] > [data-cl-mine-reaction] { border-color: var(--calmlens-accent); }
+[data-cl-part="chat-reactions"] > li {
+  padding: 1px 8px; font-size: 0.875em; border: 1px solid var(--calmlens-border); border-radius: 999px; background: var(--calmlens-surface);
+}
 [data-cl-part="chat-meta"] {
   display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 0.8125em; color: var(--calmlens-muted);
 }
@@ -59,11 +66,11 @@ export const CHAT_RULES = `
 [data-cl-mine] [data-cl-part="chat-note"] { justify-content: flex-end; text-align: end; }
 [data-cl-part="chat-note"][data-cl-tone="problem"] { color: var(--calmlens-danger); }
 [data-cl-part="chat-note"] [data-cl-button] { font-size: 1em; text-decoration: underline; }
-[data-cl-button][data-cl-part="chat-report"] { flex: none; color: var(--calmlens-muted); }
+[data-cl-button]:is([data-cl-part="chat-report"], [data-cl-part="chat-react"]) { flex: none; color: var(--calmlens-muted); }
 @media (hover: hover) {
   /* Out of sight, but still there for the keyboard. */
-  [data-cl-button][data-cl-part="chat-report"] { opacity: 0; }
-  [data-cl-part="chat-item"]:is(:hover, :focus-within) [data-cl-part="chat-report"] { opacity: 1; }
+  [data-cl-button]:is([data-cl-part="chat-report"], [data-cl-part="chat-react"]) { opacity: 0; }
+  [data-cl-part="chat-item"]:is(:hover, :focus-within) :is([data-cl-part="chat-report"], [data-cl-part="chat-react"]) { opacity: 1; }
 }
 [data-cl-part="chat-jump"] {
   position: absolute; inset-block-end: 8px; inset-inline: 0; display: grid; justify-items: center; pointer-events: none;

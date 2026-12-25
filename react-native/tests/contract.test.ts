@@ -11,6 +11,7 @@ interface WidgetContract {
     messageDomain: string | null;
     autoSizeVertical?: boolean;
     props: Record<string, { default?: unknown }>;
+    callbacks: Record<string, unknown>;
   }>;
   appClients: Array<{ name: string }>;
 }
@@ -67,6 +68,22 @@ describe("React Native widget contract", () => {
       expect(swiftModule).toContain(`CalmLensMessages.${domain}.with(props.messages)`);
       expect(kotlinModule).toContain(`CalmLensMessages.${domain}.with(props.messages)`);
     }
+  });
+
+  it("passes the chat's reactions and starting text on to both native views", () => {
+    const chat = contract.widgets.find((w) => w.name === "CalmLensChat");
+    // React Native's chat has no onError: the app's own callbacks see their errors.
+    for (const name of Object.keys(chat?.callbacks ?? {}).filter((callback) => callback !== "onError")) {
+      expect(nativeEntry).toMatch(new RegExp(`interface CalmLensChatProps[\\s\\S]*?\\b${name}\\?:`));
+      expect(nativeEntry).toMatch(new RegExp(`<NativeChat[\\s\\S]*?given\\(\\{[^}]*\\b${name}\\b`));
+      expect(swiftModule).toMatch(new RegExp(`struct CalmLensChatView[\\s\\S]*?app\\.has\\("${name}"\\)`));
+      expect(kotlinModule).toMatch(new RegExp(`"CalmLensChatView"[\\s\\S]*?has\\("${name}"\\)`));
+    }
+    expect(nativeEntry).toMatch(/reactionChoices=\{reactionChoices && JSON\.stringify/);
+    expect(swiftModule).toMatch(/CalmLensChatProps[\s\S]*?@Field var reactionChoices: String\?/);
+    expect(kotlinModule).toMatch(/CalmLensChatProps[\s\S]*?val reactionChoices: String\?/);
+    expect(swiftModule).toContain('composer.defaultValue = options["defaultValue"]');
+    expect(kotlinModule).toContain('defaultValue = text("defaultValue")');
   });
 
   it("configures podspec package-name flag and bundled ui-messages.json", () => {

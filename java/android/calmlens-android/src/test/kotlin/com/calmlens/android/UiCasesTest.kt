@@ -268,6 +268,10 @@ class UiCasesTest(private val name: String) {
         onReport = if (app.has("onReport")) { item -> app.call("onReport", "id" to item.id) } else null,
         onLoadOlder = if (app.has("onLoadOlder")) { -> app.call("onLoadOlder") } else null,
         onTyping = if (app.has("onTyping")) { -> app.call("onTyping") } else null,
+        reactionChoices = props.getAsJsonArray("reactionChoices")?.map { it.asJsonObject }?.map {
+          ChatReactionChoice(it.get("emoji").asString, it.get("label").asString)
+        } ?: ChatReactionChoice.defaults,
+        onReact = if (app.has("onReact")) { item, emoji -> app.call("onReact", "id" to item.id, "emoji" to emoji) } else null,
       )
       "report" -> CalmLensReportDialog(
         onReport = { app.call("onReport", "reason" to it.reason, "note" to it.note, "subject" to it.subject) },
@@ -326,6 +330,9 @@ class UiCasesTest(private val name: String) {
     statusText = item.string("statusText"),
     covered = item.get("covered")?.asBoolean ?: false,
     read = item.get("read")?.asBoolean ?: false,
+    reactions = item.objects("reactions").map {
+      ChatReaction(it.get("emoji").asString, it.get("count")?.asInt ?: 1, it.get("mine")?.asBoolean ?: false)
+    },
   )
 
   private fun queueItem(item: JsonObject) = ReviewQueueItem(

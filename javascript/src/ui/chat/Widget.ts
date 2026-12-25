@@ -21,6 +21,29 @@ export interface ChatAttachment {
   height?: number;
 }
 
+/** An emoji people reacted to a message with. */
+export interface ChatReaction {
+  emoji: string;
+  /** How many people did. Shown from two. */
+  count?: number;
+  /** Whether the reader is one of them. */
+  mine?: boolean;
+}
+
+/** An emoji the reader can react with, and its name for a screen reader. */
+export interface ChatReactionChoice {
+  emoji: string;
+  label: string;
+}
+
+export const DEFAULT_CHAT_REACTIONS: readonly ChatReactionChoice[] = [
+  { emoji: "❤️", label: "Love" },
+  { emoji: "😂", label: "Funny" },
+  { emoji: "😮", label: "Surprised" },
+  { emoji: "😢", label: "Sad" },
+  { emoji: "👍", label: "Like" },
+];
+
 export interface ChatItem {
   id: string;
   /** Whether the reader wrote it. */
@@ -31,7 +54,10 @@ export interface ChatItem {
   sentAt: Date | string | number;
   /** Defaults to `sent`. Someone else's message only shows once it's sent. */
   status?: ChatItemStatus;
-  /** Your own note in place of the usual one for its status, such as why it was refused. */
+  /**
+   * Your own note in place of the usual one for its status, such as why it was refused, or on a
+   * covered message's cover. On someone else's message it shows under it, such as a safety tip.
+   */
   statusText?: string;
   /**
    * Hides the message behind a cover until the reader chooses to see it. Leave its `text` and
@@ -40,6 +66,7 @@ export interface ChatItem {
   covered?: boolean;
   /** Whether the other person has read it. */
   read?: boolean;
+  reactions?: readonly ChatReaction[];
 }
 
 export type ChatRevealed = Pick<ChatItem, "text" | "attachments">;
@@ -70,6 +97,8 @@ export interface ChatOptions extends WidgetLook {
   disabled?: boolean;
   /** Options for the message box. It takes files with `attachments: true`. */
   composer?: ChatComposerOptions;
+  /** The emoji offered with `onReact`, five common ones by default. Each has a name of its own. */
+  reactionChoices?: readonly ChatReactionChoice[];
   messages?: Partial<ChatMessages>;
   /**
    * Sends a message through your server. An error keeps what was written and shows its message.
@@ -83,6 +112,8 @@ export interface ChatOptions extends WidgetLook {
     item: ChatItem,
   ) => undefined | ChatRevealed | void | Promise<undefined | ChatRevealed | void>;
   onReport?: (item: ChatItem) => void;
+  /** The reader reacted to someone else's message, or took their reaction back (`null`). */
+  onReact?: (item: ChatItem, emoji: string | null) => void | Promise<void>;
   onLoadOlder?: () => void | Promise<void>;
   /** The reader is typing. Called at most every three seconds. */
   onTyping?: () => void;
@@ -96,6 +127,7 @@ export const CHAT_OPTION_NAMES = [
   "typing",
   "disabled",
   "composer",
+  "reactionChoices",
   "messages",
   "theme",
   "font",
@@ -104,6 +136,7 @@ export const CHAT_OPTION_NAMES = [
   "onRetry",
   "onReveal",
   "onReport",
+  "onReact",
   "onLoadOlder",
   "onTyping",
   "onError",
@@ -127,6 +160,8 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
   #revealed = new Map<string, ChatRevealed>();
   #busy = new Set<string>();
   #errors = new Map<string, string>();
+  /** The message whose reactions are open to choose from. */
+  #reacting: string | undefined;
   #loadingOlder = false;
   #atEnd = true;
   #unseen = false;
@@ -291,6 +326,69 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
     if (this.#atEnd) this.scrollToEnd();
   }
 
+  #reactButton(id: string): HTMLElement | undefined {
+    const buttons = this.root.querySelectorAll<HTMLElement>('[data-cl-part="chat-react"]');
+    return [...buttons].find((button) => button.dataset.clReact === id);
+  }
+
+  #toggleReactions(id: string): void {
+    this.#reacting = this.#reacting === id ? undefined : id;
+    this.render();
+    if (this.#reacting)
+      this.root
+        .querySelector<HTMLElement>('[data-cl-part="chat-reaction-choices"] button')
+        ?.focus();
+  }
+
+  #closeReactions(): void {
+    const id = this.#reacting;
+    if (id === undefined) return;
+    this.#reacting = undefined;
+    this.render();
+    this.#reactButton(id)?.focus();
+  }
+
+  #react(item: ChatItem, emoji: string): void {
+    const chosen = item.reactions?.some((reaction) => reaction.mine && reaction.emoji === emoji);
+    this.#closeReactions();
+    void this.#run(
+      item,
+      () => this.options.onReact?.(item, chosen ? null : emoji),
+      this.#text.reactFailed,
+    );
+  }
+
+  #reactionChoices(item: ChatItem, text: ChatMessages): TemplateResult {
+    const choices = this.options.reactionChoices ?? DEFAULT_CHAT_REACTIONS;
+    return html`<div
+      data-cl-part="chat-reaction-choices"
+      role="group"
+      aria-label=${text.reactions}
+      @keydown=${(event: KeyboardEvent) => {
+        if (event.key !== "Escape") return;
+        event.stopPropagation();
+        this.#closeReactions();
+      }}
+    >${choices.map(
+      ({ emoji, label }) => html`<button
+        type="button"
+        data-cl-button="icon"
+        aria-label=${label}
+        title=${label}
+        aria-pressed=${String(Boolean(item.reactions?.some((reaction) => reaction.mine && reaction.emoji === emoji)))}
+        @click=${() => this.#react(item, emoji)}
+      >${emoji}</button>`,
+    )}</div>`;
+  }
+
+  #reactions(item: ChatItem, text: ChatMessages): TemplateResult | typeof nothing {
+    if (!item.reactions?.length) return nothing;
+    return html`<ul data-cl-part="chat-reactions" aria-label=${text.reactions}>${item.reactions.map(
+      ({ emoji, count = 1, mine }) =>
+        html`<li ?data-cl-mine-reaction=${Boolean(mine)}>${emoji}${count > 1 ? ` ${count}` : nothing}</li>`,
+    )}</ul>`;
+  }
+
   async #loadOlder(): Promise<void> {
     if (this.#loadingOlder) return;
     this.#loadingOlder = true;
@@ -353,7 +451,10 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
     const error = this.#errors.get(item.id);
     if (error)
       return html`<p data-cl-part="chat-note" data-cl-tone="problem" role="alert">${error}</p>`;
-    if (!item.mine) return nothing;
+    if (!item.mine)
+      return item.statusText && !(item.covered && !this.#revealed.has(item.id))
+        ? html`<p data-cl-part="chat-note">${item.statusText}</p>`
+        : nothing;
     if (status === "sent")
       return item.statusText || item.read
         ? html`<p data-cl-part="chat-note">${item.statusText ?? text.read}</p>`
@@ -377,7 +478,7 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
   }
 
   #item(item: ChatItem, previous: ChatItem | undefined, text: ChatMessages): TemplateResult {
-    const { icons, onReport } = this.options;
+    const { icons, onReport, onReact } = this.options;
     const sentAt = new Date(item.sentAt);
     const dated = !Number.isNaN(sentAt.getTime());
     const newDay =
@@ -414,7 +515,7 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
               ${
                 covered
                   ? html`
-                    <p>${text.covered}</p>
+                    <p>${item.statusText ?? text.covered}</p>
                     ${buttonTemplate({
                       label: text.reveal,
                       small: true,
@@ -430,6 +531,20 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
               }
             </div>
             ${
+              !item.mine && onReact && !covered
+                ? html`<button
+                  type="button"
+                  data-cl-button="icon"
+                  data-cl-part="chat-react"
+                  data-cl-react=${item.id}
+                  aria-label=${formatMessage(text.react, { name })}
+                  title=${formatMessage(text.react, { name })}
+                  aria-expanded=${String(this.#reacting === item.id)}
+                  @click=${() => this.#toggleReactions(item.id)}
+                >${iconTemplate("react", icons, undefined, 16)}</button>`
+                : nothing
+            }
+            ${
               !item.mine && onReport
                 ? html`<button
                   type="button"
@@ -442,6 +557,8 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
                 : nothing
             }
           </div>
+          ${this.#reacting === item.id && onReact && !covered ? this.#reactionChoices(item, text) : nothing}
+          ${this.#reactions(item, text)}
           <div data-cl-part="chat-meta">
             ${dated ? html`<time datetime=${sentAt.toISOString()}>${new Intl.DateTimeFormat(this.locale, { timeStyle: "short" }).format(sentAt)}</time>` : nothing}
             ${this.#note(item, text)}

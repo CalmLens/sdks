@@ -21,6 +21,11 @@ export interface ChatMessages {
   revealFailed: string;
   /** `{name}` is the message's author. */
   report: string;
+  /** `{name}` is the message's author. */
+  react: string;
+  /** Accessible name of a message's reactions, and of the ones to choose from. */
+  reactions: string;
+  reactFailed: string;
   /** `{name}` is who's typing. */
   typing: string;
   typingSeveral: string;
@@ -55,6 +60,9 @@ export const DEFAULT_CHAT_MESSAGES: ChatMessages = {
   reveal: "Show message",
   revealFailed: "We couldn't show this message.",
   report: "Report message from {name}",
+  react: "React to message from {name}",
+  reactions: "Reactions",
+  reactFailed: "We couldn't save your reaction.",
   typing: "{name} is typing…",
   typingSeveral: "Several people are typing…",
   photo: "Photo",

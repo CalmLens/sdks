@@ -16,7 +16,10 @@ export {
   type ChatComposerOptions,
   type ChatItem,
   type ChatOptions,
+  type ChatReaction,
+  type ChatReactionChoice,
   type ChatRevealed,
   type ChatWidget,
   createChat,
+  DEFAULT_CHAT_REACTIONS,
 } from "./Widget";
