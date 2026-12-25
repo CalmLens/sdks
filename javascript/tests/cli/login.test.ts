@@ -89,6 +89,8 @@ test("signs in with a device code, uses the stored key, then revokes it on logou
     expect(signedIn.exitCode).toBe(0);
     expect(signedIn.stdout).toContain("BCDF-GHJK");
     expect(forms["/oauth/device/code"]).toEqual([
+      { client_id: CLI_OAUTH_CLIENT_ID, scope: "read", account: "true" },
+      // This server only signs in to projects, so it's asked again for one.
       { client_id: CLI_OAUTH_CLIENT_ID, scope: "read" },
     ]);
     expect(forms["/oauth/token"]?.[1]).toEqual({
@@ -216,6 +218,7 @@ test("apply signs in to the project its file names, and keeps that login for the
 
     expect((await run(["apply", "--no-browser"])).exitCode).toBe(0);
     expect(deviceForms).toEqual([
+      { client_id: CLI_OAUTH_CLIENT_ID, scope: "read write configure", account: "true" },
       {
         client_id: CLI_OAUTH_CLIENT_ID,
         scope: "read write configure",
@@ -231,12 +234,12 @@ test("apply signs in to the project its file names, and keeps that login for the
     // The next run uses the saved login.
     expect((await run(["plan"])).exitCode).toBe(0);
     expect(reads).toEqual([uploaders, uploaders]);
-    expect(deviceForms).toHaveLength(1);
+    expect(deviceForms).toHaveLength(2);
 
     refuse = true;
     const refused = await run(["plan"]);
     expect(refused.exitCode).toBe(1);
-    expect(refused.stderr).toContain("login --configure --profile acme-cafe");
+    expect(refused.stderr).toContain("calmlens login");
     refuse = false;
 
     // Another project whose name gives the same profile never gets this login.

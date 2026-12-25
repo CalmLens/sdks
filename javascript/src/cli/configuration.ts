@@ -44,8 +44,10 @@ export type MetadataFieldConfig = Omit<MetadataField, "id">;
 
 export interface ConfigurationFile {
   $schema?: string;
-  /** The project's name: `calmlens apply` signs in to it, creating it if there's none. */
+  /** The project's name: commands here use it, and `calmlens apply` creates it if there's none. */
   project?: string;
+  /** The project's ID, for when several share a name. */
+  projectId?: string;
   /** The organisation's policies this project uses, by name. */
   policies?: Record<string, PolicyDefinition>;
   /** The name of the policy the project moderates with. */
@@ -61,6 +63,7 @@ export class ConfigurationError extends Error {}
 
 const SECTIONS = [
   "project",
+  "projectId",
   "policies",
   "policy",
   "uploaders",
@@ -455,6 +458,12 @@ export const parseConfiguration = (
         `${source}: "project" must be the project's name, up to ${PROJECT_NAME_LENGTH} characters.`,
       );
     value.project = name;
+  }
+  if (value.projectId !== undefined) {
+    const id = typeof value.projectId === "string" ? value.projectId.trim() : "";
+    if (!/^proj_\w+$/.test(id))
+      throw new ConfigurationError(`${source}: "projectId" must be a project ID, such as proj_….`);
+    value.projectId = id;
   }
   if (value.policy !== undefined && typeof value.policy !== "string")
     throw new ConfigurationError(`${source}: "policy" must be a policy name.`);

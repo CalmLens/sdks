@@ -6,6 +6,7 @@ import { version } from "../../package.json";
 import { CLASSIFICATION_CATEGORIES } from "../contract/ModerationCategories.js";
 import { CalmLensError, CalmLensServerClient } from "../server";
 import { generateTestTextCode, TEST_INPUT_KEY_PATTERN } from "../testing";
+import { type Account, chooseProject, createProject, fetchAccount } from "./account";
 import {
   COMMENT_IMPORT_SOURCES,
   type CommentImportSource,
@@ -42,6 +43,7 @@ import {
   PROFILE_PATTERN,
   projectProfile,
   readCredentials,
+  type StoredCredentials,
 } from "./login";
 import {
   clientTarget,
@@ -190,17 +192,50 @@ const unknownCommand = (command: string): never =>
 /** Whether there's a person at a terminal to ask. */
 const canAsk = () => !process.env.CI && process.stdin.isTTY && process.stderr.isTTY;
 
-/** Asks a yes or no question, which only `canAsk` allows. */
-const confirm = async (question: string): Promise<boolean> => {
+/** Asks a question, which only `canAsk` allows. */
+const ask = async (question: string): Promise<string> => {
   const prompt = createInterface({ input: process.stdin, output: process.stderr });
-  // Ctrl+C or Ctrl+D is a no.
+  // Ctrl+C or Ctrl+D is no answer.
   const answer = await new Promise<string>((resolve) => {
     prompt.once("close", () => resolve(""));
     prompt.once("SIGINT", () => prompt.close());
-    prompt.question(`${question} [y/N] `).then(resolve, () => resolve(""));
+    prompt.question(question).then(resolve, () => resolve(""));
   });
   prompt.close();
-  return /^y(es)?$/i.test(answer.trim());
+  return answer.trim();
+};
+
+const confirm = async (question: string): Promise<boolean> =>
+  /^y(es)?$/i.test(await ask(`${question} [y/N] `));
+
+/** What this folder's configuration file says about its project, for commands that don't apply it. */
+const folderProject = async (): Promise<Pick<ConfigurationFile, "project" | "projectId">> => {
+  const text = await readFile("calmlens.config.json", "utf8").catch(() => undefined);
+  if (text === undefined) return {};
+  try {
+    const { project, projectId } = parseConfiguration(text, "calmlens.config.json");
+    return { project, projectId };
+  } catch (error) {
+    // Guessing another project could change the wrong one.
+    return fail(describeError(error), errorCode(error));
+  }
+};
+
+/**
+ * The login to use: the named profile's, else the account's, which reaches every project, else an
+ * older login for one project, the configuration file's own before the default.
+ */
+const findLogin = async (
+  profile: string | undefined,
+  project: string | undefined,
+): Promise<{ credentials?: StoredCredentials; profile?: string }> => {
+  if (profile !== undefined) return { credentials: await readCredentials(profile), profile };
+  const main = await readCredentials();
+  if (main?.account || project === undefined) return { credentials: main };
+  const named = projectProfile(project);
+  const own = await readCredentials(named);
+  if (own?.project === project) return { credentials: own, profile: named };
+  return { credentials: main };
 };
 
 const parseCliArguments = () =>
@@ -301,7 +336,7 @@ const main = async () => {
   // Human-readable messages go to stderr with --json, so stdout holds only JSON.
   const say = (text: string) => (json ? process.stderr : process.stdout).write(text);
   const style = json ? errStyle : outStyle;
-  let profile = values.profile ?? (process.env.CALMLENS_PROFILE?.trim() || undefined);
+  const profile = values.profile ?? (process.env.CALMLENS_PROFILE?.trim() || undefined);
   if (profile !== undefined && !PROFILE_PATTERN.test(profile)) {
     fail(`"${profile}" isn't a profile name: use letters, digits, - and _, up to 64 characters.`);
   }
@@ -317,15 +352,15 @@ const main = async () => {
     try {
       const credentials = await login({
         profile,
+        projectId: values["project-id"],
         apiUrl: values["api-url"] ?? process.env.CALMLENS_BASE_URL ?? DEFAULT_API_URL,
         readOnly: Boolean(values["read-only"]),
-        configure: Boolean(values.configure),
         openBrowser: !values["no-browser"],
         write: say,
         style,
       });
       process.stdout.write(
-        `${style.green("Signed in")} to project ${credentials.projectId}. Saved to ${credentialsPath(profile)}.\n`,
+        `${style.green("Signed in")} to ${credentials.account ? "your CalmLens account" : `project ${credentials.projectId}`}. Saved to ${credentialsPath(profile)}.\n`,
       );
     } catch (error) {
       fail(`Sign-in failed: ${describeError(error)}`, errorCode(error));
@@ -439,14 +474,13 @@ const main = async () => {
     }
     // The project here: named outright, or the login's for this folder's configuration file.
     const explicit = values["project-id"] ?? process.env.CALMLENS_PROJECT_ID?.trim();
-    const configured = await readFile("calmlens.config.json", "utf8")
-      .then((text) => parseConfiguration(text, "calmlens.config.json").project)
-      .catch(() => undefined);
-    const login = explicit
-      ? undefined
-      : await readCredentials(
-          profile ?? (configured === undefined ? undefined : projectProfile(configured)),
-        );
+    const folder = explicit ? {} : await folderProject();
+    const login = explicit ? undefined : (await findLogin(profile, folder.project)).credentials;
+    const accountProject = login?.account
+      ? await fetchAccount(login)
+          .then((account) => chooseProject(account, folder, login.projectId))
+          .catch((error) => fail(describeError(error), errorCode(error)))
+      : undefined;
     if (!explicit && profile !== undefined && !login)
       fail(`No login for profile "${profile}". Run \`calmlens login --profile ${profile}\`.`);
     // Only the key goes to stdout with --print, so it can be piped.
@@ -460,7 +494,10 @@ const main = async () => {
         style: errStyle,
         name,
         preset,
-        projectId: explicit || login?.projectId,
+        // With none, the person chooses it in the browser.
+        projectId:
+          explicit ||
+          (login?.account ? accountProject?.id : (folder.projectId ?? login?.projectId)),
       });
       if (saveTo)
         await saveKey(saveTo, created).catch((error) =>
@@ -485,62 +522,158 @@ const main = async () => {
     return;
   }
 
-  // An explicit key or project wins; otherwise the login's key, project and API URL go together.
+  // An explicit key wins over a login, and an explicit project over the folder's.
   const explicitKey = values["api-key"] ?? process.env.CALMLENS_API_KEY;
   const explicitProject = values["project-id"] ?? process.env.CALMLENS_PROJECT_ID;
   const configuration =
     command === "plan" || command === "apply" ? await readConfiguration(values.config) : undefined;
-  // A file that names its project uses that project's own login, never whichever is the default.
-  const fileProject = explicitKey || explicitProject ? undefined : configuration?.project;
-  const chosenProfile = profile;
-  if (fileProject !== undefined) profile ??= projectProfile(fileProject);
-  let stored = explicitKey || explicitProject ? undefined : await readCredentials(profile);
-  if (fileProject !== undefined) {
-    if (stored && !chosenProfile && stored.project !== fileProject)
-      fail(
-        `The "${profile}" login wasn't made for project "${fileProject}". Pass --profile <name> to choose the login to use, or run \`calmlens logout --profile ${profile}\` first.`,
-      );
-    if (!stored && command === "plan") {
-      const plan = newProjectPlan(fileProject);
+  const file = explicitProject ? {} : (configuration ?? (await folderProject()));
+  const signIn = async (options: Partial<Parameters<typeof login>[0]> = {}) =>
+    login({
+      profile,
+      project: file.project,
+      ...(file.project !== undefined && {
+        projectProfile: profile ?? projectProfile(file.project),
+      }),
+      apiUrl: values["api-url"] ?? process.env.CALMLENS_BASE_URL ?? DEFAULT_API_URL,
+      readOnly: false,
+      openBrowser: !values["no-browser"],
+      write: say,
+      style,
+      ...options,
+    }).catch((error) => fail(`Sign-in failed: ${describeError(error)}`, errorCode(error)));
+
+  const found = explicitKey ? {} : await findLogin(profile, file.project);
+  let stored = found.credentials;
+  if (profile !== undefined && !stored && !explicitKey)
+    fail(`No login for profile "${profile}". Run \`calmlens login --profile ${profile}\`.`);
+  // An older login is for one project, so it's never used for another.
+  if (
+    stored &&
+    !stored.account &&
+    ((explicitProject && stored.projectId !== explicitProject) ||
+      (file.projectId && stored.projectId !== file.projectId) ||
+      (configuration &&
+        profile === undefined &&
+        file.project !== undefined &&
+        !file.projectId &&
+        stored.project !== file.project))
+  )
+    stored = undefined;
+  if (configuration && !stored && !explicitKey && !explicitProject) {
+    if (command === "plan" && file.project !== undefined) {
+      const plan = newProjectPlan(file.project);
       say(formatPlan(plan, style));
       say(
-        `You aren't signed in to "${fileProject}", so nothing else is compared yet. \`calmlens apply\` opens your browser to create it, or to choose it if it exists.\n`,
+        `You aren't signed in, so nothing else is compared yet. Run \`calmlens login\` to compare it with "${file.project}", if that exists.\n`,
       );
       if (json) printJson({ ...plan, applied: false });
       if (values["detailed-exitcode"]) process.exitCode = 2;
       return;
     }
-    if (!stored) {
+    if (command === "apply" && file.project !== undefined) {
       if (process.env.CI)
         fail(
-          "Set CALMLENS_API_KEY and CALMLENS_PROJECT_ID to apply from CI: creating a project needs someone to approve it in a browser.",
+          "Set CALMLENS_API_KEY and CALMLENS_PROJECT_ID to apply from CI: signing in needs someone to approve it in a browser.",
         );
-      say(`Sign in to create project "${fileProject}", or to choose it if it exists.\n`);
-      try {
-        stored = await login({
-          profile,
-          project: fileProject,
-          configure: true,
-          apiUrl: values["api-url"] ?? process.env.CALMLENS_BASE_URL ?? DEFAULT_API_URL,
-          readOnly: false,
-          openBrowser: !values["no-browser"],
-          write: say,
-          style,
-        });
-      } catch (error) {
-        fail(`Sign-in failed: ${describeError(error)}`, errorCode(error));
-      }
-      say(
-        `${style.green("Signed in")} to project ${stored?.projectId}. Use --profile ${profile} for other commands in this project.\n`,
-      );
+      say("Sign in to CalmLens to apply this file.\n");
+      stored = await signIn();
+      say(`${style.green("Signed in.")}\n`);
     }
   }
-  if (profile !== undefined && !stored && !(explicitKey && explicitProject)) {
-    fail(`No login for profile "${profile}". Run \`calmlens login --profile ${profile}\`.`);
+
+  /** What the account login can open, when there is one to ask. */
+  let account: Account | undefined;
+  let projectId = explicitProject ?? (explicitKey ? file.projectId : undefined);
+  if (stored?.account && (command === "projects" || command === "whoami" || !projectId)) {
+    const signedIn = stored;
+    try {
+      account = await fetchAccount(signedIn);
+      projectId ??= chooseProject(account, file, signedIn.projectId)?.id;
+    } catch (error) {
+      fail(describeError(error), errorCode(error));
+    }
+  } else if (stored && !stored.account) projectId ??= stored.projectId;
+
+  if (command === "projects") {
+    if (!account)
+      return fail(
+        stored
+          ? "This login is for one project. Run `calmlens login` to sign in to your account."
+          : "Run `calmlens login` to sign in to your account.",
+        "cli/not-signed-in",
+      );
+    if (json) printJson({ projects: account.projects, currentProjectId: projectId ?? null });
+    else if (!account.projects.length) say("You have no projects yet.\n");
+    else
+      for (const { id, name } of account.projects)
+        say(`${id === projectId ? style.green("*") : " "} ${id}  ${style.bold(name)}\n`);
+    return;
   }
+
+  if (configuration && account && !projectId && file.project !== undefined) {
+    // Nothing in the account has the file's name.
+    const plan = newProjectPlan(file.project);
+    if (command === "plan") {
+      say(formatPlan(plan, style));
+      say(`You have no project named "${file.project}". \`calmlens apply\` creates it.\n`);
+      if (json) printJson({ ...plan, applied: false });
+      if (values["detailed-exitcode"]) process.exitCode = 2;
+      return;
+    }
+    if (!stored?.scopes?.includes("configure"))
+      fail(
+        `You have no project named "${file.project}", and this login can't create one. Run \`calmlens login\` and allow it to configure.`,
+        "auth/permission-denied",
+      );
+    const { organisations } = account;
+    if (!organisations.length)
+      fail(
+        `You have no project named "${file.project}", and only an organisation's owner can create one. Ask them to add you to it.`,
+        "cli/project-not-found",
+      );
+    if (!values.yes && !canAsk())
+      fail(
+        `You have no project named "${file.project}". Pass --yes to create it.`,
+        "cli/needs-confirmation",
+      );
+    let organisation = organisations[0]!;
+    if (organisations.length > 1) {
+      if (!canAsk())
+        fail(
+          `You own ${organisations.length} organisations. Create "${file.project}" in the portal, or run this at a terminal to choose one.`,
+          "cli/needs-confirmation",
+        );
+      say(
+        `You have no project named "${file.project}". Create it in:\n${organisations.map(({ name }, index) => `  ${index + 1}. ${name}`).join("\n")}\n`,
+      );
+      const answer = await ask(`Organisation (1-${organisations.length}), or Enter to stop: `);
+      const chosen = /^\d+$/.test(answer) ? organisations[Number(answer) - 1] : undefined;
+      organisation = chosen ?? fail("Nothing was changed.", "cli/cancelled");
+    } else if (
+      !values.yes &&
+      !(await confirm(
+        `You have no project named "${file.project}". Create it in ${organisation.name}?`,
+      ))
+    )
+      fail("Nothing was changed.", "cli/cancelled");
+    try {
+      const created = await createProject(stored!, { name: file.project, orgId: organisation.id });
+      projectId = created.id;
+      say(`${style.green("Created")} project "${created.name}" (${created.id}).\n`);
+    } catch (error) {
+      fail(`The project wasn't created: ${describeError(error)}`, errorCode(error));
+    }
+  }
+  if (stored && !projectId && command !== "whoami" && !(command === "media" && values["dry-run"]))
+    fail(
+      file.project !== undefined
+        ? `You have no project named "${file.project}". \`calmlens apply\` creates it, or \`calmlens projects\` lists yours.`
+        : 'Say which project to use: pass --project-id, or add "project" to calmlens.config.json. `calmlens projects` lists yours.',
+      "cli/project-required",
+    );
   const dryRunMediaImport = command === "media" && Boolean(values["dry-run"]);
   const apiKey = explicitKey ?? stored?.apiKey;
-  const projectId = explicitProject ?? stored?.projectId;
   const newClient = (key: string, project: string): CalmLensServerClient => {
     const baseUrl = values["api-url"] ?? process.env.CALMLENS_BASE_URL ?? stored?.apiUrl;
     return new CalmLensServerClient({
@@ -560,14 +693,17 @@ const main = async () => {
     }
     return newClient(apiKey as string, projectId as string);
   };
-  const client = dryRunMediaImport
-    ? (undefined as unknown as CalmLensServerClient)
-    : requireClient();
+  // Signed in, but nothing says which project: whoami says so rather than failing.
+  const noProject = command === "whoami" && Boolean(account) && !projectId;
+  const client =
+    dryRunMediaImport || noProject
+      ? (undefined as unknown as CalmLensServerClient)
+      : requireClient();
 
   if (command === "whoami") {
     // The events feed answers any key that can read, and refuses one that is wrong or revoked.
     try {
-      await client.events.list({ since: Date.now(), pageSize: 1 });
+      if (!noProject) await client.events.list({ since: Date.now(), pageSize: 1 });
     } catch (error) {
       // The key is good, but can't read events.
       if (!(error instanceof CalmLensError && error.status === 403))
@@ -578,27 +714,35 @@ const main = async () => {
       : process.env.CALMLENS_API_KEY
         ? "CALMLENS_API_KEY"
         : "login";
-    const portal = `https://calmlens.com/portal/${encodeURIComponent(projectId as string)}`;
+    const portal = noProject
+      ? undefined
+      : `https://calmlens.com/portal/${encodeURIComponent(projectId as string)}`;
     const result = {
-      projectId: projectId as string,
+      account: account?.email ?? null,
+      projectId: projectId ?? null,
       keySource: source,
-      profile: source === "login" ? (profile ?? null) : null,
+      profile: source === "login" ? (found.profile ?? null) : null,
       apiUrl:
         values["api-url"] ?? process.env.CALMLENS_BASE_URL ?? stored?.apiUrl ?? DEFAULT_API_URL,
-      apiKeysUrl: `${portal}/api-keys`,
-      webhooksUrl: `${portal}/connectors`,
+      apiKeysUrl: portal ? `${portal}/api-keys` : null,
+      webhooksUrl: portal ? `${portal}/connectors` : null,
     };
     const row = (label: string, value: string) => `${style.bold(label.padEnd(16))}${value}\n`;
     say(
-      row("Project ID", result.projectId) +
+      (result.account ? row("Account", result.account) : "") +
+        row("Project ID", result.projectId ?? "none chosen (see `calmlens projects`)") +
         row(
           "Signed in with",
-          source === "login" ? `the ${profile ? `"${profile}"` : "default"} login` : source,
+          source === "login"
+            ? `the ${found.profile ? `"${found.profile}"` : "default"} login`
+            : source,
         ) +
         row("API", result.apiUrl) +
-        "\nFor your own server, run `calmlens keys create`, or copy these from the portal:\n" +
-        row("API key", result.apiKeysUrl) +
-        row("Webhook secret", result.webhooksUrl),
+        (result.apiKeysUrl && result.webhooksUrl
+          ? "\nFor your own server, run `calmlens keys create`, or copy these from the portal:\n" +
+            row("API key", result.apiKeysUrl) +
+            row("Webhook secret", result.webhooksUrl)
+          : ""),
     );
     if (json) printJson(result);
     return;
@@ -763,22 +907,17 @@ const main = async () => {
         return undefined;
       say(`${style.yellow("This login can't make every change:")} ${describeError(error)}\n`);
       if (!(await confirm("Sign in again with access to configure the project?"))) return undefined;
-      try {
-        stored = await login({
-          profile,
-          replaces: stored,
-          configure: true,
-          apiUrl: values["api-url"] ?? process.env.CALMLENS_BASE_URL ?? stored.apiUrl,
-          readOnly: false,
-          openBrowser: !values["no-browser"],
-          write: say,
-          style,
-        });
-      } catch (failure) {
-        return fail(`Sign-in failed: ${describeError(failure)}`, errorCode(failure));
-      }
+      const previous = stored;
+      stored = await signIn({
+        // The project being applied, which the new login has to reach too.
+        replaces: { credentials: { ...previous, projectId }, profile: found.profile },
+        ...(previous.account
+          ? { profile: found.profile }
+          : { projectProfile: found.profile ?? "" }),
+        apiUrl: values["api-url"] ?? process.env.CALMLENS_BASE_URL ?? previous.apiUrl,
+      });
       say(`${style.green("Signed in")} again. Carrying on.\n`);
-      return newClient(stored.apiKey, stored.projectId);
+      return newClient(stored.apiKey, projectId as string);
     };
     try {
       try {
@@ -803,7 +942,7 @@ const main = async () => {
           `${describeError(error)}\n${
             stored.scopes?.includes("configure")
               ? "Your role in the project doesn't include that. Ask the project's owner for the Configurator role, or set CALMLENS_API_KEY and CALMLENS_PROJECT_ID to use an API key made with the Deploy preset."
-              : `This login can't read or change everything the file lists. Run \`calmlens login --configure${profile ? ` --profile ${profile}` : ""}\`, or ask the project's owner for the Configurator role.`
+              : `This login can't read or change everything the file lists. Run \`calmlens login${profile ? ` --profile ${profile}` : ""}\` and allow it to configure, or ask the project's owner for the Configurator role.`
           }${rest}`,
           errorCode(error),
         );

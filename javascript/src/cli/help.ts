@@ -6,6 +6,7 @@ export const CLI_COMMANDS = [
   "login",
   "logout",
   "whoami",
+  "projects",
   "keys",
   "plan",
   "apply",
@@ -32,6 +33,7 @@ const PROJECT_COMMANDS = [
 /** Commands whose output `--json` turns into JSON. */
 const JSON_COMMANDS = [
   "whoami",
+  "projects",
   "keys",
   "listen",
   "trigger",
@@ -53,12 +55,19 @@ interface CliCommandHelp {
 
 const COMMANDS: Record<CliCommand, CliCommandHelp> = {
   login: {
-    usage: "calmlens login [--read-only | --configure] [--no-browser] [--profile <name>]",
-    summary: "Sign in through your browser and choose a project",
-    examples: ["calmlens login", "calmlens login --configure --profile staging"],
-    description: `Sign in through your browser and choose a project. The CLI keeps the key it
-receives, so listen and trigger need no API key or project ID. plan and apply
-need --configure, unless the file names its project.`,
+    usage: "calmlens login [--read-only] [--project-id <id>] [--no-browser] [--profile <name>]",
+    summary: "Sign in to your account through your browser",
+    examples: ["calmlens login", "calmlens login --read-only --profile work"],
+    description: `Sign in to your CalmLens account through your browser, where you choose what the
+CLI may do. It then works in every project you can open. A command uses the
+project in --project-id, else the one calmlens.config.json names in the folder
+you run it in, else the login's own --project-id, else your only project.`,
+  },
+  projects: {
+    usage: "calmlens projects [--profile <name>] [--json]",
+    summary: "List the projects you can open",
+    description: `List the projects your account can open, with their IDs. A star marks the one
+commands here use.`,
   },
   logout: {
     usage: "calmlens logout [--profile <name>]",
@@ -96,7 +105,7 @@ triggers harassment.`,
     description: `Compare calmlens.config.json with the project: its policies (by name, with the
 project's policy), uploaders (by key), lenses (by identifier), metadata
 fields (by ID) and settings. Prints what apply would change and changes nothing.
-A file with a "project" name uses that project's own login.`,
+A file with a "project" name is compared with your project of that name.`,
   },
   apply: {
     usage: "calmlens apply [--config <path>] [--prune] [--yes]",
@@ -104,9 +113,9 @@ A file with a "project" name uses that project's own login.`,
     examples: ["calmlens apply", "calmlens apply --prune --yes"],
     description: `Make the changes plan prints. Each is sent with the revision just read, so a
 change made meanwhile in the portal or by another deploy is refused, not lost.
-If the file names a "project" you haven't signed in to, your browser opens to
-create it, or to choose it if it exists. In a terminal, it asks before it
-deletes anything.
+If you aren't signed in, your browser opens first. If you have no project with
+the file's "project" name, it asks before it creates one. In a terminal, it asks
+before it deletes anything.
 See https://calmlens.com/docs/guides/configuration-as-code.`,
   },
   ping: {
@@ -210,15 +219,17 @@ const OPTIONS: CliOption[] = [
   },
   {
     flag: "--api-key <key>",
-    description: "Project API key (default: $CALMLENS_API_KEY, then your login)",
+    description: "API key (default: $CALMLENS_API_KEY, then your login)",
     commands: PROJECT_COMMANDS,
   },
   {
     flag: "--project-id <id>",
-    description: "Project ID (default: $CALMLENS_PROJECT_ID, then your login)",
-    commands: [...PROJECT_COMMANDS, "keys"],
+    description:
+      "Project ID (default: $CALMLENS_PROJECT_ID, then calmlens.config.json's, then your login's)",
+    commands: [...PROJECT_COMMANDS, "keys", "login"],
     per: {
-      keys: "The project to create it in (default: your login's, else you choose in the browser)",
+      login: "The project to use when neither the command nor its folder names one",
+      keys: "The project to create it in (default: this folder's, else you choose in the browser)",
     },
   },
   {
@@ -249,7 +260,7 @@ const OPTIONS: CliOption[] = [
   },
   {
     flag: "--configure",
-    description: "Also ask to change the project's configuration, as plan and apply need",
+    description: "Not needed: every login asks for this now, unless it's --read-only",
     commands: ["login"],
   },
   {
@@ -348,7 +359,7 @@ const OPTIONS: CliOption[] = [
   {
     flag: "--profile <name>",
     description:
-      "Use, or sign in to, a named login, so several projects can be signed in at once (default: $CALMLENS_PROFILE, else the default login)",
+      "Use, or sign in to, a named login, such as another account's (default: $CALMLENS_PROFILE, else the default login)",
   },
   {
     flag: "--json",

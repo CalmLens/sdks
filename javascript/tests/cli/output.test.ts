@@ -146,6 +146,7 @@ test("whoami shows the project and where to copy the server's values, never the 
     expect(shown.stdout).not.toContain("offline-secret");
     const json = await run(["whoami", "--json"], env);
     expect(JSON.parse(json.stdout)).toEqual({
+      account: null,
       projectId,
       keySource: "CALMLENS_API_KEY",
       profile: null,
@@ -196,10 +197,10 @@ test("an apply refused partway says what was saved and what the login lacks", as
     expect(old.stdout).toContain("Saved the project settings.");
     expect(old.stdout).not.toContain("Applied.");
     expect(old.stderr).toContain("were saved");
-    expect(old.stderr).toContain("calmlens login --configure");
+    expect(old.stderr).toContain("Run `calmlens login`");
     // Signing in the same way again wouldn't help a login that already has the scope.
     const configured = await login(["read", "write", "configure"]);
-    expect(configured.stderr).not.toContain("calmlens login --configure");
+    expect(configured.stderr).not.toContain("Run `calmlens login`");
     expect(configured.stderr).toContain("Configurator role");
   } finally {
     server.stop(true);

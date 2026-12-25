@@ -374,8 +374,16 @@ export default class CalmLensServerClient {
       textBodies?: boolean;
     } = {},
   ): Promise<CalmLensResponse<T>> {
+    // Policies belong to the organisation, so their paths don't say which project an account key
+    // means. A project's own key has only one.
+    const callOptions = /^\/policies(?:[/?]|$)/.test(path)
+      ? {
+          ...requestOptions,
+          headers: { "X-CalmLens-Project": this.#settings.projectId, ...requestOptions?.headers },
+        }
+      : requestOptions;
     return this.#connection
-      .forCall(operation, requestOptions)
+      .forCall(operation, callOptions)
       .json<CalmLensResponse<T>>(method, path, options);
   }
 

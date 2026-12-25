@@ -145,6 +145,7 @@ terminalTest(
       ]);
       // The project exists, so the sign-in doesn't offer to create it.
       expect(project.device).toEqual([
+        { client_id: expect.any(String), scope: "read write configure", account: "true" },
         { client_id: expect.any(String), scope: "read write configure" },
       ]);
       expect(await project.saved()).toEqual({
@@ -167,7 +168,7 @@ terminalTest(
     try {
       const { output, exitCode } = await atTerminal(project, "n");
       expect(exitCode).toBe(1);
-      expect(output).toContain("calmlens login --configure --profile acme");
+      expect(output).toContain("calmlens login");
       expect(project.device).toEqual([]);
       expect(await project.saved()).toEqual(project.old);
     } finally {

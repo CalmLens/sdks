@@ -116,7 +116,12 @@ test("--print gives only the key on stdout, for the project this folder is signe
     await Bun.write(join(project.directory, "calmlens.config.json"), '{"project":"Acme"}');
     await Bun.write(
       join(project.config, "credentials-acme.json"),
-      JSON.stringify({ apiKey: "login-key", projectId, apiUrl: "https://unused.test/v1" }),
+      JSON.stringify({
+        apiKey: "login-key",
+        projectId,
+        apiUrl: "https://unused.test/v1",
+        project: "Acme",
+      }),
     );
     const printed = await project.run(["--print", "--preset", "deploy", "--name", "CI"]);
     expect(printed.stdout).toBe(`CALMLENS_API_KEY=clsk_new\nCALMLENS_PROJECT_ID=${projectId}\n`);

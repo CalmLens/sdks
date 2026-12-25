@@ -8,17 +8,22 @@ import {
   DEVICE_CODE_GRANT_TYPE,
   DEVICE_POLL_INTERVAL_SECONDS,
 } from "../contract/AgentAccessConstants.js";
+import { fetchAccount } from "./account";
 import { PLAIN, type Style } from "./style";
 
 // `calmlens login` signs in through the browser with the OAuth device flow and keeps the key it
-// receives (a project API key holding part of the person's access) in the user's config directory.
+// receives in the user's config directory: one that acts as the person in every project they can
+// open, within what they approved. Logins from older versions hold one project's key instead.
 
 export const DEFAULT_API_URL = "https://api.calmlens.com/v1";
 
 export interface StoredCredentials {
   apiKey: string;
-  projectId: string;
+  /** The one project an older login is for, or the one an account login uses when nothing else says. */
+  projectId?: string;
   apiUrl: string;
+  /** Signed in to the person's account rather than to one project. */
+  account?: true;
   /** The project name of the configuration file `calmlens apply` signed in for. */
   project?: string;
   /** What the person approved (`read`, `write`, `configure`), when CalmLens said. */
@@ -61,7 +66,9 @@ export const readCredentials = async (profile?: string): Promise<StoredCredentia
   const path = credentialsPath(profile);
   try {
     const stored = JSON.parse(await readFile(path, "utf8")) as StoredCredentials;
-    return stored.apiKey && stored.projectId && stored.apiUrl ? stored : undefined;
+    return stored.apiKey && stored.apiUrl && (stored.account || stored.projectId)
+      ? stored
+      : undefined;
   } catch {
     return undefined;
   }
@@ -183,44 +190,83 @@ export const approveInBrowser = async (
   }
 };
 
+/** The server signs the CLI in to projects only, as CalmLens did before accounts. */
+class ProjectSignInOnly extends Error {}
+
 export const login = async (
   options: BrowserApproval & {
     readOnly: boolean;
-    /** Also ask to change the project's configuration, which `plan` and `apply` need. */
-    configure?: boolean;
-    /** The project a configuration file names, to create or choose while approving. */
+    /** The project to use when neither the command nor its folder names one. */
+    projectId?: string;
+    /** The project a configuration file names, for a server that signs in to one project. */
     project?: string;
-    /**
-     * The login this one takes over from. It has to be for the same project, or nothing is saved,
-     * and its key is revoked once the new one is.
-     */
-    replaces?: StoredCredentials;
+    /** The older login this one takes over from, which has to be able to open its project. */
+    replaces?: { credentials: StoredCredentials; profile?: string };
     /** The profile to keep the login under; the default profile when left out. */
     profile?: string;
+    /** Where a login to one project is kept instead, from a server that has no other. */
+    projectProfile?: string;
   },
 ): Promise<StoredCredentials> => {
   const { replaces } = options;
-  // The file's project exists already when a login is replaced, so none is offered to create.
-  const project = options.project ?? replaces?.project;
-  const approved = await approveInBrowser(options, {
-    scope: options.readOnly ? "read" : options.configure ? "read write configure" : "read write",
-    ...(options.project !== undefined && { project_name: options.project }),
+  const scope = options.readOnly ? "read" : "read write configure";
+  const approved = await approveInBrowser(options, { scope, account: "true" }, (started) => {
+    if (started.account !== true) throw new ProjectSignInOnly();
+  }).catch(async (error) => {
+    if (!(error instanceof ProjectSignInOnly)) throw error;
+    // Two project names can give one profile: neither takes the other's login.
+    const kept = options.projectProfile ? await readCredentials(options.projectProfile) : undefined;
+    if (kept && !replaces && kept.project !== options.project)
+      throw new Error(
+        `The "${options.projectProfile}" login is for another project. Pass --profile <name> to keep this one under another name.`,
+      );
+    return approveInBrowser(options, {
+      scope,
+      ...(options.project !== undefined && !replaces && { project_name: options.project }),
+    });
   });
-  const credentials = {
+  const account = approved.account === true;
+  const project = options.project ?? replaces?.credentials.project;
+  const credentials: StoredCredentials = {
     apiKey: approved.access_token as string,
-    projectId: approved.project_id as string,
     apiUrl: options.apiUrl,
-    ...(project !== undefined && { project }),
+    ...(account
+      ? { account: true, ...(options.projectId && { projectId: options.projectId }) }
+      : {
+          projectId: approved.project_id as string,
+          ...(project !== undefined && { project }),
+        }),
     ...(typeof approved.scope === "string" && { scopes: approved.scope.split(" ") }),
   };
-  if (replaces && replaces.projectId !== credentials.projectId) {
+  const refuse = async (message: string): Promise<never> => {
     await revoke(credentials.apiUrl, credentials.apiKey);
-    throw new Error(
-      `You chose project ${credentials.projectId}, but this login is for ${replaces.projectId}. Your login wasn't changed.`,
-    );
+    throw new Error(`${message} Your login wasn't changed.`);
+  };
+  const needed = options.projectId ?? replaces?.credentials.projectId;
+  if (needed) {
+    if (!account && needed !== credentials.projectId)
+      await refuse(`You chose project ${credentials.projectId}, but this login is for ${needed}.`);
+    if (account) {
+      const { email, projects } = await fetchAccount(credentials).catch((error) =>
+        refuse(`Couldn't check your projects: ${(error as Error).message}`),
+      );
+      if (!projects.some(({ id }) => id === needed))
+        await refuse(`${email ?? "That account"} can't open project ${needed}.`);
+    }
   }
-  await writeCredentials(credentials, options.profile);
-  if (replaces) await revoke(replaces.apiUrl, replaces.apiKey);
+  const profile = account
+    ? options.profile
+    : options.projectProfile === undefined
+      ? options.profile
+      : options.projectProfile || undefined;
+  // Signing in again takes the place of the login kept there, whose key would otherwise live on.
+  const previous = await readCredentials(profile);
+  await writeCredentials(credentials, profile);
+  if (previous) await revoke(previous.apiUrl, previous.apiKey);
+  if (replaces && credentialsPath(replaces.profile) !== credentialsPath(profile)) {
+    await revoke(replaces.credentials.apiUrl, replaces.credentials.apiKey);
+    await rm(credentialsPath(replaces.profile), { force: true });
+  }
   return credentials;
 };
 
