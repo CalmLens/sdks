@@ -56,6 +56,13 @@ import {
   sendMediaImport,
 } from "./media";
 import { DEFAULT_PING_COUNT, formatPingAttempt, formatPingSummary, ping } from "./ping";
+import {
+  canUpgradeItself,
+  currentInstallation,
+  isNewer,
+  latestVersion,
+  runUpgrade,
+} from "./upgrade";
 
 const TRIGGER_KINDS = [...CLASSIFICATION_CATEGORIES, "clean"] as const;
 
@@ -168,6 +175,7 @@ const main = async () => {
       "detailed-exitcode": { type: "boolean" },
       "log-level": { type: "string" },
       count: { type: "string" },
+      check: { type: "boolean" },
       from: { type: "string" },
       classify: { type: "boolean" },
       update: { type: "boolean" },
@@ -250,6 +258,36 @@ const main = async () => {
           ? "Signed out here, but CalmLens couldn't be reached: revoke the key in the portal under API keys.\n"
           : "You're not signed in.\n",
     );
+    return;
+  }
+
+  if (command === "upgrade") {
+    try {
+      const installation = await currentInstallation();
+      const latest = await latestVersion(installation.method);
+      const available = isNewer(latest, version);
+      const upgrade = available && !values.check && canUpgradeItself(installation);
+      if (!available) say(`CalmLens CLI ${version} is the latest version.\n`);
+      else if (upgrade) {
+        say(`Upgrading CalmLens CLI ${version} to ${latest}: ${installation.command}\n`);
+        await runUpgrade(installation, latest, { quiet: json });
+        say("Upgraded. Check it with `calmlens --version`.\n");
+      } else
+        say(
+          `CalmLens CLI ${latest} is available (this is ${version}). To upgrade: ${values.check && canUpgradeItself(installation) ? "calmlens upgrade" : installation.command}\n`,
+        );
+      if (json)
+        printJson({
+          current: version,
+          latest,
+          available,
+          upgraded: upgrade,
+          method: installation.method,
+          command: installation.command,
+        });
+    } catch (error) {
+      fail(`Upgrade failed: ${describeError(error)}`, errorCode(error));
+    }
     return;
   }
 

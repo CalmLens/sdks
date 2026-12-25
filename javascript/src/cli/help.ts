@@ -11,13 +11,23 @@ export const CLI_COMMANDS = [
   "ping",
   "comments",
   "media",
+  "upgrade",
 ] as const;
 export type CliCommand = (typeof CLI_COMMANDS)[number];
 
 /** Commands that call the API with a project's key. */
 const PROJECT_COMMANDS = ["listen", "trigger", "plan", "apply", "comments", "media"] as const;
 /** Commands whose output `--json` turns into JSON. */
-const JSON_COMMANDS = ["listen", "trigger", "plan", "apply", "ping", "comments", "media"] as const;
+const JSON_COMMANDS = [
+  "listen",
+  "trigger",
+  "plan",
+  "apply",
+  "ping",
+  "comments",
+  "media",
+  "upgrade",
+] as const;
 
 const COMMANDS: Record<CliCommand, { usage: string; description: string }> = {
   login: {
@@ -95,6 +105,13 @@ CLOUDINARY_API_SECRET) from the environment for this run only. Each asset keeps
 its folder, its public ID as externalId and its tags, and is moderated like any
 upload. Assets the project already has are skipped. Progress is saved after
 each batch, so running the same command again carries on where it stopped.`,
+  },
+  upgrade: {
+    usage: "calmlens upgrade [--check]",
+    description: `Move the CLI to the latest release the way it was installed: Homebrew, the
+install script, or a global npm, pnpm, Yarn or Bun install. In a project's
+node_modules, or on Windows without a global package, it prints the command to
+run instead.`,
   },
 };
 
@@ -248,6 +265,11 @@ const OPTIONS: CliOption[] = [
     per: {
       listen: "Print one JSON line per delivery attempt on stdout and messages on stderr",
     },
+  },
+  {
+    flag: "--check",
+    description: "Say whether there's a newer version, without installing it",
+    commands: ["upgrade"],
   },
   {
     flag: "--count <n>",
