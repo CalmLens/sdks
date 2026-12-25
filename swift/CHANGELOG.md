@@ -1,5 +1,9 @@
 # @calmlens/sdk-swift
 
+## 0.70.0
+
+No changes in this release.
+
 ## 0.69.0
 
 No changes in this release.
