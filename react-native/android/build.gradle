@@ -37,6 +37,9 @@ android {
 dependencies {
   // The same release as this package: the SDKs are versioned together.
   implementation "com.calmlens:calmlens-android:${packageJson.version}"
+  // The version com.calmlens:calmlens-android is built with.
+  implementation platform("androidx.compose:compose-bom:2026.06.01")
+  implementation "androidx.compose.material3:material3"
   implementation "com.google.code.gson:gson:2.11.0"
   implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0"
 }

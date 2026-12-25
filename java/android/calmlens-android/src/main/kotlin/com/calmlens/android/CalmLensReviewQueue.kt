@@ -26,6 +26,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -131,7 +132,7 @@ public fun CalmLensReviewQueue(
   LaunchedEffect(state) { state.load() }
 
   Column(
-    modifier.fillMaxWidth().background(style.background ?: MaterialTheme.colorScheme.surface).padding(16.dp)
+    modifier.fillMaxWidth().background(style.background ?: Color.Transparent).padding(16.dp)
       .semantics { contentDescription = messages["label"] },
     verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {

@@ -30,7 +30,8 @@ public class CalmLensMessages private constructor(private val values: Map<String
 
   public companion object {
     private val defaults: JsonObject by lazy {
-      val stream = CalmLensMessages::class.java.getResourceAsStream("ui-messages.json")
+      // The whole path, since minifying an app moves this class to another package.
+      val stream = CalmLensMessages::class.java.getResourceAsStream("/com/calmlens/android/ui-messages.json")
         ?: error("CalmLens: ui-messages.json is missing from the library")
       stream.reader(Charsets.UTF_8).use { JsonParser.parseReader(it).asJsonObject }
     }

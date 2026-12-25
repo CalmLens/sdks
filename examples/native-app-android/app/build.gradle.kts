@@ -29,6 +29,16 @@ android {
     buildConfigField("String", "DEMO_SERVER", "\"${setting("calmlens.demoServer").ifEmpty { "http://10.0.2.2:6480" }}\"")
   }
 
+  // Minified as an app in the Play Store is, which the SDK has to work with.
+  buildTypes {
+    release {
+      isMinifyEnabled = true
+      isShrinkResources = true
+      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+      signingConfig = signingConfigs.getByName("debug")
+    }
+  }
+
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17

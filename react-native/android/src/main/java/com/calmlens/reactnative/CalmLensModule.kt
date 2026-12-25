@@ -4,6 +4,12 @@ import android.content.res.Resources
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -11,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
@@ -19,12 +26,9 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import com.calmlens.android.CalmLensAsset
 import com.calmlens.android.CalmLensChat
+import com.calmlens.android.CalmLensComments
 import com.calmlens.android.CalmLensComposer
 import com.calmlens.android.CalmLensDocumentViewer
-import com.calmlens.android.CalmLensSpreadsheetViewer
-import com.calmlens.android.CalmLensTextViewer
-import com.calmlens.android.CalmLensComments
-import com.calmlens.android.CalmLensReviews
 import com.calmlens.android.CalmLensFilePicker
 import com.calmlens.android.CalmLensFileSource
 import com.calmlens.android.CalmLensImage
@@ -34,7 +38,10 @@ import com.calmlens.android.CalmLensMessages
 import com.calmlens.android.CalmLensPhotoEditor
 import com.calmlens.android.CalmLensReportDialog
 import com.calmlens.android.CalmLensReviewQueue
+import com.calmlens.android.CalmLensReviews
+import com.calmlens.android.CalmLensSpreadsheetViewer
 import com.calmlens.android.CalmLensStyle
+import com.calmlens.android.CalmLensTextViewer
 import com.calmlens.android.CalmLensUploader
 import com.calmlens.android.CalmLensVideo
 import com.calmlens.android.ChatComposerOptions
@@ -795,10 +802,50 @@ private fun AutoHeight(node: ShadowNodeProxy, content: @Composable () -> Unit) {
   }
 }
 
-/** The views' style inside [content], from the JavaScript theme. */
+/**
+ * The views' style inside [content], from the JavaScript theme. React Native has no Material theme for
+ * them to follow, so this makes one: light or dark as the app is, in the theme's colours.
+ */
 @Composable
 private fun Styled(theme: String?, content: @Composable () -> Unit) {
-  CompositionLocalProvider(LocalCalmLensStyle provides style(theme), content = content)
+  val style = remember(theme) { style(theme) }
+  val dark = isSystemInDarkTheme()
+  val colors = remember(style, dark) { colorScheme(style, dark) }
+  MaterialTheme(colorScheme = colors) {
+    CompositionLocalProvider(LocalCalmLensStyle provides style, LocalContentColor provides colors.onSurface, content = content)
+  }
+}
+
+private fun colorScheme(style: CalmLensStyle, dark: Boolean): ColorScheme {
+  val base = if (dark) darkColorScheme() else lightColorScheme()
+  val panel = style.surface ?: if (dark) Color(0xFF1C1C1E) else Color.White
+  val text = style.text ?: if (dark) Color.White else Color(0xFF1C1C1E)
+  val muted = style.muted ?: if (dark) Color(0xFFAEAEB2) else Color(0xFF5C5C61)
+  val filled = style.surface ?: if (dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
+  val border = style.border ?: if (dark) Color(0xFF48484A) else Color(0xFFD1D1D6)
+  val accent = style.accent ?: base.primary
+  return base.copy(
+    primary = accent,
+    onPrimary = style.accentText ?: base.onPrimary,
+    // Quieter buttons: a tint of the accent over the panel.
+    secondaryContainer = accent.copy(alpha = 0.16f).compositeOver(panel),
+    onSecondaryContainer = text,
+    background = style.background ?: panel,
+    onBackground = text,
+    surface = panel,
+    onSurface = text,
+    surfaceVariant = filled,
+    onSurfaceVariant = muted,
+    surfaceContainerLowest = panel,
+    surfaceContainerLow = panel,
+    surfaceContainer = panel,
+    surfaceContainerHigh = panel,
+    surfaceContainerHighest = filled,
+    surfaceTint = Color.Transparent,
+    outline = muted,
+    outlineVariant = border,
+    error = style.danger ?: base.error,
+  )
 }
 
 /** The JavaScript theme: colours as `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()` or `rgba()`, and the radius. */

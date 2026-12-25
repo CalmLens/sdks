@@ -97,7 +97,7 @@ jobs:
           java-version: "17"
           cache: gradle
       - name: Build the app
-        run: ./gradlew --no-daemon :app:assembleDebug
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease
         working-directory: examples/native-app-android
   swiftui-example:
     runs-on: macos-26

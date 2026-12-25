@@ -4,3 +4,5 @@
 -dontwarn java.lang.System$Logger
 -dontwarn java.lang.System$Logger$Level
 -dontwarn java.lang.Runtime$Version
+# Named by an annotation for apps that use Jackson, which the SDK doesn't need.
+-dontwarn com.fasterxml.jackson.annotation.JsonIgnore

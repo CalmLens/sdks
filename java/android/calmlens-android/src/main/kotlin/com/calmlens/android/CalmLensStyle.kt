@@ -150,7 +150,6 @@ internal fun ProjectStyle(theme: com.calmlens.app.UploaderTheme?, content: @Comp
   val style = app.copy(
     accent = accent,
     accentText = accentText,
-    background = app.background ?: scheme.background,
     surface = surface,
     radius = app.radius ?: project.radius()?.dp,
   )

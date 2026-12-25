@@ -271,7 +271,7 @@ public fun CalmLensChat(
   val callbacks by rememberUpdatedState(ChatCallbacks(messages, reactionChoices, onRetry, onReveal, onReact, onLoadOlder, onError))
   LaunchedEffect(shown) { state.keep(shown) }
 
-  Column(modifier.fillMaxWidth().background(style.background ?: MaterialTheme.colorScheme.surface)) {
+  Column(modifier.fillMaxWidth().background(style.background ?: Color.Transparent)) {
     ChatLog(shown, state, { callbacks }, label ?: messages["label"], hasOlder, onReport, rememberDeviceImageLoader(imageLoader), Modifier.weight(1f))
     if (typing.isNotEmpty()) {
       Text(

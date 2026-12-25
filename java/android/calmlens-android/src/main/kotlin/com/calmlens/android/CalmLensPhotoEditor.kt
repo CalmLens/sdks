@@ -427,15 +427,6 @@ private fun SavedPhoto(
         RemoteImage(url, null, imageLoader, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
       }
     }
-    if (index == 0) {
-      Text(
-        messages["main"],
-        Modifier.align(Alignment.TopStart).padding(6.dp).background(MaterialTheme.colorScheme.surface, CircleShape)
-          .padding(horizontal = 8.dp, vertical = 3.dp).testTag("$tag.main"),
-        color = MaterialTheme.colorScheme.onSurface,
-        style = MaterialTheme.typography.labelSmall,
-      )
-    }
     if (editor.onRemove != null) {
       TileButton(
         CalmLensVectors.Close,
@@ -456,6 +447,7 @@ private fun SavedPhoto(
           }
         }
       }
+      if (index == 0) TileNote { Text(messages["main"], Modifier.testTag("$tag.main"), textAlign = TextAlign.Center) }
       if (note != null) TileNote { Text(note, Modifier.testTag("$tag.status"), textAlign = TextAlign.Center) }
     }
   }
