@@ -17,10 +17,12 @@
     "dev-pad": "^0.5.0"
   },
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
     "dev": "dev-pad",
     "changeset": "changeset",
     "release:version": "node scripts/version-sdks.mjs",
     "release:check": "node scripts/version-sdks.mjs --check",
-    "release:test": "node --test scripts/release-source.test.mjs scripts/version-sdks.test.mjs scripts/changesets.test.mjs scripts/release-checks.test.mjs scripts/release-tag.test.mjs scripts/build-wordpress-plugin.test.mjs scripts/build-forum-plugin.test.mjs scripts/build-drupal-module.test.mjs scripts/pack-cms-integrations.test.mjs scripts/check-sdk-release-tag.test.mjs scripts/check-surface.test.mjs scripts/package-readmes.test.mjs scripts/maven-release-files.test.mjs"
+    "check:widgets": "node scripts/check-widget-parity.mjs",
+    "release:test": "node --test scripts/check-widget-parity.test.mjs scripts/release-source.test.mjs scripts/version-sdks.test.mjs scripts/changesets.test.mjs scripts/release-checks.test.mjs scripts/release-tag.test.mjs scripts/build-wordpress-plugin.test.mjs scripts/build-forum-plugin.test.mjs scripts/build-drupal-module.test.mjs scripts/pack-cms-integrations.test.mjs scripts/check-sdk-release-tag.test.mjs scripts/check-surface.test.mjs scripts/package-readmes.test.mjs scripts/maven-release-files.test.mjs"
   }
 }

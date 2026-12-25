@@ -39,6 +39,8 @@ jobs:
         run: |
           composer install --no-interaction --prefer-dist --working-dir=integrations/phpbb
           composer install --no-interaction --prefer-dist --working-dir=integrations/flarum
+      - name: Widget Parity
+        run: bun run check:widgets
       - name: Release Check
         run: bun run release:check
       - name: Release Tests

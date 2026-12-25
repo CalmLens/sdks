@@ -58,6 +58,10 @@ The JavaScript SDK's React, Vue, Svelte and web component bindings are tested in
 (cd javascript/ui-tests && bun install --frozen-lockfile && bun run check && bun run test)
 ```
 
+A widget must exist in every UI SDK before it can be pushed: the web, SwiftUI, Jetpack Compose and
+React Native. `bun run check:widgets` lists what's missing, and installing turns on a Git hook that
+refuses the push.
+
 Each native SDK has its own checks; run them from its directory. CI runs every one.
 
 | SDK    | Checks                                                                                                                                                                        |

@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import { fireEvent, waitFor, within } from "@testing-library/dom";
-import { type ChatItem, type ChatOptions, chatItemState, createChat } from "../src/ui";
+import {
+  type ChatItem,
+  type ChatOptions,
+  chatItemState,
+  createChat,
+  renderChatPreview,
+} from "../src/ui";
 import { WIDGET_BINDINGS } from "./widget-mount";
 
 let cleanups: (() => void)[] = [];
@@ -56,6 +62,19 @@ describe("chatItemState", () => {
     expect(chatItemState("limited", { mine: true }).covered).toBe(false);
     expect(chatItemState("age-restricted", { ageConfirmed: true }).covered).toBe(true);
   });
+});
+
+it("keeps names, labels and messages as text in the server-rendered chat", () => {
+  const hostile = `"><img src=x onerror="alert(1)">`;
+  const root = document.createElement("div");
+  root.innerHTML = renderChatPreview({
+    label: hostile,
+    items: [from("one", { text: hostile, author: { name: hostile } })],
+  });
+  expect(root.querySelector("img")).toBeNull();
+  expect(within(root).getByRole("log", { name: hostile }).textContent).toBe(
+    `${hostile}:${hostile}`,
+  );
 });
 
 describe("createChat", () => {
