@@ -11,7 +11,7 @@ const core = (path) => globalThis.nodebb.require(path);
 
 export const SETTINGS_KEY = "calmlens";
 export const WEBHOOK_PATH = "/calmlens/webhook";
-const VERSION = "0.65.0";
+const VERSION = "0.66.0";
 
 // Pending checks of posts NodeBB is about to create, from `filter:post.shouldQueue` to
 // `filter:post.create`, by author and content: NodeBB passes neither hook's data to the other.
