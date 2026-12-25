@@ -1,0 +1,525 @@
+import { html, nothing, type TemplateResult } from "lit-html";
+import { repeat } from "lit-html/directives/repeat.js";
+import type { ComposerOptions, ComposerSubmission, ComposerWidget } from "../composer/Widget";
+import { createComposer } from "../composer/Widget";
+import { formatMessage } from "../Messages";
+import { MountedWidget, type WidgetHandle, type WidgetLook } from "../MountedWidget";
+import { isSafeMediaUrl } from "../SafeUrl";
+import { buttonTemplate, iconTemplate } from "../WidgetTemplates";
+import { errorText, mergeText } from "../WidgetText";
+import { type ChatMessages, DEFAULT_CHAT_MESSAGES } from "./Messages";
+import type { ChatItemStatus } from "./State";
+
+export interface ChatAttachment {
+  type: "image" | "video" | "audio" | "file";
+  url: string;
+  /** The file's name, shown for a `file`. */
+  name?: string;
+  /** Describes an image. */
+  alt?: string;
+  width?: number;
+  height?: number;
+}
+
+export interface ChatItem {
+  id: string;
+  /** Whether the reader wrote it. */
+  mine?: boolean;
+  author?: { name: string; avatarUrl?: string };
+  text?: string;
+  attachments?: readonly ChatAttachment[];
+  sentAt: Date | string | number;
+  /** Defaults to `sent`. Someone else's message only shows once it's sent. */
+  status?: ChatItemStatus;
+  /** Your own note in place of the usual one for its status, such as why it was refused. */
+  statusText?: string;
+  /**
+   * Hides the message behind a cover until the reader chooses to see it. Leave its `text` and
+   * `attachments` out to keep them on your server until then, and return them from `onReveal`.
+   */
+  covered?: boolean;
+  /** Whether the other person has read it. */
+  read?: boolean;
+}
+
+export type ChatRevealed = Pick<ChatItem, "text" | "attachments">;
+
+/** What the chat's own composer takes. The chat sets the rest. */
+export type ChatComposerOptions = Omit<
+  ComposerOptions,
+  | "value"
+  | "clearOnSubmit"
+  | "onSubmit"
+  | "onSubmitted"
+  | "onCancel"
+  | "cancelLabel"
+  | "theme"
+  | "font"
+  | "icons"
+>;
+
+export interface ChatOptions extends WidgetLook {
+  /** The messages, oldest first. They come from your own chat service, so pass new ones as they arrive. */
+  items: readonly ChatItem[];
+  /** Accessible name of the list of messages, such as `Chat with Sam`. */
+  label?: string;
+  /** Shows a button that loads earlier messages. */
+  hasOlder?: boolean;
+  /** Who's typing. */
+  typing?: readonly string[];
+  disabled?: boolean;
+  /** Options for the message box. It takes files with `attachments: true`. */
+  composer?: ChatComposerOptions;
+  messages?: Partial<ChatMessages>;
+  /**
+   * Sends a message through your server. An error keeps what was written and shows its message.
+   * Without `onSend` there's no message box.
+   */
+  onSend?: (message: ComposerSubmission) => void | Promise<void>;
+  /** Sends a failed message again. */
+  onRetry?: (item: ChatItem) => void | Promise<void>;
+  /** The reader chose to see a covered message. Return its content if you held it back. */
+  onReveal?: (
+    item: ChatItem,
+  ) => undefined | ChatRevealed | void | Promise<undefined | ChatRevealed | void>;
+  onReport?: (item: ChatItem) => void;
+  onLoadOlder?: () => void | Promise<void>;
+  /** The reader is typing. Called at most every three seconds. */
+  onTyping?: () => void;
+  onError?: (error: unknown) => void;
+}
+
+export const CHAT_OPTION_NAMES = [
+  "items",
+  "label",
+  "hasOlder",
+  "typing",
+  "disabled",
+  "composer",
+  "messages",
+  "theme",
+  "font",
+  "icons",
+  "onSend",
+  "onRetry",
+  "onReveal",
+  "onReport",
+  "onLoadOlder",
+  "onTyping",
+  "onError",
+] as const satisfies readonly (keyof ChatOptions)[];
+
+export interface ChatWidget extends WidgetHandle<ChatOptions> {
+  /** Moves to the message box. */
+  focus(): void;
+  scrollToEnd(): void;
+}
+
+const TYPING_INTERVAL_MS = 3000;
+/** How close to the end still counts as reading the newest message. */
+const END_MARGIN = 48;
+
+const isShown = (item: ChatItem) => item.mine || (item.status ?? "sent") === "sent";
+
+class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
+  #composer: ComposerWidget | undefined;
+  #composerRoot: HTMLElement | undefined;
+  #revealed = new Map<string, ChatRevealed>();
+  #busy = new Set<string>();
+  #errors = new Map<string, string>();
+  #loadingOlder = false;
+  #atEnd = true;
+  #unseen = false;
+  #typedAt = 0;
+  #resize: ResizeObserver | undefined;
+
+  constructor(root: HTMLElement, options: ChatOptions) {
+    super(root, "chat", options);
+    this.#syncComposer();
+  }
+
+  override mount(): this {
+    super.mount();
+    this.scrollToEnd();
+    // Pictures change the list's height as they load.
+    if (typeof ResizeObserver !== "undefined") {
+      this.#resize = new ResizeObserver(() => {
+        if (this.#atEnd) this.scrollToEnd();
+      });
+      const list = this.#log?.firstElementChild;
+      if (list) this.#resize.observe(list);
+    }
+    return this;
+  }
+
+  override update(options: ChatOptions): void {
+    const log = this.#log;
+    const before = this.options.items;
+    const [height, top] = [log?.scrollHeight ?? 0, log?.scrollTop ?? 0];
+    super.update(options);
+    const after = options.items;
+    const last = after.at(-1);
+    const added = last !== undefined && last.id !== before.at(-1)?.id;
+    if (this.#atEnd || (added && last.mine)) this.scrollToEnd();
+    else if (log && before[0] && after[0]?.id !== before[0].id && !added) {
+      // Earlier messages went in above, so this keeps the reader's place.
+      log.scrollTop = top + log.scrollHeight - height;
+    } else if (added && isShown(last)) {
+      this.#unseen = true;
+      this.render();
+    }
+  }
+
+  override destroy(): void {
+    this.#resize?.disconnect();
+    this.#composer?.destroy();
+    super.destroy();
+  }
+
+  focus(): void {
+    this.#composer?.focus();
+  }
+
+  scrollToEnd(): void {
+    const log = this.#log;
+    if (!log) return;
+    log.scrollTop = log.scrollHeight;
+    this.#atEnd = true;
+    if (this.#unseen) {
+      this.#unseen = false;
+      this.render();
+    }
+  }
+
+  get #log() {
+    return this.root.querySelector<HTMLElement>('[data-cl-part="chat-log"]');
+  }
+
+  get #text(): ChatMessages {
+    return mergeText(DEFAULT_CHAT_MESSAGES, this.options.messages);
+  }
+
+  protected override optionsChanged(): void {
+    const kept = new Set(this.options.items.map((item) => item.id));
+    for (const id of this.#revealed.keys()) if (!kept.has(id)) this.#revealed.delete(id);
+    this.#syncComposer();
+  }
+
+  #syncComposer(): void {
+    const { onSend, composer, disabled, icons } = this.options;
+    if (!onSend) {
+      this.#composer?.destroy();
+      this.#composer = undefined;
+      this.#composerRoot = undefined;
+      return;
+    }
+    const text = this.#text;
+    const options: ComposerOptions = {
+      label: text.composerLabel,
+      placeholder: text.composerPlaceholder,
+      submitLabel: text.send,
+      rows: 1,
+      submitOnEnter: true,
+      attachments: false,
+      ...composer,
+      disabled: disabled || composer?.disabled,
+      // The chat around it is already themed.
+      theme: null,
+      icons,
+      messages: {
+        submitting: text.sending,
+        empty: text.emptyMessage,
+        submitFailed: text.sendFailed,
+        ...composer?.messages,
+      },
+      onSubmit: (message) => this.options.onSend?.(message),
+      onChange: (value) => {
+        composer?.onChange?.(value);
+        const now = Date.now();
+        if (!value.trim() || now - this.#typedAt < TYPING_INTERVAL_MS) return;
+        this.#typedAt = now;
+        this.options.onTyping?.();
+      },
+      onSubmitted: () => {
+        this.#typedAt = 0;
+        this.focus();
+      },
+      onError: (error) => {
+        composer?.onError?.(error);
+        this.options.onError?.(error);
+      },
+    };
+    if (this.#composer) this.#composer.update(options);
+    else {
+      this.#composerRoot = this.root.ownerDocument.createElement("div");
+      this.#composer = createComposer(this.#composerRoot, options);
+    }
+  }
+
+  /** Runs one message's action, showing it as busy, and what went wrong. */
+  async #run(item: ChatItem, action: () => unknown, fallback: string): Promise<boolean> {
+    if (this.#busy.has(item.id)) return false;
+    this.#busy.add(item.id);
+    this.#errors.delete(item.id);
+    this.render();
+    try {
+      await action();
+      return true;
+    } catch (error) {
+      this.#errors.set(item.id, errorText(error, fallback));
+      this.options.onError?.(error);
+      return false;
+    } finally {
+      this.#busy.delete(item.id);
+      this.render();
+    }
+  }
+
+  async #reveal(item: ChatItem): Promise<void> {
+    const shown = await this.#run(
+      item,
+      async () => {
+        const content = await this.options.onReveal?.(item);
+        this.#revealed.set(item.id, content ?? {});
+      },
+      this.#text.revealFailed,
+    );
+    if (!shown || this.destroyed) return;
+    // The button is gone, so the message it showed takes its place for a keyboard or reader.
+    const bubbles = this.root.querySelectorAll<HTMLElement>('[data-cl-part="chat-bubble"]');
+    [...bubbles].find((bubble) => bubble.dataset.clItem === item.id)?.focus();
+    if (this.#atEnd) this.scrollToEnd();
+  }
+
+  async #loadOlder(): Promise<void> {
+    if (this.#loadingOlder) return;
+    this.#loadingOlder = true;
+    this.render();
+    try {
+      await this.options.onLoadOlder?.();
+    } catch (error) {
+      this.options.onError?.(error);
+    } finally {
+      this.#loadingOlder = false;
+      this.render();
+    }
+  }
+
+  #dayLabel(date: Date): string {
+    const text = this.#text;
+    const day = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate());
+    const days = Math.round((day(new Date()).getTime() - day(date).getTime()) / 86_400_000);
+    if (days === 0) return text.today;
+    if (days === 1) return text.yesterday;
+    return new Intl.DateTimeFormat(this.locale, { dateStyle: "long" }).format(date);
+  }
+
+  #attachment(attachment: ChatAttachment, text: ChatMessages): TemplateResult | typeof nothing {
+    const { type, url, name, alt, width, height } = attachment;
+    if (!isSafeMediaUrl(url)) return nothing;
+    switch (type) {
+      case "image":
+        return html`<img
+          data-cl-part="chat-media"
+          src=${url}
+          alt=${alt ?? text.photo}
+          width=${width ?? nothing}
+          height=${height ?? nothing}
+        />`;
+      case "video":
+        return html`<video
+          data-cl-part="chat-media"
+          src=${url}
+          aria-label=${alt ?? text.video}
+          width=${width ?? nothing}
+          height=${height ?? nothing}
+          controls
+          preload="metadata"
+        ></video>`;
+      case "audio":
+        return html`<audio
+          src=${url}
+          aria-label=${alt ?? text.audio}
+          controls
+          preload="metadata"
+        ></audio>`;
+      default:
+        return html`<a href=${url} target="_blank" rel="noopener noreferrer">${name ?? text.file}</a>`;
+    }
+  }
+
+  #note(item: ChatItem, text: ChatMessages): TemplateResult | typeof nothing {
+    const status = item.status ?? "sent";
+    const error = this.#errors.get(item.id);
+    if (error)
+      return html`<p data-cl-part="chat-note" data-cl-tone="problem" role="alert">${error}</p>`;
+    if (!item.mine) return nothing;
+    if (status === "sent")
+      return item.statusText || item.read
+        ? html`<p data-cl-part="chat-note">${item.statusText ?? text.read}</p>`
+        : nothing;
+    const problem = status === "refused" || status === "failed";
+    return html`<p data-cl-part="chat-note" data-cl-tone=${problem ? "problem" : nothing}>
+      <span>${item.statusText ?? text[status]}</span>
+      ${
+        status === "failed" && this.options.onRetry
+          ? buttonTemplate({
+              label: text.retry,
+              variant: "bare",
+              busy: this.#busy.has(item.id),
+              icons: this.options.icons,
+              onClick: () =>
+                void this.#run(item, () => this.options.onRetry?.(item), text.sendFailed),
+            })
+          : nothing
+      }
+    </p>`;
+  }
+
+  #item(item: ChatItem, previous: ChatItem | undefined, text: ChatMessages): TemplateResult {
+    const { icons, onReport } = this.options;
+    const sentAt = new Date(item.sentAt);
+    const dated = !Number.isNaN(sentAt.getTime());
+    const newDay =
+      dated && (!previous || new Date(previous.sentAt).toDateString() !== sentAt.toDateString());
+    const grouped =
+      !newDay && previous?.mine === item.mine && previous?.author?.name === item.author?.name;
+    const revealed = this.#revealed.get(item.id);
+    const covered = Boolean(item.covered && !revealed);
+    const body = revealed?.text ?? item.text;
+    const attachments = revealed?.attachments ?? item.attachments ?? [];
+    const name = item.mine ? text.you : (item.author?.name ?? text.them);
+    const avatar = item.author?.avatarUrl;
+    return html`
+      ${newDay ? html`<li data-cl-part="chat-day"><time datetime=${sentAt.toISOString()}>${this.#dayLabel(sentAt)}</time></li>` : nothing}
+      <li
+        data-cl-part="chat-item"
+        ?data-cl-mine=${Boolean(item.mine)}
+        ?data-cl-grouped=${grouped}
+        data-cl-status=${item.status ?? "sent"}
+      >
+        ${
+          item.mine || !avatar || !isSafeMediaUrl(avatar)
+            ? nothing
+            : html`<img data-cl-part="chat-avatar" src=${avatar} alt="" width="32" height="32" />`
+        }
+        <div data-cl-part="chat-content">
+          ${
+            item.mine || !item.author || grouped
+              ? html`<span data-cl-part="sr">${name}:</span>`
+              : html`<span data-cl-part="chat-author" dir="auto">${name}</span>`
+          }
+          <div data-cl-part="chat-row">
+            <div data-cl-part="chat-bubble" data-cl-item=${item.id} tabindex="-1" ?data-cl-covered=${covered}>
+              ${
+                covered
+                  ? html`
+                    <p>${text.covered}</p>
+                    ${buttonTemplate({
+                      label: text.reveal,
+                      small: true,
+                      busy: this.#busy.has(item.id),
+                      icons,
+                      onClick: () => void this.#reveal(item),
+                    })}
+                  `
+                  : html`
+                    ${attachments.map((attachment) => this.#attachment(attachment, text))}
+                    ${body ? html`<p dir="auto">${body}</p>` : nothing}
+                  `
+              }
+            </div>
+            ${
+              !item.mine && onReport
+                ? html`<button
+                  type="button"
+                  data-cl-button="icon"
+                  data-cl-part="chat-report"
+                  aria-label=${formatMessage(text.report, { name })}
+                  title=${formatMessage(text.report, { name })}
+                  @click=${() => onReport(item)}
+                >${iconTemplate("report", icons, undefined, 16)}</button>`
+                : nothing
+            }
+          </div>
+          <div data-cl-part="chat-meta">
+            ${dated ? html`<time datetime=${sentAt.toISOString()}>${new Intl.DateTimeFormat(this.locale, { timeStyle: "short" }).format(sentAt)}</time>` : nothing}
+            ${this.#note(item, text)}
+          </div>
+        </div>
+      </li>
+    `;
+  }
+
+  protected template(): TemplateResult {
+    const { items, label, hasOlder, typing = [], icons } = this.options;
+    const text = this.#text;
+    const shown = items.filter(isShown);
+    return html`
+      <div data-cl-part="chat-frame">
+        <div
+          data-cl-part="chat-log"
+          role="log"
+          aria-label=${label ?? text.label}
+          tabindex="0"
+          @scroll=${(event: Event) => {
+            const log = event.currentTarget as HTMLElement;
+            this.#atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < END_MARGIN;
+            if (this.#atEnd && this.#unseen) {
+              this.#unseen = false;
+              this.render();
+            }
+          }}
+        >
+          <div data-cl-part="chat-scroll">
+            ${
+              hasOlder
+                ? html`<div data-cl-part="chat-older">${buttonTemplate({
+                    label: text.loadOlder,
+                    small: true,
+                    busy: this.#loadingOlder,
+                    icons,
+                    onClick: () => void this.#loadOlder(),
+                  })}</div>`
+                : nothing
+            }
+            ${
+              shown.length > 0
+                ? html`<ol data-cl-part="chat-list">${repeat(
+                    shown,
+                    (item) => item.id,
+                    (item, index) => this.#item(item, shown[index - 1], text),
+                  )}</ol>`
+                : html`<p data-cl-part="chat-empty">${text.empty}</p>`
+            }
+          </div>
+        </div>
+        ${
+          this.#unseen
+            ? html`<div data-cl-part="chat-jump">${buttonTemplate({
+                label: text.newMessages,
+                variant: "primary",
+                small: true,
+                onClick: () => this.scrollToEnd(),
+              })}</div>`
+            : nothing
+        }
+      </div>
+      <p data-cl-part="chat-typing" role="status">${
+        typing.length === 0
+          ? nothing
+          : typing.length === 1
+            ? formatMessage(text.typing, { name: typing[0] ?? "" })
+            : text.typingSeveral
+      }</p>
+      ${this.#composerRoot ?? nothing}
+    `;
+  }
+}
+
+/**
+ * A conversation: its messages, and a box to write one. It shows what moderation did to each
+ * message, and sends and receives through your own chat service.
+ */
+export const createChat = (root: HTMLElement, options: ChatOptions): ChatWidget =>
+  new Chat(root, options).mount();

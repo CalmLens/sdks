@@ -58,6 +58,8 @@ export interface ComposerOptions {
   maxFileSize?: number;
   allowEmpty?: boolean;
   clearOnSubmit?: boolean;
+  /** Enter submits and Shift+Enter starts a new line. On touchscreens, Enter starts a new line. */
+  submitOnEnter?: boolean;
   disabled?: boolean;
   submitLabel?: string;
   cancelLabel?: string;
@@ -99,6 +101,7 @@ export const COMPOSER_OPTION_NAMES = [
   "maxFileSize",
   "allowEmpty",
   "clearOnSubmit",
+  "submitOnEnter",
   "disabled",
   "submitLabel",
   "cancelLabel",
@@ -169,6 +172,7 @@ const hasVisualOptionChange = (
   prev.maxFiles !== next.maxFiles ||
   prev.maxFileSize !== next.maxFileSize ||
   prev.disabled !== next.disabled ||
+  prev.submitOnEnter !== next.submitOnEnter ||
   prev.submitLabel !== next.submitLabel ||
   prev.cancelLabel !== next.cancelLabel ||
   prev.attachments !== next.attachments ||
@@ -647,7 +651,8 @@ class ComposerWidgetView implements ComposerWidget {
 
       if (this.#destroyed || abort.signal.aborted) return;
       if (this.#options.clearOnSubmit !== false) {
-        this.#value = "";
+        // What's been typed since is the next post.
+        if (this.#value.trim() === text) this.#value = "";
         this.#resetAttachments();
       }
       this.#options.onSubmitted?.({ text, assetId, status, bundleId, attachments });
@@ -698,6 +703,7 @@ class ComposerWidgetView implements ComposerWidget {
         placeholder: o.placeholder ?? m.placeholder,
         rows: o.rows ?? 3,
         maxLength: o.maxLength,
+        submitOnEnter: o.submitOnEnter,
         disabled: o.disabled,
         busy: this.#busy,
         submitLabel: o.submitLabel ?? m.submit,

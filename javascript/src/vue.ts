@@ -80,9 +80,13 @@ import { syncUploaderTheme, uploaderThemeKey } from "./ui/UploaderTheme";
 import { hasVueListener, useCalmLensProvided } from "./ui/VueContext";
 import type { ViewerAsset } from "./ui/viewers";
 
+export * from "./chat/Vue";
 export * from "./comments/Vue";
 export * from "./composer/Vue";
 export * from "./media/Vue";
+export * from "./photos/Vue";
+export * from "./queue/Vue";
+export * from "./report/Vue";
 export * from "./reviews/Vue";
 export type { MountedViewerKind } from "./ui/AssetViewerMount";
 export {
@@ -100,12 +104,16 @@ export type {
 export { createUploadController } from "./ui/BrowserUpload";
 export { widgetButtons } from "./ui/Button";
 export * from "./ui/Core";
+export * from "./ui/chat";
 export * from "./ui/comments";
 export * from "./ui/composer";
 export type { HlsLoader, PdfLoaders } from "./ui/MediaLibraries";
 export { enableHls, enablePdf } from "./ui/MediaLibraries";
 export { MediaStreamPlayer } from "./ui/MediaStream";
+export * from "./ui/photos";
 export * from "./ui/picker";
+export * from "./ui/queue";
+export * from "./ui/report";
 export * from "./ui/reviews";
 export * from "./ui/ServerPreview";
 export * from "./ui/SiteTheme";

@@ -2,3 +2,4 @@
 
 export { mergeIcons } from "./Icons";
 export { withProvidedOptions } from "./UploadController";
+export { withUploadDefaults } from "./UploadDefaults";

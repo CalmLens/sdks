@@ -1,7 +1,11 @@
+import { CHAT_RULES } from "./chat/Styles";
 import { COMMENT_RULES } from "./comments/Styles";
 import { COMPOSER_RULES } from "./composer/Styles";
 import { MEDIA_STYLES } from "./MediaStyles";
+import { PHOTO_EDITOR_RULES } from "./photos/Styles";
 import { PICKER_STYLES } from "./picker/Styles";
+import { REVIEW_QUEUE_RULES } from "./queue/Styles";
+import { REPORT_RULES } from "./report/Styles";
 import { REVIEW_RULES } from "./reviews/Styles";
 import { VIEWER_RULES } from "./viewers/ViewerStyles";
 import { WIDGET_STYLES } from "./WidgetStyles";
@@ -219,4 +223,8 @@ export const CALMLENS_STYLES = /* @__PURE__ */ [
   COMPOSER_RULES,
   COMMENT_RULES,
   REVIEW_RULES,
+  CHAT_RULES,
+  REPORT_RULES,
+  PHOTO_EDITOR_RULES,
+  REVIEW_QUEUE_RULES,
 ].join("");

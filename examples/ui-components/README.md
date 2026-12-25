@@ -14,6 +14,10 @@ show these files, so they are type-checked and built here.
 | Upload widget   | `PhotoUploader`, `photo-uploader.js`    | The SDK's ready-made uploader, through an uploader with tokens from your server.                 |
 | Own API upload  | `OwnApiUploader`, `own-api-uploader.js` | The same uploader, sending files to your own API with progress and status checks.                |
 | Post photo      | `PostPhoto`, `post-photo.js`            | The SDK's asset component, with responsive sources, the age-restricted gate and URL refresh.     |
+| Conversation    | `Conversation`, `conversation.js`       | The SDK's chat, with your own chat service's messages.                                           |
+| Report message  | `ReportMessage`, `report-message.js`    | The SDK's report dialog, sending reports to your server.                                         |
+| Profile photos  | `ProfilePhotos`, `profile-photos.js`    | The SDK's photo editor, with the order and removals saved by your server.                        |
+| Review desk     | `ReviewDesk`, `review-desk.js`          | The SDK's review queue, reading and deciding through your server.                                |
 
 Each library's components are in [`src/react`](src/react), [`src/vue`](src/vue),
 [`src/svelte`](src/svelte) and [`src/html`](src/html). The avatar and sensitive image components

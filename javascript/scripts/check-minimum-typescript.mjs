@@ -41,6 +41,10 @@ export async function check(client: CalmLensServerClient): Promise<string[]> {
   const sveltePicker = await import("calmlens/svelte/picker");
   const svelteMedia = await import("calmlens/svelte/media");
   const svelteViewers = await import("calmlens/svelte/viewers");
+  const svelteChat = await import("calmlens/svelte/chat");
+  const svelteReport = await import("calmlens/svelte/report");
+  const sveltePhotos = await import("calmlens/svelte/photos");
+  const svelteQueue = await import("calmlens/svelte/queue");
   const page = await client.assets.list({ pageSize: 10 }, { timeoutMs: 1000 });
   const ids = page.items.map((asset: Asset) => asset.id);
   for await (const asset of client.assets.list()) ids.push(asset.id);
@@ -59,6 +63,10 @@ export async function check(client: CalmLensServerClient): Promise<string[]> {
     sveltePicker.CalmLensMediaPicker,
     svelteMedia.CalmLensImage,
     svelteViewers.CalmLensDocumentViewer,
+    svelteChat.CalmLensChat,
+    svelteReport.CalmLensReportDialog,
+    sveltePhotos.CalmLensPhotoEditor,
+    svelteQueue.CalmLensReviewQueue,
   ];
   return ids;
 }

@@ -91,7 +91,7 @@ ${BUTTON_STYLES}
 }
 /* With a site's theme, the uploader takes its text and font, as the comments widget does, and sits
    on the page's background. */
-:is([data-cl-widget="uploader"], [data-cl-widget="picker"], [data-cl-widget="composer"])[data-cl-scheme] {
+:is([data-cl-widget="uploader"], [data-cl-widget="picker"], [data-cl-widget="composer"], [data-cl-widget="chat"], [data-cl-widget="report"], [data-cl-widget="photos"], [data-cl-widget="queue"])[data-cl-scheme] {
   color: var(--calmlens-site-text, var(--calmlens-default-text)); font-family: var(--calmlens-site-font, inherit);
 }
 `;

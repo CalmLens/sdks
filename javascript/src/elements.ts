@@ -59,9 +59,13 @@ import type { UploadController } from "./ui/UploadController";
 import { syncUploaderTheme, uploaderThemeKey } from "./ui/UploaderTheme";
 import type { PdfAssetOptions, ViewerAsset } from "./ui/viewers";
 
+export * from "./chat/Elements";
 export * from "./comments/Elements";
 export * from "./composer/Elements";
 export * from "./media/Elements";
+export * from "./photos/Elements";
+export * from "./queue/Elements";
+export * from "./report/Elements";
 export * from "./reviews/Elements";
 export * from "./ui";
 export type {

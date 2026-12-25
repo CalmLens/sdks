@@ -76,9 +76,13 @@ function reactButton(action: keyof typeof widgetButtons) {
   return widgetButtons[action];
 }
 
+export * from "./chat/React";
 export * from "./comments/React";
 export * from "./composer/React";
 export * from "./media/React";
+export * from "./photos/React";
+export * from "./queue/React";
+export * from "./report/React";
 export * from "./reviews/React";
 export type { MountedViewerKind } from "./ui/AssetViewerMount";
 export {
@@ -97,18 +101,22 @@ export type {
 export { createUploadController } from "./ui/BrowserUpload";
 export { widgetButtons } from "./ui/Button";
 export * from "./ui/Core";
+export * from "./ui/chat";
 export * from "./ui/comments";
 export * from "./ui/composer";
 export type { HlsLoader, PdfLoaders } from "./ui/MediaLibraries";
 export { enableHls, enablePdf } from "./ui/MediaLibraries";
 export { MediaStreamPlayer } from "./ui/MediaStream";
+export * from "./ui/photos";
 export * from "./ui/picker";
+export * from "./ui/queue";
 export {
   type CalmLensContextValue,
   CalmLensProvider,
   type CalmLensProviderProps,
   useCalmLensContext,
 } from "./ui/ReactUpload";
+export * from "./ui/report";
 export * from "./ui/reviews";
 export * from "./ui/ServerPreview";
 export * from "./ui/SiteTheme";

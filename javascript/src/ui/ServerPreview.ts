@@ -11,6 +11,7 @@ import type { SpreadsheetViewerOptions } from "./viewers/ViewerAsset";
 import { resolveViewerMessages } from "./viewers/ViewerMessages";
 import { ViewerUrls } from "./viewers/ViewerUrls";
 
+export { renderChatPreview } from "./chat/Preview";
 export { type CommentsInitialPage, renderCommentsPreview } from "./comments/Preview";
 export { type ReviewsInitialPage, renderReviewsPreview } from "./reviews/Preview";
 

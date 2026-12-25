@@ -205,6 +205,26 @@
       "svelte": "./esm/svelte/viewers.js",
       "default": "./esm/svelte/viewers.js"
     },
+    "./svelte/chat": {
+      "types": "./esm/svelte/chat.d.ts",
+      "svelte": "./esm/svelte/chat.js",
+      "default": "./esm/svelte/chat.js"
+    },
+    "./svelte/report": {
+      "types": "./esm/svelte/report.d.ts",
+      "svelte": "./esm/svelte/report.js",
+      "default": "./esm/svelte/report.js"
+    },
+    "./svelte/photos": {
+      "types": "./esm/svelte/photos.d.ts",
+      "svelte": "./esm/svelte/photos.js",
+      "default": "./esm/svelte/photos.js"
+    },
+    "./svelte/queue": {
+      "types": "./esm/svelte/queue.d.ts",
+      "svelte": "./esm/svelte/queue.js",
+      "default": "./esm/svelte/queue.js"
+    },
     "./elements": {
       "import": {
         "types": "./esm/elements.d.ts",

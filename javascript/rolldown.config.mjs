@@ -34,6 +34,10 @@ const input = {
   "ui/Video": "src/ui/Video.ts",
   "ui/MediaStream": "src/ui/MediaStream.ts",
   "ui/media": "src/ui/media.ts",
+  "ui/chat/index": "src/ui/chat/index.ts",
+  "ui/report/index": "src/ui/report/index.ts",
+  "ui/photos/index": "src/ui/photos/index.ts",
+  "ui/queue/index": "src/ui/queue/index.ts",
   "ui/comments/index": "src/ui/comments/index.ts",
   "ui/reviews/index": "src/ui/reviews/index.ts",
   "ui/composer/index": "src/ui/composer/index.ts",
@@ -139,10 +143,26 @@ const output = (dir, format) => ({
       {
         name: "styles",
         test: codeChunk(
-          /\/src\/ui\/(?:Styles|(?:comments|reviews|composer)\/Styles|viewers\/ViewerStyles)\.ts$/,
+          /\/src\/ui\/(?:Styles|(?:chat|comments|composer|photos|queue|report|reviews)\/Styles|viewers\/ViewerStyles)\.ts$/,
         ),
         priority: 15,
       },
+      {
+        name: "widget-states",
+        test: codeChunk(
+          /\/src\/ui\/(?:WidgetText|chat\/(?:State|Messages|Preview)|photos\/State|queue\/Item)\.ts$/,
+        ),
+        priority: 15,
+      },
+      {
+        name: "mounted-widget",
+        test: codeChunk(/\/src\/ui\/(?:MountedWidget|WidgetTemplates)\.ts$/),
+        priority: 15,
+      },
+      { name: "chat", test: codeChunk(/\/src\/ui\/chat\//), priority: 10 },
+      { name: "report", test: codeChunk(/\/src\/ui\/report\//), priority: 10 },
+      { name: "photos", test: codeChunk(/\/src\/ui\/photos\//), priority: 10 },
+      { name: "queue", test: codeChunk(/\/src\/ui\/queue\//), priority: 10 },
       { name: "comments", test: codeChunk(/\/src\/ui\/comments\//), priority: 10 },
       { name: "reviews", test: codeChunk(/\/src\/ui\/reviews\//), priority: 10 },
       { name: "composer", test: codeChunk(/\/src\/ui\/composer\//), priority: 10 },

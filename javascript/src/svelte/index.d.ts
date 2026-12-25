@@ -4,6 +4,7 @@ import type {
   AssetProps,
   CalmLensMessages,
   CalmLensProvidedOptions,
+  ChatOptions,
   CommentsInitialPage,
   CommentsMessages,
   CommentsWidgetOptions,
@@ -16,7 +17,10 @@ import type {
   DocumentViewerOptions,
   ImageOptions,
   MediaPickerOptions,
+  PhotoEditorOptions,
   PickedAsset,
+  ReportDialogOptions,
+  ReviewQueueOptions,
   ReviewsInitialPage,
   ReviewsMessages,
   ReviewsWidgetOptions,
@@ -213,6 +217,40 @@ export declare const CalmLensComposer: Component<
     getFiles(): readonly File[];
   },
   "value"
+>;
+
+/**
+ * A conversation: its messages, and a box to write one. It shows what moderation did to each
+ * message, and sends and receives through your own chat service.
+ */
+export declare const CalmLensChat: Component<
+  ChatOptions & CalmLensHtmlProps,
+  { focus(): void; scrollToEnd(): void }
+>;
+
+/**
+ * A dialog where someone says what's wrong with a post, a message or a person.
+ */
+export declare const CalmLensReportDialog: Component<
+  ReportDialogOptions & CalmLensHtmlProps,
+  { show(subject?: unknown): void; close(): void }
+>;
+
+/**
+ * A profile's photos: add, remove and reorder them, with each one checked as it uploads.
+ */
+export declare const CalmLensPhotoEditor: Component<
+  PhotoEditorOptions & CalmLensHtmlProps,
+  { openPicker(): void }
+>;
+
+/**
+ * Shows your reviewers one waiting item at a time, and records what they decide. It reads and
+ * decides through your server, so no API key reaches the browser.
+ */
+export declare const CalmLensReviewQueue: Component<
+  ReviewQueueOptions & CalmLensHtmlProps,
+  { reload(): Promise<void> }
 >;
 
 /** Shows a text asset's text, escaped, in a scrolling region (preview). */

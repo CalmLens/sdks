@@ -199,6 +199,13 @@ describe("public widget content", () => {
       token,
       initialPage: { items: [], folders: [{ id: "fldr_album", name: text }], nextCursor: null },
     },
+    CalmLensChat: {
+      items: [
+        { id: "1", text, sentAt: 0 },
+        { id: "2", text: "unpublished", status: "held", sentAt: 0 },
+        { id: "3", text: "unpublished", covered: true, sentAt: 0 },
+      ],
+    },
     CalmLensTextViewer: { src: SRC, asset },
     CalmLensDocumentViewer: { src: SRC, asset: DOCUMENT },
     CalmLensSpreadsheetViewer: {
@@ -268,7 +275,7 @@ describe("public widget content", () => {
     for (const [key, value] of Object.entries(clientProps(name))) {
       if (key === "initialPage") continue;
       if (key === "stream" || key === "live") element.setAttribute(`no-${key}`, "");
-      else if (["messages", "info", "asset", "text", "fetch"].includes(key))
+      else if (["messages", "info", "asset", "text", "fetch", "items"].includes(key))
         Object.assign(element, { [key]: value });
       else element.setAttribute(kebab(key), String(value));
     }

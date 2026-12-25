@@ -3,12 +3,16 @@
 
 export * from "../ui.js";
 export { default as CalmLensAsset } from "./CalmLensAsset.svelte";
+export { default as CalmLensChat } from "./CalmLensChat.svelte";
 export { default as CalmLensComments } from "./CalmLensComments.svelte";
 export { default as CalmLensCommentsPreview } from "./CalmLensCommentsPreview.svelte";
 export { default as CalmLensComposer } from "./CalmLensComposer.svelte";
 export { default as CalmLensDocumentViewer } from "./CalmLensDocumentViewer.svelte";
 export { default as CalmLensImage } from "./CalmLensImage.svelte";
 export { default as CalmLensMediaPicker } from "./CalmLensMediaPicker.svelte";
+export { default as CalmLensPhotoEditor } from "./CalmLensPhotoEditor.svelte";
+export { default as CalmLensReportDialog } from "./CalmLensReportDialog.svelte";
+export { default as CalmLensReviewQueue } from "./CalmLensReviewQueue.svelte";
 export { default as CalmLensReviews } from "./CalmLensReviews.svelte";
 export { default as CalmLensReviewsPreview } from "./CalmLensReviewsPreview.svelte";
 export { default as CalmLensSpreadsheetViewer } from "./CalmLensSpreadsheetViewer.svelte";

@@ -30,6 +30,7 @@ const PROPERTIES = [
   "placeholder",
   "rows",
   "maxLength",
+  "submitOnEnter",
   "accept",
   "multiple",
   "maxFiles",
@@ -85,6 +86,7 @@ export class CalmLensComposerElement extends BaseElement {
     "placeholder",
     "rows",
     "max-length",
+    "submit-on-enter",
     "accept",
     "multiple",
     "max-files",
@@ -173,6 +175,13 @@ export class CalmLensComposerElement extends BaseElement {
   }
   set maxLength(value: number | undefined) {
     setNumberAttr(this, "max-length", value);
+  }
+
+  get submitOnEnter(): boolean {
+    return this.hasAttribute("submit-on-enter");
+  }
+  set submitOnEnter(value: boolean) {
+    this.toggleAttribute("submit-on-enter", Boolean(value));
   }
 
   get accept(): string | undefined {
@@ -449,6 +458,7 @@ export class CalmLensComposerElement extends BaseElement {
       placeholder: attribute("placeholder"),
       rows: numberAttribute(this, "rows"),
       maxLength: numberAttribute(this, "max-length"),
+      submitOnEnter: this.hasAttribute("submit-on-enter"),
       accept: attribute("accept"),
       multiple: this.hasAttribute("multiple"),
       maxFiles: numberAttribute(this, "max-files"),
@@ -529,6 +539,8 @@ declare global {
         rows?: number | string;
         "max-length"?: number | string;
         maxLength?: number;
+        "submit-on-enter"?: boolean | string;
+        submitOnEnter?: boolean;
         accept?: string;
         multiple?: boolean | string;
         "max-files"?: number | string;

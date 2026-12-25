@@ -3,8 +3,9 @@ import { live } from "lit-html/directives/live.js";
 import { repeat } from "lit-html/directives/repeat.js";
 import { extractDroppedFiles, handleFileDragOver, hasDroppedFiles } from "../DragDrop";
 import { isFileAccepted } from "../FileAccept";
-import { type IconName, iconPath, type WidgetIcons } from "../Icons";
+import type { IconName, WidgetIcons } from "../Icons";
 import { isSafeMediaUrl } from "../SafeUrl";
+import { iconTemplate, spinnerTemplate } from "../WidgetTemplates";
 
 export interface ComposerAttachmentItem {
   key: string;
@@ -42,6 +43,7 @@ export interface ComposerViewProps {
   rows?: number;
   maxLength?: number;
   required?: boolean;
+  submitOnEnter?: boolean;
   disabled?: boolean;
   busy?: boolean;
   submitLabel: string;
@@ -60,31 +62,6 @@ export interface ComposerViewProps {
   onCancel?: () => void;
   onPasteFiles?: (files: File[]) => void;
 }
-
-const iconTemplate = (
-  name: IconName,
-  icons?: WidgetIcons,
-  part?: string,
-  size = 18,
-): TemplateResult => html`
-  <svg
-    data-cl-part=${part ?? nothing}
-    width=${size}
-    height=${size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-  >
-    <path d=${iconPath(name, icons)} />
-  </svg>
-`;
-
-const spinnerTemplate = (icons?: WidgetIcons): TemplateResult =>
-  iconTemplate("spinner", icons, "spinner");
 
 const attachmentTemplate = (
   item: ComposerAttachmentItem,
@@ -223,7 +200,16 @@ export function composerTemplate(
 
   const onTextareaKeyDown = (event: KeyboardEvent) => {
     const target = event.currentTarget as HTMLTextAreaElement;
-    if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.isComposing) {
+    // A phone's keyboard has no Shift+Enter, so its Enter key always starts a new line.
+    const enterSubmits =
+      props.submitOnEnter &&
+      !event.shiftKey &&
+      !target.ownerDocument.defaultView?.matchMedia?.("(pointer: coarse)").matches;
+    if (
+      event.key === "Enter" &&
+      (event.ctrlKey || event.metaKey || enterSubmits) &&
+      !event.isComposing
+    ) {
       event.preventDefault();
       target.form?.requestSubmit();
     } else if (event.key === "Escape" && onCancel) {

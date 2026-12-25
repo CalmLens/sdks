@@ -42,6 +42,7 @@ export const CalmLensComposer = /* @__PURE__ */ defineComponent({
     placeholder: /* @__PURE__ */ optional(String),
     rows: /* @__PURE__ */ optional(Number),
     maxLength: /* @__PURE__ */ optional(Number),
+    submitOnEnter: { type: Boolean, default: false },
     accept: /* @__PURE__ */ optional(String),
     multiple: { type: Boolean, default: false },
     maxFiles: /* @__PURE__ */ optional(Number),
