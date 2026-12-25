@@ -1,6 +1,6 @@
 {
   "name": "calmlens",
-  "version": "0.64.0",
+  "version": "0.65.0",
   "description": "Official CalmLens SDK for JavaScript and TypeScript: content moderation, asset storage and CDN delivery.",
   "license": "MIT",
   "homepage": "https://calmlens.com/docs/sdk/javascript",
