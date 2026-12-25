@@ -35,5 +35,6 @@ each release `v<version>`, which Packagist's GitHub hook picks up. Swift uses
 `@calmlens/sdk-swift` and synchronizes `swift/Sources/CalmLens/Version.swift`; Swift Package
 Manager installs it from the root `Package.swift` at the same `v<version>` tags, which
 `release-php.yml` also makes for a release that lists Swift. `@calmlens/react-native` takes the
-Java SDK's version, since it shows the views of `com.calmlens:calmlens-android`, and
+Java SDK's version, since it shows the views of `com.calmlens:calmlens-android` (it isn't a
+workspace, so changesets for it name `@calmlens/sdk-java`), and
 `release-java-sdk.yml` publishes it to npm with provenance after the Android library.

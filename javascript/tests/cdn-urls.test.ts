@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setSystemTime, test } from "bun:test";
 import { CalmLensAppClient, getAssetInfo } from "../src/app";
 import type { CdnAssetUrlOptions } from "../src/index";
 import { CalmLensServerClient } from "../src/server";
@@ -61,9 +61,13 @@ describe("cdn.getAssetUrl on the app client", () => {
     expect(server.cdn.getAssetUrl({ assetId: "asset-1", lens: "thumb" })).toBe(
       "https://cdn.test/v1/assets/project-1/asset-1/rendered/@thumb",
     );
-    const signed = await server.cdn.signAssetUrl({ assetId: "asset-1", lens: "@thumb" });
+    // A grant holds its expiry in seconds: sign both at the same time, so they compare equal.
+    setSystemTime(new Date());
+    const [signed, unsignable] = await Promise.all([
+      server.cdn.signAssetUrl({ assetId: "asset-1", lens: "@thumb" }),
+      server.cdn.signAssetUrl({ assetId: "asset-1", lens: "thumb" }),
+    ]).finally(() => setSystemTime());
     expect(signed.url).toContain("/rendered/@thumb");
-    const unsignable = await server.cdn.signAssetUrl({ assetId: "asset-1", lens: "thumb" });
     expect(new URL(signed.url).pathname.split("/").pop()).toBe("@thumb");
     expect(new URL(unsignable.url).pathname.split("/").pop()).toBe("@thumb");
     // The signed grant token binds the normalized lens name without a leading @.
