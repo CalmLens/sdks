@@ -115,31 +115,40 @@ const post = async (url: string, form: Record<string, string>) => {
   return { ok: response.ok, body };
 };
 
-export const login = async (options: {
+const revoke = (apiUrl: string, apiKey: string) =>
+  post(oauthUrl(apiUrl, "/oauth/revoke"), { token: apiKey })
+    .then((result) => result.ok)
+    .catch(() => false);
+
+export interface BrowserApproval {
   apiUrl: string;
-  readOnly: boolean;
-  /** Also ask to change the project's configuration, which `plan` and `apply` need. */
-  configure?: boolean;
-  /** The project a configuration file names, to create or choose while approving. */
-  project?: string;
   openBrowser: boolean;
   write: (text: string) => void;
   style?: Style;
   sleep?: (ms: number) => Promise<void>;
-  /** The profile to keep the login under; the default profile when left out. */
-  profile?: string;
-}): Promise<StoredCredentials> => {
+}
+
+/**
+ * Runs the OAuth device flow: asks CalmLens for a code, shows it, and waits until the person has
+ * typed it on the page and approved. Resolves with the token response.
+ */
+export const approveInBrowser = async (
+  options: BrowserApproval,
+  form: Record<string, string>,
+  /** Refuses the started request before anyone is asked to approve it. */
+  check: (started: Record<string, any>) => void = () => {},
+): Promise<Record<string, any>> => {
   const style = options.style ?? PLAIN;
   const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const started = await post(oauthUrl(options.apiUrl, "/oauth/device/code"), {
     client_id: CLI_OAUTH_CLIENT_ID,
-    scope: options.readOnly ? "read" : options.configure ? "read write configure" : "read write",
-    ...(options.project !== undefined && { project_name: options.project }),
+    ...form,
   });
   if (!started.ok)
-    throw new Error(started.body.error_description ?? "CalmLens didn't start the sign-in.");
+    throw new Error(started.body.error_description ?? "CalmLens didn't start the request.");
+  check(started.body);
   const { device_code, user_code, verification_uri } = started.body;
-  // The person types the code on the page, so they approve only a sign-in they started here.
+  // The person types the code on the page, so they approve only a request they started here.
   options.write(
     [
       `Your code: ${style.bold(user_code)}`,
@@ -158,17 +167,7 @@ export const login = async (options: {
       device_code,
       client_id: CLI_OAUTH_CLIENT_ID,
     });
-    if (polled.ok) {
-      const credentials = {
-        apiKey: polled.body.access_token as string,
-        projectId: polled.body.project_id as string,
-        apiUrl: options.apiUrl,
-        ...(options.project !== undefined && { project: options.project }),
-        ...(typeof polled.body.scope === "string" && { scopes: polled.body.scope.split(" ") }),
-      };
-      await writeCredentials(credentials, options.profile);
-      return credentials;
-    }
+    if (polled.ok) return polled.body;
     if (polled.body.error === "authorization_pending") continue;
     if (polled.body.error === "slow_down") {
       interval += 5;
@@ -176,12 +175,53 @@ export const login = async (options: {
     }
     throw new Error(
       polled.body.error === "access_denied"
-        ? "The sign-in was declined."
+        ? "The request was declined."
         : polled.body.error === "expired_token"
           ? "The code expired. Run the command again."
-          : (polled.body.error_description ?? "The sign-in failed."),
+          : (polled.body.error_description ?? "The request failed."),
     );
   }
+};
+
+export const login = async (
+  options: BrowserApproval & {
+    readOnly: boolean;
+    /** Also ask to change the project's configuration, which `plan` and `apply` need. */
+    configure?: boolean;
+    /** The project a configuration file names, to create or choose while approving. */
+    project?: string;
+    /**
+     * The login this one takes over from. It has to be for the same project, or nothing is saved,
+     * and its key is revoked once the new one is.
+     */
+    replaces?: StoredCredentials;
+    /** The profile to keep the login under; the default profile when left out. */
+    profile?: string;
+  },
+): Promise<StoredCredentials> => {
+  const { replaces } = options;
+  // The file's project exists already when a login is replaced, so none is offered to create.
+  const project = options.project ?? replaces?.project;
+  const approved = await approveInBrowser(options, {
+    scope: options.readOnly ? "read" : options.configure ? "read write configure" : "read write",
+    ...(options.project !== undefined && { project_name: options.project }),
+  });
+  const credentials = {
+    apiKey: approved.access_token as string,
+    projectId: approved.project_id as string,
+    apiUrl: options.apiUrl,
+    ...(project !== undefined && { project }),
+    ...(typeof approved.scope === "string" && { scopes: approved.scope.split(" ") }),
+  };
+  if (replaces && replaces.projectId !== credentials.projectId) {
+    await revoke(credentials.apiUrl, credentials.apiKey);
+    throw new Error(
+      `You chose project ${credentials.projectId}, but this login is for ${replaces.projectId}. Your login wasn't changed.`,
+    );
+  }
+  await writeCredentials(credentials, options.profile);
+  if (replaces) await revoke(replaces.apiUrl, replaces.apiKey);
+  return credentials;
 };
 
 /**
@@ -191,9 +231,7 @@ export const login = async (options: {
 export const logout = async (profile?: string): Promise<"revoked" | "forgotten" | "signed-out"> => {
   const stored = await readCredentials(profile);
   if (!stored) return "signed-out";
-  const revoked = await post(oauthUrl(stored.apiUrl, "/oauth/revoke"), { token: stored.apiKey })
-    .then((result) => result.ok)
-    .catch(() => false);
+  const revoked = await revoke(stored.apiUrl, stored.apiKey);
   await rm(credentialsPath(profile), { force: true });
   return revoked ? "revoked" : "forgotten";
 };

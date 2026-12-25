@@ -6,6 +6,7 @@ export const CLI_COMMANDS = [
   "login",
   "logout",
   "whoami",
+  "keys",
   "plan",
   "apply",
   "listen",
@@ -31,6 +32,7 @@ const PROJECT_COMMANDS = [
 /** Commands whose output `--json` turns into JSON. */
 const JSON_COMMANDS = [
   "whoami",
+  "keys",
   "listen",
   "trigger",
   "plan",
@@ -158,6 +160,20 @@ run instead.`,
 works, and link to the portal pages where you copy an API key and a webhook
 secret for your own server. It never prints a key.`,
   },
+  keys: {
+    usage:
+      "calmlens keys create (--save-to <path> | --print) [--preset <preset>] [--name <name>] [--project-id <id>]",
+    summary: "Create an API key for your server, approved in your browser",
+    description: `Create a project API key and save it with the project ID, as CALMLENS_API_KEY and
+CALMLENS_PROJECT_ID, in an env file. Your browser opens to show what the key can
+do, and nothing is created until you approve it. You need permission to manage
+the project's API keys. The key is an ordinary one: it keeps working after
+calmlens logout, and is revoked on the API keys page.`,
+    examples: [
+      "calmlens keys create --save-to .env.local",
+      'calmlens keys create --preset deploy --name "GitHub Actions" --print',
+    ],
+  },
   completion: {
     usage: "calmlens completion bash|zsh|fish",
     summary: "Print a script that completes commands in your shell",
@@ -200,7 +216,31 @@ const OPTIONS: CliOption[] = [
   {
     flag: "--project-id <id>",
     description: "Project ID (default: $CALMLENS_PROJECT_ID, then your login)",
-    commands: PROJECT_COMMANDS,
+    commands: [...PROJECT_COMMANDS, "keys"],
+    per: {
+      keys: "The project to create it in (default: your login's, else you choose in the browser)",
+    },
+  },
+  {
+    flag: "--save-to <path>",
+    description: "The env file to save the key in, e.g. .env.local",
+    commands: ["keys"],
+  },
+  {
+    flag: "--print",
+    description: "Print the key instead of saving it",
+    commands: ["keys"],
+  },
+  {
+    flag: "--preset <preset>",
+    description:
+      "What the key can do: server-integration, upload-only, discussions, deploy or read-only (default: server-integration)",
+    commands: ["keys"],
+  },
+  {
+    flag: "--name <name>",
+    description: "The key's name on the API keys page (default: this folder's name)",
+    commands: ["keys"],
   },
   {
     flag: "--read-only",
@@ -215,7 +255,7 @@ const OPTIONS: CliOption[] = [
   {
     flag: "--no-browser",
     description: "Print the link instead of opening it",
-    commands: ["login", "apply"],
+    commands: ["login", "apply", "keys"],
   },
   {
     flag: "--test-key <key>",
@@ -303,7 +343,7 @@ const OPTIONS: CliOption[] = [
   {
     flag: "--api-url <url>",
     description: "API base URL (default: $CALMLENS_BASE_URL or https://api.calmlens.com/v1)",
-    commands: ["login", ...PROJECT_COMMANDS, "ping"],
+    commands: ["login", "keys", ...PROJECT_COMMANDS, "ping"],
   },
   {
     flag: "--profile <name>",
@@ -342,7 +382,8 @@ const OPTIONS: CliOption[] = [
   {
     flag: "-y, --yes",
     description: "Don't ask before deleting what --prune removes",
-    commands: ["apply"],
+    commands: ["apply", "keys"],
+    per: { keys: "Replace a key the file already has, and save to a file git doesn't ignore" },
   },
   { flag: "--no-color", description: "Don't colour the output (also: set $NO_COLOR)" },
   { flag: "-v, --version", description: "Show the CLI version", commands: [] },

@@ -9,6 +9,7 @@ export type CompletionShell = (typeof COMPLETION_SHELLS)[number];
 const ARGUMENTS: Partial<Record<(typeof CLI_COMMANDS)[number], readonly string[]>> = {
   comments: ["import"],
   media: ["import"],
+  keys: ["create"],
   completion: COMPLETION_SHELLS,
 };
 

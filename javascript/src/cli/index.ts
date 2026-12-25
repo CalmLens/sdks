@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { basename } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { version } from "../../package.json";
@@ -25,6 +26,7 @@ import {
   readConfigurationState,
 } from "./configuration";
 import { CLI_COMMANDS, commandHelp, commandOptions, globalHelp, isCliCommand } from "./help";
+import { createKey, inspectEnvFile, KEY_PRESETS, type KeyPreset, saveKey } from "./keys";
 import {
   createLocalSigningSecret,
   describeEventTypes,
@@ -185,7 +187,10 @@ const unknownCommand = (command: string): never =>
     `Unknown command "${command}".${didYouMean(command, CLI_COMMANDS)} Run \`calmlens --help\` to see every command.`,
   );
 
-/** Asks before something that can't be undone. Only for a person at a terminal. */
+/** Whether there's a person at a terminal to ask. */
+const canAsk = () => !process.env.CI && process.stdin.isTTY && process.stderr.isTTY;
+
+/** Asks a yes or no question, which only `canAsk` allows. */
 const confirm = async (question: string): Promise<boolean> => {
   const prompt = createInterface({ input: process.stdin, output: process.stderr });
   // Ctrl+C or Ctrl+D is a no.
@@ -235,6 +240,10 @@ const parseCliArguments = () =>
       help: { type: "boolean", short: "h" },
       version: { type: "boolean", short: "v" },
       yes: { type: "boolean", short: "y" },
+      "save-to": { type: "string" },
+      print: { type: "boolean" },
+      preset: { type: "string" },
+      name: { type: "string" },
       "no-color": { type: "boolean" },
     },
   });
@@ -390,6 +399,92 @@ const main = async () => {
     return;
   }
 
+  if (command === "keys") {
+    if (argument !== "create")
+      fail(`Unknown keys command "${argument ?? ""}". Use \`calmlens keys create\`.`);
+    const saveTo = values["save-to"];
+    if (Boolean(saveTo) === Boolean(values.print))
+      fail(
+        "Say where the key goes: --save-to <path> for an env file such as .env.local, or --print.",
+      );
+    const preset = (values.preset ?? "server-integration") as KeyPreset;
+    if (!KEY_PRESETS.includes(preset))
+      fail(
+        `--preset must be one of ${KEY_PRESETS.join(", ")}.${values.preset === "full-access" ? " Create a full access key in the portal." : didYouMean(preset, KEY_PRESETS)}`,
+      );
+    const name = (values.name ?? (basename(process.cwd()) || "Server")).trim().slice(0, 101);
+    if (!name || name.length > 100) fail("--name must be 1 to 100 characters.");
+    if (process.env.CI)
+      fail(
+        "Creating a key needs someone to approve it in a browser, so it can't run in CI. Add CALMLENS_API_KEY to your CI's secrets instead.",
+      );
+    if (saveTo) {
+      const env = await inspectEnvFile(saveTo).catch((error) =>
+        fail(`Couldn't write to ${saveTo}: ${describeError(error)}`, errorCode(error)),
+      );
+      // Settled before anyone is asked to approve, so no key is made that has nowhere to go.
+      const concerns = [
+        ...(env.hasKey ? [`${saveTo} already has a CALMLENS_API_KEY, which this replaces.`] : []),
+        ...(env.committable
+          ? [`Git doesn't ignore ${saveTo}, so the key could be committed.`]
+          : []),
+      ];
+      if (concerns.length && !values.yes) {
+        for (const concern of concerns)
+          process.stderr.write(`${errStyle.yellow("Warning:")} ${concern}\n`);
+        if (!canAsk())
+          fail("Nothing was created. Pass --yes to go ahead anyway.", "cli/needs-confirmation");
+        if (!(await confirm("Go ahead?"))) fail("Nothing was created.", "cli/cancelled");
+      }
+    }
+    // The project here: named outright, or the login's for this folder's configuration file.
+    const explicit = values["project-id"] ?? process.env.CALMLENS_PROJECT_ID?.trim();
+    const configured = await readFile("calmlens.config.json", "utf8")
+      .then((text) => parseConfiguration(text, "calmlens.config.json").project)
+      .catch(() => undefined);
+    const login = explicit
+      ? undefined
+      : await readCredentials(
+          profile ?? (configured === undefined ? undefined : projectProfile(configured)),
+        );
+    if (!explicit && profile !== undefined && !login)
+      fail(`No login for profile "${profile}". Run \`calmlens login --profile ${profile}\`.`);
+    // Only the key goes to stdout with --print, so it can be piped.
+    process.stderr.write(`Asking for a ${errStyle.bold(preset)} key named "${name}".\n`);
+    try {
+      const created = await createKey({
+        apiUrl:
+          values["api-url"] ?? process.env.CALMLENS_BASE_URL ?? login?.apiUrl ?? DEFAULT_API_URL,
+        openBrowser: !values["no-browser"],
+        write: (text) => process.stderr.write(text),
+        style: errStyle,
+        name,
+        preset,
+        projectId: explicit || login?.projectId,
+      });
+      if (saveTo)
+        await saveKey(saveTo, created).catch((error) =>
+          fail(
+            `The key was created but couldn't be saved to ${saveTo}: ${describeError(error)}\nRevoke ${created.keyId} on the API keys page (https://calmlens.com/portal/${encodeURIComponent(created.projectId)}/api-keys), then try again.`,
+            errorCode(error),
+          ),
+        );
+      const { apiKey, ...shown } = created;
+      if (json) printJson({ ...shown, ...(saveTo ? { savedTo: saveTo } : { apiKey }) });
+      else if (saveTo)
+        say(
+          `${style.green("Created")} "${created.name}" for project ${created.projectId}. Saved CALMLENS_API_KEY and CALMLENS_PROJECT_ID to ${saveTo}.\n`,
+        );
+      else
+        process.stdout.write(
+          `CALMLENS_API_KEY=${apiKey}\nCALMLENS_PROJECT_ID=${created.projectId}\n`,
+        );
+    } catch (error) {
+      fail(`No key was created: ${describeError(error)}`, errorCode(error));
+    }
+    return;
+  }
+
   // An explicit key or project wins; otherwise the login's key, project and API URL go together.
   const explicitKey = values["api-key"] ?? process.env.CALMLENS_API_KEY;
   const explicitProject = values["project-id"] ?? process.env.CALMLENS_PROJECT_ID;
@@ -446,6 +541,16 @@ const main = async () => {
   const dryRunMediaImport = command === "media" && Boolean(values["dry-run"]);
   const apiKey = explicitKey ?? stored?.apiKey;
   const projectId = explicitProject ?? stored?.projectId;
+  const newClient = (key: string, project: string): CalmLensServerClient => {
+    const baseUrl = values["api-url"] ?? process.env.CALMLENS_BASE_URL ?? stored?.apiUrl;
+    return new CalmLensServerClient({
+      apiKey: key,
+      projectId: project,
+      ...(baseUrl ? { baseUrl } : {}),
+      logLevel: logLevel ?? "off",
+      logger: stderrLogger,
+    });
+  };
   const requireClient = (): CalmLensServerClient => {
     if (!apiKey || !projectId) {
       fail(
@@ -453,14 +558,7 @@ const main = async () => {
           "Both are on the Developer → API Keys page of the CalmLens portal.",
       );
     }
-    const baseUrl = values["api-url"] ?? process.env.CALMLENS_BASE_URL ?? stored?.apiUrl;
-    return new CalmLensServerClient({
-      apiKey: apiKey as string,
-      projectId: projectId as string,
-      ...(baseUrl ? { baseUrl } : {}),
-      logLevel: logLevel ?? "off",
-      logger: stderrLogger,
-    });
+    return newClient(apiKey as string, projectId as string);
   };
   const client = dryRunMediaImport
     ? (undefined as unknown as CalmLensServerClient)
@@ -498,7 +596,7 @@ const main = async () => {
           source === "login" ? `the ${profile ? `"${profile}"` : "default"} login` : source,
         ) +
         row("API", result.apiUrl) +
-        "\nFor your own server, copy these from the portal:\n" +
+        "\nFor your own server, run `calmlens keys create`, or copy these from the portal:\n" +
         row("API key", result.apiKeysUrl) +
         row("Webhook secret", result.webhooksUrl),
     );
@@ -612,22 +710,29 @@ const main = async () => {
   if (configuration) {
     const config = configuration;
     let saved = 0;
-    try {
+    /** The whole plan, when signing in again leaves only the rest of it to make. */
+    let firstPlan: ReturnType<typeof planConfiguration> | undefined;
+    /** Deletions already agreed to, which aren't asked about again. */
+    const agreed = new Set<string>();
+    const run = async (client: CalmLensServerClient) => {
       const state = await readConfigurationState(client, config);
       const plan = planConfiguration(config, state, { prune: Boolean(values.prune) });
+      firstPlan ??= plan;
       say(formatPlan(plan, style));
-      const deletes = plan.changes.filter(({ action }) => action === "delete").length;
+      const deletions = plan.changes
+        .filter(({ action }) => action === "delete")
+        .map(({ kind, name }) => `${kind}:${name}`);
+      const deletes = deletions.length;
       const applying = command === "apply" && plan.changes.length > 0;
       if (
         applying &&
-        deletes &&
+        deletions.some((deletion) => !agreed.has(deletion)) &&
         !values.yes &&
-        !process.env.CI &&
-        process.stdin.isTTY &&
-        process.stderr.isTTY &&
+        canAsk() &&
         !(await confirm(`Delete ${deletes} item${deletes === 1 ? "" : "s"} from the project?`))
       )
-        fail("Nothing was changed.", "cli/cancelled");
+        fail(saved ? "The rest wasn't changed." : "Nothing was changed.", "cli/cancelled");
+      for (const deletion of deletions) agreed.add(deletion);
       if (applying) {
         await applyConfiguration(client, config, state, plan, (line) => {
           saved++;
@@ -635,10 +740,53 @@ const main = async () => {
         });
         say(`${style.green("Applied.")}\n`);
       }
-      if (json) printJson({ changes: plan.changes, unchanged: plan.unchanged, applied: applying });
+      if (json)
+        printJson({
+          changes: firstPlan.changes,
+          unchanged: firstPlan.unchanged,
+          applied: applying || saved > 0,
+        });
       // As Terraform's -detailed-exitcode: 2 says the plan has changes.
       if (command === "plan" && values["detailed-exitcode"] && plan.changes.length) {
         process.exitCode = 2;
+      }
+    };
+    /** Offers a login that can configure the project in place of one that can't. */
+    const signInAgain = async (error: unknown): Promise<CalmLensServerClient | undefined> => {
+      if (
+        command !== "apply" ||
+        !stored ||
+        stored.scopes?.includes("configure") ||
+        !(error instanceof CalmLensError && error.code === "auth/permission-denied") ||
+        !canAsk()
+      )
+        return undefined;
+      say(`${style.yellow("This login can't make every change:")} ${describeError(error)}\n`);
+      if (!(await confirm("Sign in again with access to configure the project?"))) return undefined;
+      try {
+        stored = await login({
+          profile,
+          replaces: stored,
+          configure: true,
+          apiUrl: values["api-url"] ?? process.env.CALMLENS_BASE_URL ?? stored.apiUrl,
+          readOnly: false,
+          openBrowser: !values["no-browser"],
+          write: say,
+          style,
+        });
+      } catch (failure) {
+        return fail(`Sign-in failed: ${describeError(failure)}`, errorCode(failure));
+      }
+      say(`${style.green("Signed in")} again. Carrying on.\n`);
+      return newClient(stored.apiKey, stored.projectId);
+    };
+    try {
+      try {
+        await run(client);
+      } catch (error) {
+        const replacement = await signInAgain(error);
+        if (!replacement) throw error;
+        await run(replacement);
       }
     } catch (error) {
       // Each change is saved on its own, so the ones before a refusal stay.
