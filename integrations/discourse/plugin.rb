@@ -2,12 +2,12 @@
 
 # name: discourse-calmlens
 # about: Moderates posts, topics and uploaded images with CalmLens, holding what your policy blocks in the review queue.
-# version: 0.68.0
+# version: 0.69.0
 # authors: CalmLens
 # url: https://calmlens.com/docs/integrations/discourse
 # required_version: 3.4.0
 
-gem "calmlens", "0.68.0"
+gem "calmlens", "0.69.0"
 
 enabled_site_setting :calmlens_enabled
 
