@@ -1,3 +1,20 @@
+## 0.66.0
+
+### Minor Changes
+
+- `CalmLensChat` shows voice messages, reactions and your own notes on a message, and can start with text in the message box.
+
+  `createThreadChat` runs `CalmLensChat` on a private thread: it signs the reader in, loads and pages the messages, sends new ones and follows live updates.
+- ba26c07: Private threads: conversations that only the authors you list can read and post in.
+  - `threads.create` takes `visibility: "private"` and `members`, and `threads.update` replaces the members.
+  - `threads.delete` deletes a thread with its posts and their uploads.
+  - Posts in a private thread can carry audio, such as voice messages.
+  - Author tokens can say that the reader's age is confirmed, which lets confirmed adults send and open age-restricted messages in private threads.
+
+### Patch Changes
+
+- 1df459a: Uploads made with `useCalmLensUpload`, `createUploadController` and `createThreadChat` in React Native read the API's answer, instead of failing with `sdk/invalid-response`. `createThreadChat` also listens again after a long time offline, once it can reach the thread.
+
 ## 0.65.0
 
 ### Minor Changes

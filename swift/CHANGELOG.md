@@ -1,5 +1,21 @@
 # @calmlens/sdk-swift
 
+## 0.66.0
+
+### Minor Changes
+
+- `CalmLensChat` in SwiftUI, Jetpack Compose (`com.calmlens:calmlens-android`) and React Native (`@calmlens/react-native`) shows voice messages, reactions and your own notes on a message, and can start with text in the message box.
+- ba26c07: Private threads: conversations that only the authors you list can read and post in.
+  - `threads.create` takes `visibility: "private"` and `members`, and `threads.update` replaces the members.
+  - `threads.delete` deletes a thread with its posts and their uploads.
+  - Posts in a private thread can carry audio, such as voice messages.
+  - Author tokens can say that the reader's age is confirmed, which lets confirmed adults send and open age-restricted messages in private threads.
+
+### Patch Changes
+
+- 1df459a: A picture in `CalmLensChat` that comes without a width and height takes its own shape once it has loaded, instead of a fixed frame, in SwiftUI, Jetpack Compose and React Native.
+- 1df459a: On iOS, pictures wider than their tile in the comments, reviews and media picker widgets no longer cover the buttons beside them, the report dialog has a solid background, and a widget in a `ScrollView` scrolls its field into view above the keyboard.
+
 ## 0.65.0
 
 ### Minor Changes

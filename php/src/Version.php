@@ -6,7 +6,7 @@ namespace CalmLens;
 
 final class Version
 {
-    public const VERSION = '0.65.0';
+    public const VERSION = '0.66.0';
 
     /** The `X-CalmLens-Client` every request sends: the SDK's name and version, as in its `User-Agent`. */
     public const CLIENT_HEADER = 'calmlens-php/' . self::VERSION;

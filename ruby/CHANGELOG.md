@@ -1,5 +1,15 @@
 # @calmlens/sdk-ruby
 
+## 0.66.0
+
+### Minor Changes
+
+- ba26c07: Private threads: conversations that only the authors you list can read and post in.
+  - `threads.create` takes `visibility: "private"` and `members`, and `threads.update` replaces the members.
+  - `threads.delete` deletes a thread with its posts and their uploads.
+  - Posts in a private thread can carry audio, such as voice messages.
+  - Author tokens can say that the reader's age is confirmed, which lets confirmed adults send and open age-restricted messages in private threads.
+
 ## 0.65.0
 
 No changes in this release.
