@@ -1,5 +1,9 @@
 # @calmlens/sdk-ruby
 
+## 0.69.0
+
+No changes in this release.
+
 ## 0.68.0
 
 No changes in this release.
