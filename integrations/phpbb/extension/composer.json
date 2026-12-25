@@ -3,7 +3,7 @@
   "type": "phpbb-extension",
   "description": "Checks new and edited posts and their image attachments with CalmLens and holds what your project's moderation policy blocks in the moderation queue.",
   "homepage": "https://calmlens.com/docs/integrations/phpbb",
-  "version": "0.63.0",
+  "version": "0.64.0",
   "license": "GPL-2.0-only",
   "authors": [{ "name": "CalmLens", "homepage": "https://calmlens.com" }],
   "require": {
