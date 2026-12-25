@@ -5,7 +5,7 @@
 import { appendAssetLocation, assetUrlOf, toUrlViewerClaims } from "../client/CalmLensCdn";
 import type { CdnTransform, ViewerClaims } from "../client/CalmLensTypes";
 import { serializeTransform, transformSelector } from "../client/CalmLensUtils";
-import { decodePlaceholderHash } from "./PlaceholderHash";
+import { decodePlaceholderHash, uploadedImageOf } from "./PlaceholderHash";
 
 /** The options every binding's `CalmLensImage` reads. */
 export interface ImageOptions {
@@ -39,8 +39,9 @@ export interface ImageOptions {
   /** The image's fetch priority; `high` for the page's largest image. */
   fetchPriority?: "high" | "low" | "auto";
   /**
-   * What shows while the image loads, and while its asset is still being moderated: `blur` (the default), the asset's blurred placeholder from
-   * the CDN; a ThumbHash or a URL of your own; or `none`.
+   * What shows while the image loads, and while its asset is still being moderated: `blur` (the
+   * default), the asset's blurred placeholder, from the CDN or the image itself if this page has just
+   * uploaded it; a ThumbHash or a URL of your own; or `none`.
    */
   placeholder?: "blur" | "none" | (string & {});
   /** The viewer's region and age confirmation, added to every request. */
@@ -59,6 +60,10 @@ export interface ImageView {
   fetchPriority?: "high" | "low" | "auto";
   /** Where the CDN says whether the asset can be seen yet. */
   infoUrl: string;
+  /** The asset whose own blur `placeholderUrl` is, unless it's one of yours. */
+  blurOf?: string;
+  /** Whether it shows the image as it is, so the file it was uploaded from can stand in for it. */
+  unchanged: boolean;
   /** Shown behind the image until it loads, as the `--calmlens-placeholder` custom property. */
   placeholderUrl?: string;
 }
@@ -113,6 +118,8 @@ const placeholderOf = (
 ): string | undefined => {
   if (placeholder === "none") return undefined;
   if (placeholder === "blur") {
+    const uploaded = decodePlaceholderHash(uploadedImageOf(base)?.hash);
+    if (uploaded) return uploaded;
     // The placeholder is public whatever the asset's age rating; only its region matters.
     return appendAssetLocation(base, {
       resource: "placeholder",
@@ -190,6 +197,7 @@ export const getImageView = (options: ImageOptions): ImageView => {
         ...widths.map((width) => `${build(width)} ${width}w`),
         ...(ownWidth ? [`${build()} ${ownWidth}w`] : []),
       ].join(", ");
+  const placeholder = options.placeholder ?? "blur";
   return {
     src: ownWidth || !widths.length ? build() : build(widths.at(-1)),
     srcSet: srcSet || undefined,
@@ -203,7 +211,9 @@ export const getImageView = (options: ImageOptions): ImageView => {
     decoding: "async",
     fetchPriority: options.fetchPriority,
     infoUrl: appendAssetLocation(base, { resource: "info", viewerClaims: claims }),
-    placeholderUrl: placeholderOf(options.placeholder ?? "blur", base, claims),
+    unchanged: !options.lens && !options.transform,
+    blurOf: placeholder === "blur" ? base : undefined,
+    placeholderUrl: placeholderOf(placeholder, base, claims),
   };
 };
 

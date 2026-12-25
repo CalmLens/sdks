@@ -5,6 +5,7 @@
 import type { CalmLensAppClientOptions } from "../client/CalmLensTypes";
 import { canCrop, showCropStep } from "./BrowserCrop";
 import { browserHumanCheck, canShowHumanCheck } from "./BrowserHumanCheck";
+import { readUploadedImage } from "./BrowserPlaceholder";
 import { resolveMessages } from "./Messages";
 import type { UploaderProps as CoreUploaderProps } from "./Props";
 import type { UseCalmLensUploadResult as CoreUseCalmLensUploadResult } from "./ReactUpload";
@@ -65,4 +66,4 @@ const browserCropStep = <F extends UploadFile>(
 export const createUploadController = <F extends UploadFile = File>(
   options: UploadControllerOptions<F>,
 ): UploadController<F> =>
-  createCoreUploadController(options, browserDefaultHumanCheck, browserCropStep);
+  createCoreUploadController(options, browserDefaultHumanCheck, browserCropStep, readUploadedImage);

@@ -6,7 +6,13 @@ import { createRoot } from "react-dom/client";
 import { flushSync as flushSvelte, mount as mountSvelte, unmount as unmountSvelte } from "svelte";
 import { CalmLensImage } from "../src/react";
 import { CalmLensImage as SvelteCalmLensImage } from "../src/svelte/index.js";
-import { createMediaPicker, enableHls, type PickedAsset, type PickerPage } from "../src/ui";
+import {
+  createMediaPicker,
+  createUploadController,
+  enableHls,
+  type PickedAsset,
+  type PickerPage,
+} from "../src/ui";
 import { attachImage } from "../src/ui/AttachImage";
 import { MEDIA_BINDINGS, type Mounted } from "./media-bindings";
 
@@ -264,6 +270,118 @@ describe.each(MEDIA_BINDINGS)("CalmLensImage ($name)", (binding) => {
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(image.getAttribute("src")).toBe(src);
     }, 10_000);
+
+    describe("on the page that uploaded it", () => {
+      /** Uploads an image the browser reads as this many pixels; its asset's URL. */
+      const uploadImage = async (width: number, height: number) => {
+        const original = globalThis.createImageBitmap;
+        globalThis.createImageBitmap = (async () => ({
+          width,
+          height,
+          close: () => {},
+        })) as unknown as typeof createImageBitmap;
+        const canvas = spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+          () =>
+            ({
+              drawImage: () => {},
+              getImageData: (_x: number, _y: number, w: number, h: number) => ({
+                data: new Uint8ClampedArray(w * h * 4).fill(255),
+              }),
+            }) as never,
+        );
+        onTestFinished(() => {
+          globalThis.createImageBitmap = original;
+          canvas.mockRestore();
+        });
+        const assetId = `ast_${crypto.randomUUID()}`;
+        const upload = () =>
+          createUploadController({ upload: async () => ({ assetId }) }).addFiles([
+            new File(["pixels"], "cat.png", { type: "image/png" }),
+          ]);
+        return { url: `https://cdn.calmlens.com/v1/assets/proj_1/${assetId}`, upload };
+      };
+
+      it("shows the file, even if the upload finishes after the image is there, then the asset", async () => {
+        const revoked = spyOn(URL, "revokeObjectURL");
+        onTestFinished(() => revoked.mockRestore());
+        const { url, upload } = await uploadImage(640, 480);
+        const answers: object[] = [pending()];
+        answerInfo(answers as never);
+        mounted = binding.mount("image", { src: url, alt: "A cat" });
+        const image = mounted.container.querySelector("img")!;
+        fireEvent.error(image);
+        await waitFor(() => expect(image.getAttribute("src")).toStartWith("data:image/gif"));
+
+        upload();
+        await waitFor(() => expect(image.getAttribute("src")).toStartWith("blob:"), {
+          timeout: 500,
+        });
+        const file = image.getAttribute("src")!;
+        fireEvent.load(image);
+        expect(image.hasAttribute("data-cl-loaded")).toBe(false);
+
+        answers[0] = { moderationPending: false, availability: "available" };
+        await waitFor(() => expect(image.getAttribute("src")).toBe(`${url}/rendered/@2xl`), {
+          timeout: 4000,
+        });
+        expect(revoked).toHaveBeenCalledWith(file);
+      }, 10_000);
+
+      it("shows its blur instead where the page refuses the file, or it's huge", async () => {
+        answerInfo([pending()]);
+        const refused = await uploadImage(640, 480);
+        refused.upload();
+        mounted = binding.mount("image", { src: refused.url, alt: "" });
+        let image = mounted.container.querySelector("img")!;
+        fireEvent.error(image);
+        await waitFor(() => expect(image.getAttribute("src")).toStartWith("blob:"));
+        fireEvent.error(image);
+        await waitFor(() => expect(image.getAttribute("src")).toStartWith("data:image/png"));
+        mounted.unmount();
+
+        const huge = await uploadImage(9000, 6000);
+        huge.upload();
+        mounted = binding.mount("image", { src: huge.url, alt: "" });
+        image = mounted.container.querySelector("img")!;
+        fireEvent.error(image);
+        await waitFor(() => expect(image.getAttribute("src")).toStartWith("data:image/png"));
+      }, 10_000);
+
+      it("reports it once CalmLens refuses it, rather than trying again and again", async () => {
+        const asked = answerInfo([{ moderationPending: false, availability: "unavailable" }]);
+        const { url, upload } = await uploadImage(640, 480);
+        upload();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        mounted = binding.mount("image", { src: url, alt: "" });
+        const image = mounted.container.querySelector("img")!;
+        fireEvent.error(image);
+        await waitFor(() => expect(asked).toHaveLength(1));
+        await waitFor(() => expect(image.getAttribute("src")).toBe(`${url}/rendered/@2xl`));
+        fireEvent.error(image);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(asked).toHaveLength(1);
+        expect(image.getAttribute("src")).toBe(`${url}/rendered/@2xl`);
+      });
+
+      it("doesn't show the file in place of an image a lens changes", async () => {
+        answerInfo([pending()]);
+        const { url, upload } = await uploadImage(640, 480);
+        upload();
+        mounted = binding.mount("image", { src: url, alt: "", lens: "avatar" });
+        const image = mounted.container.querySelector("img")!;
+        fireEvent.error(image);
+        await waitFor(() => expect(image.getAttribute("src")).toStartWith("data:image/png"));
+      });
+    });
+
+    it("loads one that was allowed just after it was refused", async () => {
+      answerInfo([{ moderationPending: false, availability: "available" }]);
+      mounted = binding.mount("image", { src: ASSET, alt: "" });
+      const image = mounted.container.querySelector("img")!;
+      const loads = spyOn(image, "setAttribute");
+      fireEvent.error(image);
+      await waitFor(() => expect(loads).toHaveBeenCalledWith("src", src));
+    });
 
     it("stops asking once it is unmounted", async () => {
       const asked = answerInfo([pending(THUMBHASH)]);

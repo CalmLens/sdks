@@ -387,10 +387,16 @@ export type CropStep<F extends UploadFile = UploadFile> = (
   signal: AbortSignal,
 ) => Promise<F | undefined> | undefined;
 
+/** Sees each file as it is sent, and returns what to call with the ID of the asset it becomes. */
+export type SendingStep<F extends UploadFile = UploadFile> = (
+  file: F,
+) => ((assetId: string) => void) | undefined;
+
 export class UploadController<F extends UploadFile = UploadFile> {
   #options: UploadControllerOptions<F>;
   readonly #defaultHumanCheck?: DefaultHumanCheckFactory<F>;
   readonly #cropStep?: CropStep<F>;
+  readonly #sendingStep?: SendingStep<F>;
   #cropAbort?: AbortController;
   #snapshot: UploadSnapshot<F> = { items: [], busy: false };
   readonly #listeners = new Set<(snapshot: UploadSnapshot<F>) => void>();
@@ -414,8 +420,10 @@ export class UploadController<F extends UploadFile = UploadFile> {
     options: UploadControllerOptions<F>,
     defaultHumanCheck?: DefaultHumanCheckFactory<F>,
     cropStep?: CropStep<F>,
+    sendingStep?: SendingStep<F>,
   ) {
     this.#cropStep = cropStep;
+    this.#sendingStep = sendingStep;
     this.#options = options;
     this.#defaultHumanCheck = defaultHumanCheck;
   }
@@ -844,9 +852,11 @@ export class UploadController<F extends UploadFile = UploadFile> {
         asset = await check(assetId, abort.signal);
       } else {
         const client = await this.#clientFor(key, file, abort.signal, onProgress);
+        const sent = this.#sendingStep?.(file);
         asset = await client.create();
         clearProgressTimer();
         if (abort.signal.aborted) return;
+        sent?.(asset.id);
         check = client.retrieve;
         if (check) this.#checks.set(key, check);
         this.#update(key, {
@@ -1074,7 +1084,8 @@ export const createUploadController = <F extends UploadFile = UploadFile>(
   options: UploadControllerOptions<F>,
   defaultHumanCheck?: DefaultHumanCheckFactory<F>,
   cropStep?: CropStep<F>,
-): UploadController<F> => new UploadController(options, defaultHumanCheck, cropStep);
+  sendingStep?: SendingStep<F>,
+): UploadController<F> => new UploadController(options, defaultHumanCheck, cropStep, sendingStep);
 
 /**
  * The upload options a provider (`CalmLensProvider`, `provideCalmLens`, `setCalmLensContext`)
