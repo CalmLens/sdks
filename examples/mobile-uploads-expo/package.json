@@ -10,7 +10,7 @@
     "ios": "expo start --ios",
     "android": "expo start --android",
     "server": "bun server/index.ts",
-    "check": "tsc --noEmit && tsc --project server",
+    "check": "bun check && bun check --project server",
     "test": "bun test"
   },
   "dependencies": {

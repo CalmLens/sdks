@@ -51,7 +51,7 @@
   ],
   "scripts": {
     "build": "tsc",
-    "check": "tsc --noEmit",
+    "check": "bun check",
     "vendor": "node scripts/vendor-swift.mjs",
     "prepack": "node scripts/vendor-swift.mjs && tsc"
   },

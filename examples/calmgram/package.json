@@ -12,8 +12,8 @@
     "build": "node scripts/sync-artwork.mjs && bun run build:css && bun run build:client",
     "build:css": "tailwindcss --input src/styles.css --output public/styles.css --minify",
     "build:client": "bun build browser/upload.ts browser/confirm.ts --outdir public --target browser --minify",
-    "check": "tsc --noEmit && tsc --noEmit -p browser && biome check .",
-    "check:fix": "tsc --noEmit && tsc --noEmit -p browser && biome check --write .",
+    "check": "bun check && bun check -p browser && biome check .",
+    "check:fix": "bun check --no-script && bun check --no-script -p browser && biome check --write .",
     "test-images": "bun scripts/make-test-images.mjs",
     "test": "bun test tests"
   },

@@ -10,8 +10,8 @@
     "./testing": "./src/testing.ts"
   },
   "scripts": {
-    "check": "tsc --noEmit -p . && biome check .",
-    "check:fix": "tsc --noEmit -p . && biome check --write .",
+    "check": "bun check -p . && biome check .",
+    "check:fix": "bun check --no-script -p . && biome check --write .",
     "test": "bun test tests"
   },
   "dependencies": {

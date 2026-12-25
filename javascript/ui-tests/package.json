@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "bun test --conditions browser",
-    "check": "tsc --noEmit -p tsconfig.json"
+    "check": "bun check -p tsconfig.json"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "20.14.6",

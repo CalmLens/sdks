@@ -11,7 +11,7 @@
     "import": "docker compose run --rm --no-deps cli wp calmlens-comments import",
     "stop": "docker compose down",
     "reset": "docker compose down --volumes",
-    "check": "tsc --noEmit && biome check ."
+    "check": "bun check && biome check ."
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.15",

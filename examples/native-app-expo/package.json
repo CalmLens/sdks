@@ -11,7 +11,7 @@
     "start": "expo start",
     "ios": "expo run:ios",
     "android": "node scripts/android-sdk.mjs && expo run:android",
-    "check": "tsc --noEmit"
+    "check": "bun check"
   },
   "dependencies": {
     "@calmlens/react-native": "file:../../react-native",

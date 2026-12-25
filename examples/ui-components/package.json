@@ -6,7 +6,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "check": "tsc --noEmit && tsc --noEmit -p tsconfig.html.json && vue-tsc --noEmit -p tsconfig.vue.json && svelte-check --tsconfig tsconfig.svelte.json --fail-on-warnings && biome check .",
+    "check": "bun check && bun check -p tsconfig.html.json && vue-tsc --noEmit -p tsconfig.vue.json && svelte-check --tsconfig tsconfig.svelte.json --fail-on-warnings && biome check .",
     "build": "vite build",
     "dev": "vite"
   },

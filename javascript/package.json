@@ -31,8 +31,8 @@
   "scripts": {
     "prepublishOnly": "npm run check && npm run test && npm run build",
     "test": "bun test --parallel=4 ./tests/",
-    "check:fix": "tsc --noEmit --project tsconfig.json && biome check --write",
-    "check": "tsc --noEmit --project tsconfig.json && tsc --project tsconfig.contract.json && biome check",
+    "check:fix": "bun check --no-script --project tsconfig.json && biome check --write",
+    "check": "bun check --project tsconfig.json && bun check --project tsconfig.contract.json && biome check",
     "cleanup": "rimraf esm && rimraf cjs && rimraf bin",
     "build": "npm run cleanup && rolldown -c rolldown.config.mjs && node scripts/post-build.js && npm run build:cli && npm run verify:package && npm run verify:types",
     "build:cli": "bun scripts/build-cli.ts",

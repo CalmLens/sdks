@@ -26,7 +26,7 @@ jobs:
           node-version: 24
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.4.4"
+          bun-version: "1.5.0"
       - name: Install
         run: bun install --frozen-lockfile --ignore-scripts
       # The forum plugin build tests scope the phpBB and Flarum extensions' packages with PHP-Scoper
@@ -107,7 +107,7 @@ jobs:
           node-version: ${{ matrix.node }}
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
       - name: Install
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Check
@@ -165,7 +165,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -244,7 +244,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
       - name: Install and Build JS SDK
         run: bun install --frozen-lockfile --ignore-scripts && bun run --cwd javascript build
       - name: Install
@@ -486,7 +486,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
       - name: Build Local SDK
         working-directory: .
         run: bun install --frozen-lockfile --ignore-scripts && bun run --cwd javascript build
@@ -530,7 +530,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
       - name: Build Local SDK
         working-directory: .
         run: bun install --frozen-lockfile --ignore-scripts && bun run --cwd javascript build
@@ -554,7 +554,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
       - name: Build Local SDK
         working-directory: .
         run: bun install --frozen-lockfile --ignore-scripts && bun run --cwd javascript build

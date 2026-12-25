@@ -43,7 +43,7 @@
   },
   "scripts": {
     "build": "rm -rf dist && tsc --project tsconfig.build.json",
-    "check": "tsc --noEmit && biome check .",
+    "check": "bun check && biome check .",
     "test": "bun test",
     "prepack": "bun run build"
   },
