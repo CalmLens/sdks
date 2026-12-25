@@ -4,20 +4,21 @@ Front-end components for apps that moderate content with CalmLens, each written 
 Svelte and plain JavaScript. The [CalmLens docs](https://calmlens.com/docs/guides/sensitive-media)
 show these files, so they are type-checked and built here.
 
-| Component       | Files                                   | What it does                                                                                     |
-| --------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Photo upload    | `PhotoUpload`, `photo-upload.js`        | Uploads a file with a token from your server and waits for the moderation decision.              |
-| Comment form    | `CommentForm`, `comment-form.js`        | Posts a comment to your server and shows why it was refused.                                     |
-| Avatar          | `Avatar`, `avatar.js`                   | Shows an allowed or limited profile picture through the `avatar` lens, or the person's initial.  |
-| Sensitive image | `SensitiveImage`, `sensitive-image.js`  | Shows the blurred placeholder for age-restricted images until your app lets the viewer see them. |
-| Feed            | `Feed`, `media-feed.js`                 | Lists allowed, limited and age-restricted posts through the sensitive image component.           |
-| Upload widget   | `PhotoUploader`, `photo-uploader.js`    | The SDK's ready-made uploader, through an uploader with tokens from your server.                 |
-| Own API upload  | `OwnApiUploader`, `own-api-uploader.js` | The same uploader, sending files to your own API with progress and status checks.                |
-| Post photo      | `PostPhoto`, `post-photo.js`            | The SDK's asset component, with responsive sources, the age-restricted gate and URL refresh.     |
-| Conversation    | `Conversation`, `conversation.js`       | The SDK's chat, with your own chat service's messages.                                           |
-| Report message  | `ReportMessage`, `report-message.js`    | The SDK's report dialog, sending reports to your server.                                         |
-| Profile photos  | `ProfilePhotos`, `profile-photos.js`    | The SDK's photo editor, with the order and removals saved by your server.                        |
-| Review desk     | `ReviewDesk`, `review-desk.js`          | The SDK's review queue, reading and deciding through your server.                                |
+| Component            | Files                                            | What it does                                                                                     |
+| -------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| Photo upload         | `PhotoUpload`, `photo-upload.js`                 | Uploads a file with a token from your server and waits for the moderation decision.              |
+| Comment form         | `CommentForm`, `comment-form.js`                 | Posts a comment to your server and shows why it was refused.                                     |
+| Avatar               | `Avatar`, `avatar.js`                            | Shows an allowed or limited profile picture through the `avatar` lens, or the person's initial.  |
+| Sensitive image      | `SensitiveImage`, `sensitive-image.js`           | Shows the blurred placeholder for age-restricted images until your app lets the viewer see them. |
+| Feed                 | `Feed`, `media-feed.js`                          | Lists allowed, limited and age-restricted posts through the sensitive image component.           |
+| Upload widget        | `PhotoUploader`, `photo-uploader.js`             | The SDK's ready-made uploader, through an uploader with tokens from your server.                 |
+| Own API upload       | `OwnApiUploader`, `own-api-uploader.js`          | The same uploader, sending files to your own API with progress and status checks.                |
+| Post photo           | `PostPhoto`, `post-photo.js`                     | The SDK's asset component, with responsive sources, the age-restricted gate and URL refresh.     |
+| Conversation         | `Conversation`, `conversation.js`                | The SDK's chat, with your own chat service's messages.                                           |
+| Private conversation | `PrivateConversation`, `private-conversation.js` | The SDK's chat on a private thread, which CalmLens stores and delivers.                          |
+| Report message       | `ReportMessage`, `report-message.js`             | The SDK's report dialog, sending reports to your server.                                         |
+| Profile photos       | `ProfilePhotos`, `profile-photos.js`             | The SDK's photo editor, with the order and removals saved by your server.                        |
+| Review desk          | `ReviewDesk`, `review-desk.js`                   | The SDK's review queue, reading and deciding through your server.                                |
 
 Each library's components are in [`src/react`](src/react), [`src/vue`](src/vue),
 [`src/svelte`](src/svelte) and [`src/html`](src/html). The avatar and sensitive image components
