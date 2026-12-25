@@ -219,7 +219,12 @@ const readBody = async (response: Response, limit: number): Promise<Uint8Array> 
     await response.body?.cancel().catch(() => {});
     throw tooLarge();
   }
-  if (!response.body) return new Uint8Array(0);
+  if (!response.body) {
+    // React Native's own `Response` has no `body`, whatever it holds.
+    const whole = new Uint8Array(await response.arrayBuffer());
+    if (whole.byteLength > limit) throw tooLarge();
+    return whole;
+  }
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;

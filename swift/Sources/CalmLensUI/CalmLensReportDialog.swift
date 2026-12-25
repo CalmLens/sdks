@@ -91,6 +91,21 @@ private struct ReportSheet: ViewModifier {
       dialog().calmLensStyle(style.style)
         .onPreferenceChange(ReportHeight.self) { [$height] measured in $height.wrappedValue = measured }
         .presentationDetents([height > 0 ? .height(height) : .large])
+        .modifier(OpaqueSheet(background: style.background))
+    }
+  }
+}
+
+/// Keeps what's behind the sheet, such as a reported picture, from showing through the form.
+private struct OpaqueSheet: ViewModifier {
+  let background: Color
+  @Environment(\.colorScheme) private var scheme
+
+  func body(content: Content) -> some View {
+    if #available(iOS 16.4, macOS 13.3, *) {
+      content.presentationBackground { ZStack { scheme == .dark ? Color(white: 0.11) : .white; background } }
+    } else {
+      content
     }
   }
 }
@@ -188,6 +203,7 @@ struct ReportContent: View {
       Spacer()
       Button(messages["close"]) { configuration.onClose() }
         .buttonStyle(.borderedProminent)
+        .controlSize(.large)
         .tint(style.accent)
         .foregroundStyle(style.accentText)
         .accessibilityIdentifier("report.close")
@@ -246,6 +262,7 @@ struct ReportContent: View {
       .disabled(model.busy)
       .accessibilityIdentifier("report.submit")
     }
+    .controlSize(.large)
   }
 }
 

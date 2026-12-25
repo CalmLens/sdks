@@ -421,7 +421,8 @@ class PrivateThreadChat implements ThreadChat {
       {
         protocols: () => [LIVE_SESSION_PROTOCOL, this.#api.session ?? ""],
         onReconnect: () => void this.reload().catch(() => {}),
-        // The reader may have been removed from the thread, which a reload finds out.
+        // The reader may have been removed from the thread, which a reload finds out. It also
+        // starts listening again, once the thread can be reached.
         onEnd: () => {
           this.#stopLive = undefined;
           if (!this.#destroyed) void this.reload().catch(() => {});

@@ -263,6 +263,50 @@ private struct ReportedHeightKey: PreferenceKey {
   }
 }
 
+/// Scrolls the app's scroll view to the field being typed in, which React Native only does for its own
+/// inputs. Without it, the keyboard can cover a widget's field.
+private struct FieldInView: UIViewRepresentable {
+  func makeUIView(context: Context) -> Watcher { Watcher() }
+  func updateUIView(_ view: Watcher, context: Context) {}
+
+  final class Watcher: UIView {
+    override init(frame: CGRect) {
+      super.init(frame: frame)
+      isUserInteractionEnabled = false
+      isAccessibilityElement = false
+      for name in [
+        UIResponder.keyboardDidShowNotification, UITextView.textDidBeginEditingNotification, UITextField.textDidBeginEditingNotification,
+      ] {
+        NotificationCenter.default.addObserver(self, selector: #selector(changed), name: name, object: nil)
+      }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    /// After the app has made room for the keyboard, and the field has its place.
+    @objc private func changed() {
+      DispatchQueue.main.async { [weak self] in self?.show() }
+    }
+
+    private func show() {
+      guard let host = sequence(first: self as UIView, next: \.superview).first(where: { String(describing: type(of: $0)).contains("HostingView") }),
+        let scroll = sequence(first: host, next: \.superview).lazy.compactMap({ $0 as? UIScrollView }).first,
+        let field = Self.focused(in: host)
+      else { return }
+      scroll.scrollRectToVisible(field.convert(field.bounds, to: scroll).insetBy(dx: 0, dy: -24), animated: true)
+    }
+
+    private static func focused(in view: UIView) -> UIView? {
+      if view.isFirstResponder { return view }
+      for child in view.subviews {
+        if let found = focused(in: child) { return found }
+      }
+      return nil
+    }
+  }
+}
+
 /// Reports the view's vertical height without overriding width, so `%` widths stay intact and
 /// SwiftUI mounts the wrapped view once.
 private struct VerticalAutoSizing<Content: View>: View {
@@ -273,6 +317,10 @@ private struct VerticalAutoSizing<Content: View>: View {
   @State private var measuredHeight: CGFloat = 0
 
   var body: some View {
+    sized.background(FieldInView())
+  }
+
+  @ViewBuilder private var sized: some View {
     if !autoSize {
       content()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

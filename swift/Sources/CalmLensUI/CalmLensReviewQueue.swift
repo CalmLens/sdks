@@ -358,6 +358,7 @@ struct ReviewQueueContent: View {
           }
         } else {
           AttachedMedia(kind: item.type == .image ? .image : .video, url: url, label: label, id: "queue.media", imageLoader: imageLoader)
+            .frame(maxHeight: 480)
         }
       case .audio:
         AttachedMedia(kind: .audio, url: url, label: label, id: "queue.media", imageLoader: imageLoader)

@@ -349,7 +349,7 @@ struct CommentRow: View {
         } label: {
           ZStack {
             Rectangle().fill(style.surface)
-            RemoteImage(url: attachment.previewURL, loader: imageLoader, fills: true)
+              .overlay { RemoteImage(url: attachment.previewURL, loader: imageLoader, fills: true).allowsHitTesting(false) }
             if attachment.type == "video" {
               Image(systemName: "play.circle.fill")
                 .font(.title)

@@ -464,7 +464,7 @@ private struct ReviewRow: View {
             } label: {
               ZStack {
                 Rectangle().fill(style.surface)
-                RemoteImage(url: attachment.previewURL, loader: imageLoader, fills: true)
+                  .overlay { RemoteImage(url: attachment.previewURL, loader: imageLoader, fills: true).allowsHitTesting(false) }
               }
               .frame(height: 96)
               .clipShape(RoundedRectangle(cornerRadius: style.radius))

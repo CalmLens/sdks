@@ -295,6 +295,7 @@ struct PhotoEditorContent: View {
       .aspectRatio(3 / 4, contentMode: .fit)
       .overlay(content: content)
       .clipShape(RoundedRectangle(cornerRadius: style.radius))
+      .contentShape(RoundedRectangle(cornerRadius: style.radius))
       .overlay(RoundedRectangle(cornerRadius: style.radius).strokeBorder(refused ? style.dangerBorder : style.border).allowsHitTesting(false))
   }
 
@@ -308,14 +309,19 @@ struct PhotoEditorContent: View {
         if safeMediaURL(photo.url) == nil {
           Image(systemName: "photo").font(.title2).foregroundStyle(style.muted).accessibilityHidden(true)
         }
-        RemoteImage(url: safeMediaURL(photo.url)?.absoluteString, loader: imageLoader, fills: true)
+        // As an overlay the picture takes the tile's size. A wide one would stretch the tile instead,
+        // and push the buttons out of view.
+        Color.clear
+          .overlay { RemoteImage(url: safeMediaURL(photo.url)?.absoluteString, loader: imageLoader, fills: true) }
+          .clipped()
+          // What's cropped off would still take taps meant for the next tile's buttons.
+          .allowsHitTesting(false)
           .accessibilityElement()
           .accessibilityLabel(photo.alt ?? messages.format("photo", number))
           .accessibilityAddTraits(.isImage)
           .accessibilityIdentifier(tag)
         VStack(spacing: 0) {
           HStack(alignment: .top) {
-            if index == 0 { badge(messages["main"]).accessibilityIdentifier("\(tag).main") }
             Spacer(minLength: 0)
             if configuration.onRemove != nil {
               action("xmark", messages.format("remove", number), disabled: model.removing.contains(photo.id)) {
@@ -334,6 +340,7 @@ struct PhotoEditorContent: View {
                 .accessibilityIdentifier("\(tag).later")
             }
           }
+          if index == 0 { strip { Text(messages["main"]).fontWeight(.semibold).accessibilityIdentifier("\(tag).main") } }
           if let note { strip { Text(note).accessibilityIdentifier("\(tag).status") } }
         }
       }
@@ -415,11 +422,6 @@ struct PhotoEditorContent: View {
     RoundedRectangle(cornerRadius: style.radius).strokeBorder(style.border, style: StrokeStyle(lineWidth: 1, dash: [6, 4])).allowsHitTesting(false)
   }
 
-  private func badge(_ text: String) -> some View {
-    Text(text).font(.caption2.weight(.semibold)).foregroundStyle(.primary).padding(.horizontal, 8).padding(.vertical, 4)
-      .background(.regularMaterial, in: Capsule()).padding(6)
-  }
-
   private func strip<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
     content().font(.caption).foregroundStyle(.primary).multilineTextAlignment(.center).padding(6).frame(maxWidth: .infinity).background(.regularMaterial)
   }
@@ -431,7 +433,7 @@ struct PhotoEditorContent: View {
         .foregroundStyle(disabled || configuration.disabled ? .secondary : .primary)
         .frame(width: 28, height: 28)
         .background(.regularMaterial, in: Circle())
-        .padding(4)
+        .padding(8)
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -455,6 +457,7 @@ private struct PickedPreview: View {
         #endif
       }
     }
+    .allowsHitTesting(false)
     .accessibilityElement()
     .accessibilityLabel(file.name)
     .accessibilityAddTraits(.isImage)

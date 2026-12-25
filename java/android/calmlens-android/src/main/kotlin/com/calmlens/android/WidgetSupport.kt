@@ -126,17 +126,19 @@ internal fun AttachedMedia(
   tag: String,
   loader: CalmLensImageLoader,
   modifier: Modifier = Modifier,
-  ratio: Float = 4f / 3f,
+  /** The media's width over its height. Without it, an image takes its own once it has loaded. */
+  ratio: Float? = null,
 ) {
   val style = LocalCalmLensStyle.current
-  val frame = modifier.aspectRatio(ratio).clip(RoundedCornerShape(style.cornerRadius())).background(style.surfaceColor())
+  var ownRatio by remember(url) { mutableStateOf<Float?>(null) }
+  val frame = modifier.aspectRatio(ratio ?: ownRatio ?: (4f / 3f)).clip(RoundedCornerShape(style.cornerRadius())).background(style.surfaceColor())
   when (kind) {
     MediaKind.IMAGE -> Box(
       frame.testTag(tag).semantics {
         contentDescription = label
         role = Role.Image
       },
-    ) { RemoteImage(url, null, loader, Modifier.fillMaxSize()) }
+    ) { RemoteImage(url, null, loader, Modifier.fillMaxSize(), measured = { ownRatio = it }) }
     MediaKind.VIDEO -> Box(frame.testTag(tag).semantics { contentDescription = label }) {
       AndroidView(
         factory = { context -> VideoView(context).apply { setMediaController(MediaController(context).also { it.setAnchorView(this) }) } },

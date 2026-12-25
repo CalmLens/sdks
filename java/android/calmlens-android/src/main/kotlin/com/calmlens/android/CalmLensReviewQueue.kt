@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -374,6 +375,7 @@ private fun ReviewContent(
     }
     visual -> AttachedMedia(
       if (item.type == ReviewQueueItem.Type.IMAGE) MediaKind.IMAGE else MediaKind.VIDEO, url, label, "queue.media", imageLoader,
+      Modifier.heightIn(max = 480.dp),
     )
     item.type == ReviewQueueItem.Type.AUDIO -> AttachedMedia(MediaKind.AUDIO, url, label, "queue.media", imageLoader)
     else -> Notice { FileLink(messages["openFile"], url, "queue.file") }

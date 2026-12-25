@@ -70,16 +70,26 @@ struct AttachedMedia: View {
   let url: URL
   let label: String
   let id: String
-  var aspectRatio: CGFloat = 4 / 3
+  /// The media's width over its height. Without it, an image takes its own once it has loaded.
+  var aspectRatio: CGFloat?
   let imageLoader: any CalmLensImageLoader
+  /// Called when an image has taken its own shape.
+  var resized: () -> Void = {}
+
+  @State private var ownRatio: CGFloat?
+  private var ratio: CGFloat { aspectRatio ?? ownRatio ?? 4 / 3 }
 
   @Environment(\.calmLensStyle) private var style
 
   var body: some View {
     switch kind {
     case .image:
-      RemoteImage(url: url.absoluteString, loader: imageLoader)
-        .aspectRatio(aspectRatio, contentMode: .fit)
+      RemoteImage(url: url.absoluteString, loader: imageLoader, measured: { own in
+        guard aspectRatio == nil, ownRatio == nil else { return }
+        ownRatio = own
+        resized()
+      })
+        .aspectRatio(ratio, contentMode: .fit)
         .background(style.surface)
         .clipShape(RoundedRectangle(cornerRadius: style.radius))
         .accessibilityElement()
@@ -88,7 +98,7 @@ struct AttachedMedia: View {
         .accessibilityIdentifier(id)
     case .video:
       VideoClip(url: url)
-        .aspectRatio(aspectRatio, contentMode: .fit)
+        .aspectRatio(ratio, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: style.radius))
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)

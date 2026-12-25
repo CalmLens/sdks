@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -684,12 +685,12 @@ private fun ChatBubble(
 
 @Composable
 private fun ChatMedia(attachment: ChatAttachment, tag: String, messages: CalmLensMessages, imageLoader: CalmLensImageLoader) {
-  val ratio = attachment.width?.let { width -> attachment.height?.takeIf { width > 0 && it > 0 }?.let { width.toFloat() / it } } ?: (4f / 3f)
+  val ratio = attachment.width?.let { width -> attachment.height?.takeIf { width > 0 && it > 0 }?.let { width.toFloat() / it } }
   when (attachment.type) {
     ChatAttachment.Type.IMAGE ->
-      AttachedMedia(MediaKind.IMAGE, attachment.url, attachment.alt ?: messages["photo"], tag, imageLoader, Modifier.widthIn(max = 240.dp), ratio)
+      AttachedMedia(MediaKind.IMAGE, attachment.url, attachment.alt ?: messages["photo"], tag, imageLoader, Modifier.widthIn(max = 240.dp).heightIn(max = 320.dp), ratio)
     ChatAttachment.Type.VIDEO ->
-      AttachedMedia(MediaKind.VIDEO, attachment.url, attachment.alt ?: messages["video"], tag, imageLoader, Modifier.widthIn(max = 240.dp), ratio)
+      AttachedMedia(MediaKind.VIDEO, attachment.url, attachment.alt ?: messages["video"], tag, imageLoader, Modifier.widthIn(max = 240.dp).heightIn(max = 320.dp), ratio)
     ChatAttachment.Type.AUDIO -> AttachedMedia(MediaKind.AUDIO, attachment.url, attachment.alt ?: messages["audio"], tag, imageLoader)
     ChatAttachment.Type.FILE -> FileLink(attachment.name ?: messages["file"], attachment.url, tag)
   }

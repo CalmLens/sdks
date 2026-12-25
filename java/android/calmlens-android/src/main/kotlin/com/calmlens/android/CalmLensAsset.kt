@@ -443,11 +443,14 @@ internal fun RemoteImage(
   loaded: () -> Unit = {},
   failed: () -> Unit = {},
   contentScale: ContentScale = ContentScale.Fit,
+  /** Told the image's width over its height once it has loaded. */
+  measured: (Float) -> Unit = {},
 ) {
+  val currentMeasured by rememberUpdatedState(measured)
   val currentLoaded by rememberUpdatedState(loaded)
   val currentFailed by rememberUpdatedState(failed)
   val bitmap by produceState<ImageBitmap?>(null, url, loader) {
-    value = loader.load(url)
+    value = loader.load(url)?.also { if (it.width > 0 && it.height > 0) currentMeasured(it.width.toFloat() / it.height) }
     if (value == null) currentFailed() else currentLoaded()
   }
   bitmap?.let { Image(it, description, modifier, contentScale = contentScale) }

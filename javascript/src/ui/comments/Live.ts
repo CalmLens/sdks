@@ -29,7 +29,10 @@ export interface SubscribeToCommentsOptions {
   pingIntervalMs?: number;
   /** The subprotocols each connection offers, such as a private thread's reader's session. */
   protocols?: () => string[];
-  /** Called when the server closes the connection for good, such as for a reader it no longer allows. */
+  /**
+   * Called when the subscription ends by itself: the server closed it for good, such as for a reader
+   * it no longer allows, or it couldn't connect several times in a row.
+   */
   onEnd?: () => void;
 }
 
@@ -75,12 +78,13 @@ export function subscribeToComments(
   const stopWait = () => {
     if (typeof document !== "undefined")
       document.removeEventListener("visibilitychange", onVisibilityOrOnline);
-    if (typeof window !== "undefined") window.removeEventListener("online", onVisibilityOrOnline);
+    // React Native has a `window` with no events.
+    if (typeof window !== "undefined") window.removeEventListener?.("online", onVisibilityOrOnline);
   };
   const waitToResume = () => {
     if (typeof document !== "undefined")
       document.addEventListener("visibilitychange", onVisibilityOrOnline);
-    if (typeof window !== "undefined") window.addEventListener("online", onVisibilityOrOnline);
+    if (typeof window !== "undefined") window.addEventListener?.("online", onVisibilityOrOnline);
   };
 
   const scheduleReconnect = () => {
@@ -89,7 +93,10 @@ export function subscribeToComments(
       waitToResume();
       return;
     }
-    if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) return;
+    if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+      options.onEnd?.();
+      return;
+    }
     clearTimeout(timer);
     timer = setTimeout(() => {
       timer = undefined;

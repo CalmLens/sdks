@@ -444,7 +444,7 @@ struct ChatContent: View {
               .accessibilityIdentifier("chat.empty")
           }
           ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
-            ChatRow(item: item, previous: index > 0 ? shown[index - 1] : nil, model: model, configuration: configuration, imageLoader: imageLoader)
+            ChatRow(item: item, previous: index > 0 ? shown[index - 1] : nil, model: model, configuration: configuration, imageLoader: imageLoader, resized: { stay(proxy) })
               .id(item.id)
           }
           Color.clear.frame(height: 1).id(Self.end)
@@ -484,7 +484,7 @@ struct ChatContent: View {
   }
 
   /// Keeps the end in view as the keyboard, a longer draft or the reactions to choose from take some
-  /// of the list's height. That can push the end out of view just before the change is known.
+  /// of the list's height, or a picture grows to its own shape. That can push the end out of view just before the change is known.
   private func stay(_ proxy: ScrollViewProxy) {
     guard atEnd || Date().timeIntervalSince(leftEnd) < 0.5 else { return }
     Task { @MainActor in proxy.scrollTo(Self.end, anchor: .bottom) }
@@ -521,6 +521,8 @@ private struct ChatRow: View {
   @ObservedObject var model: ChatModel
   let configuration: ChatConfiguration
   let imageLoader: any CalmLensImageLoader
+  /// Called when a picture has taken its own shape.
+  let resized: () -> Void
 
   @Environment(\.calmLensStyle) private var style
 
@@ -627,10 +629,10 @@ private struct ChatRow: View {
   @ViewBuilder private func media(_ attachment: ChatAttachment, _ url: URL, id: String) -> some View {
     let ratio = attachment.width.flatMap { width in
       attachment.height.flatMap { height in width > 0 && height > 0 ? CGFloat(width) / CGFloat(height) : nil }
-    } ?? 4 / 3
+    }
     switch attachment.type {
     case .image:
-      AttachedMedia(kind: .image, url: url, label: attachment.alt ?? messages["photo"], id: id, aspectRatio: ratio, imageLoader: imageLoader)
+      AttachedMedia(kind: .image, url: url, label: attachment.alt ?? messages["photo"], id: id, aspectRatio: ratio, imageLoader: imageLoader, resized: resized)
         .frame(maxWidth: 240, maxHeight: 320)
     case .video:
       AttachedMedia(kind: .video, url: url, label: attachment.alt ?? messages["video"], id: id, aspectRatio: ratio, imageLoader: imageLoader)

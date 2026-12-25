@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, jest } from "bun:test";
 import { createThreadChat, type ThreadChat, type ThreadChatOptions } from "../src/ui/chat/Thread";
 import type { WidgetPost } from "../src/ui/comments/Api";
+import { subscribeToComments } from "../src/ui/comments/Live";
 
 const PROJECT = "proj_1";
 const POSTS = `/v1/discussions/${PROJECT}/posts`;
@@ -262,6 +263,42 @@ describe("createThreadChat", () => {
     await until(() => chat.getState().error !== undefined);
     expect(chat.getState()).toMatchObject({ disabled: true, error: { code: "thread/not-found" } });
     expect(FakeSocket.all).toHaveLength(1);
+  });
+
+  it("closes its connection in React Native, whose window has no events", async () => {
+    const existing = Object.getOwnPropertyDescriptor(globalThis, "window");
+    Object.defineProperty(globalThis, "window", { value: {}, configurable: true });
+    try {
+      const { chat, ready } = open((call) => (isList(call) ? { body: page([post()]) } : undefined));
+      await ready();
+      chat.destroy();
+      expect(FakeSocket.all.map(({ readyState }) => readyState)).toEqual([3]);
+    } finally {
+      if (existing) Object.defineProperty(globalThis, "window", existing);
+      else delete (globalThis as { window?: unknown }).window;
+    }
+  });
+
+  it("says when it stops trying to connect", () => {
+    jest.useFakeTimers();
+    try {
+      let ended = 0;
+      const stop = subscribeToComments(
+        "wss://api.test/live",
+        FakeSocket as unknown as typeof WebSocket,
+        () => {},
+        { onEnd: () => ended++ },
+      );
+      for (let attempt = 1; attempt <= 8; attempt++) {
+        expect([FakeSocket.all.length, ended]).toEqual([attempt, 0]);
+        FakeSocket.all.at(-1)!.end(1006);
+        jest.advanceTimersByTime(60_000);
+      }
+      expect([FakeSocket.all.length, ended]).toEqual([8, 1]);
+      stop();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("refuses a key that names a public thread", async () => {

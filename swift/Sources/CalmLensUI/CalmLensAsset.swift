@@ -275,10 +275,20 @@ struct RemoteImage: View {
   var failed: () -> Void = {}
   /// Fills the frame, cropping the image, rather than fitting inside it.
   var fills = false
+  /// Told the image's width over its height once it's shown, when it fits inside the frame.
+  var measured: ((CGFloat) -> Void)?
   @State private var image: Image?
 
   var body: some View {
-    ZStack { if let image { image.resizable().aspectRatio(contentMode: fills ? .fill : .fit) } }
+    ZStack {
+      if let image {
+        image.resizable().aspectRatio(contentMode: fills ? .fill : .fit).background(GeometryReader { proxy in
+          Color.clear.onAppear {
+            if proxy.size.width > 0, proxy.size.height > 0 { measured?(proxy.size.width / proxy.size.height) }
+          }
+        })
+      }
+    }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .accessibilityHidden(true)
       .task(id: url) {

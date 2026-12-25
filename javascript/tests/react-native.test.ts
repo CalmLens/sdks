@@ -99,6 +99,23 @@ describe("React Native", () => {
     expect(keys[0]).not.toBe(keys[1]);
   });
 
+  it("reads a response that has no body stream, as React Native's own have none", async () => {
+    const { fetchImpl } = recordingFetch();
+    const withoutStream = (async (...request: Parameters<typeof fetch>) =>
+      Object.defineProperty(await fetchImpl(...request), "body", {
+        value: undefined,
+      })) as typeof fetch;
+    const options = { uploaderId: PRESET_ID, token: "clct_token", fetch: withoutStream };
+
+    const checked = await new CalmLensAppClient(options).assets.retrieve({ assetId: "asset-2" });
+    expect(checked.id).toBe("asset-2");
+
+    const limited = new CalmLensAppClient({ ...options, maxResponseBytes: 10 });
+    await expect(limited.assets.retrieve({ assetId: "asset-2" })).rejects.toMatchObject({
+      code: "sdk/response-too-large",
+    });
+  });
+
   it("refuses an API key in the app unless explicitly allowed", async () => {
     let code: string | undefined;
     try {

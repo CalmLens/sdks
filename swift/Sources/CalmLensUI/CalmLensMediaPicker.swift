@@ -461,7 +461,7 @@ struct PickerContent: View {
             .frame(height: 96)
             .overlay {
               if let preview = asset.previewURL {
-                RemoteImage(url: preview, loader: imageLoader, fills: true)
+                RemoteImage(url: preview, loader: imageLoader, fills: true).allowsHitTesting(false)
               } else {
                 Image(systemName: Self.symbol(asset.kind)).font(.title).foregroundStyle(style.muted)
               }
