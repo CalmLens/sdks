@@ -18,6 +18,10 @@ const VIEW_CONSTRUCTORS: Record<string, string> = {
   CalmLensTextViewer: "CalmLensTextViewer",
   CalmLensSpreadsheetViewer: "CalmLensSpreadsheetViewer",
   CalmLensDocumentViewer: "CalmLensDocumentViewer",
+  CalmLensChat: "createChat",
+  CalmLensReportDialog: "createReportDialog",
+  CalmLensPhotoEditor: "createPhotoEditor",
+  CalmLensReviewQueue: "createReviewQueue",
 };
 
 const isReactExport = (value: unknown) =>

@@ -4,9 +4,27 @@
 // They are Expo native views, so an app needs a development build (not Expo Go).
 
 export * from "./hooks";
+import type {
+  ChatItem,
+  ChatRevealed,
+  EditorPhoto,
+  ReportReason,
+  ReportSubmission,
+  ReviewQueueDecision,
+  ReviewQueueItem,
+  ReviewQueuePage,
+  ReviewQueueVerdict,
+} from "calmlens/ui";
 import { requireNativeModule, requireNativeView } from "expo";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { nextMeasuredHeight, resolveAutoSizeStyle } from "./autoSize";
+import {
+  type AppCallbacks,
+  type CallbackRequest,
+  given,
+  milliseconds,
+  runCallback,
+} from "./callbacks";
 import {
   type CommentsTokenState,
   createCommentsTokenController,
@@ -20,6 +38,21 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
+
+export type {
+  ChatAttachment,
+  ChatItem,
+  ChatItemStatus,
+  ChatRevealed,
+  EditorPhoto,
+  EditorPhotoStatus,
+  ReportReason,
+  ReportSubmission,
+  ReviewQueueDecision,
+  ReviewQueueItem,
+  ReviewQueuePage,
+  ReviewQueueVerdict,
+} from "calmlens/ui";
 
 /** Text to replace in a view, by message key or error code, such as `{ post: "Send" }`. */
 export type CalmLensMessageOverrides = Record<string, string>;
@@ -364,6 +397,12 @@ type Event<T> = NativeSyntheticEvent<T>;
 const CalmLens = requireNativeModule<{
   resolveText(requestId: string, text: string | null, message: string | null): Promise<void>;
   resolvePick(requestId: string, files: PickedFile[] | null): Promise<void>;
+  resolveCall(
+    requestId: string,
+    value: string | null,
+    failed: boolean,
+    message: string | null,
+  ): Promise<void>;
   mediaFailed(playerId: string, position: number, playing: boolean): Promise<void>;
   mediaLoaded(playerId: string): Promise<void>;
 }>("CalmLens");
@@ -387,6 +426,13 @@ const answerText = (
       ),
   );
 };
+
+type NativeCall = Event<CallbackRequest>;
+
+const answerCall = ({ nativeEvent }: NativeCall, callbacks: AppCallbacks) => {
+  void runCallback(nativeEvent, callbacks, CalmLens.resolveCall);
+};
+
 type NativeProps = Record<string, unknown> & { style?: StyleProp<ViewStyle> };
 const NativeHost =
   Platform.OS === "android"
@@ -418,6 +464,10 @@ const NativeMediaPicker = nativeView("CalmLensMediaPickerView");
 const NativeImage = nativeView("CalmLensImageView");
 const NativeVideo = nativeView("CalmLensVideoView");
 const NativeComposer = nativeView("CalmLensComposerView");
+const NativeChat = nativeView("CalmLensChatView");
+const NativeReportDialog = nativeView("CalmLensReportDialogView");
+const NativePhotoEditor = nativeView("CalmLensPhotoEditorView");
+const NativeReviewQueue = nativeView("CalmLensReviewQueueView");
 
 async function fetchTokenFromUrl(
   tokenUrl: string,
@@ -501,7 +551,9 @@ const useAutoSizeStyle = (style: StyleProp<ViewStyle>) => {
     resolvedStyle,
     autoSize,
     onAutoSize: (event: Event<{ height: number }>) => {
-      setMeasuredHeight((prev) => nextMeasuredHeight(prev, event.nativeEvent?.height));
+      // Read now: React lets go of the event before it runs the update.
+      const height = event.nativeEvent?.height;
+      setMeasuredHeight((prev) => nextMeasuredHeight(prev, height));
     },
   };
 };
@@ -983,3 +1035,307 @@ export function CalmLensComposer({
     />
   );
 }
+
+/** Options for the chat's message box. */
+export interface ChatComposerOptions {
+  placeholder?: string;
+  maxLength?: number;
+  /** Whether it takes files. They upload through `uploaderId` before `onSend`, which gets their asset IDs. */
+  attachments?: boolean;
+  accept?: string[];
+  multiple?: boolean;
+  maxFiles?: number;
+  projectId?: string;
+  uploaderId?: string;
+  token?: string;
+  getToken?: () => Promise<string>;
+  tokenUrl?: string;
+  /** The composer's own messages, such as `attach` and `tooManyAttachments`. */
+  messages?: CalmLensMessageOverrides;
+}
+
+export interface CalmLensChatProps {
+  /** The messages, oldest first. They come from your own chat service, so pass new ones as they arrive. */
+  items: readonly ChatItem[];
+  /** Accessible name of the list of messages, such as `Chat with Sam`. */
+  label?: string;
+  /** Shows a button that loads earlier messages. */
+  hasOlder?: boolean;
+  /** Who's typing. */
+  typing?: readonly string[];
+  disabled?: boolean;
+  /** Options for the message box. It takes files with `attachments: true`. */
+  composer?: ChatComposerOptions;
+  messages?: CalmLensMessageOverrides;
+  theme?: CalmLensTheme;
+  /**
+   * Sends a message through your server. An error keeps what was written and shows its message.
+   * Without `onSend` there's no message box.
+   */
+  onSend?: (message: ComposerSubmission) => void | Promise<void>;
+  /** Sends a failed message again. */
+  onRetry?: (item: ChatItem) => void | Promise<void>;
+  /** The reader chose to see a covered message. Return its content if you held it back. */
+  onReveal?: (item: ChatItem) => undefined | ChatRevealed | void | Promise<undefined | ChatRevealed | void>;
+  onReport?: (item: ChatItem) => void;
+  onLoadOlder?: () => void | Promise<void>;
+  /** The reader is typing. Called at most every three seconds. */
+  onTyping?: () => void;
+  /** Give it a height, such as `flex: 1`: its messages scroll within it. */
+  style?: StyleProp<ViewStyle>;
+}
+
+/**
+ * A conversation: its messages, and a box to write one. It shows what moderation did to each
+ * message, and sends and receives through your own chat service. Give it a height, such as
+ * `flex: 1`: its messages scroll within it.
+ */
+export function CalmLensChat({
+  items,
+  typing,
+  composer: { getToken, tokenUrl, messages: composerMessages, ...composer } = {},
+  theme,
+  onSend,
+  onRetry,
+  onReveal,
+  onReport,
+  onLoadOlder,
+  onTyping,
+  style,
+  ...props
+}: CalmLensChatProps): ReactNode {
+  const tokenSource = resolveTokenSource(getToken, tokenUrl, { uploaderId: composer.uploaderId });
+  const on =
+    (run: ((item: ChatItem) => unknown) | undefined) =>
+    ({ id }: { id: string }) => {
+      const item = items.find((candidate) => candidate.id === id);
+      return item && run?.(item);
+    };
+  return (
+    <NativeChat
+      {...props}
+      items={JSON.stringify(items.map((item) => ({ ...item, sentAt: milliseconds(item.sentAt) })))}
+      typing={typing ? [...typing] : undefined}
+      composer={JSON.stringify(composer)}
+      composerMessages={composerMessages}
+      theme={themeProp(theme)}
+      callbacks={given({ onSend, onRetry, onReveal, onReport, onLoadOlder, onTyping })}
+      requestsTokens={tokenSource !== undefined}
+      onTokenRequest={(event: Event<{ requestId: string }>) =>
+        answerText(event.nativeEvent.requestId, tokenSource)
+      }
+      onCall={(event: NativeCall) =>
+        answerCall(event, {
+          onSend,
+          onRetry: on(onRetry),
+          onReveal: on(onReveal),
+          onReport: on(onReport),
+          onLoadOlder: () => onLoadOlder?.(),
+          onTyping: () => onTyping?.(),
+        })
+      }
+      style={style}
+    />
+  );
+}
+
+export interface CalmLensReportDialogProps<S = unknown> {
+  /** Opens and closes the dialog. Each time it opens the form is empty. */
+  open: boolean;
+  /** What's being reported, such as an asset ID. It's passed back to `onReport`. */
+  subject?: S;
+  /** Your own reasons, in place of the usual ones. */
+  reasons?: readonly ReportReason[];
+  /** The longest note, in characters. Defaults to 1,000. */
+  noteMaxLength?: number;
+  messages?: CalmLensMessageOverrides;
+  theme?: CalmLensTheme;
+  /** Sends the report through your server. An error keeps the dialog open and shows its message. */
+  onReport: (report: ReportSubmission<S>) => void | Promise<void>;
+  /** Called however the dialog closes. Set `open` to `false` here. */
+  onClose: () => void;
+}
+
+/** A dialog where someone says what's wrong with a post, a message or a person. */
+export function CalmLensReportDialog<S = unknown>({
+  open,
+  subject,
+  reasons,
+  theme,
+  onReport,
+  onClose,
+  ...props
+}: CalmLensReportDialogProps<S>): ReactNode {
+  return (
+    <NativeReportDialog
+      {...props}
+      open={open}
+      reasons={reasons ? JSON.stringify(reasons) : undefined}
+      theme={themeProp(theme)}
+      onCall={(event: NativeCall) =>
+        answerCall(event, {
+          onReport: (report: { reason: string; note: string }) => onReport({ ...report, subject }),
+        })
+      }
+      onClose={() => onClose()}
+      style={styles.dialog}
+    />
+  );
+}
+
+export interface CalmLensPhotoEditorProps {
+  /** The saved photos, in order. The first is the main photo. */
+  photos: readonly EditorPhoto[];
+  /** The uploader new photos go through. */
+  uploaderId: string;
+  /** The project ID (`proj_…`), used to load the project theme and human check. */
+  projectId?: string;
+  /** How many photos there can be. Defaults to 6. */
+  maxPhotos?: number;
+  /** Accessible name of the list of photos. */
+  label?: string;
+  disabled?: boolean;
+  /** The MIME types to offer; `image/*` by default. */
+  accept?: string[];
+  /** A client token (`clct_…`) your server signed (`clientTokens.sign`), when the uploader needs one. */
+  token?: string;
+  /** Fetches a new client token from your server for each upload, instead of `token`. */
+  getToken?: () => Promise<string>;
+  /** An endpoint on your server that answers a `POST` with `{ token }`. */
+  tokenUrl?: string;
+  baseUrl?: string;
+  cdnBaseUrl?: string;
+  /** The editor's text, and any of the uploader's, such as `face-detection/too-few`. */
+  messages?: CalmLensMessageOverrides;
+  theme?: CalmLensTheme;
+  /** Opens your app's picker in place of the system's; resolves with none when the person cancels. */
+  pick?: (request: PickRequest) => Promise<readonly PickedFile[] | null | undefined>;
+  /**
+   * An upload finished and wasn't refused. Save it, then pass it in `photos`. Its `decision` can
+   * still be pending.
+   */
+  onAdd?: (upload: UploadedFile) => void | Promise<void>;
+  onRemove?: (photo: EditorPhoto) => void | Promise<void>;
+  /** Saves a new order. An error puts the old one back and shows its message. */
+  onReorder?: (ids: string[]) => void | Promise<void>;
+  style?: StyleProp<ViewStyle>;
+}
+
+/**
+ * A profile's photos: add, remove and reorder them, with each one checked as it uploads. The first
+ * is the main photo.
+ */
+export function CalmLensPhotoEditor({
+  photos,
+  getToken,
+  tokenUrl,
+  theme,
+  pick,
+  onAdd,
+  onRemove,
+  onReorder,
+  style,
+  ...props
+}: CalmLensPhotoEditorProps): ReactNode {
+  const autoSize = useAutoSizeStyle(style);
+  const tokenSource = resolveTokenSource(
+    getToken,
+    tokenUrl,
+    props.projectId ? { projectId: props.projectId, uploaderId: props.uploaderId } : { uploaderId: props.uploaderId },
+  );
+  return (
+    <NativePhotoEditor
+      {...props}
+      photos={JSON.stringify(photos)}
+      theme={themeProp(theme)}
+      callbacks={given({ onAdd, onRemove, onReorder })}
+      requestsTokens={tokenSource !== undefined}
+      onTokenRequest={(event: Event<{ requestId: string }>) =>
+        answerText(event.nativeEvent.requestId, tokenSource)
+      }
+      picksFiles={pick !== undefined}
+      onPickRequest={(event: Event<{ requestId: string } & PickRequest>) =>
+        answerPick(event.nativeEvent, pick)
+      }
+      onCall={(event: NativeCall) =>
+        answerCall(event, {
+          onAdd,
+          onRemove: ({ id }: { id: string }) => {
+            const photo = photos.find((candidate) => candidate.id === id);
+            return photo && onRemove?.(photo);
+          },
+          onReorder: ({ ids }: { ids: string[] }) => onReorder?.(ids),
+        })
+      }
+      autoSize={Platform.OS === "ios" ? autoSize.autoSize : undefined}
+      onAutoSize={autoSize.onAutoSize}
+      style={autoSize.resolvedStyle}
+    />
+  );
+}
+
+export interface CalmLensReviewQueueProps {
+  /** Reads waiting items from your server, oldest first. Check there that the caller is a reviewer. */
+  load: (cursor?: string) => Promise<ReviewQueuePage>;
+  /** Records a decision through your server. An error keeps the item and shows its message. */
+  onDecide: (item: ReviewQueueItem, verdict: ReviewQueueVerdict) => void | Promise<void>;
+  /** The decisions reviewers can make. Defaults to all four. */
+  decisions?: readonly ReviewQueueDecision[];
+  /** Covers pictures and videos until the reviewer chooses to look. Defaults to `true`. */
+  coverMedia?: boolean;
+  /** The longest note, in characters. Defaults to 1,499, the most CalmLens keeps. */
+  noteMaxLength?: number;
+  messages?: CalmLensMessageOverrides;
+  theme?: CalmLensTheme;
+  style?: StyleProp<ViewStyle>;
+}
+
+/**
+ * Shows your reviewers one waiting item at a time, and records what they decide. It reads and
+ * decides through your server, so no API key reaches the device. It grows to fit the item, so put
+ * it in a `ScrollView`.
+ */
+export function CalmLensReviewQueue({
+  load,
+  onDecide,
+  decisions,
+  theme,
+  style,
+  ...props
+}: CalmLensReviewQueueProps): ReactNode {
+  const autoSize = useAutoSizeStyle(style);
+  // What `load` returned, to hand `onDecide` the app's own item.
+  const items = useRef(new Map<string, ReviewQueueItem>());
+  return (
+    <NativeReviewQueue
+      {...props}
+      decisions={decisions ? [...decisions] : undefined}
+      theme={themeProp(theme)}
+      onCall={(event: NativeCall) =>
+        answerCall(event, {
+          load: async ({ cursor }: { cursor?: string | null }) => {
+            const page = await load(cursor ?? undefined);
+            for (const item of page.items) items.current.set(item.id, item);
+            return {
+              ...page,
+              items: page.items.map((item) => ({ ...item, queuedAt: milliseconds(item.queuedAt) })),
+            };
+          },
+          onDecide: async ({ id, decision, note }: { id: string } & ReviewQueueVerdict) => {
+            const item = items.current.get(id);
+            if (item) await onDecide(item, { decision, note });
+            items.current.delete(id);
+          },
+        })
+      }
+      autoSize={Platform.OS === "ios" ? autoSize.autoSize : undefined}
+      onAutoSize={autoSize.onAutoSize}
+      style={autoSize.resolvedStyle}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  // The dialog shows over the app, from a view that takes no room in it.
+  dialog: { position: "absolute", width: 0, height: 0 },
+});

@@ -6382,6 +6382,2601 @@
           }
         }
       ]
+    },
+    {
+      "name": "a chat shows what moderation did to the reader's messages, and only others' sent ones",
+      "view": "chat",
+      "props": {
+        "items": [
+          {
+            "id": "m1",
+            "author": {
+              "name": "Sam"
+            },
+            "text": "Text of m1",
+            "sentAt": 1765000000000
+          },
+          {
+            "id": "m2",
+            "mine": true,
+            "text": "Text of m2",
+            "sentAt": 1765000000000,
+            "read": true
+          },
+          {
+            "id": "m3",
+            "mine": true,
+            "text": "Text of m3",
+            "sentAt": 1765000000000,
+            "status": "held"
+          },
+          {
+            "id": "m4",
+            "mine": true,
+            "text": "Text of m4",
+            "sentAt": 1765000000000,
+            "status": "refused"
+          },
+          {
+            "id": "m5",
+            "mine": true,
+            "text": "Text of m5",
+            "sentAt": 1765000000000,
+            "status": "refused",
+            "statusText": "Keep it kind."
+          },
+          {
+            "id": "m6",
+            "mine": true,
+            "text": "Text of m6",
+            "sentAt": 1765000000000,
+            "status": "failed"
+          },
+          {
+            "id": "m7",
+            "author": {
+              "name": "Sam"
+            },
+            "text": "Text of m7",
+            "sentAt": 1765000000000,
+            "status": "held"
+          }
+        ],
+        "callbacks": [
+          "onReport"
+        ]
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "chat.message.m1.text",
+            "text": {
+              "literal": "Text of m1"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.status",
+            "exists": false
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m2.status",
+            "text": {
+              "message": "chat.read"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m3.status",
+            "text": {
+              "message": "chat.held"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m4.status",
+            "text": {
+              "message": "chat.refused"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m5.status",
+            "text": {
+              "literal": "Keep it kind."
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m6.status",
+            "text": {
+              "message": "chat.failed"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m6.retry",
+            "exists": false
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m7.text",
+            "exists": false
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m2.report",
+            "exists": false
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.report",
+            "label": {
+              "message": "chat.report",
+              "values": {
+                "name": "Sam"
+              }
+            }
+          }
+        },
+        {
+          "tap": "chat.message.m1.report"
+        },
+        {
+          "called": {
+            "callback": "onReport",
+            "times": 1,
+            "with": {
+              "id": "m1"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "composer.input",
+            "exists": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a covered message stays covered until the reader asks for it, with content the app held back",
+      "view": "chat",
+      "props": {
+        "items": [
+          {
+            "id": "m1",
+            "author": {
+              "name": "Sam"
+            },
+            "text": null,
+            "sentAt": 1765000000000,
+            "covered": true
+          }
+        ],
+        "callbacks": [
+          "onReveal"
+        ],
+        "answers": {
+          "onReveal": [
+            {
+              "fails": true
+            },
+            {
+              "returns": {
+                "text": "Held back"
+              }
+            }
+          ]
+        }
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "chat.message.m1.covered",
+            "text": {
+              "message": "chat.covered"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.text",
+            "exists": false
+          }
+        },
+        {
+          "tap": "chat.message.m1.reveal"
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.status",
+            "text": {
+              "message": "chat.revealFailed"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.covered",
+            "exists": true
+          }
+        },
+        {
+          "tap": "chat.message.m1.reveal"
+        },
+        {
+          "called": {
+            "callback": "onReveal",
+            "times": 2,
+            "with": {
+              "id": "m1"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.text",
+            "text": {
+              "literal": "Held back"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.covered",
+            "exists": false
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.status",
+            "exists": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a message is sent through the app, and an empty one isn't",
+      "view": "chat",
+      "props": {
+        "items": [],
+        "callbacks": [
+          "onSend"
+        ]
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "chat.empty",
+            "text": {
+              "message": "chat.empty"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "composer.submit",
+            "enabled": true
+          }
+        },
+        {
+          "tap": "composer.submit"
+        },
+        {
+          "expect": {
+            "id": "composer.error",
+            "text": {
+              "message": "chat.emptyMessage"
+            }
+          }
+        },
+        {
+          "called": {
+            "callback": "onSend",
+            "times": 0
+          }
+        },
+        {
+          "type": {
+            "id": "composer.input",
+            "text": "Hello"
+          }
+        },
+        {
+          "tap": "composer.submit"
+        },
+        {
+          "called": {
+            "callback": "onSend",
+            "times": 1,
+            "with": {
+              "text": "Hello"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "composer.input",
+            "value": ""
+          }
+        },
+        {
+          "expect": {
+            "id": "composer.error",
+            "exists": false
+          }
+        },
+        {
+          "set": {
+            "items": [
+              {
+                "id": "m1",
+                "mine": true,
+                "text": "Hello",
+                "sentAt": 1765000000000,
+                "status": "sending"
+              }
+            ]
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.status",
+            "text": {
+              "message": "chat.sending"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.empty",
+            "exists": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a message the app couldn't send stays in the box with the reason",
+      "view": "chat",
+      "props": {
+        "items": [
+          {
+            "id": "m1",
+            "author": {
+              "name": "Sam"
+            },
+            "text": "Text of m1",
+            "sentAt": 1765000000000
+          }
+        ],
+        "callbacks": [
+          "onSend"
+        ],
+        "answers": {
+          "onSend": [
+            {
+              "fails": "You've been blocked."
+            },
+            {
+              "fails": true
+            }
+          ]
+        }
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "type": {
+            "id": "composer.input",
+            "text": "Hello"
+          }
+        },
+        {
+          "tap": "composer.submit"
+        },
+        {
+          "expect": {
+            "id": "composer.error",
+            "text": {
+              "literal": "You've been blocked."
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "composer.input",
+            "value": "Hello"
+          }
+        },
+        {
+          "tap": "composer.submit"
+        },
+        {
+          "expect": {
+            "id": "composer.error",
+            "text": {
+              "message": "chat.sendFailed"
+            }
+          }
+        },
+        {
+          "tap": "composer.submit"
+        },
+        {
+          "called": {
+            "callback": "onSend",
+            "times": 3,
+            "with": {
+              "text": "Hello"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "composer.input",
+            "value": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "a failed message can be sent again",
+      "view": "chat",
+      "props": {
+        "items": [
+          {
+            "id": "m1",
+            "mine": true,
+            "text": "Text of m1",
+            "sentAt": 1765000000000,
+            "status": "failed"
+          }
+        ],
+        "callbacks": [
+          "onRetry"
+        ],
+        "answers": {
+          "onRetry": [
+            {
+              "fails": true
+            }
+          ]
+        }
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "chat.message.m1.retry",
+            "label": {
+              "message": "chat.retry"
+            }
+          }
+        },
+        {
+          "tap": "chat.message.m1.retry"
+        },
+        {
+          "called": {
+            "callback": "onRetry",
+            "times": 1,
+            "with": {
+              "id": "m1"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.status",
+            "text": {
+              "message": "chat.sendFailed"
+            }
+          }
+        },
+        {
+          "set": {
+            "items": [
+              {
+                "id": "m2",
+                "mine": true,
+                "text": "Text of m2",
+                "sentAt": 1765000000000
+              }
+            ]
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.status",
+            "exists": false
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m2.text",
+            "text": {
+              "literal": "Text of m2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "earlier messages load when the reader asks for them",
+      "view": "chat",
+      "props": {
+        "items": [
+          {
+            "id": "m2",
+            "author": {
+              "name": "Sam"
+            },
+            "text": "Text of m2",
+            "sentAt": 1765000000000
+          }
+        ],
+        "hasOlder": true,
+        "callbacks": [
+          "onLoadOlder"
+        ]
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "chat.older",
+            "label": {
+              "message": "chat.loadOlder"
+            }
+          }
+        },
+        {
+          "tap": "chat.older"
+        },
+        {
+          "called": {
+            "callback": "onLoadOlder",
+            "times": 1
+          }
+        },
+        {
+          "set": {
+            "items": [
+              {
+                "id": "m1",
+                "author": {
+                  "name": "Sam"
+                },
+                "text": "Text of m1",
+                "sentAt": 1765000000000
+              },
+              {
+                "id": "m2",
+                "author": {
+                  "name": "Sam"
+                },
+                "text": "Text of m2",
+                "sentAt": 1765000000000
+              }
+            ],
+            "hasOlder": false
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.text",
+            "text": {
+              "literal": "Text of m1"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.older",
+            "exists": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a chat says who's typing, and tells the app when the reader is",
+      "view": "chat",
+      "props": {
+        "items": [
+          {
+            "id": "m1",
+            "author": {
+              "name": "Sam"
+            },
+            "text": "Text of m1",
+            "sentAt": 1765000000000
+          }
+        ],
+        "typing": [
+          "Sam"
+        ],
+        "callbacks": [
+          "onSend",
+          "onTyping"
+        ]
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "chat.typing",
+            "text": {
+              "message": "chat.typing",
+              "values": {
+                "name": "Sam"
+              }
+            }
+          }
+        },
+        {
+          "set": {
+            "typing": [
+              "Sam",
+              "Ada"
+            ]
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.typing",
+            "text": {
+              "message": "chat.typingSeveral"
+            }
+          }
+        },
+        {
+          "type": {
+            "id": "composer.input",
+            "text": "H"
+          }
+        },
+        {
+          "type": {
+            "id": "composer.input",
+            "text": "He"
+          }
+        },
+        {
+          "called": {
+            "callback": "onTyping",
+            "times": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "attachments show with their description, and one with an unsafe address doesn't",
+      "view": "chat",
+      "props": {
+        "items": [
+          {
+            "id": "m1",
+            "author": {
+              "name": "Sam"
+            },
+            "text": null,
+            "sentAt": 1765000000000,
+            "attachments": [
+              {
+                "type": "image",
+                "url": "javascript:alert(1)",
+                "alt": "Unsafe"
+              },
+              {
+                "type": "image",
+                "url": "https://media.calmlens.test/kite.jpg",
+                "alt": "A kite"
+              },
+              {
+                "type": "file",
+                "url": "https://media.calmlens.test/plan.pdf",
+                "name": "plan.pdf"
+              }
+            ]
+          }
+        ],
+        "callbacks": []
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "chat.message.m1.attachment.0",
+            "label": {
+              "literal": "A kite"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.attachment.1",
+            "label": {
+              "literal": "plan.pdf"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "chat.message.m1.attachment.2",
+            "exists": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a disabled chat can't be written in",
+      "view": "chat",
+      "props": {
+        "items": [
+          {
+            "id": "m1",
+            "author": {
+              "name": "Sam"
+            },
+            "text": "Text of m1",
+            "sentAt": 1765000000000
+          }
+        ],
+        "disabled": true,
+        "callbacks": [
+          "onSend"
+        ]
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "composer.submit",
+            "enabled": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a report needs a reason, then goes to the app with what it's about",
+      "view": "report",
+      "props": {
+        "subject": "asset_1",
+        "callbacks": [
+          "onReport",
+          "onClose"
+        ]
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "report.title",
+            "text": {
+              "message": "report.title"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "report.submit",
+            "enabled": true
+          }
+        },
+        {
+          "tap": "report.submit"
+        },
+        {
+          "expect": {
+            "id": "report.error",
+            "text": {
+              "message": "report.reasonRequired"
+            }
+          }
+        },
+        {
+          "called": {
+            "callback": "onReport",
+            "times": 0
+          }
+        },
+        {
+          "expect": {
+            "id": "report.reason.hate",
+            "label": {
+              "message": "report.hate"
+            },
+            "selected": false
+          }
+        },
+        {
+          "tap": "report.reason.hate"
+        },
+        {
+          "expect": {
+            "id": "report.reason.hate",
+            "selected": true
+          }
+        },
+        {
+          "expect": {
+            "id": "report.error",
+            "exists": false
+          }
+        },
+        {
+          "tap": "report.submit"
+        },
+        {
+          "called": {
+            "callback": "onReport",
+            "times": 1,
+            "with": {
+              "reason": "hate",
+              "note": "",
+              "subject": "asset_1"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "report.title",
+            "text": {
+              "message": "report.thanksTitle"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "report.submit",
+            "exists": false
+          }
+        },
+        {
+          "tap": "report.close"
+        },
+        {
+          "called": {
+            "callback": "onClose",
+            "times": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "something else needs a note, which is sent without the space around it",
+      "view": "report",
+      "props": {
+        "callbacks": [
+          "onReport"
+        ]
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "tap": "report.reason.other"
+        },
+        {
+          "tap": "report.submit"
+        },
+        {
+          "expect": {
+            "id": "report.error",
+            "text": {
+              "message": "report.noteRequired"
+            }
+          }
+        },
+        {
+          "type": {
+            "id": "report.note",
+            "text": "  They copied me "
+          }
+        },
+        {
+          "expect": {
+            "id": "report.error",
+            "exists": false
+          }
+        },
+        {
+          "tap": "report.submit"
+        },
+        {
+          "called": {
+            "callback": "onReport",
+            "times": 1,
+            "with": {
+              "reason": "other",
+              "note": "They copied me",
+              "subject": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a report that couldn't be sent keeps the form and can be sent again",
+      "view": "report",
+      "props": {
+        "callbacks": [
+          "onReport"
+        ],
+        "answers": {
+          "onReport": [
+            {
+              "fails": "You've already reported this."
+            },
+            {
+              "fails": true
+            }
+          ]
+        }
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "tap": "report.reason.scam"
+        },
+        {
+          "type": {
+            "id": "report.note",
+            "text": "Selling watches"
+          }
+        },
+        {
+          "tap": "report.submit"
+        },
+        {
+          "expect": {
+            "id": "report.error",
+            "text": {
+              "literal": "You've already reported this."
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "report.note",
+            "value": "Selling watches"
+          }
+        },
+        {
+          "expect": {
+            "id": "report.reason.scam",
+            "selected": true
+          }
+        },
+        {
+          "tap": "report.submit"
+        },
+        {
+          "expect": {
+            "id": "report.error",
+            "text": {
+              "message": "report.failed"
+            }
+          }
+        },
+        {
+          "tap": "report.submit"
+        },
+        {
+          "expect": {
+            "id": "report.title",
+            "text": {
+              "message": "report.thanksTitle"
+            }
+          }
+        },
+        {
+          "called": {
+            "callback": "onReport",
+            "times": 3
+          }
+        }
+      ]
+    },
+    {
+      "name": "an app can give its own reasons, and cancelling sends nothing",
+      "view": "report",
+      "props": {
+        "reasons": [
+          {
+            "id": "off-topic",
+            "label": "Off topic"
+          },
+          {
+            "id": "spoiler",
+            "label": "Spoils the ending"
+          }
+        ],
+        "callbacks": [
+          "onReport",
+          "onClose"
+        ]
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "report.reason.off-topic",
+            "label": {
+              "literal": "Off topic"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "report.reason.spoiler",
+            "label": {
+              "literal": "Spoils the ending"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "report.reason.hate",
+            "exists": false
+          }
+        },
+        {
+          "tap": "report.cancel"
+        },
+        {
+          "called": {
+            "callback": "onClose",
+            "times": 1
+          }
+        },
+        {
+          "called": {
+            "callback": "onReport",
+            "times": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "the first photo is the main one, and each says how its check went",
+      "view": "photos",
+      "props": {
+        "uploaderId": "upl_ui",
+        "uploadToken": "upt_ui",
+        "photos": [
+          {
+            "id": "p1",
+            "url": "https://media.calmlens.test/p1.jpg",
+            "alt": "Ada on a hill"
+          },
+          {
+            "id": "p2",
+            "url": "https://media.calmlens.test/p2.jpg",
+            "status": "checking"
+          },
+          {
+            "id": "p3",
+            "url": "https://media.calmlens.test/p3.jpg",
+            "status": "refused"
+          },
+          {
+            "id": "p4",
+            "url": "https://media.calmlens.test/p4.jpg",
+            "status": "refused",
+            "statusText": "Show your face."
+          }
+        ],
+        "callbacks": []
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "photos.photo.p1",
+            "label": {
+              "literal": "Ada on a hill"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.photo.p2",
+            "label": {
+              "message": "photos.photo",
+              "values": {
+                "number": "2"
+              }
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.photo.p1.main",
+            "text": {
+              "message": "photos.main"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.photo.p2.main",
+            "exists": false
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.photo.p1.status",
+            "exists": false
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.photo.p2.status",
+            "text": {
+              "message": "photos.checking"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.photo.p3.status",
+            "text": {
+              "message": "photos.refused"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.photo.p4.status",
+            "text": {
+              "literal": "Show your face."
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.add",
+            "label": {
+              "message": "photos.add"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.photo.p1.remove",
+            "exists": false
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.photo.p1.later",
+            "exists": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a photo is removed through the app",
+      "view": "photos",
+      "props": {
+        "uploaderId": "upl_ui",
+        "uploadToken": "upt_ui",
+        "photos": [
+          {
+            "id": "p1",
+            "url": "https://media.calmlens.test/p1.jpg"
+          },
+          {
+            "id": "p2",
+            "url": "https://media.calmlens.test/p2.jpg"
+          }
+        ],
+        "callbacks": [
+          "onRemove"
+        ],
+        "answers": {
+          "onRemove": [
+            {
+              "fails": true
+            }
+          ]
+        }
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "photos.photo.p2.remove",
+            "label": {
+              "message": "photos.remove",
+              "values": {
+                "number": "2"
+              }
+            }
+          }
+        },
+        {
+          "tap": "photos.photo.p2.remove"
+        },
+        {
+          "expect": {
+            "id": "photos.error",
+            "text": {
+              "message": "photos.removeFailed"
+            }
+          }
+        },
+        {
+          "tap": "photos.photo.p2.remove"
+        },
+        {
+          "called": {
+            "callback": "onRemove",
+            "times": 2,
+            "with": {
+              "id": "p2"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.error",
+            "exists": false
+          }
+        },
+        {
+          "set": {
+            "photos": [
+              {
+                "id": "p1",
+                "url": "https://media.calmlens.test/p1.jpg"
+              }
+            ]
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.photo.p2",
+            "exists": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "photos move at once, and go back when the app can't save the order",
+      "view": "photos",
+      "props": {
+        "uploaderId": "upl_ui",
+        "uploadToken": "upt_ui",
+        "photos": [
+          {
+            "id": "p1",
+            "url": "https://media.calmlens.test/p1.jpg"
+          },
+          {
+            "id": "p2",
+            "url": "https://media.calmlens.test/p2.jpg"
+          },
+          {
+            "id": "p3",
+            "url": "https://media.calmlens.test/p3.jpg"
+          }
+        ],
+        "callbacks": [
+          "onReorder"
+        ],
+        "answers": {
+          "onReorder": [
+            {
+              "returns": null
+            },
+            {
+              "fails": true
+            }
+          ]
+        }
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "photos.photo.p1.earlier",
+            "enabled": false
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.photo.p3.later",
+            "enabled": false
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.photo.p1.later",
+            "label": {
+              "message": "photos.later",
+              "values": {
+                "number": "1"
+              }
+            }
+          }
+        },
+        {
+          "tap": "photos.photo.p1.later"
+        },
+        {
+          "called": {
+            "callback": "onReorder",
+            "times": 1,
+            "with": {
+              "ids": [
+                "p2",
+                "p1",
+                "p3"
+              ]
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.photo.p2.main",
+            "exists": true
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.photo.p1.main",
+            "exists": false
+          }
+        },
+        {
+          "set": {
+            "photos": [
+              {
+                "id": "p2",
+                "url": "https://media.calmlens.test/p2.jpg"
+              },
+              {
+                "id": "p1",
+                "url": "https://media.calmlens.test/p1.jpg"
+              },
+              {
+                "id": "p3",
+                "url": "https://media.calmlens.test/p3.jpg"
+              }
+            ]
+          }
+        },
+        {
+          "tap": "photos.photo.p3.earlier"
+        },
+        {
+          "called": {
+            "callback": "onReorder",
+            "times": 2,
+            "with": {
+              "ids": [
+                "p2",
+                "p3",
+                "p1"
+              ]
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.error",
+            "text": {
+              "message": "photos.moveFailed"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.photo.p3.later",
+            "enabled": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "an added photo uploads, and shows as being checked until the app has saved it",
+      "view": "photos",
+      "props": {
+        "uploaderId": "upl_ui",
+        "uploadToken": "upt_ui",
+        "photos": [],
+        "callbacks": [
+          "onAdd"
+        ]
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/v1/uploaders/upl_ui/assets",
+            "query": [
+              [
+                "wait",
+                "false"
+              ],
+              [
+                "contentType",
+                "image/png"
+              ],
+              [
+                "sizeInBytes",
+                "70"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer upt_ui"
+            }
+          },
+          "response": {
+            "status": 202,
+            "body": {
+              "id": "asset_new",
+              "name": "kite.png",
+              "uploaderId": "upl_ui",
+              "createdAt": 1765000000000,
+              "upload": {
+                "status": "completed",
+                "partsReceived": null
+              },
+              "classification": {
+                "status": "completed",
+                "failureReason": null,
+                "moderation": {
+                  "decision": "allowed"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "expect": {
+            "id": "photos.add",
+            "label": {
+              "message": "photos.addMain"
+            }
+          }
+        },
+        {
+          "pick": [
+            {
+              "name": "kite.png",
+              "contentType": "image/png",
+              "bytesBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
+            }
+          ]
+        },
+        {
+          "tap": "photos.add"
+        },
+        {
+          "called": {
+            "callback": "onAdd",
+            "times": 1,
+            "with": {
+              "assetId": "asset_new"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.upload.0.status",
+            "text": {
+              "message": "photos.checking"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.add",
+            "label": {
+              "message": "photos.add"
+            }
+          }
+        },
+        {
+          "set": {
+            "photos": [
+              {
+                "id": "asset_new",
+                "url": "https://media.calmlens.test/asset_new.jpg"
+              }
+            ]
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.photo.asset_new.main",
+            "exists": true
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.upload.0",
+            "exists": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a photo moderation refuses says so and never reaches the app",
+      "view": "photos",
+      "props": {
+        "uploaderId": "upl_ui",
+        "uploadToken": "upt_ui",
+        "photos": [
+          {
+            "id": "p1",
+            "url": "https://media.calmlens.test/p1.jpg"
+          }
+        ],
+        "callbacks": [
+          "onAdd"
+        ]
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/v1/uploaders/upl_ui/assets",
+            "query": [
+              [
+                "wait",
+                "false"
+              ],
+              [
+                "contentType",
+                "image/png"
+              ],
+              [
+                "sizeInBytes",
+                "70"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer upt_ui"
+            }
+          },
+          "response": {
+            "status": 202,
+            "body": {
+              "id": "asset_new",
+              "name": "kite.png",
+              "uploaderId": "upl_ui",
+              "createdAt": 1765000000000,
+              "upload": {
+                "status": "completed",
+                "partsReceived": null
+              },
+              "classification": {
+                "status": "completed",
+                "failureReason": null,
+                "moderation": {
+                  "decision": "blocked"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "pick": [
+            {
+              "name": "kite.png",
+              "contentType": "image/png",
+              "bytesBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
+            }
+          ]
+        },
+        {
+          "tap": "photos.add"
+        },
+        {
+          "expect": {
+            "id": "photos.upload.0.status",
+            "text": {
+              "message": "uploader.blocked"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.upload.0.retry",
+            "exists": false
+          }
+        },
+        {
+          "tap": "photos.upload.0.remove"
+        },
+        {
+          "expect": {
+            "id": "photos.upload.0",
+            "exists": false
+          }
+        },
+        {
+          "called": {
+            "callback": "onAdd",
+            "times": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "a photo that didn't upload can be tried again",
+      "view": "photos",
+      "props": {
+        "uploaderId": "upl_ui",
+        "uploadToken": "upt_ui",
+        "photos": [],
+        "callbacks": [
+          "onAdd"
+        ]
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/v1/uploaders/upl_ui/assets",
+            "query": [
+              [
+                "wait",
+                "false"
+              ],
+              [
+                "contentType",
+                "image/png"
+              ],
+              [
+                "sizeInBytes",
+                "70"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer upt_ui"
+            }
+          },
+          "response": {
+            "status": 401,
+            "body": {
+              "code": "client-token/expired",
+              "message": "Token expired"
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/v1/uploaders/upl_ui/assets",
+            "query": [
+              [
+                "wait",
+                "false"
+              ],
+              [
+                "contentType",
+                "image/png"
+              ],
+              [
+                "sizeInBytes",
+                "70"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer upt_ui"
+            }
+          },
+          "response": {
+            "status": 202,
+            "body": {
+              "id": "asset_new",
+              "name": "kite.png",
+              "uploaderId": "upl_ui",
+              "createdAt": 1765000000000,
+              "upload": {
+                "status": "completed",
+                "partsReceived": null
+              },
+              "classification": {
+                "status": "completed",
+                "failureReason": null,
+                "moderation": {
+                  "decision": "allowed"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "pick": [
+            {
+              "name": "kite.png",
+              "contentType": "image/png",
+              "bytesBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
+            }
+          ]
+        },
+        {
+          "tap": "photos.add"
+        },
+        {
+          "expect": {
+            "id": "photos.upload.0.status",
+            "text": {
+              "message": "uploader.client-token/expired"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.upload.0.retry",
+            "label": {
+              "message": "photos.retry"
+            }
+          }
+        },
+        {
+          "tap": "photos.upload.0.retry"
+        },
+        {
+          "called": {
+            "callback": "onAdd",
+            "times": 1,
+            "with": {
+              "assetId": "asset_new"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a photo the app couldn't save goes, with the reason",
+      "view": "photos",
+      "props": {
+        "uploaderId": "upl_ui",
+        "uploadToken": "upt_ui",
+        "photos": [],
+        "callbacks": [
+          "onAdd"
+        ],
+        "answers": {
+          "onAdd": [
+            {
+              "fails": "You're offline."
+            }
+          ]
+        }
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/v1/uploaders/upl_ui/assets",
+            "query": [
+              [
+                "wait",
+                "false"
+              ],
+              [
+                "contentType",
+                "image/png"
+              ],
+              [
+                "sizeInBytes",
+                "70"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer upt_ui"
+            }
+          },
+          "response": {
+            "status": 202,
+            "body": {
+              "id": "asset_new",
+              "name": "kite.png",
+              "uploaderId": "upl_ui",
+              "createdAt": 1765000000000,
+              "upload": {
+                "status": "completed",
+                "partsReceived": null
+              },
+              "classification": {
+                "status": "completed",
+                "failureReason": null,
+                "moderation": {
+                  "decision": "allowed"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "pick": [
+            {
+              "name": "kite.png",
+              "contentType": "image/png",
+              "bytesBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
+            }
+          ]
+        },
+        {
+          "tap": "photos.add"
+        },
+        {
+          "expect": {
+            "id": "photos.error",
+            "text": {
+              "literal": "You're offline."
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.upload.0",
+            "exists": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a full photo editor takes no more",
+      "view": "photos",
+      "props": {
+        "uploaderId": "upl_ui",
+        "uploadToken": "upt_ui",
+        "photos": [
+          {
+            "id": "p1",
+            "url": "https://media.calmlens.test/p1.jpg"
+          },
+          {
+            "id": "p2",
+            "url": "https://media.calmlens.test/p2.jpg"
+          }
+        ],
+        "maxPhotos": 2,
+        "callbacks": []
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "photos.photo.p2",
+            "exists": true
+          }
+        },
+        {
+          "expect": {
+            "id": "photos.add",
+            "exists": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a reviewer sees one item with why it's there, and decides it",
+      "view": "queue",
+      "props": {
+        "callbacks": [],
+        "answers": {
+          "load": [
+            {
+              "returns": {
+                "items": [
+                  {
+                    "id": "q1",
+                    "type": "text",
+                    "text": "Text of q1",
+                    "author": "Sam",
+                    "reason": "reported",
+                    "reportNote": "Rude",
+                    "categories": [
+                      "Harassment",
+                      "Profanity"
+                    ],
+                    "queuedAt": 1765000000000,
+                    "context": [
+                      {
+                        "author": "Ada",
+                        "text": "Earlier post"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "q2",
+                    "type": "text",
+                    "text": "Text of q2",
+                    "reason": "Flagged by a moderator"
+                  }
+                ],
+                "nextCursor": null
+              }
+            }
+          ]
+        }
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "queue.title",
+            "text": {
+              "message": "queue.waiting",
+              "values": {
+                "count": "2"
+              }
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.text",
+            "text": {
+              "literal": "Text of q1"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.author",
+            "text": {
+              "literal": "Sam"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.reason",
+            "text": {
+              "message": "queue.reported"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.report-note",
+            "text": {
+              "literal": "Rude"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.categories",
+            "text": {
+              "literal": "Harassment, Profanity"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.queued",
+            "text": {
+              "date": 1765000000000
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.context.0",
+            "text": {
+              "literal": "Earlier post"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.decide.blocked",
+            "label": {
+              "message": "queue.decideBlocked"
+            }
+          }
+        },
+        {
+          "tap": "queue.decide.blocked"
+        },
+        {
+          "called": {
+            "callback": "onDecide",
+            "times": 1,
+            "with": {
+              "id": "q1",
+              "decision": "blocked",
+              "note": ""
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.text",
+            "text": {
+              "literal": "Text of q2"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.title",
+            "text": {
+              "message": "queue.waiting",
+              "values": {
+                "count": "1"
+              }
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.reason",
+            "text": {
+              "literal": "Flagged by a moderator"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.author",
+            "exists": false
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.skip",
+            "exists": false
+          }
+        },
+        {
+          "tap": "queue.decide.allowed"
+        },
+        {
+          "expect": {
+            "id": "queue.title",
+            "text": {
+              "message": "queue.emptyTitle"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "changing a decision needs a note, and keeping it doesn't",
+      "view": "queue",
+      "props": {
+        "callbacks": [],
+        "answers": {
+          "load": [
+            {
+              "returns": {
+                "items": [
+                  {
+                    "id": "q1",
+                    "type": "text",
+                    "text": "Text of q1",
+                    "decision": "blocked"
+                  },
+                  {
+                    "id": "q2",
+                    "type": "text",
+                    "text": "Text of q2",
+                    "decision": "limited"
+                  }
+                ],
+                "nextCursor": null
+              }
+            }
+          ]
+        }
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "queue.current",
+            "text": {
+              "message": "queue.blocked"
+            }
+          }
+        },
+        {
+          "tap": "queue.decide.allowed"
+        },
+        {
+          "expect": {
+            "id": "queue.error",
+            "text": {
+              "message": "queue.noteRequired"
+            }
+          }
+        },
+        {
+          "called": {
+            "callback": "onDecide",
+            "times": 0
+          }
+        },
+        {
+          "type": {
+            "id": "queue.note",
+            "text": " It's a quote "
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.error",
+            "exists": false
+          }
+        },
+        {
+          "tap": "queue.decide.allowed"
+        },
+        {
+          "called": {
+            "callback": "onDecide",
+            "times": 1,
+            "with": {
+              "id": "q1",
+              "decision": "allowed",
+              "note": "It's a quote"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.text",
+            "text": {
+              "literal": "Text of q2"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.note",
+            "value": ""
+          }
+        },
+        {
+          "tap": "queue.decide.limited"
+        },
+        {
+          "called": {
+            "callback": "onDecide",
+            "times": 2,
+            "with": {
+              "id": "q2",
+              "decision": "limited",
+              "note": ""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a decision the app couldn't save keeps the item",
+      "view": "queue",
+      "props": {
+        "callbacks": [],
+        "answers": {
+          "load": [
+            {
+              "returns": {
+                "items": [
+                  {
+                    "id": "q1",
+                    "type": "text",
+                    "text": "Text of q1"
+                  }
+                ],
+                "nextCursor": null
+              }
+            }
+          ],
+          "onDecide": [
+            {
+              "fails": "Someone else decided it."
+            },
+            {
+              "fails": true
+            }
+          ]
+        }
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "tap": "queue.decide.allowed"
+        },
+        {
+          "expect": {
+            "id": "queue.error",
+            "text": {
+              "literal": "Someone else decided it."
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.text",
+            "text": {
+              "literal": "Text of q1"
+            }
+          }
+        },
+        {
+          "tap": "queue.decide.allowed"
+        },
+        {
+          "expect": {
+            "id": "queue.error",
+            "text": {
+              "message": "queue.decideFailed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a picture stays covered until the reviewer chooses to look",
+      "view": "queue",
+      "props": {
+        "callbacks": [],
+        "answers": {
+          "load": [
+            {
+              "returns": {
+                "items": [
+                  {
+                    "id": "q1",
+                    "type": "image",
+                    "text": null,
+                    "url": "https://media.calmlens.test/q1.jpg",
+                    "alt": "A kite"
+                  },
+                  {
+                    "id": "q2",
+                    "type": "image",
+                    "text": null,
+                    "url": "https://media.calmlens.test/q2.jpg"
+                  },
+                  {
+                    "id": "q3",
+                    "type": "file",
+                    "text": null
+                  }
+                ],
+                "nextCursor": null
+              }
+            }
+          ]
+        }
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "queue.covered",
+            "text": {
+              "message": "queue.covered"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.media",
+            "exists": false
+          }
+        },
+        {
+          "tap": "queue.reveal"
+        },
+        {
+          "expect": {
+            "id": "queue.media",
+            "label": {
+              "literal": "A kite"
+            }
+          }
+        },
+        {
+          "tap": "queue.decide.allowed"
+        },
+        {
+          "called": {
+            "callback": "onDecide",
+            "times": 1
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.covered",
+            "exists": true
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.media",
+            "exists": false
+          }
+        },
+        {
+          "tap": "queue.decide.allowed"
+        },
+        {
+          "expect": {
+            "id": "queue.no-preview",
+            "text": {
+              "message": "queue.noPreview"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a queue that couldn't be read can be tried again, and an empty one checked again",
+      "view": "queue",
+      "props": {
+        "callbacks": [],
+        "answers": {
+          "load": [
+            {
+              "fails": true
+            },
+            {
+              "returns": {
+                "items": [],
+                "nextCursor": null
+              }
+            },
+            {
+              "returns": {
+                "items": [
+                  {
+                    "id": "q1",
+                    "type": "text",
+                    "text": "Text of q1"
+                  }
+                ],
+                "nextCursor": null
+              }
+            }
+          ]
+        }
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "queue.title",
+            "text": {
+              "message": "queue.loadFailed"
+            }
+          }
+        },
+        {
+          "tap": "queue.retry"
+        },
+        {
+          "expect": {
+            "id": "queue.title",
+            "text": {
+              "message": "queue.emptyTitle"
+            }
+          }
+        },
+        {
+          "tap": "queue.refresh"
+        },
+        {
+          "expect": {
+            "id": "queue.text",
+            "text": {
+              "literal": "Text of q1"
+            }
+          }
+        },
+        {
+          "called": {
+            "callback": "load",
+            "times": 3,
+            "with": {
+              "cursor": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "the next page is read as the reviewer nears the end, and skipping puts an item last",
+      "view": "queue",
+      "props": {
+        "callbacks": [],
+        "answers": {
+          "load": [
+            {
+              "returns": {
+                "items": [
+                  {
+                    "id": "q1",
+                    "type": "text",
+                    "text": "Text of q1"
+                  },
+                  {
+                    "id": "q2",
+                    "type": "text",
+                    "text": "Text of q2"
+                  }
+                ],
+                "nextCursor": "page_2"
+              }
+            },
+            {
+              "returns": {
+                "items": [
+                  {
+                    "id": "q2",
+                    "type": "text",
+                    "text": "Text of q2"
+                  },
+                  {
+                    "id": "q3",
+                    "type": "text",
+                    "text": "Text of q3"
+                  }
+                ],
+                "nextCursor": null
+              }
+            }
+          ]
+        }
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "queue.title",
+            "text": {
+              "message": "queue.waitingMore",
+              "values": {
+                "count": "2"
+              }
+            }
+          }
+        },
+        {
+          "tap": "queue.decide.allowed"
+        },
+        {
+          "called": {
+            "callback": "load",
+            "times": 2,
+            "with": {
+              "cursor": "page_2"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.title",
+            "text": {
+              "message": "queue.waiting",
+              "values": {
+                "count": "2"
+              }
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.text",
+            "text": {
+              "literal": "Text of q2"
+            }
+          }
+        },
+        {
+          "tap": "queue.skip"
+        },
+        {
+          "expect": {
+            "id": "queue.text",
+            "text": {
+              "literal": "Text of q3"
+            }
+          }
+        },
+        {
+          "tap": "queue.decide.allowed"
+        },
+        {
+          "expect": {
+            "id": "queue.text",
+            "text": {
+              "literal": "Text of q2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "an app can offer fewer decisions",
+      "view": "queue",
+      "props": {
+        "decisions": [
+          "allowed",
+          "blocked"
+        ],
+        "callbacks": [],
+        "answers": {
+          "load": [
+            {
+              "returns": {
+                "items": [
+                  {
+                    "id": "q1",
+                    "type": "text",
+                    "text": "Text of q1"
+                  }
+                ],
+                "nextCursor": null
+              }
+            }
+          ]
+        }
+      },
+      "exchanges": [],
+      "steps": [
+        {
+          "expect": {
+            "id": "queue.decide.allowed",
+            "exists": true
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.decide.blocked",
+            "exists": true
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.decide.limited",
+            "exists": false
+          }
+        },
+        {
+          "expect": {
+            "id": "queue.decide.age-restricted",
+            "exists": false
+          }
+        }
+      ]
     }
   ]
 }

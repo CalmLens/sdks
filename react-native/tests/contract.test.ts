@@ -56,19 +56,17 @@ describe("React Native widget contract", () => {
     expect(swiftModule).toMatch(/struct VerticalAutoSizing[\s\S]*?size\.width > 0,\s*size\.height > 0/);
     expect(swiftModule).toMatch(/struct VerticalAutoSizing[\s\S]*?abs\(measuredHeight - height\) > 0\.5/);
     expect(swiftModule).toMatch(/struct VerticalAutoSizing[\s\S]*?shadowNodeProxy\.setStyleSize\?\(nil, NSNumber\(value: Double\(height\)\)\)/);
-    for (const view of ["CalmLensComments", "CalmLensReviews", "CalmLensUploader", "CalmLensViewer", "CalmLensComposer"]) {
+    for (const view of ["CalmLensComments", "CalmLensReviews", "CalmLensUploader", "CalmLensViewer", "CalmLensComposer", "CalmLensPhotoEditor", "CalmLensReviewQueue"]) {
       expect(swiftModule).toMatch(new RegExp(`${view}Props[\\s\\S]*?@Field var autoSize: Bool = true`));
       expect(swiftModule).toMatch(new RegExp(`${view}View[\\s\\S]*?autoSize: props\\.autoSize`));
     }
     expect(nativeEntry).toContain("useAutoSizeStyle");
-    expect(kotlinModule).toContain("AutoSizingComposable");
+    expect(kotlinModule.match(/AutoHeight\(view\.shadowNodeProxy\)/g)).toHaveLength(7);
 
-    expect(swiftModule).toContain("CalmLensMessages.reviews.with(props.messages)");
-    expect(swiftModule).toContain("CalmLensMessages.viewer.with(props.messages)");
-    expect(swiftModule).toContain("CalmLensMessages.composer.with(props.messages)");
-    expect(kotlinModule).toContain("CalmLensMessages.reviews.with(props.messages)");
-    expect(kotlinModule).toContain("CalmLensMessages.viewer.with(props.messages)");
-    expect(kotlinModule).toContain("CalmLensMessages.composer.with(props.messages)");
+    for (const domain of ["reviews", "viewer", "composer", "chat", "report", "photos", "queue"]) {
+      expect(swiftModule).toContain(`CalmLensMessages.${domain}.with(props.messages)`);
+      expect(kotlinModule).toContain(`CalmLensMessages.${domain}.with(props.messages)`);
+    }
   });
 
   it("configures podspec package-name flag and bundled ui-messages.json", () => {

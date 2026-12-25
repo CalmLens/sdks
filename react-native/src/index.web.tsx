@@ -5,6 +5,7 @@
 export * from "./hooks";
 export type {
   CalmLensAssetProps,
+  CalmLensChatProps,
   CalmLensCommentsProps,
   CalmLensComposerProps,
   CalmLensDocumentViewerProps,
@@ -12,13 +13,23 @@ export type {
   CalmLensImageProps,
   CalmLensMediaPickerProps,
   CalmLensMessageOverrides,
+  CalmLensPhotoEditorProps,
+  CalmLensReportDialogProps,
+  CalmLensReviewQueueProps,
   CalmLensReviewsProps,
   CalmLensSpreadsheetViewerProps,
   CalmLensTextViewerProps,
   CalmLensTheme,
   CalmLensUploaderProps,
   CalmLensVideoProps,
+  ChatAttachment,
+  ChatComposerOptions,
+  ChatItem,
+  ChatItemStatus,
+  ChatRevealed,
   ComposerSubmission,
+  EditorPhoto,
+  EditorPhotoStatus,
   MediaPlayback,
   MediaPlayerSource,
   PickedAsset,
@@ -26,23 +37,34 @@ export type {
   PickRequest,
   PostedComment,
   PostedReview,
+  ReportReason,
+  ReportSubmission,
+  ReviewQueueDecision,
+  ReviewQueueItem,
+  ReviewQueuePage,
+  ReviewQueueVerdict,
   UploadedFile,
   UploadFailure,
 } from "./index";
 
-import type { UploadedFile } from "./index";
+import type { ComposerSubmission, UploadedFile } from "./index";
 import type { CdnTransform } from "calmlens";
 import {
   CalmLensAsset as WebAsset,
+  CalmLensChat as WebChat,
   CalmLensComments as WebComments,
   CalmLensComposer as WebComposer,
   CalmLensImage as WebImage,
   CalmLensMediaPicker as WebMediaPicker,
+  CalmLensPhotoEditor as WebPhotoEditor,
+  CalmLensReportDialog as WebReportDialog,
+  CalmLensReviewQueue as WebReviewQueue,
   CalmLensReviews as WebReviews,
   CalmLensUploader as WebUploader,
   CalmLensVideo as WebVideo,
 } from "calmlens/react";
 import {
+  type ComposerSubmission as WebSubmission,
   createDocumentViewer,
   createSpreadsheetViewer,
   createTextViewer,
@@ -54,11 +76,15 @@ import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
 import { type StyleProp, StyleSheet, type ViewStyle } from "react-native";
 import type {
   CalmLensAssetProps,
+  CalmLensChatProps,
   CalmLensCommentsProps,
   CalmLensComposerProps,
   CalmLensDocumentViewerProps,
   CalmLensImageProps,
   CalmLensMediaPickerProps,
+  CalmLensPhotoEditorProps,
+  CalmLensReportDialogProps,
+  CalmLensReviewQueueProps,
   CalmLensReviewsProps,
   CalmLensSpreadsheetViewerProps,
   CalmLensTextViewerProps,
@@ -402,6 +428,18 @@ export function CalmLensVideo({
   );
 }
 
+/** What a composer sent, as the native views report it. */
+const toSubmission = (submission: WebSubmission): ComposerSubmission => ({
+  text: submission.text,
+  assetIds: submission.attachments
+    .map((item) => item.assetId)
+    .filter((id): id is string => typeof id === "string" && id.length > 0),
+  files: submission.files.map((file) => ({
+    name: file.name,
+    contentType: file.type || "application/octet-stream",
+  })),
+});
+
 export function CalmLensComposer({
   defaultValue,
   placeholder,
@@ -445,18 +483,7 @@ export function CalmLensComposer({
       cdnBaseUrl={cdnBaseUrl}
       messages={messages}
       theme={toSiteTheme(theme)}
-      onSubmit={(submission) =>
-        onSubmit({
-          text: submission.text,
-          assetIds: submission.attachments
-            .map((item) => item.assetId)
-            .filter((id): id is string => typeof id === "string" && id.length > 0),
-          files: submission.files.map((file) => ({
-            name: file.name,
-            contentType: file.type || "application/octet-stream",
-          })),
-        })
-      }
+      onSubmit={(submission) => onSubmit(toSubmission(submission))}
       onCancel={onCancel}
       style={toWebStyle(style, theme)}
     />
@@ -531,4 +558,71 @@ export function CalmLensDocumentViewer({
     return () => viewer.destroy();
   }, [src, initialPage, messages]);
   return <div ref={ref} style={toWebStyle(style, theme)} />;
+}
+
+export function CalmLensChat({
+  composer: { accept, ...composer } = {},
+  theme,
+  onSend,
+  style,
+  ...props
+}: CalmLensChatProps): ReactNode {
+  return (
+    <WebChat
+      {...props}
+      composer={{ ...composer, accept: accept?.length ? accept.join(",") : undefined }}
+      theme={toSiteTheme(theme)}
+      onSend={onSend ? (submission) => onSend(toSubmission(submission)) : undefined}
+      style={toWebStyle(style, theme)}
+    />
+  );
+}
+
+export function CalmLensReportDialog<S = unknown>({
+  theme,
+  onReport,
+  ...props
+}: CalmLensReportDialogProps<S>): ReactNode {
+  return (
+    <WebReportDialog
+      {...props}
+      theme={toSiteTheme(theme)}
+      onReport={(report) => onReport({ ...report, subject: props.subject })}
+      style={toWebStyle(undefined, theme)}
+    />
+  );
+}
+
+export function CalmLensPhotoEditor({
+  accept,
+  theme,
+  onAdd,
+  style,
+  // The browser has its own picker.
+  pick: _pick,
+  ...props
+}: CalmLensPhotoEditorProps): ReactNode {
+  return (
+    <WebPhotoEditor
+      {...props}
+      accept={accept?.length ? accept.join(",") : undefined}
+      theme={toSiteTheme(theme)}
+      onAdd={
+        onAdd
+          ? ({ assetId, status, file }) =>
+              onAdd({
+                assetId,
+                decision: status ?? null,
+                name: file.name,
+                contentType: file.type || "application/octet-stream",
+              })
+          : undefined
+      }
+      style={toWebStyle(style, theme)}
+    />
+  );
+}
+
+export function CalmLensReviewQueue({ theme, style, ...props }: CalmLensReviewQueueProps): ReactNode {
+  return <WebReviewQueue {...props} theme={toSiteTheme(theme)} style={toWebStyle(style, theme)} />;
 }

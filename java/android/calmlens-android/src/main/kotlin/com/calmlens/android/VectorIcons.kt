@@ -275,4 +275,59 @@ internal object CalmLensVectors {
       lineTo(12.01f, 16f)
     }
   }
+
+  val Plus: ImageVector by lazy {
+    strokeIcon("CalmLensPlus") {
+      moveTo(12f, 5f)
+      lineTo(12f, 19f)
+      moveTo(5f, 12f)
+      lineTo(19f, 12f)
+    }
+  }
+
+  val Pause: ImageVector by lazy {
+    strokeIcon("CalmLensPause") {
+      moveTo(9f, 5f)
+      lineTo(9f, 19f)
+      moveTo(15f, 5f)
+      lineTo(15f, 19f)
+    }
+  }
+
+  val Send: ImageVector by lazy {
+    strokeIcon("CalmLensSend") {
+      moveTo(12f, 19f)
+      lineTo(12f, 5f)
+      moveTo(6f, 11f)
+      lineTo(12f, 5f)
+      lineTo(18f, 11f)
+    }
+  }
+
+  val Flag: ImageVector by lazy {
+    strokeIcon("CalmLensFlag") {
+      moveTo(5f, 21f)
+      lineTo(5f, 4f)
+      lineTo(19f, 4f)
+      lineTo(16f, 9f)
+      lineTo(19f, 14f)
+      lineTo(5f, 14f)
+    }
+  }
+
+  val Earlier: ImageVector by lazy {
+    strokeIcon("CalmLensEarlier") {
+      moveTo(15f, 6f)
+      lineTo(9f, 12f)
+      lineTo(15f, 18f)
+    }
+  }
+
+  val Later: ImageVector by lazy {
+    strokeIcon("CalmLensLater") {
+      moveTo(9f, 6f)
+      lineTo(15f, 12f)
+      lineTo(9f, 18f)
+    }
+  }
 }

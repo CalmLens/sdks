@@ -53,6 +53,18 @@ public class CalmLensMessages private constructor(private val values: Map<String
     /** The standalone document, spreadsheet and video viewers' defaults. */
     public val viewer: CalmLensMessages by lazy { load("viewer") }
 
+    /** The chat's defaults. */
+    public val chat: CalmLensMessages by lazy { load("chat") }
+
+    /** The report dialog's defaults. */
+    public val report: CalmLensMessages by lazy { load("report") }
+
+    /** The photo editor's defaults. Its uploads show the uploader's. */
+    public val photos: CalmLensMessages by lazy { load("photos") }
+
+    /** The review queue's defaults. */
+    public val queue: CalmLensMessages by lazy { load("queue") }
+
     internal fun fill(message: String, values: Map<String, Any>): String =
       Regex("\\{(\\w+)\\}").replace(message) { match -> values[match.groupValues[1]]?.toString() ?: match.value }
   }

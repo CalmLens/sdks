@@ -21,11 +21,11 @@ class WidgetContractTest {
   @Test fun shipsAllMessageDomainsWithoutWebOnlyCopy() {
     val contract = read("widget-contract.json")
     val messages = read("ui-messages.json")
-    assertEquals(11, contract.getAsJsonArray("widgets").size())
+    assertEquals(15, contract.getAsJsonArray("widgets").size())
     assertEquals(3, contract.getAsJsonArray("appClients").size())
 
     val forbidden = Regex("""\b(this site|on this site|from this page|click to|drag and drop)\b""", RegexOption.IGNORE_CASE)
-    for (domain in listOf("comments", "reviews", "uploader", "composer", "viewer")) {
+    for (domain in listOf("comments", "reviews", "uploader", "composer", "viewer", "chat", "report", "photos", "queue")) {
       val map = messages.getAsJsonObject(domain)
       assertNotNull(map)
       assertTrue(map.size() > 0)
@@ -45,6 +45,10 @@ class WidgetContractTest {
     assertFalse(CalmLensMessages.viewer["previousRows"].isEmpty())
     assertFalse(CalmLensMessages.viewer["nextRows"].isEmpty())
     assertFalse(CalmLensMessages.viewer["documentFailed"].isEmpty())
+    assertTrue(CalmLensMessages.chat.has("sendFailed"))
+    assertTrue(CalmLensMessages.report.has("reasonRequired"))
+    assertTrue(CalmLensMessages.photos.has("saveFailed"))
+    assertTrue(CalmLensMessages.queue.has("decideFailed"))
   }
 
   @Test fun composeWidgetsAndAppClientsExposeContractMethods() {
@@ -62,6 +66,10 @@ class WidgetContractTest {
       "com.calmlens.android.CalmLensMediaPickerKt",
       "com.calmlens.android.CalmLensComposerKt",
       "com.calmlens.android.CalmLensViewersKt",
+      "com.calmlens.android.CalmLensChatKt",
+      "com.calmlens.android.CalmLensReportDialogKt",
+      "com.calmlens.android.CalmLensPhotoEditorKt",
+      "com.calmlens.android.CalmLensReviewQueueKt",
     ).flatMap { Class.forName(it).declaredMethods.map { m -> m.name } }.toSet()
 
     for (widget in widgets) {

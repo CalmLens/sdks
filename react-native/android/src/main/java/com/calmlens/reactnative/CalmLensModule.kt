@@ -1,5 +1,6 @@
 package com.calmlens.reactnative
 
+import android.content.res.Resources
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -8,11 +9,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import com.calmlens.android.CalmLensAsset
+import com.calmlens.android.CalmLensChat
 import com.calmlens.android.CalmLensComposer
 import com.calmlens.android.CalmLensDocumentViewer
 import com.calmlens.android.CalmLensSpreadsheetViewer
@@ -25,12 +31,18 @@ import com.calmlens.android.CalmLensImage
 import com.calmlens.android.CalmLensMediaPicker
 import com.calmlens.android.CalmLensMediaSource
 import com.calmlens.android.CalmLensMessages
+import com.calmlens.android.CalmLensPhotoEditor
+import com.calmlens.android.CalmLensReportDialog
+import com.calmlens.android.CalmLensReviewQueue
 import com.calmlens.android.CalmLensStyle
 import com.calmlens.android.CalmLensUploader
 import com.calmlens.android.CalmLensVideo
+import com.calmlens.android.ChatComposerOptions
+import com.calmlens.android.ComposerSubmission
 import com.calmlens.android.LocalCalmLensStyle
 import com.calmlens.android.MediaPlayback
 import com.calmlens.android.PickedFile
+import com.calmlens.android.ReviewQueueDecision
 import com.calmlens.android.UploadResult
 import com.calmlens.android.WebViewHumanCheck
 import com.calmlens.app.AssetView
@@ -41,10 +53,8 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
-import expo.modules.kotlin.views.AutoSizingComposable
 import expo.modules.kotlin.views.ComposeProps
-import expo.modules.kotlin.views.Direction
-import java.util.EnumSet
+import expo.modules.kotlin.views.ShadowNodeProxy
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -201,11 +211,65 @@ data class CalmLensComposerProps(
   val theme: String? = null,
 ) : ComposeProps
 
+data class CalmLensChatProps(
+  /** The messages, as JSON. */
+  val items: String = "[]",
+  val label: String? = null,
+  val hasOlder: Boolean = false,
+  val typing: List<String> = emptyList(),
+  val disabled: Boolean = false,
+  /** The message box's options, as JSON. */
+  val composer: String? = null,
+  val composerMessages: Map<String, String> = emptyMap(),
+  /** The callbacks the app gave. */
+  val callbacks: List<String> = emptyList(),
+  val requestsTokens: Boolean = false,
+  val messages: Map<String, String> = emptyMap(),
+  val theme: String? = null,
+) : ComposeProps
+
+data class CalmLensReportDialogProps(
+  val open: Boolean = false,
+  /** The reasons, as JSON; the usual ones by default. */
+  val reasons: String? = null,
+  val noteMaxLength: Int = 1000,
+  val messages: Map<String, String> = emptyMap(),
+  val theme: String? = null,
+) : ComposeProps
+
+data class CalmLensPhotoEditorProps(
+  /** The saved photos, as JSON. */
+  val photos: String = "[]",
+  val uploaderId: String = "",
+  val projectId: String? = null,
+  val maxPhotos: Int = 6,
+  val label: String? = null,
+  val disabled: Boolean = false,
+  val accept: List<String> = emptyList(),
+  val token: String? = null,
+  val requestsTokens: Boolean = false,
+  val picksFiles: Boolean = false,
+  /** The callbacks the app gave. */
+  val callbacks: List<String> = emptyList(),
+  val baseUrl: String? = null,
+  val cdnBaseUrl: String? = null,
+  val messages: Map<String, String> = emptyMap(),
+  val theme: String? = null,
+) : ComposeProps
+
+data class CalmLensReviewQueueProps(
+  val decisions: List<String>? = null,
+  val coverMedia: Boolean = true,
+  val noteMaxLength: Int = 1499,
+  val messages: Map<String, String> = emptyMap(),
+  val theme: String? = null,
+) : ComposeProps
+
 /**
  * The CalmLens views for React Native: the Compose comments, uploader, media picker and asset views,
  * with their props and events. The module's functions answer what the views ask JavaScript for: an
- * upload or picker token, the files the app's picker returned, a fresh asset URL, and what the app's
- * player did.
+ * upload or picker token, the files the app's picker returned, a fresh asset URL, what the app's
+ * player did, and what its callbacks resolved to.
  */
 class CalmLensModule : Module() {
   override fun definition() = ModuleDefinition {
@@ -223,6 +287,10 @@ class CalmLensModule : Module() {
       PickRequests.resolve(requestId, picked)
     }
 
+    AsyncFunction("resolveCall") { requestId: String, value: String?, failed: Boolean, message: String? ->
+      CallRequests.resolve(requestId, value, failed, message)
+    }
+
     AsyncFunction("mediaFailed") { playerId: String, position: Double, playing: Boolean ->
       main.post { MediaPlayers.sources[playerId]?.failed?.invoke(MediaPlayback(position, playing)) }
     }
@@ -237,7 +305,7 @@ class CalmLensModule : Module() {
       val onCommentPosted by Event<Map<String, Any?>>()
       val onTokenRequest by Event<Map<String, Any?>>()
       Content { props ->
-        AutoSizingComposable(view.shadowNodeProxy, EnumSet.of(Direction.VERTICAL)) {
+        AutoHeight(view.shadowNodeProxy) {
           key(props.projectId, props.thread, props.namespace, props.url, props.title, props.baseUrl, props.cdnBaseUrl, props.live, props.requestsTokens) {
             Styled(props.theme) {
             CalmLensComments(
@@ -265,7 +333,7 @@ class CalmLensModule : Module() {
       val onReviewPosted by Event<Map<String, Any?>>()
       val onTokenRequest by Event<Map<String, Any?>>()
       Content { props ->
-        AutoSizingComposable(view.shadowNodeProxy, EnumSet.of(Direction.VERTICAL)) {
+        AutoHeight(view.shadowNodeProxy) {
           key(props.projectId, props.thread, props.namespace, props.url, props.title, props.sort, props.showTitle, props.allowReplies, props.baseUrl, props.cdnBaseUrl, props.live, props.requestsTokens) {
             Styled(props.theme) {
               CalmLensReviews(
@@ -322,7 +390,7 @@ class CalmLensModule : Module() {
         } else {
           null
         }
-        AutoSizingComposable(view.shadowNodeProxy, EnumSet.of(Direction.VERTICAL)) {
+        AutoHeight(view.shadowNodeProxy) {
           key(props.projectId, props.uploaderId, props.requestsTokens, props.baseUrl, props.cdnBaseUrl) {
             Styled(props.theme) {
             CalmLensUploader(
@@ -348,7 +416,7 @@ class CalmLensModule : Module() {
 
     View<CalmLensViewerProps>("CalmLensViewerView") {
       Content { props ->
-        AutoSizingComposable(view.shadowNodeProxy, EnumSet.of(Direction.VERTICAL)) {
+        AutoHeight(view.shadowNodeProxy) {
           Styled(props.theme) {
             when (props.kind) {
               "text" -> CalmLensTextViewer(props.text)
@@ -495,7 +563,7 @@ class CalmLensModule : Module() {
         } else {
           null
         }
-        AutoSizingComposable(view.shadowNodeProxy, EnumSet.of(Direction.VERTICAL)) {
+        AutoHeight(view.shadowNodeProxy) {
           key(props.projectId, props.uploaderId, props.requestsTokens, props.baseUrl, props.cdnBaseUrl) {
             Styled(props.theme) {
               CalmLensComposer(
@@ -517,22 +585,161 @@ class CalmLensModule : Module() {
                 filePicker = picker,
                 messages = CalmLensMessages.composer.with(props.messages),
                 onCancel = if (props.cancellable) { { onCancel(emptyMap()) } } else null,
-                onSubmit = { submission ->
-                  onSubmit(
-                    mapOf(
-                      "text" to submission.text,
-                      "assetIds" to submission.assetIds,
-                      "files" to submission.files.map { mapOf("name" to it.name, "contentType" to it.contentType) },
-                    ),
-                  )
-                },
+                onSubmit = { onSubmit(payload(it)) },
               )
             }
           }
         }
       }
     }
+
+    View<CalmLensChatProps>("CalmLensChatView") {
+      val onCall by Event<Map<String, Any?>>()
+      val onTokenRequest by Event<Map<String, Any?>>()
+      Content { props ->
+        suspend fun call(name: String, payload: Map<String, Any?> = emptyMap()) = CallRequests.call(name, payload) { onCall(it) }
+        fun has(name: String) = name in props.callbacks
+        val items = remember(props.items) { chatItems(props.items) }
+        val tokens = if (props.requestsTokens) {
+          CalmLensAppClient.UploadTokenProvider { TextRequests.request { onTokenRequest(it) } }
+        } else {
+          null
+        }
+        Styled(props.theme) {
+          CalmLensChat(
+            items = items,
+            label = props.label,
+            hasOlder = props.hasOlder,
+            typing = props.typing,
+            disabled = props.disabled,
+            composer = remember(props.composer, props.composerMessages, props.requestsTokens) { composer(props, tokens) },
+            messages = CalmLensMessages.chat.with(props.messages),
+            onSend = if (has("onSend")) { message -> call("onSend", payload(message)) } else null,
+            onRetry = if (has("onRetry")) { item -> call("onRetry", mapOf("id" to item.id)) } else null,
+            onReveal = if (has("onReveal")) { item -> chatRevealed(call("onReveal", mapOf("id" to item.id))) } else null,
+            onReport = if (has("onReport")) { item -> CallRequests.tell("onReport", mapOf("id" to item.id)) { onCall(it) } } else null,
+            onLoadOlder = if (has("onLoadOlder")) { -> call("onLoadOlder") } else null,
+            onTyping = if (has("onTyping")) { -> CallRequests.tell("onTyping", emptyMap()) { onCall(it) } } else null,
+          )
+        }
+      }
+    }
+
+    View<CalmLensReportDialogProps>("CalmLensReportDialogView") {
+      val onCall by Event<Map<String, Any?>>()
+      val onClose by Event<Map<String, Any?>>()
+      Content { props ->
+        if (props.open) {
+          Styled(props.theme) {
+            CalmLensReportDialog(
+              onReport = { report ->
+                CallRequests.call("onReport", mapOf("reason" to report.reason, "note" to report.note)) { onCall(it) }
+              },
+              onClose = { onClose(emptyMap()) },
+              reasons = props.reasons?.let(::reportReasons),
+              noteMaxLength = props.noteMaxLength,
+              messages = CalmLensMessages.report.with(props.messages),
+            )
+          }
+        }
+      }
+    }
+
+    View<CalmLensPhotoEditorProps>("CalmLensPhotoEditorView") {
+      val onCall by Event<Map<String, Any?>>()
+      val onTokenRequest by Event<Map<String, Any?>>()
+      val onPickRequest by Event<Map<String, Any?>>()
+      Content { props ->
+        suspend fun call(name: String, payload: Map<String, Any?>) = CallRequests.call(name, payload) { onCall(it) }
+        fun has(name: String) = name in props.callbacks
+        val photos = remember(props.photos) { editorPhotos(props.photos) }
+        val tokens = remember(props.requestsTokens) {
+          if (props.requestsTokens) CalmLensAppClient.UploadTokenProvider { TextRequests.request { onTokenRequest(it) } } else null
+        }
+        val accept = props.accept.ifEmpty { listOf("image/*") }
+        val picker = if (props.picksFiles) {
+          CalmLensFilePicker { source, multiple, _ ->
+            PickRequests.request {
+              onPickRequest(it + mapOf("source" to source.name.lowercase(), "multiple" to multiple, "accept" to accept.joinToString(",")))
+            }
+          }
+        } else {
+          null
+        }
+        AutoHeight(view.shadowNodeProxy) {
+          key(props.uploaderId, props.projectId, props.baseUrl, props.cdnBaseUrl) {
+            Styled(props.theme) {
+              CalmLensPhotoEditor(
+                photos = photos,
+                uploaderId = props.uploaderId,
+                token = if (props.requestsTokens) null else props.token,
+                getToken = tokens,
+                projectId = props.projectId,
+                maxPhotos = props.maxPhotos,
+                label = props.label,
+                disabled = props.disabled,
+                accept = accept,
+                baseUrl = props.baseUrl,
+                cdnBaseUrl = props.cdnBaseUrl ?: WebViewHumanCheck.DEFAULT_CDN_BASE_URL,
+                messages = CalmLensMessages.photos.with(props.messages),
+                uploaderMessages = CalmLensMessages.uploader.with(props.messages),
+                filePicker = picker,
+                onAdd = if (has("onAdd")) { upload -> call("onAdd", payload(upload)) } else null,
+                onRemove = if (has("onRemove")) { photo -> call("onRemove", mapOf("id" to photo.id)) } else null,
+                onReorder = if (has("onReorder")) { ids -> call("onReorder", mapOf("ids" to ids)) } else null,
+              )
+            }
+          }
+        }
+      }
+    }
+
+    View<CalmLensReviewQueueProps>("CalmLensReviewQueueView") {
+      val onCall by Event<Map<String, Any?>>()
+      Content { props ->
+        AutoHeight(view.shadowNodeProxy) {
+          Styled(props.theme) {
+            CalmLensReviewQueue(
+              load = { cursor -> reviewQueuePage(CallRequests.call("load", mapOf("cursor" to cursor)) { onCall(it) }) },
+              onDecide = { item, verdict ->
+                CallRequests.call("onDecide", mapOf("id" to item.id, "decision" to verdict.decision.value, "note" to verdict.note)) { onCall(it) }
+              },
+              decisions = props.decisions?.mapNotNull { wanted -> ReviewQueueDecision.entries.firstOrNull { it.value == wanted } }
+                ?: ReviewQueueDecision.entries,
+              coverMedia = props.coverMedia,
+              noteMaxLength = props.noteMaxLength,
+              messages = CalmLensMessages.queue.with(props.messages),
+            )
+          }
+        }
+      }
+    }
   }
+
+  private fun composer(props: CalmLensChatProps, tokens: CalmLensAppClient.UploadTokenProvider?): ChatComposerOptions {
+    val options = jsonObject(props.composer)
+    fun text(key: String) = options.get(key)?.takeUnless { it.isJsonNull }?.asString
+    val defaults = ChatComposerOptions()
+    return ChatComposerOptions(
+      placeholder = text("placeholder"),
+      maxLength = options.get("maxLength")?.asInt,
+      attachments = options.get("attachments")?.asBoolean ?: defaults.attachments,
+      accept = options.getAsJsonArray("accept")?.map { it.asString } ?: defaults.accept,
+      multiple = options.get("multiple")?.asBoolean ?: defaults.multiple,
+      maxFiles = options.get("maxFiles")?.asInt ?: defaults.maxFiles,
+      uploaderId = text("uploaderId"),
+      token = if (tokens == null) text("token") else null,
+      getToken = tokens,
+      projectId = text("projectId"),
+      messages = CalmLensMessages.composer.with(props.composerMessages),
+    )
+  }
+
+  private fun payload(submission: ComposerSubmission): Map<String, Any?> = mapOf(
+    "text" to submission.text,
+    "assetIds" to submission.assetIds,
+    "files" to submission.files.map { mapOf("name" to it.name, "contentType" to it.contentType) },
+  )
 
   private fun asset(asset: PickedAsset): Map<String, Any?> = mapOf(
     "id" to asset.id(),
@@ -560,6 +767,21 @@ class CalmLensModule : Module() {
 }
 
 private val main = Handler(Looper.getMainLooper())
+
+/**
+ * Gives a view the height its content takes at the width it has. Expo's own AutoSizingComposable
+ * measures at the width the content would like instead, which is wrong for text that wraps and for
+ * a grid of photos.
+ */
+@Composable
+private fun AutoHeight(node: ShadowNodeProxy, content: @Composable () -> Unit) {
+  Layout(content) { measurables, constraints ->
+    val placeables = measurables.map { it.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)) }
+    val height = placeables.maxOfOrNull { it.height } ?: 0
+    node.setViewSize(Double.NaN, height.toDouble() / Resources.getSystem().displayMetrics.density)
+    layout(constraints.maxWidth, constraints.constrainHeight(height)) { placeables.forEach { it.place(0, 0) } }
+  }
+}
 
 /** The views' style inside [content], from the JavaScript theme. */
 @Composable

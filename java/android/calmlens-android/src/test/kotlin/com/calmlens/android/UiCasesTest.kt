@@ -5,9 +5,15 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import com.calmlens.Transport
 import com.calmlens.app.HumanCheck
@@ -59,6 +65,8 @@ class UiCasesTest(private val name: String) {
     var chosen: List<String>? = null
     var cancelled = 0
     val liveSocket = LiveSocket()
+    val app = AppAnswers(props)
+    var shown by androidx.compose.runtime.mutableStateOf(props)
 
     compose.setContent {
       when (case.get("view").asString) {
@@ -164,6 +172,7 @@ class UiCasesTest(private val name: String) {
             )
           }
         }
+        "chat", "report", "photos", "queue" -> OwnDataView(case.get("view").asString, shown, app, script, picker)
       }
     }
 
@@ -175,6 +184,7 @@ class UiCasesTest(private val name: String) {
         step.has("tap") -> {
           val id = step.get("tap").asString
           waitFor("$id to be enabled", script) { node(id)?.let { SemanticsProperties.Disabled !in it.config } == true }
+          reach(id)
           compose.onNodeWithTag(id).performClick()
         }
         step.has("type") -> {
@@ -189,6 +199,18 @@ class UiCasesTest(private val name: String) {
             bytes.inputStream()
           }
         })
+        step.has("set") -> compose.runOnIdle {
+          shown = shown.deepCopy().apply { step.getAsJsonObject("set").entrySet().forEach { (key, value) -> add(key, value) } }
+        }
+        step.has("called") -> {
+          val called = step.getAsJsonObject("called")
+          val callback = called.get("callback").asString
+          val reached = waitFor("$callback to be called", script) {
+            val calls = app.calls[callback].orEmpty()
+            (!called.has("times") || calls.size == called.get("times").asInt) && (!called.has("with") || calls.lastOrNull() == called.get("with"))
+          }
+          if (!reached) fail("Wanted $called, but $callback had ${app.calls[callback]}")
+        }
         step.has("live") -> {
           val live = step.getAsJsonObject("live")
           waitFor("the live connection", script) { liveSocket.url != null }
@@ -220,6 +242,126 @@ class UiCasesTest(private val name: String) {
     assertEquals("requests sent", script.expected, script.index)
     val wantChecks = case.getAsJsonArray("humanChecks")?.map { it.asJsonObject } ?: emptyList()
     assertEquals("human checks", wantChecks, humanChecks)
+  }
+
+  /** Scrolls to an element further down a view that scrolls, as a reader does before pressing it. */
+  private fun reach(id: String) {
+    if (compose.onAllNodes(androidx.compose.ui.test.hasTestTag(id) and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()) {
+      compose.onNodeWithTag(id).performScrollTo()
+    }
+  }
+
+  /** The views on the app's own data, with callbacks that record their calls and give the case's answers. */
+  @androidx.compose.runtime.Composable
+  private fun OwnDataView(view: String, props: JsonObject, app: AppAnswers, script: Script, picker: CalmLensFilePicker) {
+    val images = CalmLensImageLoader { ImageBitmap(1, 1) }
+    when (view) {
+      "chat" -> CalmLensChat(
+        items = props.objects("items").map(::chatItem),
+        hasOlder = props.get("hasOlder")?.asBoolean ?: false,
+        typing = props.getAsJsonArray("typing")?.map { it.asString }.orEmpty(),
+        disabled = props.get("disabled")?.asBoolean ?: false,
+        imageLoader = images,
+        onSend = app.given("onSend") { submission -> app.call("onSend", "text" to submission.text) },
+        onRetry = app.given("onRetry") { item -> app.call("onRetry", "id" to item.id) },
+        onReveal = app.given("onReveal") { item -> app.call("onReveal", "id" to item.id)?.let { ChatRevealed(it.string("text")) } },
+        onReport = if (app.has("onReport")) { item -> app.call("onReport", "id" to item.id) } else null,
+        onLoadOlder = if (app.has("onLoadOlder")) { -> app.call("onLoadOlder") } else null,
+        onTyping = if (app.has("onTyping")) { -> app.call("onTyping") } else null,
+      )
+      "report" -> CalmLensReportDialog(
+        onReport = { app.call("onReport", "reason" to it.reason, "note" to it.note, "subject" to it.subject) },
+        onClose = { app.call("onClose") },
+        subject = props.string("subject"),
+        reasons = props.getAsJsonArray("reasons")?.map { it.asJsonObject }?.map {
+          ReportReason(it.get("id").asString, it.get("label").asString, it.get("noteRequired")?.asBoolean ?: false)
+        },
+      )
+      "photos" -> CalmLensPhotoEditor(
+        photos = props.objects("photos").map { photo ->
+          EditorPhoto(photo.get("id").asString, photo.string("url"), photo.string("alt"),
+            photo.string("status")?.let { EditorPhotoStatus.valueOf(it.uppercase()) } ?: EditorPhotoStatus.ACCEPTED, photo.string("statusText"))
+        },
+        uploaderId = props.get("uploaderId").asString,
+        token = props.string("uploadToken"),
+        maxPhotos = props.get("maxPhotos")?.asInt ?: 6,
+        baseUrl = baseUrl,
+        humanCheck = { error("This case runs no human check") },
+        transport = script,
+        imageLoader = images,
+        filePicker = picker,
+        onAdd = app.given("onAdd") { app.call("onAdd", "assetId" to it.assetId) },
+        onRemove = app.given("onRemove") { app.call("onRemove", "id" to it.id) },
+        onReorder = app.given("onReorder") { app.call("onReorder", "ids" to it) },
+      )
+      "queue" -> androidx.compose.foundation.layout.Column(
+        androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
+      ) {
+        CalmLensReviewQueue(
+          load = { cursor ->
+            val page = app.call("load", "cursor" to cursor)
+            ReviewQueuePage(page?.objects("items").orEmpty().map(::queueItem), page?.string("nextCursor"))
+          },
+          onDecide = { item, verdict -> app.call("onDecide", "id" to item.id, "decision" to verdict.decision.value, "note" to verdict.note) },
+          decisions = props.getAsJsonArray("decisions")?.map { wanted -> ReviewQueueDecision.entries.first { it.value == wanted.asString } }
+            ?: ReviewQueueDecision.entries,
+          imageLoader = images,
+        )
+      }
+    }
+  }
+
+  private fun instant(value: JsonElement?) = value?.takeUnless { it.isJsonNull }?.let { java.time.Instant.ofEpochMilli(it.asLong) }
+
+  private fun chatItem(item: JsonObject) = ChatItem(
+    id = item.get("id").asString,
+    mine = item.get("mine")?.asBoolean ?: false,
+    author = item.getAsJsonObject("author")?.let { ChatItem.Author(it.get("name").asString) },
+    text = item.string("text"),
+    attachments = item.objects("attachments").map {
+      ChatAttachment(ChatAttachment.Type.valueOf(it.get("type").asString.uppercase()), it.get("url").asString, it.string("name"), it.string("alt"))
+    },
+    sentAt = instant(item.get("sentAt")),
+    status = item.string("status")?.let { ChatItemStatus.valueOf(it.uppercase()) } ?: ChatItemStatus.SENT,
+    statusText = item.string("statusText"),
+    covered = item.get("covered")?.asBoolean ?: false,
+    read = item.get("read")?.asBoolean ?: false,
+  )
+
+  private fun queueItem(item: JsonObject) = ReviewQueueItem(
+    id = item.get("id").asString,
+    type = ReviewQueueItem.Type.valueOf(item.get("type").asString.uppercase()),
+    text = item.string("text"),
+    url = item.string("url"),
+    name = item.string("name"),
+    alt = item.string("alt"),
+    author = item.string("author"),
+    queuedAt = instant(item.get("queuedAt")),
+    reason = item.string("reason"),
+    reportNote = item.string("reportNote"),
+    categories = item.getAsJsonArray("categories")?.map { it.asString }.orEmpty(),
+    decision = item.string("decision"),
+    context = item.objects("context").map { ReviewQueueItem.Post(it.get("text").asString, it.string("author")) },
+  )
+
+  /** The app's side of a view on its own data: records each callback and gives the case's answers. */
+  private class AppAnswers(props: JsonObject) {
+    val calls = java.util.concurrent.ConcurrentHashMap<String, List<JsonObject>>()
+    private val callbacks = props.getAsJsonArray("callbacks")?.map { it.asString }.orEmpty()
+    private val answers = props.getAsJsonObject("answers")
+
+    /** Whether the app gave the view this callback. */
+    fun has(callback: String) = callback in callbacks
+
+    fun <T, R> given(name: String, callback: suspend (T) -> R): (suspend (T) -> R)? = callback.takeIf { has(name) }
+
+    fun call(callback: String, vararg payload: Pair<String, Any?>): JsonObject? {
+      val made = calls[callback].orEmpty()
+      calls[callback] = made + com.google.gson.GsonBuilder().serializeNulls().create().toJsonTree(payload.toMap()).asJsonObject
+      val answer = answers?.getAsJsonArray(callback)?.takeIf { made.size < it.size() }?.get(made.size)?.asJsonObject ?: return null
+      answer.get("fails")?.let { throw IllegalStateException(it.asJsonPrimitive.takeIf { text -> text.isString }?.asString) }
+      return answer.get("returns")?.takeIf { it.isJsonObject }?.asJsonObject
+    }
   }
 
   /** The app's player: shows what it plays and where it resumes, and hands over the source to fail it. */
@@ -387,6 +529,10 @@ class UiCasesTest(private val name: String) {
   }
 
   companion object {
+    private fun JsonObject.string(key: String): String? = get(key)?.takeUnless { it.isJsonNull }?.asString
+
+    private fun JsonObject.objects(key: String): List<JsonObject> = getAsJsonArray(key)?.map { it.asJsonObject }.orEmpty()
+
     private const val TIMEOUT_MS = 5_000L
     private val fixture: JsonObject = read("ui-cases.json")
     private val messages: JsonObject = read("ui-messages.json")

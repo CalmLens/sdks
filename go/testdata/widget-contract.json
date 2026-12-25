@@ -587,6 +587,265 @@
         }
       },
       "callbacks": {}
+    },
+    {
+      "name": "CalmLensChat",
+      "messageDomain": "chat",
+      "props": {
+        "items": {
+          "type": "ChatItem[]",
+          "required": true
+        },
+        "label": {
+          "type": "string"
+        },
+        "hasOlder": {
+          "type": "boolean",
+          "default": false
+        },
+        "typing": {
+          "type": "string[]",
+          "default": []
+        },
+        "disabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "composer": {
+          "type": "ChatComposerOptions"
+        },
+        "messages": {
+          "type": "ChatMessages"
+        },
+        "theme": {
+          "type": "Theme",
+          "notApplicable": {
+            "swift": "calmLensStyle sets it for every view inside.",
+            "android": "LocalCalmLensStyle sets it for every view inside."
+          }
+        },
+        "imageLoader": {
+          "type": "ImageLoader",
+          "notApplicable": {
+            "react-native": "Native image loading inside Swift/Android libraries."
+          }
+        }
+      },
+      "callbacks": {
+        "onSend": {
+          "type": "(message: ComposerSubmission) => Promise<void> | void"
+        },
+        "onRetry": {
+          "type": "(item: ChatItem) => Promise<void> | void"
+        },
+        "onReveal": {
+          "type": "(item: ChatItem) => Promise<ChatRevealed | void> | ChatRevealed | void"
+        },
+        "onReport": {
+          "type": "(item: ChatItem) => void"
+        },
+        "onLoadOlder": {
+          "type": "() => Promise<void> | void"
+        },
+        "onTyping": {
+          "type": "() => void"
+        },
+        "onError": {
+          "type": "(error: unknown) => void"
+        }
+      }
+    },
+    {
+      "name": "CalmLensReportDialog",
+      "messageDomain": "report",
+      "props": {
+        "open": {
+          "type": "boolean",
+          "notApplicable": {
+            "swift": "The calmLensReportDialog(isPresented:) modifier presents the view as a sheet.",
+            "android": "The dialog shows for as long as the app composes it."
+          }
+        },
+        "subject": {
+          "type": "unknown"
+        },
+        "reasons": {
+          "type": "ReportReason[]"
+        },
+        "noteMaxLength": {
+          "type": "number",
+          "default": 1000
+        },
+        "messages": {
+          "type": "ReportMessages"
+        },
+        "theme": {
+          "type": "Theme",
+          "notApplicable": {
+            "swift": "calmLensStyle sets it for every view inside.",
+            "android": "LocalCalmLensStyle sets it for every view inside."
+          }
+        }
+      },
+      "callbacks": {
+        "onReport": {
+          "type": "(report: ReportSubmission) => Promise<void> | void"
+        },
+        "onClose": {
+          "type": "() => void"
+        },
+        "onError": {
+          "type": "(error: unknown) => void"
+        }
+      }
+    },
+    {
+      "name": "CalmLensPhotoEditor",
+      "messageDomain": "photos",
+      "autoSizeVertical": true,
+      "props": {
+        "photos": {
+          "type": "EditorPhoto[]",
+          "required": true
+        },
+        "maxPhotos": {
+          "type": "number",
+          "default": 6
+        },
+        "label": {
+          "type": "string"
+        },
+        "disabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "uploaderId": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string | null"
+        },
+        "getToken": {
+          "type": "() => Promise<string | null>"
+        },
+        "tokenUrl": {
+          "type": "string"
+        },
+        "accept": {
+          "type": "string",
+          "default": "image/*"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "cdnBaseUrl": {
+          "type": "string"
+        },
+        "messages": {
+          "type": "PhotoEditorMessages"
+        },
+        "theme": {
+          "type": "Theme",
+          "notApplicable": {
+            "swift": "calmLensStyle sets it for every view inside.",
+            "android": "LocalCalmLensStyle sets it for every view inside."
+          }
+        },
+        "humanCheck": {
+          "type": "HumanCheck",
+          "notApplicable": {
+            "react-native": "Uses native WebView Turnstile check inside module."
+          }
+        },
+        "transport": {
+          "type": "Transport",
+          "notApplicable": {
+            "react-native": "Native HTTP transport inside Swift/Android libraries."
+          }
+        },
+        "imageLoader": {
+          "type": "ImageLoader",
+          "notApplicable": {
+            "react-native": "Native image loading inside Swift/Android libraries."
+          }
+        },
+        "filePicker": {
+          "type": "FilePicker",
+          "notApplicable": {
+            "web": "Browser file input handled internally."
+          }
+        }
+      },
+      "callbacks": {
+        "onAdd": {
+          "type": "(upload: Upload) => Promise<void> | void"
+        },
+        "onRemove": {
+          "type": "(photo: EditorPhoto) => Promise<void> | void"
+        },
+        "onReorder": {
+          "type": "(ids: string[]) => Promise<void> | void"
+        },
+        "onError": {
+          "type": "(error: unknown) => void"
+        }
+      }
+    },
+    {
+      "name": "CalmLensReviewQueue",
+      "messageDomain": "queue",
+      "autoSizeVertical": true,
+      "props": {
+        "decisions": {
+          "type": "ReviewQueueDecision[]",
+          "default": [
+            "allowed",
+            "limited",
+            "age-restricted",
+            "blocked"
+          ]
+        },
+        "coverMedia": {
+          "type": "boolean",
+          "default": true
+        },
+        "noteMaxLength": {
+          "type": "number",
+          "default": 1499
+        },
+        "messages": {
+          "type": "ReviewQueueMessages"
+        },
+        "theme": {
+          "type": "Theme",
+          "notApplicable": {
+            "swift": "calmLensStyle sets it for every view inside.",
+            "android": "LocalCalmLensStyle sets it for every view inside."
+          }
+        },
+        "imageLoader": {
+          "type": "ImageLoader",
+          "notApplicable": {
+            "react-native": "Native image loading inside Swift/Android libraries."
+          }
+        }
+      },
+      "callbacks": {
+        "load": {
+          "type": "(cursor?: string) => Promise<ReviewQueuePage>",
+          "required": true
+        },
+        "onDecide": {
+          "type": "(item: ReviewQueueItem, verdict: ReviewQueueVerdict) => Promise<void> | void",
+          "required": true
+        },
+        "onError": {
+          "type": "(error: unknown) => void"
+        }
+      }
     }
   ],
   "appClients": [

@@ -488,7 +488,7 @@ public object HttpImageLoader : CalmLensImageLoader {
     }
   }
 
-  private fun decodeSampledOriented(bytes: ByteArray, maxDimension: Int): Bitmap? {
+  internal fun decodeSampledOriented(bytes: ByteArray, maxDimension: Int): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     var sampleSize = 1

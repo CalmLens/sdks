@@ -337,7 +337,7 @@ final class UploaderModel: ObservableObject {
   func loadTheme() async { siteTheme = try? await client?.getTheme() }
   private var client: CalmLensAppClient?
   private var configuredKey: String?
-  private var onUploaded: (UploadResult) -> Void
+  var onUploaded: (UploadResult) -> Void
   private var onRejected: (UploadResult) -> Void
   private var onFailed: (UploadFailure) -> Void
   @Published var items: [UploadItem] = []
@@ -371,6 +371,9 @@ final class UploaderModel: ObservableObject {
       }
     }
   }
+
+  /// Uploads through `client` from now on.
+  func use(_ client: CalmLensAppClient?) { self.client = client }
 
   func add(_ files: [PickedFile]) {
     for file in files {

@@ -4,8 +4,8 @@ import UniformTypeIdentifiers
 
 /// The CalmLens views for React Native: the SwiftUI comments, uploader, media picker and asset views,
 /// with their props and events. The module's functions answer what the views ask JavaScript for: an
-/// upload or picker token, the files the app's picker returned, a fresh asset URL, and what the app's
-/// player did.
+/// upload or picker token, the files the app's picker returned, a fresh asset URL, what the app's
+/// player did, and what its callbacks resolved to.
 public final class CalmLensModule: Module {
   public func definition() -> ModuleDefinition {
     Name("CalmLens")
@@ -20,6 +20,12 @@ public final class CalmLensModule: Module {
         return PickedFile(url: url, name: file["name"], contentType: file["type"])
       }
       await PickRequests.shared.resolve(requestId, picked, message: nil)
+    }
+
+    AsyncFunction("resolveCall") { (requestId: String, value: String?, failed: Bool, message: String?) in
+      let answer: Result<JSONValue, CallFailed> =
+        failed ? .failure(CallFailed(errorDescription: message)) : .success(value.flatMap { JSONValue.parse(Data($0.utf8)) } ?? .null)
+      await CallRequests.shared.resolve(requestId, answer, message: nil)
     }
 
     AsyncFunction("mediaFailed") { (playerId: String, position: Double, playing: Bool) in
@@ -39,6 +45,10 @@ public final class CalmLensModule: Module {
     View(CalmLensImageView.self)
     View(CalmLensVideoView.self)
     View(CalmLensComposerView.self)
+    View(CalmLensChatView.self)
+    View(CalmLensReportDialogView.self)
+    View(CalmLensPhotoEditorView.self)
+    View(CalmLensReviewQueueView.self)
   }
 }
 
@@ -85,6 +95,65 @@ actor JSRequests<Value: Sendable> {
 
 enum TextRequests { static let shared = JSRequests<String>() }
 enum PickRequests { static let shared = JSRequests<[PickedFile]>() }
+
+/// What the app's callbacks resolved to, or threw.
+enum CallRequests { static let shared = JSRequests<Result<JSONValue, CallFailed>>() }
+
+/// An error the app's callback threw in JavaScript, with its message for the view to show.
+struct CallFailed: LocalizedError {
+  let errorDescription: String?
+}
+
+/// Runs the app's callbacks in JavaScript, through a view's `onCall` event.
+private struct JSCallbacks {
+  let events: SendableEventDispatcher
+  /// The callbacks the app gave.
+  var names: [String] = []
+
+  init(_ dispatch: EventDispatcher, names: [String] = []) {
+    events = SendableEventDispatcher(dispatch: dispatch)
+    self.names = names
+  }
+
+  func has(_ name: String) -> Bool { names.contains(name) }
+
+  /// Has JavaScript run a callback, and waits for what it resolves to.
+  @discardableResult func call(_ name: String, _ payload: JSONValue = .object([:])) async throws -> JSONValue {
+    let events = events
+    // As long as an app's own request could take, uploads included.
+    return try await CallRequests.shared.ask(timeoutSeconds: 600) { request in
+      events(request.merging(["name": name, "payload": Self.plain(payload)]) { $1 })
+    }.get()
+  }
+
+  /// Has JavaScript run a callback that answers nothing.
+  @MainActor func tell(_ name: String, _ payload: JSONValue = .object([:])) {
+    events(["requestId": UUID().uuidString, "name": name, "payload": Self.plain(payload)])
+  }
+
+  private static func plain(_ value: JSONValue) -> Any {
+    switch value {
+    case .null: NSNull()
+    case .bool(let value): value
+    case .number(let value): value
+    case .string(let value): value
+    case .array(let values): values.map(plain)
+    case .object(let values): values.mapValues(plain)
+    }
+  }
+}
+
+/// What JavaScript sent as JSON, such as a view's messages or photos.
+private func parsed(_ json: String?) -> JSONValue { json.flatMap { JSONValue.parse(Data($0.utf8)) } ?? .null }
+
+/// What a composer sent, as JavaScript gets it.
+private func payload(_ submission: ComposerSubmission) -> JSONValue {
+  .object([
+    "text": .string(submission.text),
+    "assetIds": .array(submission.assetIds.map(JSONValue.string)),
+    "files": .array(submission.files.map { .object(["name": .string($0.name), "contentType": .string($0.contentType)]) }),
+  ])
+}
 
 /// Maps MIME accept strings including wildcards (`*/*`, `image/*`, `video/*`, `audio/*`, `text/*`) to UTTypes.
 private func utTypes(for accept: [String]) -> [UTType] {
@@ -711,6 +780,203 @@ struct CalmLensComposerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         }
       )
       .id([props.projectId ?? "", props.uploaderId ?? "", String(props.requestsTokens), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
+      .calmLensStyle(style(props.theme))
+    }
+  }
+}
+
+final class CalmLensChatProps: ExpoSwiftUI.ViewProps {
+  /// The messages, as JSON.
+  @Field var items: String = "[]"
+  @Field var label: String?
+  @Field var hasOlder: Bool = false
+  @Field var typing: [String] = []
+  @Field var disabled: Bool = false
+  /// The message box's options, as JSON.
+  @Field var composer: String?
+  @Field var composerMessages: [String: String] = [:]
+  /// The callbacks the app gave.
+  @Field var callbacks: [String] = []
+  @Field var requestsTokens: Bool = false
+  @Field var messages: [String: String] = [:]
+  @Field var theme: String?
+  var onCall = EventDispatcher()
+  var onTokenRequest = EventDispatcher()
+}
+
+struct CalmLensChatView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
+  @ObservedObject var props: CalmLensChatProps
+
+  var body: some View {
+    let app = JSCallbacks(props.onCall, names: props.callbacks)
+    CalmLensChat(
+      items: (parsed(props.items).array ?? []).compactMap(ChatItem.init(json:)),
+      label: props.label,
+      hasOlder: props.hasOlder,
+      typing: props.typing,
+      disabled: props.disabled,
+      composer: composer,
+      messages: CalmLensMessages.chat.with(props.messages),
+      onSend: app.has("onSend") ? { try await app.call("onSend", payload($0)) } : nil,
+      onRetry: app.has("onRetry") ? { try await app.call("onRetry", .object(["id": .string($0.id)])) } : nil,
+      onReveal: app.has("onReveal") ? { ChatRevealed(json: try await app.call("onReveal", .object(["id": .string($0.id)]))) } : nil,
+      onReport: app.has("onReport") ? { app.tell("onReport", .object(["id": .string($0.id)])) } : nil,
+      onLoadOlder: app.has("onLoadOlder") ? { try await app.call("onLoadOlder") } : nil,
+      onTyping: app.has("onTyping") ? { app.tell("onTyping") } : nil
+    )
+    .calmLensStyle(style(props.theme))
+  }
+
+  private var composer: ChatComposerOptions {
+    let options = parsed(props.composer)
+    let request = SendableEventDispatcher(dispatch: props.onTokenRequest)
+    var composer = ChatComposerOptions(messages: CalmLensMessages.composer.with(props.composerMessages))
+    composer.placeholder = options["placeholder"]?.string
+    composer.maxLength = options["maxLength"]?.int
+    composer.attachments = options["attachments"]?.bool ?? composer.attachments
+    composer.accept = options["accept"]?.array.map { $0.compactMap(\.string).joined(separator: ",") } ?? composer.accept
+    composer.multiple = options["multiple"]?.bool ?? composer.multiple
+    composer.maxFiles = options["maxFiles"]?.int ?? composer.maxFiles
+    composer.uploaderId = options["uploaderId"]?.string
+    composer.projectId = options["projectId"]?.string
+    if props.requestsTokens {
+      composer.getToken = { @Sendable in try await TextRequests.shared.ask { request($0) } }
+    } else {
+      composer.token = options["token"]?.string
+    }
+    return composer
+  }
+}
+
+final class CalmLensReportDialogProps: ExpoSwiftUI.ViewProps {
+  @Field var open: Bool = false
+  /// The reasons, as JSON; the usual ones by default.
+  @Field var reasons: String?
+  @Field var noteMaxLength: Int = 1000
+  @Field var messages: [String: String] = [:]
+  @Field var theme: String?
+  var onCall = EventDispatcher()
+  var onClose = EventDispatcher()
+}
+
+struct CalmLensReportDialogView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
+  @ObservedObject var props: CalmLensReportDialogProps
+  @State private var presented = false
+
+  var body: some View {
+    let app = JSCallbacks(props.onCall)
+    let close = props.onClose
+    Color.clear
+      .calmLensReportDialog(
+        isPresented: $presented,
+        reasons: props.reasons.map { (parsed($0).array ?? []).compactMap(ReportReason.init(json:)) },
+        noteMaxLength: props.noteMaxLength,
+        messages: CalmLensMessages.report.with(props.messages),
+        onReport: { try await app.call("onReport", .object(["reason": .string($0.reason), "note": .string($0.note)])) },
+        onClose: { close() }
+      )
+      .calmLensStyle(style(props.theme))
+      .onAppear { presented = props.open }
+      .onChange(of: props.open) { presented = $0 }
+  }
+}
+
+final class CalmLensPhotoEditorProps: ExpoSwiftUI.ViewProps {
+  /// The saved photos, as JSON.
+  @Field var photos: String = "[]"
+  @Field var uploaderId: String = ""
+  @Field var projectId: String?
+  @Field var maxPhotos: Int = 6
+  @Field var label: String?
+  @Field var disabled: Bool = false
+  @Field var accept: [String] = []
+  @Field var token: String?
+  @Field var requestsTokens: Bool = false
+  @Field var picksFiles: Bool = false
+  /// The callbacks the app gave.
+  @Field var callbacks: [String] = []
+  @Field var baseUrl: String?
+  @Field var cdnBaseUrl: String?
+  @Field var messages: [String: String] = [:]
+  @Field var theme: String?
+  @Field var autoSize: Bool = true
+  var onCall = EventDispatcher()
+  var onTokenRequest = EventDispatcher()
+  var onPickRequest = EventDispatcher()
+  var onAutoSize = EventDispatcher()
+}
+
+struct CalmLensPhotoEditorView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
+  @ObservedObject var props: CalmLensPhotoEditorProps
+
+  var body: some View {
+    let app = JSCallbacks(props.onCall, names: props.callbacks)
+    let request = SendableEventDispatcher(dispatch: props.onTokenRequest)
+    let pick = SendableEventDispatcher(dispatch: props.onPickRequest)
+    let accept = props.accept.isEmpty ? ["image/*"] : props.accept
+    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize, autoSize: props.autoSize) {
+      CalmLensPhotoEditor(
+        photos: (parsed(props.photos).array ?? []).compactMap(EditorPhoto.init(json:)),
+        uploaderId: props.uploaderId,
+        token: props.requestsTokens ? nil : props.token,
+        getToken: props.requestsTokens ? { @Sendable in try await TextRequests.shared.ask { request($0) } } : nil,
+        projectId: props.projectId,
+        maxPhotos: props.maxPhotos,
+        label: props.label,
+        disabled: props.disabled,
+        accept: accept.joined(separator: ","),
+        baseURL: props.baseUrl,
+        cdnBaseURL: props.cdnBaseUrl,
+        messages: CalmLensMessages.photos.with(props.messages),
+        uploaderMessages: CalmLensMessages.uploader.with(props.messages),
+        filePicker: props.picksFiles ? JSFilePicker(dispatch: { pick($0) }, multiple: true, accept: accept) : nil,
+        onAdd: app.has("onAdd") ? { upload in
+          try await app.call("onAdd", .object([
+            "assetId": .string(upload.assetId),
+            "decision": upload.decision.map(JSONValue.string) ?? .null,
+            "name": .string(upload.file.name),
+            "contentType": .string(upload.file.contentType),
+            "unmetFaceRequirement": .null,
+          ]))
+        } : nil,
+        onRemove: app.has("onRemove") ? { try await app.call("onRemove", .object(["id": .string($0.id)])) } : nil,
+        onReorder: app.has("onReorder") ? { try await app.call("onReorder", .object(["ids": .array($0.map(JSONValue.string))])) } : nil
+      )
+      .id([props.uploaderId, props.projectId ?? "", String(props.requestsTokens), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
+      .calmLensStyle(style(props.theme))
+    }
+  }
+}
+
+final class CalmLensReviewQueueProps: ExpoSwiftUI.ViewProps {
+  @Field var decisions: [String]?
+  @Field var coverMedia: Bool = true
+  @Field var noteMaxLength: Int = 1499
+  @Field var messages: [String: String] = [:]
+  @Field var theme: String?
+  @Field var autoSize: Bool = true
+  var onCall = EventDispatcher()
+  var onAutoSize = EventDispatcher()
+}
+
+struct CalmLensReviewQueueView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
+  @ObservedObject var props: CalmLensReviewQueueProps
+
+  var body: some View {
+    let app = JSCallbacks(props.onCall)
+    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize, autoSize: props.autoSize) {
+      CalmLensReviewQueue(
+        decisions: props.decisions?.compactMap(ReviewQueueDecision.init(rawValue:)) ?? ReviewQueueDecision.allCases,
+        coverMedia: props.coverMedia,
+        noteMaxLength: props.noteMaxLength,
+        messages: CalmLensMessages.queue.with(props.messages),
+        load: { ReviewQueuePage(json: try await app.call("load", .object(["cursor": $0.map(JSONValue.string) ?? .null]))) },
+        onDecide: { item, verdict in
+          try await app.call("onDecide", .object([
+            "id": .string(item.id), "decision": .string(verdict.decision.rawValue), "note": .string(verdict.note),
+          ]))
+        }
+      )
       .calmLensStyle(style(props.theme))
     }
   }

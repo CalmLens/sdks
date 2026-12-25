@@ -49,6 +49,14 @@ public struct CalmLensMessages: Sendable, Equatable {
   public static let composer = load("composer")
   /// The standalone document, spreadsheet and video viewers' defaults.
   public static let viewer = load("viewer")
+  /// The chat's defaults.
+  public static let chat = load("chat")
+  /// The report dialog's defaults.
+  public static let report = load("report")
+  /// The photo editor's defaults. Its uploads show the uploader's.
+  public static let photos = load("photos")
+  /// The review queue's defaults.
+  public static let queue = load("queue")
 
   private static func load(_ view: String) -> CalmLensMessages {
     guard let url = resources.url(forResource: "ui-messages", withExtension: "json"), let data = try? Data(contentsOf: url),

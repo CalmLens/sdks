@@ -45,7 +45,11 @@ import ViewInspector
     let liveSocket = LiveSocket()
     await HumanPasses.shared.reset()
 
-    let view: AnyView
+    let app = AppAnswers(props)
+    // Draws the case's view again with other props, as an app does with new data.
+    var redraw: (([String: JSONValue]) -> AnyView)?
+    var shown = props
+    var view: AnyView
     var listening: Task<Void, Never>?
     defer { listening?.cancel() }
     switch c["view"]?.string {
@@ -85,6 +89,53 @@ import ViewInspector
       view = AnyView(PickerContent(model: model, messages: .uploader, imageLoader: NoImages()) { source in
         Task { model.upload(await picker.pick(from: source, multiple: model.multiple, accept: model.types.contentTypes)) }
       })
+    case "chat":
+      let model = ChatModel()
+      redraw = { props in
+        var chat = ChatConfiguration(items: props.array("items").compactMap(ChatItem.init(json:)), hasOlder: props["hasOlder"]?.bool ?? false,
+          typing: props.array("typing").compactMap(\.string), disabled: props["disabled"]?.bool ?? false, messages: .chat)
+        if app.has("onSend") { chat.onSend = { try app.call("onSend", ["text": .string($0.text)]) } }
+        if app.has("onRetry") { chat.onRetry = { try app.call("onRetry", ["id": .string($0.id)]) } }
+        if app.has("onReveal") { chat.onReveal = { try app.call("onReveal", ["id": .string($0.id)]).map(ChatRevealed.init(json:)) } }
+        if app.has("onReport") { chat.onReport = { _ = try? app.call("onReport", ["id": .string($0.id)]) } }
+        if app.has("onLoadOlder") { chat.onLoadOlder = { try app.call("onLoadOlder", [:]) } }
+        if app.has("onTyping") { chat.onTyping = { _ = try? app.call("onTyping", [:]) } }
+        chat.composer = CalmLensChat.composer(ChatComposerOptions(), chat)
+        return AnyView(ChatContent(model: model, configuration: chat, imageLoader: NoImages()))
+      }
+      view = redraw!(props)
+    case "report":
+      let reasons = props["reasons"]?.array?.compactMap(ReportReason.init(json:)) ?? ReportReason.defaults()
+      view = AnyView(ReportContent(model: ReportModel(), configuration: ReportConfiguration(subject: props.string("subject"), reasons: reasons,
+        noteMaxLength: 1000, messages: .report, onReport: {
+          try app.call("onReport", ["reason": .string($0.reason), "note": .string($0.note), "subject": $0.subject.map(JSONValue.string) ?? .null])
+        }, onClose: { _ = try? app.call("onClose", [:]) })))
+    case "photos":
+      let model = PhotoEditorModel(client: try CalmLensAppClient(uploaderId: props.string("uploaderId")!, token: props.string("uploadToken"),
+        baseURL: baseURL, humanCheck: humanCheck, transport: script, retryBaseDelay: 0))
+      redraw = { props in
+        var editor = PhotoEditorConfiguration(photos: props.array("photos").compactMap(EditorPhoto.init(json:)),
+          maxPhotos: props["maxPhotos"]?.int ?? 6, disabled: false, messages: .photos, uploaderMessages: .uploader)
+        if app.has("onAdd") { editor.onAdd = { try app.call("onAdd", ["assetId": .string($0.assetId)]) } }
+        if app.has("onRemove") { editor.onRemove = { try app.call("onRemove", ["id": .string($0.id)]) } }
+        if app.has("onReorder") { editor.onReorder = { try app.call("onReorder", ["ids": .array($0.map(JSONValue.string))]) } }
+        let configuration = editor
+        return AnyView(PhotoEditorContent(model: model, uploads: model.uploads, configuration: configuration, imageLoader: NoImages()) {
+          Task { model.add(await picker.pick(from: .photos, multiple: true, accept: [.image]), configuration) }
+        })
+      }
+      view = redraw!(props)
+    case "queue":
+      let model = ReviewQueueModel()
+      let queue = ReviewQueueConfiguration(
+        decisions: props["decisions"]?.array?.compactMap { $0.string.flatMap(ReviewQueueDecision.init(rawValue:)) } ?? ReviewQueueDecision.allCases,
+        coverMedia: true, noteMaxLength: 1499, messages: .queue,
+        load: { ReviewQueuePage(json: try app.call("load", ["cursor": $0.map(JSONValue.string) ?? .null]) ?? .null) },
+        onDecide: {
+          try app.call("onDecide", ["id": .string($0.id), "decision": .string($1.decision.rawValue), "note": .string($1.note)])
+        })
+      Task { await model.start(queue) }
+      view = AnyView(ReviewQueueContent(model: model, configuration: queue, imageLoader: NoImages()))
     default:
       Issue.record("Unknown view in \(name)")
       return
@@ -101,6 +152,16 @@ import ViewInspector
         let id = typed["id"]!.string!
         let found = try await waitFor(view, "\(id) to exist", script) { $0 != nil }(id)
         try found.textField().setInput(typed["text"]!.string!)
+      } else if let changes = step["set"]?.object {
+        shown.merge(changes) { $1 }
+        guard let redraw else { Issue.record("\(name) can't be given new props"); return }
+        view = redraw(shown)
+      } else if let called = step["called"] {
+        let callback = called["callback"]!.string!
+        try await waitUntil("\(callback) to be called as \(called), not \(app.calls[callback] ?? [])", script) {
+          let calls = app.calls[callback] ?? []
+          return (called["times"]?.int.map { $0 == calls.count } ?? true) && (called["with"].map { $0 == calls.last } ?? true)
+        }
       } else if let live = step["live"] {
         try await waitUntil("the live connection", script) { liveSocket.url != nil }
         let url = try #require(URLComponents(url: liveSocket.url!, resolvingAgainstBaseURL: false))
@@ -175,6 +236,32 @@ import ViewInspector
   @MainActor final class Choices {
     var chosen: [String]?
     var cancelled = 0
+  }
+
+  /// The app's side of a view on its own data: records each callback and gives the case's answers.
+  @MainActor final class AppAnswers {
+    struct Refusal: LocalizedError { let errorDescription: String? }
+
+    private(set) var calls: [String: [JSONValue]] = [:]
+    private let callbacks: [String]
+    private let answers: JSONValue?
+
+    init(_ props: [String: JSONValue]) {
+      callbacks = props.array("callbacks").compactMap(\.string)
+      answers = props["answers"]
+    }
+
+    /// Whether the app gave the view this callback.
+    func has(_ callback: String) -> Bool { callbacks.contains(callback) }
+
+    @discardableResult func call(_ callback: String, _ payload: [String: JSONValue]) throws -> JSONValue? {
+      calls[callback, default: []].append(.object(payload))
+      let given = answers?[callback]?.array ?? []
+      let index = calls[callback]!.count - 1
+      guard given.indices.contains(index) else { return nil }
+      if let failure = given[index]["fails"] { throw Refusal(errorDescription: failure.string) }
+      return given[index]["returns"]
+    }
   }
 
   struct Failure: Error, CustomStringConvertible { let description: String }

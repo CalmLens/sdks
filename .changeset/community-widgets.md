@@ -2,7 +2,7 @@
 "calmlens": minor
 ---
 
-Four preview widgets, for React, Vue, Svelte and web components:
+Four preview widgets, for React, Vue, Svelte, web components, SwiftUI, Jetpack Compose and React Native:
 
 - `CalmLensChat` shows a conversation and message box on your own chat service, with held, covered and refused messages handled.
 - `CalmLensReportDialog` asks what's wrong with a post, message or person.

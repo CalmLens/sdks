@@ -67,7 +67,7 @@ public struct URLSessionImageLoader: CalmLensImageLoader {
     return loaded.map(toSwiftUIImage)
   }
 
-  private nonisolated static func decodeImage(from data: Data, maxPixelSize: Int) -> PlatformImage? {
+  nonisolated static func decodeImage(from data: Data, maxPixelSize: Int) -> PlatformImage? {
     if let source = CGImageSourceCreateWithData(data as CFData, nil) {
       let options: [CFString: Any] = [
         kCGImageSourceCreateThumbnailFromImageAlways: true,

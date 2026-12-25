@@ -18,12 +18,12 @@ import Testing
     let messages = try Self.load("ui-messages.json")
 
     let widgets = try #require(contract["widgets"]?.array)
-    #expect(widgets.count == 11)
+    #expect(widgets.count == 15)
     let appClients = try #require(contract["appClients"]?.array)
     #expect(appClients.count == 3)
 
     let forbidden = try Regex(#"\b(this site|on this site|from this page|click to|drag and drop)\b"#).ignoresCase()
-    for domain in ["comments", "reviews", "uploader", "composer", "viewer"] {
+    for domain in ["comments", "reviews", "uploader", "composer", "viewer", "chat", "report", "photos", "queue"] {
       let map = try #require(messages[domain]?.object)
       #expect(!map.isEmpty)
       for (key, value) in map {
@@ -43,6 +43,10 @@ import Testing
     #expect(!CalmLensMessages.viewer["previousRows"].isEmpty)
     #expect(!CalmLensMessages.viewer["nextRows"].isEmpty)
     #expect(!CalmLensMessages.viewer["documentFailed"].isEmpty)
+    #expect(CalmLensMessages.chat.has("sendFailed"))
+    #expect(CalmLensMessages.report.has("reasonRequired"))
+    #expect(CalmLensMessages.photos.has("saveFailed"))
+    #expect(CalmLensMessages.queue.has("decideFailed"))
   }
 
   @Test func spreadsheetAndMediaViewsMatchContractDefaults() throws {
