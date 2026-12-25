@@ -392,7 +392,7 @@ module CalmLens
   end
   class PostAttachment < Model
     def asset_id: () -> String
-    def type: () -> ("image" | "video")
+    def type: () -> ("image" | "video" | "audio")
     def url: () -> String
     def preview_url: () -> String
   end

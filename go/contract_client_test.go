@@ -562,6 +562,8 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Threads.Retrieve(ctx, into[ThreadIDOptions](t, args)))
 	case "threads.update":
 		return one(c.Threads.Update(ctx, into[UpdateThreadOptions](t, args)))
+	case "threads.delete":
+		return fixtureCall{}, c.Threads.Delete(ctx, into[ThreadIDOptions](t, args))
 	case "posts.list":
 		return one(c.Posts.List(ctx, into[ListPostsOptions](t, args)))
 	case "posts.iterate":

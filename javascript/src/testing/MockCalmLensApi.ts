@@ -62,16 +62,21 @@ import {
   assetGrantTransformHash,
   decodeApiKeyAssetGrantPayload,
   SIGNED_ASSET_URL_MAX_TTL_SECONDS,
+  signAssetGrant,
   signTransform,
   TRANSFORM_SIGNATURE_PARAM,
 } from "../contract/AssetUrlSigning.js";
+import type { WidgetAuthorSession } from "../contract/Author.js";
 import { type ClientAsset, clientAssetKind } from "../contract/ClientAssets.js";
 import {
+  CLIENT_TOKEN_DEFAULT_TTL_SECONDS,
   CLIENT_TOKEN_MAX_TTL_SECONDS,
   type ClientTokenClaims,
   clientTokenAcceptsType,
   decodeClientToken,
   parseClientTokenAccept,
+  signClientToken,
+  verifyClientTokenSignature,
 } from "../contract/ClientToken.js";
 import { CUSTOM_DOMAINS_MAX_PER_PROJECT, isCalmLensHostname } from "../contract/CustomDomain.js";
 import {
@@ -79,12 +84,17 @@ import {
   DISCUSSION_IMPORT_MAX_LINES,
   DISCUSSION_SORTS,
   type DiscussionSettings,
+  POST_ATTACHMENT_MAX_BYTES,
+  POST_MAX_DEPTH,
+  POST_REPORT_REASON_MAX_LENGTH,
   POST_STATUSES,
   ratingSummaryFromBuckets,
+  type WidgetPost,
+  type WidgetPostPage,
 } from "../contract/Discussions.js";
 import type { TypedEvent } from "../contract/Event.js";
 import type { Folder } from "../contract/Folder.js";
-import { type IdPrefix, isId } from "../contract/Ids.js";
+import { type IdPrefix, isId, newId } from "../contract/Ids.js";
 import { stringifyJsonCanonical } from "../contract/JsonUtils.js";
 import { VIEWER_CLAIMS_SCHEMA } from "../contract/Jurisdiction.js";
 import { CLASSIFICATION_CATEGORIES } from "../contract/ModerationCategories.js";
@@ -221,6 +231,7 @@ const MOCK_OPERATIONS = [
   "threads.retrieve",
   "threads.create",
   "threads.update",
+  "threads.delete",
   "posts.list",
   "posts.retrieve",
   "posts.update",
@@ -403,6 +414,8 @@ export interface MockCalmLensApiOptions {
 export interface MockAppSession {
   uploader: MockUploader;
   uploads: Set<string>;
+  /** Refuses uploaders the project doesn't have, instead of using `uploader`'s settings. */
+  configuredOnly?: boolean;
 }
 
 /** A lens as `ensureLenses` sends it. */
@@ -446,6 +459,7 @@ const MOCK_API_KEY_ACTOR = { type: "api-key", id: MOCK_API_KEY_ID } as const;
 /** The actor of a reviewer's decision through the `decide` test hook. */
 const MOCK_REVIEWER_ACTOR = { type: "user", id: null } as const;
 const AUTOMATED_ACTOR = { type: "automated", id: null } as const;
+const SYSTEM_ACTOR = { type: "system", id: null } as const;
 /** The history actor of the mock's API key: mock keys have no name. */
 const MOCK_API_KEY_HISTORY_ACTOR = { type: "api-key", id: MOCK_API_KEY_ID, name: null } as const;
 /** The history actor of the `decide` test hook's reviewer. */
@@ -1383,6 +1397,34 @@ const readDecision = (body: Record<string, unknown>, decisions: readonly MockRev
   };
 };
 
+type MockPostAttachment = { assetId: string; type: "image" | "video" | "audio" };
+
+/** Messages in a page of a private thread. */
+const PRIVATE_THREAD_PAGE_SIZE = 50;
+const PRIVATE_THREAD_CONTEXT_POSTS = 10;
+const PRIVATE_ATTACHMENT_URL_TTL_MS = 60 * 60 * 1000;
+const AUTHOR_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+const readBearer = (request: MockRequest): string | undefined =>
+  request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+
+/** The thread a widget's request names by key; `more` are the other fields it may send. */
+const readThreadReference = (
+  value: unknown,
+  more: readonly string[],
+): { key: string; namespace?: string } => {
+  const thread = checkObject(value, "thread");
+  rejectUnknownKeys(thread, "thread", ["key", "namespace", ...more]);
+  if (thread.visibility !== undefined)
+    checkEnum(thread.visibility, "thread.visibility", ["private"]);
+  return {
+    key: checkString(thread.key, "thread.key", 1, THREAD_KEY_MAX_LENGTH),
+    ...(thread.namespace !== undefined && {
+      namespace: checkString(thread.namespace, "thread.namespace", 1, 64),
+    }),
+  };
+};
+
 /** A discussion post as the mock keeps it (`StoredDiscussionPost` without fields the mock has no use for). */
 type MockPost = {
   id: string;
@@ -1391,6 +1433,13 @@ type MockPost = {
   parentId: string | null;
   depth: number;
   authorId: string;
+  /** The upload a member's post was moderated as; null for an imported post. */
+  assetId: string | null;
+  attachments: MockPostAttachment[];
+  /** Whether the author's session said they are a confirmed adult when they posted. */
+  authorAgeConfirmed: boolean;
+  /** Whether only confirmed adults may open the covered post. */
+  ageRestricted: boolean;
   body: string;
   title: string | null;
   rating: number | null;
@@ -1601,11 +1650,11 @@ const checkAuthorId = (value: unknown, path: string): string => {
   return value;
 };
 
-/** A private thread's members: 1 to 100 author IDs, each listed once. */
-const checkThreadMembers = (members: unknown): string[] => {
+/** A private thread's members: up to 100 author IDs, each listed once, and at least `min`. */
+const checkThreadMembers = (members: unknown, min: 0 | 1): string[] => {
   if (!Array.isArray(members)) throw invalidField("validation/invalid-type", "members", members);
   const ids = members.map((member, index) => checkAuthorId(member, `members.${index}`));
-  if (ids.length < 1) throw invalidField("validation/too-small", "members", members);
+  if (ids.length < min) throw invalidField("validation/too-small", "members", members);
   if (ids.length > PRIVATE_THREAD_MAX_MEMBERS)
     throw invalidField("validation/too-big", "members", members);
   if (new Set(ids).size !== ids.length)
@@ -1977,7 +2026,11 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
         : ["hashLists.delete"];
   }
   if (root === "threads" && id !== undefined)
-    return method === "GET" ? ["threads.retrieve"] : ["threads.update"];
+    return method === "GET"
+      ? ["threads.retrieve"]
+      : method === "PATCH"
+        ? ["threads.update"]
+        : ["threads.delete"];
   if (root === "posts" && action === "decisions") return ["posts.decide"];
   if (root === "posts" && id !== undefined)
     return method === "GET" ? ["posts.retrieve"] : ["posts.update"];
@@ -2089,6 +2142,8 @@ interface UploadFields {
   externalUrl?: string;
   folderId?: string;
   uploaderId?: string;
+  /** Whether a reviewer must decide the upload before what it holds shows. */
+  reviewHold?: boolean;
   /** The website to fetch, for URL submissions. */
   url?: string;
   contentType?: string;
@@ -2143,7 +2198,8 @@ export class MockCalmLensApi {
   grants: PermissionGrant[];
   readonly calls: Array<{ call: MockCalmLensCall; operations: MockCalmLensOperation[] }> = [];
   private readonly options: MockCalmLensApiOptions;
-  /** The CDN base URL of the client sending the current request, for the URLs it signs. */
+  /** The CDN base URL of the client that sent the latest request, for attachments' URLs. */
+  private cdnBaseUrl = "";
   private readonly lenses = new Map<string, Lens>();
   private readonly eventFeed: TypedEvent[] = [];
   /** The nonces of the signed upload tokens that created an asset: each token uploads one. */
@@ -2307,6 +2363,7 @@ export class MockCalmLensApi {
     // Like the API: each event about an asset takes the asset's next number; others have none.
     const sequence = assetId ? (this.assetEventSequences.get(assetId) ?? 0) + 1 : null;
     if (assetId && sequence !== null) this.assetEventSequences.set(assetId, sequence);
+    if (assetId && this.postsByAsset.has(assetId)) this.changedPostAssets.add(assetId);
     const event = {
       id: this.createId("evt"),
       projectId: this.projectId,
@@ -2401,7 +2458,11 @@ export class MockCalmLensApi {
       throw this.toError(failure);
     }
     const waiting = this.pendingReviewOf(asset);
-    if (!waiting) return this.toPublished(await this.recordDecision(asset, decision));
+    if (!waiting) {
+      const decided = await this.recordDecision(asset, decision);
+      await this.syncPosts();
+      return this.toPublished(decided);
+    }
     // Like the review queue (HumanReviewApi.ts): agreeing with the asset's decision, or deciding
     // one still undecided, only records the review; a purge or a changed decision applies. Either
     // way the review is complete.
@@ -2441,6 +2502,7 @@ export class MockCalmLensApi {
       { decision, applied, note: null, categories: [] },
       "reviewer",
     );
+    await this.syncPosts();
     return this.toPublished(stored);
   }
 
@@ -2467,7 +2529,9 @@ export class MockCalmLensApi {
     if (settled === undefined && asset.type === "bundle") {
       await this.completeBundleChildren(asset);
     }
-    return this.toPublished(await this.moderateStored(asset, "complete", settled));
+    const completed = await this.moderateStored(asset, "complete", settled);
+    await this.syncPosts();
+    return this.toPublished(completed);
   }
 
   /**
@@ -2734,12 +2798,14 @@ export class MockCalmLensApi {
     if (this.completesProcessing) {
       try {
         await this.completeQueued();
+        await this.syncPosts();
       } catch (error) {
         throw { [MOCK_DIRECT_ERROR]: error };
       }
     }
     const started = this.elapsedMs();
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    this.cdnBaseUrl = endpoints.cdnBaseUrl;
     const cdn = url.startsWith(`${endpoints.cdnBaseUrl}/`);
     const base = cdn ? endpoints.cdnBaseUrl : endpoints.baseUrl;
     if (!url.startsWith(`${base}/`)) {
@@ -2797,6 +2863,7 @@ export class MockCalmLensApi {
       response = cdn
         ? await this.serveCdn(request)
         : await this.answer(request, operations[0], session);
+      await this.syncPosts();
     } catch (error) {
       throw { [MOCK_DIRECT_ERROR]: error };
     }
@@ -2927,7 +2994,9 @@ export class MockCalmLensApi {
         (!headers.has("x-api-key") &&
           Boolean(headers.get("authorization")) &&
           ["assets", "folders", "assets/search"].includes(request.segments.slice(2).join("/"))));
-    const isUploaderUpload = request.segments[0] === "uploaders";
+    // These carry a client token or an author's session instead.
+    const isUploaderUpload =
+      request.segments[0] === "uploaders" || request.segments[0] === "discussions";
     if (!isUploaderUpload && !isClientProjectRoute && headers.get("x-api-key") !== this.apiKey) {
       return this.failureResponse(fail(API_ERROR_CODES.API_KEY_INVALID), url);
     }
@@ -2989,7 +3058,7 @@ export class MockCalmLensApi {
             "Idempotent-Replayed": "true",
           });
         }
-        return this.response(saved.status, saved.body, url, {
+        return this.response(saved.status, saved.status === 204 ? null : saved.body, url, {
           "Content-Type": "application/json",
           "Idempotent-Replayed": "true",
         });
@@ -3012,12 +3081,14 @@ export class MockCalmLensApi {
     if (key !== undefined) {
       this.idempotentResults.set(key, { fingerprint, status: finalStatus, body: json });
     }
+    if (finalStatus === 204) return this.response(204, null, url, {});
     return this.response(finalStatus, json, url, { "Content-Type": "application/json" });
   }
 
   private async route(request: MockRequest, session?: MockAppSession): Promise<Answer> {
     const { method, segments } = request;
     const [root, id, action, ...rest] = segments;
+    if (root === "discussions") return this.discussionRoute(request);
     if (root === "projects") {
       if (id !== this.projectId) throw fail(API_ERROR_CODES.API_KEY_PROJECT_MISMATCH);
       const route = segments.slice(2).join("/");
@@ -3135,7 +3206,7 @@ export class MockCalmLensApi {
           case "PATCH":
             return [200, await this.updateAuthor(itemId, this.json(request))];
           case "DELETE":
-            return [200, this.deleteAuthor(itemId)];
+            return [200, await this.deleteAuthor(itemId)];
         }
       }
       if (collection === "authors" && itemId !== undefined && more.length === 0) {
@@ -3146,9 +3217,9 @@ export class MockCalmLensApi {
           return [200, await this.toAuthor(this.findAuthor(itemId))];
         if (itemAction === "profile" && method === "PATCH")
           return [200, await this.updateAuthorProfile(itemId, this.json(request))];
-        // The mock keeps no comments sessions, so there is none to end.
         if (itemAction === "sessions" && method === "DELETE") {
           this.findAuthor(itemId);
+          this.endAuthorSessions(itemId);
           return [200, {}];
         }
       }
@@ -3324,9 +3395,13 @@ export class MockCalmLensApi {
     if (root === "threads" && id !== undefined && !action) {
       if (method === "GET") return [200, this.toThread(this.findThread(id))];
       if (method === "PATCH") return [200, this.updateThread(id, this.json(request))];
+      if (method === "DELETE") {
+        await this.deleteThread(id);
+        return [200, {}];
+      }
     }
     if (root === "posts" && id !== undefined && action === "decisions" && method === "POST")
-      return [200, this.decidePost(id, this.json(request))];
+      return [200, await this.decidePost(id, this.json(request))];
     if (root === "posts" && id !== undefined && !action) {
       if (method === "GET") return [200, this.toPost(this.findPost(id))];
       if (method === "PATCH") return [200, this.updatePost(id, this.json(request))];
@@ -3646,7 +3721,9 @@ export class MockCalmLensApi {
           threadUrl: thread?.url ?? null,
           parentId: post.parentId,
           body: post.body,
-          attachments: [],
+          attachments: post.attachments.map((attachment) =>
+            this.attachmentAt(attachment, attachment.assetId),
+          ),
           status: post.status,
           createdAt: post.createdAt,
           editedAt: post.editedAt,
@@ -3658,11 +3735,16 @@ export class MockCalmLensApi {
 
   /**
    * `DELETE /projects/:projectId/authors/:authorId`: the author goes, and their discussion posts
-   * become deleted placeholders with no text.
+   * become deleted placeholders with no text or uploaded content. Their sessions end and they leave
+   * their private threads.
    */
-  private deleteAuthor(authorId: string): Record<string, never> {
+  private async deleteAuthor(authorId: string): Promise<Record<string, never>> {
     this.findAuthor(authorId);
     this.authors.delete(authorId);
+    this.endAuthorSessions(authorId);
+    for (const thread of this.threads.values())
+      if (thread.members.includes(authorId))
+        thread.members = thread.members.filter((member) => member !== authorId);
     const now = this.now();
     for (const post of this.posts.values()) {
       if (post.authorId !== authorId || post.status === "deleted") continue;
@@ -3674,6 +3756,14 @@ export class MockCalmLensApi {
         updatedAt: now,
         revision: post.revision + 1,
       });
+      const asset = post.assetId ? await this.databaseStorage.getAsset(post.assetId) : undefined;
+      if (!asset) continue;
+      for (const id of [asset.id, ...(await this.descendantIds(asset))]) {
+        const upload = await this.databaseStorage.getAsset(id);
+        if (!upload) continue;
+        const unowned = await this.databaseStorage.updateAsset({ ...upload, authorId: null });
+        await this.removeContent(unowned);
+      }
     }
     return {};
   }
@@ -3807,10 +3897,10 @@ export class MockCalmLensApi {
   }
 
   // Platform settings, discussion threads, posts and authors live in memory, as the API keeps them in
-  // DiscussionModel.ts & AuthorModel.ts. Posts come only from imports: the mock has no widget.
+  // DiscussionModel.ts & AuthorModel.ts. Posts come from imports and from private threads' members.
   // Counts (`postCount`, `replyCount`, `publishedPosts`) are counted when read; a post counts when
-  // readers can see it (`published` or `limited`). Imports ignore `classify` (no post has an
-  // upload), keep each line's status and record no likes, so a restored post is published.
+  // readers can see it (`published` or `limited`). Imports ignore `classify` (no imported post has
+  // an upload), keep each line's status and record no likes, so a restored one is published.
 
   private readonly threads = new Map<
     string,
@@ -4244,6 +4334,10 @@ export class MockCalmLensApi {
         parentId: parent?.id ?? null,
         depth: parent ? parent.depth + 1 : 0,
         authorId: author.authorId,
+        assetId: null,
+        attachments: [],
+        authorAgeConfirmed: false,
+        ageRestricted: false,
         body: status === "deleted" ? "" : line.body,
         title: status === "deleted" || parent ? null : line.title,
         rating: status === "deleted" || parent ? null : line.rating,
@@ -4430,7 +4524,7 @@ export class MockCalmLensApi {
     const key = checkString(body.key, "key", 1, THREAD_KEY_MAX_LENGTH);
     const visibility = body.visibility === undefined ? "public" : body.visibility;
     checkEnum(visibility, "visibility", ["public", "private"]);
-    const members = body.members === undefined ? undefined : checkThreadMembers(body.members);
+    const members = body.members === undefined ? undefined : checkThreadMembers(body.members, 1);
     const title = body.title === undefined ? null : checkThreadTitle(body.title, "title");
     const url = body.url === undefined ? null : checkHttpUrl(body.url, "url");
     const premoderation = body.premoderation ?? null;
@@ -4476,7 +4570,7 @@ export class MockCalmLensApi {
   private updateThread(threadId: string, body: Record<string, unknown>): DiscussionThread {
     rejectUnknownKeys(body, "", ["status", "premoderation", "title", "url", "members", "revision"]);
     const { status, premoderation, title, url, revision } = body;
-    const members = body.members === undefined ? undefined : checkThreadMembers(body.members);
+    const members = body.members === undefined ? undefined : checkThreadMembers(body.members, 0);
     if (status !== undefined && status !== "open" && status !== "closed")
       throw invalidField("validation/invalid-value", "status", status);
     if (premoderation !== undefined && premoderation !== null)
@@ -4531,12 +4625,13 @@ export class MockCalmLensApi {
       title: post.status === "deleted" ? null : post.title,
       rating: post.status === "deleted" ? null : post.rating,
       verified: post.status === "deleted" ? false : post.verified,
-      // The mock takes no attachments: every post is its text alone.
-      attachments: [],
+      attachments: post.attachments.map((attachment) =>
+        this.attachmentAt(attachment, attachment.assetId),
+      ),
       status: post.status,
       removedBy: post.removedBy,
       removal: post.removal,
-      assetId: null,
+      assetId: post.assetId,
       featured: post.featured,
       likes: post.likes,
       replyCount,
@@ -4572,16 +4667,22 @@ export class MockCalmLensApi {
   }
 
   /**
-   * `POST /posts/:postId/decisions`: the mock's posts are imported without an asset, so the
-   * decision is kept on the post itself.
+   * `POST /posts/:postId/decisions`: decides the post's upload, which the post follows. An imported
+   * post has none, so its decision is kept on the post itself.
    */
-  private decidePost(postId: string, body: Record<string, unknown>): DiscussionPost {
+  private async decidePost(postId: string, body: Record<string, unknown>): Promise<DiscussionPost> {
     const { decision, note, categories, reason } = readDecision(
       body,
       REVIEW_DECISIONS.filter((option) => option !== "purged"),
     );
     const post = this.findPost(postId);
     if (post.status === "deleted") throw fail(API_ERROR_CODES.POST_NOT_FOUND);
+    const asset = post.assetId ? await this.databaseStorage.getAsset(post.assetId) : undefined;
+    if (asset && !asset.trashedAt) {
+      await this.decideAsset(asset.id, body);
+      await this.syncPosts();
+      return this.toPost(post);
+    }
     const status =
       decision === "allowed" ? "published" : decision === "limited" ? "limited" : "removed";
     if (status === post.status) throw fail(API_ERROR_CODES.ASSET_DECISION_UNCHANGED);
@@ -4636,6 +4737,838 @@ export class MockCalmLensApi {
         { key: "author-id", value: post.authorId },
       ],
     } as MockEventInput);
+  }
+
+  // ---- Private threads for their members --------------------------------------------------
+  // What the comments and chat widgets call under `/discussions/:projectId`, with an author's
+  // session instead of the API key. The mock serves private threads this way: signing in, listing,
+  // posting with attachments, opening, reporting and deleting. It has no live connection, human
+  // check, rate limits or origin check.
+
+  /** Each session's author and when it ends. */
+  private readonly authorSessions = new Map<
+    string,
+    { authorId: string; expiresAt: number; ageConfirmed: boolean }
+  >();
+  /** The upload tokens `startAttachments` gave out: only they upload attachments. */
+  private readonly attachmentTokens = new Set<string>();
+  /** The post each attachment bundle was started for. */
+  private readonly attachmentPosts = new Map<string, string>();
+  /** The post each decided upload belongs to. */
+  private readonly postsByAsset = new Map<string, string>();
+  /** Uploads of posts whose latest event may have changed their post. */
+  private readonly changedPostAssets = new Set<string>();
+  /** Post uploads that wait for a reviewer before they show, whatever their decision. */
+  private readonly heldUploads = new Set<string>();
+  private readonly postEventSequences = new Map<string, number>();
+  private readonly postCountSequences = new Map<string, number>();
+  private attachmentUploaderId: string | null = null;
+  private postSync: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Answers an app's or browser's request (see `MockCalmLensServerClient.fetchApi`): the URL's
+   * path is read under the client's base URL whatever its origin, so a test server can pass on the
+   * paths it receives.
+   */
+  async fetchApi(
+    url: string,
+    init: RequestInit | undefined,
+    endpoints: MockEndpoints,
+    session: MockAppSession,
+  ): Promise<Response> {
+    const headers = new Headers(init?.headers);
+    const cors = {
+      "Access-Control-Allow-Origin": headers.get("origin") ?? "*",
+      Vary: "Origin",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+      "Access-Control-Allow-Headers":
+        headers.get("access-control-request-headers") ?? "Content-Type, Authorization",
+      "Access-Control-Max-Age": "86400",
+    };
+    if (init?.method?.toUpperCase() === "OPTIONS") {
+      return new Response(null, { status: 204, headers: cors });
+    }
+    const { pathname, search } = new URL(url, endpoints.baseUrl);
+    const basePath = new URL(endpoints.baseUrl).pathname.replace(/\/+$/, "");
+    let response: Response;
+    if (pathname.startsWith(`${basePath}/`)) {
+      const target = `${endpoints.baseUrl}${pathname.slice(basePath.length)}${search}`;
+      try {
+        response = await this.handle(target, init, endpoints, session);
+      } catch (error) {
+        const direct = error as { [MOCK_DIRECT_ERROR]?: unknown } | undefined;
+        throw direct?.[MOCK_DIRECT_ERROR] ?? error;
+      }
+    } else {
+      response = this.failureResponse(
+        fail(API_ERROR_CODES.REQUEST_ROUTE_NOT_FOUND, {
+          message: `${pathname} isn't under the client's base URL, whose path is ${basePath}`,
+        }),
+        url,
+      );
+    }
+    for (const [name, value] of Object.entries(cors)) response.headers.set(name, value);
+    return response;
+  }
+
+  private async discussionRoute(request: MockRequest): Promise<Answer> {
+    const { method, segments, query } = request;
+    const [, projectId, ...path] = segments;
+    if (projectId !== this.projectId) throw fail(API_ERROR_CODES.PROJECT_NOT_FOUND);
+    const { discussions } = this.toProjectSettings().settings;
+    if (!discussions.enabled) throw fail(API_ERROR_CODES.DISCUSSIONS_DISABLED);
+    const [root, id, action] = path;
+    switch (`${method} ${root}`) {
+      case "POST sessions":
+        if (id === "sso" && !action)
+          return [200, await this.startAuthorSession(this.json(request), discussions)];
+        break;
+      case "DELETE sessions":
+        if (id === "current" && !action) {
+          const token = readBearer(request);
+          const session = token && this.authorSessions.get(token);
+          if (session) this.endAuthorSessions(session.authorId);
+          return [204, undefined];
+        }
+        break;
+      case "POST post-attachments":
+        if (!id) return [200, await this.startPostAttachments(request)];
+        break;
+      case "GET posts":
+        if (!id) return [200, await this.listThreadPosts(query, this.readAuthorSession(request))];
+        if (!action) return [200, await this.openPost(id, request)];
+        break;
+      case "POST posts":
+        if (!id) return [201, await this.createPost(request)];
+        if (action === "reports") return [200, await this.reportPost(id, request)];
+        break;
+      case "DELETE posts":
+        if (id && !action) return [200, this.deleteOwnPost(id, this.requireAuthorSession(request))];
+        break;
+    }
+    throw fail(API_ERROR_CODES.REQUEST_ROUTE_NOT_FOUND, {
+      message: `The mock has no route for ${method} /${segments.join("/")}`,
+    });
+  }
+
+  /** Exchanges an author token the project's API key signed for a session. */
+  private async startAuthorSession(body: Record<string, unknown>, discussions: DiscussionSettings) {
+    rejectUnknownKeys(body, "", ["token", "silent"]);
+    const token = body.token;
+    if (typeof token !== "string") throw invalidField("validation/invalid-type", "token", token);
+    if (!discussions.signIn.sso)
+      throw fail(API_ERROR_CODES.AUTHOR_SIGN_IN_DISABLED, { details: { method: "sso" } });
+    const decoded = decodeClientToken(token);
+    const now = this.now();
+    if (
+      !decoded ||
+      decoded.claims.p !== this.projectId ||
+      decoded.claims.e > now + CLIENT_TOKEN_MAX_TTL_SECONDS * 1000 + GRANT_CLOCK_SKEW_MS ||
+      !(await verifyClientTokenSignature(
+        decoded.body,
+        decoded.signature,
+        await apiKeySigningSecret(this.apiKey),
+      ))
+    )
+      throw fail(API_ERROR_CODES.CLIENT_TOKEN_INVALID);
+    if (decoded.claims.e <= now) throw fail(API_ERROR_CODES.CLIENT_TOKEN_EXPIRED);
+    const claims = decoded.claims.a;
+    if (!claims?.u || !claims.n?.trim()) throw fail(API_ERROR_CODES.CLIENT_TOKEN_INVALID);
+    if (this.grants.length > 0 && !permits(this.grants, "discussions:write", null, []))
+      throw fail(API_ERROR_CODES.CLIENT_TOKEN_INVALID, {
+        message:
+          "The API key that signed the client token can't write discussions. Sign it with a key that has the discussions:write permission.",
+        details: { missingPermission: "discussions:write" },
+      });
+    const author = this.importDiscussionAuthor(
+      {
+        id: claims.u,
+        name: claims.n.trim().slice(0, AUTHOR_NAME_MAX_LENGTH),
+        email: claims.m ?? null,
+      },
+      now,
+    );
+    const session = `clas_${newId("post").slice(5)}${newId("post").slice(5)}`;
+    const expiresAt = now + AUTHOR_SESSION_TTL_MS;
+    this.authorSessions.set(session, {
+      authorId: author.authorId,
+      expiresAt,
+      ageConfirmed: claims.g === true,
+    });
+    const profile = this.profileOf(author)!;
+    return {
+      session,
+      expiresAt,
+      author: {
+        authorId: author.authorId,
+        name: profile.name,
+        avatar: null,
+        email: profile.email,
+        replyEmails: profile.replyEmails,
+        publishedPosts: profile.publishedPosts,
+        createdAt: profile.createdAt,
+        lastSeenAt: author.lastSeenAt,
+      },
+    } satisfies WidgetAuthorSession;
+  }
+
+  private endAuthorSessions(authorId: string): void {
+    for (const [token, session] of this.authorSessions)
+      if (session.authorId === authorId) this.authorSessions.delete(token);
+  }
+
+  /** The author whose session the request carries, or undefined when it carries none. */
+  private readAuthorSession(request: MockRequest): MockAuthor | undefined {
+    const token = readBearer(request);
+    if (token === undefined) return undefined;
+    const session = this.authorSessions.get(token);
+    const author = session && this.authors.get(session.authorId);
+    if (!author || session.expiresAt <= this.now())
+      throw fail(API_ERROR_CODES.AUTHOR_SESSION_INVALID);
+    return author;
+  }
+
+  /** Whether the token the request's session came from said its author is a confirmed adult. */
+  private isConfirmedAdult(request: MockRequest): boolean {
+    return this.authorSessions.get(readBearer(request) ?? "")?.ageConfirmed === true;
+  }
+
+  private requireAuthorSession(request: MockRequest): MockAuthor {
+    const author = this.readAuthorSession(request);
+    if (!author) throw fail(API_ERROR_CODES.AUTHOR_SESSION_REQUIRED);
+    this.touchAuthor(author.authorId, this.now());
+    return author;
+  }
+
+  /** Why the author can't post for now: they are suspended until a time, or banned. */
+  private authorRestriction(authorId: string): WidgetPostPage["restriction"] {
+    const { status, statusUntil } = this.uploadAuthor(authorId);
+    return status === "suspended" || status === "banned" ? { status, until: statusUntil } : null;
+  }
+
+  private checkAuthorMayPost(authorId: string): void {
+    const restriction = this.authorRestriction(authorId);
+    if (restriction) throw fail(API_ERROR_CODES.AUTHOR_RESTRICTED, { details: { ...restriction } });
+  }
+
+  /**
+   * The thread a member named by its key, or undefined when there is none. Anyone else is told that
+   * a private thread doesn't exist.
+   */
+  private threadForReader(
+    { key, namespace }: { key: string; namespace?: string },
+    reader: MockAuthor | undefined,
+  ) {
+    const thread = [...this.threads.values()].find(
+      (candidate) => candidate.key === key && candidate.namespace === (namespace ?? "default"),
+    );
+    if (!thread) return undefined;
+    if (thread.visibility !== "private")
+      throw fail(API_ERROR_CODES.REQUEST_ROUTE_NOT_FOUND, {
+        message: "The mock serves private threads to their members, not public threads",
+      });
+    if (!reader || !thread.members.includes(reader.authorId))
+      throw fail(API_ERROR_CODES.THREAD_NOT_FOUND);
+    return thread;
+  }
+
+  /** A post of a private thread the reader is a member of. */
+  private postForReader(postId: string, reader: MockAuthor | undefined): MockPost {
+    const post = this.findPost(postId);
+    const thread = this.threads.get(post.threadId);
+    if (!reader || !thread?.members.includes(reader.authorId) || post.status === "deleted")
+      throw fail(API_ERROR_CODES.POST_NOT_FOUND);
+    return post;
+  }
+
+  private async listThreadPosts(
+    query: URLSearchParams,
+    reader: MockAuthor | undefined,
+  ): Promise<WidgetPostPage> {
+    const key = checkString(query.get("thread") ?? undefined, "thread", 1, THREAD_KEY_MAX_LENGTH);
+    const namespace = query.has("namespace")
+      ? checkString(query.get("namespace"), "namespace", 1, 64)
+      : undefined;
+    const thread = this.threadForReader({ key, namespace }, reader);
+    const { settings } = this.toProjectSettings();
+    const { discussions, theme } = settings;
+    const counted = thread && this.toThread(thread);
+    const page: WidgetPostPage = {
+      thread: {
+        threadId: thread?.id ?? null,
+        status: thread?.status ?? "open",
+        visibility: thread?.visibility ?? "public",
+        postCount: counted?.postCount ?? 0,
+        ratingSummary:
+          counted?.ratingSummary ??
+          ratingSummaryFromBuckets({
+            rating1Count: 0,
+            rating2Count: 0,
+            rating3Count: 0,
+            rating4Count: 0,
+            rating5Count: 0,
+          }),
+        settings: {
+          signIn: discussions.signIn,
+          reactions: discussions.reactions,
+          avatarUploaderId: null,
+          attachmentUploaderId: discussions.attachments ? this.attachmentUploaderId : null,
+          sort: discussions.sort,
+          theme: theme as WidgetPostPage["thread"]["settings"]["theme"],
+          font: null,
+          humanCheck: settings.humanCheck,
+          branding: discussions.branding,
+        },
+      },
+      posts: [],
+      nextCursor: null,
+      viewerReview: null,
+      restriction: reader ? this.authorRestriction(reader.authorId) : null,
+    };
+    if (!thread || !reader) return page;
+    const direction = query.get("sort") === "oldest" ? 1 : -1;
+    const parentId = query.get("parentId");
+    const compare = (a: { createdAt: number; id: string }, b: { createdAt: number; id: string }) =>
+      direction * (a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const cursor = query.get("cursor");
+    const [, time, id] = /^([0-9a-z]{1,11})\.(.+)$/.exec(cursor ?? "") ?? [];
+    if (cursor && (!time || !id)) throw fail(API_ERROR_CODES.CURSOR_INVALID);
+    const after = time && id ? { createdAt: Number.parseInt(time, 36), id } : undefined;
+    const found = [...this.posts.values()]
+      .filter(
+        (post) =>
+          post.threadId === thread.id &&
+          (isVisibleStatus(post.status) ||
+            (post.authorId === reader.authorId && post.status !== "deleted")) &&
+          (!parentId || post.parentId === parentId) &&
+          (!after || compare(post, after) > 0),
+      )
+      .sort(compare);
+    const posts = found.slice(0, PRIVATE_THREAD_PAGE_SIZE);
+    page.posts = await Promise.all(posts.map((post) => this.toWidgetPost(post, reader)));
+    const last = posts.at(-1);
+    if (last && found.length > posts.length)
+      page.nextCursor = `${last.createdAt.toString(36)}.${last.id}`;
+    return page;
+  }
+
+  /** `GET .../posts/:postId`: one post in full, which opens a covered one. */
+  private async openPost(postId: string, request: MockRequest): Promise<WidgetPost> {
+    const reader = this.readAuthorSession(request);
+    const post = this.postForReader(postId, reader);
+    const own = post.authorId === reader!.authorId;
+    if (!isVisibleStatus(post.status) && !own) throw fail(API_ERROR_CODES.POST_NOT_FOUND);
+    if (post.ageRestricted && !own && !this.isConfirmedAdult(request))
+      throw fail(API_ERROR_CODES.VIEWER_AGE_CONFIRMATION_REQUIRED);
+    return this.toWidgetPost(post, reader!, true);
+  }
+
+  /**
+   * A post as one member sees it. Their own keeps its text whatever became of it; someone else's
+   * limited post comes without its content until they open it.
+   */
+  private async toWidgetPost(
+    post: MockPost,
+    reader: MockAuthor,
+    opened = false,
+  ): Promise<WidgetPost> {
+    const own = post.authorId === reader.authorId;
+    const refused = own && post.status === "removed";
+    const limited = !own && post.status === "limited";
+    const covered = limited && !opened;
+    const asset =
+      (refused || covered) && post.assetId
+        ? await this.databaseStorage.getAsset(post.assetId)
+        : undefined;
+    const categories = (asset?.classification.moderation.flaggedCategories ?? []) as NonNullable<
+      WidgetPost["coveredCategories"]
+    >;
+    const { author, replyCount } = this.toPost(post);
+    return {
+      id: post.id,
+      parentId: post.parentId,
+      depth: post.depth,
+      author: { authorId: author.authorId, name: author.name, avatarUrl: author.avatarUrl },
+      body: covered ? null : post.body,
+      title: covered ? null : post.title,
+      rating: refused ? null : (post.rating as WidgetPost["rating"]),
+      verified: !refused && post.verified,
+      attachments: covered || refused ? [] : await this.signAttachments(post),
+      status: post.status,
+      featured: post.featured,
+      likes: post.likes,
+      liked: false,
+      own,
+      replyCount,
+      createdAt: post.createdAt,
+      editedAt: post.editedAt,
+      ...(post.status === "limited" && post.ageRestricted && { ageRestricted: true }),
+      ...(refused && { removedCategories: categories }),
+      ...(covered && { covered: true, coveredCategories: categories }),
+    };
+  }
+
+  /** The post's attachments with URLs that serve them for an hour. */
+  private async signAttachments(post: MockPost): Promise<DiscussionPost["attachments"]> {
+    const expiresAt = Math.ceil((this.now() + PRIVATE_ATTACHMENT_URL_TTL_MS) / 1000) * 1000;
+    return Promise.all(
+      post.attachments.map(async ({ assetId, type }) => {
+        const grant = await signAssetGrant(
+          { projectId: this.projectId, asset: { assetId }, scope: "all", expiresAt },
+          this.apiKey,
+        );
+        this.attachmentGrants.add(grant);
+        const attachment = this.attachmentAt({ assetId, type }, grant);
+        if (!post.ageRestricted) return attachment;
+        // Given only to the author and to confirmed adults, so the URLs say so.
+        const claims = `?viewerClaims=${encodeURIComponent('{"ageConfirmed":true}')}`;
+        return {
+          ...attachment,
+          url: attachment.url + claims,
+          previewUrl: attachment.previewUrl + claims,
+        };
+      }),
+    );
+  }
+
+  /** The grants CalmLens itself signed, which don't depend on the API key's permissions. */
+  private readonly attachmentGrants = new Set<string>();
+
+  private attachmentAt(
+    { assetId, type }: MockPostAttachment,
+    segment: string,
+  ): DiscussionPost["attachments"][number] {
+    const base = `${this.cdnBaseUrl}/assets/${encodeURIComponent(this.projectId)}/${segment}`;
+    return {
+      assetId,
+      type: type as DiscussionPost["attachments"][number]["type"],
+      url: `${base}/rendered`,
+      previewUrl: `${base}/preview`,
+    };
+  }
+
+  /** The project's built-in uploader for posts' attachments; private threads also take audio. */
+  private async attachmentUploader(token: string | undefined): Promise<Uploader> {
+    const bundleId = token ? decodeClientToken(token)?.claims.u?.p : undefined;
+    const bundle = bundleId ? await this.databaseStorage.getAsset(bundleId) : undefined;
+    const now = this.now();
+    return {
+      id: this.attachmentUploaderId!,
+      projectId: this.projectId,
+      key: "discussion-attachments",
+      name: "Discussion attachments",
+      revision: this.settingsRevision,
+      createdAt: now,
+      updatedAt: now,
+      access: "token",
+      enabled: this.toProjectSettings().settings.discussions.attachments,
+      allowedContentTypes: [
+        "image/*",
+        "video/*",
+        ...(bundle?.visibility === "private" ? ["audio/*"] : []),
+      ],
+      maxSizeInBytes: POST_ATTACHMENT_MAX_BYTES,
+      folderId: null,
+      policyId: null,
+      visibility: "public",
+      processingOptions: { retainContent: true },
+      revealDecision: true,
+      allowOverwrite: false,
+      dailyUploadLimit: null,
+    };
+  }
+
+  /** `POST .../post-attachments`: an open bundle for a post, and a token for each attachment. */
+  private async startPostAttachments(request: MockRequest) {
+    const author = this.requireAuthorSession(request);
+    const { settings } = this.toProjectSettings();
+    if (!settings.discussions.attachments || !this.attachmentUploaderId)
+      throw fail(API_ERROR_CODES.POST_ATTACHMENTS_DISABLED);
+    const body = request.bytes.byteLength ? this.json(request) : {};
+    rejectUnknownKeys(body, "", ["thread"]);
+    const thread =
+      body.thread === undefined
+        ? undefined
+        : this.threadForReader(readThreadReference(body.thread, []), author);
+    this.checkAuthorMayPost(author.authorId);
+    const postId = this.createId("post");
+    const { id: bundleId } = await this.storeAsset(
+      {
+        type: "bundle",
+        name: "Post attachments",
+        authorId: author.authorId,
+        externalId: `${postId}-v1`,
+        visibility: thread?.visibility ?? "public",
+        uploaderId: this.attachmentUploaderId,
+        folderId: settings.defaultFolderId ?? undefined,
+        processingOptions: { retainContent: true },
+      },
+      true,
+    );
+    this.attachmentPosts.set(bundleId, postId);
+    const expiresAt = this.now() + CLIENT_TOKEN_DEFAULT_TTL_SECONDS * 1000;
+    const tokens = await Promise.all(
+      Array.from({ length: POST_ATTACHMENTS_MAX }, (_, index) =>
+        signClientToken(
+          {
+            v: 1,
+            p: this.projectId,
+            k: "author",
+            e: expiresAt,
+            u: { u: this.attachmentUploaderId!, n: `${bundleId}-${index}`, p: bundleId },
+            a: { u: author.authorId },
+          },
+          this.apiKey,
+        ),
+      ),
+    );
+    for (const token of tokens) this.attachmentTokens.add(token);
+    return { bundleId, uploaderId: this.attachmentUploaderId, tokens, expiresAt };
+  }
+
+  /** The author's open bundle, with the post it was started for and what was uploaded to it. */
+  private async readPostAttachments(
+    bundleId: string,
+    author: MockAuthor,
+    visibility: DiscussionThread["visibility"],
+  ) {
+    if (!this.toProjectSettings().settings.discussions.attachments)
+      throw fail(API_ERROR_CODES.POST_ATTACHMENTS_DISABLED);
+    const bundle = await this.databaseStorage.getAsset(bundleId);
+    const postId = this.attachmentPosts.get(bundleId);
+    if (
+      !bundle ||
+      !postId ||
+      bundle.authorId !== author.authorId ||
+      bundle.visibility !== visibility ||
+      bundle.trashedAt
+    )
+      throw fail(API_ERROR_CODES.POST_ATTACHMENTS_NOT_FOUND);
+    const status = bundle.bundle?.status;
+    if (status !== "open") throw fail(API_ERROR_CODES.BUNDLE_CLOSED, { details: { status } });
+    const uploads = await this.bundleChildren(bundleId);
+    if (!uploads.length) throw fail(API_ERROR_CODES.BUNDLE_EMPTY);
+    if (uploads.length > POST_ATTACHMENTS_MAX)
+      throw fail(API_ERROR_CODES.POST_ATTACHMENTS_TOO_MANY, {
+        details: { limit: POST_ATTACHMENTS_MAX },
+      });
+    const attachments = uploads.flatMap(({ id, type }): MockPostAttachment[] =>
+      type === "image" || type === "video" || type === "audio"
+        ? [{ assetId: id, type: type as MockPostAttachment["type"] }]
+        : [],
+    );
+    if (attachments.length !== uploads.length)
+      throw fail(API_ERROR_CODES.POST_ATTACHMENTS_NOT_FOUND);
+    return { bundle, postId, attachments };
+  }
+
+  /**
+   * `POST .../posts`: moderates the post as an upload by its author, or with attachments as the
+   * bundle they were uploaded to, and gives it that upload's decision.
+   */
+  private async createPost(request: MockRequest): Promise<WidgetPost> {
+    const body = this.json(request);
+    rejectUnknownKeys(body, "", ["thread", "parentId", "body", "bundleId"]);
+    const reference = readThreadReference(body.thread, ["url", "title", "visibility"]);
+    const text =
+      body.body === undefined ? "" : checkString(body.body, "body", 0, POST_BODY_MAX_LENGTH);
+    const { parentId, bundleId } = body;
+    if (parentId !== undefined && typeof parentId !== "string")
+      throw invalidField("validation/invalid-type", "parentId", parentId);
+    if (bundleId !== undefined && !(typeof bundleId === "string" && isId(bundleId, "asset")))
+      throw invalidField("validation/invalid-format", "bundleId", bundleId);
+    if (!text && bundleId === undefined) throw invalidField("validation/invalid-value", "body", "");
+    const author = this.requireAuthorSession(request);
+    // The mock starts no public threads, so a post needs a private thread that exists.
+    const thread = this.threadForReader(reference, author);
+    if (!thread) throw fail(API_ERROR_CODES.THREAD_NOT_FOUND);
+    this.checkAuthorMayPost(author.authorId);
+    if (thread.status === "closed") throw fail(API_ERROR_CODES.THREAD_CLOSED);
+    const parent = parentId === undefined ? undefined : this.posts.get(parentId);
+    if (parentId !== undefined && (parent?.threadId !== thread.id || parent.status === "pending"))
+      throw fail(API_ERROR_CODES.POST_PARENT_NOT_FOUND);
+
+    const { settings } = this.toProjectSettings();
+    const mode = thread.premoderation ?? settings.discussions.premoderation;
+    const isNew = this.profileOf(author)!.publishedPosts < settings.discussions.newAuthorPosts;
+    const reviewHold =
+      this.uploadAuthor(author.authorId).status === "watched" ||
+      mode === "all" ||
+      (isNew && (mode === "new-authors" || textLinks(text).length > 0));
+    const context = this.conversationContext(thread.id, parent);
+    const upload: UploadFields = {
+      name: "post.txt",
+      contentType: "text/plain",
+      bytes: new TextEncoder().encode(text),
+      processingOptions: { retainContent: true, features: { autoTagging: { enabled: false } } },
+      ...(context.length && { context: { items: context.map((assetId) => ({ assetId })) } }),
+    };
+    const attached =
+      bundleId === undefined
+        ? undefined
+        : await this.readPostAttachments(bundleId, author, thread.visibility);
+    const postId = attached?.postId ?? this.createId("post");
+    let asset: Asset;
+    if (attached) {
+      const { bundle } = attached;
+      if (reviewHold) this.heldUploads.add(bundle.id);
+      if (text) {
+        const fields = { ...upload, parentId: bundle.id };
+        await this.storeAsset(await this.asBundleSubAsset(fields, fields), true);
+      }
+      asset = await this.completeBundle(bundle.id);
+    } else {
+      asset = await this.storeAsset(
+        {
+          ...upload,
+          name: `${postId}-v1.txt`,
+          authorId: author.authorId,
+          externalId: `${postId}-v1`,
+          folderId: settings.defaultFolderId ?? undefined,
+          reviewHold,
+        },
+        false,
+      );
+    }
+    const now = this.now();
+    const authorAgeConfirmed = this.isConfirmedAdult(request);
+    const post: MockPost = {
+      id: postId,
+      projectId: this.projectId,
+      threadId: thread.id,
+      parentId: parent?.id ?? null,
+      depth: parent ? Math.min(parent.depth + 1, POST_MAX_DEPTH) : 0,
+      authorId: author.authorId,
+      assetId: asset.id,
+      attachments: attached?.attachments ?? [],
+      body: text,
+      title: null,
+      rating: null,
+      verified: false,
+      authorAgeConfirmed,
+      ...this.postDecision(asset, authorAgeConfirmed),
+      featured: false,
+      likes: 0,
+      source: "posted",
+      importId: null,
+      createdAt: now,
+      editedAt: null,
+      updatedAt: now,
+      revision: 1,
+    };
+    this.posts.set(post.id, post);
+    this.postsByAsset.set(asset.id, post.id);
+    this.postStatusChanged(post, null);
+    return this.toWidgetPost(post, author);
+  }
+
+  /** The uploads a message is read against, oldest first: the last ones, and the one it answers. */
+  private conversationContext(threadId: string, parent: MockPost | undefined): string[] {
+    const recent = [...this.posts.values()]
+      .filter((post) => post.threadId === threadId && post.assetId && isVisibleStatus(post.status))
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .slice(-PRIVATE_THREAD_CONTEXT_POSTS)
+      .map((post) => post.assetId!);
+    const answered = parent?.status === "deleted" ? undefined : parent?.assetId;
+    return answered && !recent.includes(answered) ? [answered, ...recent] : recent;
+  }
+
+  /** `DELETE .../posts/:postId`: the author's own post, which leaves a placeholder with no text. */
+  private deleteOwnPost(postId: string, author: MockAuthor): Record<string, never> {
+    const post = this.findPost(postId);
+    if (post.status === "deleted") throw fail(API_ERROR_CODES.POST_NOT_FOUND);
+    if (post.authorId !== author.authorId) throw fail(API_ERROR_CODES.POST_NOT_OWN);
+    post.body = "";
+    this.changePostStatus(post, { status: "deleted", removedBy: null, removal: null });
+    return {};
+  }
+
+  /** `POST .../posts/:postId/reports`: asks a reviewer to look at the post's upload. */
+  private async reportPost(postId: string, request: MockRequest): Promise<Record<string, never>> {
+    const body = this.json(request);
+    rejectUnknownKeys(body, "", ["reason"]);
+    const reason =
+      body.reason === undefined
+        ? undefined
+        : checkString(body.reason, "reason", 0, POST_REPORT_REASON_MAX_LENGTH);
+    const reader = this.requireAuthorSession(request);
+    const post = this.postForReader(postId, reader);
+    if (!isVisibleStatus(post.status)) throw fail(API_ERROR_CODES.POST_NOT_FOUND);
+    const asset = post.assetId ? await this.databaseStorage.getAsset(post.assetId) : undefined;
+    if (asset)
+      await this.requestReview(
+        asset.id,
+        { ...(reason && { note: reason }), reporterId: reader.authorId },
+        SYSTEM_ACTOR,
+      );
+    return {};
+  }
+
+  /**
+   * The status a post takes from its upload, and why a person removed it. A confirmed adult's
+   * age-restricted message is covered instead of removed, for other confirmed adults to open.
+   */
+  private postDecision(
+    asset: Asset,
+    authorAgeConfirmed: boolean,
+  ): Pick<MockPost, "status" | "ageRestricted" | "removedBy" | "removal"> {
+    const { decision, review, pendingReview, history } = asset.classification.moderation;
+    const ageRestricted = authorAgeConfirmed && decision === "age-restricted";
+    const shown = decision === "allowed" || decision === "limited" || ageRestricted;
+    const reviewed = history.some(({ type }) => type === "decided");
+    if (
+      decision === null ||
+      (shown && this.heldUploads.has(asset.id) && (pendingReview || !reviewed))
+    )
+      return { status: "pending", ageRestricted: false, removedBy: null, removal: null };
+    if (shown)
+      return {
+        status: decision === "allowed" ? "published" : "limited",
+        ageRestricted,
+        removedBy: null,
+        removal: null,
+      };
+    return {
+      status: "removed",
+      ageRestricted: false,
+      removedBy: review ? "moderator" : "moderation",
+      removal: review
+        ? ({
+            reason: review.reason ?? null,
+            categories: review.categories,
+            note: review.note,
+          } as DiscussionPost["removal"])
+        : null,
+    };
+  }
+
+  /** Brings the posts whose uploads' events were recorded since the last call in line with them. */
+  private syncPosts(): Promise<void> {
+    const run = this.postSync.then(async () => {
+      const assetIds = [...this.changedPostAssets];
+      this.changedPostAssets.clear();
+      for (const assetId of assetIds) {
+        const asset = await this.databaseStorage.getAsset(assetId);
+        const post = this.posts.get(this.postsByAsset.get(assetId) ?? "");
+        if (!asset || !post || post.status === "deleted") continue;
+        const next = this.postDecision(asset, post.authorAgeConfirmed);
+        if (
+          next.status === post.status &&
+          next.ageRestricted === post.ageRestricted &&
+          next.removedBy === post.removedBy &&
+          stringifyJsonCanonical(next.removal) === stringifyJsonCanonical(post.removal)
+        )
+          continue;
+        const decided = asset.classification.moderation.history
+          .filter(({ type }) => type === "decided")
+          .at(-1);
+        this.changePostStatus(
+          post,
+          next,
+          !decided
+            ? SYSTEM_ACTOR
+            : decided.actor?.type === "user"
+              ? MOCK_REVIEWER_ACTOR
+              : MOCK_API_KEY_ACTOR,
+        );
+      }
+    });
+    this.postSync = run.catch(() => {});
+    return run;
+  }
+
+  private changePostStatus(
+    post: MockPost,
+    next: Partial<MockPost> & Pick<MockPost, "status">,
+    actor: TypedEvent["actor"] = SYSTEM_ACTOR,
+  ): void {
+    const previous = post.status;
+    Object.assign(post, next, { revision: post.revision + 1, updatedAt: this.now() });
+    if (previous !== next.status) this.postStatusChanged(post, previous, actor);
+  }
+
+  /** Records a post's new status: `previous` is null for a new post. */
+  private postStatusChanged(
+    post: MockPost,
+    previous: DiscussionPostStatus | null,
+    actor: TypedEvent["actor"] = SYSTEM_ACTOR,
+  ): void {
+    const { status } = post;
+    const thread = this.threads.get(post.threadId);
+    const visible = isVisibleStatus(status);
+    if (visible !== (previous !== null && isVisibleStatus(previous))) {
+      const sequence = this.postCountSequences.get(post.threadId) ?? 0;
+      this.postCountSequences.set(post.threadId, sequence + 1);
+      if (thread && previous === null)
+        thread.lastPostAt = Math.max(thread.lastPostAt ?? 0, post.createdAt);
+    }
+    const type =
+      previous === null
+        ? "post.created"
+        : status === "removed"
+          ? "post.removed"
+          : status === "deleted"
+            ? "post.deleted"
+            : previous === "removed"
+              ? "post.restored"
+              : previous === "pending"
+                ? "post.published"
+                : undefined;
+    if (!type) return;
+    const sequence = (this.postEventSequences.get(post.id) ?? 0) + 1;
+    this.postEventSequences.set(post.id, sequence);
+    const attachmentCount = { key: "attachment-count", value: post.attachments.length };
+    this.pushEvent(
+      {
+        type,
+        actor,
+        facts: [
+          { key: "thread-namespace", value: thread?.namespace ?? "default" },
+          { key: "thread-id", value: post.threadId },
+          { key: "thread-key", value: thread?.key ?? "" },
+          { key: "post-id", value: post.id },
+          { key: "author-id", value: post.authorId },
+          { key: "post-count", value: thread ? this.toThread(thread).postCount : 0 },
+          {
+            key: "post-count-sequence",
+            value: this.postCountSequences.get(post.threadId) ?? 0,
+          },
+          ...(type === "post.created" ? [{ key: "parent-id", value: post.parentId }] : []),
+          ...(type === "post.created" || type === "post.published"
+            ? [{ key: "status", value: status }, attachmentCount]
+            : []),
+          ...(type === "post.restored" ? [{ key: "status", value: status }] : []),
+          ...(type === "post.removed"
+            ? [
+                { key: "removed-by", value: post.removedBy ?? "moderation" },
+                ...(post.removal?.reason
+                  ? [{ key: "removal-reason", value: post.removal.reason }]
+                  : []),
+                ...(post.removal?.categories.length
+                  ? [{ key: "removal-categories", value: post.removal.categories }]
+                  : []),
+              ]
+            : []),
+        ],
+      } as MockEventInput,
+      null,
+      { kind: "post", id: post.id, externalId: null, sequence },
+    );
+  }
+
+  /** `DELETE /threads/:threadId`: the thread, its posts and their uploads go for good. */
+  private async deleteThread(threadId: string): Promise<void> {
+    this.findThread(threadId);
+    this.threads.delete(threadId);
+    this.postCountSequences.delete(threadId);
+    for (const post of [...this.posts.values()]) {
+      if (post.threadId !== threadId) continue;
+      this.posts.delete(post.id);
+      if (!post.assetId) continue;
+      this.postsByAsset.delete(post.assetId);
+      const asset = await this.databaseStorage.getAsset(post.assetId);
+      if (asset) await this.deleteOrTrash(asset, { permanent: true });
+    }
   }
 
   // ---- Hash lists --------------------------------------------------------------------------
@@ -4948,7 +5881,11 @@ export class MockCalmLensApi {
    * uploading or processing, or failed) gets only the report: its review joins the queue once a
    * decision lands (`recordQueued`).
    */
-  private async requestReview(assetId: string, body: Record<string, unknown>): Promise<Answer> {
+  private async requestReview(
+    assetId: string,
+    body: Record<string, unknown>,
+    by: typeof MOCK_API_KEY_ACTOR | typeof SYSTEM_ACTOR = MOCK_API_KEY_ACTOR,
+  ): Promise<Answer> {
     const { note: rawNote, reporterId: rawReporterId } = body;
     if (rawReporterId !== undefined && typeof rawReporterId !== "string")
       throw invalidField("validation/invalid-type", "reporterId", rawReporterId);
@@ -4986,7 +5923,7 @@ export class MockCalmLensApi {
       ({
         type: "reported",
         at: now,
-        actor: MOCK_API_KEY_HISTORY_ACTOR,
+        actor: { ...by, name: null },
         reviewId,
         note: note ?? null,
         reporterId: reporterId ?? null,
@@ -5043,7 +5980,7 @@ export class MockCalmLensApi {
           {
             type: "review-requested",
             at: now,
-            actor: MOCK_API_KEY_HISTORY_ACTOR,
+            actor: { ...by, name: null },
             reviewId: review.id,
             reason: "reported",
             uncertainCategories: [],
@@ -5052,18 +5989,23 @@ export class MockCalmLensApi {
       ),
     );
     this.recordReported(stored, reported(review.id));
-    this.recordReportReviewRequested(stored, review.id);
+    this.recordReportReviewRequested(stored, review.id, by);
     return [201, review];
   }
 
-  /** `asset.review-requested` for a report's review, with the API key as its actor. */
-  private recordReportReviewRequested(asset: Asset, reviewId: string): void {
+  /** `asset.review-requested` for a report's review, with whoever reported it as its actor. */
+  private recordReportReviewRequested(
+    asset: Asset,
+    reviewId: string,
+    actor: TypedEvent["actor"] = MOCK_API_KEY_ACTOR,
+  ): void {
     const moderation = asset.classification.moderation;
     this.pushEvent(
       {
         type: "asset.review-requested",
         severity: "low",
         assetId: asset.id,
+        actor,
         facts: [
           assetNameFact(asset),
           { key: "asset-type", value: asset.type },
@@ -5098,7 +6040,7 @@ export class MockCalmLensApi {
         type: "asset.reported",
         severity: "low",
         assetId: asset.id,
-        actor: MOCK_API_KEY_ACTOR,
+        actor: entry.actor?.type === "system" ? SYSTEM_ACTOR : MOCK_API_KEY_ACTOR,
         facts: [
           assetNameFact(asset),
           { key: "asset-type", value: asset.type },
@@ -6237,6 +7179,7 @@ export class MockCalmLensApi {
     const { externalId, versionExternalId } = await this.resolveOverwriteExternalId(fields);
 
     const id = this.createId("asset");
+    if (fields.reviewHold) this.heldUploads.add(id);
     const now = this.now();
     const isOpenUpload = part !== undefined && !part.isFinal;
     const processingOptions = {
@@ -6836,7 +7779,15 @@ export class MockCalmLensApi {
       this.reportsBeforeDecision.delete(decided.id);
       return this.queueEarlyReport(decided, early);
     }
-    const queued = decided.classification.moderation.pendingReview;
+    const { decision } = decided.classification.moderation;
+    const queued =
+      this.heldUploads.has(decided.id) && decision !== null && decision !== "purged"
+        ? ({
+            requestedAt: decided.updatedAt ?? decided.createdAt,
+            reason: "held",
+            uncertainCategories: [],
+          } as NonNullable<typeof decided.classification.moderation.pendingReview>)
+        : decided.classification.moderation.pendingReview;
     if (!queued || queued.reason === "reported" || this.pendingReviews.has(decided.id))
       return decided;
     // The review joins the queue once the decision is made, as the API queues it.
@@ -7291,7 +8242,11 @@ export class MockCalmLensApi {
     session: MockAppSession | undefined,
   ) {
     if (!session) throw fail(API_ERROR_CODES.UPLOADER_NOT_FOUND);
-    const configured = [...this.configuredUploaders.values()].find(({ id }) => id === uploaderId);
+    const isAttachmentUploader = uploaderId === this.attachmentUploaderId;
+    const configured = isAttachmentUploader
+      ? await this.attachmentUploader(readBearer(request))
+      : [...this.configuredUploaders.values()].find(({ id }) => id === uploaderId);
+    if (!configured && session.configuredOnly) throw fail(API_ERROR_CODES.UPLOADER_NOT_FOUND);
     const uploader: MockUploader = configured
       ? {
           access: configured.access,
@@ -7354,6 +8309,7 @@ export class MockCalmLensApi {
     if (
       token &&
       (!decodedToken ||
+        (isAttachmentUploader && !this.attachmentTokens.has(rawBearer!)) ||
         decodedToken.claims.p !== this.projectId ||
         decodedToken.claims.u?.u !== uploaderId)
     ) {
@@ -7917,7 +8873,7 @@ export class MockCalmLensApi {
       projectId: this.projectId,
       revision: this.settingsRevision,
       avatarUploaderId: null,
-      attachmentUploaderId: null,
+      attachmentUploaderId: this.attachmentUploaderId,
       settings: {
         retainContent: true,
         trashRetentionDays: 30,
@@ -8007,6 +8963,9 @@ export class MockCalmLensApi {
       this.projectSettingsValues = previous;
     } else {
       this.settingsRevision += 1;
+      // Like the API, the attachments' uploader is made when they are first turned on, and stays.
+      if (this.toProjectSettings().settings.discussions.attachments)
+        this.attachmentUploaderId ??= this.createId("upl");
     }
     return this.toProjectSettings();
   }
@@ -8493,6 +9452,7 @@ export class MockCalmLensApi {
     // integration's key can.
     if (
       grant &&
+      !this.attachmentGrants.has(assetSegment) &&
       this.grants.length > 0 &&
       !permits(
         this.grants,

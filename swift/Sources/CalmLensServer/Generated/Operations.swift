@@ -752,7 +752,7 @@ extension CalmLensServerClient.Posts {
       requestOptions: requestOptions)
   }
 
-  /// Take a post down, limit it or bring it back, by recording a reviewer's decision on its asset. It does what `decide-asset` does: the decision joins the asset's history, settles a review it is waiting for and sends the matching `asset.<status>` event, and the post's `status` follows it. `blocked` and `age-restricted` remove the post, `limited` limits it and `allowed` publishes it. A decision the post already has is refused with `asset/decision-unchanged`. An imported post that was never moderated has no asset, so the decision is kept on the post itself.
+  /// Take a post down, limit it or bring it back, by recording a reviewer's decision on its asset. It does what `decide-asset` does: the decision joins the asset's history, settles a review it is waiting for and sends the matching `asset.<status>` event, and the post's `status` follows it. `blocked` and `age-restricted` remove the post, `limited` limits it and `allowed` publishes it. In a private thread, `age-restricted` limits a message by a confirmed adult instead, and only confirmed adults can open it. A decision the post already has is refused with `asset/decision-unchanged`. An imported post that was never moderated has no asset, so the decision is kept on the post itself.
   /// `POST /posts/:postId/decisions`
   public func decide(_ postId: String, _ options: PostsDecideOptions, requestOptions: RequestOptions = .init()) async throws -> DiscussionPost {
     try await client.send(
@@ -902,6 +902,15 @@ extension CalmLensServerClient.Threads {
       "threads.update", method: "PATCH", path: "/threads/\(try PathSegment.encode(threadId))",
       options: options, query: [], body: true,
       requestOptions: requestOptions)
+  }
+
+  /// Permanently delete a thread, public or private, with its posts, their likes and their uploads. This can't be undone. Once the request returns, the thread is gone: nobody can read it or post in it, and its live connections are closed. Its posts and their uploads, attachments included, are deleted in the background soon after, with an `asset.deleted` event for each upload; an upload under a legal or safety hold is kept, as the hold requires. Deleting it again answers `thread/not-found`. You can create a new thread with the same key at once.
+  /// `DELETE /threads/:threadId`
+  public func delete(_ threadId: String, requestOptions: RequestOptions = .init()) async throws {
+    try await client.send(
+      "threads.delete", method: "DELETE", path: "/threads/\(try PathSegment.encode(threadId))",
+      options: NoOptions(), query: [], body: false,
+      requestOptions: requestOptions, as: EmptyResponse.self).discard()
   }
 }
 

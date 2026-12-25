@@ -19352,6 +19352,35 @@
       }
     },
     {
+      "id": "threads.delete",
+      "method": "DELETE",
+      "names": {
+        "javascript": "threads.delete",
+        "python": "threads.delete",
+        "go": "Threads.Delete",
+        "rust": "threads().delete",
+        "java": "threads().delete",
+        "ruby": "threads.delete",
+        "php": "threads->delete",
+        "swift": "threads.delete"
+      },
+      "options": {
+        "properties": {
+          "threadId": {
+            "location": "params",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "threadId"
+        ],
+        "clientOptions": []
+      },
+      "result": null
+    },
+    {
       "id": "posts.list",
       "method": "GET",
       "names": {
@@ -28073,7 +28102,8 @@
           "type": "string",
           "enum": [
             "image",
-            "video"
+            "video",
+            "audio"
           ]
         },
         "url": {

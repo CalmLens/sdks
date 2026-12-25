@@ -263,7 +263,7 @@ DiscussionPostStatus = Literal["published", "limited", "pending", "removed", "de
 DiscussionImportStatus = Literal["published", "removed", "deleted"]
 
 #: What a post attachment can be. New types may be added.
-PostAttachmentType = Union[Literal["image", "video"], str]
+PostAttachmentType = Union[Literal["image", "video", "audio"], str]
 
 #: The comments widget's colour scheme (request values): ``auto`` follows the reader's system.
 SiteColorScheme = Literal["auto", "light", "dark"]
@@ -2449,13 +2449,13 @@ class PostAuthor(CalmLensObject):
 
 
 class PostAttachment(CalmLensObject):
-    """A picture or video attached to a post."""
+    """A picture, video or, in a private thread, audio file attached to a post."""
     #: Its upload: a sub-asset of the bundle the post was moderated as.
     asset_id: str
     type: PostAttachmentType
-    #: Its CDN URL (``rendered``): the picture, or the video as browser-safe MP4.
+    #: Its CDN URL (``rendered``): the picture, or the video or audio in a format browsers play.
     url: str
-    #: Its preview's CDN URL: a smaller picture, or the video's poster frame.
+    #: Its preview's CDN URL: a smaller picture, the video's poster frame or the audio's waveform.
     preview_url: str
 
 
@@ -2584,6 +2584,10 @@ class SignClientTokenAuthorOptions(_SignClientTokenAuthorOptionsRequired, total=
     email: str
     #: Marks the author as verified on all threads (``True``/``False``) or on 1 to 50 thread keys.
     verified: Union[bool, List[str]]
+    #: Whether your server has confirmed that this person is an adult. In a private thread, an
+    #: adult's age-restricted message reaches the other members covered instead of being removed,
+    #: and only members who are confirmed adults can open it.
+    age_confirmed: bool
 
 
 class SignedClientToken(CalmLensObject):

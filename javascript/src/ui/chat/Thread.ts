@@ -1,5 +1,5 @@
 // Connects the chat widget to a CalmLens private thread: signs the reader in, loads and pages the
-// conversation, sends messages with their pictures, and follows live updates. It has no DOM of its
+// conversation, sends messages with their attachments, and follows live updates. It has no DOM of its
 // own, so a React Native app or your own interface can use it too.
 
 import type { WidgetAuthorSession } from "../../contract/Author";
@@ -67,7 +67,7 @@ export interface ThreadChatState {
 /** What a message is sent with. The chat widget's `onSend` passes one. */
 export interface ThreadChatMessage<F extends UploadFile = UploadFile> {
   text: string;
-  /** Pictures and videos, up to four, in a project that takes attachments. */
+  /** Pictures, videos and voice messages, up to four, in a project that takes attachments. */
   files?: readonly F[];
 }
 
@@ -80,7 +80,11 @@ export interface ThreadChat {
   send: (message: ThreadChatMessage) => void;
   /** Sends a `failed` message again. */
   retry: (item: ChatItem) => void;
-  /** Loads a covered message's content. */
+  /**
+   * Loads a covered message's content. Rejects with `viewer/age-confirmation-required` when the
+   * message is age-restricted (`post.ageRestricted`) and the reader's token doesn't say they are a
+   * confirmed adult.
+   */
   reveal: (item: ChatItem) => Promise<ChatRevealed>;
   loadOlder: () => Promise<void>;
   /** Reports someone else's message to your reviewers. */
@@ -93,6 +97,7 @@ export interface ThreadChat {
 }
 
 const LIVE_SESSION_PROTOCOL = "calmlens-session";
+const AGE_CONFIRMATION_REQUIRED = "viewer/age-confirmation-required";
 /** Attachment URLs last an hour. Until then a reload keeps them, so pictures don't load again. */
 const ATTACHMENT_URL_REUSE_MS = 40 * 60 * 1000;
 /** A saved session is replaced a little before it expires. */
@@ -118,6 +123,9 @@ const isBlob = (file: unknown): file is Blob => typeof Blob !== "undefined" && f
 
 const toAttachments = (post: WidgetPost): ChatAttachment[] =>
   post.attachments.map(({ type, url }) => ({ type, url }));
+
+const attachmentType = ({ type }: UploadFile): ChatAttachment["type"] =>
+  type.startsWith("video/") ? "video" : type.startsWith("audio/") ? "audio" : "image";
 
 const byTime = (a: WidgetPost, b: WidgetPost) =>
   a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -175,9 +183,7 @@ class PrivateThreadChat implements ThreadChat {
       status: "sending",
       text: body,
       attachments: files.flatMap((file, index) =>
-        previews[index]
-          ? [{ type: file.type.startsWith("video/") ? "video" : "image", url: previews[index] }]
-          : [],
+        previews[index] ? [{ type: attachmentType(file), url: previews[index] }] : [],
       ),
       sentAt: Date.now(),
       message: { text: body, files },
@@ -195,7 +201,14 @@ class PrivateThreadChat implements ThreadChat {
   };
 
   reveal = async ({ id }: ChatItem): Promise<ChatRevealed> => {
-    const post = await this.#authorized(() => this.#api.getComment(id));
+    const open = () => this.#authorized(() => this.#api.getComment(id));
+    const post = await open().catch(async (error: unknown) => {
+      if (!(error instanceof CommentsApiError) || error.code !== AGE_CONFIRMATION_REQUIRED)
+        throw error;
+      // The reader may have confirmed their age since they signed in: a new token says so.
+      await this.#renewSession();
+      return open();
+    });
     return { text: post.body ?? undefined, attachments: toAttachments(post) };
   };
 
@@ -296,21 +309,29 @@ class PrivateThreadChat implements ThreadChat {
     }
   }
 
+  /** Signs in once, for every request waiting for it. */
+  #signInOnce(): Promise<void> {
+    this.#signingIn ??= this.#signIn().finally(() => {
+      this.#signingIn = undefined;
+    });
+    return this.#signingIn;
+  }
+
+  /** Replaces the reader's session with one from a new token. */
+  #renewSession(): Promise<void> {
+    if (this.#sessionKey) sessions.delete(this.#sessionKey);
+    return this.#signInOnce();
+  }
+
   /** Runs a request with the reader's session, signing in first, and again if the session ended. */
   async #authorized<T>(request: () => Promise<T>): Promise<T> {
-    const signIn = () => {
-      this.#signingIn ??= this.#signIn().finally(() => {
-        this.#signingIn = undefined;
-      });
-      return this.#signingIn;
-    };
-    if (!this.#api.session) await signIn();
+    if (!this.#api.session) await this.#signInOnce();
     const used = this.#api.session;
     try {
       return await request();
     } catch (error) {
       if (!(error instanceof CommentsApiError) || error.status !== 401) throw error;
-      if (this.#api.session === used) await signIn();
+      if (this.#api.session === used) await this.#signInOnce();
       return request();
     }
   }
@@ -383,6 +404,7 @@ class PrivateThreadChat implements ThreadChat {
       known !== undefined &&
       known.attachments.length > 0 &&
       Date.now() - signedAt < ATTACHMENT_URL_REUSE_MS &&
+      known.ageRestricted === post.ageRestricted &&
       known.attachments.length === post.attachments.length &&
       known.attachments.every(({ assetId }, index) => assetId === post.attachments[index]?.assetId);
     if (!samePictures) this.#signedAt.set(post.id, Date.now());
@@ -469,9 +491,14 @@ class PrivateThreadChat implements ThreadChat {
     if (files.length > started.tokens.length)
       throw new CommentsApiError(
         "post-attachments/too-many",
-        `A message takes up to ${started.tokens.length} pictures and videos`,
+        `A message takes up to ${started.tokens.length} attachments`,
       );
-    const queue = createAttachmentQueue<UploadFile>(this.#options, started);
+    const queue = createAttachmentQueue<UploadFile>(
+      this.#options,
+      started,
+      undefined,
+      "image/*,video/*,audio/*",
+    );
     const cancel = () => queue.clear();
     this.#abort.signal.addEventListener("abort", cancel, { once: true });
     try {

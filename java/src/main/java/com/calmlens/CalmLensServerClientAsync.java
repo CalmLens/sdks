@@ -1185,6 +1185,20 @@ public final class CalmLensServerClientAsync {
      * @return the result, or the exception the call throws
      */
     public CompletableFuture<DiscussionThread> update(String threadId, DiscussionThreadUpdateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.threads().update(threadId, params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.ThreadService#delete(String)}, run on the async executor.
+     *
+     * @return completes when the call does, or with the exception the call throws
+     */
+    public CompletableFuture<Void> delete(String threadId) { return run(() -> { sync.threads().delete(threadId); return null; }); }
+
+    /**
+     * {@link CalmLensServerClient.ThreadService#delete(String, RequestOptions)}, run on the async executor.
+     *
+     * @return completes when the call does, or with the exception the call throws
+     */
+    public CompletableFuture<Void> delete(String threadId, @Nullable RequestOptions requestOptions) { return run(() -> { sync.threads().delete(threadId, requestOptions); return null; }); }
   }
 
   /** {@link CalmLensServerClient.PostService}, asynchronous. */

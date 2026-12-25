@@ -17,6 +17,11 @@ interface ClientTokenUploadClaims {
   x?: string;
   /** Open bundle ID the upload joins as a sub-asset. */
   p?: string;
+  /**
+   * Comma-separated MIME types or patterns the upload may have as well as its uploader's. Honoured
+   * only in tokens CalmLens signs itself: a private thread's attachments may be audio.
+   */
+  t?: string;
 }
 /** Signed-in end-user identity, shared across uploads and Discussions SSO. */
 interface ClientTokenAuthorClaims {
@@ -30,6 +35,8 @@ interface ClientTokenAuthorClaims {
   m?: string;
   /** Whether the author is verified (all threads when `true`, or specific thread keys). */
   v?: boolean | string[];
+  /** Whether your server confirmed the author is an adult. */
+  g?: boolean;
 }
 /** Claims encoded in a `clct_…` client token. */
 interface ClientTokenClaims {

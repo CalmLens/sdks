@@ -72,6 +72,10 @@ type ClientTokenAuthorOptions struct {
 	Verified *bool
 	// VerifiedThreads marks the author as verified on specific thread keys (1 to 50 non-empty keys).
 	VerifiedThreads []string
+	// AgeConfirmed says your server has confirmed that this person is an adult. In a private thread,
+	// an adult's age-restricted message reaches the other members covered instead of being removed,
+	// and only members who are confirmed adults can open it.
+	AgeConfirmed bool
 }
 
 // SignClientTokenOptions describes one client token. Pass at least one of Read, Upload, or Author.
@@ -239,6 +243,9 @@ func signClientToken(apiKey, projectID string, options SignClientTokenOptions, n
 		}
 		if options.Author.Email != "" {
 			claims.WriteString(`,"m":` + jsonString(options.Author.Email))
+		}
+		if options.Author.AgeConfirmed {
+			claims.WriteString(`,"g":true`)
 		}
 		if options.Author.Verified != nil {
 			if *options.Author.Verified {

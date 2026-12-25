@@ -2011,13 +2011,15 @@ describe("MockCalmLensServerClient discussion attachments and import validation"
     const settings = await client.projects.updateSettings({
       settings: { origins: [], discussions: { attachments: true } },
     });
-    expect(settings.attachmentUploaderId).toBeNull();
+    // Made when attachments are first turned on, and kept.
+    expect(settings.attachmentUploaderId).toMatch(/^upl_/);
     expect(settings.settings.discussions.attachments).toBe(true);
 
     const updated = await client.projects.updateSettings({
       settings: { discussions: { attachments: false } },
     });
     expect(updated.settings.discussions.attachments).toBe(false);
+    expect(updated.attachmentUploaderId).toBe(settings.attachmentUploaderId);
 
     const baseLine = {
       id: "imp_1",

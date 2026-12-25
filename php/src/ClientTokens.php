@@ -26,11 +26,14 @@ final class ClientTokens
 
     /**
      * Signs a client token (`clct_…`) scoped to `read`, `upload`, and/or `author` for this project.
+     * An author's `ageConfirmed` says your server has confirmed that they are an adult: in a private
+     * thread, an adult's age-restricted message reaches the other members covered instead of being
+     * removed, and only members who are confirmed adults can open it.
      *
      * @param array{
      *     read?: bool|array{folderId?: ?string, accept?: ?string},
      *     upload?: array{uploaderId: string, singleUse?: ?bool, externalId?: ?string, parentId?: ?string},
-     *     author?: array{id: string, name?: ?string, avatarUrl?: ?string, email?: ?string},
+     *     author?: array{id: string, name?: ?string, avatarUrl?: ?string, email?: ?string, ageConfirmed?: bool},
      *     expiresIn?: int,
      * } $params
      */

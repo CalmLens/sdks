@@ -499,6 +499,8 @@ blocking_methods!(ThreadsClient => threads {
     fn retrieve(options: ThreadId) -> Result<DiscussionThread>;
     /// See [`crate::ThreadsClient::update`].
     fn update(options: UpdateThread) -> Result<DiscussionThread>;
+    /// See [`crate::ThreadsClient::delete`].
+    fn delete(options: ThreadId) -> Result<()>;
 });
 impl ThreadsClient<'_> {
     /// Every thread of a project from `options.cursor` on, fetching pages as the iterator is read.

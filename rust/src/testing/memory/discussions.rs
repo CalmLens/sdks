@@ -251,8 +251,8 @@ fn check_author_id(value: &Value, path: &str) -> Outcome<()> {
     Err(validation(code, path, Some(value)))
 }
 
-/// A private thread's members: 1 to 100 author IDs, each once.
-fn check_thread_members(members: &Value) -> Outcome<()> {
+/// A private thread's members: up to 100 author IDs, each once, and at least `min`.
+fn check_thread_members(members: &Value, min: usize) -> Outcome<()> {
     let refuse = |code| Err(validation(code, "members", Some(members)));
     let Some(list) = members.as_array() else {
         return refuse(IssueCode::InvalidType);
@@ -260,7 +260,7 @@ fn check_thread_members(members: &Value) -> Outcome<()> {
     for (index, member) in list.iter().enumerate() {
         check_author_id(member, &format!("members.{index}"))?;
     }
-    if list.is_empty() {
+    if list.len() < min {
         return refuse(IssueCode::TooSmall);
     }
     if list.len() > THREAD_MEMBERS_MAX {
@@ -1251,7 +1251,7 @@ impl Backend {
         };
         let members = body.get("members");
         if let Some(members) = members {
-            check_thread_members(members)?;
+            check_thread_members(members, 1)?;
         }
         let title = match body.get("title") {
             None => Value::Null,
@@ -1325,6 +1325,14 @@ impl Backend {
                 Ok(self.thread_json(&self.discussions.threads[index]))
             }
             "PATCH" => self.update_thread(thread_id, body),
+            "DELETE" => {
+                let index = self.thread_index(thread_id)?;
+                self.discussions.threads.remove(index);
+                self.discussions
+                    .posts
+                    .retain(|post| post["threadId"] != thread_id);
+                Ok(json!({}))
+            }
             _ => Err(unknown_route()),
         }
     }
@@ -1363,7 +1371,7 @@ impl Backend {
         };
         let members = body.get("members");
         if let Some(members) = members {
-            check_thread_members(members)?;
+            check_thread_members(members, 0)?;
         }
         let revision = body.get("revision");
         if revision.is_some() {

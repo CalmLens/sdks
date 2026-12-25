@@ -3971,11 +3971,11 @@ module CalmLens
         value
       end
 
-      # A private thread's members: 1 to 100 author IDs, each listed once.
-      def check_thread_members(members)
+      # A private thread's members: up to 100 author IDs, each listed once, and at least `min`.
+      def check_thread_members(members, min)
         invalid!('validation/invalid-type', 'members', members) unless members.is_a?(Array)
         members.each_with_index { |member, index| check_author_id(member, "members.#{index}") }
-        invalid!('validation/too-small', 'members', members) if members.empty?
+        invalid!('validation/too-small', 'members', members) if members.size < min
         invalid!('validation/too-big', 'members', members) if members.size > PRIVATE_THREAD_MAX_MEMBERS
         invalid!('validation/invalid-value', 'members', members) if members.uniq.size != members.size
         members
@@ -4597,7 +4597,7 @@ module CalmLens
                    'key' => check_text(json.fetch('key', MockValidation::ABSENT), 'key', 1, THREAD_KEY_MAX_LENGTH),
                    'visibility' => json.fetch('visibility', 'public') }
         check_enum(values['visibility'], 'visibility', THREAD_VISIBILITIES)
-        values['members'] = json.key?('members') ? check_thread_members(json['members']) : []
+        values['members'] = json.key?('members') ? check_thread_members(json['members'], 1) : []
         values['title'] = check_thread_title(json['title'], 'title')
         values['url'] = check_http_url(json['url'], 'url')
         values['premoderation'] = json['premoderation']
@@ -4613,6 +4613,7 @@ module CalmLens
         case method
         when 'GET' then show_thread(find_thread(parts[1]))
         when 'PATCH' then update_thread(parts[1], json)
+        when 'DELETE' then delete_thread(parts[1])
         else route_not_found!(method, parts)
         end
       end
@@ -4630,7 +4631,7 @@ module CalmLens
       def update_thread(thread_id, json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
         reject_unknown_keys(json, '', %w[status premoderation title url members revision])
-        members = check_thread_members(json['members']) if json.key?('members')
+        members = check_thread_members(json['members'], 0) if json.key?('members')
         invalid!('validation/invalid-value', 'status', json['status']) if json.key?('status') && !%w[open closed].include?(json['status'])
         check_enum(json['premoderation'], 'premoderation', DISCUSSION_PREMODERATIONS) unless json['premoderation'].nil?
         changes = json.slice('status', 'premoderation')
@@ -4643,6 +4644,14 @@ module CalmLens
         fail!(ErrorCodes::THREAD_CHANGED) if revision && revision != thread['revision']
         thread.merge!(changes, 'revision' => thread['revision'] + 1) unless changes.empty?
         show_thread(thread)
+      end
+
+      # `DELETE /threads/:threadId`: the thread goes, and its posts with it.
+      def delete_thread(thread_id)
+        find_thread(thread_id)
+        @state.threads.delete(thread_id)
+        @state.posts.delete_if { |_, post| post['threadId'] == thread_id }
+        {}
       end
 
       # A post as the API returns it: its author and its visible replies counted.

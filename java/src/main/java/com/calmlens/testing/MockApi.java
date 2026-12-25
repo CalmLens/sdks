@@ -307,7 +307,7 @@ final class MockApi {
       "discussions.import",
       "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
       "shareLinks.list", "shareLinks.iterate", "shareLinks.create", "shareLinks.retrieve", "shareLinks.update", "shareLinks.delete",
-      "threads.list", "threads.iterate", "threads.create", "threads.retrieve", "threads.update",
+      "threads.list", "threads.iterate", "threads.create", "threads.retrieve", "threads.update", "threads.delete",
       "posts.list", "posts.iterate", "posts.retrieve", "posts.update", "posts.decide",
       "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update", "hashLists.delete",
       "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry", "hashLists.removeEntry",
@@ -479,6 +479,7 @@ final class MockApi {
       case "share-links DELETE " -> Set.of("shareLinks.delete");
       case "threads GET " -> Set.of("threads.retrieve");
       case "threads PATCH " -> Set.of("threads.update");
+      case "threads DELETE " -> Set.of("threads.delete");
       case "posts GET " -> Set.of("posts.retrieve");
       case "posts PATCH " -> Set.of("posts.update");
       case "posts POST decisions" -> Set.of("posts.decide");
@@ -5401,13 +5402,13 @@ final class MockApi {
     return view;
   }
 
-  /** A private thread's members: 1 to 100 author IDs, each listed once. */
-  private static JsonArray checkThreadMembers(JsonElement members) throws Failure {
+  /** A private thread's members: up to 100 author IDs, each listed once, and at least {@code min}. */
+  private static JsonArray checkThreadMembers(JsonElement members, int min) throws Failure {
     if (!members.isJsonArray()) throw Failure.validation("validation/invalid-type", "members", members);
     JsonArray items = members.getAsJsonArray();
     Set<String> ids = new HashSet<>();
     for (int index = 0; index < items.size(); index++) ids.add(checkSourceId(items.get(index), "members." + index));
-    if (items.isEmpty()) throw Failure.validation("validation/too-small", "members", members);
+    if (items.size() < min) throw Failure.validation("validation/too-small", "members", members);
     if (items.size() > THREAD_MEMBERS_MAX) throw Failure.validation("validation/too-big", "members", members);
     if (ids.size() != items.size()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "members", members);
     return items.deepCopy();
@@ -5419,7 +5420,7 @@ final class MockApi {
     String key = checkString(body.get("key"), "key", 1, THREAD_KEY_MAX_LENGTH);
     if (body.has("visibility")) checkEnum(body.get("visibility"), "visibility", THREAD_VISIBILITIES);
     String visibility = body.has("visibility") ? str(body, "visibility") : "public";
-    JsonArray members = body.has("members") ? checkThreadMembers(body.get("members")) : null;
+    JsonArray members = body.has("members") ? checkThreadMembers(body.get("members"), 1) : null;
     JsonElement title = body.has("title") ? checkThreadTitle(body.get("title"), "title") : JsonNull.INSTANCE;
     JsonElement url = body.has("url") ? checkHttpUrl(body.get("url"), "url") : JsonNull.INSTANCE;
     JsonElement premoderation = body.has("premoderation") ? body.get("premoderation") : JsonNull.INSTANCE;
@@ -5482,6 +5483,14 @@ final class MockApi {
         this::toThread);
   }
 
+  /** DELETE /threads/:threadId: the thread goes, and its posts with it. */
+  private JsonObject deleteThread(String threadId) throws Failure {
+    discussionThread(threadId);
+    storage.threads.remove(threadId);
+    storage.posts.values().removeIf(post -> threadId.equals(str(post, "threadId")));
+    return new JsonObject();
+  }
+
   /** PATCH /threads/:threadId: each field given changes, and the revision moves on. */
   private JsonObject updateThread(String threadId, JsonObject body) throws Failure {
     rejectUnknownKeys(body, "", List.of("status", "premoderation", "title", "url", "members", "revision"));
@@ -5491,7 +5500,7 @@ final class MockApi {
     if (premoderation != null && !premoderation.isJsonNull()) checkEnum(premoderation, "premoderation", DISCUSSION_PREMODERATIONS);
     JsonElement title = body.has("title") ? checkThreadTitle(body.get("title"), "title") : null;
     JsonElement url = body.has("url") ? checkHttpUrl(body.get("url"), "url") : null;
-    JsonArray members = body.has("members") ? checkThreadMembers(body.get("members")) : null;
+    JsonArray members = body.has("members") ? checkThreadMembers(body.get("members"), 0) : null;
     Long revision = body.has("revision") ? checkInteger(body.get("revision"), "revision", 1, Long.MAX_VALUE) : null;
     JsonObject thread = discussionThread(threadId);
     if (members != null && !"private".equals(str(thread, "visibility"))) throw new Failure(ErrorCodes.THREAD_NOT_PRIVATE);
@@ -5616,6 +5625,7 @@ final class MockApi {
     switch (root + " " + method + " " + suffix) {
       case "threads GET ": return toThread(discussionThread(id));
       case "threads PATCH ": return updateThread(id, body);
+      case "threads DELETE ": return deleteThread(id);
       case "posts GET ": return toPost(discussionPost(id));
       case "posts PATCH ": return updatePost(id, body, now);
       case "posts POST decisions": return decidePost(id, body, now);

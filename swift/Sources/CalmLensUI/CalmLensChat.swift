@@ -547,15 +547,18 @@ private struct ChatRow: View {
       if !item.mine, !grouped, let author = item.author {
         Text(author.name).font(.footnote).foregroundStyle(style.muted).padding(.leading, avatarSpace).accessibilityHidden(true)
       }
-      HStack(alignment: .bottom, spacing: 8) {
-        if item.mine { Spacer(minLength: 48) } else if avatarSpace > 0 { avatar }
-        bubble
-        if !item.mine {
-          HStack(spacing: 0) {
-            if configuration.onReact != nil, !covered { reactButton }
-            if configuration.onReport != nil { reportButton }
+      // A refused photo has nothing left to show but its status.
+      if !item.mine || covered || !attachments.isEmpty || !(shownText ?? "").isEmpty {
+        HStack(alignment: .bottom, spacing: 8) {
+          if item.mine { Spacer(minLength: 48) } else if avatarSpace > 0 { avatar }
+          bubble
+          if !item.mine {
+            HStack(spacing: 0) {
+              if configuration.onReact != nil, !covered { reactButton }
+              if configuration.onReport != nil { reportButton }
+            }
+            Spacer(minLength: 24)
           }
-          Spacer(minLength: 24)
         }
       }
       if model.reacting == item.id, !item.mine, configuration.onReact != nil, !covered {
@@ -583,6 +586,8 @@ private struct ChatRow: View {
     }
   }
 
+  private var shownText: String? { model.revealed[item.id]?.text ?? item.text }
+
   private var bubble: some View {
     VStack(alignment: .leading, spacing: 8) {
       if covered {
@@ -597,7 +602,7 @@ private struct ChatRow: View {
         ForEach(Array(attachments.enumerated()), id: \.offset) { index, attachment in
           media(attachment.item, attachment.url, id: "\(tag).attachment.\(index)")
         }
-        if let text = model.revealed[item.id]?.text ?? item.text, !text.isEmpty {
+        if let text = shownText, !text.isEmpty {
           Text(text)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)

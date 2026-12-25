@@ -827,6 +827,12 @@ export interface SignClientTokenAuthorOptions {
   email?: string;
   /** Marks the author as verified on all threads (`true`) or specific thread keys (max 50). */
   verified?: boolean | string[];
+  /**
+   * Whether your server has confirmed that this user is an adult. In private threads, a confirmed
+   * adult's age-restricted message reaches the other members covered instead of being removed, and
+   * only confirmed adults can open it. It lasts as long as the session the token signs in.
+   */
+  ageConfirmed?: boolean;
 }
 
 export interface SignClientTokenOptions {

@@ -1644,6 +1644,18 @@ export default class CalmLensServerClient {
           body,
         });
       },
+
+      /**
+       * Deletes a thread for good, with its posts, their likes and their uploads. Nobody can read it
+       * or post in it once this resolves; what it held is deleted in the background soon after.
+       */
+      delete: async (
+        options: DiscussionThreadIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<void> => {
+        const { threadId } = checked("threads.delete", options);
+        await this.#send("threads.delete", requestOptions, "DELETE", threadPath(threadId));
+      },
     };
   }
 

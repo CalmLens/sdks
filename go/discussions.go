@@ -558,8 +558,9 @@ type UpdateThreadOptions struct {
 	Title         Patch[string]                  `json:"title"`
 	URL           Patch[string]                  `json:"url"`
 	Revision      *int                           `json:"revision"`
-	// Members replaces a private thread's members: 1 to 100 author IDs, each once. A public thread
-	// refuses it with CodeThreadNotPrivate. Nil leaves them unchanged.
+	// Members replaces a private thread's members: up to 100 author IDs, each once. An empty slice
+	// leaves nobody who can read it or post in it but your server, and nil leaves them unchanged. A
+	// public thread refuses it with CodeThreadNotPrivate.
 	Members []string `json:"members"`
 	Params  `json:"-"`
 }
@@ -627,18 +628,20 @@ type PostAttachmentType string
 const (
 	PostAttachmentTypeImage PostAttachmentType = "image"
 	PostAttachmentTypeVideo PostAttachmentType = "video"
+	// PostAttachmentTypeAudio is an audio file, such as a voice message, in a private thread.
+	PostAttachmentTypeAudio PostAttachmentType = "audio"
 )
 
-// PostAttachment is a picture or video attached to a post.
+// PostAttachment is a picture, video or, in a private thread, audio file attached to a post.
 type PostAttachment struct {
 	responseJSON
 	// AssetID is its upload, a sub-asset of the bundle the post was moderated as.
 	AssetID string             `json:"assetId"`
 	Type    PostAttachmentType `json:"type"`
-	// URL is its CDN URL: the picture, or the video as browser-safe MP4, served once the
+	// URL is its CDN URL: the picture, or the video or audio in a format browsers play, served once the
 	// post's decision allows it.
 	URL string `json:"url"`
-	// PreviewURL is its preview's CDN URL: a smaller picture, or the video's poster frame.
+	// PreviewURL is its preview's CDN URL: a smaller picture, the video's poster frame or the audio's waveform.
 	PreviewURL string `json:"previewUrl"`
 }
 
@@ -855,6 +858,20 @@ func (s *ThreadsService) Update(ctx context.Context, options UpdateThreadOptions
 		return nil, paramsErr
 	}
 	return s.threadRequest(ctx, "PATCH", options.ThreadID, options)
+}
+
+// Delete deletes a thread for good, with its posts, their likes and their uploads. Nobody can read
+// it or post in it once this returns; what it held is deleted in the background soon after.
+func (s *ThreadsService) Delete(ctx context.Context, options ThreadIDOptions) error {
+	ctx, paramsErr := withCall(ctx, "threads.delete", options.Params)
+	if paramsErr != nil {
+		return paramsErr
+	}
+	path, err := resourcePath("threads", options.ThreadID, "")
+	if err != nil {
+		return err
+	}
+	return s.c.request(ctx, "DELETE", path, nil, nil, nil)
 }
 
 func (s *ThreadsService) threadRequest(ctx context.Context, method, id string, body any) (*DiscussionThread, error) {

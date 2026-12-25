@@ -158,8 +158,18 @@ module CalmLens
       raise Internal.invalid('author.email must be an email address') if email && !email_address?(email)
 
       claims['m'] = email if email
+      claims['g'] = true if age_confirmed?(author)
       claims['v'] = verified_claim(author['verified']) unless author['verified'].nil?
       claims
+    end
+
+    # Whether the author is marked as a confirmed adult.
+    # @api private
+    def self.age_confirmed?(author)
+      confirmed = author['ageConfirmed']
+      return confirmed == true if [true, false, nil].include?(confirmed)
+
+      raise Internal.invalid('author.ageConfirmed must be a boolean')
     end
 
     # @api private

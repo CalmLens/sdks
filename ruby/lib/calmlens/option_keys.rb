@@ -125,6 +125,7 @@ module CalmLens
         processingOptions tags text uploaderId visibility
       ].freeze,
       'threads.create' => %w[key members namespace premoderation title url visibility].freeze,
+      'threads.delete' => %w[threadId].freeze,
       'threads.list' => %w[cursor key keys memberId namespace pageSize status visibility].freeze,
       'threads.retrieve' => %w[threadId].freeze,
       'threads.update' => %w[members premoderation revision status threadId title url].freeze,

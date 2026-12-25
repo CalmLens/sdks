@@ -210,6 +210,7 @@ declare const AUTHOR_EXPORT_SCHEMA: zod.ZodObject<{
     attachments: zod.ZodArray<zod.ZodObject<{
       assetId: zod.ZodString;
       type: zod.ZodEnum<{
+        audio: "audio";
         image: "image";
         video: "video";
       }>;
@@ -267,6 +268,7 @@ declare const WIDGET_AUTHOR_EXPORT_SCHEMA: zod.ZodObject<{
     attachments: zod.ZodArray<zod.ZodObject<{
       assetId: zod.ZodString;
       type: zod.ZodEnum<{
+        audio: "audio";
         image: "image";
         video: "video";
       }>;

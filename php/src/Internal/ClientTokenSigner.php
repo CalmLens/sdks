@@ -139,7 +139,7 @@ final class ClientTokenSigner
         return $claims;
     }
 
-    /** @return array{u: string, n?: string, a?: string, m?: string} */
+    /** @return array{u: string, n?: string, a?: string, m?: string, g?: true} */
     private static function buildAuthorClaims(mixed $author): array
     {
         if (!is_array($author) || ($author !== [] && array_is_list($author))) {
@@ -166,6 +166,13 @@ final class ClientTokenSigner
                 Values::invalid('author.email must be an email address');
             }
             $claims['m'] = $email;
+        }
+        $ageConfirmed = $author['ageConfirmed'] ?? null;
+        if ($ageConfirmed !== null && !is_bool($ageConfirmed)) {
+            Values::invalid('author.ageConfirmed must be a boolean');
+        }
+        if ($ageConfirmed === true) {
+            $claims['g'] = true;
         }
         if (array_key_exists('verified', $author) && $author['verified'] !== null) {
             $verified = $author['verified'];

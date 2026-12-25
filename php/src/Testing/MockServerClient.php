@@ -186,7 +186,7 @@ final class MockServerClient
         'domains.update', 'domains.delete',
         'shareLinks.list', 'shareLinks.each', 'shareLinks.create', 'shareLinks.retrieve', 'shareLinks.update', 'shareLinks.delete',
         'threads.list', 'threads.each', 'threads.retrieve', 'threads.create',
-        'threads.update', 'posts.list', 'posts.each', 'posts.retrieve', 'posts.update', 'posts.decide', 'hashLists.list', 'hashLists.each',
+        'threads.update', 'threads.delete', 'posts.list', 'posts.each', 'posts.retrieve', 'posts.update', 'posts.decide', 'hashLists.list', 'hashLists.each',
         'hashLists.retrieve', 'hashLists.create', 'hashLists.update', 'hashLists.delete', 'hashLists.listEntries', 'hashLists.eachEntry',
         'hashLists.addEntry', 'hashLists.removeEntry', 'policies.list', 'policies.each', 'policies.retrieve', 'policies.create',
         'policies.update', 'policies.reset', 'policies.upgrade', 'policies.setAutomaticUpdates', 'policies.delete',
@@ -415,7 +415,7 @@ final class MockServerClient
      *     projectId: string,
      *     read?: bool|array{folderId?: ?string, accept?: ?string},
      *     upload?: array{uploaderId: string, singleUse?: ?bool, externalId?: ?string, parentId?: ?string},
-     *     author?: array{id: string, name?: ?string, avatarUrl?: ?string, email?: ?string},
+     *     author?: array{id: string, name?: ?string, avatarUrl?: ?string, email?: ?string, ageConfirmed?: bool},
      *     expiresIn?: int,
      * } $options
      */
@@ -1144,7 +1144,7 @@ final class MockServerClient
         }
         if (in_array($resource, ['threads', 'posts'], true) && isset($parts[1]) && count($parts) <= 3) {
             $name = match ($resource) {
-                'threads' => ['GET ' => ['threads.retrieve'], 'PATCH ' => ['threads.update']],
+                'threads' => ['GET ' => ['threads.retrieve'], 'PATCH ' => ['threads.update'], 'DELETE ' => ['threads.delete']],
                 default => ['GET ' => ['posts.retrieve'], 'PATCH ' => ['posts.update'], 'POST decisions' => ['posts.decide']],
             };
             return $name[$method . ' ' . $suffix] ?? [];
@@ -5817,11 +5817,11 @@ final class MockServerClient
     }
 
     /**
-     * A private thread's members: 1 to 100 author IDs, each listed once.
+     * A private thread's members: up to 100 author IDs, each listed once, and at least `$min`.
      *
      * @return list<string>
      */
-    private static function checkThreadMembers(mixed $members): array
+    private static function checkThreadMembers(mixed $members, int $min): array
     {
         if (!is_array($members) || !array_is_list($members)) {
             self::invalid('validation/invalid-type', 'members', $members);
@@ -5829,7 +5829,7 @@ final class MockServerClient
         foreach ($members as $index => $member) {
             self::checkAuthorId($member, "members.$index");
         }
-        if ($members === []) {
+        if (count($members) < $min) {
             self::invalid('validation/too-small', 'members', $members);
         }
         if (count($members) > self::PRIVATE_THREAD_MAX_MEMBERS) {
@@ -5851,7 +5851,7 @@ final class MockServerClient
         $key = self::checkString(self::member($json, 'key'), 'key', 1, self::THREAD_KEY_MAX_LENGTH);
         $visibility = array_key_exists('visibility', $json)
             ? self::checkEnum($json['visibility'], 'visibility', self::THREAD_VISIBILITIES) : 'public';
-        $members = array_key_exists('members', $json) ? self::checkThreadMembers($json['members']) : null;
+        $members = array_key_exists('members', $json) ? self::checkThreadMembers($json['members'], 1) : null;
         $title = self::checkThreadTitle($json['title'] ?? null, 'title');
         $url = self::checkHttpUrl($json['url'] ?? null, 'url');
         $premoderation = isset($json['premoderation'])
@@ -5875,11 +5875,17 @@ final class MockServerClient
         return $this->toThread($this->threads[$id]);
     }
 
-    /** GET and PATCH /threads/:threadId, like the API. */
+    /** GET, PATCH and DELETE /threads/:threadId, like the API. */
     private function threadRoute(string $method, string $threadId, array $json): array
     {
         if ($method === 'GET') {
             return $this->toThread($this->thread($threadId));
+        }
+        if ($method === 'DELETE') {
+            $this->thread($threadId);
+            unset($this->threads[$threadId]);
+            $this->posts = array_filter($this->posts, fn (array $post) => $post['threadId'] !== $threadId);
+            return [];
         }
         if ($method !== 'PATCH') {
             throw new \LogicException("MockServerClient does not emulate $method on a thread; enqueue a response for it");
@@ -5888,7 +5894,7 @@ final class MockServerClient
         self::rejectUnknownKeys($json, '', ['status', 'premoderation', 'title', 'url', 'members', 'revision']);
         $changes = [];
         if (array_key_exists('members', $json)) {
-            $changes['members'] = self::checkThreadMembers($json['members']);
+            $changes['members'] = self::checkThreadMembers($json['members'], 0);
         }
         if (array_key_exists('status', $json)) {
             $changes['status'] = self::checkEnum($json['status'], 'status', ['open', 'closed']);

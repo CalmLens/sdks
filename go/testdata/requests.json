@@ -7066,6 +7066,19 @@
     }
   },
   {
+    "operation": "threads.delete",
+    "options": {
+      "threadId": "thread/1"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/threads/thread%2F1",
+      "query": {},
+      "body": null
+    },
+    "response": {}
+  },
+  {
     "operation": "posts.list",
     "options": {},
     "request": {
@@ -158775,7 +158788,7 @@
           "attachments": [
             {
               "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-              "type": "image",
+              "type": "audio",
               "url": "example",
               "previewUrl": "example"
             }
@@ -158847,7 +158860,7 @@
           "attachments": [
             {
               "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-              "type": "video",
+              "type": "image",
               "url": "example",
               "previewUrl": "example"
             }
@@ -158919,7 +158932,7 @@
           "attachments": [
             {
               "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-              "type": "image",
+              "type": "video",
               "url": "example",
               "previewUrl": "example"
             }
@@ -161019,7 +161032,7 @@
           "attachments": [
             {
               "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-              "type": "image",
+              "type": "audio",
               "url": "example",
               "previewUrl": "example"
             }
@@ -161079,7 +161092,7 @@
           "attachments": [
             {
               "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-              "type": "video",
+              "type": "image",
               "url": "example",
               "previewUrl": "example"
             }
@@ -161139,7 +161152,7 @@
           "attachments": [
             {
               "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-              "type": "image",
+              "type": "video",
               "url": "example",
               "previewUrl": "example"
             }
@@ -161199,7 +161212,7 @@
           "attachments": [
             {
               "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-              "type": "video",
+              "type": "audio",
               "url": "example",
               "previewUrl": "example"
             }
@@ -161379,7 +161392,7 @@
           "attachments": [
             {
               "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-              "type": "image",
+              "type": "audio",
               "url": "example",
               "previewUrl": "example"
             }
@@ -161439,7 +161452,7 @@
           "attachments": [
             {
               "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-              "type": "video",
+              "type": "image",
               "url": "example",
               "previewUrl": "example"
             }
@@ -161611,7 +161624,7 @@
       "attachments": [
         {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "type": "image",
+          "type": "audio",
           "url": "example",
           "previewUrl": "example"
         }
@@ -161667,7 +161680,7 @@
       "attachments": [
         {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "type": "video",
+          "type": "image",
           "url": "example",
           "previewUrl": "example"
         }
@@ -161723,7 +161736,7 @@
       "attachments": [
         {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "type": "image",
+          "type": "video",
           "url": "example",
           "previewUrl": "example"
         }
@@ -161779,7 +161792,7 @@
       "attachments": [
         {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "type": "video",
+          "type": "audio",
           "url": "example",
           "previewUrl": "example"
         }
@@ -161947,7 +161960,7 @@
       "attachments": [
         {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "type": "image",
+          "type": "audio",
           "url": "example",
           "previewUrl": "example"
         }
@@ -162003,7 +162016,7 @@
       "attachments": [
         {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "type": "video",
+          "type": "image",
           "url": "example",
           "previewUrl": "example"
         }
@@ -162180,7 +162193,7 @@
       "attachments": [
         {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "type": "image",
+          "type": "audio",
           "url": "example",
           "previewUrl": "example"
         }
@@ -162239,7 +162252,7 @@
       "attachments": [
         {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "type": "video",
+          "type": "image",
           "url": "example",
           "previewUrl": "example"
         }
@@ -162298,7 +162311,7 @@
       "attachments": [
         {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "type": "image",
+          "type": "video",
           "url": "example",
           "previewUrl": "example"
         }
@@ -162357,7 +162370,7 @@
       "attachments": [
         {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "type": "video",
+          "type": "audio",
           "url": "example",
           "previewUrl": "example"
         }
@@ -162534,7 +162547,7 @@
       "attachments": [
         {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "type": "image",
+          "type": "audio",
           "url": "example",
           "previewUrl": "example"
         }
@@ -162593,7 +162606,7 @@
       "attachments": [
         {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "type": "video",
+          "type": "image",
           "url": "example",
           "previewUrl": "example"
         }
@@ -162776,7 +162789,7 @@
       "attachments": [
         {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "type": "image",
+          "type": "audio",
           "url": "example",
           "previewUrl": "example"
         }
@@ -162837,7 +162850,7 @@
       "attachments": [
         {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "type": "video",
+          "type": "image",
           "url": "example",
           "previewUrl": "example"
         }
@@ -162898,7 +162911,7 @@
       "attachments": [
         {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "type": "image",
+          "type": "video",
           "url": "example",
           "previewUrl": "example"
         }
@@ -162959,7 +162972,7 @@
       "attachments": [
         {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "type": "video",
+          "type": "audio",
           "url": "example",
           "previewUrl": "example"
         }
@@ -163142,7 +163155,7 @@
       "attachments": [
         {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "type": "image",
+          "type": "audio",
           "url": "example",
           "previewUrl": "example"
         }
@@ -163203,7 +163216,7 @@
       "attachments": [
         {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "type": "video",
+          "type": "image",
           "url": "example",
           "previewUrl": "example"
         }
@@ -206706,6 +206719,42 @@
     "inputContract": {
       "field": "revision",
       "location": "body"
+    }
+  },
+  {
+    "operation": "threads.delete",
+    "options": {
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/threads/thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "query": {},
+      "body": null
+    },
+    "response": {},
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "threadId"
+      ]
+    }
+  },
+  {
+    "operation": "threads.delete",
+    "options": {
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/threads/thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "query": {},
+      "body": null
+    },
+    "response": {},
+    "inputContract": {
+      "field": "threadId",
+      "location": "params"
     }
   },
   {

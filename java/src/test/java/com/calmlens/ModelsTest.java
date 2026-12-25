@@ -352,8 +352,13 @@ class ModelsTest {
     assertEquals("https://cdn.example/rendered", image.getUrl());
     assertEquals("https://cdn.example/preview", image.getPreviewUrl());
 
+    DiscussionPostAttachment audio = Json.GSON.fromJson("""
+        {"assetId":"asset_3","type":"audio","url":"https://cdn.example/r","previewUrl":"https://cdn.example/p"}
+        """, DiscussionPostAttachment.class);
+    assertSame(DiscussionAttachmentType.AUDIO, audio.getType());
+
     DiscussionPostAttachment future = Json.GSON.fromJson("""
-        {"assetId":"asset_2","type":"audio","url":"https://cdn.example/r","previewUrl":"https://cdn.example/p"}
+        {"assetId":"asset_2","type":"hologram","url":"https://cdn.example/r","previewUrl":"https://cdn.example/p"}
         """, DiscussionPostAttachment.class);
     assertSame(DiscussionAttachmentType.UNKNOWN, future.getType());
 

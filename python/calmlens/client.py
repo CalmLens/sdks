@@ -1942,6 +1942,11 @@ def _sign_client_token(api_key: str, options: Mapping[str, Any], now: int, nonce
             if not _is_email_address(email):
                 raise _invalid("author['email'] must be an email address")
             author_claims["m"] = email
+        if author.get("ageConfirmed") is not None:
+            if not isinstance(author["ageConfirmed"], bool):
+                raise _invalid("author['age_confirmed'] must be a boolean")
+            if author["ageConfirmed"]:
+                author_claims["g"] = True
         if "verified" in author and author["verified"] is not None:
             verified = author["verified"]
             if isinstance(verified, bool):
@@ -3286,11 +3291,18 @@ class Threads:
                revision: int = _UNSET, members: List[str] = _UNSET,
                options: RequestOptions | None = None) -> DiscussionThread:
         """Close or reopen a thread, or change its pre-moderation (``None`` uses the project's),
-        title or page ``url``. ``members`` replaces a private thread's members."""
+        title or page ``url``. ``members`` replaces a private thread's members; an empty list
+        leaves nobody who can read it or post in it but your server."""
         merged = _merge("threads.update", thread_id=thread_id, status=status, premoderation=premoderation,
                         title=title, url=url, revision=revision, members=members)
         return _load(DiscussionThread, self._c._request("PATCH", self._path(merged.get("threadId")),
                                                         body=_without(merged, "threadId")))
+
+    def delete(self, *, thread_id: str, options: RequestOptions | None = None) -> None:
+        """Delete a thread for good, with its posts, their likes and their uploads. Nobody can read
+        it or post in it once this returns; what it held is deleted in the background soon after."""
+        merged = _merge("threads.delete", thread_id=thread_id)
+        self._c._request("DELETE", self._path(merged.get("threadId")))
 
 
 @_resource("posts")

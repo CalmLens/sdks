@@ -2174,6 +2174,7 @@ public final class CalmLensServerClient implements AutoCloseable {
       if (authorName != null) claims.append(",\"n\":").append(jsonString(authorName));
       if (avatarUrl != null) claims.append(",\"a\":").append(jsonString(avatarUrl));
       if (email != null) claims.append(",\"m\":").append(jsonString(email));
+      if (author.getAgeConfirmed().orElse(false)) claims.append(",\"g\":true");
       if (verified != null) {
         claims.append(",\"v\":").append(verified ? "true" : "false");
       } else if (verifiedThreads != null) {
@@ -3799,6 +3800,21 @@ public final class CalmLensServerClient implements AutoCloseable {
     public DiscussionThread update(String threadId, DiscussionThreadUpdateParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "threads.update");
       return c.decode(c.json("PATCH", "/threads/" + id(threadId), null, encode(required(params))), DiscussionThread.class);
+    }
+
+    /** Deletes a thread for good, with its posts, their likes and their uploads. @param threadId the thread */
+    public void delete(String threadId) { delete(threadId, null); }
+
+    /**
+     * Deletes a thread for good, with its posts, their likes and their uploads. Nobody can read it
+     * or post in it once this returns; what it held is deleted in the background soon after.
+     *
+     * @param threadId the thread
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     */
+    public void delete(String threadId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "threads.delete");
+      success(c.json("DELETE", "/threads/" + id(threadId), null, null));
     }
   }
 

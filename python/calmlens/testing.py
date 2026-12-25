@@ -1066,7 +1066,7 @@ _OPERATIONS = frozenset({
     "shareLinks.list", "shareLinks.iterate", "shareLinks.create", "shareLinks.retrieve", "shareLinks.update",
     "shareLinks.delete",
     "threads.list", "threads.iterate", "threads.retrieve", "threads.create",
-    "threads.update", "posts.list", "posts.iterate", "posts.retrieve", "posts.update", "posts.decide",
+    "threads.update", "threads.delete", "posts.list", "posts.iterate", "posts.retrieve", "posts.update", "posts.decide",
     "policies.list", "policies.iterate", "policies.retrieve", "policies.create",
     "policies.update", "policies.reset", "policies.upgrade", "policies.setAutomaticUpdates", "policies.delete",
     "policies.retrieveAssigned", "policies.assign", "lenses.list", "lenses.iterate", "lenses.create",
@@ -2041,12 +2041,12 @@ def _check_author_id(value: Any, path: str) -> str:
     return value
 
 
-def _check_thread_members(members: Any) -> list[str]:
-    """A private thread's members: 1 to 100 author IDs, each listed once."""
+def _check_thread_members(members: Any, least: int) -> list[str]:
+    """A private thread's members: up to 100 author IDs, each listed once, and at least ``least``."""
     if not isinstance(members, list):
         raise _invalid_field("validation/invalid-type", "members", members)
     ids = [_check_author_id(member, f"members.{index}") for index, member in enumerate(members)]
-    if not ids:
+    if len(ids) < least:
         raise _invalid_field("validation/too-small", "members", members)
     if len(ids) > _PRIVATE_THREAD_MAX_MEMBERS:
         raise _invalid_field("validation/too-big", "members", members)
@@ -4872,6 +4872,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._thread_view(self._thread(identifier))
         if route == "PATCH threads/":
             return self._update_thread(identifier, body)
+        if route == "DELETE threads/":
+            return self._delete_thread(identifier)
         if route == "GET posts/":
             return self._post_view(self._post(identifier))
         if route == "PATCH posts/":
@@ -5280,7 +5282,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         key = _check_string(body.get("key", _ABSENT), "key", 1, _THREAD_KEY_MAX_LENGTH)
         visibility = body.get("visibility", "public")
         _check_enum(visibility, "visibility", _THREAD_VISIBILITIES)
-        members = _check_thread_members(body["members"]) if "members" in body else None
+        members = _check_thread_members(body["members"], 1) if "members" in body else None
         title = _check_thread_title(body.get("title"), "title")
         url = _check_http_url(body.get("url"), "url")
         premoderation = body.get("premoderation")
@@ -5302,7 +5304,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
     def _update_thread(self, thread_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """``PATCH /threads/:threadId``: each field given changes, and the revision moves on."""
         _reject_unknown_keys(body, "", ("status", "premoderation", "title", "url", "members", "revision"))
-        members = _check_thread_members(body["members"]) if "members" in body else None
+        members = _check_thread_members(body["members"], 0) if "members" in body else None
         if "status" in body and body["status"] not in ("open", "closed"):
             raise _invalid_field("validation/invalid-value", "status", body["status"])
         if body.get("premoderation") is not None:
@@ -5323,6 +5325,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if changes:
             thread.update(changes, revision=thread["revision"] + 1)
         return self._thread_view(thread)
+
+    def _delete_thread(self, thread_id: str) -> dict[str, Any]:
+        """``DELETE /threads/:threadId``: the thread goes, and its posts with it."""
+        self._thread(thread_id)
+        del self._threads[thread_id]
+        self._posts = {post_id: post for post_id, post in self._posts.items() if post["threadId"] != thread_id}
+        return {}
 
     def _post_view(self, post: Mapping[str, Any]) -> dict[str, Any]:
         author = self._project_authors().get(post["authorId"])

@@ -10516,8 +10516,9 @@ extension AuthorExport.Post.Attachment {
     public init(rawValue: String) { self.rawValue = rawValue }
     public static let image: Self = "image"
     public static let video: Self = "video"
+    public static let audio: Self = "audio"
     /// Every value the API documents.
-    public static let allCases: [Self] = [.image, .video]
+    public static let allCases: [Self] = [.image, .video, .audio]
   }
 }
 

@@ -184,6 +184,7 @@ fn declared(client: &ServerClient, name: &str) -> Option<Declared> {
         "threads().create" => op(|o| async move { c.threads().create(o).await }),
         "threads().retrieve" => op(|o| async move { c.threads().retrieve(o).await }),
         "threads().update" => op(|o| async move { c.threads().update(o).await }),
+        "threads().delete" => op(|o| async move { c.threads().delete(o).await }),
         "posts().list" => op(|o| async move { c.posts().list(o).await }),
         "posts().retrieve" => op(|o| async move { c.posts().retrieve(o).await }),
         "posts().update" => op(|o| async move { c.posts().update(o).await }),

@@ -1044,6 +1044,8 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = m.Threads.Retrieve(ctx, decode[calmlens.ThreadIDOptions](t, args))
 	case "threads.update":
 		result, err = m.Threads.Update(ctx, decode[calmlens.UpdateThreadOptions](t, args))
+	case "threads.delete":
+		err = m.Threads.Delete(ctx, decode[calmlens.ThreadIDOptions](t, args))
 	case "posts.list":
 		result, err = m.Posts.List(ctx, decode[calmlens.ListPostsOptions](t, args))
 	case "posts.iterate":

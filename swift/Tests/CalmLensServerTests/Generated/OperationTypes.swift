@@ -51,6 +51,7 @@ let operationSignatures: [String: (params: [String], options: Any.Type?, result:
   "threads.retrieve": (["threadId"], nil, DiscussionThread.self),
   "threads.create": ([], ThreadsCreateOptions.self, DiscussionThread.self),
   "threads.update": (["threadId"], ThreadsUpdateOptions.self, DiscussionThread.self),
+  "threads.delete": (["threadId"], nil, nil),
   "posts.list": ([], PostsListOptions.self, DiscussionPostPage.self),
   "posts.retrieve": (["postId"], nil, DiscussionPost.self),
   "posts.update": (["postId"], PostsUpdateOptions.self, DiscussionPost.self),

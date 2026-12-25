@@ -448,6 +448,7 @@ class ContractTest {
       if (a.has("name")) authorBuilder.setName(a.get("name").getAsString());
       if (a.has("avatarUrl")) authorBuilder.setAvatarUrl(a.get("avatarUrl").getAsString());
       if (a.has("email")) authorBuilder.setEmail(a.get("email").getAsString());
+      if (a.has("ageConfirmed")) authorBuilder.setAgeConfirmed(a.get("ageConfirmed").getAsBoolean());
       typed.setAuthor(authorBuilder.build());
     }
     if (options.has("expiresIn")) typed.setExpiresIn(options.get("expiresIn").getAsInt());

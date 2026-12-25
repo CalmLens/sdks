@@ -135,6 +135,7 @@ export class MockCalmLensServerClient extends CalmLensServerClient {
   readonly imageStorage: MockImageStorage;
   readonly #api: MockCalmLensApi;
   readonly #fetch: typeof fetch;
+  readonly #fetchApi: (url: string, init?: RequestInit) => Promise<Response>;
   readonly #projectId: string;
 
   /**
@@ -171,6 +172,8 @@ export class MockCalmLensServerClient extends CalmLensServerClient {
     endpoints = { baseUrl, cdnBaseUrl };
     this.#api = api;
     this.#fetch = api.createFetch(() => endpoints!);
+    const browser: MockAppSession = { uploader: {}, uploads: new Set(), configuredOnly: true };
+    this.#fetchApi = (url, init) => api.fetchApi(url, init, endpoints!, browser);
     this.#projectId = options.projectId;
     this.databaseStorage = api.databaseStorage;
     this.imageStorage = api.imageStorage;
@@ -208,6 +211,22 @@ export class MockCalmLensServerClient extends CalmLensServerClient {
    */
   fetchCdn(url: string, init?: RequestInit): Promise<Response> {
     return this.#fetch(url, init);
+  }
+
+  /**
+   * Fetches an API URL as an app or browser would, without the API key: what `createThreadChat`
+   * calls for a private thread's members, and uploads through the project's uploaders with a
+   * client token. Pass it as `createThreadChat`'s `fetch`, or put a small HTTP server in front of
+   * it for an end-to-end test.
+   *
+   * The URL's path is read under this client's `baseUrl`, `/v1` by default, whatever its origin,
+   * so a server can pass on the path it received. Preflight requests are answered, every response
+   * allows the origin that asked, and the project's `origins` aren't checked. There is no live
+   * connection: use `live: false` and call `reload()` to see new messages. The request is
+   * recorded like any other.
+   */
+  fetchApi(url: string, init?: RequestInit): Promise<Response> {
+    return this.#fetchApi(url, init);
   }
 
   /** Forgets the requests recorded so far, so `calls` lists only later ones. */

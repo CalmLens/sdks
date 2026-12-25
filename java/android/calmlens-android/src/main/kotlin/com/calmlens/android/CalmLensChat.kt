@@ -651,6 +651,8 @@ private fun ChatBubble(
   val messages = callbacks().messages
   val scope = rememberCoroutineScope()
   val revealed = state.revealed[item.id]
+  // A refused photo has nothing left to show but its status.
+  if (item.mine && !item.covered && item.text.isNullOrEmpty() && item.attachments.none { safeMediaUrl(it.url) != null }) return
   Surface(
     modifier,
     shape = RoundedCornerShape(18.dp),

@@ -504,6 +504,10 @@ class AsyncThreads:
         """Like :meth:`calmlens.client.Threads.update`, awaitable."""
         return await _run(lambda: self._sync.update(thread_id=thread_id, status=status, premoderation=premoderation, title=title, url=url, revision=revision, members=members, options=options))
 
+    async def delete(self, *, thread_id: str, options: RequestOptions | None = None) -> None:
+        """Like :meth:`calmlens.client.Threads.delete`, awaitable."""
+        return await _run(lambda: self._sync.delete(thread_id=thread_id, options=options))
+
 
 class AsyncPosts:
     """``client.posts`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.Posts`, awaitable."""

@@ -1821,6 +1821,8 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 	switch {
 	case parts[0] == "threads" && method == "GET":
 		return []string{"threads.retrieve"}
+	case parts[0] == "threads" && method == "DELETE":
+		return []string{"threads.delete"}
 	case parts[0] == "threads":
 		return []string{"threads.update"}
 	case parts[0] == "posts" && method == "GET":
@@ -1901,6 +1903,7 @@ var mockOperations = []string{
 	"domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
 	"shareLinks.list", "shareLinks.iterate", "shareLinks.create", "shareLinks.retrieve", "shareLinks.update", "shareLinks.delete",
 	"threads.list", "threads.iterate", "threads.create", "threads.retrieve", "threads.update",
+	"threads.delete",
 	"posts.list", "posts.iterate", "posts.retrieve", "posts.update", "posts.decide",
 	"hashLists.list",
 	"hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update",

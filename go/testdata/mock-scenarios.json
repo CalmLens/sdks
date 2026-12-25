@@ -7146,6 +7146,177 @@
       ]
     },
     {
+      "name": "deleting a thread takes its posts with it, and its key can be used again",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "discussions.import",
+          "args": {
+            "posts": [
+              {
+                "id": "chat-1-post",
+                "thread": {
+                  "key": "chat-1"
+                },
+                "author": {
+                  "id": "ada",
+                  "name": "Ada"
+                },
+                "body": "Hello",
+                "createdAt": 1765000000000
+              },
+              {
+                "id": "article-1-post",
+                "thread": {
+                  "key": "article-1"
+                },
+                "author": {
+                  "id": "ada",
+                  "name": "Ada"
+                },
+                "body": "Hello",
+                "createdAt": 1765000000000
+              }
+            ]
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "imported": 2,
+              "updated": 0,
+              "skipped": 0,
+              "failed": []
+            }
+          }
+        },
+        {
+          "operation": "threads.list",
+          "args": {
+            "key": "chat-1"
+          },
+          "save": "threads",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1
+            }
+          }
+        },
+        {
+          "operation": "posts.list",
+          "args": {
+            "threadId": {
+              "$ref": "threads.items.0.id"
+            }
+          },
+          "save": "posts",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1
+            }
+          }
+        },
+        {
+          "operation": "threads.delete",
+          "args": {
+            "threadId": {
+              "$ref": "threads.items.0.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "threads.retrieve",
+          "args": {
+            "threadId": {
+              "$ref": "threads.items.0.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "thread/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "posts.retrieve",
+          "args": {
+            "postId": {
+              "$ref": "posts.items.0.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "post/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "posts.list",
+          "args": {
+            "authorId": "ada"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1
+            }
+          }
+        },
+        {
+          "operation": "authors.retrieve",
+          "args": {
+            "authorId": "ada"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "profile.publishedPosts": 1
+            }
+          }
+        },
+        {
+          "operation": "threads.delete",
+          "args": {
+            "threadId": {
+              "$ref": "threads.items.0.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "thread/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "threads.create",
+          "args": {
+            "key": "chat-1",
+            "visibility": "private",
+            "members": [
+              "ada"
+            ]
+          },
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "visibility": "private",
+              "postCount": 0
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "a private thread is created with its members, who can be replaced",
       "mock": {},
       "steps": [
@@ -7278,6 +7449,23 @@
             "httpStatus": 200,
             "result": {
               "items.length": 0
+            }
+          }
+        },
+        {
+          "operation": "threads.update",
+          "args": {
+            "threadId": {
+              "$ref": "chat.id"
+            },
+            "members": []
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "visibility": "private",
+              "members": [],
+              "revision": 3
             }
           }
         },
@@ -22773,6 +22961,13 @@
           "args": {
             "failure": "transport-error",
             "operation": "threads.update"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "threads.delete"
           }
         },
         {

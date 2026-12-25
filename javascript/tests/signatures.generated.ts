@@ -424,6 +424,10 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.threads.update({"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":null,"title":"example"});
   void client.threads.update({"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":null,"title":null,"members":["example"]});
   void client.threads.update({"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":null,"title":null,"revision":1});
+  void client.threads.delete({"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C"});
+  // @ts-expect-error threads.delete requires threadId
+  void client.threads.delete({});
+  void client.threads.delete({"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C"});
   void client.posts.list({});
   void client.posts.list({"cursor":"example"});
   void client.posts.list({"pageSize":1});

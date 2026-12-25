@@ -233,6 +233,12 @@ func dispatchGenerated(
       let threadId = try take(&rest, "threadId")
       let options = try decodeOptions(ThreadsUpdateOptions.self, rest)
       return returned(try await client.threads.update(threadId, options, requestOptions: requestOptions))
+    case "threads.delete":
+      var rest = args
+      let threadId = try take(&rest, "threadId")
+      try noOptions(rest)
+      try await client.threads.delete(threadId, requestOptions: requestOptions)
+      return .void
     case "posts.list":
       let rest = args
       let options = try decodeOptions(PostsListOptions.self, rest)

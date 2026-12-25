@@ -250,8 +250,9 @@ func checkAuthorID(value any, path string) (string, error) {
 	return id, nil
 }
 
-// checkThreadMembers checks a private thread's members: 1 to 100 author IDs, each once.
-func checkThreadMembers(value any) ([]string, error) {
+// checkThreadMembers checks a private thread's members: up to 100 author IDs, each once, and at
+// least minimum.
+func checkThreadMembers(value any, minimum int) ([]string, error) {
 	list, ok := value.([]any)
 	if !ok {
 		return nil, validation("validation/invalid-type", "members", value)
@@ -267,7 +268,7 @@ func checkThreadMembers(value any) ([]string, error) {
 		seen[member] = true
 	}
 	switch {
-	case len(members) == 0:
+	case len(members) < minimum:
 		return nil, validation("validation/too-small", "members", value)
 	case len(members) > threadMembersMax:
 		return nil, validation("validation/too-big", "members", value)
@@ -982,7 +983,7 @@ func (m *MockServerClient) createThread(projectID string, body calmlens.JSON, no
 	members := []string{}
 	sentMembers, hasMembers := body["members"]
 	if hasMembers {
-		if members, err = checkThreadMembers(sentMembers); err != nil {
+		if members, err = checkThreadMembers(sentMembers, 1); err != nil {
 			return nil, err
 		}
 	}
@@ -1030,8 +1031,24 @@ func (m *MockServerClient) threadRoute(method, id, suffix string, body calmlens.
 		return m.toThread(thread), nil
 	case method == "PATCH" && suffix == "":
 		return m.updateThread(id, body)
+	case method == "DELETE" && suffix == "":
+		return m.deleteThread(id)
 	}
 	return nil, errUnknownRoute
+}
+
+// deleteThread deletes a thread, and its posts with it.
+func (m *MockServerClient) deleteThread(id string) (any, error) {
+	if _, err := m.findThread(id); err != nil {
+		return nil, err
+	}
+	delete(m.DatabaseStorage.Threads, id)
+	for postID, post := range m.DatabaseStorage.Posts {
+		if post["threadId"] == id {
+			delete(m.DatabaseStorage.Posts, postID)
+		}
+	}
+	return calmlens.JSON{}, nil
 }
 
 // updateThread changes each field the body gives, and the revision moves on.
@@ -1070,7 +1087,7 @@ func (m *MockServerClient) updateThread(id string, body calmlens.JSON) (any, err
 	}
 	members, hasMembers := body["members"]
 	if hasMembers {
-		checked, err := checkThreadMembers(members)
+		checked, err := checkThreadMembers(members, 0)
 		if err != nil {
 			return nil, err
 		}

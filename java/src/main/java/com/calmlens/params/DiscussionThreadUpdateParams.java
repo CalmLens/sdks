@@ -115,7 +115,7 @@ public final class DiscussionThreadUpdateParams extends ApiParams {
     public Builder clearUrl() { this.url = Patch.clear(); return this; }
 
     /**
-     * @param value the author IDs that replace a private thread's members, 1 to 100, each listed once; a public thread refuses them with {@code thread/not-private}; null unsets it
+     * @param value the author IDs that replace a private thread's members, up to 100, each listed once; an empty list leaves nobody who can read it or post in it but your server; a public thread refuses them with {@code thread/not-private}; null unsets it
      * @return this builder
      */
     public Builder setMembers(@Nullable List<String> value) { this.members = value == null ? null : Collections.unmodifiableList(new ArrayList<>(value)); return this; }

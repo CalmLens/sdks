@@ -21,11 +21,12 @@ export function createAttachmentQueue<F extends UploadFile = File>(
   options: UploadOptions,
   started: Awaited<ReturnType<CommentsApi["startAttachments"]>>,
   replenishTokens?: () => Promise<readonly string[]>,
+  accept = "image/*,video/*",
 ) {
   const tokens = [...started.tokens];
   return createUploadController<F>({
     uploaderId: started.uploaderId,
-    accept: "image/*,video/*",
+    accept,
     maxFileSize: POST_ATTACHMENT_MAX_BYTES,
     multiple: true,
     maxFiles: started.tokens.length,

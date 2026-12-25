@@ -266,11 +266,11 @@ extension FakeAPI {
     return thread.merging([("postCount", J(count)), ("ratingSummary", summary)])
   }
 
-  /// A private thread's members: 1 to 100 author IDs, each listed once.
-  func checkThreadMembers(_ members: J) throws -> J {
+  /// A private thread's members: up to 100 author IDs, each listed once, and at least `min`.
+  func checkThreadMembers(_ members: J, min: Int) throws -> J {
     guard let items = members.array else { try invalid("validation/invalid-type", "members", members) }
     let ids = try items.enumerated().map { index, member in try checkSourceId(member, "members.\(index)") }
-    if ids.isEmpty { try invalid("validation/too-small", "members", members) }
+    if ids.count < min { try invalid("validation/too-small", "members", members) }
     if ids.count > FakeAPI.threadMembersMax { try invalid("validation/too-big", "members", members) }
     // Compared by code units, as the API does: Swift's own equality ignores how accents are encoded.
     if Set(ids.map { Array($0.utf16) }).count != ids.count { try invalid("validation/invalid-value", "members", members) }
@@ -284,7 +284,7 @@ extension FakeAPI {
     let key = try checkText(MockValidation.at(json, "key"), "key", 1, FakeAPI.threadKeyMaxLength)
     if json.has("visibility") { try checkEnum(json["visibility"], "visibility", FakeAPI.threadVisibilities) }
     let visibility = json["visibility"].string ?? "public"
-    let members = json.has("members") ? try checkThreadMembers(json["members"]) : nil
+    let members = json.has("members") ? try checkThreadMembers(json["members"], min: 1) : nil
     let title = json.has("title") ? J(try checkThreadTitle(json["title"], "title")) : .null
     let url = json.has("url") ? J(try checkHttpUrl(json["url"], "url")) : .null
     if !json["premoderation"].isNull {
@@ -353,8 +353,19 @@ extension FakeAPI {
     switch method {
     case "GET": return showThread(try findThread(parts[1]))
     case "PATCH": return try updateThread(parts[1], json)
+    case "DELETE": return try deleteThread(parts[1])
     default: try routeNotFound(method, parts)
     }
+  }
+
+  /// `DELETE /threads/:threadId`: the thread goes, and its posts with it.
+  func deleteThread(_ threadId: String) throws -> J {
+    _ = try findThread(threadId)
+    state.threads.delete(threadId)
+    for post in state.posts.values where post["threadId"].string == threadId {
+      state.posts.delete(post["id"].string ?? "")
+    }
+    return J.object()
   }
 
   /// `PATCH /threads/:threadId`: each field given changes, and the revision moves on.
@@ -371,7 +382,7 @@ extension FakeAPI {
     let changes = json.slice(["status", "premoderation"])
     if json.has("title") { changes["title"] = J(try checkThreadTitle(json["title"], "title")) }
     if json.has("url") { changes["url"] = J(try checkHttpUrl(json["url"], "url")) }
-    if json.has("members") { changes["members"] = try checkThreadMembers(json["members"]) }
+    if json.has("members") { changes["members"] = try checkThreadMembers(json["members"], min: 0) }
     let thread = try findThread(threadId)
     if json.has("members"), thread["visibility"].string != "private" { try fail(ErrorCodes.threadNotPrivate) }
     if let revision, revision != thread["revision"].int { try fail(ErrorCodes.threadChanged) }

@@ -1721,7 +1721,6 @@ final class MockValidationMessages {
       index.put("threads.update members validation/invalid-type", 15);
       index.put("threads.update members validation/invalid-value", 55);
       index.put("threads.update members validation/too-big", 77);
-      index.put("threads.update members validation/too-small", 118);
       index.put("threads.update members.* validation/invalid-type", 20);
       index.put("threads.update members.* validation/too-big", 108);
       index.put("threads.update members.* validation/too-small", 124);
@@ -1805,12 +1804,12 @@ final class MockValidationMessages {
       index.put("uploaders.ensure uploaders.*.allowedContentTypes.* validation/invalid-type", 20);
       index.put("uploaders.ensure uploaders.*.dailyUploadLimit validation/invalid-type", 22);
       index.put("uploaders.ensure uploaders.*.dailyUploadLimit validation/too-big", 86);
+      index.put("uploaders.ensure uploaders.*.dailyUploadLimit validation/too-small", 119);
     }
   }
 
   private static final class Keys4 {
     static void add(Map<String, Integer> index) {
-      index.put("uploaders.ensure uploaders.*.dailyUploadLimit validation/too-small", 119);
       index.put("uploaders.ensure uploaders.*.enabled validation/invalid-type", 16);
       index.put("uploaders.ensure uploaders.*.folderId validation/invalid-format", 58);
       index.put("uploaders.ensure uploaders.*.folderId validation/invalid-type", 20);

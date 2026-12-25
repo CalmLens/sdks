@@ -38,7 +38,10 @@ export const BUTTON_STYLES = `
   font: inherit; font-weight: 500; font-size: 0.875em; padding: 7px 14px; border-radius: var(--calmlens-control-radius); cursor: pointer;
   margin: 0; width: auto; text-transform: none; letter-spacing: normal;
   border: 1px solid var(--calmlens-accent); background: var(--calmlens-accent); color: var(--calmlens-accent-text);
-  white-space: nowrap; transition: background-color 150ms, border-color 150ms;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-cl-button] { transition: background-color 150ms, border-color 150ms; }
 }
 [data-cl-button="light"] { border-color: #fff; background: #fff; color: #111; }
 :is([data-cl-button="outline"], [data-cl-button="bare"], [data-cl-button="icon"]) {

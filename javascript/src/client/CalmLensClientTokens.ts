@@ -125,12 +125,16 @@ export const signClientTokenWithApiKey = async (
         );
       }
     }
+    if (author.ageConfirmed !== undefined && typeof author.ageConfirmed !== "boolean") {
+      throw invalidArgument("author.ageConfirmed must be a boolean");
+    }
     authorClaims = {
       u: author.id,
       ...(author.name === undefined ? {} : { n: author.name }),
       ...(avatarUrl === undefined ? {} : { a: avatarUrl }),
       ...(email === undefined ? {} : { m: email }),
       ...(verified === undefined ? {} : { v: verified }),
+      ...(author.ageConfirmed ? { g: true } : {}),
     };
   }
 

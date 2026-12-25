@@ -550,7 +550,7 @@ module CalmLens
     ?attachments: Array[{ url: String }]
   }
   # Signed-in end-user identity for {ClientTokens#sign}.
-  type sign_client_token_author_options = { id: String, ?name: String, ?avatar_url: String, ?email: String, ?verified: bool | Array[String] }
+  type sign_client_token_author_options = { id: String, ?name: String, ?avatar_url: String, ?email: String, ?verified: bool | Array[String], ?age_confirmed: bool }
   # Scoped read/browse capability for {ClientTokens#sign}.
   type sign_client_token_read_options = { ?folder_id: String, ?accept: String }
   # Upload capability for {ClientTokens#sign}.

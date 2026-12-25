@@ -731,6 +731,21 @@
       }
     },
     {
+      "id": "threads.delete",
+      "kind": "method",
+      "description": "Permanently delete a thread, public or private, with its posts, their likes and their uploads. This can't be undone. Once the request returns, the thread is gone: nobody can read it or post in it, and its live connections are closed. Its posts and their uploads, attachments included, are deleted in the background soon after, with an `asset.deleted` event for each upload; an upload under a legal or safety hold is kept, as the hold requires. Deleting it again answers `thread/not-found`. You can create a new thread with the same key at once.",
+      "names": {
+        "javascript": "threads.delete",
+        "python": "threads.delete",
+        "go": "Threads.Delete",
+        "rust": "threads().delete",
+        "java": "threads().delete",
+        "ruby": "threads.delete",
+        "php": "threads->delete",
+        "swift": "threads.delete"
+      }
+    },
+    {
       "id": "posts.list",
       "kind": "method",
       "description": "Get a page of a project's discussion posts, newest first, in any status",
@@ -778,7 +793,7 @@
     {
       "id": "posts.decide",
       "kind": "method",
-      "description": "Take a post down, limit it or bring it back, by recording a reviewer's decision on its asset. It does what `decide-asset` does: the decision joins the asset's history, settles a review it is waiting for and sends the matching `asset.<status>` event, and the post's `status` follows it. `blocked` and `age-restricted` remove the post, `limited` limits it and `allowed` publishes it. A decision the post already has is refused with `asset/decision-unchanged`. An imported post that was never moderated has no asset, so the decision is kept on the post itself.",
+      "description": "Take a post down, limit it or bring it back, by recording a reviewer's decision on its asset. It does what `decide-asset` does: the decision joins the asset's history, settles a review it is waiting for and sends the matching `asset.<status>` event, and the post's `status` follows it. `blocked` and `age-restricted` remove the post, `limited` limits it and `allowed` publishes it. In a private thread, `age-restricted` limits a message by a confirmed adult instead, and only confirmed adults can open it. A decision the post already has is refused with `asset/decision-unchanged`. An imported post that was never moderated has no asset, so the decision is kept on the post itself.",
       "names": {
         "javascript": "posts.decide",
         "python": "posts.decide",

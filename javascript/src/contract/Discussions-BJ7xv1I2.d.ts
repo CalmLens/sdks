@@ -156,6 +156,7 @@ type DiscussionThread = zod.infer<typeof DISCUSSION_THREAD_SCHEMA>;
 declare const POST_ATTACHMENT_SCHEMA: zod.ZodObject<{
   assetId: zod.ZodString;
   type: zod.ZodEnum<{
+    audio: "audio";
     image: "image";
     video: "video";
   }>;
@@ -226,6 +227,7 @@ declare const DISCUSSION_POST_SCHEMA: zod.ZodObject<{
   attachments: zod.ZodArray<zod.ZodObject<{
     assetId: zod.ZodString;
     type: zod.ZodEnum<{
+      audio: "audio";
       image: "image";
       video: "video";
     }>;
@@ -266,6 +268,7 @@ interface WidgetPost {
   removedCategories?: ClassificationCategory[];
   covered?: boolean;
   coveredCategories?: ClassificationCategory[];
+  ageRestricted?: boolean;
   replies?: WidgetPost[];
 }
 /** What the widget needs about the thread and the project to render. */

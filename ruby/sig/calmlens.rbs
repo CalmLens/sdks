@@ -355,6 +355,7 @@ module CalmLens
     def retrieve: (String thread_id, ?request_options: request_options) -> DiscussionThread
     def create: (key: String, ?namespace: String, ?visibility: discussion_thread_visibility, ?members: Array[String], ?title: String?, ?url: String?, ?premoderation: discussion_premoderation?, ?request_options: request_options) -> DiscussionThread
     def update: (String thread_id, ?status: discussion_thread_status, ?premoderation: discussion_premoderation?, ?title: String?, ?url: String?, ?revision: Integer, ?members: Array[String], ?request_options: request_options) -> DiscussionThread
+    def delete: (String thread_id, ?request_options: request_options) -> nil
   end
 
   class Posts < Resource

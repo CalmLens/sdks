@@ -510,7 +510,7 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
               ? html`<span data-cl-part="sr">${name}:</span>`
               : html`<span data-cl-part="chat-author" dir="auto">${name}</span>`
           }
-          <div data-cl-part="chat-row">
+          <div data-cl-part="chat-row" ?hidden=${Boolean(item.mine) && !covered && !body && attachments.length === 0}>
             <div data-cl-part="chat-bubble" data-cl-item=${item.id} tabindex="-1" ?data-cl-covered=${covered}>
               ${
                 covered

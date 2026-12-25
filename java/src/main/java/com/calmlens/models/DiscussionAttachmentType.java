@@ -7,6 +7,8 @@ package com.calmlens.models;
 public enum DiscussionAttachmentType implements ApiEnum {
   IMAGE("image"),
   VIDEO("video"),
+  /** An audio file, such as a voice message, in a private thread. */
+  AUDIO("audio"),
   /** A value this SDK version doesn't know. It can't be sent. */
   UNKNOWN(null);
 

@@ -270,6 +270,7 @@ fn public_signatures(client: &ServerClient) {
     check(|options| async move { client.threads().update(options).await }, r###"{"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":null,"title":"example"}"###, |options| { let _ = &options.title; });
     check(|options| async move { client.threads().update(options).await }, r###"{"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":null,"title":null,"members":["example"]}"###, |options| { let _ = &options.members; });
     check(|options| async move { client.threads().update(options).await }, r###"{"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":null,"title":null,"revision":1}"###, |options| { let _ = &options.revision; });
+    check(|options| async move { client.threads().delete(options).await }, r###"{"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C"}"###, |options| { let _ = &options.thread_id; });
     check(|options| async move { client.posts().list(options).await }, r###"{"cursor":"example"}"###, |options| { let _ = &options.cursor; });
     check(|options| async move { client.posts().list(options).await }, r###"{"pageSize":1}"###, |options| { let _ = &options.page_size; });
     check(|options| async move { client.posts().list(options).await }, r###"{"threadId":"thr_4Np8Xm2Rk7Lq9Vt3Wb5C"}"###, |options| { let _ = &options.thread_id; });

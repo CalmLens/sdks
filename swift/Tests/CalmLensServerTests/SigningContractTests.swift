@@ -57,7 +57,8 @@ import Testing
     guard let obj = value?.object else { return nil }
     return ClientTokenAuthorOptions(
       id: obj["id"]?.string ?? "", name: obj["name"]?.string,
-      avatarUrl: obj["avatarUrl"]?.string, email: obj["email"]?.string)
+      avatarUrl: obj["avatarUrl"]?.string, email: obj["email"]?.string,
+      ageConfirmed: obj["ageConfirmed"]?.bool)
   }
 
   @Test(arguments: Array(clientTokens["signing"]!.array!.indices)) func clientTokenSigning(_ index: Int) throws {

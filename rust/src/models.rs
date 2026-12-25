@@ -9382,6 +9382,11 @@ pub struct ClientTokenAuthor {
     /// Marks the author as verified on all threads or specific thread keys (1 to 50).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verified: Option<ClientTokenAuthorVerified>,
+    /// Whether your server has confirmed that this person is an adult. In a private thread, an
+    /// adult's age-restricted message reaches the other members covered instead of being removed,
+    /// and only members who are confirmed adults can open it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub age_confirmed: Option<bool>,
 }
 impl ClientTokenAuthor {
     /// Author identity for your user `id`; set optional fields with the methods below.
@@ -9392,6 +9397,7 @@ impl ClientTokenAuthor {
             avatar_url: None,
             email: None,
             verified: None,
+            age_confirmed: None,
         }
     }
     /// Display name readers see.
@@ -9412,6 +9418,11 @@ impl ClientTokenAuthor {
     /// Marks the author as verified across all threads or specific thread keys.
     pub fn verified(mut self, value: ClientTokenAuthorVerified) -> Self {
         self.verified = Some(value);
+        self
+    }
+    /// Whether your server has confirmed that this person is an adult.
+    pub fn age_confirmed(mut self, value: bool) -> Self {
+        self.age_confirmed = Some(value);
         self
     }
 }
@@ -12291,7 +12302,8 @@ pub struct UpdateThread {
     /// thread changed since.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revision: Option<u64>,
-    /// A private thread's new members, replacing the current ones: 1 to 100 author IDs, each once.
+    /// A private thread's new members, replacing the current ones: up to 100 author IDs, each once.
+    /// An empty list leaves nobody who can read it or post in it but your server.
     /// A public thread refuses them with `thread/not-private`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub members: Option<Vec<String>>,
@@ -12309,7 +12321,8 @@ impl UpdateThread {
             members: None,
         }
     }
-    /// Replaces a private thread's members: 1 to 100 author IDs, each once.
+    /// Replaces a private thread's members: up to 100 author IDs, each once. An empty list leaves
+    /// nobody who can read it or post in it but your server.
     pub fn members<I, S>(mut self, values: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -12417,10 +12430,12 @@ string_enum! {
         Image = "image",
         /// A video.
         Video = "video",
+        /// An audio file, such as a voice message, in a private thread.
+        Audio = "audio",
     }
 }
 
-/// A picture or video attached to a post.
+/// A picture, video or, in a private thread, audio file attached to a post.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -12434,10 +12449,10 @@ pub struct PostAttachment {
     /// The attachment type (`type` on the wire).
     #[serde(rename = "type")]
     pub attachment_type: PostAttachmentType,
-    /// Its CDN URL (`rendered`): the picture, or the video as browser-safe MP4, served once
-    /// the post's decision allows it.
+    /// Its CDN URL (`rendered`): the picture, or the video or audio in a format browsers play,
+    /// served once the post's decision allows it.
     pub url: String,
-    /// Its preview's CDN URL: a smaller picture, or the video's poster frame.
+    /// Its preview's CDN URL: a smaller picture, the video's poster frame or the audio's waveform.
     pub preview_url: String,
 }
 

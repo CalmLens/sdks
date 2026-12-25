@@ -212,6 +212,7 @@ public final class ClientTokenSignParams extends ApiParams {
     private final @Nullable String email;
     private final @Nullable Boolean verified;
     private final @Nullable List<String> verifiedThreads;
+    private final @Nullable Boolean ageConfirmed;
 
     private AuthorOptions(Builder builder) {
       super(builder);
@@ -221,6 +222,7 @@ public final class ClientTokenSignParams extends ApiParams {
       this.email = builder.email;
       this.verified = builder.verified;
       this.verifiedThreads = builder.verifiedThreads == null ? null : List.copyOf(builder.verifiedThreads);
+      this.ageConfirmed = builder.ageConfirmed;
     }
 
     /** @return a builder with nothing set */
@@ -244,6 +246,9 @@ public final class ClientTokenSignParams extends ApiParams {
     /** @return thread keys (1 to 50) the author is verified on; empty when unset */
     public java.util.Optional<List<String>> getVerifiedThreads() { return java.util.Optional.ofNullable(verifiedThreads); }
 
+    /** @return whether your server has confirmed that this person is an adult; empty when unset */
+    public java.util.Optional<Boolean> getAgeConfirmed() { return java.util.Optional.ofNullable(ageConfirmed); }
+
     /** Builds {@link AuthorOptions}. */
     public static final class Builder extends ApiParams.Builder<Builder> {
       private @Nullable String id;
@@ -252,6 +257,7 @@ public final class ClientTokenSignParams extends ApiParams {
       private @Nullable String email;
       private @Nullable Boolean verified;
       private @Nullable List<String> verifiedThreads;
+      private @Nullable Boolean ageConfirmed;
 
       private Builder() {}
 
@@ -290,6 +296,15 @@ public final class ClientTokenSignParams extends ApiParams {
        * @return this builder
        */
       public Builder setVerifiedThreads(@Nullable List<String> value) { this.verifiedThreads = value; return this; }
+
+      /**
+       * In a private thread, an adult's age-restricted message reaches the other members covered
+       * instead of being removed, and only members who are confirmed adults can open it.
+       *
+       * @param value whether your server has confirmed that this person is an adult; null unsets it
+       * @return this builder
+       */
+      public Builder setAgeConfirmed(@Nullable Boolean value) { this.ageConfirmed = value; return this; }
 
       /**
        * @return the author options

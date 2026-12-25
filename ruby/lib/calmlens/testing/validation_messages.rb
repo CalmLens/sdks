@@ -1674,7 +1674,6 @@ module CalmLens
       'threads.update members validation/invalid-type' => 15,
       'threads.update members validation/invalid-value' => 55,
       'threads.update members validation/too-big' => 77,
-      'threads.update members validation/too-small' => 118,
       'threads.update members.* validation/invalid-type' => 20,
       'threads.update members.* validation/too-big' => 108,
       'threads.update members.* validation/too-small' => 124,

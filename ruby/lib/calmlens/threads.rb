@@ -67,12 +67,24 @@ module CalmLens
     # @option options [String, nil] :premoderation `off`, `new-authors` or `all`; nil follows the project
     # @option options [String, nil] :title
     # @option options [String, nil] :url
-    # @option options [Array<String>] :members replaces a private thread's members
+    # @option options [Array<String>] :members replaces a private thread's members; an empty list leaves
+    #   nobody who can read it or post in it but your server
     # @option options [Integer] :revision current revision to refuse stale updates (`thread/changed`)
     # @return [DiscussionThread]
     def update(thread_id, **options)
       call(with_ids(options, thread_id: thread_id), __method__) do |api, request|
         build(DiscussionThread, request('PATCH', thread_path(api), body: without(api, 'threadId'), request_options: request))
+      end
+    end
+
+    # Deletes a thread for good, with its posts, their likes and their uploads. Nobody can read it or
+    # post in it once this returns; what it held is deleted in the background soon after.
+    # @param thread_id [String]
+    # @return [nil]
+    def delete(thread_id, **options)
+      call(with_ids(options, thread_id: thread_id), __method__) do |api, request|
+        request('DELETE', thread_path(api), request_options: request)
+        nil
       end
     end
 

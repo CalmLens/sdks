@@ -134,6 +134,7 @@ fn invoke_discussions<'a>(
         "threads.create" => call!(client.threads().create(input(options)?)),
         "threads.retrieve" => call!(client.threads().retrieve(input(options)?)),
         "threads.update" => call!(client.threads().update(input(options)?)),
+        "threads.delete" => call!(client.threads().delete(input(options)?)),
         "posts.list" => call!(client.posts().list(input(options)?)),
         "posts.retrieve" => call!(client.posts().retrieve(input(options)?)),
         "posts.update" => call!(client.posts().update(input(options)?)),

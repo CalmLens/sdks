@@ -539,10 +539,11 @@ type clientTokenOptions struct {
 		ParentID   *string `json:"parentId"`
 	} `json:"upload"`
 	Author *struct {
-		ID        string  `json:"id"`
-		Name      *string `json:"name"`
-		AvatarURL string  `json:"avatarUrl"`
-		Email     string  `json:"email"`
+		ID           string  `json:"id"`
+		Name         *string `json:"name"`
+		AvatarURL    string  `json:"avatarUrl"`
+		Email        string  `json:"email"`
+		AgeConfirmed bool    `json:"ageConfirmed"`
 	} `json:"author"`
 	ExpiresIn *float64 `json:"expiresIn"`
 }
@@ -575,10 +576,11 @@ func (o clientTokenOptions) typed(t *testing.T) (options SignClientTokenOptions,
 	}
 	if o.Author != nil {
 		options.Author = &ClientTokenAuthorOptions{
-			ID:        o.Author.ID,
-			Name:      o.Author.Name,
-			AvatarURL: o.Author.AvatarURL,
-			Email:     o.Author.Email,
+			ID:           o.Author.ID,
+			Name:         o.Author.Name,
+			AvatarURL:    o.Author.AvatarURL,
+			Email:        o.Author.Email,
+			AgeConfirmed: o.Author.AgeConfirmed,
 		}
 	}
 	if o.ExpiresIn != nil {

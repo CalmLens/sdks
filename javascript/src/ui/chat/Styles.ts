@@ -27,6 +27,7 @@ export const CHAT_RULES = `
 [data-cl-mine] > [data-cl-part="chat-content"] { justify-items: end; }
 [data-cl-part="chat-author"] { font-size: 0.875em; font-weight: 600; }
 [data-cl-part="chat-row"] { display: flex; align-items: center; gap: 4px; max-inline-size: 100%; }
+[data-cl-part="chat-row"][hidden] { display: none; }
 [data-cl-part="chat-bubble"] {
   display: grid; gap: 8px; min-inline-size: 0; padding: 9px 14px; overflow-wrap: anywhere; line-height: 1.45;
   border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-radius); background: var(--calmlens-surface);

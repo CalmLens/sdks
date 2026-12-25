@@ -100,7 +100,8 @@ final class Threads extends Resource
 
     /**
      * Closes or reopens a thread, or changes its pre-moderation (null uses the project's), title or `url`.
-     * `members` replaces a private thread's members.
+     * `members` replaces a private thread's members; an empty list leaves nobody who can read it or post
+     * in it but your server.
      *
      * @param array{
      *     threadId: string, status?: 'open'|'closed', premoderation?: ?DiscussionPremoderation, title?: ?string, url?: ?string,
@@ -114,5 +115,18 @@ final class Threads extends Resource
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
         $path = $this->path($api, 'threads', 'threadId');
         return $this->model(DiscussionThread::class, $this->session->request('PATCH', $path, body: (object) $api, options: $request));
+    }
+
+    /**
+     * Deletes a thread for good, with its posts, their likes and their uploads. Nobody can read it or
+     * post in it once this returns; what it held is deleted in the background soon after.
+     *
+     * @param array{threadId: string} $params
+     * @param RequestOptions $requestOptions
+     */
+    public function delete(array $params, array $requestOptions = []): void
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $this->session->request('DELETE', $this->path($api, 'threads', 'threadId'), options: $request);
     }
 }

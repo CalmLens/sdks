@@ -3040,6 +3040,17 @@ impl ThreadsClient<'_> {
             .json(&options)?;
         self.0.call(request).await
     }
+    /// Deletes a thread for good, with its posts, their likes and their uploads. Nobody can read it
+    /// or post in it once this returns; what it held is deleted in the background soon after.
+    pub async fn delete(&self, options: ThreadId) -> Result<()> {
+        let path = Self::path(&options.thread_id)?;
+        self.0
+            .call_empty(
+                self.0
+                    .prepare_for("threads.delete", Method::DELETE, &path, &[])?,
+            )
+            .await
+    }
 }
 
 /// Discussion post operations. Get it from [`ServerClient::posts`].
@@ -4070,6 +4081,8 @@ pub(crate) fn sign_client_token(
         #[serde(skip_serializing_if = "Option::is_none")]
         m: Option<&'a str>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        g: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         v: Option<&'a ClientTokenAuthorVerified>,
     }
     #[derive(Serialize)]
@@ -4106,6 +4119,7 @@ pub(crate) fn sign_client_token(
             n: author.name.as_deref(),
             a: author.avatar_url.as_deref().filter(|url| !url.is_empty()),
             m: author.email.as_deref().filter(|email| !email.is_empty()),
+            g: author.age_confirmed.filter(|confirmed| *confirmed),
             v: author.verified.as_ref(),
         }),
     };

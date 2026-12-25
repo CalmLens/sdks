@@ -95,6 +95,7 @@ export const SERVER_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "shareLinks.update": ["allowDownload", "excludeAiSafetyFlagged", "expiresAt", "maxDownloads", "message", "notifyCreator", "password", "shareLinkId", "title"],
   "text.classify": ["altText", "authorId", "context", "externalId", "externalUrl", "folderId", "metadata", "name", "overwrite", "parentId", "processingOptions", "tags", "text", "uploaderId", "visibility"],
   "threads.create": ["key", "members", "namespace", "premoderation", "title", "url", "visibility"],
+  "threads.delete": ["threadId"],
   "threads.list": ["cursor", "key", "keys", "memberId", "namespace", "pageSize", "status", "visibility"],
   "threads.retrieve": ["threadId"],
   "threads.update": ["members", "premoderation", "revision", "status", "threadId", "title", "url"],

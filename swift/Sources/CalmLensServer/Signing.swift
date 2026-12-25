@@ -354,16 +354,21 @@ public struct ClientTokenAuthorOptions: Sendable, Hashable {
   public var avatarUrl: String?
   public var email: String?
   public var verified: ClientTokenAuthorVerified?
+  /// Whether your server has confirmed that this person is an adult. In a private thread, an adult's
+  /// age-restricted message reaches the other members covered instead of being removed, and only
+  /// members who are confirmed adults can open it.
+  public var ageConfirmed: Bool?
 
   public init(
     id: String, name: String? = nil, avatarUrl: String? = nil, email: String? = nil,
-    verified: ClientTokenAuthorVerified? = nil
+    verified: ClientTokenAuthorVerified? = nil, ageConfirmed: Bool? = nil
   ) {
     self.id = id
     self.name = name
     self.avatarUrl = avatarUrl
     self.email = email
     self.verified = verified
+    self.ageConfirmed = ageConfirmed
   }
 }
 
@@ -457,6 +462,7 @@ extension CalmLensServerClient.ClientTokens {
       if let name = author.name { pairs.append(("n", .value(.string(name)))) }
       if let avatar { pairs.append(("a", .value(.string(avatar)))) }
       if let email { pairs.append(("m", .value(.string(email)))) }
+      if author.ageConfirmed == true { pairs.append(("g", .value(.bool(true)))) }
       if let verified = author.verified {
         switch verified {
         case .all(let flag):

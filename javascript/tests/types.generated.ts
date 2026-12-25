@@ -1231,7 +1231,12 @@ type T_shared_63 = {
   revision: number;
   profile?: T_shared_64 | null;
 };
-type T_shared_66 = { assetId: string; type: "image" | "video"; url: string; previewUrl: string };
+type T_shared_66 = {
+  assetId: string;
+  type: "image" | "video" | "audio";
+  url: string;
+  previewUrl: string;
+};
 type T_shared_69 = { "1": number; "2": number; "3": number; "4": number; "5": number };
 type T_shared_68 = { count: number; average: number; counts: T_shared_69 };
 type T_shared_67 = {
@@ -4486,6 +4491,13 @@ export function checkTypes(): void {
       Result<CalmLensServerClient["threads"]["update"]>,
       T_shared_67,
       "threads.update result $"
+    >
+  >();
+  noMismatches<
+    InputDifferences<
+      Options<CalmLensServerClient["threads"]["delete"]>,
+      { threadId: string },
+      "threads.delete options $"
     >
   >();
   noMismatches<
