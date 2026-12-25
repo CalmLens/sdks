@@ -4,6 +4,7 @@
 /.changeset export-ignore
 /.github export-ignore
 /.gitattributes export-ignore
+/.githooks export-ignore
 /.gitignore export-ignore
 /Formula export-ignore
 /Package.resolved export-ignore
