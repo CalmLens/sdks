@@ -1,3 +1,10 @@
+## 0.71.0
+
+### Minor Changes
+
+- 8e28ed7: Uploads take a `folder` by its path: `folder: { path: "users/123/board-456", createIfMissing: true }` puts the asset in that folder and creates the folders that don't exist yet, which needs `folders:create`. Without `createIfMissing`, a missing folder is refused with `folder/not-found`. It works wherever `folderId` does when creating assets and classifying text, and in the mocks. Send one or the other.
+- 8e28ed7: `CalmLensImage` shows the blurred placeholder of an image that is still being moderated, and the image as soon as it passes. An asset's display info says when it is waiting, as `moderationPending`.
+
 ## 0.70.0
 
 ### Minor Changes
