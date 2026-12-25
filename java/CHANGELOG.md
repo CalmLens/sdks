@@ -1,5 +1,15 @@
 # @calmlens/sdk-java
 
+## 0.65.0
+
+### Minor Changes
+
+- 036855d: Four preview widgets, for SwiftUI, Jetpack Compose (`com.calmlens:calmlens-android`) and React Native (`@calmlens/react-native`):
+  - `CalmLensChat` shows a conversation and message box on your own chat service, with held, covered and refused messages handled.
+  - `CalmLensReportDialog` asks what's wrong with a post, message or person.
+  - `CalmLensPhotoEditor` lets people add, remove and reorder profile photos.
+  - `CalmLensReviewQueue` lets your reviewers decide waiting content in your own admin screens.
+
 ## 0.64.0
 
 ### Minor Changes
