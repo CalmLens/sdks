@@ -130,8 +130,8 @@ module CalmLens
       'threads.retrieve' => %w[threadId].freeze,
       'threads.update' => %w[members premoderation revision status threadId title url].freeze,
       'uploaders.create' => %w[
-        access allowOverwrite allowedContentTypes dailyUploadLimit enabled folderId key maxSizeInBytes name
-        policyId processingOptions revealDecision visibility
+        access allowOverwrite allowedContentTypes byType dailyUploadLimit enabled folderId key maxSizeInBytes
+        name policyId processingOptions revealDecision visibility
       ].freeze,
       'uploaders.delete' => %w[uploaderId].freeze,
       'uploaders.each' => %w[cursor pageSize sort].freeze,
@@ -139,7 +139,7 @@ module CalmLens
       'uploaders.list' => %w[cursor pageSize sort].freeze,
       'uploaders.retrieve' => %w[uploaderId].freeze,
       'uploaders.update' => %w[
-        access allowOverwrite allowedContentTypes dailyUploadLimit enabled folderId maxSizeInBytes name
+        access allowOverwrite allowedContentTypes byType dailyUploadLimit enabled folderId maxSizeInBytes name
         policyId processingOptions revealDecision revision uploaderId visibility
       ].freeze
     }.freeze
@@ -178,10 +178,10 @@ module CalmLens
       'threads.create' => %w[premoderation title url].freeze,
       'threads.update' => %w[premoderation title url].freeze,
       'uploaders.create' => %w[
-        allowedContentTypes dailyUploadLimit folderId maxSizeInBytes policyId processingOptions
+        allowedContentTypes byType dailyUploadLimit folderId maxSizeInBytes policyId processingOptions
       ].freeze,
       'uploaders.update' => %w[
-        allowedContentTypes dailyUploadLimit folderId maxSizeInBytes policyId processingOptions
+        allowedContentTypes byType dailyUploadLimit folderId maxSizeInBytes policyId processingOptions
       ].freeze
     }.freeze
 

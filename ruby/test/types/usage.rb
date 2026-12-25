@@ -236,7 +236,8 @@ uploaders = client.uploaders.ensure(
 )
 avatars = uploaders.uploaders.first
 created_uploader = client.uploaders.create(key: 'docs', name: 'Docs', access: 'anyone', daily_upload_limit: 50)
-client.uploaders.retrieve(created_uploader.id)
+client.uploaders.retrieve(created_uploader.id).by_type&.fetch('image', nil)&.max_size_in_bytes
+client.uploaders.update(created_uploader.id, by_type: { 'video' => { max_size_in_bytes: 4 }, '.pdf' => {} })
 client.uploaders.update(created_uploader.id, name: 'Documents', revision: created_uploader.revision)
 client.uploaders.list(page_size: 10, sort: '-createdAt').map(&:key)
 client.uploaders.list.auto_paging_each.map(&:revision)

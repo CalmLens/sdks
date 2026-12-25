@@ -36,6 +36,31 @@ import ViewInspector
     #expect(model.items.first?.stage == .failed)
   }
 
+  @Test func acceptTakesAssetTypesMimeTypesAndExtensions() {
+    func sources(_ accept: String) -> [CalmLensFileSource] { AcceptedTypes(accept).available([.photos, .files]) }
+    for accept in ["image", "image/*", ".jpg", "video,.pdf", ".mp4"] { #expect(sources(accept) == [.photos, .files], "\(accept)") }
+    for accept in [".pdf", "audio", "multimedia-document,text/*"] { #expect(sources(accept) == [.files], "\(accept)") }
+    let video = AcceptedTypes(".MOV, .pdf")
+    #expect(video.videos && !video.images)
+  }
+
+  @Test func theFileImporterGetsSystemTypesForEveryFileType() throws {
+    func types(_ accept: String?) -> [UTType] { AcceptedTypes(accept).contentTypes }
+    #expect(types("image,image/*") == [.image])
+    #expect(types("video, audio") == [.movie, .audio])
+    #expect(types(".pdf,application/pdf") == [.pdf])
+    #expect(types("image/jpg,.jpeg") == [.jpeg])
+    let documents = types("multimedia-document")
+    let docx = try #require(UTType(filenameExtension: "docx"))
+    #expect(documents.contains(.pdf) && documents.contains(docx))
+    #expect(!documents.contains { $0.conforms(to: .image) || $0 == .item })
+    let text = types("plaintext-document")
+    for type in [UTType.plainText, .commaSeparatedText, .json, .xml] {
+      #expect(text.contains { type.conforms(to: $0) }, "\(type)")
+    }
+    for accept in [nil, "", "*/*"] { #expect(types(accept) == [.item]) }
+  }
+
   @Test func mediaPickerFiltersSourcesEvenWithCustomFilePickerAndHidesCameraOnSimulatorOrMac() throws {
     let available = AcceptedTypes("image/*,video/*").available(CalmLensFileSource.allCases)
     #if !os(iOS) || targetEnvironment(simulator)

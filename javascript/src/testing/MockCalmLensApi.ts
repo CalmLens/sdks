@@ -93,6 +93,7 @@ import {
   type WidgetPostPage,
 } from "../contract/Discussions.js";
 import type { TypedEvent } from "../contract/Event.js";
+import { largestByFileType, matchesFileType } from "../contract/FileTypes.js";
 import type { Folder } from "../contract/Folder.js";
 import { type IdPrefix, isId, newId } from "../contract/Ids.js";
 import { stringifyJsonCanonical } from "../contract/JsonUtils.js";
@@ -132,7 +133,6 @@ import {
   resolveSiteTheme,
   type SiteTheme,
 } from "../contract/SiteTheme.js";
-import { isFileAccepted } from "../ui/UploadController";
 import { MOCK_API_KEY_ID } from "./MockApiKey";
 import {
   type MockAssetOutcome,
@@ -367,11 +367,35 @@ export type MockEventInput = Partial<Omit<TypedEvent, "type" | "resource">> & {
  */
 export type MockUploader = Partial<Pick<UploaderDefinition, (typeof MOCK_UPLOADER_KEYS)[number]>>;
 
+/** Settings by type as the API stores them: types with none dropped, and none at all null. */
+const uploaderByType = (byType: Uploader["byType"]): Uploader["byType"] => {
+  const entries = Object.entries(byType ?? {}).filter(([, settings]) =>
+    Object.values(settings).some((value) => value !== undefined),
+  );
+  return entries.length ? Object.fromEntries(entries) : null;
+};
+
+/** Refuses an upload over its type's own size, or the uploader's when the type has none. */
+const checkUploaderSize = (
+  uploader: Pick<MockUploader, "maxSizeInBytes" | "byType">,
+  contentType: string | undefined,
+  size: number | undefined,
+) => {
+  const limits = Object.entries(uploader.byType ?? {}).map(
+    ([type, settings]) => [type, settings.maxSizeInBytes] as const,
+  );
+  const limitBytes =
+    (contentType && largestByFileType(limits, contentType)) || uploader.maxSizeInBytes;
+  if (limitBytes != null && size !== undefined && size > limitBytes)
+    throw fail(API_ERROR_CODES.UPLOAD_TOO_LARGE, { details: { limitBytes, source: "uploader" } });
+};
+
 /** The keys a `MockUploader` takes; `checkMockUploader` refuses any other. */
 const MOCK_UPLOADER_KEYS = [
   "access",
   "allowedContentTypes",
   "maxSizeInBytes",
+  "byType",
   "revealDecision",
   "allowOverwrite",
   "visibility",
@@ -5168,6 +5192,7 @@ export class MockCalmLensApi {
         ...(bundle?.visibility === "private" ? ["audio/*"] : []),
       ],
       maxSizeInBytes: POST_ATTACHMENT_MAX_BYTES,
+      byType: null,
       folderId: null,
       policyId: null,
       visibility: "public",
@@ -7088,10 +7113,7 @@ export class MockCalmLensApi {
     if (
       uploader.allowedContentTypes?.length &&
       contentType !== undefined &&
-      !isFileAccepted(
-        { name: fields.name, type: contentType },
-        uploader.allowedContentTypes.join(","),
-      )
+      !uploader.allowedContentTypes.some((type) => matchesFileType(type, contentType))
     ) {
       throw fail(API_ERROR_CODES.UPLOAD_UNSUPPORTED_TYPE, {
         details: {
@@ -7102,11 +7124,7 @@ export class MockCalmLensApi {
       });
     }
     const size = fields.part?.totalSizeInBytes ?? fields.bytes?.byteLength;
-    if (uploader.maxSizeInBytes && size !== undefined && size > uploader.maxSizeInBytes) {
-      throw fail(API_ERROR_CODES.UPLOAD_TOO_LARGE, {
-        details: { limitBytes: uploader.maxSizeInBytes, source: "uploader" },
-      });
-    }
+    checkUploaderSize(uploader, contentType, size);
     return {
       ...fields,
       folderId:
@@ -8252,6 +8270,7 @@ export class MockCalmLensApi {
           access: configured.access,
           allowedContentTypes: configured.allowedContentTypes,
           maxSizeInBytes: configured.maxSizeInBytes,
+          byType: configured.byType,
           folderId: configured.folderId,
           visibility: configured.visibility,
           revealDecision: configured.revealDecision,
@@ -8360,10 +8379,7 @@ export class MockCalmLensApi {
     }
     if (
       uploader.allowedContentTypes &&
-      !isFileAccepted(
-        { name: fields.name, type: fields.contentType ?? "" },
-        uploader.allowedContentTypes.join(","),
-      )
+      !uploader.allowedContentTypes.some((type) => matchesFileType(type, fields.contentType ?? ""))
     ) {
       throw fail(API_ERROR_CODES.UPLOAD_UNSUPPORTED_TYPE, {
         details: {
@@ -8374,11 +8390,7 @@ export class MockCalmLensApi {
       });
     }
     const size = fields.part?.totalSizeInBytes ?? fields.bytes?.byteLength;
-    if (uploader.maxSizeInBytes != null && size !== undefined && size > uploader.maxSizeInBytes) {
-      throw fail(API_ERROR_CODES.UPLOAD_TOO_LARGE, {
-        details: { limitBytes: uploader.maxSizeInBytes, source: "uploader" },
-      });
-    }
+    checkUploaderSize(uploader, fields.contentType, size);
     // Claimed for this upload, and freed again if it fails, as the API does.
     if (tokenNonce) this.usedUploadTokens.add(tokenNonce);
     const upload: UploadFields = {
@@ -8674,6 +8686,7 @@ export class MockCalmLensApi {
       "enabled",
       "allowedContentTypes",
       "maxSizeInBytes",
+      "byType",
       "folderId",
       "policyId",
       "visibility",
@@ -8710,6 +8723,7 @@ export class MockCalmLensApi {
       enabled: (definition.enabled ?? true) as boolean,
       allowedContentTypes: list(definition.allowedContentTypes),
       maxSizeInBytes: (definition.maxSizeInBytes ?? null) as number | null,
+      byType: uploaderByType(definition.byType as Uploader["byType"]),
       folderId: (definition.folderId ?? null) as string | null,
       policyId: (definition.policyId ?? null) as string | null,
       visibility: (definition.visibility ?? "private") as Uploader["visibility"],
@@ -8751,6 +8765,7 @@ export class MockCalmLensApi {
       "enabled",
       "allowedContentTypes",
       "maxSizeInBytes",
+      "byType",
       "folderId",
       "policyId",
       "visibility",
@@ -8776,6 +8791,7 @@ export class MockCalmLensApi {
             : null,
       }),
       ...(body.maxSizeInBytes !== undefined && { maxSizeInBytes: body.maxSizeInBytes }),
+      ...(body.byType !== undefined && { byType: body.byType }),
       ...(body.folderId !== undefined && { folderId: body.folderId }),
       ...(body.policyId !== undefined && { policyId: body.policyId }),
       ...(body.visibility !== undefined && { visibility: body.visibility }),
@@ -8792,6 +8808,7 @@ export class MockCalmLensApi {
         enabled: merged.enabled,
         allowedContentTypes: merged.allowedContentTypes,
         maxSizeInBytes: merged.maxSizeInBytes,
+        byType: merged.byType,
         folderId: merged.folderId,
         policyId: merged.policyId,
         visibility: merged.visibility,

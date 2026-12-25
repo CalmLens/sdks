@@ -13,6 +13,9 @@ declare const UPLOADER_SCHEMA: zod.ZodObject<{
   enabled: zod.ZodBoolean;
   allowedContentTypes: zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodString>>>;
   maxSizeInBytes: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+  byType: zod.ZodOptional<zod.ZodNullable<zod.ZodRecord<zod.ZodString, zod.ZodObject<{
+    maxSizeInBytes: zod.ZodOptional<zod.ZodNumber>;
+  }, zod.core.$strict>>>>;
   folderId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   policyId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   visibility: zod.ZodEnum<{

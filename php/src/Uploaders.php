@@ -14,6 +14,7 @@ use CalmLens\Model\Uploader;
  *
  * @phpstan-import-type ProcessingOptionsParams from Types
  * @phpstan-import-type RequestOptions from Types
+ * @phpstan-import-type UploaderByTypeParams from Types
  */
 final class Uploaders extends Resource
 {
@@ -62,10 +63,15 @@ final class Uploaders extends Resource
 
     /**
      * Creates an uploader in the project. Returns HTTP 201 with the stored uploader.
+     * `allowedContentTypes` lists file types: asset types such as `image`, MIME types such as
+     * `image/png` or `image/*`, and extensions such as `.pdf`, in any mix. `byType` gives file types
+     * settings of their own, such as
+     * `['video' => ['maxSizeInBytes' => 52428800], '.pdf' => ['maxSizeInBytes' => 10485760]]`, and
+     * the closest type to the file applies.
      *
      * @param array{
      *     key: string, name: string, access?: 'token'|'anyone', enabled?: bool,
-     *     allowedContentTypes?: list<string>|null, maxSizeInBytes?: ?int, folderId?: ?string,
+     *     allowedContentTypes?: list<string>|null, maxSizeInBytes?: ?int, byType?: ?UploaderByTypeParams, folderId?: ?string,
      *     policyId?: ?string, visibility?: 'public'|'private', processingOptions?: ?ProcessingOptionsParams,
      *     revealDecision?: bool, allowOverwrite?: bool, dailyUploadLimit?: ?int,
      * } $params
@@ -80,12 +86,12 @@ final class Uploaders extends Resource
 
     /**
      * Updates an uploader (`uploaderId`). Send its `revision` to refuse a change made since you
-     * read it (`uploader/revision-conflict`).
+     * read it (`uploader/revision-conflict`). `byType` replaces the whole stored value.
      *
      * @param array{
      *     uploaderId: string, revision?: int, name?: string,
      *     access?: 'token'|'anyone', enabled?: bool,
-     *     allowedContentTypes?: list<string>|null, maxSizeInBytes?: ?int, folderId?: ?string,
+     *     allowedContentTypes?: list<string>|null, maxSizeInBytes?: ?int, byType?: ?UploaderByTypeParams, folderId?: ?string,
      *     policyId?: ?string, visibility?: 'public'|'private', processingOptions?: ?ProcessingOptionsParams,
      *     revealDecision?: bool, allowOverwrite?: bool, dailyUploadLimit?: ?int,
      * } $params
@@ -108,7 +114,7 @@ final class Uploaders extends Resource
      * @param array{
      *     uploaders: list<array{
      *         key: string, revision?: int, name: string, access?: 'token'|'anyone', enabled?: bool,
-     *         allowedContentTypes?: list<string>|null, maxSizeInBytes?: ?int, folderId?: ?string,
+     *         allowedContentTypes?: list<string>|null, maxSizeInBytes?: ?int, byType?: ?UploaderByTypeParams, folderId?: ?string,
      *         policyId?: ?string, visibility?: 'public'|'private', processingOptions?: ?ProcessingOptionsParams,
      *         revealDecision?: bool, allowOverwrite?: bool, dailyUploadLimit?: ?int,
      *     }>,
@@ -145,6 +151,9 @@ final class Uploaders extends Resource
                 $uploader['processingOptions']['features'] = (object) $uploader['processingOptions']['features'];
             }
             $uploader['processingOptions'] = (object) $uploader['processingOptions'];
+        }
+        if (is_array($uploader['byType'] ?? null)) {
+            $uploader['byType'] = (object) array_map(fn ($settings) => is_array($settings) ? (object) $settings : $settings, $uploader['byType']);
         }
         return (object) $uploader;
     }

@@ -91,7 +91,7 @@ An asset is settled once `classification.status` is `completed` or `failed`; whi
   and `metadataFields->list`, `ensure` and `delete`.
 - Import discussions with `$client->discussions->import`. Use a thread namespace to keep discussions with the same key separate.
 - Let editors pick from the project's library in the media picker without an API key in the browser.
-  `$client->clientTokens->sign(['read' => ['folderId' => ..., 'accept' => 'image/*']])`
+  `$client->clientTokens->sign(['read' => ['folderId' => ..., 'accept' => 'image,.pdf']])`
   signs a short-lived, read-only `clct_…` token locally with no network request.
 - [Page through lists and the events feed](https://calmlens.com/docs/sdk/php/reference#pagination-and-filters),
   with [filters](https://calmlens.com/docs/guides/pagination-and-filtering).

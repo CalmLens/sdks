@@ -19,7 +19,7 @@ module CalmLens
     MAX_TTL_SECONDS = 3600
     MAX_ACCEPT_LENGTH = 500
     MAX_ACCEPT_TYPES = 20
-    MIME_PATTERN = %r{\A[a-z0-9][a-z0-9!\#$&^_.+-]*/(\*|[a-z0-9][a-z0-9!\#$&^_.+-]*)\z}
+    MIME_PATTERN = Internal::FileTypes::MIME_PATTERN
     MAX_AUTHOR_ID_LENGTH = 256
     MAX_EMAIL_LENGTH = 320
 
@@ -35,7 +35,8 @@ module CalmLens
     private :now_ms
 
     # Signs a client token (`clct_…`) scoped to `read`, `upload`, and/or `author` for this project.
-    # @option options [Boolean, Hash] :read grant read/browse access (`true`, or `{folder_id:, accept:}`)
+    # @option options [Boolean, Hash] :read grant read/browse access (`true`, or `{folder_id:, accept:}`,
+    #   with `accept` comma-separated file types such as `image,video/mp4,.pdf`)
     # @option options [Hash] :upload grant upload access (`{uploader_id:, single_use:, external_id:, parent_id:}`)
     # @option options [Hash] :author attach signed-in user identity (`{id:, name:, avatar_url:, email:}`)
     # @option options [Integer] :expires_in lifetime in seconds, 1 to 3600 (default 600)
@@ -101,7 +102,7 @@ module CalmLens
       if read.key?('accept') && !read['accept'].nil?
         accept = read['accept']
         unless accept.is_a?(String) && valid_accept?(accept)
-          raise Internal.invalid('read.accept must be comma-separated MIME types or patterns such as image/* or video/mp4')
+          raise Internal.invalid('read.accept must be comma-separated file types such as image, video/mp4 or .pdf')
         end
 
         claims['t'] = accept
@@ -187,7 +188,7 @@ module CalmLens
       return false if utf16_length(accept) > MAX_ACCEPT_LENGTH
 
       types = accept.split(',').map { |part| part.strip.downcase }.reject(&:empty?).uniq
-      types.size.between?(1, MAX_ACCEPT_TYPES) && types.all? { |item| item.match?(MIME_PATTERN) }
+      types.size.between?(1, MAX_ACCEPT_TYPES) && types.all? { |item| Internal::FileTypes.valid?(item) }
     end
 
     # The start of the API key that tokens name, so CalmLens finds the key that signed them: 13

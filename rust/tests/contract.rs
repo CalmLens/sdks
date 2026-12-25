@@ -1047,6 +1047,39 @@ fn client_token_limits() {
     assert_eq!(signed.expires_at, 600_000);
 }
 
+/// `read.accept` takes any mix of file types, at most 20 different ones and 500 characters.
+#[test]
+fn client_token_accept_takes_file_types() {
+    let distinct = |count: usize| {
+        let types: Vec<String> = (0..count).map(|n| format!("image/x-{n}")).collect();
+        types.join(",")
+    };
+    let of_length = |length: usize| format!("image/{}", "a".repeat(length - "image/".len()));
+    for (accept, valid) in [
+        ("image, Video/MP4,.PDF".to_owned(), true),
+        ("plaintext-document".to_owned(), true),
+        (distinct(20), true),
+        (distinct(20) + ",image/x-0", true),
+        (distinct(21), false),
+        (of_length(500), true),
+        (of_length(501), false),
+        ("image,.zip".to_owned(), false),
+        ("images".to_owned(), false),
+        ("*/*".to_owned(), false),
+        (" , ".to_owned(), false),
+    ] {
+        let options = SignClientToken::new().read(ClientTokenRead::new().accept(&accept));
+        let signed = testing::sign_client_token("clsk_test_key", "project-1", options, 0, "n");
+        match signed {
+            Ok(_) => assert!(valid, "{accept:?} was signed"),
+            Err(error) => {
+                assert!(!valid, "{accept:?} was refused");
+                assert_eq!(error.code(), &ErrorCode::InvalidArgument);
+            }
+        }
+    }
+}
+
 /// The server's check that a token is well formed and its signature verifies with the key's
 /// hash; the Rust SDK signs tokens but never decodes them, so this documents the rules the
 /// tokens it signs must meet.

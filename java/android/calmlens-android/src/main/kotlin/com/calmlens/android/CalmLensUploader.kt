@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -53,6 +54,8 @@ import com.calmlens.app.CalmLensAppClient
 import com.calmlens.app.HumanCheck
 import com.calmlens.app.UploadedAsset
 import com.calmlens.exception.CalmLensException
+import com.calmlens.internal.FileTypes
+import com.calmlens.internal.UploadMimeTypes
 import java.io.InputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -136,7 +139,8 @@ public class UploadFailure(public val file: PickedFile, public val errorCode: St
  * decision when the uploader reveals decisions, else that it was submitted. Runs the uploader's
  * human check when it asks for one. Test tags follow the SDK's UI contract: `uploader.choose`,
  * `uploader.choose.<source>`, `uploader.file.<n>`, `uploader.file.<n>.status`, `.retry` and
- * `.remove`.
+ * `.remove`. [accept] lists the file types to offer: asset types, MIME types or extensions, such as
+ * `image`, `video/mp4` or `.pdf`.
  */
 @Composable
 public fun CalmLensUploader(
@@ -448,19 +452,34 @@ internal class UploaderState(private val client: CalmLensAppClient) {
   }
 }
 
-/** What an HTML `accept` list, such as `image/ *, application/pdf`, lets the reader add. */
+/**
+ * What a list of file types lets the reader add: asset types (`image`), MIME types (`video/mp4`) and
+ * extensions (`.pdf`), matched as the API matches them ([FileTypes]).
+ */
 internal class AcceptedTypes(accept: List<String>) {
-  /** The MIME patterns, lowercased; none accepts everything. */
+  /** The file types, lowercased; none accepts everything. */
   val patterns: List<String> = accept.map { it.trim().lowercase() }.filter { it.isNotEmpty() && it != "*/*" }
 
-  private fun accepts(top: String) = patterns.isEmpty() || patterns.any { it.startsWith("$top/") }
+  private fun accepts(top: String) = patterns.isEmpty() || patterns.any { type -> FileTypes.mimeTypes(type).any { it.startsWith("$top/") } }
 
   val images: Boolean get() = accepts("image")
   val videos: Boolean get() = accepts("video")
 
-  /** The document picker's MIME types: extensions such as `.pdf` aren't types, so they open it to everything. */
+  /**
+   * The document picker's MIME types, with the device's own names for them, which the picker compares
+   * exactly. A type CalmLens doesn't know, such as `.zip`, opens it to everything.
+   */
   val documentTypes: Array<String>
-    get() = if (patterns.isEmpty() || patterns.any { !it.contains('/') }) arrayOf("*/*") else patterns.toTypedArray()
+    get() {
+      val types = patterns.map { FileTypes.mimeTypes(it) }
+      if (types.isEmpty() || types.any { it.isEmpty() }) return arrayOf("*/*")
+      val names = types.flatten()
+      val covered = names.filter { it.endsWith("/*") }.map { it.dropLast(1) }
+      val deviceNames = UploadMimeTypes.FILE_EXTENSIONS.filterValues { mime -> patterns.any { FileTypes.matches(it, mime) } }.keys
+        .mapNotNull { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.drop(1)) }
+        .filter { name -> covered.none(name::startsWith) }
+      return (names + deviceNames).distinct().toTypedArray()
+    }
 
   /** The photo picker's filter, or null when it holds nothing these types accept. */
   val visualMedia: ActivityResultContracts.PickVisualMedia.VisualMediaType?

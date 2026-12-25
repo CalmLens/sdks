@@ -468,6 +468,7 @@ module CalmLens
     def enabled: () -> bool
     def allowed_content_types: () -> Array[String]?
     def max_size_in_bytes: () -> Integer?
+    def by_type: () -> (Hash[String, Uploader::TypeSettings])?
     def folder_id: () -> String?
     def policy_id: () -> String?
     def visibility: () -> asset_visibility
@@ -731,6 +732,9 @@ module CalmLens
     def retain_content: () -> bool?
     def store_sensitive_metadata: () -> bool?
     def features: () -> Uploader::ProcessingOptions::Features?
+  end
+  class Uploader::TypeSettings < Model
+    def max_size_in_bytes: () -> Integer?
   end
   class Asset::Content::Captions < Model
     def language: () -> String?

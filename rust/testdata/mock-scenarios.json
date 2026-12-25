@@ -8317,7 +8317,88 @@
             "result": {
               "key": "covers",
               "revision": 1,
-              "access": "token"
+              "access": "token",
+              "byType": null
+            }
+          }
+        },
+        {
+          "operation": "uploaders.update",
+          "args": {
+            "uploaderId": {
+              "$ref": "coverUploader.id"
+            },
+            "byType": {
+              "image": {
+                "maxSizeInBytes": 5000000
+              },
+              ".mp3": {
+                "maxSizeInBytes": 9000000
+              }
+            },
+            "allowedContentTypes": [
+              "image",
+              ".mp3",
+              "video/mp4"
+            ]
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "revision": 2,
+              "byType": {
+                "image": {
+                  "maxSizeInBytes": 5000000
+                },
+                ".mp3": {
+                  "maxSizeInBytes": 9000000
+                }
+              },
+              "allowedContentTypes": [
+                "image",
+                ".mp3",
+                "video/mp4"
+              ]
+            }
+          }
+        },
+        {
+          "operation": "uploaders.update",
+          "args": {
+            "uploaderId": {
+              "$ref": "coverUploader.id"
+            },
+            "byType": {
+              "image": {
+                "maxSizeInBytes": 6000000
+              }
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "revision": 3,
+              "byType": {
+                "image": {
+                  "maxSizeInBytes": 6000000
+                }
+              }
+            }
+          }
+        },
+        {
+          "operation": "uploaders.update",
+          "args": {
+            "uploaderId": {
+              "$ref": "coverUploader.id"
+            },
+            "byType": null
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "revision": 4,
+              "byType": null
             }
           }
         },
@@ -21758,12 +21839,124 @@
                 "key": "paused",
                 "name": "Paused",
                 "enabled": false
+              },
+              {
+                "key": "large-images",
+                "name": "Large images",
+                "maxSizeInBytes": 4,
+                "byType": {
+                  "image": {
+                    "maxSizeInBytes": 10
+                  }
+                }
+              },
+              {
+                "key": "small-images",
+                "name": "Small images",
+                "maxSizeInBytes": 10,
+                "byType": {
+                  "image": {
+                    "maxSizeInBytes": 4
+                  },
+                  "video": {}
+                }
               }
             ]
           },
           "save": "presets",
           "expect": {
-            "httpStatus": 200
+            "httpStatus": 200,
+            "result": {
+              "uploaders.0.byType": null,
+              "uploaders.3.byType.image.maxSizeInBytes": 10,
+              "uploaders.4.byType": {
+                "image": {
+                  "maxSizeInBytes": 4
+                }
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "large.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "uploaderId": {
+              "$ref": "presets.uploaders.3.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "uploaderId": {
+                "$ref": "presets.uploaders.3.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "small.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "uploaderId": {
+              "$ref": "presets.uploaders.4.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "upload/too-large",
+              "status": 413,
+              "details": {
+                "limitBytes": 4,
+                "source": "uploader"
+              },
+              "kind": "payload-too-large"
+            }
+          }
+        },
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "hello",
+            "uploaderId": {
+              "$ref": "presets.uploaders.4.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "uploaderId": {
+                "$ref": "presets.uploaders.4.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "hello",
+            "uploaderId": {
+              "$ref": "presets.uploaders.3.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "upload/too-large",
+              "status": 413,
+              "details": {
+                "limitBytes": 4,
+                "source": "uploader"
+              },
+              "kind": "payload-too-large"
+            }
           }
         },
         {

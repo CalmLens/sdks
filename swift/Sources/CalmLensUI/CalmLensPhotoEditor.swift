@@ -75,6 +75,7 @@ public struct CalmLensPhotoEditor: View {
   ///   - uploaderId: the uploader new photos go through
   ///   - maxPhotos: how many photos there can be
   ///   - label: the accessible name of the list of photos
+  ///   - accept: the file types to offer, comma-separated: asset types, MIME types or extensions, such as `image` or `.png,.jpg`
   ///   - messages: the editor's own text
   ///   - uploaderMessages: the text for each upload's progress and outcome, such as `face-detection/too-few`
   ///   - filePicker: your app's picker, in place of the system's

@@ -12,7 +12,6 @@ final class ClientTokenSigner
 {
     private const ACCEPT_MAX_LENGTH = 500;
     private const ACCEPT_MAX_TYPES = 20;
-    private const MIME_PATTERN = '/^[a-z0-9][a-z0-9!#$&^_.+-]*\/(\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$/D';
     private const MAX_AUTHOR_ID_LENGTH = 256;
     private const MAX_EMAIL_LENGTH = 320;
 
@@ -97,7 +96,7 @@ final class ClientTokenSigner
         }
         if (array_key_exists('accept', $read) && $read['accept'] !== null) {
             if (!is_string($read['accept']) || !self::validAccept($read['accept'])) {
-                Values::invalid('read.accept must be comma-separated MIME types or patterns such as image/* or video/mp4');
+                Values::invalid('read.accept must be comma-separated file types such as image, video/mp4 or .pdf');
             }
             $claims['t'] = $read['accept'];
         }
@@ -197,15 +196,12 @@ final class ClientTokenSigner
         if (self::utf16Length($accept) > self::ACCEPT_MAX_LENGTH) {
             return false;
         }
-        $types = array_values(array_unique(array_filter(
-            array_map(fn (string $type) => strtolower(trim($type)), explode(',', $accept)),
-            fn (string $type) => $type !== '',
-        )));
+        $types = FileTypes::parseList($accept);
         if ($types === [] || count($types) > self::ACCEPT_MAX_TYPES) {
             return false;
         }
         foreach ($types as $type) {
-            if (preg_match(self::MIME_PATTERN, $type) !== 1) {
+            if (!FileTypes::isValid($type)) {
                 return false;
             }
         }

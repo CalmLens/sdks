@@ -2,7 +2,7 @@ import { html, nothing, render, type TemplateResult } from "lit-html";
 import { live } from "lit-html/directives/live.js";
 import { repeat } from "lit-html/directives/repeat.js";
 import { extractDroppedFiles, handleFileDragOver, hasDroppedFiles } from "../DragDrop";
-import { isFileAccepted } from "../FileAccept";
+import { isFileAccepted, toInputAccept } from "../FileAccept";
 import type { IconName, WidgetIcons } from "../Icons";
 import { isSafeMediaUrl } from "../SafeUrl";
 import { iconTemplate, spinnerTemplate } from "../WidgetTemplates";
@@ -308,7 +308,7 @@ export function composerTemplate(
                   }
                   <input
                     type="file"
-                    accept=${attachments.accept ?? nothing}
+                    accept=${toInputAccept(attachments.accept) ?? nothing}
                     ?multiple=${Boolean(attachments.multiple)}
                     hidden
                     tabindex="-1"

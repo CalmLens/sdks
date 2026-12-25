@@ -26,5 +26,165 @@
     "model/gltf-binary",
     "application/vnd.apple.keynote",
     "application/vnd.apple.numbers"
-  ]
+  ],
+  "fileTypes": {
+    "matches": [
+      {
+        "type": "image",
+        "contentTypes": [
+          "image/png",
+          "IMAGE/JPEG",
+          "image/jpg"
+        ]
+      },
+      {
+        "type": "video",
+        "contentTypes": [
+          "video/mp4"
+        ]
+      },
+      {
+        "type": "audio",
+        "contentTypes": [
+          "audio/wav",
+          "audio/x-wav"
+        ]
+      },
+      {
+        "type": "plaintext-document",
+        "contentTypes": [
+          "text/csv; charset=utf-8",
+          "text/xml",
+          "application/ld+json"
+        ]
+      },
+      {
+        "type": "multimedia-document",
+        "contentTypes": [
+          "application/pdf",
+          "application/msword"
+        ]
+      },
+      {
+        "type": "image/*",
+        "contentTypes": [
+          "image/png",
+          "IMAGE/JPEG",
+          "image/jpg"
+        ]
+      },
+      {
+        "type": "application/*",
+        "contentTypes": [
+          "text/xml",
+          "application/ld+json",
+          "application/pdf",
+          "application/msword"
+        ]
+      },
+      {
+        "type": "image/jpeg",
+        "contentTypes": [
+          "IMAGE/JPEG",
+          "image/jpg"
+        ]
+      },
+      {
+        "type": "audio/x-wav",
+        "contentTypes": [
+          "audio/wav",
+          "audio/x-wav"
+        ]
+      },
+      {
+        "type": ".jpg",
+        "contentTypes": [
+          "IMAGE/JPEG",
+          "image/jpg"
+        ]
+      },
+      {
+        "type": ".jpeg",
+        "contentTypes": [
+          "IMAGE/JPEG",
+          "image/jpg"
+        ]
+      },
+      {
+        "type": ".wav",
+        "contentTypes": [
+          "audio/wav",
+          "audio/x-wav"
+        ]
+      },
+      {
+        "type": ".csv",
+        "contentTypes": [
+          "text/csv; charset=utf-8"
+        ]
+      },
+      {
+        "type": ".xml",
+        "contentTypes": [
+          "text/xml"
+        ]
+      },
+      {
+        "type": ".pdf",
+        "contentTypes": [
+          "application/pdf"
+        ]
+      },
+      {
+        "type": ".doc",
+        "contentTypes": [
+          "application/msword"
+        ]
+      }
+    ],
+    "contentTypes": [
+      "image/png",
+      "IMAGE/JPEG",
+      "image/jpg",
+      "video/mp4",
+      "audio/wav",
+      "audio/x-wav",
+      "text/csv; charset=utf-8",
+      "text/xml",
+      "application/ld+json",
+      "application/pdf",
+      "application/msword"
+    ],
+    "invalid": [
+      "images",
+      "pdf",
+      ".zip",
+      "file",
+      "website",
+      "*/*",
+      "image/",
+      ""
+    ],
+    "limits": {
+      "multimedia-document": 10,
+      "application/*": 20,
+      ".pdf": 30,
+      "application/pdf": 40,
+      "image": 50,
+      ".jpg": 60
+    },
+    "limitByContentType": {
+      "image/png": 50,
+      "IMAGE/JPEG": 60,
+      "image/jpg": 60,
+      "video/mp4": null,
+      "audio/wav": null,
+      "audio/x-wav": null,
+      "text/csv; charset=utf-8": null,
+      "text/xml": 20,
+      "application/ld+json": 20,
+      "application/pdf": 40,
+      "application/msword": 20
+    }
+  }
 }

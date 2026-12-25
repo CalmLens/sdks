@@ -124,7 +124,7 @@ final class Assets extends Resource
      * A hybrid search lists exact ID, external ID or name matches first, then keyword and semantic
      * matches in turn, since their scores are on different scales. Pass `nextCursor` as `cursor`
      * for the next page when `hasMore` is true. `uploaderId` keeps matches from that uploader,
-     * `folderId` from that folder, `accept` matches MIME types, and `decision` keeps matches
+     * `folderId` from that folder, `accept` keeps comma-separated file types (`image,video/mp4,.pdf`), and `decision` keeps matches
      * with that moderation status (`allowed`, `limited`, `age-restricted`, `blocked`, `purged`
      * or `pending`).
      *
@@ -148,7 +148,8 @@ final class Assets extends Resource
      * descending when prefixed with `-` (`-createdAt` by default). Pass the page's `nextCursor` as
      * `cursor` for the next page; `pageSize` is 1 to 100 (50 by default). Trashed assets are left
      * out unless `trashed` is true, which lists only the trash; previous versions are never listed.
-     * `uploaderId` keeps the assets uploaded through that uploader.
+     * `uploaderId` keeps the assets uploaded through that uploader, and `accept` those of
+     * comma-separated file types, such as `image,video/mp4,.pdf`.
      *
      * @param array{
      *     cursor?: string, pageSize?: int, sort?: string, filter?: ?string, folderId?: ?string,

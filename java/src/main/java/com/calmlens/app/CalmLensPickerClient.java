@@ -53,7 +53,7 @@ public final class CalmLensPickerClient {
    * @param search what to search for, or null
    * @param ids assets to look up, such as files the picker just uploaded: the page holds those of
    *     them it lists, from every folder, in place of a folder or a search; or null
-   * @param accept the file types to list, as in an HTML {@code accept} attribute ({@code image/*}), or null
+   * @param accept the file types to list, comma-separated: asset types, MIME types or extensions ({@code image,video/mp4,.pdf}), or null
    * @param cursor the page to list, from the previous page's {@code nextCursor}, or null for the first
    * @param pageSize the most assets in the page
    */

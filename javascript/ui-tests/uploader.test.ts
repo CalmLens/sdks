@@ -33,6 +33,47 @@ const messages = {
   cancel: "msg:cancel {name}",
   useCamera: "msg:camera",
   "sdk/cancelled": "msg:cancelled",
+  cropArea: "msg:crop-area",
+  cropConfirm: "msg:crop-confirm",
+  cropCancel: "msg:crop-cancel",
+};
+
+/** Gives images a size and canvases a file, which happy-dom has neither of. */
+const stubImages = (width: number, height: number) => {
+  const drawn: number[][] = [];
+  const canvas = { width: 0, height: 0 };
+  const image = HTMLImageElement.prototype;
+  const spies = [
+    spyOn(image, "decode").mockResolvedValue(undefined),
+    spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+      () =>
+        ({
+          drawImage: (_image: unknown, ...numbers: number[]) => drawn.push(numbers),
+        }) as never,
+    ),
+    spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(function (
+      this: HTMLCanvasElement,
+      done,
+      type,
+    ) {
+      Object.assign(canvas, { width: this.width, height: this.height });
+      done(new Blob(["cropped"], { type }));
+    }),
+  ];
+  const sizes = { naturalWidth: width, naturalHeight: height };
+  const originals = Object.entries(sizes).map(([name, value]) => {
+    const original = Object.getOwnPropertyDescriptor(image, name);
+    Object.defineProperty(image, name, { configurable: true, get: () => value });
+    return [name, original] as const;
+  });
+  onTestFinished(() => {
+    for (const spy of spies) spy.mockRestore();
+    for (const [name, original] of originals) {
+      if (original) Object.defineProperty(image, name, original);
+      else Reflect.deleteProperty(image, name);
+    }
+  });
+  return { drawn, canvas };
 };
 
 const photo = (name = "photo.png", size = 3) =>
@@ -174,6 +215,62 @@ for (const binding of BINDINGS) {
       expect(uploaded.map((entry) => entry.assetId)).toEqual(["asset_custom_fetch"]);
       expect(requests.some((req) => req.method === "POST" && req.url.endsWith("/assets"))).toBe(
         true,
+      );
+    });
+
+    it("sends the part of an image that was kept, and nothing when cropping is cancelled", async () => {
+      const { drawn, canvas } = stubImages(400, 200);
+      const sent: File[] = [];
+      mounted = binding.mountUploader({
+        crop: { aspectRatio: 1, maxDimensionInPixels: 100 },
+        messages,
+        upload: async (file) => {
+          sent.push(file);
+          return { assetId: "asset_cropped", status: "allowed" };
+        },
+      });
+      const view = within(mounted.container);
+      binding.pick(mounted, [photo("wide.png")]);
+      const area = await view.findByRole("group", { name: "msg:crop-area" });
+      expect(document.activeElement).toBe(area);
+      fireEvent.keyDown(area, { key: "ArrowLeft" });
+      view.getByRole("button", { name: "msg:crop-confirm" }).click();
+      await waitFor(() => expect(statuses(mounted!.container)).toEqual(["msg:allowed"]));
+
+      // A square of the height, moved left of the middle by the key, at no more than 100 pixels.
+      const [x, y, width, height] = drawn[0]!;
+      expect([y, width, height]).toEqual([0, 200, 200]);
+      expect(x).toBeLessThan(100);
+      expect(canvas).toEqual({ width: 100, height: 100 });
+      expect(await sent[0]!.text()).toBe("cropped");
+      expect(sent[0]!.name).toBe("wide.png");
+
+      // Cancelling keeps the file that is already there.
+      binding.pick(mounted, [photo("other.png")]);
+      (await view.findByRole("button", { name: "msg:crop-cancel" })).click();
+      await waitFor(() => expect(view.queryByRole("group", { name: "msg:crop-area" })).toBeNull());
+      expect(statuses(mounted.container)).toEqual(["msg:allowed"]);
+      expect(sent).toHaveLength(1);
+    });
+
+    it("sends an image that wasn't changed as it is, and doesn't crop several at once", async () => {
+      stubImages(400, 200);
+      const sent: File[] = [];
+      const upload: UploaderProps["upload"] = async (file) => {
+        sent.push(file);
+        return { assetId: `asset_${sent.length}`, status: "allowed" };
+      };
+      const whole = photo("whole.png");
+      mounted = binding.mountUploader({ crop: true, messages, upload });
+      binding.pick(mounted, [whole]);
+      (await within(mounted.container).findByRole("button", { name: "msg:crop-confirm" })).click();
+      await waitFor(() => expect(sent).toEqual([whole]));
+      mounted.unmount();
+
+      mounted = binding.mountUploader({ crop: true, multiple: true, messages, upload });
+      binding.pick(mounted, [photo("a.png"), photo("b.png")]);
+      await waitFor(() =>
+        expect(sent.map(({ name }) => name)).toEqual(["whole.png", "a.png", "b.png"]),
       );
     });
 
@@ -472,6 +569,17 @@ for (const binding of BINDINGS) {
       Object.defineProperty(camera, "files", { value: [photo("taken.png")], configurable: true });
       camera.dispatchEvent(new Event("change", { bubbles: true }));
       await waitFor(() => expect(uploaded).toEqual(["taken.png"]));
+    });
+
+    it("offers the file dialog asset types as MIME types, which is all it understands", async () => {
+      const upload = mock(async (file: File) => ({
+        assetId: file.name,
+        status: "allowed" as const,
+      }));
+      mounted = binding.mountUploader({ upload, accept: "image,.pdf", messages });
+      const { container } = mounted;
+      const input = container.querySelector<HTMLInputElement>("input[type=file]")!;
+      expect(input.getAttribute("accept")).toBe("image/*,.pdf");
     });
 
     it("has no camera button without camera", () => {

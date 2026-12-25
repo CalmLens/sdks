@@ -64,6 +64,7 @@ __all__ = [
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
     "OcrResult", "Uploader", "UploaderAccess", "UploaderPage", "UploaderDefinition", "EnsureUploadersResponse",
+    "UploaderTypeSettings", "UploaderTypeSettingsParams",
     "RemoteUrlRule", "AuthorRuleStatus", "AuthorSignalEffect", "AuthorRules", "AuthorRulesParams", "AuthorRulesPatch", "VelocitySignalRule", "RepetitionSignalRule", "AuthorSignalRules", "VelocitySignalRuleParams", "RepetitionSignalRuleParams", "AuthorSignalRulesParams", "VelocitySignalRulePatch", "RepetitionSignalRulePatch", "AuthorSignalRulesPatch", "HumanReviewSettings", "HumanReviewSettingsInput", "PublicProjectSettings", "PublicProjectSettingsInput",
     "ProjectSettingsResource", "ProjectUsage", "ProjectUsageDailyPoint", "ProjectUsageMeter", "ProjectUsagePeriod",
     "RetrieveProjectUsageOptions", "UsageMeterName", "UsagePeriod",
@@ -2549,7 +2550,7 @@ class SignClientTokenReadOptions(TypedDict, total=False):
     """Scoped read/browse capability for ``client_tokens.sign``."""
     #: Limit reading to this folder and its subfolders.
     folder_id: str
-    #: Limit reading to these MIME types or patterns (e.g. ``image/*,video/mp4``).
+    #: Limit reading to these file types, comma-separated (e.g. ``image,video/mp4,.pdf``).
     accept: str
 
 
@@ -2642,6 +2643,18 @@ class LensDefinition(_LensDefinitionRequired, total=False):
 UploaderAccess = Literal["token", "anyone"]
 
 
+class UploaderTypeSettings(CalmLensObject):
+    """An uploader's settings for one file type. One left out uses the uploader's own."""
+    #: Largest upload of this type the uploader accepts, in bytes.
+    max_size_in_bytes: Optional[int]
+
+
+class UploaderTypeSettingsParams(TypedDict, total=False):
+    """An uploader's settings for one file type. One left out uses the uploader's own."""
+    #: Largest upload of this type the uploader accepts, in bytes.
+    max_size_in_bytes: int
+
+
 class Uploader(CalmLensObject):
     """An uploader: the rules for uploads made from browsers and apps."""
     id: str
@@ -2663,10 +2676,15 @@ class Uploader(CalmLensObject):
     created_at: int
     updated_at: Optional[int]
     created_by_user_id: Optional[str]
-    #: MIME types the uploader accepts, such as ``image/*``; ``None`` accepts any supported type.
+    #: File types the uploader accepts, in any mix: asset types such as ``image``, MIME types such as
+    #: ``image/png`` or ``image/*``, and extensions such as ``.pdf``. ``None`` accepts any supported type.
     allowed_content_types: Optional[List[str]]
     #: Largest upload the uploader accepts, in bytes; ``None`` uses the standard upload limits.
     max_size_in_bytes: Optional[int]
+    #: Settings used instead of the uploader's own for some file types, by asset type, MIME type or
+    #: extension, such as ``video`` and ``.pdf``. The closest type to the file applies; ``None`` when no
+    #: type has any.
+    by_type: Optional[Dict[str, UploaderTypeSettings]]
     folder_id: Optional[str]
     #: Moderation policy for uploads through the uploader; ``None`` uses the project's policy.
     policy_id: Optional[str]
@@ -2697,8 +2715,12 @@ class UploaderDefinition(_UploaderDefinitionRequired, total=False):
     access: UploaderAccess
     #: Defaults to True.
     enabled: bool
+    #: File types such as ``image``, ``image/png`` and ``.pdf``, in any mix.
     allowed_content_types: Optional[List[str]]
     max_size_in_bytes: Optional[int]
+    #: Settings used instead of the uploader's own for some file types, such as
+    #: ``{"video": {"max_size_in_bytes": 52428800}, ".pdf": {"max_size_in_bytes": 10485760}}``.
+    by_type: Optional[Mapping[str, UploaderTypeSettingsParams]]
     folder_id: Optional[str]
     policy_id: Optional[str]
     #: Defaults to ``private``.

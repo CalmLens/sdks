@@ -1,24 +1,21 @@
+import { i as isFileType, o as matchesFileType } from "./FileTypes-BOiDyzSc.js";
 import { n as sha256Hex, r as timingSafeEqual, t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
 // packages/shared/src/ClientToken.ts
 const CLIENT_TOKEN_PREFIX = "clct_";
 const CLIENT_TOKEN_DEFAULT_TTL_SECONDS = 600;
 const CLIENT_TOKEN_MAX_TTL_SECONDS = 3600;
-const MIME_PATTERN = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/(\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$/;
 /**
-* The MIME patterns of an `accept` list, lower-cased (`image/*`, `video/mp4`, comma-separated).
-* Returns undefined when empty or when any entry is not a valid MIME type or pattern.
+* The file types of an `accept` list, lower-cased (`image`, `video/mp4`, `.pdf`, comma-separated).
+* Returns undefined when empty or when any entry is not a file type.
 */
 const parseClientTokenAccept = (accept) => {
 	if (accept.length > 500) return void 0;
 	const types = [...new Set(accept.split(",").map((type) => type.trim().toLowerCase()).filter(Boolean))];
 	if (!types.length || types.length > 20) return void 0;
-	return types.every((type) => MIME_PATTERN.test(type)) ? types : void 0;
+	return types.every(isFileType) ? types : void 0;
 };
-/** Whether `mimeType` matches one of `patterns`. */
-const clientTokenAcceptsType = (patterns, mimeType) => {
-	const type = mimeType.toLowerCase();
-	return patterns.some((pattern) => pattern.endsWith("/*") ? type.startsWith(pattern.slice(0, -1)) : type === pattern);
-};
+/** Whether `mimeType` matches one of `types`. */
+const clientTokenAcceptsType = (types, mimeType) => types.some((type) => matchesFileType(type, mimeType));
 const SIGNING_CONTEXT = "calmlens-client-token:v1:";
 const toBase64Url = (value) => btoa(String.fromCharCode(...new TextEncoder().encode(value))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 const fromBase64Url = (value) => {

@@ -35,7 +35,7 @@ export interface MediaPickerOptions {
   multiple?: boolean;
   /** The most assets that can be chosen with `multiple`. */
   maxSelected?: number;
-  /** File types to list, as in an `<input accept>`: `image/*`, `video/mp4`. */
+  /** File types to list, comma-separated: `image`, `video/mp4`, `.pdf`. */
   accept?: string;
   /** The folder ID shown first (`fldr_…`). Defaults to the token's root folder or project root. */
   folderId?: string;

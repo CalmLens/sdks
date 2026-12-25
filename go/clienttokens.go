@@ -7,7 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
-	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -29,8 +29,6 @@ const (
 	clientTokenVerifiedMaxThreads = 50
 )
 
-var clientTokenMIMEPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9!#$&^_.+-]*/(\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$`)
-
 // ClientTokensService signs client tokens locally with the client's API key, with no request to CalmLens.
 type ClientTokensService struct{ c *ServerClient }
 
@@ -38,7 +36,8 @@ type ClientTokensService struct{ c *ServerClient }
 type ClientTokenReadOptions struct {
 	// FolderID limits reading to this folder and its subfolders.
 	FolderID *string
-	// Accept limits reading to these MIME types or patterns, comma-separated (such as "image/*,video/mp4").
+	// Accept limits reading to these file types, comma-separated (such as "image,video/mp4,.pdf"): asset
+	// types, MIME types or extensions, at most 20.
 	Accept *string
 }
 
@@ -141,8 +140,8 @@ func signClientToken(apiKey, projectID string, options SignClientTokenOptions, n
 				return nil, invalid(CodeSDKInvalidArgument, `Folder ID cannot be "." or ".."`)
 			}
 		}
-		if options.Read.Accept != nil && !parseClientTokenAccept(*options.Read.Accept) {
-			return nil, invalid(CodeSDKInvalidArgument, "Read.Accept must be comma-separated MIME types or patterns such as image/* or video/mp4")
+		if options.Read.Accept != nil && !validClientTokenAccept(*options.Read.Accept) {
+			return nil, invalid(CodeSDKInvalidArgument, "Read.Accept must be comma-separated file types such as image, video/mp4 or .pdf")
 		}
 	}
 	var uploadNonce string
@@ -274,20 +273,14 @@ func signClientToken(apiKey, projectID string, options SignClientTokenOptions, n
 	return &SignedClientToken{Token: clientTokenPrefix + body + "." + hex.EncodeToString(mac.Sum(nil)), ExpiresAt: expiresAt}, nil
 }
 
-func parseClientTokenAccept(accept string) bool {
+// validClientTokenAccept reports whether accept is a list of file types a client token takes.
+func validClientTokenAccept(accept string) bool {
 	if len(utf16.Encode([]rune(accept))) > clientTokenAcceptMaxLength {
 		return false
 	}
-	seen := map[string]bool{}
-	for _, part := range strings.Split(accept, ",") {
-		if kind := strings.ToLower(strings.TrimSpace(part)); kind != "" {
-			if !clientTokenMIMEPattern.MatchString(kind) {
-				return false
-			}
-			seen[kind] = true
-		}
-	}
-	return len(seen) > 0 && len(seen) <= clientTokenAcceptMaxTypes
+	types := splitFileTypes(accept)
+	return len(types) > 0 && len(types) <= clientTokenAcceptMaxTypes &&
+		!slices.ContainsFunc(types, func(fileType string) bool { return !isFileType(fileType) })
 }
 
 // isEmailAddress reports whether text is one "@" with text either side, no whitespace and at most

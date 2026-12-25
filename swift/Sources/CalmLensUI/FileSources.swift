@@ -1,5 +1,8 @@
 #if canImport(SwiftUI)
 // SwiftUI views, for Apple platforms only: the package builds on Linux for its server products.
+#if canImport(CalmLens)
+  import CalmLens
+#endif
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -8,9 +11,10 @@ import UniformTypeIdentifiers
   import UIKit
 #endif
 
-/// What an HTML `accept` value, such as `image/*, application/pdf`, lets the reader add.
+/// What a comma-separated list of file types lets the reader add: asset types (`image`), MIME types
+/// (`video/mp4`) and extensions (`.pdf`), matched as the API matches them (`FileTypes`).
 struct AcceptedTypes {
-  /// The MIME patterns, lowercased; none accepts everything.
+  /// The file types, lowercased; none accepts everything.
   let patterns: [String]
 
   init(_ accept: String?) {
@@ -19,7 +23,7 @@ struct AcceptedTypes {
   }
 
   private func accepts(_ top: String) -> Bool {
-    patterns.isEmpty || patterns.contains { $0 == "*/*" || $0.hasPrefix(top + "/") }
+    patterns.isEmpty || patterns.contains { $0 == "*/*" || FileTypes.identity($0).hasPrefix(top + "/") }
   }
 
   var images: Bool { accepts("image") }
@@ -28,17 +32,28 @@ struct AcceptedTypes {
   /// The document picker's types.
   var contentTypes: [UTType] {
     if patterns.isEmpty { return [.item] }
-    let types = patterns.compactMap { pattern -> UTType? in
-      switch pattern {
-      case "*/*": .item
-      case "image/*": .image
-      case "video/*": .movie
-      case "audio/*": .audio
-      case "text/*": .text
-      default: pattern.hasPrefix(".") ? UTType(filenameExtension: String(pattern.dropFirst())) : UTType(mimeType: pattern)
-      }
-    }
+    var types: [UTType] = []
+    for type in patterns.flatMap(Self.systemTypes) where !types.contains(type) { types.append(type) }
     return types.isEmpty ? [.item] : types
+  }
+
+  /// The system's types for a file type.
+  private static func systemTypes(_ pattern: String) -> [UTType] {
+    let identity = FileTypes.identity(pattern)
+    switch identity {
+    case "*/*": return [.item]
+    case "image/*": return [.image]
+    case "video/*": return [.movie]
+    case "audio/*": return [.audio]
+    case "text/*": return [.text]
+    default: break
+    }
+    // An extension CalmLens doesn't know can still be one the system does.
+    if identity.hasPrefix(".") { return [UTType(filenameExtension: String(identity.dropFirst()))].compactMap { $0 } }
+    let known = FileTypes.extensions.filter { FileTypes.matches(pattern, $0.value) }.keys.sorted()
+      .compactMap { UTType(filenameExtension: String($0.dropFirst())) }
+    if pattern == "plaintext-document" { return [.text] + known }
+    return known.isEmpty && !identity.hasSuffix("/*") ? [UTType(mimeType: identity)].compactMap { $0 } : known
   }
 
   /// The photo library's filter, or nil when it holds nothing these types accept.

@@ -21,6 +21,56 @@ class MockUploaderTest < Minitest::Test
     end
   end
 
+  def test_settings_by_type_are_stored_without_empty_ones
+    mock = CalmLens::MockServerClient.new
+    by_type = { image: { max_size_in_bytes: 4 }, audio: { max_size_in_bytes: 8 }, video: {} }
+    created = mock.uploaders.create(key: 'media', name: 'Media', by_type: by_type)
+    assert_equal({ 'image' => { 'maxSizeInBytes' => 4 }, 'audio' => { 'maxSizeInBytes' => 8 } }, created.to_h['byType'])
+    assert_equal 4, created.by_type['image'].max_size_in_bytes
+    # The same settings in another order are no change.
+    assert_equal 1, mock.uploaders.update(created.id, by_type: by_type.to_a.reverse.to_h).revision
+    assert_equal created.by_type, mock.uploaders.update(created.id, name: 'Files').by_type
+    assert_nil mock.uploaders.update(created.id, by_type: {}).by_type
+    [[{ website: {} }, 'invalid-value'], [{ '.pdf' => { max_size: 4 } }, 'unknown-field']].each do |refused, code|
+      error = assert_raises(CalmLens::APIError) { mock.uploaders.update(created.id, by_type: refused) }
+      assert_equal "validation/#{code}", error.details['issues'][0]['code']
+    end
+    # JSON is held to the plain text limit, and an Office file to the document one.
+    mock.uploaders.update(created.id, by_type: { 'plaintext-document': { max_size_in_bytes: 4 },
+                                                 'multimedia-document': { max_size_in_bytes: 6 } })
+    { 'application/json' => 4, 'application/msword' => 6 }.each do |type, limit|
+      error = assert_raises(CalmLens::Error) do
+        mock.assets.create(name: 'file', content: { data: '12345678'.b, type: type }, uploader_id: created.id)
+      end
+      assert_equal ['upload/too-large', { 'limitBytes' => limit, 'source' => 'uploader' }], [error.code, error.details]
+    end
+  end
+
+  def test_an_uploader_takes_file_types_and_the_closest_ones_limit
+    mock = CalmLens::MockServerClient.new
+    uploader = mock.uploaders.create(key: 'files', name: 'Files', allowed_content_types: ['image', '.PDF'],
+                                     by_type: { 'multimedia-document' => { max_size_in_bytes: 4 }, '.pdf' => { max_size_in_bytes: 8 } })
+    # The name says nothing of the type: the content type decides.
+    upload = lambda do |type, data|
+      mock.assets.create(name: 'file.pdf', content: { data: data.b, type: type }, uploader_id: uploader.id)
+    end
+    pdf = upload.call('application/pdf', '12345678')
+    image = upload.call('image/png', '123456789')
+    docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    error = assert_raises(CalmLens::Error) { upload.call(docx, '1234') }
+    assert_equal ['upload/unsupported-type', 'uploader'], [error.code, error.details['source']]
+    error = assert_raises(CalmLens::Error) { upload.call('application/pdf', '123456789') }
+    assert_equal ['upload/too-large', 8], [error.code, error.details['limitBytes']]
+    { '.pdf' => [pdf], 'image,application/pdf' => [pdf, image], 'video' => [] }.each do |accept, listed|
+      assert_equal listed.map(&:id).sort, mock.assets.list(accept: accept).map(&:id).sort, accept
+      assert_equal listed.map(&:id).sort, mock.assets.search(query: 'file', accept: accept).items.map { |item| item.asset.id }.sort, accept
+    end
+    assert mock.client_tokens.sign(read: { accept: 'image,video/mp4,.pdf' }).token
+    ['images', Array.new(21) { |index| "image/x#{index}" }.join(',')].each do |accept|
+      assert_raises(CalmLens::Error) { mock.client_tokens.sign(read: { accept: accept }) }
+    end
+  end
+
   def test_a_url_upload_takes_its_uploader_and_an_unknown_one_is_refused
     mock = CalmLens::MockServerClient.new
     uploader = mock.uploaders.ensure(uploaders: [{ key: 'open', name: 'Open', visibility: 'public' }])['uploaders'][0]

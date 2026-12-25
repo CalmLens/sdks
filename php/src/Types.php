@@ -47,6 +47,8 @@ namespace CalmLens;
  * @phpstan-type ProcessingOptionsParams array{
  *     retainContent?: ?bool, storeSensitiveMetadata?: ?bool, features?: ?ProcessingFeaturesParams,
  * }
+ * @phpstan-type UploaderTypeSettingsParams array{maxSizeInBytes?: int}
+ * @phpstan-type UploaderByTypeParams array<string, UploaderTypeSettingsParams>
  * @phpstan-type StreamMaxResolution '1080p'|'1440p'|'2160p'
  * @phpstan-type FaceRequirementParams array{min?: int, max?: int, ifNotEvaluated?: 'refuse'|'accept'}
  * @phpstan-type ProcessingFeaturesParams array{

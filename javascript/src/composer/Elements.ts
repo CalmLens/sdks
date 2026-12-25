@@ -34,6 +34,7 @@ const PROPERTIES = [
   "accept",
   "multiple",
   "maxFiles",
+  "maxFileSizeInBytes",
   "maxFileSize",
   "allowEmpty",
   "clearOnSubmit",
@@ -90,6 +91,7 @@ export class CalmLensComposerElement extends BaseElement {
     "accept",
     "multiple",
     "max-files",
+    "max-file-size-in-bytes",
     "max-file-size",
     "allow-empty",
     "no-clear-on-submit",
@@ -205,6 +207,14 @@ export class CalmLensComposerElement extends BaseElement {
     setNumberAttr(this, "max-files", value);
   }
 
+  get maxFileSizeInBytes(): number | undefined {
+    return numberAttribute(this, "max-file-size-in-bytes");
+  }
+  set maxFileSizeInBytes(value: number | undefined) {
+    setNumberAttr(this, "max-file-size-in-bytes", value);
+  }
+
+  /** @deprecated Use `maxFileSizeInBytes`, which wins when both are set. */
   get maxFileSize(): number | undefined {
     return numberAttribute(this, "max-file-size");
   }
@@ -462,6 +472,7 @@ export class CalmLensComposerElement extends BaseElement {
       accept: attribute("accept"),
       multiple: this.hasAttribute("multiple"),
       maxFiles: numberAttribute(this, "max-files"),
+      maxFileSizeInBytes: numberAttribute(this, "max-file-size-in-bytes"),
       maxFileSize: numberAttribute(this, "max-file-size"),
       allowEmpty: this.hasAttribute("allow-empty"),
       clearOnSubmit: !this.hasAttribute("no-clear-on-submit"),
@@ -545,7 +556,11 @@ declare global {
         multiple?: boolean | string;
         "max-files"?: number | string;
         maxFiles?: number;
+        "max-file-size-in-bytes"?: number | string;
+        maxFileSizeInBytes?: number;
+        /** @deprecated Use `max-file-size-in-bytes`. */
         "max-file-size"?: number | string;
+        /** @deprecated Use `maxFileSizeInBytes`. */
         maxFileSize?: number;
         "allow-empty"?: boolean | string;
         allowEmpty?: boolean;

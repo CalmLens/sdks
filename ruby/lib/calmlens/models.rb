@@ -96,6 +96,7 @@ module CalmLens
   class ProjectUsage::Meter < Model; end
   class ProjectUsage::Period < Model; end
   class Uploader::ProcessingOptions < Model; end
+  class Uploader::TypeSettings < Model; end
   class Asset::Content::Captions < Model; end
   class Asset::Content::Checksums < Model; end
   class Asset::Content::ExtractedText < Model; end
@@ -651,6 +652,7 @@ module CalmLens
     enabled: ["enabled", nil],
     allowed_content_types: ["allowedContentTypes", [:array, nil]],
     max_size_in_bytes: ["maxSizeInBytes", nil],
+    by_type: ["byType", [:map, [:model, "CalmLens::Uploader::TypeSettings"]]],
     folder_id: ["folderId", nil],
     policy_id: ["policyId", nil],
     visibility: ["visibility", nil],
@@ -953,6 +955,10 @@ module CalmLens
     retain_content: ["retainContent", nil],
     store_sensitive_metadata: ["storeSensitiveMetadata", nil],
     features: ["features", [:model, "CalmLens::Uploader::ProcessingOptions::Features"]]
+  )
+
+  Uploader::TypeSettings.declare(
+    max_size_in_bytes: ["maxSizeInBytes", nil]
   )
 
   Asset::Content::Captions.declare(

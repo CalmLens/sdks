@@ -155,6 +155,7 @@ class ConfigurationTest {
     ProcessingOptionsParams processing = ProcessingOptionsParams.builder().setRetainContent(true).build();
     Uploader uploader = ensure(mock, uploader("form", "Form")
         .setRevision(0).setAccess(UploaderAccess.ANYONE).setEnabled(false).setAllowedContentTypes(List.of("image/*", "image/*")).setMaxSizeInBytes(5_000_000_000L)
+        .setByType(Map.of("video", UploaderTypeSettingsParams.builder().setMaxSizeInBytes(6_000_000_000L).build(), "audio", UploaderTypeSettingsParams.builder().build()))
         .setFolderId("fldr_1").setPolicyId("pol_1").setVisibility(Visibility.PUBLIC).setProcessingOptions(processing)
         .setRevealDecision(true).setDailyUploadLimit(20)).get(0);
     assertEquals("form", uploader.getKey());
@@ -164,12 +165,92 @@ class ConfigurationTest {
     assertFalse(uploader.getEnabled());
     assertEquals(List.of("image/*"), uploader.getAllowedContentTypes().orElseThrow());
     assertEquals(5_000_000_000L, uploader.getMaxSizeInBytes().orElseThrow());
+    assertEquals(java.util.Set.of("video"), uploader.getByType().orElseThrow().keySet());
+    assertEquals(6_000_000_000L, uploader.getByType().orElseThrow().get("video").getMaxSizeInBytes().orElseThrow());
     assertEquals("fldr_1", uploader.getFolderId().orElseThrow());
     assertEquals("pol_1", uploader.getPolicyId().orElseThrow());
     assertEquals(Visibility.PUBLIC, uploader.getVisibility());
     assertEquals(Json.GSON.toJsonTree(processing), uploader.getProcessingOptions().orElseThrow().getRawJsonObject());
     assertTrue(uploader.getRevealDecision());
     assertEquals(20, uploader.getDailyUploadLimit().orElseThrow());
+  }
+
+  @Test void anUploadersSettingsByTypeAreReplacedWholeAndCleared() {
+    MockCalmLensServerClient mock = mock();
+    UploaderTypeSettingsParams one = UploaderTypeSettingsParams.builder().setMaxSizeInBytes(1L).build();
+    UploaderTypeSettingsParams two = UploaderTypeSettingsParams.builder().setMaxSizeInBytes(2L).build();
+    Map<String, UploaderTypeSettingsParams> imageFirst = new java.util.LinkedHashMap<>(), videoFirst = new java.util.LinkedHashMap<>();
+    imageFirst.put("image", one);
+    imageFirst.put("video", two);
+    videoFirst.put("video", two);
+    videoFirst.put("image", one);
+    String id = ensure(mock, uploader("media", "Media").setByType(imageFirst)).get(0).getId();
+    assertEquals(1, ensure(mock, uploader("media", "Media").setByType(videoFirst)).get(0).getRevision());
+
+    Uploader renamed = mock.client().uploaders().update(id, UploaderUpdateParams.builder().setName("Files").build());
+    assertEquals(java.util.Set.of("image", "video"), renamed.getByType().orElseThrow().keySet());
+    Uploader replaced = mock.client().uploaders().update(id, UploaderUpdateParams.builder().setByType(Map.of("audio", one)).build());
+    assertEquals(java.util.Set.of("audio"), replaced.getByType().orElseThrow().keySet());
+    Uploader cleared = mock.client().uploaders().update(id, UploaderUpdateParams.builder().clearByType().build());
+    assertEquals(java.util.Optional.empty(), cleared.getByType());
+  }
+
+  @Test void anUploadIsHeldToItsTypesSizeLimit() {
+    MockCalmLensServerClient mock = mock();
+    String id = ensure(mock, uploader("documents", "Documents").setMaxSizeInBytes(100L).setByType(Map.of(
+        "plaintext-document", UploaderTypeSettingsParams.builder().setMaxSizeInBytes(4L).build(),
+        "multimedia-document", UploaderTypeSettingsParams.builder().setMaxSizeInBytes(6L).build()))).get(0).getId();
+    Map<String, Integer> limits = Map.of("application/json", 4, "Application/JSON; charset=utf-8", 4, "application/ld+json", 4, "application/msword", 6);
+    assertAll(limits.entrySet().stream().map(entry -> () -> {
+      String type = entry.getKey();
+      mock.client().assets().create(upload(id, type, entry.getValue()));
+      CalmLensException refused = assertThrows(CalmLensException.class, () -> mock.client().assets().create(upload(id, type, entry.getValue() + 1)), type);
+      assertEquals(ErrorCodes.UPLOAD_TOO_LARGE, refused.getCode());
+    }));
+    mock.client().assets().create(upload(id, "image/png", 100));
+  }
+
+  @Test void anUploaderTakesAndLimitsFileTypesOfEveryKind() {
+    MockCalmLensServerClient mock = mock();
+    String id = ensure(mock, uploader("files", "Files").setAllowedContentTypes(List.of("image", ".pdf")).setByType(Map.of(
+        "multimedia-document", UploaderTypeSettingsParams.builder().setMaxSizeInBytes(9L).build(),
+        ".pdf", UploaderTypeSettingsParams.builder().setMaxSizeInBytes(4L).build()))).get(0).getId();
+    mock.client().assets().create(upload(id, "image/png", 20));
+    mock.client().assets().create(upload(id, "application/pdf", 4));
+    CalmLensException tooLarge = assertThrows(CalmLensException.class, () -> mock.client().assets().create(upload(id, "application/pdf", 5)));
+    assertEquals(ErrorCodes.UPLOAD_TOO_LARGE, tooLarge.getCode());
+    CalmLensException refused = assertThrows(CalmLensException.class, () -> mock.client().assets().create(
+        upload(id, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 1)));
+    assertEquals(ErrorCodes.UPLOAD_UNSUPPORTED_TYPE, refused.getCode());
+  }
+
+  @Test void listsAndSearchesTakeFileTypes() {
+    MockCalmLensServerClient mock = mock();
+    for (String type : List.of("image/png", "application/pdf", "text/plain"))
+      mock.client().assets().create(AssetCreateParams.builder().setName("file").setContent(Content.bytes(new byte[1], type)).build());
+    assertEquals(List.of("application/pdf", "image/png"), mock.client().assets().list(AssetListParams.builder().setAccept("image, .pdf").build())
+        .getItems().stream().map(asset -> asset.getContent().getFormat().orElseThrow()).toList());
+    assertEquals(List.of("application/pdf"), mock.client().assets().search(AssetSearchParams.builder().setQuery("file").setAccept(".pdf").build())
+        .getItems().stream().map(match -> match.getAsset().getContent().getFormat().orElseThrow()).toList());
+    CalmLensException invalid = assertThrows(CalmLensException.class,
+        () -> mock.client().assets().list(AssetListParams.builder().setAccept("images").build()));
+    assertEquals(ErrorCodes.VALIDATION_INVALID_REQUEST, invalid.getCode());
+  }
+
+  @Test void clientTokensTakeFileTypes() {
+    CalmLensServerClient client = mock().client();
+    for (String accept : List.of("image, video/mp4,.pdf", "IMAGE/*,.PDF")) client.clientTokens().sign(reading(accept));
+    String tooMany = String.join(",", java.util.stream.IntStream.range(0, 21).mapToObj(index -> "image/x-" + index).toList());
+    for (String accept : List.of("", "images", "image,.zip", "*/*", tooMany, "image/" + "x".repeat(500)))
+      assertThrows(InvalidArgumentException.class, () -> client.clientTokens().sign(reading(accept)), accept);
+  }
+
+  private static ClientTokenSignParams reading(String accept) {
+    return ClientTokenSignParams.builder().setRead(ClientTokenSignParams.ReadOptions.builder().setAccept(accept).build()).build();
+  }
+
+  private static AssetCreateParams upload(String uploaderId, String type, int size) {
+    return AssetCreateParams.builder().setName("file").setContent(Content.bytes(new byte[size], type)).setUploaderId(uploaderId).build();
   }
 
   @Test void anUploaderReplacedWithoutAFieldReturnsItToItsDefault() {

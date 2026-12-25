@@ -16,11 +16,13 @@ import {
   isFileAccepted,
   pickAssetSource,
   resolveTheme,
+  toInputAccept,
   type UploadFile,
   type UploadItem,
   type ViewerAsset,
 } from "../src/ui";
 import { HumanCheckError } from "../src/ui/comments/HumanCheck";
+import { getMaxFileSize } from "../src/ui/FileAccept";
 
 const PROJECT_ID = "proj_8fK2mQx7Lp4NvB3tRz9Y";
 const PRESET_ID = "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P";
@@ -529,6 +531,31 @@ describe("resolveTheme", () => {
   });
 });
 
+test("a file input gets the types an asset type covers", () => {
+  expect(toInputAccept("image, .pdf,video/mp4,image/*")).toBe("image/*,.pdf,video/mp4");
+  const documents = toInputAccept("multimedia-document")!.split(",");
+  expect(documents).toContain("application/pdf");
+  expect(documents).toContain(".docx");
+  expect(documents).not.toContain("multimedia-document");
+  expect(toInputAccept("plaintext-document")).toContain("text/*");
+  expect(toInputAccept(undefined)).toBeUndefined();
+});
+
+test("the size limit of the closest file type applies", () => {
+  const byType = {
+    "multimedia-document": { maxFileSizeInBytes: 10 },
+    ".pdf": { maxFileSizeInBytes: 30 },
+    image: { maxFileSizeInBytes: 5 },
+  };
+  const limit = (name: string, type: string) => getMaxFileSize({ name, type }, 20, byType);
+  expect(limit("a.pdf", "application/pdf")).toBe(30);
+  expect(limit("a.pdf", "")).toBe(30);
+  expect(limit("a.docx", "application/msword")).toBe(10);
+  expect(limit("a.png", "image/png")).toBe(5);
+  expect(limit("a.mp4", "video/mp4")).toBe(20);
+  expect(limit("a", "")).toBe(30);
+});
+
 describe("isFileAccepted", () => {
   const photo = { name: "Beach.JPG", type: "image/jpeg" };
   it("matches MIME wildcards, exact types and extensions", () => {
@@ -536,6 +563,12 @@ describe("isFileAccepted", () => {
     expect(isFileAccepted(photo, "video/*, .jpg")).toBe(true);
     expect(isFileAccepted(photo, "image/png,.pdf")).toBe(false);
     expect(isFileAccepted(photo, undefined)).toBe(true);
+    expect(isFileAccepted(photo, "image")).toBe(true);
+    expect(isFileAccepted(photo, "video,.jpeg")).toBe(true);
+    const report = { name: "Report.PDF", type: "" };
+    expect(isFileAccepted(report, "image,.pdf")).toBe(true);
+    expect(isFileAccepted(report, "multimedia-document")).toBe(true);
+    expect(isFileAccepted(report, "image,plaintext-document")).toBe(false);
   });
 });
 
@@ -703,6 +736,57 @@ describe("UploadController", () => {
       "file/too-large",
       "file/not-accepted",
     ]);
+  });
+
+  it("holds each file to its own type's size, and others to the size for every file", async () => {
+    serve(["allowed"]);
+    const controller = createUploadController({
+      uploaderId: PRESET_ID,
+      multiple: true,
+      autoUpload: false,
+      maxFileSizeInBytes: 2,
+      byType: {
+        video: { maxFileSizeInBytes: 5 },
+        "multimedia-document": { maxFileSizeInBytes: 1 },
+      },
+    });
+    const sized = (name: string, type: string, size: number) =>
+      new File(["x".repeat(size)], name, { type });
+    controller.addFiles([
+      sized("fits.mp4", "video/mp4", 5),
+      sized("over.mp4", "video/mp4", 6),
+      sized("over.pdf", "application/pdf", 2),
+      sized("fits.txt", "text/plain", 2),
+      sized("over.png", "image/png", 3),
+      // The browser gave no type, so only the largest limit can refuse it.
+      sized("unknown", "", 5),
+    ]);
+    expect(
+      controller
+        .getSnapshot()
+        .items.map((item) => [item.file.name, item.errorCode, item.limitBytes]),
+    ).toEqual([
+      ["fits.mp4", undefined, undefined],
+      ["over.mp4", "file/too-large", 5],
+      ["over.pdf", "file/too-large", 1],
+      ["fits.txt", undefined, undefined],
+      ["over.png", "file/too-large", 2],
+      ["unknown", undefined, undefined],
+    ]);
+  });
+
+  it("takes the size limit under its old name, unless the new one is given", () => {
+    const refusals = (options: { maxFileSize?: number; maxFileSizeInBytes?: number }) => {
+      const controller = createUploadController({
+        uploaderId: PRESET_ID,
+        autoUpload: false,
+        ...options,
+      });
+      controller.addFiles([new File(["xxx"], "photo.png", { type: "image/png" })]);
+      return controller.getSnapshot().items.map((item) => item.limitBytes);
+    };
+    expect(refusals({ maxFileSize: 2 })).toEqual([2]);
+    expect(refusals({ maxFileSize: 2, maxFileSizeInBytes: 3 })).toEqual([undefined]);
   });
 
   it("keeps one file unless multiple is on, replacing it with the next pick", () => {

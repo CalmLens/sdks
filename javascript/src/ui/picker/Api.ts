@@ -64,7 +64,7 @@ export interface PickerQuery {
   /** The folder ID to list, `null` for the project root (or token root when omitted). */
   folderId?: string | null;
   search?: string;
-  /** File types to list, as in an `<input accept>`: `image/*`, `video/mp4`. */
+  /** File types to list, comma-separated: `image`, `video/mp4`, `.pdf`. */
   accept?: string;
   cursor?: string | null;
   pageSize?: number;

@@ -50,7 +50,7 @@ public struct CalmLensMediaPicker: View {
   ///   - tokenURL: an endpoint on your server that answers a `POST` of `{ projectId }` with `{ token }`
   ///   - multiple: whether the reader can choose several assets
   ///   - maxSelected: the most assets that can be chosen with `multiple`
-  ///   - accept: the file types to list, as in an HTML `accept` attribute: `image/*`, `video/mp4`
+  ///   - accept: the file types to list, comma-separated: asset types, MIME types or extensions, such as `image,video/mp4,.pdf`
   ///   - folderId: the folder ID shown first, nil for the token's root folder or the project root
   ///   - uploaderId: an uploader of the project, to let the reader add new files through it
   ///   - sources: where the reader can add files from, with an uploader; the camera shows only on

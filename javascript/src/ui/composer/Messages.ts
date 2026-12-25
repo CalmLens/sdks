@@ -27,7 +27,7 @@ export interface ComposerMessages {
   tooManyAttachments: string;
   /** Error shown when a picked file doesn't match `accept`. */
   fileNotAccepted: string;
-  /** Error shown when a picked file exceeds `maxFileSize`. */
+  /** Error shown when a picked file exceeds `maxFileSizeInBytes`. */
   fileTooLarge: string;
   /** Error shown when a folder is dropped instead of individual files. */
   fileDirectory: string;

@@ -13,7 +13,7 @@
     tokenUrl="/api/upload-token"
     baseUrl={$playground.config.baseUrl}
     accept={ACCEPT}
-    maxFileSize={MAX_FILE_SIZE}
+    maxFileSizeInBytes={MAX_FILE_SIZE}
     multiple={$playground.multiple}
     onUploaded={(upload: CalmLensUpload) => playground.addUpload(upload, "Svelte")}
   />
@@ -26,7 +26,7 @@
     tokenUrl="/api/upload-token"
     baseUrl={$playground.config.baseUrl}
     accept={ACCEPT}
-    maxFileSize={MAX_FILE_SIZE}
+    maxFileSizeInBytes={MAX_FILE_SIZE}
     multiple={$playground.multiple}
     onSubmitted={(result) => (lastPost = result.text)}
   />

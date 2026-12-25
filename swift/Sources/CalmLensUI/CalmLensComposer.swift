@@ -46,6 +46,7 @@ public struct CalmLensComposer: View {
   @Environment(\.calmLensCDNBaseURL) private var envCDNBaseURL
   @Environment(\.calmLensTransport) private var envTransport
 
+  /// - Parameter accept: the file types to offer, comma-separated: asset types, MIME types or extensions, such as `image,video/mp4,.pdf`
   public init(
     text: Binding<String>? = nil,
     defaultValue: String = "",

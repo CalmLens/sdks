@@ -1432,6 +1432,7 @@ type T_shared_83 = {
   enabled: boolean;
   allowedContentTypes?: string[] | null;
   maxSizeInBytes?: number | null;
+  byType?: { [key: string]: { maxSizeInBytes?: number } } | null;
   folderId?: string | null;
   policyId?: string | null;
   visibility: "public" | "private";
@@ -5083,6 +5084,7 @@ export function checkTypes(): void {
         enabled?: boolean;
         allowedContentTypes?: string[] | null;
         maxSizeInBytes?: number | null;
+        byType?: { [key: string]: { maxSizeInBytes?: number } } | null;
         folderId?: string | null;
         policyId?: string | null;
         visibility?: "public" | "private";
@@ -5112,6 +5114,7 @@ export function checkTypes(): void {
         enabled?: boolean;
         allowedContentTypes?: string[] | null;
         maxSizeInBytes?: number | null;
+        byType?: { [key: string]: { maxSizeInBytes?: number } } | null;
         folderId?: string | null;
         policyId?: string | null;
         visibility?: "public" | "private";
@@ -5142,6 +5145,7 @@ export function checkTypes(): void {
           enabled?: boolean;
           allowedContentTypes?: string[] | null;
           maxSizeInBytes?: number | null;
+          byType?: { [key: string]: { maxSizeInBytes?: number } } | null;
           folderId?: string | null;
           policyId?: string | null;
           visibility?: "public" | "private";

@@ -56,7 +56,7 @@ module CalmLens
     # @option options [Integer] :page_size how many results, 1 to 20 (default 10)
     # @option options [String] :uploader_id only assets uploaded through this uploader
     # @option options [String] :folder_id only assets inside this folder
-    # @option options [String] :accept limit results to these MIME types or patterns (e.g. `image/*,video/mp4`)
+    # @option options [String] :accept limit results to these file types, comma-separated (e.g. `image,video/mp4,.pdf`)
     # @option options [String] :decision only assets with this moderation status (`allowed`, `limited`,
     #   `age-restricted`, `blocked`, `purged`, or `pending`)
     # @option options [String] :cursor pagination cursor returned by the previous search page's `next_cursor`
@@ -80,7 +80,7 @@ module CalmLens
 
     # @option options [String] :uploader_id only assets uploaded through this uploader
     # @option options [String] :folder_id only assets inside this folder
-    # @option options [String] :accept limit results to these MIME types or patterns (e.g. `image/*,video/mp4`)
+    # @option options [String] :accept limit results to these file types, comma-separated (e.g. `image,video/mp4,.pdf`)
     # @return [AssetPage] {Page#auto_paging_each} fetches the rest.
     def list(**options)
       call(options, __method__) do |api, request|

@@ -256,6 +256,15 @@ const THIRD_PARTY_COOKIES = {
 [...Object.values(FIRST_PARTY_COOKIES), ...Object.values(THIRD_PARTY_COOKIES)];
 const MAX_IMAGE_UPLOAD_BYTES = /* @__PURE__ */ (() => 20971520)();
 const MIN_MULTIPART_UPLOAD_PART_BYTES = /* @__PURE__ */ (() => 5242880)();
+const REJECTED_UPLOAD_MIME_TYPES = [
+	"application/octet-stream",
+	"multipart/form-data",
+	"multipart/mixed",
+	"multipart/alternative",
+	"multipart/related",
+	"multipart/signed",
+	"multipart/encrypted"
+];
 const normalizeUploadMimeType = (mimeType) => mimeType.toLowerCase().split(";")[0]?.trim() || mimeType.toLowerCase().trim();
 const getRejectedUploadMimeTypeError = (mimeType) => `${normalizeUploadMimeType(mimeType)} is not a valid upload file type. Uploads must use a concrete file MIME type that CalmLens can store and process, such as image/png, image/jpeg, application/pdf, or text/plain.`;
 const DOMAIN = "calmlens.com";
@@ -263,4 +272,4 @@ const DOMAIN = "calmlens.com";
 const CONTENT_DOMAIN = "calmlens.media";
 /** Serves share pages and the files opened from them (ShareLink.ts), and nothing else. */
 const SHARE_PAGE_DOMAIN = "calmlens.page";
-export { SHARE_PAGE_DOMAIN as a, MIN_MULTIPART_UPLOAD_PART_BYTES as i, DOMAIN as n, getRejectedUploadMimeTypeError as o, MAX_IMAGE_UPLOAD_BYTES as r, normalizeUploadMimeType as s, CONTENT_DOMAIN as t };
+export { REJECTED_UPLOAD_MIME_TYPES as a, normalizeUploadMimeType as c, MIN_MULTIPART_UPLOAD_PART_BYTES as i, DOMAIN as n, SHARE_PAGE_DOMAIN as o, MAX_IMAGE_UPLOAD_BYTES as r, getRejectedUploadMimeTypeError as s, CONTENT_DOMAIN as t };

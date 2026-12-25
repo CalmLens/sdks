@@ -17,8 +17,9 @@ use CalmLens\CalmLensObject;
  * @property-read string $name
  * @property-read self::ACCESS_* $access
  * @property-read bool $enabled
- * @property-read null|list<string> $allowedContentTypes
+ * @property-read null|list<string> $allowedContentTypes file types, such as `image`, `image/png` or `.pdf`
  * @property-read null|int $maxSizeInBytes
+ * @property-read null|array<string, UploaderTypeSettings> $byType settings by file type, such as `video` or `.pdf`
  * @property-read null|string $folderId
  * @property-read null|string $policyId
  * @property-read self::VISIBILITY_* $visibility
@@ -38,6 +39,7 @@ final class Uploader extends CalmLensObject
     public const VISIBILITY_PRIVATE = 'private';
 
     protected const FIELDS = [
+        'byType' => ['*' => UploaderTypeSettings::class],
         'processingOptions' => ProcessingOptions::class,
     ];
 }

@@ -114,6 +114,7 @@ public data class EditorPhoto(
  * @param uploaderId the uploader new photos go through
  * @param maxPhotos how many photos there can be
  * @param label the accessible name of the list of photos
+ * @param accept the file types to offer: asset types, MIME types or extensions, such as `image` or `.png`
  * @param messages the editor's own text
  * @param uploaderMessages the text for each upload's progress and outcome, such as `face-detection/too-few`
  * @param filePicker your app's picker, in place of the system's

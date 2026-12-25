@@ -551,7 +551,8 @@ module CalmLens
   }
   # Signed-in end-user identity for {ClientTokens#sign}.
   type sign_client_token_author_options = { id: String, ?name: String, ?avatar_url: String, ?email: String, ?verified: bool | Array[String], ?age_confirmed: bool }
-  # Scoped read/browse capability for {ClientTokens#sign}.
+  # Scoped read/browse capability for {ClientTokens#sign}; `accept` is comma-separated file types,
+  # such as `image,video/mp4,.pdf`.
   type sign_client_token_read_options = { ?folder_id: String, ?accept: String }
   # Upload capability for {ClientTokens#sign}.
   type sign_client_token_upload_options = { uploader_id: String, ?single_use: bool, ?external_id: String, ?parent_id: String }
@@ -689,6 +690,13 @@ module CalmLens
   }
 
 
+  # An uploader's settings for one file type; one left out uses the uploader's own.
+  type uploader_type_settings_input = { ?max_size_in_bytes: Integer }
+  # Settings by file type: an asset type, a MIME type or an extension, such as
+  # `{ 'video' => { max_size_in_bytes: 52_428_800 }, '.pdf' => { max_size_in_bytes: 10_485_760 } }`.
+  # The closest type to the file applies.
+  type uploader_by_type_input = Hash[String | Symbol, uploader_type_settings_input]
+
   # One uploader's whole definition, by `key`; fields left out take their defaults. Send the
   # `revision` you read (0 for an uploader that must not exist yet) to refuse a change made since.
   type uploader_definition = {
@@ -697,8 +705,11 @@ module CalmLens
     ?revision: Integer,
     ?access: uploader_access,
     ?enabled: bool,
+    # File types, in any mix: asset types such as `image`, MIME types such as `image/png` or
+    # `image/*`, and extensions such as `.pdf`.
     ?allowed_content_types: Array[String]?,
     ?max_size_in_bytes: Integer?,
+    ?by_type: uploader_by_type_input?,
     ?folder_id: String?,
     ?policy_id: String?,
     ?visibility: asset_visibility,

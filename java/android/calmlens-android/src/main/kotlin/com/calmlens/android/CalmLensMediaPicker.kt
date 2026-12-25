@@ -71,7 +71,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Lets the reader choose one or several of a project's assets: its folders, a search across every
- * folder, and a grid of files to choose from.
+ * folder, and a grid of files to choose from. [accept] lists the file types to show, comma-separated:
+ * asset types, MIME types or extensions, such as `image,video/mp4,.pdf`.
  */
 @Composable
 public fun CalmLensMediaPicker(

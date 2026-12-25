@@ -1,5 +1,6 @@
 //! The async [`ServerClient`].
 use crate::error::{invalid_argument, invalid_config, invalid_payload, ErrorCode};
+use crate::file_types::{is_file_type, split_file_types};
 use crate::models::*;
 use crate::transport::{
     decode, execute, read_file_range, stream_error, upload_body, uuid, CallOptions, Deadline,
@@ -3897,58 +3898,21 @@ pub(crate) fn sign_asset_url(
 const MAX_CLIENT_TOKEN_SECONDS: u32 = 60 * 60;
 /// The longest `read.accept` a client token takes, in UTF-16 code units.
 const CLIENT_TOKEN_ACCEPT_MAX_LENGTH: usize = 500;
-/// The most MIME types/patterns `read.accept` takes.
+/// The most file types `read.accept` takes.
 const CLIENT_TOKEN_ACCEPT_MAX_TYPES: usize = 20;
 /// The longest user ID a client token's author capability takes, in UTF-16 code units.
 const CLIENT_TOKEN_AUTHOR_ID_MAX_LENGTH: usize = 256;
 /// The longest email address a client token's author capability takes, in UTF-16 code units.
 const CLIENT_TOKEN_EMAIL_MAX_LENGTH: usize = 320;
 
-fn is_mime_token_char(b: u8) -> bool {
-    matches!(
-        b,
-        b'a'..=b'z'
-            | b'0'..=b'9'
-            | b'!'
-            | b'#'
-            | b'$'
-            | b'&'
-            | b'^'
-            | b'_'
-            | b'.'
-            | b'+'
-            | b'-'
-    )
-}
-
-fn is_mime_segment(segment: &str) -> bool {
-    let bytes = segment.as_bytes();
-    !bytes.is_empty()
-        && matches!(bytes[0], b'a'..=b'z' | b'0'..=b'9')
-        && bytes.iter().all(|&b| is_mime_token_char(b))
-}
-
-fn is_mime_pattern(part: &str) -> bool {
-    let Some((kind, sub)) = part.split_once('/') else {
-        return false;
-    };
-    is_mime_segment(kind) && (sub == "*" || is_mime_segment(sub))
-}
-
 fn is_client_token_accept(accept: &str) -> bool {
     if accept.encode_utf16().count() > CLIENT_TOKEN_ACCEPT_MAX_LENGTH {
         return false;
     }
-    let mut types: Vec<String> = Vec::new();
-    for part in accept.split(',') {
-        let kind = part.trim().to_lowercase();
-        if !kind.is_empty() && !types.contains(&kind) {
-            types.push(kind);
-        }
-    }
+    let types = split_file_types(accept);
     !types.is_empty()
         && types.len() <= CLIENT_TOKEN_ACCEPT_MAX_TYPES
-        && types.iter().all(|kind| is_mime_pattern(kind))
+        && types.iter().all(|file_type| is_file_type(file_type))
 }
 
 /// Whether `text` is one `@` with text either side, no whitespace and at most 320 UTF-16 code units.
@@ -3997,7 +3961,7 @@ pub(crate) fn sign_client_token(
         if let Some(accept) = &read.accept {
             if !is_client_token_accept(accept) {
                 return Err(invalid_argument(
-                    "read.accept must be comma-separated MIME types or patterns such as image/* or video/mp4",
+                    "read.accept must be comma-separated file types such as image, video/mp4 or .pdf",
                 ));
             }
         }

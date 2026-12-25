@@ -1320,7 +1320,8 @@ type ListAssetsOptions struct {
 	UploaderID string `json:"uploaderId,omitempty"`
 	// FolderID lists only the assets inside this folder (and its subfolders).
 	FolderID string `json:"folderId,omitempty"`
-	// Accept limits results to these MIME types or patterns (e.g. "image/*,video/mp4").
+	// Accept limits results to these file types, comma-separated (e.g. "image,video/mp4,.pdf"): asset
+	// types, MIME types or extensions.
 	Accept string `json:"accept,omitempty"`
 	Params `json:"-"`
 }
@@ -2621,7 +2622,8 @@ type SearchAssetsOptions struct {
 	UploaderID string `json:"uploaderId,omitempty"`
 	// FolderID searches only the assets inside this folder (and its subfolders).
 	FolderID string `json:"folderId,omitempty"`
-	// Accept limits results to these MIME types or patterns (e.g. "image/*,video/mp4").
+	// Accept limits results to these file types, comma-separated (e.g. "image,video/mp4,.pdf"): asset
+	// types, MIME types or extensions.
 	Accept string `json:"accept,omitempty"`
 	// Decision limits results to assets with this moderation status or decision
 	// (ModerationStatusAllowed, ModerationStatusLimited, ModerationStatusAgeRestricted,

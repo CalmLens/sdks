@@ -7,6 +7,7 @@ import type {
 } from "../client/CalmLensTypes";
 import { decodeClientToken } from "../contract/ClientToken.js";
 import { HUMAN_CHECK_REQUIRED_ERROR_CODE } from "../contract/HumanCheck";
+import { getMaxFileSize, isFileAccepted, type UploadOptionsByType } from "./FileAccept";
 import type { CalmLensMessages } from "./Messages";
 import { createProgressFetch } from "./ProgressFetch";
 import { isSafePreviewUri } from "./SafeUrl";
@@ -128,6 +129,19 @@ export interface CustomUploadContext {
   onProgress: (sentBytes: number, totalBytes: number) => void;
 }
 
+/** How an uploader that takes one file lets people crop an image before it's sent. */
+export interface CropOptions {
+  /** Width divided by height, such as `1` for a square. Without it, any shape can be selected. */
+  aspectRatio?: number;
+  /**
+   * The shapes to offer, the first already chosen. A `circle` is sent as a PNG with transparent
+   * corners. Defaults to `["rectangle"]`.
+   */
+  shapes?: readonly ("rectangle" | "circle")[];
+  /** Scales the image down until neither side is longer than this. */
+  maxDimensionInPixels?: number;
+}
+
 export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
   /** The project's ID, `proj_…`. Used to load theme and human-check settings. */
   projectId?: string;
@@ -161,10 +175,23 @@ export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
    * `token` instead for anything more custom.
    */
   tokenUrl?: string;
-  /** File types to accept, as in an `<input accept>`: `image/*`, `.png`, `video/mp4`. */
+  /** File types to accept, comma-separated: `image`, `video/mp4`, `.pdf`. */
   accept?: string;
   /** The largest file to accept, in bytes. Your uploader's own limit still applies. */
+  maxFileSizeInBytes?: number;
+  /** @deprecated Use `maxFileSizeInBytes`, which wins when both are set. */
   maxFileSize?: number;
+  /**
+   * Options for one type of file, used instead of the ones for every file:
+   * `{ video: { maxFileSizeInBytes: 50_000_000 } }`. Your uploader's own limits still apply.
+   */
+  byType?: UploadOptionsByType;
+  /**
+   * Lets people crop an image before it's sent, in the web uploader and when it takes one file:
+   * with `multiple`, images are sent as they are. GIFs, SVGs and images the browser can't show
+   * aren't cropped. File size limits apply to the cropped image.
+   */
+  crop?: boolean | CropOptions;
   /**
    * Upload files as soon as they're picked. Defaults to `true`. With `false`, picked files wait in
    * the `selected` stage until you call `start()`, for example when a form is submitted.
@@ -237,26 +264,6 @@ const DEFAULT_CONCURRENCY = 3;
 const DEFAULT_DECISION_TIMEOUT_MS = 15_000;
 const PROGRESS_THROTTLE_MS = 80;
 const PROGRESS_MIN_DELTA = 0.01;
-
-/** Whether a file matches an `accept` list such as `image/*,.pdf`. */
-export const isFileAccepted = (
-  file: Pick<UploadFile, "name" | "type">,
-  accept?: string,
-): boolean => {
-  const patterns = (accept ?? "")
-    .split(",")
-    .map((pattern) => pattern.trim().toLowerCase())
-    .filter(Boolean);
-  if (patterns.length === 0) return true;
-  const type = file.type.toLowerCase();
-  const name = file.name.toLowerCase();
-  return patterns.some((pattern) => {
-    if (pattern === "*" || pattern === "*/*") return true;
-    if (pattern.endsWith("/*")) return type.startsWith(pattern.slice(0, -1));
-    if (pattern.startsWith(".")) return name.endsWith(pattern);
-    return type === pattern;
-  });
-};
 
 /** A browser file or blob, which uploads as it is. A file with a `uri` is read for its bytes. */
 const isBlob = (file: UploadFile): file is UploadFile & Blob =>
@@ -373,9 +380,18 @@ export type DefaultHumanCheckFactory<F extends UploadFile = UploadFile> = (
   onInteractive?: () => void,
 ) => CalmLensAppClientOptions["humanCheck"] | undefined;
 
+/** Lets someone crop a picked file, or returns `undefined` when it isn't one to crop. */
+export type CropStep<F extends UploadFile = UploadFile> = (
+  file: F,
+  options: UploadControllerOptions<F>,
+  signal: AbortSignal,
+) => Promise<F | undefined> | undefined;
+
 export class UploadController<F extends UploadFile = UploadFile> {
   #options: UploadControllerOptions<F>;
   readonly #defaultHumanCheck?: DefaultHumanCheckFactory<F>;
+  readonly #cropStep?: CropStep<F>;
+  #cropAbort?: AbortController;
   #snapshot: UploadSnapshot<F> = { items: [], busy: false };
   readonly #listeners = new Set<(snapshot: UploadSnapshot<F>) => void>();
   readonly #aborts = new Map<string, AbortController>();
@@ -397,7 +413,9 @@ export class UploadController<F extends UploadFile = UploadFile> {
   constructor(
     options: UploadControllerOptions<F>,
     defaultHumanCheck?: DefaultHumanCheckFactory<F>,
+    cropStep?: CropStep<F>,
   ) {
+    this.#cropStep = cropStep;
     this.#options = options;
     this.#defaultHumanCheck = defaultHumanCheck;
   }
@@ -496,17 +514,48 @@ export class UploadController<F extends UploadFile = UploadFile> {
 
   /**
    * Adds files from a file input, a drop, a paste or a phone's picker, and starts uploading them,
-   * or keeps them `selected` with `autoUpload: false`.
+   * or keeps them `selected` with `autoUpload: false`. With `crop`, an image is added once it's
+   * cropped, and the file it replaces stays until then.
    */
   addFiles(files: Iterable<F> | ArrayLike<F>, noticeOverride?: UploadNotice): void {
+    const { multiple, crop, accept } = this.#options;
+    const picked = Array.from(files as ArrayLike<F>);
+    const [file] = picked;
+    if (file) this.#cropAbort?.abort();
+    if (!file || multiple || !crop || !isFileAccepted(file, accept)) {
+      this.#add(picked, noticeOverride);
+      return;
+    }
+    const abort = new AbortController();
+    const cropping = this.#cropStep?.(file, this.#options, abort.signal);
+    if (!cropping) {
+      this.#add(picked, noticeOverride);
+      return;
+    }
+    this.#cropAbort = abort;
+    const notice: UploadNotice | undefined =
+      picked.length > 1 ? { code: "file/too-many", limit: 1 } : noticeOverride;
+    cropping.then(
+      (cropped) => {
+        if (cropped && !abort.signal.aborted) this.#add([cropped], notice);
+      },
+      () => {
+        if (!abort.signal.aborted) this.#add([file], notice, "file/undecodable-content");
+      },
+    );
+  }
+
+  #add(files: readonly F[], noticeOverride?: UploadNotice, failure?: string): void {
     const {
       multiple = false,
       maxFiles = DEFAULT_MAX_FILES,
       accept,
       maxFileSize,
+      maxFileSizeInBytes = maxFileSize,
+      byType,
       autoUpload = true,
     } = this.#options;
-    let picked = Array.from(files as ArrayLike<F>);
+    let picked = files;
     if (picked.length === 0) {
       if (noticeOverride) this.#set(this.#snapshot.items, noticeOverride);
       return;
@@ -525,11 +574,14 @@ export class UploadController<F extends UploadFile = UploadFile> {
     const added = picked.slice(0, Math.max(0, room)).map((file): UploadItem<F> => {
       const key = `upload-${++nextKey}`;
       const previewUrl = createPreviewUrl(file);
-      const errorCode = !isFileAccepted(file, accept)
-        ? "file/not-accepted"
-        : maxFileSize !== undefined && file.size > maxFileSize
-          ? "file/too-large"
-          : undefined;
+      const limitBytes = getMaxFileSize(file, maxFileSizeInBytes, byType);
+      const errorCode = failure
+        ? failure
+        : !isFileAccepted(file, accept)
+          ? "file/not-accepted"
+          : limitBytes !== undefined && file.size > limitBytes
+            ? "file/too-large"
+            : undefined;
       return errorCode
         ? {
             key,
@@ -538,7 +590,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
             stage: "failed",
             progress: null,
             errorCode,
-            ...(errorCode === "file/too-large" && { limitBytes: maxFileSize }),
+            ...(errorCode === "file/too-large" && { limitBytes }),
           }
         : { key, file, previewUrl, stage: autoUpload ? "queued" : "selected", progress: null };
     });
@@ -690,6 +742,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
 
   /** Cancels every upload and empties the list, without calling `onRemoved`. */
   clear(): void {
+    this.#cropAbort?.abort();
     this.#humanCheckAbort?.abort();
     this.#humanCheckAbort = undefined;
     this.#humanCheckRun = undefined;
@@ -1020,7 +1073,8 @@ export class UploadController<F extends UploadFile = UploadFile> {
 export const createUploadController = <F extends UploadFile = UploadFile>(
   options: UploadControllerOptions<F>,
   defaultHumanCheck?: DefaultHumanCheckFactory<F>,
-): UploadController<F> => new UploadController(options, defaultHumanCheck);
+  cropStep?: CropStep<F>,
+): UploadController<F> => new UploadController(options, defaultHumanCheck, cropStep);
 
 /**
  * The upload options a provider (`CalmLensProvider`, `provideCalmLens`, `setCalmLensContext`)

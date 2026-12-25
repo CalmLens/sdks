@@ -99,12 +99,12 @@ export const SERVER_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "threads.list": ["cursor", "key", "keys", "memberId", "namespace", "pageSize", "status", "visibility"],
   "threads.retrieve": ["threadId"],
   "threads.update": ["members", "premoderation", "revision", "status", "threadId", "title", "url"],
-  "uploaders.create": ["access", "allowOverwrite", "allowedContentTypes", "dailyUploadLimit", "enabled", "folderId", "key", "maxSizeInBytes", "name", "policyId", "processingOptions", "revealDecision", "visibility"],
+  "uploaders.create": ["access", "allowOverwrite", "allowedContentTypes", "byType", "dailyUploadLimit", "enabled", "folderId", "key", "maxSizeInBytes", "name", "policyId", "processingOptions", "revealDecision", "visibility"],
   "uploaders.delete": ["uploaderId"],
   "uploaders.ensure": ["uploaders"],
   "uploaders.list": ["cursor", "pageSize", "sort"],
   "uploaders.retrieve": ["uploaderId"],
-  "uploaders.update": ["access", "allowOverwrite", "allowedContentTypes", "dailyUploadLimit", "enabled", "folderId", "maxSizeInBytes", "name", "policyId", "processingOptions", "revealDecision", "revision", "uploaderId", "visibility"],
+  "uploaders.update": ["access", "allowOverwrite", "allowedContentTypes", "byType", "dailyUploadLimit", "enabled", "folderId", "maxSizeInBytes", "name", "policyId", "processingOptions", "revealDecision", "revision", "uploaderId", "visibility"],
 };
 
 /** The option keys each `CalmLensAppClient` method sends to the API. */
@@ -140,8 +140,8 @@ export const NULLABLE_OPTION_KEYS: Readonly<Record<string, readonly string[]>> =
   "text.classify": ["altText", "authorId", "context", "externalId", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "tags", "uploaderId", "visibility"],
   "threads.create": ["premoderation", "title", "url"],
   "threads.update": ["premoderation", "title", "url"],
-  "uploaders.create": ["allowedContentTypes", "dailyUploadLimit", "folderId", "maxSizeInBytes", "policyId", "processingOptions"],
-  "uploaders.update": ["allowedContentTypes", "dailyUploadLimit", "folderId", "maxSizeInBytes", "policyId", "processingOptions"],
+  "uploaders.create": ["allowedContentTypes", "byType", "dailyUploadLimit", "folderId", "maxSizeInBytes", "policyId", "processingOptions"],
+  "uploaders.update": ["allowedContentTypes", "byType", "dailyUploadLimit", "folderId", "maxSizeInBytes", "policyId", "processingOptions"],
 };
 
 /** The request options every method takes as its last argument (`RequestOptions`). */

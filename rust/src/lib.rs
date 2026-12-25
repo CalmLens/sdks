@@ -46,6 +46,8 @@ mod asset_grant;
 #[cfg(feature = "testing")]
 mod contract_checks;
 mod error;
+#[cfg(feature = "async")]
+mod file_types;
 pub mod models;
 #[cfg(feature = "async")]
 mod observe;
@@ -53,7 +55,7 @@ mod server_timing;
 #[cfg(feature = "testing")]
 mod transform_schema;
 mod unknown;
-#[cfg(feature = "testing")]
+#[cfg(feature = "async")]
 #[allow(dead_code)]
 mod upload_mime_types;
 mod webhooks;

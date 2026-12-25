@@ -41,6 +41,7 @@ from ._jurisdictions import JURISDICTIONS
 from ._mock_classification import CATEGORIES, QUALIFIERS
 from ._mock_text_links import text_links
 from ._mock_url_asset_types import MOCK_URL_EXTENSION_TYPES
+from ._file_types import is_file_type, largest_by_file_type, matches_file_type
 from ._upload_mime_types import UPLOAD_MIME_DOCUMENTS
 from ._mock_validation_messages import MOCK_VALIDATION_COERCED, MOCK_VALIDATION_MESSAGE_INDEX, MOCK_VALIDATION_MESSAGES
 from .client import (AppInfo, RequestAttempt, TransportRequest, DEFAULT_CONNECT_TIMEOUT, DEFAULT_MAX_RESPONSE_BYTES, DEFAULT_PART_SIZE_BYTES,
@@ -49,7 +50,8 @@ from .client import (AppInfo, RequestAttempt, TransportRequest, DEFAULT_CONNECT_
                      _HEX_COLOUR, _TRANSFORM_INDEX_PART, _UNSET, _check_transform_options, _invalid, _invalid_upload_mime_type,
                      _transform_colour_key, _transform_drawing_issues,
                      _is_accepted_upload_mime_type, _json, _merge, _normalize_upload_mime_type,
-                     _asset_grant_transform_hash, _sign_asset_grant, _sign_client_token,
+                     _CLIENT_TOKEN_ACCEPT_MAX_LENGTH, _asset_grant_transform_hash, _parse_client_token_accept,
+                     _sign_asset_grant, _sign_client_token,
                      _signed_transform_selector)
 from ._signed_test_inputs import (MEDIA_TEST_SIGNALS, TEST_INPUT_PRESETS, TEST_INPUT_QUALIFIER_ERRORS, TEXT_TEST_SIGNALS,
                                   ClassificationTestSignal, TestInputSignal,
@@ -1488,7 +1490,6 @@ def _sane_name(name: Any, path: str) -> str:
 
 _ISO_DATE_PATTERN = re.compile(
     r"^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$", re.IGNORECASE)
-_CLIENT_TOKEN_ACCEPT_PART = re.compile(r"^[a-z0-9!#$&^_.+-]+/(?:\*|[a-z0-9!#$&^_.+-]+)$", re.IGNORECASE)
 
 
 def _is_valid_iso_date(value: str) -> bool:
@@ -1872,18 +1873,23 @@ def _bounded_int(value: Any, path: str, maximum: int | None, coerce: bool = Fals
     return int(number)
 
 
-def _is_file_accepted(name: object, content_type: str, accepted: Iterable[str]) -> bool:
-    """Whether an uploader's accepted types take a file, each a MIME type, a ``type/*`` wildcard or a
-    ``.extension``, as the upload controller reads them."""
-    file_type, file_name = content_type.lower(), name.lower() if isinstance(name, str) else ""
+def _parse_accept(value: Any) -> list[str] | None:
+    """The file types of an ``accept`` query, or ``None`` when it is left out."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise _invalid_field("validation/invalid-type", "accept", value)
+    if _js_length(value) > _CLIENT_TOKEN_ACCEPT_MAX_LENGTH:
+        raise _invalid_field("validation/too-big", "accept", value)
+    types = _parse_client_token_accept(value)
+    if types is None:
+        raise _invalid_field("validation/invalid-format", "accept", value)
+    return types
 
-    def matches(pattern: str) -> bool:
-        if pattern in ("*", "*/*"):
-            return True
-        if pattern.endswith("/*"):
-            return file_type.startswith(pattern[:-1])
-        return file_name.endswith(pattern) if pattern.startswith(".") else file_type == pattern
-    return any(matches(pattern.strip().lower()) for pattern in accepted)
+
+def _is_file_accepted(content_type: str | None, accepted: Iterable[str]) -> bool:
+    """Whether a file of a MIME type is of any of the file types."""
+    return any(matches_file_type(file_type, content_type or "") for file_type in accepted)
 
 
 def _code_points(value: str) -> list[int]:
@@ -1941,6 +1947,25 @@ def _decision_event(asset: Mapping[str, Any], status: str) -> tuple[str, str, li
 def _check_processing_options(value: Any, path: str = "processingOptions") -> None:
     if value is not None:
         _reject_unknown_keys(_check_object(value, path), path, ("retainContent", "storeSensitiveMetadata", "features"))
+
+
+def _uploader_file_types(value: Any) -> list[str] | None:
+    """An uploader's accepted file types as the API stores them: lower-case, and none is ``None``."""
+    if not isinstance(value, list):
+        return None
+    return list(dict.fromkeys(item.strip().lower() if isinstance(item, str) else item for item in value)) or None
+
+
+def _uploader_by_type(value: Any, path: str) -> dict[str, Any] | None:
+    """An uploader's settings by file type as the API stores them: types in lower case, those with no
+    settings dropped, and none at all is ``None``."""
+    if value is None:
+        return None
+    for name, settings in _check_object(value, path).items():
+        if not is_file_type(name.strip().lower()):
+            raise _invalid_field("validation/invalid-value", f"{path}.{name}", settings)
+        _reject_unknown_keys(_check_object(settings, f"{path}.{name}"), f"{path}.{name}", ("maxSizeInBytes",))
+    return {name.strip().lower(): settings for name, settings in value.items() if settings} or None
 
 
 def _check_object(value: Any, path: str) -> dict[str, Any]:
@@ -3453,18 +3478,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                     raise _invalid_field("validation/invalid-format", "folderId", raw_folder_id)
                 self._folder(raw_folder_id)
                 folder_filter = raw_folder_id
-        raw_accept = query.get("accept")
-        accept_patterns: list[str] | None = None
-        if raw_accept is not None:
-            if not isinstance(raw_accept, str):
-                raise _invalid_field("validation/invalid-type", "accept", raw_accept)
-            trimmed_accept = raw_accept.strip()
-            if len(trimmed_accept) > 200:
-                raise _invalid_field("validation/too-big", "accept", raw_accept)
-            parts = [part.strip().lower() for part in trimmed_accept.split(",")]
-            if not parts or any(not _CLIENT_TOKEN_ACCEPT_PART.fullmatch(p) for p in parts):
-                raise _invalid_field("validation/invalid-format", "accept", raw_accept)
-            accept_patterns = parts
+        accept = _parse_accept(query.get("accept"))
         # Like the API (trashListCondition): the trash lists only the folders where the key holds
         # ``assets:trash``, and is refused when it holds it nowhere.
         if trashed and self._grants and not any("assets:trash" in g["actions"] for g in self._grants):
@@ -3474,10 +3488,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
                   and (not trashed or not self._grants or self._permits("assets:trash", a.get("folderId")))
                   and (not uploader_id or a.get("uploaderId") == uploader_id)
                   and (not has_folder_filter or a.get("folderId") == folder_filter)
-                  and (not accept_patterns or _is_file_accepted(None, (a.get("content") or {}).get("format") or "", accept_patterns))]
+                  and (accept is None or _is_file_accepted((a.get("content") or {}).get("format"), accept))]
         page_query = {k: v for k, v in query.items() if k not in ("uploaderId", "trashed", "folderId", "accept")}
         return self._page(assets, page_query, [self.project_id, query.get("filter"), uploader_id, trashed,
-                                               [has_folder_filter, folder_filter], accept_patterns])
+                                               [has_folder_filter, folder_filter], accept])
 
     def _list_uploaders(self, query: dict[str, Any]) -> dict[str, Any]:
         return self._page(list(self._uploaders.values()), query, ["uploaders", self.project_id],
@@ -3839,10 +3853,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _Failure(error_codes.UPLOADER_FIELD_NOT_ALLOWED, details={"field": "overwrite"})
         allowed = uploader["allowedContentTypes"]
         mime = options.get("contentType")
-        if allowed and mime is not None and not _is_file_accepted(options.get("name"), mime, allowed):
+        if allowed and mime is not None and not _is_file_accepted(mime, allowed):
             raise _Failure(error_codes.UPLOAD_UNSUPPORTED_TYPE, details={
                 "source": "uploader", "contentType": mime, "allowedContentTypes": allowed})
-        limit = uploader["maxSizeInBytes"]
+        limits = [(kind, own.get("maxSizeInBytes")) for kind, own in (uploader["byType"] or {}).items()]
+        limit = largest_by_file_type(limits, mime or "") or uploader["maxSizeInBytes"]
         if limit and size is not None and size > limit:
             raise _Failure(error_codes.UPLOAD_TOO_LARGE, details={"limitBytes": limit, "source": "uploader"})
         own = options.get("processingOptions")
@@ -5851,7 +5866,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         allowed = (
             ("revision",) if allow_revision else ()
         ) + (
-            "key", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes",
+            "key", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "byType",
             "folderId", "policyId", "visibility", "processingOptions", "revealDecision",
             "allowOverwrite", "dailyUploadLimit",
         )
@@ -5863,14 +5878,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if not key:
             raise _invalid_field("validation/too-small", f"{path}.key" if path else "key", key)
         _sane_name(definition.get("name", _ABSENT), f"{path}.name" if path else "name")
-        raw_allowed = definition.get("allowedContentTypes")
-        allowed_types = list(dict.fromkeys(raw_allowed)) if isinstance(raw_allowed, list) and raw_allowed else None
         values = {
             "key": key, "name": definition["name"],
             "access": definition.get("access", "token"),
             "enabled": definition.get("enabled", True),
-            "allowedContentTypes": allowed_types,
+            "allowedContentTypes": _uploader_file_types(definition.get("allowedContentTypes")),
             "maxSizeInBytes": definition.get("maxSizeInBytes"),
+            "byType": _uploader_by_type(definition.get("byType"), f"{path}.byType" if path else "byType"),
             "folderId": definition.get("folderId"),
             "policyId": definition.get("policyId"),
             "visibility": definition.get("visibility", "private"),
@@ -5899,7 +5913,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
     def _update_uploader(self, uploader_id: str, body: dict[str, Any]) -> dict[str, Any]:
         existing = self._find_uploader(uploader_id)
         _reject_unknown_keys(body, "", (
-            "revision", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes",
+            "revision", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "byType",
             "folderId", "policyId", "visibility", "processingOptions", "revealDecision",
             "allowOverwrite", "dailyUploadLimit",
         ))
@@ -5911,11 +5925,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
             "name": body["name"] if "name" in body else existing["name"],
             "access": body["access"] if "access" in body else existing["access"],
             "enabled": body["enabled"] if "enabled" in body else existing["enabled"],
-            "allowedContentTypes": (
-                (list(dict.fromkeys(body["allowedContentTypes"])) if isinstance(body["allowedContentTypes"], list) and body["allowedContentTypes"] else None)
-                if "allowedContentTypes" in body else existing["allowedContentTypes"]
-            ),
+            "allowedContentTypes": body["allowedContentTypes"] if "allowedContentTypes" in body else existing["allowedContentTypes"],
             "maxSizeInBytes": body["maxSizeInBytes"] if "maxSizeInBytes" in body else existing["maxSizeInBytes"],
+            "byType": body["byType"] if "byType" in body else existing["byType"],
             "folderId": body["folderId"] if "folderId" in body else existing["folderId"],
             "policyId": body["policyId"] if "policyId" in body else existing["policyId"],
             "visibility": body["visibility"] if "visibility" in body else existing["visibility"],
@@ -6389,18 +6401,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                         growing = True
             filter_subtree = subtree
         raw_accept = query.get("accept")
-        accept_patterns: list[str] | None = None
-        if raw_accept is not None:
-            if not isinstance(raw_accept, str):
-                raise _invalid_field("validation/invalid-type", "accept", raw_accept)
-            trimmed_accept = raw_accept.strip()
-            if len(trimmed_accept) > 200:
-                raise _invalid_field("validation/too-big", "accept", raw_accept)
-            parts = [part.strip().lower() for part in trimmed_accept.split(",")]
-            if not parts or any(not _CLIENT_TOKEN_ACCEPT_PART.fullmatch(p) for p in parts):
-                raise _invalid_field("validation/invalid-format", "accept", raw_accept)
-            raw_accept = trimmed_accept
-            accept_patterns = parts
+        accept = _parse_accept(raw_accept)
         decision = query.get("decision")
         if decision is not None and decision not in (
             "pending", "allowed", "limited", "age-restricted", "blocked", "purged"
@@ -6428,7 +6429,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if filter_subtree is not None and asset.get("folderId") not in filter_subtree:
                 continue
             content = asset.get("content") or {}
-            if accept_patterns and not _is_file_accepted(None, content.get("format") or "", accept_patterns):
+            if accept is not None and not _is_file_accepted(content.get("format"), accept):
                 continue
             asset_decision = asset["classification"]["moderation"].get("decision") or "pending"
             if decision is not None and asset_decision != decision:

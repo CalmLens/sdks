@@ -10,6 +10,7 @@ use CalmLens\Cdn;
 use CalmLens\ClientTokens;
 use CalmLens\ErrorCodes;
 use CalmLens\Internal\AssetGrantSigner;
+use CalmLens\Internal\FileTypes;
 use CalmLens\Internal\Session;
 use CalmLens\Internal\Transforms;
 use CalmLens\Internal\UploadForm;
@@ -2558,14 +2559,16 @@ final class MockServerClient
             self::fail(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, null, 'This uploader does not allow overwrites.', ['field' => 'overwrite']);
         }
         $allowed = $uploader['allowedContentTypes'];
-        if ($allowed !== null && isset($options['contentType']) && !self::acceptedByUploader((string) ($options['name'] ?? ''), $options['contentType'], $allowed)) {
+        if ($allowed !== null && isset($options['contentType']) && !FileTypes::matchesAny($allowed, $options['contentType'])) {
             self::fail(ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, null, 'This uploader does not accept this type.',
                 ['source' => 'uploader', 'contentType' => $options['contentType'], 'allowedContentTypes' => $allowed]);
         }
         $size = isset($options['totalSizeInBytes']) ? (int) $options['totalSizeInBytes'] : ($bytes === null ? null : strlen($bytes));
-        if ($uploader['maxSizeInBytes'] && $size !== null && $size > $uploader['maxSizeInBytes']) {
+        $limits = array_map(static fn (array $settings): ?int => $settings['maxSizeInBytes'] ?? null, $uploader['byType'] ?? []);
+        $limit = FileTypes::largest($limits, $options['contentType'] ?? '') ?? $uploader['maxSizeInBytes'];
+        if ($limit && $size !== null && $size > $limit) {
             self::fail(ErrorCodes::UPLOAD_TOO_LARGE, null, 'This upload is larger than the uploader allows.',
-                ['limitBytes' => $uploader['maxSizeInBytes'], 'source' => 'uploader']);
+                ['limitBytes' => $limit, 'source' => 'uploader']);
         }
         $options['folderId'] = $uploader['folderId'] ?? $options['folderId'] ?? null;
         $options = self::withDefaultFolder($options, $this->toProjectSettings()['settings']);
@@ -2580,23 +2583,6 @@ final class MockServerClient
     {
         $options['folderId'] ??= $site['defaultFolderId'] ?? null;
         return $options;
-    }
-
-    /** Whether an uploader's `allowedContentTypes`, such as `image/*` or `.pdf`, accept a file. */
-    private static function acceptedByUploader(string $name, string $contentType, array $allowed): bool
-    {
-        $type = strtolower($contentType);
-        $name = strtolower($name);
-        foreach ($allowed as $pattern) {
-            $pattern = strtolower(trim($pattern));
-            if ($pattern === '*' || $pattern === '*/*'
-                || (str_ends_with($pattern, '/*') && str_starts_with($type, substr($pattern, 0, -1)))
-                || (str_starts_with($pattern, '.') && str_ends_with($name, $pattern))
-                || $type === $pattern) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
@@ -3846,7 +3832,7 @@ final class MockServerClient
             && ($asset['replacedByAssetId'] ?? null) === null && self::fromUploader($asset, $query)
             && ($folderId !== 'null' || ($asset['folderId'] ?? null) === null)
             && ($subtree === null || in_array($asset['folderId'] ?? null, $subtree, true))
-            && ($accept === null || self::acceptsMime($accept, (string) ($asset['content']['format'] ?? ''))));
+            && ($accept === null || FileTypes::matchesAny(FileTypes::parseList($accept), (string) ($asset['content']['format'] ?? ''))));
         return $this->page($listed, $query, Values::json([$this->projectId, $query['filter'] ?? null, $trashed === 'true', $uploaderId, $folderId, $accept]));
     }
 
@@ -4268,7 +4254,7 @@ final class MockServerClient
             if ($subtree !== null && !in_array($asset['folderId'] ?? null, $subtree, true)) {
                 continue;
             }
-            if ($accept !== null && !self::acceptsMime($accept, (string) ($asset['content']['format'] ?? ''))) {
+            if ($accept !== null && !FileTypes::matchesAny(FileTypes::parseList($accept), (string) ($asset['content']['format'] ?? ''))) {
                 continue;
             }
             if ($decision !== null && ($asset['classification']['moderation']['decision'] ?? 'pending') !== $decision) {
@@ -4321,24 +4307,6 @@ final class MockServerClient
             }
         }
         return $ids;
-    }
-
-    private static function acceptsMime(string $accept, string $mime): bool
-    {
-        $base = self::baseMimeType($mime);
-        if ($base === '') {
-            return false;
-        }
-        foreach (explode(',', $accept) as $pattern) {
-            $pattern = strtolower(trim($pattern));
-            if ($pattern === '' || $pattern === '*/*' || $pattern === $base) {
-                return $pattern !== '';
-            }
-            if (str_ends_with($pattern, '/*') && str_starts_with($base, substr($pattern, 0, -1))) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static function encodeSearchCursor(int $offset, string $query, string $mode, ?string $uploaderId, ?string $folderId, ?string $accept, ?string $decision = null): string
@@ -6533,8 +6501,30 @@ final class MockServerClient
         'velocity' => ['enabled' => false, 'uploads' => 30, 'windowMinutes' => 10, 'effect' => 'watch', 'durationDays' => 1],
         'repetition' => ['enabled' => true, 'copies' => 5, 'windowHours' => 24, 'acrossAuthors' => false, 'effect' => 'watch', 'durationDays' => 7],
     ];
-    private const UPLOADER_MUTABLE_KEYS = ['name', 'access', 'enabled', 'allowedContentTypes', 'maxSizeInBytes',
+    private const UPLOADER_MUTABLE_KEYS = ['name', 'access', 'enabled', 'allowedContentTypes', 'maxSizeInBytes', 'byType',
         'folderId', 'policyId', 'visibility', 'processingOptions', 'revealDecision', 'allowOverwrite', 'dailyUploadLimit'];
+
+    /**
+     * Settings by file type as the API stores them: types in lower case, those with no settings
+     * dropped, and none at all is null.
+     */
+    private static function uploaderByType(mixed $byType, string $path): ?array
+    {
+        if ($byType === null) {
+            return null;
+        }
+        $stored = [];
+        foreach (self::checkObject($byType, $path) as $type => $settings) {
+            if (!FileTypes::isValid(FileTypes::normalize((string) $type))) {
+                self::invalid('validation/invalid-value', "$path.$type", $settings);
+            }
+            self::rejectUnknownKeys(self::checkObject($settings, "$path.$type"), "$path.$type", ['maxSizeInBytes']);
+            if ($settings) {
+                $stored[FileTypes::normalize($type)] = $settings;
+            }
+        }
+        return $stored ?: null;
+    }
 
     private static function sameJson(mixed $a, mixed $b): bool
     {
@@ -6568,14 +6558,15 @@ final class MockServerClient
             self::invalid('validation/too-small', $fieldPath('key'), '');
         }
         self::saneName($definition['name'] ?? null, $path, $definition);
-        $list = static fn (mixed $value): ?array => is_array($value) && $value !== [] ? array_values(array_unique($value)) : null;
+        $allowed = $definition['allowedContentTypes'] ?? null;
         $values = [
             'key' => $definition['key'],
             'name' => $definition['name'],
             'access' => $definition['access'] ?? 'token',
             'enabled' => $definition['enabled'] ?? true,
-            'allowedContentTypes' => $list($definition['allowedContentTypes'] ?? null),
+            'allowedContentTypes' => is_array($allowed) && $allowed !== [] ? array_values(array_unique(array_map(FileTypes::normalize(...), $allowed))) : null,
             'maxSizeInBytes' => $definition['maxSizeInBytes'] ?? null,
+            'byType' => self::uploaderByType($definition['byType'] ?? null, $fieldPath('byType')),
             'folderId' => $definition['folderId'] ?? null,
             'policyId' => $definition['policyId'] ?? null,
             'visibility' => $definition['visibility'] ?? 'private',

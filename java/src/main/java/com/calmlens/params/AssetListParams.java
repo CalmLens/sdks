@@ -45,7 +45,7 @@ public final class AssetListParams extends ApiParams {
   /** @return folder ID (and its sub-folders) to restrict results to; empty when unset */
   public java.util.Optional<String> getFolderId() { return java.util.Optional.ofNullable(folderId); }
 
-  /** @return MIME type or category filter (such as {@code image/*} or {@code .png}); empty when unset */
+  /** @return comma-separated file types to limit results to: asset types, MIME types or extensions (such as {@code image,video/mp4,.pdf}); empty when unset */
   public java.util.Optional<String> getAccept() { return java.util.Optional.ofNullable(accept); }
 
   /** @return true to list only the assets in the trash (in the folders where the key holds {@code assets:trash}), false or unset for the others; empty when unset */
@@ -98,7 +98,7 @@ public final class AssetListParams extends ApiParams {
     public Builder setFolderId(@Nullable String value) { this.folderId = value; return this; }
 
     /**
-     * @param value MIME type or category filter (such as {@code image/*} or {@code .png}); null unsets it
+     * @param value comma-separated file types to limit results to: asset types, MIME types or extensions (such as {@code image,video/mp4,.pdf}); null unsets it
      * @return this builder
      */
     public Builder setAccept(@Nullable String value) { this.accept = value; return this; }

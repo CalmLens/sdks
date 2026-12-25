@@ -9,6 +9,7 @@ use CalmLens\Cdn;
 use CalmLens\ClientTokens;
 use CalmLens\ErrorCodes;
 use CalmLens\Exception;
+use CalmLens\Internal\FileTypes;
 use CalmLens\Internal\Session;
 use CalmLens\SdkErrorCodes;
 use CalmLens\ServerClient;
@@ -1230,6 +1231,26 @@ final class ContractTest extends TestCase
         }
         parse_str($mock->requests()[0]->request->getUri()->getQuery(), $query);
         self::assertSame($type, $query['contentType']);
+    }
+
+    public function testFileTypesMatchAsTheApiDoes(): void
+    {
+        $cases = self::fixtures('upload-mime-types')['fileTypes'];
+        foreach ($cases['matches'] as ['type' => $type, 'contentTypes' => $matched]) {
+            self::assertTrue(FileTypes::isValid($type), $type);
+            self::assertSame($matched, array_values(array_filter($cases['contentTypes'], fn (string $mime) => FileTypes::matches($type, $mime))), $type);
+        }
+        self::assertSame([], array_filter($cases['invalid'], FileTypes::isValid(...)));
+    }
+
+    public function testTheClosestFileTypeSetsTheLimit(): void
+    {
+        $cases = self::fixtures('upload-mime-types')['fileTypes'];
+        foreach ([$cases['limits'], array_reverse($cases['limits'])] as $limits) {
+            foreach ($cases['limitByContentType'] as $mime => $limit) {
+                self::assertSame($limit, FileTypes::largest([...$limits, 'image/png' => null], $mime), $mime);
+            }
+        }
     }
 
     public function testTransformColourKeysMatchTheFixture(): void

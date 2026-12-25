@@ -2,6 +2,7 @@
 
 export { default as CalmLensAppClient } from "./client/CalmLensAppClient";
 export * from "./index";
+export { isFileAccepted } from "./ui/FileAccept";
 export type {
   CalmLensProvidedOptions,
   CalmLensUpload,
@@ -17,7 +18,6 @@ export type {
 } from "./ui/UploadController";
 export {
   createUploadController,
-  isFileAccepted,
   UploadController,
   withProvidedOptions,
 } from "./ui/UploadController";

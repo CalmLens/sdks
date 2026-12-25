@@ -171,6 +171,7 @@ public struct ChatComposerOptions: Sendable {
   public var maxLength: Int?
   /// Whether it takes files.
   public var attachments: Bool
+  /// The file types to offer, comma-separated: asset types, MIME types or extensions, such as `image,video/mp4,.pdf`.
   public var accept: String?
   public var multiple: Bool
   public var maxFiles: Int

@@ -9,7 +9,7 @@ const emit = defineEmits<{ uploaded: [upload: CalmLensUpload] }>();
   <CalmLensUploader
     uploader-id="upl_4Lk8Qw2Xm9Rt5Vb3Nc7P"
     accept="image/*"
-    :max-file-size="10 * 1024 * 1024"
+    :max-file-size-in-bytes="10 * 1024 * 1024"
     @uploaded="(upload) => emit('uploaded', upload)"
   />
 </template>

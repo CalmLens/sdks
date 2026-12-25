@@ -5,6 +5,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
+import android.webkit.MimeTypeMap
+import androidx.activity.result.contract.ActivityResultContracts
 import com.calmlens.Transport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -80,6 +82,27 @@ class UploaderTest {
       ),
       pickedSources.toList(),
     )
+  }
+
+  @Test fun acceptTakesAssetTypesMimeTypesAndExtensions() {
+    val media = listOf(CalmLensFileSource.PHOTOS, CalmLensFileSource.FILES)
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val sources = { accept: String -> AcceptedTypes(accept.split(",")).available(context, media) }
+    for (accept in listOf("image", "image/*", ".jpg", "video,.pdf", ".mp4")) assertEquals(accept, media, sources(accept))
+    for (accept in listOf(".pdf", "audio", "multimedia-document,text/*")) assertEquals(accept, listOf(CalmLensFileSource.FILES), sources(accept))
+    assertEquals(ActivityResultContracts.PickVisualMedia.VideoOnly, AcceptedTypes(listOf(".MOV", ".pdf")).visualMedia)
+  }
+
+  @Test fun theDocumentPickerGetsMimeTypesForEveryFileType() {
+    val docm = MimeTypeMap.getSingleton().getMimeTypeFromExtension("docm")!!
+    val types = { accept: String -> AcceptedTypes(accept.split(",")).documentTypes.toList() }
+    assertEquals(listOf("image/*"), types("image"))
+    assertEquals(listOf("application/pdf"), types(".pdf,application/pdf"))
+    assertTrue(types("audio/mpeg,.wav").containsAll(listOf("audio/mpeg", "audio/wav", "audio/x-wav")))
+    assertTrue(types("plaintext-document").containsAll(listOf("text/*", "application/json")))
+    // The picker compares names exactly, so it gets the device's own spelling too.
+    assertTrue(types("multimedia-document").containsAll(listOf("application/pdf", docm)))
+    for (accept in listOf("", "*/*", "image,.zip")) assertEquals(accept, listOf("*/*"), types(accept))
   }
 
   @Test fun theCameraFilesProviderIsTheLibrarysOwnClassSoAnAppsFileProviderMergesBesideIt() {

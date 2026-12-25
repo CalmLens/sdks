@@ -69,6 +69,7 @@ module CalmLens
       'DiscussionPost.attachments' => 'PostAttachment',
       'AuthorExport::Post.attachments' => 'PostAttachment',
       'Asset::Content.metadata' => 'Asset::Content::FileMetadata',
+      'Uploader.byType' => 'Uploader::TypeSettings',
       'Uploader::ProcessingOptions::Features.ocr' => 'Uploader::ProcessingOptions::Feature'
     }.freeze
 

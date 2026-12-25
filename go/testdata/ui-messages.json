@@ -273,6 +273,13 @@
     "pickerPhotoLibrary": "Photo library",
     "pickerBrowseFiles": "Browse files",
     "pickerUploadNotListed": "Uploaded, but it can't be chosen here.",
+    "cropTitle": "Crop image",
+    "cropArea": "Selected area. Move it with the arrow keys, or hold Shift to resize it.",
+    "cropShape": "Shape",
+    "cropRectangle": "Rectangle",
+    "cropCircle": "Circle",
+    "cropConfirm": "Done",
+    "cropCancel": "Cancel",
     "picker/rate-limited": "Too many requests. Please wait a minute and try again."
   },
   "composer": {

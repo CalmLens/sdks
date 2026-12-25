@@ -116,6 +116,25 @@ test("a changed file updates only what differs, and prune deletes only when aske
   expect((await client.policies.list()).items.map(({ name }) => name)).toContain("Kids section");
 });
 
+test("a type's own settings are applied, compared and rejected by name", async () => {
+  const { client } = await newClient();
+  const withLimit = (maxSizeInBytes: number): ConfigurationFile => ({
+    uploaders: { files: { name: "Files", byType: { video: { maxSizeInBytes } } } },
+  });
+  await apply(client, withLimit(1024));
+  expect((await client.uploaders.list()).items[0]?.byType).toEqual({
+    video: { maxSizeInBytes: 1024 },
+  });
+  expect((await apply(client, withLimit(1024))).changes).toEqual([]);
+  expect((await apply(client, withLimit(2048))).changes.map(({ fields }) => fields)).toEqual([
+    ["byType"],
+  ]);
+  for (const byType of [{ movie: { maxSizeInBytes: 1 } }, { video: { maxSize: 1 } }])
+    expect(() =>
+      parseConfiguration(JSON.stringify({ uploaders: { files: { name: "Files", byType } } })),
+    ).toThrow(ConfigurationError);
+});
+
 test("prune treats a stored avatar lens and customer uploaders like any other configuration", async () => {
   const { client } = await newClient();
   const config = configFor();

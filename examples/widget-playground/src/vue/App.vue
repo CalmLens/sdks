@@ -17,7 +17,7 @@ onScopeDispose(playground.subscribe((next) => (state.value = next)));
       token-url="/api/upload-token"
       :base-url="state.config.baseUrl"
       :accept="ACCEPT"
-      :max-file-size="MAX_FILE_SIZE"
+      :max-file-size-in-bytes="MAX_FILE_SIZE"
       :multiple="state.multiple"
       @uploaded="(upload) => playground.addUpload(upload, 'Vue')"
     />
@@ -30,7 +30,7 @@ onScopeDispose(playground.subscribe((next) => (state.value = next)));
       token-url="/api/upload-token"
       :base-url="state.config.baseUrl"
       :accept="ACCEPT"
-      :max-file-size="MAX_FILE_SIZE"
+      :max-file-size-in-bytes="MAX_FILE_SIZE"
       :multiple="state.multiple"
       @submitted="(result) => (lastPost = result.text)"
     />

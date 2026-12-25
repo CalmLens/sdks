@@ -11,7 +11,9 @@ import { VIEWER_RULES } from "./viewers/ViewerStyles";
 import { WIDGET_STYLES } from "./WidgetStyles";
 
 export const UPLOADER_STYLES = `
-[data-cl-widget="uploader"] { display: grid; gap: 12px; }
+/* Given a height, the drop zone and the crop step fill it. */
+[data-cl-widget="uploader"] { display: flex; flex-direction: column; gap: 12px; }
+[data-cl-widget="uploader"] > [data-cl-part="dropzone"], [data-cl-part="crop"], [data-cl-part="crop-frame"] { flex: 1 0 auto; }
 [data-cl-widget="uploader"] > [hidden],
 [data-cl-widget="uploader"] [data-cl-part="upload"] [hidden] { display: none; }
 /* A set line height, not the font's own, so the site theme's font arriving after the dropzone is
@@ -112,6 +114,44 @@ export const UPLOADER_STYLES = `
 @keyframes calmlens-indeterminate-still {
   from, to { inline-size: 35%; margin-inline: auto; }
 }
+/* The crop step takes the place of the drop zone and list. */
+[data-cl-widget="uploader"][data-cl-cropping] > :not([data-cl-part="crop"]) { display: none; }
+[data-cl-part="crop"] { display: flex; flex-direction: column; gap: 12px; }
+[data-cl-part="crop-frame"] {
+  display: grid; place-items: center; overflow: hidden; border-radius: var(--calmlens-radius);
+  background: repeating-conic-gradient(#d4d4d4 0 25%, #fff 0 50%) 0 0 / 16px 16px;
+}
+[data-cl-part="crop-stage"] { position: relative; overflow: hidden; max-inline-size: 100%; line-height: 0; }
+[data-cl-part="crop-image"] {
+  display: block; inline-size: auto; block-size: auto; max-inline-size: 100%;
+  max-block-size: min(60vh, 400px); user-select: none; pointer-events: none;
+}
+/* The shadow dims what is left out. */
+[data-cl-part="crop-area"] {
+  position: absolute; cursor: move; touch-action: none; outline: 2px solid #fff; outline-offset: -2px;
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.55);
+}
+[data-cl-part="crop-area"][data-cl-shape="circle"] { outline: none; border-radius: 50%; border: 2px solid #fff; }
+[data-cl-widget="uploader"] [data-cl-part="crop-area"]:focus-visible { outline: 3px solid var(--calmlens-focus-ring); outline-offset: -3px; }
+[data-cl-part="crop-corner"] {
+  position: absolute; inline-size: 28px; block-size: 28px; touch-action: none;
+}
+[data-cl-part="crop-corner"]::after {
+  content: ""; position: absolute; inset: 6px; border-radius: 50%; background: #fff;
+  border: 2px solid var(--calmlens-accent); box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+}
+[data-cl-corner="nw"] { left: 0; top: 0; cursor: nwse-resize; }
+[data-cl-corner="ne"] { right: 0; top: 0; cursor: nesw-resize; }
+[data-cl-corner="sw"] { left: 0; bottom: 0; cursor: nesw-resize; }
+[data-cl-corner="se"] { right: 0; bottom: 0; cursor: nwse-resize; }
+[data-cl-part="crop-bar"], [data-cl-part="crop-shapes"], [data-cl-part="crop-actions"] {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+}
+[data-cl-part="crop-shapes"] [aria-pressed="true"] {
+  border-color: var(--calmlens-accent); background: color-mix(in srgb, var(--calmlens-accent) 10%, transparent);
+}
+[data-cl-part="crop-size"] { font-size: 0.875em; color: var(--calmlens-muted); font-variant-numeric: tabular-nums; }
+[data-cl-part="crop-actions"] { margin-inline-start: auto; }
 [data-cl-part="upload-actions"] { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-inline-start: auto; }
 @media (prefers-reduced-motion: reduce) {
   [data-cl-part="dropzone"], [data-cl-part="dropzone-icon"] { transition: none; }

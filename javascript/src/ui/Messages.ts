@@ -103,6 +103,17 @@ export interface CalmLensMessages {
   pickerBrowseFiles: string;
   /** A file the native media picker uploaded but can't offer: it isn't allowed for everyone, or it's elsewhere. */
   pickerUploadNotListed: string;
+  /** The uploader's crop step, for screen readers. */
+  cropTitle: string;
+  /** The part of the image that is kept, for screen readers: says which keys change it. */
+  cropArea: string;
+  /** The crop step's choice of shape, for screen readers. */
+  cropShape: string;
+  cropRectangle: string;
+  cropCircle: string;
+  /** Finishes cropping, which uploads the image unless `autoUpload` is off. */
+  cropConfirm: string;
+  cropCancel: string;
   /** The title of the uploader's human check frame, announced by screen readers. */
   humanCheck: string;
   /** Shown above the uploader's human check when a visitor must answer it before uploading. */
@@ -206,6 +217,13 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   pickerPhotoLibrary: "Photo library",
   pickerBrowseFiles: "Browse files",
   pickerUploadNotListed: "Uploaded, but it can't be chosen here.",
+  cropTitle: "Crop image",
+  cropArea: "Selected area. Move it with the arrow keys, or hold Shift to resize it.",
+  cropShape: "Shape",
+  cropRectangle: "Rectangle",
+  cropCircle: "Circle",
+  cropConfirm: "Done",
+  cropCancel: "Cancel",
   "picker/rate-limited": "Too many requests. Please wait a minute and try again.",
 };
 
@@ -351,7 +369,10 @@ export interface UploaderView {
 
 export const describeUploader = (
   snapshot: UploadSnapshot,
-  options: Pick<UploadControllerOptions, "multiple" | "maxFileSize">,
+  options: Pick<
+    UploadControllerOptions,
+    "multiple" | "maxFileSizeInBytes" | "maxFileSize" | "byType"
+  >,
   messages: CalmLensMessages,
 ): UploaderView => {
   const notice = snapshot.notice
@@ -364,7 +385,12 @@ export const describeUploader = (
   return {
     showDropzone: Boolean(options.multiple) || snapshot.items.length === 0,
     chooseLabel: options.multiple ? messages.chooseFiles : messages.chooseFile,
-    hint: getDropzoneHint(messages, options.maxFileSize),
+    // One size would be wrong for some files when types have their own, unless the app's own
+    // hint says what they are.
+    hint:
+      options.byType && messages.maxFileSizeHint.includes("{size}")
+        ? undefined
+        : getDropzoneHint(messages, options.maxFileSizeInBytes ?? options.maxFileSize),
     notice,
   };
 };

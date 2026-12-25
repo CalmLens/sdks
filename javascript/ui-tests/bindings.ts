@@ -66,6 +66,7 @@ const PROPERTIES = new Set([
   "upload",
   "checkStatus",
   "createClient",
+  "crop",
   "messages",
   "icons",
   "controller",

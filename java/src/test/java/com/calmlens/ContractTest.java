@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.calmlens.exception.*;
 import com.calmlens.internal.ClientAccess;
+import com.calmlens.internal.FileTypes;
 import com.calmlens.internal.Json;
 import com.calmlens.models.*;
 import com.calmlens.params.*;
@@ -702,6 +703,31 @@ class ContractTest {
       String type = element.getAsString();
       tests.add(DynamicTest.dynamicTest(type, () -> assertTrue(ClientAccess.Holder.get().isAcceptedUploadMimeType(type))));
     }
+    return tests.stream();
+  }
+
+  /** An uploader's types and limits, and {@code accept} lists, match as the API matches them ({@code fileTypes}). */
+  @TestFactory Stream<DynamicTest> matchesFileTypesAsTheApiDoes() throws Exception {
+    JsonObject fixture = Fixtures.read("upload-mime-types.json").getAsJsonObject().getAsJsonObject("fileTypes");
+    List<String> contentTypes = fixture.getAsJsonArray("contentTypes").asList().stream().map(JsonElement::getAsString).toList();
+    List<DynamicTest> tests = new ArrayList<>();
+    for (JsonElement element : fixture.getAsJsonArray("matches")) {
+      String type = element.getAsJsonObject().get("type").getAsString();
+      List<String> expected = element.getAsJsonObject().getAsJsonArray("contentTypes").asList().stream().map(JsonElement::getAsString).toList();
+      tests.add(DynamicTest.dynamicTest(type, () -> {
+        assertTrue(FileTypes.isFileType(type));
+        assertEquals(expected, contentTypes.stream().filter(contentType -> FileTypes.matches(type, contentType)).toList());
+      }));
+    }
+    for (JsonElement element : fixture.getAsJsonArray("invalid")) {
+      String type = element.getAsString();
+      tests.add(DynamicTest.dynamicTest("invalid: " + type, () -> assertFalse(FileTypes.isFileType(type))));
+    }
+    Map<String, Long> limits = new HashMap<>();
+    fixture.getAsJsonObject("limits").entrySet().forEach(limit -> limits.put(limit.getKey(), limit.getValue().getAsLong()));
+    limits.put("video/mp4", null);
+    fixture.getAsJsonObject("limitByContentType").entrySet().forEach(limit -> tests.add(DynamicTest.dynamicTest("limit: " + limit.getKey(), () ->
+        assertEquals(limit.getValue().isJsonNull() ? null : limit.getValue().getAsLong(), FileTypes.largest(limits, limit.getKey())))));
     return tests.stream();
   }
 

@@ -21606,6 +21606,31 @@
               ]
             }
           },
+          "byType": {
+            "location": "body",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "maxSizeInBytes": {
+                        "type": "integer"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
           "folderId": {
             "location": "body",
             "schema": {
@@ -21769,6 +21794,31 @@
               ]
             }
           },
+          "byType": {
+            "location": "body",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "maxSizeInBytes": {
+                        "type": "integer"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
           "folderId": {
             "location": "body",
             "schema": {
@@ -21918,6 +21968,28 @@
                     "anyOf": [
                       {
                         "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "byType": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "object",
+                          "properties": {
+                            "maxSizeInBytes": {
+                              "type": "integer"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
                       },
                       {
                         "type": "null"
@@ -29382,6 +29454,28 @@
           "anyOf": [
             {
               "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "byType": {
+          "anyOf": [
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "maxSizeInBytes": {
+                    "type": "integer"
+                  }
+                },
+                "additionalProperties": false
+              }
             },
             {
               "type": "null"

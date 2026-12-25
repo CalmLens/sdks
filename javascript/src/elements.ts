@@ -42,6 +42,7 @@ import {
   syncMultipleFormValue,
   upgradeProperties,
 } from "./ui/ElementUtils";
+import { toInputAccept } from "./ui/FileAccept";
 import { renderFileIconSvg } from "./ui/FileIcons";
 import { createIcon, OUTCOME_ICONS, type WidgetIcons } from "./ui/Icons";
 import { MediaStreamPlayer } from "./ui/MediaStream";
@@ -138,7 +139,10 @@ const UPLOADER_PROPERTIES = [
   "uploaderId",
   "tokenUrl",
   "accept",
+  "maxFileSizeInBytes",
   "maxFileSize",
+  "byType",
+  "crop",
   "autoUpload",
   "multiple",
   "maxFiles",
@@ -166,9 +170,9 @@ const UPLOADER_PROPERTIES = [
  * `<calmlens-uploader uploader-id="…" token-url="/api/upload-token">` uploads through an
  * uploader and dispatches `calmlens-uploaded` with `{ assetId, status, file }` for each
  * finished upload. Form-associated custom element (`name`, `disabled`, `form.reset()`).
- * Attributes: `uploader-id`, `token-url`, `accept`, `max-file-size` (bytes), `no-auto-upload`,
+ * Attributes: `uploader-id`, `token-url`, `accept`, `max-file-size-in-bytes`, `crop`, `no-auto-upload`,
  * `multiple`, `max-files`, `disabled`, `capture`, `camera`, `base-url`, `cdn-base-url`, and `name`.
- * Set the `token`, `upload`, `checkStatus`, `checkUpload`, `messages`, `theme` (your site's theme)
+ * Set the `byType`, `token`, `upload`, `checkStatus`, `checkUpload`, `messages`, `theme` (your site's theme)
  * and `controller` properties from script for anything an attribute can't hold.
  */
 export class CalmLensUploaderElement extends BaseElement {
@@ -179,7 +183,9 @@ export class CalmLensUploaderElement extends BaseElement {
     "uploader-id",
     "token-url",
     "accept",
+    "max-file-size-in-bytes",
     "max-file-size",
+    "crop",
     "no-auto-upload",
     "multiple",
     "max-files",
@@ -194,6 +200,8 @@ export class CalmLensUploaderElement extends BaseElement {
   #internals = typeof this.attachInternals === "function" ? this.attachInternals() : undefined;
   #formDisabled = false;
   #upgrading = false;
+  #byType?: UploadControllerOptions["byType"];
+  #crop?: UploadControllerOptions["crop"];
   #token?: UploadControllerOptions["token"];
   #getToken?: UploadControllerOptions["getToken"];
   #upload?: UploadControllerOptions["upload"];
@@ -255,11 +263,37 @@ export class CalmLensUploaderElement extends BaseElement {
     setStringAttr(this, "accept", value);
   }
 
+  get maxFileSizeInBytes(): number | undefined {
+    return numberAttribute(this, "max-file-size-in-bytes");
+  }
+  set maxFileSizeInBytes(value: number | undefined) {
+    setNumberAttr(this, "max-file-size-in-bytes", value);
+  }
+
+  /** @deprecated Use `maxFileSizeInBytes`, which wins when both are set. */
   get maxFileSize(): number | undefined {
     return numberAttribute(this, "max-file-size");
   }
   set maxFileSize(value: number | undefined) {
     setNumberAttr(this, "max-file-size", value);
+  }
+
+  get byType(): UploadControllerOptions["byType"] {
+    return this.#byType;
+  }
+  set byType(value: UploadControllerOptions["byType"]) {
+    this.#byType = value;
+    this.#updateOptions();
+    this.#render();
+  }
+
+  /** Whether images can be cropped before they're sent, or how: set `CropOptions` from script. */
+  get crop(): UploadControllerOptions["crop"] {
+    return this.#crop ?? this.hasAttribute("crop");
+  }
+  set crop(value: UploadControllerOptions["crop"]) {
+    this.#crop = value;
+    this.#updateOptions();
   }
 
   get autoUpload(): boolean {
@@ -501,7 +535,10 @@ export class CalmLensUploaderElement extends BaseElement {
       getToken: this.getToken,
       tokenUrl: this.getAttribute("token-url") ?? undefined,
       accept: this.getAttribute("accept") ?? undefined,
+      maxFileSizeInBytes: numberAttribute(this, "max-file-size-in-bytes"),
       maxFileSize: numberAttribute(this, "max-file-size"),
+      byType: this.#byType,
+      crop: this.crop,
       autoUpload: !this.hasAttribute("no-auto-upload"),
       multiple: this.hasAttribute("multiple"),
       maxFiles: numberAttribute(this, "max-files"),
@@ -550,7 +587,8 @@ export class CalmLensUploaderElement extends BaseElement {
     if (!this.isConnected) return;
     this.#updateOptions();
     this.#syncTheme();
-    const { accept, multiple } = this.controller.options;
+    const { multiple } = this.controller.options;
+    const accept = toInputAccept(this.controller.options.accept);
     const messages = resolveMessages(this.#messages);
     const disabled = this.disabled;
     const view = describeUploader(this.controller.getSnapshot(), this.controller.options, messages);
@@ -641,6 +679,9 @@ export class CalmLensUploaderElement extends BaseElement {
     const nodes: HTMLElement[] = [zone, input];
     if (cameraInput) nodes.push(cameraInput);
     nodes.push(el("ul", { "data-cl-part": "uploads", hidden: true }));
+    // An image being cropped stays open.
+    const cropStep = this.querySelector<HTMLElement>(':scope > [data-cl-part="crop"]');
+    if (cropStep) nodes.push(cropStep);
     this.replaceChildren(...nodes);
     this.#renderItems();
   }
@@ -1560,8 +1601,14 @@ declare global {
         "token-url"?: string;
         tokenUrl?: string;
         accept?: string;
+        "max-file-size-in-bytes"?: number | string;
+        maxFileSizeInBytes?: number;
+        /** @deprecated Use `max-file-size-in-bytes`. */
         "max-file-size"?: number | string;
+        /** @deprecated Use `maxFileSizeInBytes`. */
         maxFileSize?: number;
+        byType?: UploadControllerOptions["byType"];
+        crop?: UploadControllerOptions["crop"] | string;
         "no-auto-upload"?: boolean | string;
         autoUpload?: boolean;
         multiple?: boolean | string;

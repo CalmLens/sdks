@@ -5,6 +5,7 @@ import com.calmlens.internal.Required;
 import com.calmlens.models.UploaderAccess;
 import com.calmlens.models.Visibility;
 import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /** An uploader for {@code uploaders().ensure}. */
@@ -16,6 +17,7 @@ public final class UploaderParams extends ApiParams {
   private final @Nullable Boolean enabled;
   private final @Nullable Patch<List<String>> allowedContentTypes;
   private final @Nullable Patch<Long> maxSizeInBytes;
+  private final @Nullable Patch<Map<String, UploaderTypeSettingsParams>> byType;
   private final @Nullable Patch<String> folderId;
   private final @Nullable Patch<String> policyId;
   private final @Nullable Visibility visibility;
@@ -33,6 +35,7 @@ public final class UploaderParams extends ApiParams {
     this.enabled = builder.enabled;
     this.allowedContentTypes = builder.allowedContentTypes;
     this.maxSizeInBytes = builder.maxSizeInBytes;
+    this.byType = builder.byType;
     this.folderId = builder.folderId;
     this.policyId = builder.policyId;
     this.visibility = builder.visibility;
@@ -60,11 +63,14 @@ public final class UploaderParams extends ApiParams {
   /** @return whether it accepts uploads; empty when unset */
   public java.util.Optional<Boolean> getEnabled() { return java.util.Optional.ofNullable(enabled); }
 
-  /** @return the MIME types it accepts: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  /** @return the file types it accepts: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<List<String>> getAllowedContentTypes() { return java.util.Optional.ofNullable(allowedContentTypes == null ? null : allowedContentTypes.get()); }
 
   /** @return the largest upload it accepts: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<Long> getMaxSizeInBytes() { return java.util.Optional.ofNullable(maxSizeInBytes == null ? null : maxSizeInBytes.get()); }
+
+  /** @return settings used instead of the uploader's own for uploads of a type, by file type (such as {@code video} or {@code .pdf}): empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<Map<String, UploaderTypeSettingsParams>> getByType() { return java.util.Optional.ofNullable(byType == null ? null : byType.get()); }
 
   /** @return the folder uploads go to: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getFolderId() { return java.util.Optional.ofNullable(folderId == null ? null : folderId.get()); }
@@ -91,7 +97,7 @@ public final class UploaderParams extends ApiParams {
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
    */
-  public boolean isCleared(String name) { return (name.equals("allowedContentTypes") && allowedContentTypes != null && allowedContentTypes.isClear()) || (name.equals("maxSizeInBytes") && maxSizeInBytes != null && maxSizeInBytes.isClear()) || (name.equals("folderId") && folderId != null && folderId.isClear()) || (name.equals("policyId") && policyId != null && policyId.isClear()) || (name.equals("processingOptions") && processingOptions != null && processingOptions.isClear()) || (name.equals("dailyUploadLimit") && dailyUploadLimit != null && dailyUploadLimit.isClear()); }
+  public boolean isCleared(String name) { return (name.equals("allowedContentTypes") && allowedContentTypes != null && allowedContentTypes.isClear()) || (name.equals("maxSizeInBytes") && maxSizeInBytes != null && maxSizeInBytes.isClear()) || (name.equals("byType") && byType != null && byType.isClear()) || (name.equals("folderId") && folderId != null && folderId.isClear()) || (name.equals("policyId") && policyId != null && policyId.isClear()) || (name.equals("processingOptions") && processingOptions != null && processingOptions.isClear()) || (name.equals("dailyUploadLimit") && dailyUploadLimit != null && dailyUploadLimit.isClear()); }
 
   /** Builds {@link UploaderParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
@@ -102,6 +108,7 @@ public final class UploaderParams extends ApiParams {
     private @Nullable Boolean enabled;
     private @Nullable Patch<List<String>> allowedContentTypes;
     private @Nullable Patch<Long> maxSizeInBytes;
+    private @Nullable Patch<Map<String, UploaderTypeSettingsParams>> byType;
     private @Nullable Patch<String> folderId;
     private @Nullable Patch<String> policyId;
     private @Nullable Visibility visibility;
@@ -143,7 +150,8 @@ public final class UploaderParams extends ApiParams {
     public Builder setEnabled(@Nullable Boolean value) { this.enabled = value; return this; }
 
     /**
-     * @param value the MIME types it accepts; null unsets it
+     * @param value the file types it accepts: asset types, MIME types or extensions, such as
+     *     {@code image}, {@code video/mp4} or {@code .pdf}; null unsets it
      * @return this builder
      */
     public Builder setAllowedContentTypes(@Nullable List<String> value) { this.allowedContentTypes = value == null ? null : Patch.value(java.util.Collections.unmodifiableList(new java.util.ArrayList<>(value))); return this; }
@@ -167,6 +175,23 @@ public final class UploaderParams extends ApiParams {
      * @return this builder
      */
     public Builder clearMaxSizeInBytes() { this.maxSizeInBytes = Patch.clear(); return this; }
+
+    /**
+     * @param value settings used instead of the uploader's own for uploads of a type, by file type:
+     *     an asset type, MIME type or extension, such as
+     *     {@code Map.of("video", videoSettings, ".pdf", pdfSettings)}. The closest type to a file
+     *     applies: an extension or MIME type, then {@code image/*}, then an asset type. Replaces every
+     *     type's settings; null unsets it
+     * @return this builder
+     */
+    public Builder setByType(@Nullable Map<String, UploaderTypeSettingsParams> value) { this.byType = value == null ? null : Patch.value(java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(value))); return this; }
+
+    /**
+     * Sends null for byType, clearing it.
+     *
+     * @return this builder
+     */
+    public Builder clearByType() { this.byType = Patch.clear(); return this; }
 
     /**
      * @param value the folder uploads go to; null unsets it

@@ -1,3 +1,4 @@
+import { FILE_ASSET_TYPES, isFileType } from "../contract/FileTypes.js";
 import type {
   CalmLensServerClient,
   Lens,
@@ -96,6 +97,7 @@ const UPLOADER_KEYS = Object.keys({
   enabled: true,
   allowedContentTypes: true,
   maxSizeInBytes: true,
+  byType: true,
   folderId: true,
   policy: true,
   visibility: true,
@@ -104,6 +106,10 @@ const UPLOADER_KEYS = Object.keys({
   allowOverwrite: true,
   dailyUploadLimit: true,
 } satisfies Record<keyof UploaderConfig, true>);
+
+const TYPE_SETTINGS_KEYS = Object.keys({
+  maxSizeInBytes: true,
+} satisfies Record<keyof NonNullable<UploaderConfig["byType"]>[string], true>);
 
 const PROCESSING_OPTIONS_KEYS = Object.keys({
   retainContent: true,
@@ -291,6 +297,20 @@ const validateConfiguration = (config: ConfigurationFile, prefix = ""): void => 
   }
   for (const [name, uploader] of Object.entries(config.uploaders ?? {})) {
     validateAllowedKeys(`uploader "${name}"`, uploader, UPLOADER_KEYS, prefix);
+    if (isObject(uploader.byType)) {
+      for (const [type, settings] of Object.entries(uploader.byType)) {
+        if (!isFileType(type.toLowerCase()))
+          throw new ConfigurationError(
+            `${prefix}uploader "${name}" byType has an unknown file type "${type}". Use ${FILE_ASSET_TYPES.join(", ")}, a MIME type such as video/mp4, or an extension such as .pdf.`,
+          );
+        validateAllowedKeys(
+          `uploader "${name}" byType.${type}`,
+          settings,
+          TYPE_SETTINGS_KEYS,
+          prefix,
+        );
+      }
+    }
     if (isObject(uploader.processingOptions)) {
       validateAllowedKeys(
         `uploader "${name}" processingOptions`,
@@ -560,6 +580,14 @@ const LABELS: Record<ChangeKind, string> = {
   uploader: "uploader",
 };
 
+/** The settings by type as the API stores them: types with none dropped, and none at all null. */
+const byTypeValues = (byType: UploaderDefinition["byType"]) => {
+  const entries = Object.entries(byType ?? {}).filter(([, settings]) =>
+    Object.values(settings ?? {}).some((value) => value !== undefined),
+  );
+  return entries.length ? Object.fromEntries(entries) : null;
+};
+
 /** The stored values an uploader definition sets, with the API's defaults (toUploaderValues). */
 const uploaderValues = (definition: Omit<UploaderDefinition, "revision">) => {
   const list = (value: string[] | null | undefined) => (value?.length ? [...new Set(value)] : null);
@@ -570,6 +598,7 @@ const uploaderValues = (definition: Omit<UploaderDefinition, "revision">) => {
     enabled: definition.enabled ?? true,
     allowedContentTypes: list(definition.allowedContentTypes),
     maxSizeInBytes: definition.maxSizeInBytes ?? null,
+    byType: byTypeValues(definition.byType),
     folderId: definition.folderId ?? null,
     policyId: definition.policyId ?? null,
     visibility: definition.visibility ?? "private",

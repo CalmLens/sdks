@@ -37,6 +37,7 @@ from . import error_codes
 from ._option_keys import NULLABLE_OPTION_KEYS
 from ._server_timing import ServerTiming, client_overhead_ms, parse_server_timing
 from ._transform_schema import TRANSFORM_OPTIONS_SCHEMA
+from ._file_types import is_file_type
 from ._upload_mime_types import UPLOAD_MIME_PREFIXES, UPLOAD_MIME_REJECTED, UPLOAD_MIME_SUFFIXES, UPLOAD_MIME_TYPES
 from ._version import __version__
 from .errors import (CalmLensAPIError, CalmLensCancelledError, CalmLensConfigurationError, CalmLensConnectionError, CalmLensError,
@@ -59,7 +60,8 @@ from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, Bun
                     MetadataField, MetadataFieldDefinition, MetadataFieldIcon, MetadataFieldsResource, MetadataFieldType,
                     MetadataInput,
                     ProjectSettingsResource, ProjectUsage, UsagePeriod,
-                    PublicProjectSettingsInput, Uploader, UploaderAccess, UploaderDefinition, UploaderPage,
+                    PublicProjectSettingsInput, Uploader, UploaderAccess, UploaderDefinition,
+                    UploaderPage, UploaderTypeSettingsParams,
                     ViewerClaims, Visibility, ModerationContextParams, PolicySettingsParams, PolicySettingsPatch,
                     PublicProjectSettingsPatch, ClassificationCategory, DecisionReason, ModerationCategory,
                     ProcessingParams, SimilarAssets, SimilarAssetsMode)
@@ -1813,23 +1815,16 @@ _CLIENT_TOKEN_ACCEPT_MAX_LENGTH = 500
 _CLIENT_TOKEN_ACCEPT_MAX_TYPES = 20
 _CLIENT_TOKEN_MAX_AUTHOR_ID_LENGTH = 256
 _CLIENT_TOKEN_MAX_EMAIL_LENGTH = 320
-_CLIENT_TOKEN_MIME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9!#$&^_.+-]*/(\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$")
 
 
 def _parse_client_token_accept(accept: str) -> list[str] | None:
-    """The MIME patterns of a ``read.accept`` list, lower-cased, or ``None`` when invalid."""
+    """The file types of a ``read.accept`` list, lower-cased, or ``None`` when invalid."""
     if len(accept.encode("utf-16-le", "surrogatepass")) // 2 > _CLIENT_TOKEN_ACCEPT_MAX_LENGTH:
         return None
     types = list(dict.fromkeys(part.strip().lower() for part in accept.split(",") if part.strip()))
     if not types or len(types) > _CLIENT_TOKEN_ACCEPT_MAX_TYPES:
         return None
-    return types if all(_CLIENT_TOKEN_MIME_PATTERN.fullmatch(item) for item in types) else None
-
-
-def _client_token_accepts_type(patterns: list[str], mime_type: str) -> bool:
-    """Whether ``mime_type`` matches one of ``patterns``."""
-    lowered = mime_type.lower()
-    return any(lowered.startswith(p[:-1]) if p.endswith("/*") else lowered == p for p in patterns)
+    return types if all(is_file_type(item) for item in types) else None
 
 
 def _key_prefix(api_key: str) -> str:
@@ -1885,7 +1880,7 @@ def _sign_client_token(api_key: str, options: Mapping[str, Any], now: int, nonce
             if "accept" in read and read["accept"] is not None:
                 accept = read["accept"]
                 if not isinstance(accept, str) or _parse_client_token_accept(accept) is None:
-                    raise _invalid("read.accept must be comma-separated MIME types or patterns such as image/* or video/mp4")
+                    raise _invalid("read.accept must be comma-separated file types such as image, video/mp4 or .pdf")
                 read_claims["t"] = accept
         else:
             raise _invalid("read must be True or a mapping")
@@ -2235,8 +2230,8 @@ class Assets:
         """One page of the project's assets (``cursor`` resumes a previous page). ``filter`` is RSQL,
         such as ``classification.moderation.decision==allowed`` or ``folderId==fldr_…`` (``folderId==null``
         for the project root). ``folder_id`` filters by folder (``None`` for the project root), and
-        ``accept`` filters by MIME type patterns. ``sort`` is comma-separated ``createdAt`` and ``id``, each descending
-        when prefixed with ``-``; the default is ``-createdAt``. ``project_id`` and ``uploader_id`` keep
+        ``accept`` by comma-separated file types such as ``image,video/mp4,.pdf``. ``sort`` is
+        comma-separated ``createdAt`` and ``id``, each descending when prefixed with ``-``; the default is ``-createdAt``. ``project_id`` and ``uploader_id`` keep
         to assets from that project or uploaded through that uploader. ``trashed=True`` lists only the
         assets in the project's trash, which are otherwise left out; previous versions are never
         listed (see :meth:`list_versions`). Use :meth:`iter` to walk every page."""
@@ -3577,15 +3572,19 @@ class Uploaders:
 
     def create(self, *, key: str, name: str, access: UploaderAccess = _UNSET,
                enabled: bool = _UNSET, allowed_content_types: List[str] | None = _UNSET,
-               max_size_in_bytes: int | None = _UNSET, folder_id: str | None = _UNSET,
+               max_size_in_bytes: int | None = _UNSET,
+               by_type: Mapping[str, UploaderTypeSettingsParams] | None = _UNSET,
+               folder_id: str | None = _UNSET,
                policy_id: str | None = _UNSET, visibility: Visibility = _UNSET,
                processing_options: ProcessingParams | None = _UNSET, reveal_decision: bool = _UNSET,
                allow_overwrite: bool = _UNSET, daily_upload_limit: int | None = _UNSET,
                options: RequestOptions | None = None) -> Uploader:
-        """Create a new uploader in the project. ``key`` must be unique within the project."""
+        """Create a new uploader in the project. ``key`` must be unique within the project. ``by_type``
+        gives file types settings of their own, such as ``{"video": {"max_size_in_bytes": 52428800},
+        ".pdf": {"max_size_in_bytes": 10485760}}``, and the closest type to the file applies."""
         merged = _merge("uploaders.create", key=key, name=name, access=access, enabled=enabled,
                         allowed_content_types=allowed_content_types, max_size_in_bytes=max_size_in_bytes,
-                        folder_id=folder_id, policy_id=policy_id, visibility=visibility,
+                        by_type=by_type, folder_id=folder_id, policy_id=policy_id, visibility=visibility,
                         processing_options=processing_options, reveal_decision=reveal_decision,
                         allow_overwrite=allow_overwrite, daily_upload_limit=daily_upload_limit)
         return _load(Uploader, self._c._request("POST", self._c._project("uploaders"), body=merged))
@@ -3593,15 +3592,18 @@ class Uploaders:
     def update(self, *, uploader_id: str, revision: int = _UNSET, name: str = _UNSET,
                access: UploaderAccess = _UNSET, enabled: bool = _UNSET,
                allowed_content_types: List[str] | None = _UNSET,
-               max_size_in_bytes: int | None = _UNSET, folder_id: str | None = _UNSET,
+               max_size_in_bytes: int | None = _UNSET,
+               by_type: Mapping[str, UploaderTypeSettingsParams] | None = _UNSET,
+               folder_id: str | None = _UNSET,
                policy_id: str | None = _UNSET, visibility: Visibility = _UNSET,
                processing_options: ProcessingParams | None = _UNSET, reveal_decision: bool = _UNSET,
                allow_overwrite: bool = _UNSET, daily_upload_limit: int | None = _UNSET,
                options: RequestOptions | None = None) -> Uploader:
-        """Update an existing uploader. Send ``revision`` to guard against concurrent edits."""
+        """Update an existing uploader. Send ``revision`` to guard against concurrent edits. ``by_type``
+        replaces the whole stored value."""
         merged = _merge("uploaders.update", uploader_id=uploader_id, revision=revision, name=name, access=access,
                         enabled=enabled, allowed_content_types=allowed_content_types,
-                        max_size_in_bytes=max_size_in_bytes, folder_id=folder_id, policy_id=policy_id,
+                        max_size_in_bytes=max_size_in_bytes, by_type=by_type, folder_id=folder_id, policy_id=policy_id,
                         visibility=visibility, processing_options=processing_options,
                         reveal_decision=reveal_decision, allow_overwrite=allow_overwrite,
                         daily_upload_limit=daily_upload_limit)

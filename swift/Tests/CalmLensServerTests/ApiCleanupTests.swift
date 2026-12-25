@@ -158,6 +158,74 @@ struct ApiCleanupTests {
     #expect(sourceField.color == "#64748b")
   }
 
+  @Test(arguments: [
+    ("application/json", 4), ("Application/JSON; charset=utf-8", 4), ("application/ld+json", 4), ("application/msword", 6),
+    ("image/png", 100),
+  ])
+  func anUploadIsHeldToItsTypesSizeLimit(type: String, limit: Int) async throws {
+    let mock = try MockServerClient()
+    let uploader = try await mock.uploaders.create(
+      .init(
+        key: "documents", name: "Documents", maxSizeInBytes: .value(100),
+        byType: .value(["plaintext-document": .init(maxSizeInBytes: 4), "multimedia-document": .init(maxSizeInBytes: 6)])))
+    func upload(_ size: Int) async throws {
+      _ = try await mock.assets.create(
+        .content(.bytes(Data(count: size), type: type)), .init(name: "file", uploaderId: .value(uploader.id)))
+    }
+
+    try await upload(limit)
+    do {
+      try await upload(limit + 1)
+      Issue.record("Expected upload/too-large")
+    } catch let error as CalmLensError {
+      #expect(error.code == ErrorCodes.uploadTooLarge)
+    }
+  }
+
+  @Test func anUploaderTakesAndLimitsFileTypesOfEveryKind() async throws {
+    let mock = try MockServerClient()
+    let uploader = try await mock.uploaders.create(
+      .init(
+        key: "files", name: "Files", allowedContentTypes: .value(["image", ".pdf"]),
+        byType: .value(["multimedia-document": .init(maxSizeInBytes: 9), ".pdf": .init(maxSizeInBytes: 4)])))
+    func refusal(_ type: String, _ size: Int) async throws -> String? {
+      do {
+        _ = try await mock.assets.create(
+          .content(.bytes(Data(count: size), type: type)), .init(name: "file", uploaderId: .value(uploader.id)))
+        return nil
+      } catch let error as CalmLensError {
+        return error.code
+      }
+    }
+
+    #expect(try await refusal("image/png", 20) == nil)
+    #expect(try await refusal("application/pdf", 4) == nil)
+    #expect(try await refusal("application/pdf", 5) == ErrorCodes.uploadTooLarge)
+    let docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    #expect(try await refusal(docx, 1) == ErrorCodes.uploadUnsupportedType)
+  }
+
+  @Test func listsAndSearchesTakeFileTypes() async throws {
+    let mock = try MockServerClient()
+    for type in ["image/png", "application/pdf", "text/plain"] {
+      _ = try await mock.assets.create(.content(.bytes(Data([1]), type: type)), .init(name: "file"))
+    }
+    let listed = try await mock.assets.list(.init(accept: "image, .pdf")).items.map(\.content.format)
+    #expect(Set(listed) == ["image/png", "application/pdf"])
+    let found = try await mock.assets.search(.init(query: "file", accept: ".pdf")).items.map(\.asset.content.format)
+    #expect(found == ["application/pdf"])
+    await #expect(throws: CalmLensError.self) { try await mock.assets.list(.init(accept: "images")) }
+  }
+
+  @Test func clientTokensTakeFileTypes() throws {
+    let mock = try MockServerClient()
+    for accept in ["image, video/mp4,.pdf", "IMAGE/*,.PDF"] { _ = try mock.clientTokens.sign(read: .init(accept: accept)) }
+    let tooMany = (0...20).map { "image/x-\($0)" }.joined(separator: ",")
+    for accept in ["", "images", "image,.zip", "*/*", tooMany, "image/" + String(repeating: "x", count: 500)] {
+      #expect(throws: CalmLensError.self, "\(accept)") { try mock.clientTokens.sign(read: .init(accept: accept)) }
+    }
+  }
+
   @Test func metadataTypesAltTextNullPreservationAndBatchVisibility() async throws {
     let mock = try MockServerClient()
     _ = try await mock.metadataFields.ensure(

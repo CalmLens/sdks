@@ -6,6 +6,7 @@
 package com.calmlens.internal;
 
 import java.util.List;
+import java.util.Map;
 
 /** The upload MIME types the API accepts. */
 public final class UploadMimeTypes {
@@ -63,4 +64,69 @@ public final class UploadMimeTypes {
       "application/vnd.ms-powerpoint.presentation.macroenabled.12",
       "application/vnd.ms-powerpoint",
       "application/vnd.oasis.opendocument.presentation");
+  public static final Map<String, String> FILE_EXTENSIONS = Map.ofEntries(
+      Map.entry(".jpg", "image/jpeg"),
+      Map.entry(".jpeg", "image/jpeg"),
+      Map.entry(".png", "image/png"),
+      Map.entry(".gif", "image/gif"),
+      Map.entry(".webp", "image/webp"),
+      Map.entry(".avif", "image/avif"),
+      Map.entry(".heic", "image/heic"),
+      Map.entry(".heif", "image/heif"),
+      Map.entry(".svg", "image/svg+xml"),
+      Map.entry(".bmp", "image/bmp"),
+      Map.entry(".tif", "image/tiff"),
+      Map.entry(".tiff", "image/tiff"),
+      Map.entry(".mp4", "video/mp4"),
+      Map.entry(".mov", "video/quicktime"),
+      Map.entry(".webm", "video/webm"),
+      Map.entry(".mkv", "video/x-matroska"),
+      Map.entry(".avi", "video/x-msvideo"),
+      Map.entry(".ogv", "video/ogg"),
+      Map.entry(".mp3", "audio/mpeg"),
+      Map.entry(".m4a", "audio/mp4"),
+      Map.entry(".wav", "audio/wav"),
+      Map.entry(".ogg", "audio/ogg"),
+      Map.entry(".flac", "audio/flac"),
+      Map.entry(".aac", "audio/aac"),
+      Map.entry(".txt", "text/plain"),
+      Map.entry(".md", "text/markdown"),
+      Map.entry(".csv", "text/csv"),
+      Map.entry(".json", "application/json"),
+      Map.entry(".xml", "application/xml"),
+      Map.entry(".yaml", "application/yaml"),
+      Map.entry(".yml", "application/yaml"),
+      Map.entry(".html", "text/html"),
+      Map.entry(".pdf", "application/pdf"),
+      Map.entry(".rtf", "application/rtf"),
+      Map.entry(".doc", "application/msword"),
+      Map.entry(".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+      Map.entry(".docm", "application/vnd.ms-word.document.macroenabled.12"),
+      Map.entry(".odt", "application/vnd.oasis.opendocument.text"),
+      Map.entry(".xls", "application/vnd.ms-excel"),
+      Map.entry(".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+      Map.entry(".xlsm", "application/vnd.ms-excel.sheet.macroenabled.12"),
+      Map.entry(".ods", "application/vnd.oasis.opendocument.spreadsheet"),
+      Map.entry(".ppt", "application/vnd.ms-powerpoint"),
+      Map.entry(".pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+      Map.entry(".pptm", "application/vnd.ms-powerpoint.presentation.macroenabled.12"),
+      Map.entry(".odp", "application/vnd.oasis.opendocument.presentation"));
+  public static final Map<String, String> MIME_ALIASES = Map.ofEntries(
+      Map.entry("image/jpg", "image/jpeg"),
+      Map.entry("image/pjpeg", "image/jpeg"),
+      Map.entry("image/x-ms-bmp", "image/bmp"),
+      Map.entry("video/avi", "video/x-msvideo"),
+      Map.entry("video/msvideo", "video/x-msvideo"),
+      Map.entry("audio/mp3", "audio/mpeg"),
+      Map.entry("audio/m4a", "audio/mp4"),
+      Map.entry("audio/x-m4a", "audio/mp4"),
+      Map.entry("audio/x-wav", "audio/wav"),
+      Map.entry("audio/wave", "audio/wav"),
+      Map.entry("audio/vnd.wave", "audio/wav"),
+      Map.entry("audio/x-flac", "audio/flac"),
+      Map.entry("audio/x-aac", "audio/aac"),
+      Map.entry("text/xml", "application/xml"),
+      Map.entry("text/yaml", "application/yaml"),
+      Map.entry("text/x-yaml", "application/yaml"),
+      Map.entry("application/x-yaml", "application/yaml"));
 }

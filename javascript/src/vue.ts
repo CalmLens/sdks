@@ -54,6 +54,7 @@ import {
   type UploadSnapshot,
 } from "./ui/BrowserUpload";
 import { widgetButtons } from "./ui/Button";
+import { toInputAccept } from "./ui/FileAccept";
 import { renderFileIconSvg } from "./ui/FileIcons";
 import {
   ICON_ATTRIBUTES,
@@ -218,7 +219,11 @@ export const CalmLensUploader = /* @__PURE__ */ defineComponent({
     getToken: /* @__PURE__ */ optional(Function as PropType<UploadControllerOptions["getToken"]>),
     tokenUrl: /* @__PURE__ */ optional(String),
     accept: /* @__PURE__ */ optional(String),
+    maxFileSizeInBytes: /* @__PURE__ */ optional(Number),
+    /** @deprecated Use `maxFileSizeInBytes`, which wins when both are set. */
     maxFileSize: /* @__PURE__ */ optional(Number),
+    byType: /* @__PURE__ */ optional(Object as PropType<UploadControllerOptions["byType"]>),
+    crop: /* @__PURE__ */ optional([Boolean, Object] as PropType<UploadControllerOptions["crop"]>),
     autoUpload: { type: Boolean, default: true },
     multiple: { type: Boolean, default: false },
     maxFiles: /* @__PURE__ */ optional(Number),
@@ -262,7 +267,10 @@ export const CalmLensUploader = /* @__PURE__ */ defineComponent({
         getToken: props.getToken,
         tokenUrl: props.tokenUrl,
         accept: props.accept,
+        maxFileSizeInBytes: props.maxFileSizeInBytes,
         maxFileSize: props.maxFileSize,
+        byType: props.byType,
+        crop: props.crop,
         autoUpload: props.autoUpload,
         multiple: props.multiple,
         maxFiles: props.maxFiles,
@@ -360,7 +368,8 @@ export const CalmLensUploader = /* @__PURE__ */ defineComponent({
     return () => {
       const text = messages.value;
       const queue = controller.value;
-      const { accept, multiple } = queue.options;
+      const { multiple } = queue.options;
+      const accept = toInputAccept(queue.options.accept);
       const items = snapshot.value.items;
       const view = describeUploader(snapshot.value, queue.options, text);
       return h("div", { ref: root, "data-cl-widget": "uploader" }, [

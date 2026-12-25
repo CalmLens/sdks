@@ -6,6 +6,7 @@ export {
   type UploaderProps,
 } from "./BrowserUpload";
 export { widgetButtons } from "./Button";
+export { toInputAccept } from "./FileAccept";
 export {
   ICON_ATTRIBUTES,
   type IconName,

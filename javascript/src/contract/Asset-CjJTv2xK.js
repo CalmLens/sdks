@@ -63,19 +63,4 @@ const ASSET_TYPE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([
 const BUNDLE_OPEN_MS = 36e5;
 /** The most sub-assets one bundle takes. */
 const MAX_BUNDLE_SUB_ASSETS = 20;
-/** Spreadsheets: their sheets' text and embedded images are moderated, without page renders. */
-const SPREADSHEET_MIME_TYPES = [
-	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-	"application/vnd.ms-excel.sheet.macroenabled.12",
-	"application/vnd.ms-excel",
-	"application/vnd.oasis.opendocument.spreadsheet"
-];
-/** Presentations: their slides' text and a render of each slide are moderated. */
-const PRESENTATION_MIME_TYPES = [
-	"application/vnd.openxmlformats-officedocument.presentationml.presentation",
-	"application/vnd.ms-powerpoint.presentation.macroenabled.12",
-	"application/vnd.ms-powerpoint",
-	"application/vnd.oasis.opendocument.presentation"
-];
-[...SPREADSHEET_MIME_TYPES, ...PRESENTATION_MIME_TYPES];
 export { BUNDLE_OPEN_MS as a, ASSET_TYPE_SCHEMA as i, ASSET_FAILURE_REASON_SCHEMA as n, MAX_BUNDLE_SUB_ASSETS as o, ASSET_MODERATION_STATUS_SCHEMA as r, ASSET_MODERATION_DECISION_SCHEMA as s, ASSET_CLASSIFICATION_STATUS_SCHEMA as t };

@@ -1105,6 +1105,56 @@ final class MockServerClientTest extends TestCase
         self::assertSame([ErrorCodes::UPLOADER_REVISION_CONFLICT, 'first', 2], [$conflict->errorCode, $conflict->details['key'], $conflict->details['revision']]);
     }
 
+    public function testAnUploadersSettingsByTypeAreStoredWithoutEmptyOnes(): void
+    {
+        $client = (new MockServerClient())->client();
+        $uploaders = $client->uploaders;
+        $byType = ['image' => ['maxSizeInBytes' => 4], 'audio' => ['maxSizeInBytes' => 8], 'video' => []];
+        $created = $uploaders->create(['key' => 'media', 'name' => 'Media', 'byType' => $byType]);
+        self::assertSame(['image' => ['maxSizeInBytes' => 4], 'audio' => ['maxSizeInBytes' => 8]], $created->toArray()['byType']);
+        self::assertSame(4, $created->byType['image']->maxSizeInBytes);
+        // The same settings in another order are no change.
+        self::assertSame(1, $uploaders->update(['uploaderId' => $created->id, 'byType' => array_reverse($byType)])->revision);
+        self::assertEquals($created->byType, $uploaders->update(['uploaderId' => $created->id, 'name' => 'Files'])->byType);
+        self::assertNull($uploaders->update(['uploaderId' => $created->id, 'byType' => []])->byType);
+        foreach (['validation/invalid-value' => ['website' => []], 'validation/unknown-field' => ['.pdf' => ['maxSize' => 4]]] as $code => $refused) {
+            $error = self::error(fn () => $uploaders->update(['uploaderId' => $created->id, 'byType' => $refused]));
+            self::assertSame($code, $error->details['issues'][0]['code']);
+        }
+        // JSON is held to the plain text limit, and an Office file to the document one.
+        $uploaders->update(['uploaderId' => $created->id,
+            'byType' => ['plaintext-document' => ['maxSizeInBytes' => 4], 'multimedia-document' => ['maxSizeInBytes' => 6]]]);
+        foreach (['application/json' => 4, 'application/msword' => 6] as $type => $limit) {
+            $error = self::error(fn () => $client->assets->create(['name' => 'file', 'content' => ['data' => '12345678', 'type' => $type], 'uploaderId' => $created->id]));
+            self::assertSame([ErrorCodes::UPLOAD_TOO_LARGE, ['limitBytes' => $limit, 'source' => 'uploader']], [$error->errorCode, $error->details]);
+        }
+    }
+
+    public function testAnUploaderTakesFileTypesAndTheClosestOnesLimit(): void
+    {
+        $client = (new MockServerClient())->client();
+        $uploader = $client->uploaders->create(['key' => 'files', 'name' => 'Files', 'allowedContentTypes' => ['image', '.PDF'],
+            'byType' => ['multimedia-document' => ['maxSizeInBytes' => 4], '.pdf' => ['maxSizeInBytes' => 8]]]);
+        // The name says nothing of the type: the content type decides.
+        $upload = fn (string $type, string $data) => $client->assets->create(
+            ['name' => 'file.pdf', 'content' => ['data' => $data, 'type' => $type], 'uploaderId' => $uploader->id]);
+        $pdf = $upload('application/pdf', '12345678');
+        $image = $upload('image/png', '123456789');
+        $refused = self::error(fn () => $upload('application/vnd.openxmlformats-officedocument.wordprocessingml.document', '1234'));
+        self::assertSame([ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, 'uploader'], [$refused->errorCode, $refused->details['source']]);
+        $large = self::error(fn () => $upload('application/pdf', '123456789'));
+        self::assertSame([ErrorCodes::UPLOAD_TOO_LARGE, 8], [$large->errorCode, $large->details['limitBytes']]);
+        foreach (['.pdf' => [$pdf->id], 'image,application/pdf' => [$pdf->id, $image->id], 'video' => []] as $accept => $listed) {
+            self::assertEqualsCanonicalizing($listed, array_map(fn ($asset) => $asset->id, $client->assets->list(['accept' => $accept])->items), $accept);
+            $found = $client->assets->search(['query' => 'file', 'accept' => $accept])->items;
+            self::assertEqualsCanonicalizing($listed, array_map(fn ($item) => $item->asset->id, $found), $accept);
+        }
+        self::assertNotSame('', $client->clientTokens->sign(['read' => ['accept' => 'image,video/mp4,.pdf']])->token);
+        foreach (['images', implode(',', array_map(fn (int $index) => "image/x$index", range(1, 21)))] as $accept) {
+            self::error(fn () => $client->clientTokens->sign(['read' => ['accept' => $accept]]));
+        }
+    }
+
     public function testSettingsAndMetadataFieldsShareARevisionThatOnlyARealChangeBumps(): void
     {
         $mock = new MockServerClient();

@@ -60,7 +60,8 @@ public data class ComposerSubmission(
 
 /**
  * A native text and media composer for posts, messages, and forms. Uploads attachments directly
- * through an uploader when [uploaderId] is given, or hands text and files to [onSubmit].
+ * through an uploader when [uploaderId] is given, or hands text and files to [onSubmit]. [accept] lists
+ * the file types to offer: asset types, MIME types or extensions, such as `image`, `video/mp4` or `.pdf`.
  */
 @Composable
 public fun CalmLensComposer(

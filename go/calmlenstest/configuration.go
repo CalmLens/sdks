@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"calmlens.com/go/calmlens"
+	"calmlens.com/go/calmlens/internal/contract"
 )
 
 // configurationStore holds the project's uploaders by key, its settings as last sent and its
@@ -41,21 +42,57 @@ func orDefault(value, fallback any) any {
 	return value
 }
 
-// uniqueList is a list without repeats in the order sent, or null when it is empty or absent.
-func uniqueList(value any) any {
+// normalFileType is a file type as the API stores it: trimmed and lower-case.
+func normalFileType(value string) string { return strings.ToLower(strings.TrimSpace(value)) }
+
+// uniqueFileTypes is a list of file types as the API stores it: without repeats in the order sent,
+// or null when it is empty or absent.
+func uniqueFileTypes(value any) any {
 	list, _ := value.([]any)
 	if len(list) == 0 {
 		return nil
 	}
-	seen := map[string]bool{}
 	unique := []any{}
 	for _, item := range list {
-		if name := text(item); !seen[name] {
-			seen[name] = true
-			unique = append(unique, item)
+		if fileType := normalFileType(text(item)); !slices.Contains(unique, any(fileType)) {
+			unique = append(unique, fileType)
 		}
 	}
 	return unique
+}
+
+// settingsByType is an uploader's settings by file type as the API stores them: types without
+// settings are dropped, and none at all is null.
+func settingsByType(value any) any {
+	types, isObject := value.(map[string]any)
+	if !isObject {
+		return value
+	}
+	kept := map[string]any{}
+	for kind, settings := range types {
+		if object, ok := settings.(map[string]any); !ok || len(object) > 0 {
+			kept[normalFileType(kind)] = settings
+		}
+	}
+	if len(kept) == 0 {
+		return nil
+	}
+	return kept
+}
+
+// uploaderSizeLimit is the largest upload of content type mime the uploader accepts: the limit of
+// the closest file type with one, else the uploader's own, or 0 for none.
+func uploaderSizeLimit(uploader calmlens.JSON, mime string) float64 {
+	limits := map[string]float64{}
+	for fileType, settings := range asJSON(uploader["byType"]) {
+		if limit := number(asJSON(settings)["maxSizeInBytes"]); limit > 0 {
+			limits[fileType] = limit
+		}
+	}
+	if limit, ok := contract.LargestByFileType(limits, mime); ok {
+		return limit
+	}
+	return number(uploader["maxSizeInBytes"])
 }
 
 // listUploaders pages the project's uploaders, or with projectId one project's, oldest first unless
@@ -107,8 +144,9 @@ func (m *MockServerClient) parseUploaderDefinition(definition map[string]any, pa
 		"name":                name,
 		"access":              orDefault(definition["access"], string(calmlens.UploaderAccessToken)),
 		"enabled":             orDefault(definition["enabled"], true),
-		"allowedContentTypes": uniqueList(definition["allowedContentTypes"]),
+		"allowedContentTypes": uniqueFileTypes(definition["allowedContentTypes"]),
 		"maxSizeInBytes":      definition["maxSizeInBytes"],
+		"byType":              settingsByType(definition["byType"]),
 		"folderId":            definition["folderId"],
 		"policyId":            definition["policyId"],
 		"visibility":          orDefault(definition["visibility"], string(calmlens.VisibilityPrivate)),
@@ -156,7 +194,7 @@ func (m *MockServerClient) updateUploader(id string, body calmlens.JSON, now int
 		return nil, fail(calmlens.CodeUploaderNotFound)
 	}
 	if err := rejectUnknownKeys(body, "", []string{
-		"revision", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes",
+		"revision", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "byType",
 		"folderId", "policyId", "visibility", "processingOptions", "revealDecision",
 		"allowOverwrite", "dailyUploadLimit",
 	}); err != nil {
@@ -174,6 +212,7 @@ func (m *MockServerClient) updateUploader(id string, body calmlens.JSON, now int
 		"enabled":             existing["enabled"],
 		"allowedContentTypes": existing["allowedContentTypes"],
 		"maxSizeInBytes":      existing["maxSizeInBytes"],
+		"byType":              existing["byType"],
 		"folderId":            existing["folderId"],
 		"policyId":            existing["policyId"],
 		"visibility":          existing["visibility"],
@@ -183,7 +222,7 @@ func (m *MockServerClient) updateUploader(id string, body calmlens.JSON, now int
 		"dailyUploadLimit":    existing["dailyUploadLimit"],
 	}
 	for _, fieldKey := range []string{
-		"name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes",
+		"name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "byType",
 		"folderId", "policyId", "visibility", "processingOptions", "revealDecision",
 		"allowOverwrite", "dailyUploadLimit",
 	} {
@@ -317,12 +356,12 @@ func (m *MockServerClient) applyUploader(options calmlens.JSON, hasContent bool,
 	}
 	if hasContent {
 		allowed, _ := uploader["allowedContentTypes"].([]any)
-		if len(allowed) > 0 && !acceptedByUploader(text(options["name"]), mime, allowed) {
+		if len(allowed) > 0 && !acceptedByUploader(mime, allowed) {
 			failure := fail(calmlens.CodeUploadUnsupportedType).(*apiError)
 			failure.details = calmlens.JSON{"source": "uploader", "contentType": mime, "allowedContentTypes": allowed}
 			return nil, failure
 		}
-		if limit := number(uploader["maxSizeInBytes"]); limit > 0 && float64(size) > limit {
+		if limit := uploaderSizeLimit(uploader, mime); limit > 0 && float64(size) > limit {
 			failure := fail(calmlens.CodeUploadTooLarge).(*apiError)
 			failure.details = calmlens.JSON{"limitBytes": limit, "source": "uploader"}
 			return nil, failure
@@ -341,22 +380,9 @@ func (m *MockServerClient) applyUploader(options calmlens.JSON, hasContent bool,
 	return applied, nil
 }
 
-// acceptedByUploader reads an uploader's allowed types as the browser's file accept patterns: a
-// wildcard, a type family such as image/*, a file extension or an exact type.
-func acceptedByUploader(name, mime string, allowed []any) bool {
-	name, mime = strings.ToLower(name), strings.ToLower(mime)
-	return slices.ContainsFunc(allowed, func(value any) bool {
-		pattern := strings.ToLower(strings.TrimSpace(text(value)))
-		switch {
-		case pattern == "*", pattern == "*/*":
-			return true
-		case strings.HasSuffix(pattern, "/*"):
-			return strings.HasPrefix(mime, strings.TrimSuffix(pattern, "*"))
-		case strings.HasPrefix(pattern, "."):
-			return strings.HasSuffix(name, pattern)
-		}
-		return mime == pattern
-	})
+// acceptedByUploader reports whether content type mime is of one of an uploader's allowed file types.
+func acceptedByUploader(mime string, allowed []any) bool {
+	return slices.ContainsFunc(allowed, func(fileType any) bool { return contract.MatchesFileType(text(fileType), mime) })
 }
 
 // uploaderRoute answers GET, PATCH and DELETE on /uploaders/:id.

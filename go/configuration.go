@@ -32,11 +32,15 @@ type Uploader struct {
 	Access UploaderAccess `json:"access"`
 	// Enabled is whether the uploader accepts uploads.
 	Enabled bool `json:"enabled"`
-	// AllowedContentTypes are the MIME types the uploader accepts, such as "image/*"; nil accepts
-	// any supported type.
+	// AllowedContentTypes are the file types the uploader accepts, in any mix of asset types, MIME
+	// types and extensions, such as "image", "image/png" or ".pdf"; nil accepts any supported type.
 	AllowedContentTypes []string `json:"allowedContentTypes"`
 	// MaxSizeInBytes is the largest upload the uploader accepts; nil uses the standard limits.
 	MaxSizeInBytes *int64 `json:"maxSizeInBytes"`
+	// ByType holds settings by file type, such as "video" and ".pdf", used instead of the uploader's
+	// own for uploads of that type: each key is an asset type, a MIME type or an extension, and the
+	// closest one to the file applies. Nil uses the uploader's for every type.
+	ByType map[string]UploaderTypeSettings `json:"byType"`
 	// FolderID is the folder uploads go into; nil uses the project's default folder, or the project's root without one.
 	FolderID *string `json:"folderId"`
 	// PolicyID is the moderation policy for uploads through the uploader; nil uses the project's.
@@ -57,6 +61,14 @@ type Uploader struct {
 	// UpdatedAt is when it last changed; nil when the API leaves it out.
 	UpdatedAt *int64 `json:"updatedAt,omitempty"`
 	APIResource
+}
+
+// UploaderTypeSettings are an uploader's settings for one file type. A field left nil uses the
+// uploader's own.
+type UploaderTypeSettings struct {
+	responseJSON
+	// MaxSizeInBytes is the largest upload of this type the uploader accepts.
+	MaxSizeInBytes *int64 `json:"maxSizeInBytes,omitempty"`
 }
 
 // ListUploadersOptions selects a page of the project's uploaders. Cursor is the previous
@@ -92,11 +104,15 @@ type UploaderDefinition struct {
 	Access UploaderAccess `json:"access"`
 	// Enabled is whether the uploader accepts uploads (default true).
 	Enabled *bool `json:"enabled"`
-	// AllowedContentTypes are the MIME types the uploader accepts, such as "image/*". Empty accepts
-	// any supported type.
+	// AllowedContentTypes are the file types the uploader accepts, in any mix of asset types, MIME
+	// types and extensions, such as "image", "image/png" or ".pdf". Empty accepts any supported type.
 	AllowedContentTypes []string `json:"allowedContentTypes"`
 	// MaxSizeInBytes is the largest upload the uploader accepts; nil uses the standard limits.
 	MaxSizeInBytes *int64 `json:"maxSizeInBytes"`
+	// ByType holds settings by file type, such as "video" and ".pdf", used instead of the uploader's
+	// own for uploads of that type: each key is an asset type, a MIME type or an extension, and the
+	// closest one to the file applies. Nil uses the uploader's for every type.
+	ByType map[string]UploaderTypeSettings `json:"byType"`
 	// FolderID is the folder uploads go into; unset or null uses the project's default folder, or the project's root without one.
 	FolderID Patch[string] `json:"folderId"`
 	// PolicyID is the moderation policy for uploads through the uploader; unset or null uses the
@@ -123,11 +139,11 @@ func (d UploaderDefinition) MarshalJSON() ([]byte, error) {
 	if d.Revision != nil {
 		body["revision"] = *d.Revision
 	}
-	putUploaderCreateFields(body, d.Access, d.Enabled, d.AllowedContentTypes, d.MaxSizeInBytes, d.FolderID, d.PolicyID, d.Visibility, d.ProcessingOptions, d.RevealDecision, d.AllowOverwrite, d.DailyUploadLimit)
+	putUploaderCreateFields(body, d.Access, d.Enabled, d.AllowedContentTypes, d.MaxSizeInBytes, d.ByType, d.FolderID, d.PolicyID, d.Visibility, d.ProcessingOptions, d.RevealDecision, d.AllowOverwrite, d.DailyUploadLimit)
 	return json.Marshal(body)
 }
 
-func putUploaderCreateFields(body map[string]any, access UploaderAccess, enabled *bool, allowed []string, maxSize *int64, folderID, policyID Patch[string], visibility Visibility, processing *ProcessingOptions, revealDecision, allowOverwrite *bool, dailyLimit *int) {
+func putUploaderCreateFields(body map[string]any, access UploaderAccess, enabled *bool, allowed []string, maxSize *int64, byType map[string]UploaderTypeSettings, folderID, policyID Patch[string], visibility Visibility, processing *ProcessingOptions, revealDecision, allowOverwrite *bool, dailyLimit *int) {
 	if access != "" {
 		body["access"] = access
 	}
@@ -139,6 +155,9 @@ func putUploaderCreateFields(body map[string]any, access UploaderAccess, enabled
 	}
 	if maxSize != nil {
 		body["maxSizeInBytes"] = *maxSize
+	}
+	if byType != nil {
+		body["byType"] = byType
 	}
 	folderID.put(body, "folderId")
 	policyID.put(body, "policyId")
@@ -168,6 +187,7 @@ type CreateUploaderOptions struct {
 	Enabled             *bool
 	AllowedContentTypes []string
 	MaxSizeInBytes      *int64
+	ByType              map[string]UploaderTypeSettings
 	FolderID            Patch[string]
 	PolicyID            Patch[string]
 	Visibility          Visibility
@@ -181,12 +201,13 @@ type CreateUploaderOptions struct {
 // MarshalJSON encodes the request body with only the fields that are set.
 func (o CreateUploaderOptions) MarshalJSON() ([]byte, error) {
 	body := map[string]any{"key": o.Key, "name": o.Name}
-	putUploaderCreateFields(body, o.Access, o.Enabled, o.AllowedContentTypes, o.MaxSizeInBytes, o.FolderID, o.PolicyID, o.Visibility, o.ProcessingOptions, o.RevealDecision, o.AllowOverwrite, o.DailyUploadLimit)
+	putUploaderCreateFields(body, o.Access, o.Enabled, o.AllowedContentTypes, o.MaxSizeInBytes, o.ByType, o.FolderID, o.PolicyID, o.Visibility, o.ProcessingOptions, o.RevealDecision, o.AllowOverwrite, o.DailyUploadLimit)
 	return json.Marshal(body)
 }
 
 // UpdateUploaderOptions updates an existing uploader. Fields left unset are unchanged; Null
-// clears a nullable field. Send Revision to refuse concurrent edits.
+// clears a nullable field. ByType replaces the settings for every file type. Send Revision to
+// refuse concurrent edits.
 type UpdateUploaderOptions struct {
 	UploaderID          string `json:"uploaderId"`
 	Revision            *int
@@ -195,6 +216,7 @@ type UpdateUploaderOptions struct {
 	Enabled             *bool
 	AllowedContentTypes Patch[[]string]
 	MaxSizeInBytes      Patch[int64]
+	ByType              Patch[map[string]UploaderTypeSettings]
 	FolderID            Patch[string]
 	PolicyID            Patch[string]
 	Visibility          Visibility
@@ -222,6 +244,7 @@ func (o UpdateUploaderOptions) MarshalJSON() ([]byte, error) {
 	}
 	o.AllowedContentTypes.put(body, "allowedContentTypes")
 	o.MaxSizeInBytes.put(body, "maxSizeInBytes")
+	o.ByType.put(body, "byType")
 	o.FolderID.put(body, "folderId")
 	o.PolicyID.put(body, "policyId")
 	if o.Visibility != "" {

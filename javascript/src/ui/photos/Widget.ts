@@ -2,6 +2,7 @@ import { html, nothing, type TemplateResult } from "lit-html";
 import { repeat } from "lit-html/directives/repeat.js";
 import { createUploadController } from "../BrowserUpload";
 import { extractDroppedFiles, handleFileDragOver, hasDroppedFiles } from "../DragDrop";
+import { toInputAccept } from "../FileAccept";
 import type { IconName } from "../Icons";
 import {
   type CalmLensMessages,
@@ -45,6 +46,7 @@ type UploadOptions = Pick<
   | "getToken"
   | "tokenUrl"
   | "accept"
+  | "maxFileSizeInBytes"
   | "maxFileSize"
   | "decisionTimeoutMs"
   | "baseUrl"
@@ -89,6 +91,7 @@ export const PHOTO_EDITOR_OPTION_NAMES = [
   "getToken",
   "tokenUrl",
   "accept",
+  "maxFileSizeInBytes",
   "maxFileSize",
   "decisionTimeoutMs",
   "baseUrl",
@@ -180,7 +183,7 @@ class PhotoEditor extends MountedWidget<PhotoEditorOptions> implements PhotoEdit
       getToken: o.getToken,
       tokenUrl: o.tokenUrl,
       accept: o.accept ?? "image/*",
-      maxFileSize: o.maxFileSize,
+      maxFileSizeInBytes: o.maxFileSizeInBytes ?? o.maxFileSize,
       decisionTimeoutMs: o.decisionTimeoutMs,
       baseUrl: o.baseUrl,
       cdnBaseUrl: o.cdnBaseUrl,
@@ -394,13 +397,13 @@ class PhotoEditor extends MountedWidget<PhotoEditorOptions> implements PhotoEdit
   }
 
   protected template(): TemplateResult {
-    const { label, disabled, accept, maxFileSize } = this.options;
+    const { label, disabled, accept, maxFileSize, maxFileSizeInBytes = maxFileSize } = this.options;
     const text = this.#text;
     const messages = resolveMessages(this.options.messages as Partial<CalmLensMessages>);
     const photos = this.#photos;
     const snapshot = this.#controller.getSnapshot();
     const free = Math.max(0, this.#max - photos.length - snapshot.items.length);
-    const { notice } = describeUploader(snapshot, { multiple: true, maxFileSize }, messages);
+    const { notice } = describeUploader(snapshot, { multiple: true, maxFileSizeInBytes }, messages);
     const problem = this.#error || notice;
     return html`
       <ul
@@ -442,7 +445,7 @@ class PhotoEditor extends MountedWidget<PhotoEditorOptions> implements PhotoEdit
       </ul>
       <input
         type="file"
-        accept=${accept ?? "image/*"}
+        accept=${toInputAccept(accept) ?? "image/*"}
         multiple
         hidden
         tabindex="-1"

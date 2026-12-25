@@ -203,6 +203,7 @@ public data class ChatComposerOptions(
   public val maxLength: Int? = null,
   /** Whether it takes files. */
   public val attachments: Boolean = false,
+  /** The file types to offer: asset types, MIME types or extensions, such as `image`, `video/mp4` or `.pdf`. */
   public val accept: List<String> = listOf("image/*", "video/*"),
   public val multiple: Boolean = true,
   public val maxFiles: Int = 4,

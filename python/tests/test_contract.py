@@ -41,6 +41,7 @@ from calmlens import _mock_classification, _signed_test_inputs
 from calmlens import errors as errors_module
 from calmlens._mock_text_links import text_links
 from calmlens._option_keys import NULLABLE_OPTION_KEYS
+from calmlens._file_types import is_file_type, largest_by_file_type, matches_file_type
 from calmlens.client import _check_transform_options, _is_accepted_upload_mime_type, _serialize_transform
 from calmlens.testing import MockCalmLensServerClient, create_mock_api_key, sign_client_token
 from calmlens.testing import _InvalidSelector, _parse_transform_selector
@@ -573,6 +574,22 @@ class UploadMimeTypeTests(unittest.TestCase):
                                  ("upload/unsupported-type", 415, 1))
                 # The mock API's check, which refuses it as the API does.
                 self.assertFalse(_is_accepted_upload_mime_type(mime_type))
+
+    def test_matches_file_types_as_the_api_does(self) -> None:
+        cases = self.fixture["fileTypes"]
+        for case in cases["matches"]:
+            with self.subTest(case["type"]):
+                self.assertTrue(is_file_type(case["type"]))
+                self.assertEqual([kind for kind in cases["contentTypes"] if matches_file_type(case["type"], kind)],
+                                 case["contentTypes"])
+        self.assertEqual([value for value in cases["invalid"] if is_file_type(value)], [])
+
+    def test_the_closest_file_type_sets_the_limit(self) -> None:
+        cases = self.fixture["fileTypes"]
+        for order in (1, -1):
+            limits = [*list(cases["limits"].items())[::order], ("image/png", None)]
+            self.assertEqual({kind: largest_by_file_type(limits, kind) for kind in cases["contentTypes"]},
+                             cases["limitByContentType"])
 
 
 # ---- client-cases.json ------------------------------------------------------------------------

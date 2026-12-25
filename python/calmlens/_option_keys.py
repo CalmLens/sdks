@@ -29,6 +29,6 @@ NULLABLE_OPTION_KEYS: Dict[str, FrozenSet[str]] = {
     "text.classify": frozenset({"altText", "authorId", "context", "externalId", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "tags", "uploaderId", "visibility"}),
     "threads.create": frozenset({"premoderation", "title", "url"}),
     "threads.update": frozenset({"premoderation", "title", "url"}),
-    "uploaders.create": frozenset({"allowedContentTypes", "dailyUploadLimit", "folderId", "maxSizeInBytes", "policyId", "processingOptions"}),
-    "uploaders.update": frozenset({"allowedContentTypes", "dailyUploadLimit", "folderId", "maxSizeInBytes", "policyId", "processingOptions"}),
+    "uploaders.create": frozenset({"allowedContentTypes", "byType", "dailyUploadLimit", "folderId", "maxSizeInBytes", "policyId", "processingOptions"}),
+    "uploaders.update": frozenset({"allowedContentTypes", "byType", "dailyUploadLimit", "folderId", "maxSizeInBytes", "policyId", "processingOptions"}),
 }

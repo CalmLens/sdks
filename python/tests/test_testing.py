@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 from calmlens.client import TransportRequest
 
 from calmlens import CalmLensAPIError, CalmLensError, CalmLensTimeoutError, CalmLensConnectionError, error_codes
-from calmlens import AssetHistoryDecided, CalmLensBadRequestError, CalmLensInvalidArgumentError
+from calmlens import Asset, AssetHistoryDecided, CalmLensBadRequestError, CalmLensInvalidArgumentError
 from calmlens.testing import MOCK_API_KEY_ID, MockCalmLensServerClient, create_mock_api_key, default_moderate, mock_decision, sign_client_token
 from calmlens.testing import generate_test_text_code, allowed_test_input_qualifiers
 from wire import to_json
@@ -1228,6 +1228,56 @@ class MockProjectConfigurationTests(unittest.TestCase):
         self.assertEqual((queued["type"], queued["uploaderId"]), ("plaintext-document", preset["id"]))
         uploaded = [event for event in self.client.events.iter(since=0) if event["type"] == "asset.uploaded"]
         self.assertEqual([event["resource"]["id"] for event in uploaded], [queued["id"]])
+
+    def test_an_uploaders_settings_by_type_are_stored_without_empty_ones(self) -> None:
+        by_type = {"image": {"max_size_in_bytes": 4}, "audio": {"max_size_in_bytes": 8}, "video": {}}
+        created = self.client.uploaders.create(key="media", name="Media", by_type=by_type)
+        self.assertEqual(created.to_dict()["byType"], {"image": {"maxSizeInBytes": 4}, "audio": {"maxSizeInBytes": 8}})
+        self.assertEqual(created.by_type["image"].max_size_in_bytes, 4)
+        # The same settings in another order are no change.
+        reordered = dict(reversed(by_type.items()))
+        self.assertEqual(self.client.uploaders.update(uploader_id=created.id, by_type=reordered).revision, 1)
+        self.assertEqual(self.client.uploaders.update(uploader_id=created.id, name="Files").by_type, created.by_type)
+        self.assertIsNone(self.client.uploaders.update(uploader_id=created.id, by_type={}).by_type)
+        for refused, code in (({"website": {}}, "validation/invalid-value"), ({".pdf": {"maxSize": 4}}, "validation/unknown-field")):
+            with self.assertRaises(CalmLensAPIError) as raised:
+                self.client.uploaders.update(uploader_id=created.id, by_type=refused)
+            self.assertEqual(raised.exception.details["issues"][0]["code"], code)
+        # JSON is held to the plain text limit, and an Office file to the document one.
+        self.client.uploaders.update(uploader_id=created.id, by_type={
+            "plaintext-document": {"max_size_in_bytes": 4}, "multimedia-document": {"max_size_in_bytes": 6}})
+        for mime, limit in (("application/json", 4), ("application/msword", 6)):
+            with self.assertRaises(CalmLensAPIError) as raised:
+                self.client.assets.create(name="file", content={"data": b"12345678", "type": mime}, uploader_id=created.id)
+            self.assertEqual((raised.exception.code, raised.exception.details),
+                             (error_codes.UPLOAD_TOO_LARGE, {"limitBytes": limit, "source": "uploader"}))
+
+    def test_an_uploader_takes_file_types_and_the_closest_ones_limit(self) -> None:
+        uploader = self.client.uploaders.create(key="files", name="Files", allowed_content_types=["image", ".PDF"], by_type={
+            "multimedia-document": {"max_size_in_bytes": 4}, ".pdf": {"max_size_in_bytes": 8}})
+
+        def upload(mime: str, data: bytes) -> Asset:
+            # The name says nothing of the type: the content type decides.
+            return self.client.assets.create(name="file.pdf", content={"data": data, "type": mime}, uploader_id=uploader.id)
+        pdf = upload("application/pdf", b"12345678")
+        image = upload("image/png", b"123456789")
+        with self.assertRaises(CalmLensAPIError) as raised:
+            upload("application/vnd.openxmlformats-officedocument.wordprocessingml.document", b"1234")
+        self.assertEqual((raised.exception.code, raised.exception.details["source"]), (error_codes.UPLOAD_UNSUPPORTED_TYPE, "uploader"))
+        with self.assertRaises(CalmLensAPIError) as raised:
+            upload("application/pdf", b"123456789")
+        self.assertEqual((raised.exception.code, raised.exception.details["limitBytes"]), (error_codes.UPLOAD_TOO_LARGE, 8))
+        for accept, listed in ((".pdf", {pdf.id}), ("image,application/pdf", {pdf.id, image.id}), ("video", set())):
+            with self.subTest(accept):
+                self.assertEqual({asset.id for asset in self.client.assets.iter(accept=accept)}, listed)
+                found = self.client.assets.search(query="file", accept=accept).items
+                self.assertEqual({item.asset.id for item in found}, listed)
+        for refused in ("images", ",".join(f"image/x{index}" for index in range(21))):
+            with self.assertRaises(CalmLensAPIError):
+                self.client.assets.list(accept=refused)
+            with self.assertRaises(CalmLensInvalidArgumentError):
+                self.client.client_tokens.sign(read={"accept": refused})
+        self.assertTrue(self.client.client_tokens.sign(read={"accept": "image,video/mp4,.pdf"}).token)
 
     def test_presets_page_oldest_first_unless_sorted(self) -> None:
         keys = ["first", "second", "third"]

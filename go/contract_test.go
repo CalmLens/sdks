@@ -20,6 +20,7 @@ import (
 	"io"
 	"net/http"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -163,6 +164,75 @@ func TestUploadMimeTypesContract(t *testing.T) {
 				t.Fatalf("the mock API's check accepts %s", mimeType)
 			}
 		})
+	}
+}
+
+// Each of the shared file types matches exactly the content types the API's own matching gives it,
+// the invalid ones are refused, and a content type takes the limit of its closest type.
+func TestFileTypesContract(t *testing.T) {
+	cases := fixtures.Read[struct {
+		FileTypes struct {
+			Matches []struct {
+				Type         string
+				ContentTypes []string
+			}
+			ContentTypes, Invalid []string
+			Limits                map[string]float64
+			LimitByContentType    map[string]*float64
+		}
+	}](t, "upload-mime-types.json").FileTypes
+	if len(cases.Matches) == 0 || len(cases.ContentTypes) == 0 || len(cases.Invalid) == 0 || len(cases.LimitByContentType) == 0 {
+		t.Fatal("upload-mime-types.json lacks file type cases")
+	}
+	for _, c := range cases.Matches {
+		if !isFileType(c.Type) {
+			t.Errorf("%q isn't a file type", c.Type)
+		}
+		for _, contentType := range cases.ContentTypes {
+			if got, want := matchesFileType(c.Type, contentType), slices.Contains(c.ContentTypes, contentType); got != want {
+				t.Errorf("%q matches %q: %t, want %t", c.Type, contentType, got, want)
+			}
+		}
+	}
+	for _, value := range cases.Invalid {
+		if isFileType(value) {
+			t.Errorf("%q is a file type", value)
+		}
+	}
+	for contentType, want := range cases.LimitByContentType {
+		got, ok := largestByFileType(cases.Limits, contentType)
+		if ok != (want != nil) || ok && got != *want {
+			t.Errorf("limit of %q: %v %t, want %v", contentType, got, ok, want)
+		}
+	}
+}
+
+// Read.Accept takes any mix of file types, at most 20 different ones and 500 characters.
+func TestClientTokenAcceptFileTypes(t *testing.T) {
+	distinct := func(count int) string {
+		types := []string{}
+		for i := range count {
+			types = append(types, fmt.Sprintf("image/x-%d", i))
+		}
+		return strings.Join(types, ",")
+	}
+	for accept, valid := range map[string]bool{
+		"image, Video/MP4,.PDF":             true,
+		"plaintext-document":                true,
+		distinct(20):                        true,
+		distinct(20) + ",image/x-0":         true,
+		distinct(21):                        false,
+		"image/" + strings.Repeat("a", 494): true,
+		"image/" + strings.Repeat("a", 495): false,
+		"image,.zip":                        false,
+		"images":                            false,
+		"*/*":                               false,
+		" , ":                               false,
+	} {
+		_, err := signClientToken("clsk_test_key", "project-1", SignClientTokenOptions{Read: &ClientTokenReadOptions{Accept: &accept}}, time.UnixMilli(0), "n")
+		if valid && err != nil || !valid && CodeOf(err) != CodeSDKInvalidArgument {
+			t.Errorf("accept %q: %v, want valid %t", accept, err, valid)
+		}
 	}
 }
 

@@ -1692,12 +1692,13 @@ final class FakeAPI: @unchecked Sendable {
     }
     // Like the API: the query schema is checked before the filter.
     _ = try pageQuery(query)
+    let acceptedTypes = try acceptedTypes(query)
     let uploaderId = query["uploaderId"].string
     let listed = projectAssets().filter { item in
       item["trashedAt"].truthy == trashed && !item["replacedByAssetId"].truthy && fromUploader(item, query)
-        && (!trashed || grants.isEmpty || permits("assets:trash", item["folderId"].string))
+        && isAccepted(item, acceptedTypes) && (!trashed || grants.isEmpty || permits("assets:trash", item["folderId"].string))
     }
-    let scope = J([J(projectId), query["filter"], J(trashed), J(uploaderId)]).jsonText
+    let scope = J([J(projectId), query["filter"], J(trashed), J(uploaderId), query["accept"]]).jsonText
     return try page(try RSQL.filter(listed, query["filter"].string), query, scope)
   }
 

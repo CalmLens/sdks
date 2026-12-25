@@ -25,6 +25,8 @@ export {
   pickAssetSource,
 } from "./Asset";
 export { createUploadController } from "./BrowserUpload";
+export type { FileType, UploadOptionsByType, UploadTypeOptions } from "./FileAccept";
+export { isFileAccepted, toInputAccept } from "./FileAccept";
 export type { IconName, WidgetIcons } from "./Icons";
 export { ICON_ATTRIBUTES, ICONS, iconPath, mergeIcons, OUTCOME_ICONS } from "./Icons";
 export type { ImageOptions, ImageView } from "./Image";
@@ -57,6 +59,7 @@ export { CALMLENS_THEME, resolveTheme } from "./Theme";
 export type {
   CalmLensProvidedOptions,
   CalmLensUpload,
+  CropOptions,
   CustomUploadContext,
   CustomUploadResult,
   UploadClient,
@@ -68,7 +71,6 @@ export type {
   UploadStage,
 } from "./UploadController";
 export {
-  isFileAccepted,
   UploadController,
   withProvidedOptions,
 } from "./UploadController";

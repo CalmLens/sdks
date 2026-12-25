@@ -49,7 +49,7 @@ export const signClientTokenWithApiKey = async (
         (typeof read.accept !== "string" || !parseClientTokenAccept(read.accept))
       ) {
         throw invalidArgument(
-          "read.accept must be comma-separated MIME types or patterns such as image/* or video/mp4",
+          "read.accept must be comma-separated file types such as image, video/mp4 or .pdf",
         );
       }
       readClaims = {

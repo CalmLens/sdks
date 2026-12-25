@@ -15,11 +15,11 @@ export const mount = (target: HTMLElement) => {
   target.innerHTML = `
     <section class="panel">
       <h2>Upload</h2>
-      <calmlens-uploader token-url="/api/upload-token" accept="${ACCEPT}" max-file-size="${MAX_FILE_SIZE}"></calmlens-uploader>
+      <calmlens-uploader token-url="/api/upload-token" accept="${ACCEPT}" max-file-size-in-bytes="${MAX_FILE_SIZE}"></calmlens-uploader>
     </section>
     <section class="panel">
       <h2>Composer</h2>
-      <calmlens-composer token-url="/api/upload-token" accept="${ACCEPT}" max-file-size="${MAX_FILE_SIZE}"></calmlens-composer>
+      <calmlens-composer token-url="/api/upload-token" accept="${ACCEPT}" max-file-size-in-bytes="${MAX_FILE_SIZE}"></calmlens-composer>
       <p class="composer-status caption" hidden></p>
     </section>
     <section class="panel">

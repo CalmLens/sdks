@@ -6,6 +6,7 @@ import com.calmlens.internal.ClientAccess.TransformSelector;
 import com.calmlens.internal.Attempts;
 import com.calmlens.internal.ErrorTags;
 import com.calmlens.internal.CdnUrls;
+import com.calmlens.internal.FileTypes;
 import com.calmlens.internal.JdkHttpTransport;
 import com.calmlens.internal.Json;
 import com.calmlens.internal.Sleeper;
@@ -175,10 +176,6 @@ public final class CalmLensServerClient implements AutoCloseable {
   public static final int DEFAULT_CLIENT_TOKEN_EXPIRES_IN_SECONDS = 600;
   /** The longest a client token lasts, in seconds: 1 hour. */
   public static final int MAX_CLIENT_TOKEN_EXPIRES_IN_SECONDS = 3600;
-  private static final int CLIENT_TOKEN_ACCEPT_MAX_LENGTH = 500;
-  private static final int CLIENT_TOKEN_ACCEPT_MAX_TYPES = 20;
-  private static final Pattern CLIENT_TOKEN_MIME_PATTERN =
-      Pattern.compile("^[a-z0-9][a-z0-9!#$&^_.+-]*/(\\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$");
   /** {@code assets.waitForDecision}'s timeout when none is given. */
   public static final Duration DEFAULT_DECISION_TIMEOUT = Duration.ofSeconds(60);
   /**
@@ -2058,18 +2055,6 @@ public final class CalmLensServerClient implements AutoCloseable {
     return query < 0 || query == url.length() - 1 ? path + "?" + param : url + "&" + param;
   }
 
-  /** Whether {@code accept} is 1 to 20 comma-separated MIME types or patterns. */
-  static boolean isClientTokenAccept(String accept) {
-    if (accept == null || accept.length() > CLIENT_TOKEN_ACCEPT_MAX_LENGTH) return false;
-    java.util.Set<String> types = new java.util.LinkedHashSet<>();
-    for (String entry : accept.split(",", -1)) {
-      String trimmed = entry.strip().toLowerCase(Locale.ROOT);
-      if (!trimmed.isEmpty()) types.add(trimmed);
-    }
-    if (types.isEmpty() || types.size() > CLIENT_TOKEN_ACCEPT_MAX_TYPES) return false;
-    return types.stream().allMatch(type -> CLIENT_TOKEN_MIME_PATTERN.matcher(type).matches());
-  }
-
   /**
    * Signs a {@code clct_…} client token at {@code now} (epoch milliseconds) with {@code nonce}:
    * {@code clct_}, base64url claims, and the hex HMAC-SHA256 of {@code calmlens-client-token:v1:}
@@ -2090,8 +2075,8 @@ public final class CalmLensServerClient implements AutoCloseable {
       readFolderId = read.getFolderId().orElse(null);
       if (readFolderId != null) id(readFolderId);
       readAccept = read.getAccept().orElse(null);
-      if (readAccept != null && !isClientTokenAccept(readAccept))
-        throw argument("read.accept must be comma-separated MIME types or patterns such as image/* or video/mp4");
+      if (readAccept != null && FileTypes.parseAccept(readAccept) == null)
+        throw argument("read.accept must be comma-separated file types such as image, video/mp4 or .pdf");
     }
 
     ClientTokenSignParams.UploadOptions upload = options.getUpload().orElse(null);

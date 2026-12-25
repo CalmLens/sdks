@@ -58,7 +58,7 @@ extension FakeAPI {
   func parseUploaderDefinition(_ definition: J, _ path: String, allowRevision: Bool) throws -> J {
     if !definition.isObject { try invalid("validation/invalid-type", path, definition) }
     var allowedKeys = [
-      "key", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "folderId", "policyId",
+      "key", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "byType", "folderId", "policyId",
       "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit",
     ]
     if allowRevision { allowedKeys.append("revision") }
@@ -104,7 +104,7 @@ extension FakeAPI {
   func updateUploader(_ uploaderId: String, _ json: J) throws -> J {
     let existing = try findUploaderById(uploaderId)
     try rejectUnknownKeys(json, "", [
-      "revision", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "folderId", "policyId",
+      "revision", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "byType", "folderId", "policyId",
       "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit",
     ])
     if json.has("revision") {
@@ -114,11 +114,11 @@ extension FakeAPI {
       }
     }
     let merged = existing.slice([
-      "key", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "folderId", "policyId",
+      "key", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "byType", "folderId", "policyId",
       "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit",
     ])
     for key in [
-      "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "folderId", "policyId",
+      "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "byType", "folderId", "policyId",
       "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit",
     ] where json.has(key) {
       merged[key] = json[key]
@@ -159,11 +159,18 @@ extension FakeAPI {
       for item in items where !unique.contains(item) { unique.append(item) }
       return J(unique)
     }
+    // Types with no settings are dropped, and none at all is null.
+    func settingsByType() -> J {
+      let byType = definition["byType"]
+      guard byType.isObject else { return byType }
+      let kept = byType.except(byType.keys.filter { byType[$0].isObject && byType[$0].isEmpty })
+      return kept.isEmpty ? .null : kept
+    }
     return [
       "key": definition["key"], "name": definition["name"],
       "access": given("access", "token"),
       "enabled": given("enabled", true), "allowedContentTypes": list("allowedContentTypes"),
-      "maxSizeInBytes": given("maxSizeInBytes"), "folderId": given("folderId"),
+      "maxSizeInBytes": given("maxSizeInBytes"), "byType": settingsByType(), "folderId": given("folderId"),
       "policyId": given("policyId"), "visibility": given("visibility", "private"),
       "processingOptions": given("processingOptions"), "revealDecision": given("revealDecision", false),
       "allowOverwrite": given("allowOverwrite", false), "dailyUploadLimit": given("dailyUploadLimit"),
@@ -547,7 +554,7 @@ extension FakeAPI {
     let folderId = query["folderId"].string
     if let folderId { _ = try checkFolder(folderId) }
     let accept = query["accept"].string
-    let acceptPatterns = try accept.map { try parseAcceptPatterns($0) }
+    let acceptedTypes = try acceptedTypes(query)
     let decision: String? = query.has("decision") ? (query["decision"].string ?? "") : nil
     if let decision, !FakeAPI.moderationStatuses.contains(decision) {
       try invalid("validation/invalid-value", "decision", query["decision"])
@@ -577,9 +584,7 @@ extension FakeAPI {
       if let filterSubtree {
         guard let itemFolder = item["folderId"].string, filterSubtree.contains(itemFolder) else { continue }
       }
-      if let acceptPatterns, !acceptPatternsMatch(acceptPatterns, item["content"]["format"].string ?? "") {
-        continue
-      }
+      guard isAccepted(item, acceptedTypes) else { continue }
       if let decision {
         let status = item["classification"]["moderation"]["decision"].string ?? "pending"
         if status != decision { continue }
@@ -660,25 +665,18 @@ extension FakeAPI {
     return ids
   }
 
-  private func parseAcceptPatterns(_ accept: String) throws -> [String] {
-    guard jsLength(accept) <= 500 else { try invalid("validation/too-big", "accept", J(accept)) }
-    var types: [String] = []
-    for part in accept.split(separator: ",", omittingEmptySubsequences: false) {
-      let trimmed = strip(String(part)).lowercased()
-      if !trimmed.isEmpty && !types.contains(trimmed) { types.append(trimmed) }
-    }
-    let mimePattern = #"\A[a-z0-9][a-z0-9!#$&^_.+-]*/(\*|[a-z0-9][a-z0-9!#$&^_.+-]*)\z"#
-    guard (1...20).contains(types.count), types.allSatisfy({ matches($0, mimePattern) }) else {
-      try invalid("validation/invalid-format", "accept", J(accept))
-    }
+  /// The file types of the query's `accept`, or nil without one.
+  func acceptedTypes(_ query: J) throws -> [String]? {
+    guard let accept = query["accept"].string else { return nil }
+    guard jsLength(accept) <= FileTypes.maxAcceptLength else { try invalid("validation/too-big", "accept", J(accept)) }
+    guard let types = FileTypes.parseAccept(accept) else { try invalid("validation/invalid-format", "accept", J(accept)) }
     return types
   }
 
-  private func acceptPatternsMatch(_ patterns: [String], _ mimeType: String) -> Bool {
-    let type = mimeType.lowercased()
-    return patterns.contains { pattern in
-      pattern.hasSuffix("/*") ? type.hasPrefix(String(pattern.dropLast())) : type == pattern
-    }
+  /// Whether an asset is of one of `types`; any asset is when they are nil.
+  func isAccepted(_ item: J, _ types: [String]?) -> Bool {
+    guard let types else { return true }
+    return types.contains { FileTypes.matches($0, item["content"]["format"].string ?? "") }
   }
 
   /// The API's keyword score for the whole normalized query.
@@ -1021,27 +1019,19 @@ extension FakeAPI {
     let allowed = uploader["allowedContentTypes"]
     let type = fields["contentType"]
     if allowed.truthy && type.truthy
-      && !allowed.items.contains(where: { uploaderAccepts($0.string ?? "", rubyText(fields["name"]), type.string ?? "") })
+      && !allowed.items.contains(where: { FileTypes.matches($0.string ?? "", type.string ?? "") })
     {
       try fail(
         ErrorCodes.uploadUnsupportedType,
         details: ["source": "uploader", "contentType": type, "allowedContentTypes": allowed])
     }
-    let limit = uploader["maxSizeInBytes"]
+    let byType = uploader["byType"]
+    let typeLimits = Dictionary(uniqueKeysWithValues: byType.keys.map { ($0, byType[$0]["maxSizeInBytes"].int) })
+    let limit = FileTypes.largest(typeLimits, type.string ?? "").map { J($0) } ?? uploader["maxSizeInBytes"]
     let size = fields["totalSizeInBytes"].truthy ? fields["totalSizeInBytes"].double : data.map { Double($0.count) }
     if let limitValue = limit.double, let size, size > limitValue {
       try fail(ErrorCodes.uploadTooLarge, details: ["limitBytes": limit, "source": "uploader"])
     }
-  }
-
-  /// Whether an upload matches one entry of an uploader's list, such as `image/*`, `text/plain` or `.pdf`.
-  func uploaderAccepts(_ pattern: String, _ name: String, _ type: String) -> Bool {
-    let pattern = rubyStrip(pattern).lowercased()
-    if ["*", "*/*"].contains(pattern) { return true }
-    if pattern.hasSuffix("/*") { return type.lowercased().hasPrefix(String(pattern.dropLast())) }
-    if pattern.hasPrefix(".") { return name.lowercased().hasSuffix(pattern) }
-
-    return type.lowercased() == pattern
   }
 
   /// A JSON create: text as `content` or a first `part` (`{ plainText, type }`), or a URL.

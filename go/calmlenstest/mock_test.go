@@ -2578,6 +2578,137 @@ func TestMockUploadersCRUDAndConflicts(t *testing.T) {
 	}
 }
 
+func TestMockUploaderSettingsByType(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	byType := map[string]calmlens.UploaderTypeSettings{
+		"image":               {MaxSizeInBytes: calmlens.Ptr(int64(4))},
+		"video":               {},
+		"plaintext-document":  {MaxSizeInBytes: calmlens.Ptr(int64(3))},
+		"multimedia-document": {MaxSizeInBytes: calmlens.Ptr(int64(2))},
+	}
+	created, err := c.Uploaders.Create(ctx, calmlens.CreateUploaderOptions{Key: "media", Name: "Media", ByType: byType})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if limit := created.ByType["image"].MaxSizeInBytes; len(created.ByType) != 3 || limit == nil || *limit != 4 {
+		t.Fatalf("created settings: %+v", created.ByType)
+	}
+	same, err := c.Uploaders.Update(ctx, calmlens.UpdateUploaderOptions{UploaderID: created.ID, ByType: calmlens.Set(byType)})
+	if err != nil || same.Revision != 1 {
+		t.Fatalf("same settings again: %+v %v", same, err)
+	}
+	upload := func(contentType string) error {
+		_, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{
+			Name: "file", Content: &calmlens.Content{Type: contentType, Bytes: []byte("hello")}, UploaderID: &created.ID,
+		})
+		return err
+	}
+	for contentType, limit := range map[string]string{
+		"Image/PNG; q=1":                  "4",
+		"application/json; charset=utf-8": "3",
+		"application/msword":              "2",
+	} {
+		var failure *calmlens.Error
+		if err := upload(contentType); !errors.As(err, &failure) || failure.Code != calmlens.CodeUploadTooLarge ||
+			fmt.Sprint(failure.Details["limitBytes"]) != limit {
+			t.Errorf("%s over its type's limit of %s: %v", contentType, limit, err)
+		}
+	}
+	if err := upload("video/mp4"); err != nil {
+		t.Fatalf("video without a limit: %v", err)
+	}
+	cleared, err := c.Uploaders.Update(ctx, calmlens.UpdateUploaderOptions{
+		UploaderID: created.ID, ByType: calmlens.Null[map[string]calmlens.UploaderTypeSettings](),
+	})
+	if err != nil || cleared.ByType != nil || cleared.Revision != 2 {
+		t.Fatalf("cleared settings: %+v %v", cleared, err)
+	}
+}
+
+func TestMockUploaderFileTypes(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	uploader, err := c.Uploaders.Create(ctx, calmlens.CreateUploaderOptions{
+		Key: "scans", Name: "Scans", AllowedContentTypes: []string{"image", ".PDF", ".pdf"},
+		MaxSizeInBytes: calmlens.Ptr(int64(3)),
+		ByType: map[string]calmlens.UploaderTypeSettings{
+			"multimedia-document": {MaxSizeInBytes: calmlens.Ptr(int64(20))},
+			".pdf":                {MaxSizeInBytes: calmlens.Ptr(int64(5))},
+		},
+	})
+	if err != nil || !reflect.DeepEqual(uploader.AllowedContentTypes, []string{"image", ".pdf"}) {
+		t.Fatalf("created: %+v %v", uploader, err)
+	}
+	upload := func(contentType, content string) error {
+		_, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{
+			Name: "scan.pdf", Content: &calmlens.Content{Type: contentType, Bytes: []byte(content)}, UploaderID: &uploader.ID,
+		})
+		return err
+	}
+	if err := upload("application/pdf", "12345"); err != nil {
+		t.Fatalf("a PDF within its limit: %v", err)
+	}
+	if err := upload("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "1"); calmlens.CodeOf(err) != calmlens.CodeUploadUnsupportedType {
+		t.Fatalf("a .docx file: %v", err)
+	}
+	for contentType, limit := range map[string]string{"application/pdf": "5", "image/png": "3"} {
+		var failure *calmlens.Error
+		if err := upload(contentType, "123456"); !errors.As(err, &failure) || failure.Code != calmlens.CodeUploadTooLarge ||
+			fmt.Sprint(failure.Details["limitBytes"]) != limit {
+			t.Errorf("%s over its limit of %s: %v", contentType, limit, err)
+		}
+	}
+}
+
+func TestMockAcceptFiltersByFileType(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	for name, contentType := range map[string]string{
+		"scan photo": "image/png", "scan report": "application/pdf", "scan letter": "application/msword", "scan note": "text/plain",
+	} {
+		if _, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: name, Content: &calmlens.Content{Type: contentType, Bytes: []byte("x")}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for accept, want := range map[string][]string{
+		"image, .PDF":         {"scan photo", "scan report"},
+		"multimedia-document": {"scan letter", "scan report"},
+		"text/*":              {"scan note"},
+		"":                    {"scan letter", "scan note", "scan photo", "scan report"},
+	} {
+		page, err := c.Assets.List(ctx, calmlens.ListAssetsOptions{Accept: accept})
+		if err != nil {
+			t.Fatal(err)
+		}
+		found, err := c.Assets.Search(ctx, calmlens.SearchAssetsOptions{Query: "scan", Accept: accept})
+		if err != nil {
+			t.Fatal(err)
+		}
+		listed, searched := []string{}, []string{}
+		for _, asset := range page.Items {
+			listed = append(listed, asset.Name)
+		}
+		for _, item := range found.Items {
+			searched = append(searched, item.Asset.Name)
+		}
+		slices.Sort(listed)
+		slices.Sort(searched)
+		if !reflect.DeepEqual(listed, want) || !reflect.DeepEqual(searched, want) {
+			t.Errorf("accept %q lists %v and finds %v, want %v", accept, listed, searched, want)
+		}
+	}
+}
+
 func TestMockMetadataFieldsCRUDDefaultsAndAssetValidation(t *testing.T) {
 	c, err := NewServerClient(Options{})
 	if err != nil {

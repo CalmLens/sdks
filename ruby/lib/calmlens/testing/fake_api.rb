@@ -1621,11 +1621,13 @@ module CalmLens
         # Like the API: the query schema is checked before the filter.
         page_query(query)
         uploader_id = query['uploaderId']
+        accept = parse_accept(query['accept'])
         listed = project_assets.select do |item|
           !item['trashedAt'] == !trashed && !item['replacedByAssetId'] && from_uploader?(item, query) &&
+            accepts?(accept, item.dig('content', 'format')) &&
             (!trashed || @grants.empty? || permits?('assets:trash', item['folderId']))
         end
-        scope = JSON.generate([@project_id, query['filter'], trashed, uploader_id])
+        scope = JSON.generate([@project_id, query['filter'], trashed, uploader_id, accept])
         page(RSQL.filter(listed, query['filter']), query, scope)
       end
 
@@ -1801,7 +1803,7 @@ module CalmLens
       end
 
       UPLOADER_DEFINITION_KEYS = %w[
-        key name access enabled allowedContentTypes maxSizeInBytes folderId policyId visibility
+        key name access enabled allowedContentTypes maxSizeInBytes byType folderId policyId visibility
         processingOptions revealDecision allowOverwrite dailyUploadLimit
       ].freeze
       private_constant :UPLOADER_DEFINITION_KEYS
@@ -1811,6 +1813,7 @@ module CalmLens
         allowed_keys = (allow_revision ? ['revision'] : []) + UPLOADER_DEFINITION_KEYS
         reject_unknown_keys(definition, path, allowed_keys)
         check_processing_options(definition['processingOptions'], path.empty? ? 'processingOptions' : "#{path}.processingOptions")
+        check_uploader_by_type(definition['byType'], path.empty? ? 'byType' : "#{path}.byType")
         check_uploader_names(definition, path)
         values = uploader_values(definition)
         limited = ![nil, 0].include?(values['dailyUploadLimit'])
@@ -1855,14 +1858,29 @@ module CalmLens
         { 'uploaders' => plans.map { |existing, values| save_uploader(existing, values) } }
       end
 
-      # The stored values a definition sets: fields left out take their defaults.
+      def check_uploader_by_type(by_type, path)
+        return if by_type.nil?
+
+        check_object(by_type, path).each do |type, settings|
+          invalid!('validation/invalid-value', "#{path}.#{type}", settings) unless Internal::FileTypes.valid?(file_type(type))
+          reject_unknown_keys(check_object(settings, "#{path}.#{type}"), "#{path}.#{type}", %w[maxSizeInBytes])
+        end
+      end
+
+      # A file type as the API stores it.
+      def file_type(value) = value.is_a?(String) ? value.strip.downcase : value
+
+      # The stored values a definition sets: fields left out take their defaults, and file types
+      # without settings are dropped.
       def uploader_values(definition)
         given = ->(field, default = nil) { definition[field].nil? ? default : definition[field] }
-        list = ->(field) { definition[field].is_a?(Array) && !definition[field].empty? ? definition[field].uniq : nil }
+        allowed = Array(definition['allowedContentTypes']).map { |type| file_type(type) }.uniq
+        by_type = (definition['byType'] || {}).reject { |_, settings| settings.empty? }.transform_keys { |type| file_type(type) }
         { 'key' => definition['key'], 'name' => definition['name'],
           'access' => given.call('access', 'token'),
-          'enabled' => given.call('enabled', true), 'allowedContentTypes' => list.call('allowedContentTypes'),
-          'maxSizeInBytes' => given.call('maxSizeInBytes'), 'folderId' => given.call('folderId'),
+          'enabled' => given.call('enabled', true), 'allowedContentTypes' => allowed.empty? ? nil : allowed,
+          'maxSizeInBytes' => given.call('maxSizeInBytes'),
+          'byType' => by_type.empty? ? nil : by_type, 'folderId' => given.call('folderId'),
           'policyId' => given.call('policyId'), 'visibility' => given.call('visibility', 'private'),
           'processingOptions' => given.call('processingOptions'), 'revealDecision' => given.call('revealDecision', false),
           'allowOverwrite' => given.call('allowOverwrite', false), 'dailyUploadLimit' => given.call('dailyUploadLimit') }
@@ -2151,7 +2169,7 @@ module CalmLens
         mode = query.fetch('mode', 'hybrid')
         invalid!('validation/invalid-value', 'mode', mode) unless %w[keyword semantic hybrid].include?(mode)
         subtree = search_folder_subtree(query['folderId'])
-        accept = parse_accept_patterns(query['accept'])
+        accept = parse_accept(query['accept'])
         decision = query['decision']
         invalid!('validation/invalid-value', 'decision', decision) if query.key?('decision') && !MODERATION_STATUSES.include?(decision)
         cursor_filter = [text, mode, query['uploaderId'], query['folderId'], query['accept'], decision]
@@ -2187,19 +2205,15 @@ module CalmLens
         ids
       end
 
-      def parse_accept_patterns(raw_accept)
+      def parse_accept(raw_accept)
         return nil unless raw_accept && !raw_accept.empty?
 
         raw_accept.split(',').map { |part| part.strip.downcase }.reject(&:empty?)
       end
 
-      def accept_matches?(patterns, format)
-        return true unless patterns
-
-        mime = mime_type(format)
-        patterns.any? do |pattern|
-          pattern == '*/*' || (pattern.end_with?('/*') ? mime.start_with?(pattern.delete_suffix('*')) : mime == pattern)
-        end
+      # Whether a file of a MIME type is of any of the file types, or none were asked for.
+      def accepts?(types, format)
+        types.nil? || types.any? { |type| Internal::FileTypes.match?(type, format) }
       end
 
       def encode_search_cursor(parts)
@@ -2244,7 +2258,7 @@ module CalmLens
       def search_candidate?(item, query, subtree, accept, decision)
         return false unless from_uploader?(item, query)
         return false if subtree && (!item['folderId'] || !subtree.include?(item['folderId']))
-        return false unless accept_matches?(accept, item.dig('content', 'format'))
+        return false unless accepts?(accept, item.dig('content', 'format'))
 
         decision.nil? || (item.dig('classification', 'moderation', 'decision') || 'pending') == decision
       end
@@ -2559,23 +2573,14 @@ module CalmLens
       def check_uploader_limits(uploader, fields, data)
         allowed = uploader['allowedContentTypes']
         type = fields['contentType']
-        if allowed && type && allowed.none? { |pattern| uploader_accepts?(pattern, fields['name'], type) }
+        if type && !accepts?(allowed, type)
           fail!(ErrorCodes::UPLOAD_UNSUPPORTED_TYPE,
                 details: { 'source' => 'uploader', 'contentType' => type, 'allowedContentTypes' => allowed })
         end
-        limit = uploader['maxSizeInBytes']
+        limits = (uploader['byType'] || {}).transform_values { |settings| settings['maxSizeInBytes'] }
+        limit = Internal::FileTypes.largest(limits, type) || uploader['maxSizeInBytes']
         size = fields['totalSizeInBytes'] || data&.bytesize
         fail!(ErrorCodes::UPLOAD_TOO_LARGE, details: { 'limitBytes' => limit, 'source' => 'uploader' }) if limit && size && size > limit
-      end
-
-      # Whether an upload matches one entry of an uploader's list, such as `image/*`, `text/plain` or `.pdf`.
-      def uploader_accepts?(pattern, name, type)
-        pattern = pattern.strip.downcase
-        return true if ['*', '*/*'].include?(pattern)
-        return type.downcase.start_with?(pattern.delete_suffix('*')) if pattern.end_with?('/*')
-        return name.to_s.downcase.end_with?(pattern) if pattern.start_with?('.')
-
-        type.downcase == pattern
       end
 
       # A JSON create: text as `content` or a first `part` (`{ plainText, type }`), or a URL.

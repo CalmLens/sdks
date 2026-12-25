@@ -2660,7 +2660,8 @@ pub struct ListAssets {
     /// Only assets directly in this folder, or `null` for the project's root.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder_id: Option<String>,
-    /// Only assets matching these MIME types, comma-separated (such as `image/*,video/*`).
+    /// Only assets of these file types, comma-separated (such as `image,video/mp4,.pdf`): asset types,
+    /// MIME types or extensions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accept: Option<String>,
 }
@@ -2706,7 +2707,8 @@ impl ListAssets {
         self.folder_id = Some(value.into());
         self
     }
-    /// Only assets matching these MIME types, comma-separated (such as `image/*,video/*`).
+    /// Only assets of these file types, comma-separated (such as `image,video/mp4,.pdf`): asset types,
+    /// MIME types or extensions.
     pub fn accept(mut self, value: impl Into<String>) -> Self {
         self.accept = Some(value.into());
         self
@@ -9270,7 +9272,8 @@ pub struct ClientTokenRead {
     /// Limit reading to this folder and its subfolders.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder_id: Option<String>,
-    /// Limit reading to these MIME types or patterns (e.g. `image/*,video/mp4`).
+    /// Limit reading to these file types, comma-separated (e.g. `image,video/mp4,.pdf`): asset types,
+    /// MIME types or extensions, at most 20.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accept: Option<String>,
 }
@@ -9284,7 +9287,8 @@ impl ClientTokenRead {
         self.folder_id = Some(value.into());
         self
     }
-    /// Limit reading to these MIME types or patterns (e.g. `image/*,video/mp4`).
+    /// Limit reading to these file types, comma-separated (e.g. `image,video/mp4,.pdf`): asset types,
+    /// MIME types or extensions, at most 20.
     pub fn accept(mut self, value: impl Into<String>) -> Self {
         self.accept = Some(value.into());
         self
@@ -9513,7 +9517,8 @@ pub struct SearchAssets {
     /// Only assets in this folder (including its subfolders).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder_id: Option<String>,
-    /// Only assets matching these MIME types, comma-separated (such as `image/*,video/*`).
+    /// Only assets of these file types, comma-separated (such as `image,video/mp4,.pdf`): asset types,
+    /// MIME types or extensions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accept: Option<String>,
     /// Only assets with this moderation status or decision.
@@ -9557,7 +9562,8 @@ impl SearchAssets {
         self.folder_id = Some(value.into());
         self
     }
-    /// Only assets matching these MIME types, comma-separated (such as `image/*,video/*`).
+    /// Only assets of these file types, comma-separated (such as `image,video/mp4,.pdf`): asset types,
+    /// MIME types or extensions.
     pub fn accept(mut self, value: impl Into<String>) -> Self {
         self.accept = Some(value.into());
         self
@@ -14157,6 +14163,34 @@ string_enum! {
     }
 }
 
+/// An uploader's settings for one file type. A field left out uses the uploader's own.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct UploaderTypeSettings {
+    /// The largest upload of this type the uploader accepts, in bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_size_in_bytes: Option<u64>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<UploaderTypeSettings, _>")]
+    pub extra: HashMap<String, Value>,
+}
+impl UploaderTypeSettings {
+    /// Settings with nothing set; set them with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// The largest upload of this type the uploader accepts, in bytes.
+    pub fn max_size_in_bytes(mut self, value: u64) -> Self {
+        self.max_size_in_bytes = Some(value);
+        self
+    }
+}
+
 /// The rules for uploads from browsers and apps, addressed by its `key` in deploys that declare
 /// uploaders in code.
 #[cfg_attr(
@@ -14184,12 +14218,19 @@ pub struct Uploader {
     pub access: UploaderAccess,
     /// Whether the uploader accepts uploads.
     pub enabled: bool,
-    /// MIME types the uploader accepts, such as `image/*`; `None` accepts any supported type.
+    /// File types the uploader accepts, in any mix of asset types, MIME types and extensions,
+    /// such as `image`, `image/png` or `.pdf`; `None` accepts any supported type.
     #[serde(default)]
     pub allowed_content_types: Option<Vec<String>>,
     /// The largest upload the uploader accepts, in bytes; `None` uses the standard upload limits.
     #[serde(default)]
     pub max_size_in_bytes: Option<u64>,
+    /// Settings by file type, used instead of the uploader's own for uploads of that type; `None`
+    /// uses the uploader's settings for every type.
+    /// Each key is an asset type, a MIME type or an extension, such as `video` and `.pdf`, and the
+    /// closest one to the file applies.
+    #[serde(default)]
+    pub by_type: Option<HashMap<String, UploaderTypeSettings>>,
     /// The folder uploads go into; `None` uses the project's default folder, or the project's root without one.
     #[serde(default)]
     pub folder_id: Option<String>,
@@ -14342,13 +14383,20 @@ pub struct UploaderDefinition {
     /// Whether the uploader accepts uploads. Defaults to `true`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
-    /// MIME types the uploader accepts, such as `image/*`. Empty or left out accepts any supported
-    /// type.
+    /// File types the uploader accepts, in any mix of asset types, MIME types and extensions,
+    /// such as `image`, `image/png` or `.pdf`. Empty or left out accepts any
+    /// supported type.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub allowed_content_types: Patch<Vec<String>>,
     /// The largest upload the uploader accepts, in bytes. Left out uses the standard upload limits.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub max_size_in_bytes: Patch<u64>,
+    /// Settings by file type, used instead of the uploader's own for uploads of that type. Left
+    /// out uses the uploader's settings for every type.
+    /// Each key is an asset type, a MIME type or an extension, such as `video` and `.pdf`, and the
+    /// closest one to the file applies.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub by_type: Patch<HashMap<String, UploaderTypeSettings>>,
     /// The folder uploads go into. Left out uses the project's default folder, or the project's root without one.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub folder_id: Patch<String>,
@@ -14387,6 +14435,7 @@ impl UploaderDefinition {
             enabled: Default::default(),
             allowed_content_types: Default::default(),
             max_size_in_bytes: Default::default(),
+            by_type: Default::default(),
             folder_id: Default::default(),
             policy_id: Default::default(),
             visibility: Default::default(),
@@ -14415,8 +14464,9 @@ impl UploaderDefinition {
         self.enabled = Some(value);
         self
     }
-    /// MIME types the uploader accepts, such as `image/*`. Empty or left out accepts any supported
-    /// type.
+    /// File types the uploader accepts, in any mix of asset types, MIME types and extensions,
+    /// such as `image`, `image/png` or `.pdf`. Empty or left out accepts any
+    /// supported type.
     pub fn allowed_content_types(mut self, value: impl Into<Vec<String>>) -> Self {
         self.allowed_content_types = Patch::Value(value.into());
         self
@@ -14434,6 +14484,23 @@ impl UploaderDefinition {
     /// Clears `max_size_in_bytes`: sends `null`, where leaving it out keeps the current value.
     pub fn clear_max_size_in_bytes(mut self) -> Self {
         self.max_size_in_bytes = Patch::Null;
+        self
+    }
+    /// Settings by file type, used instead of the uploader's own for uploads of that type.
+    /// Each key is an asset type, a MIME type or an extension, such as `video` and `.pdf`, and the
+    /// closest one to the file applies.
+    pub fn by_type<I, S>(mut self, value: I) -> Self
+    where
+        I: IntoIterator<Item = (S, UploaderTypeSettings)>,
+        S: Into<String>,
+    {
+        let settings = value.into_iter().map(|(key, value)| (key.into(), value));
+        self.by_type = Patch::Value(settings.collect());
+        self
+    }
+    /// Clears `by_type`, using the uploader's settings for every type.
+    pub fn clear_by_type(mut self) -> Self {
+        self.by_type = Patch::Null;
         self
     }
     /// The folder uploads go into. Left out uses the project's default folder, or the project's root without one.
@@ -14638,13 +14705,20 @@ pub struct CreateUploader {
     /// Whether the uploader accepts uploads. Defaults to `true`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
-    /// MIME types the uploader accepts, such as `image/*`. Empty or left out accepts any supported
-    /// type.
+    /// File types the uploader accepts, in any mix of asset types, MIME types and extensions,
+    /// such as `image`, `image/png` or `.pdf`. Empty or left out accepts any
+    /// supported type.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub allowed_content_types: Patch<Vec<String>>,
     /// The largest upload the uploader accepts, in bytes. Left out uses the standard upload limits.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub max_size_in_bytes: Patch<u64>,
+    /// Settings by file type, used instead of the uploader's own for uploads of that type. Left
+    /// out uses the uploader's settings for every type.
+    /// Each key is an asset type, a MIME type or an extension, such as `video` and `.pdf`, and the
+    /// closest one to the file applies.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub by_type: Patch<HashMap<String, UploaderTypeSettings>>,
     /// The folder uploads go into. Left out uses the project's default folder, or the project's
     /// root without one.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
@@ -14683,6 +14757,7 @@ impl CreateUploader {
             enabled: Default::default(),
             allowed_content_types: Default::default(),
             max_size_in_bytes: Default::default(),
+            by_type: Default::default(),
             folder_id: Default::default(),
             policy_id: Default::default(),
             visibility: Default::default(),
@@ -14711,7 +14786,8 @@ impl CreateUploader {
         self.enabled = Some(value);
         self
     }
-    /// MIME types the uploader accepts, such as `image/*`.
+    /// File types the uploader accepts, in any mix of asset types, MIME types and extensions,
+    /// such as `image`, `image/png` or `.pdf`.
     pub fn allowed_content_types<I, S>(mut self, value: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -14733,6 +14809,23 @@ impl CreateUploader {
     /// Clears `max_size_in_bytes`, using the standard upload limits.
     pub fn clear_max_size_in_bytes(mut self) -> Self {
         self.max_size_in_bytes = Patch::Null;
+        self
+    }
+    /// Settings by file type, used instead of the uploader's own for uploads of that type.
+    /// Each key is an asset type, a MIME type or an extension, such as `video` and `.pdf`, and the
+    /// closest one to the file applies.
+    pub fn by_type<I, S>(mut self, value: I) -> Self
+    where
+        I: IntoIterator<Item = (S, UploaderTypeSettings)>,
+        S: Into<String>,
+    {
+        let settings = value.into_iter().map(|(key, value)| (key.into(), value));
+        self.by_type = Patch::Value(settings.collect());
+        self
+    }
+    /// Clears `by_type`, using the uploader's settings for every type.
+    pub fn clear_by_type(mut self) -> Self {
+        self.by_type = Patch::Null;
         self
     }
     /// The folder uploads go into.
@@ -14819,14 +14912,21 @@ pub struct UpdateUploader {
     /// Whether the uploader accepts uploads.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
-    /// MIME types the uploader accepts, such as `image/*`; [`Patch::Null`] accepts any supported
-    /// type.
+    /// File types the uploader accepts, in any mix of asset types, MIME types and extensions,
+    /// such as `image`, `image/png` or `.pdf`; [`Patch::Null`] accepts any
+    /// supported type.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub allowed_content_types: Patch<Vec<String>>,
     /// The largest upload the uploader accepts, in bytes; [`Patch::Null`] uses the standard
     /// upload limits.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub max_size_in_bytes: Patch<u64>,
+    /// Settings by file type, used instead of the uploader's own for uploads of that type. A
+    /// value replaces the settings for every type; [`Patch::Null`] clears them.
+    /// Each key is an asset type, a MIME type or an extension, such as `video` and `.pdf`, and the
+    /// closest one to the file applies.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub by_type: Patch<HashMap<String, UploaderTypeSettings>>,
     /// The folder uploads go into; [`Patch::Null`] uses the project's default folder (or root).
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub folder_id: Patch<String>,
@@ -14863,6 +14963,7 @@ impl UpdateUploader {
             enabled: Default::default(),
             allowed_content_types: Default::default(),
             max_size_in_bytes: Default::default(),
+            by_type: Default::default(),
             folder_id: Default::default(),
             policy_id: Default::default(),
             visibility: Default::default(),
@@ -14899,7 +15000,8 @@ impl UpdateUploader {
         self.enabled = Some(value);
         self
     }
-    /// MIME types the uploader accepts, such as `image/*`.
+    /// File types the uploader accepts, in any mix of asset types, MIME types and extensions,
+    /// such as `image`, `image/png` or `.pdf`.
     pub fn allowed_content_types<I, S>(mut self, value: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -14921,6 +15023,24 @@ impl UpdateUploader {
     /// Clears `max_size_in_bytes`, using the standard upload limits.
     pub fn clear_max_size_in_bytes(mut self) -> Self {
         self.max_size_in_bytes = Patch::Null;
+        self
+    }
+    /// Settings by file type, used instead of the uploader's own for uploads of that type. Replaces
+    /// the settings for every type.
+    /// Each key is an asset type, a MIME type or an extension, such as `video` and `.pdf`, and the
+    /// closest one to the file applies.
+    pub fn by_type<I, S>(mut self, value: I) -> Self
+    where
+        I: IntoIterator<Item = (S, UploaderTypeSettings)>,
+        S: Into<String>,
+    {
+        let settings = value.into_iter().map(|(key, value)| (key.into(), value));
+        self.by_type = Patch::Value(settings.collect());
+        self
+    }
+    /// Clears `by_type`, using the uploader's settings for every type.
+    pub fn clear_by_type(mut self) -> Self {
+        self.by_type = Patch::Null;
         self
     }
     /// The folder uploads go into.

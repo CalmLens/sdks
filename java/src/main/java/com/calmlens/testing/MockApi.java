@@ -8,6 +8,7 @@ import com.calmlens.Transport;
 import com.calmlens.exception.*;
 import com.calmlens.internal.CdnUrls;
 import com.calmlens.internal.ClientAccess;
+import com.calmlens.internal.FileTypes;
 import com.calmlens.internal.Json;
 import com.calmlens.internal.UploadForm;
 import com.calmlens.models.*;
@@ -1053,6 +1054,7 @@ final class MockApi {
     String trashedText = rawTrashed == null || rawTrashed.isJsonNull() ? null : rawTrashed.getAsString();
     if (trashedText != null && !trashedText.equals("true") && !trashedText.equals("false"))
       throw Failure.validation("validation/invalid-type", "trashed", rawTrashed);
+    Predicate<JsonObject> accepted = accepted(q);
     boolean trashed = "true".equals(trashedText);
     // Like the API (trashListCondition): the trash lists only the folders where the key holds
     // assets:trash, and is refused when it holds it nowhere.
@@ -1063,12 +1065,14 @@ final class MockApi {
         .filter(asset -> isTrashed(asset) == trashed && str(asset, "replacedByAssetId") == null)
         .filter(asset -> !trashed || everyFolder || hasGrant(str(asset, "folderId"), clientApiKey, "assets:trash"))
         .filter(asset -> (uploaderId == null || uploaderId.equals(str(asset, "uploaderId"))))
+        .filter(accepted)
         .collect(Collectors.toList());
     if (filter != null && !filter.isBlank()) items = items.stream().filter(rsql(filter)).collect(Collectors.toList());
     JsonArray scope = new JsonArray();
     scope.add(projectId);
     scope.add(nullable(uploaderId));
     scope.add(nullable(filter));
+    scope.add(nullable(str(q, "accept")));
     scope.add(trashed);
     return page(items, q, Json.write(scope), null);
   }
@@ -1642,11 +1646,12 @@ final class MockApi {
     if (contentType != null && uploader.get("allowedContentTypes").isJsonArray()) {
       List<String> allowed = new ArrayList<>();
       uploader.getAsJsonArray("allowedContentTypes").forEach(type -> allowed.add(type.getAsString()));
-      if (!isFileAccepted(str(fields, "name"), contentType, allowed))
+      if (allowed.stream().noneMatch(type -> FileTypes.matches(type, contentType)))
         throw Failure.of(ErrorCodes.UPLOAD_UNSUPPORTED_TYPE, Map.of("source", "uploader", "contentType", contentType, "allowedContentTypes", allowed));
     }
-    if (size != null && !uploader.get("maxSizeInBytes").isJsonNull() && uploader.get("maxSizeInBytes").getAsLong() > 0 && size > uploader.get("maxSizeInBytes").getAsLong())
-      throw Failure.of(ErrorCodes.UPLOAD_TOO_LARGE, Map.of("limitBytes", uploader.get("maxSizeInBytes").getAsLong(), "source", "uploader"));
+    JsonElement limit = uploaderMaxSize(uploader, contentType);
+    if (size != null && !limit.isJsonNull() && limit.getAsLong() > 0 && size > limit.getAsLong())
+      throw Failure.of(ErrorCodes.UPLOAD_TOO_LARGE, Map.of("limitBytes", limit.getAsLong(), "source", "uploader"));
     JsonObject applied = fields.deepCopy();
     String appliedFolder = uploaderFolder != null ? uploaderFolder : folder != null ? folder : str(settings, "defaultFolderId");
     applied.add("folderId", nullable(appliedFolder));
@@ -1657,19 +1662,37 @@ final class MockApi {
     return applied;
   }
 
+  /** An uploader's size limit for a content type: that of the closest file type with one, else the uploader's; JSON null for none. */
+  private static JsonElement uploaderMaxSize(JsonObject uploader, String contentType) {
+    if (contentType != null && uploader.get("byType") instanceof JsonObject byType) {
+      Map<String, Long> limits = new HashMap<>();
+      byType.entrySet().forEach(type -> {
+        if (type.getValue() instanceof JsonObject settings && settings.get("maxSizeInBytes") instanceof JsonPrimitive limit)
+          limits.put(type.getKey(), limit.getAsLong());
+      });
+      Long limit = FileTypes.largest(limits, contentType);
+      if (limit != null) return new JsonPrimitive(limit);
+    }
+    return uploader.get("maxSizeInBytes");
+  }
+
   /** The uploader with this ID, else {@code uploader/not-found}. */
   private JsonObject uploader(String uploaderId) throws Failure {
     return configuredUploaders.values().stream().filter(u -> uploaderId.equals(str(u, "id"))).findFirst()
         .orElseThrow(() -> new Failure(ErrorCodes.UPLOADER_NOT_FOUND, "Uploader not found"));
   }
 
-  /** Whether an uploader's accepted types take a file: {@code *}, {@code image/*}, {@code .png} or an exact type. */
-  private static boolean isFileAccepted(String name, String contentType, List<String> patterns) {
-    String type = contentType.toLowerCase(Locale.ROOT), file = name == null ? "" : name.toLowerCase(Locale.ROOT);
-    return patterns.stream().map(pattern -> pattern.trim().toLowerCase(Locale.ROOT)).anyMatch(pattern ->
-        pattern.equals("*") || pattern.equals("*/*")
-            || (pattern.endsWith("/*") ? type.startsWith(pattern.substring(0, pattern.length() - 1))
-            : pattern.startsWith(".") ? file.endsWith(pattern) : type.equals(pattern)));
+  /** Whether an asset is one of the file types the query's {@code accept} lists: any asset is without one. */
+  private static Predicate<JsonObject> accepted(JsonObject q) throws Failure {
+    String accept = str(q, "accept");
+    if (accept == null) return asset -> true;
+    if (accept.length() > FileTypes.ACCEPT_MAX_LENGTH) throw Failure.validation("validation/too-big", "accept", q.get("accept"));
+    List<String> types = FileTypes.parseAccept(accept);
+    if (types == null) throw Failure.validation("validation/invalid-format", "accept", q.get("accept"));
+    return asset -> {
+      String format = str(asset.getAsJsonObject("content"), "format");
+      return format != null && types.stream().anyMatch(type -> FileTypes.matches(type, format));
+    };
   }
 
   /**
@@ -3985,6 +4008,7 @@ final class MockApi {
     if (!List.of("keyword", "semantic", "hybrid").contains(mode))
       throw Failure.validation("validation/invalid-value", "mode", q.get("mode"));
     String uploaderId = str(q, "uploaderId");
+    Predicate<JsonObject> accepted = accepted(q);
     if (q.has("decision")) checkEnum(q.get("decision"), "decision", SEARCH_DECISIONS);
     String decision = str(q, "decision");
     JsonArray filterTag = new JsonArray();
@@ -3992,6 +4016,7 @@ final class MockApi {
     filterTag.add(mode);
     filterTag.add(nullable(uploaderId));
     filterTag.add(nullable(decision));
+    filterTag.add(nullable(str(q, "accept")));
     int offset = 0;
     String rawCursor = str(q, "cursor");
     if (q.has("cursor")) {
@@ -4015,7 +4040,7 @@ final class MockApi {
     List<String> tokens = java.util.Arrays.stream(normalized.split("\\s+")).distinct().limit(MAX_SEARCH_TOKENS).toList();
     List<JsonObject> items = new ArrayList<>();
     for (JsonObject asset : projectAssets()) {
-      if (uploaderId != null && !uploaderId.equals(str(asset, "uploaderId"))) continue;
+      if (uploaderId != null && !uploaderId.equals(str(asset, "uploaderId")) || !accepted.test(asset)) continue;
       if (decision != null) {
         JsonElement rawDecision = path(asset, "classification.moderation.decision");
         String assetDecision = rawDecision != null && rawDecision.isJsonPrimitive() ? rawDecision.getAsString() : "pending";
@@ -5786,13 +5811,23 @@ final class MockApi {
     return distinct;
   }
 
+  /** An uploader's settings by type as stored: without types that have none, and null when none are left. */
+  private static JsonElement withoutEmptyTypes(JsonElement byType) {
+    if (!(byType instanceof JsonObject types)) return byType;
+    JsonObject kept = new JsonObject();
+    types.entrySet().forEach(type -> {
+      if (!(type.getValue() instanceof JsonObject settings && settings.size() == 0)) kept.add(type.getKey(), type.getValue());
+    });
+    return kept.size() == 0 ? JsonNull.INSTANCE : kept;
+  }
+
   /** Whether a revision the caller sent, in a body or a query, is the given one. */
   private static boolean sameRevision(JsonElement sent, long current) {
     return sent.isJsonPrimitive() && sent.getAsString().equals(String.valueOf(current));
   }
 
   private static final List<String> UPLOADER_UPDATE_KEYS = List.of(
-      "revision", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes",
+      "revision", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "byType",
       "folderId", "policyId", "visibility", "processingOptions", "revealDecision",
       "allowOverwrite", "dailyUploadLimit");
 
@@ -5811,6 +5846,7 @@ final class MockApi {
     values.add("enabled", orDefault(definition, "enabled", new JsonPrimitive(true)));
     values.add("allowedContentTypes", distinctList(definition.get("allowedContentTypes")));
     values.add("maxSizeInBytes", orNull(definition, "maxSizeInBytes"));
+    values.add("byType", withoutEmptyTypes(orNull(definition, "byType")));
     values.add("folderId", orNull(definition, "folderId"));
     values.add("policyId", orNull(definition, "policyId"));
     values.add("visibility", orDefault(definition, "visibility", new JsonPrimitive("private")));
@@ -5896,7 +5932,7 @@ final class MockApi {
       throw Failure.of(ErrorCodes.UPLOADER_REVISION_CONFLICT, details);
     }
     JsonObject merged = new JsonObject();
-    for (String field : List.of("key", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes",
+    for (String field : List.of("key", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "byType",
         "folderId", "policyId", "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit")) {
       merged.add(field, body.has(field) ? body.get(field).deepCopy() : existing.get(field).deepCopy());
     }

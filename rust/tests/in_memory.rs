@@ -1143,6 +1143,141 @@ async fn ensuring_an_uploader_replaces_it_and_reports_the_revision_it_conflicts_
 }
 
 #[tokio::test]
+async fn an_uploaders_settings_by_type_are_normalised_and_limit_uploads_of_that_type() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let by_type = || {
+        [
+            ("image", UploaderTypeSettings::new().max_size_in_bytes(4)),
+            ("video", UploaderTypeSettings::new()),
+            (
+                "plaintext-document",
+                UploaderTypeSettings::new().max_size_in_bytes(3),
+            ),
+            (
+                "multimedia-document",
+                UploaderTypeSettings::new().max_size_in_bytes(2),
+            ),
+        ]
+    };
+    let created = mock
+        .uploaders()
+        .create(CreateUploader::new("media", "Media").by_type(by_type()))
+        .await
+        .unwrap();
+    let stored = created.by_type.unwrap();
+    assert_eq!(stored.len(), 3);
+    assert_eq!(stored["image"].max_size_in_bytes, Some(4));
+
+    let same = mock
+        .uploaders()
+        .update(UpdateUploader::new(&created.id).by_type(by_type()))
+        .await
+        .unwrap();
+    assert_eq!(same.revision, 1);
+
+    let file = |content_type: &str| {
+        SubmitAsset::new("file", Content::bytes(&b"hello"[..], content_type))
+            .uploader_id(&created.id)
+    };
+    for (content_type, limit) in [
+        ("Image/PNG; q=1", 4),
+        ("application/json; charset=utf-8", 3),
+        ("application/msword", 2),
+    ] {
+        let error = mock
+            .assets()
+            .create(file(content_type))
+            .await
+            .expect_err(content_type);
+        assert_eq!(error.code(), &ErrorCode::UploadTooLarge);
+        assert_eq!(error.details()["limitBytes"], limit, "{content_type}");
+    }
+    mock.assets().create(file("video/mp4")).await.unwrap();
+
+    let cleared = mock
+        .uploaders()
+        .update(UpdateUploader::new(&created.id).clear_by_type())
+        .await
+        .unwrap();
+    assert_eq!(cleared.by_type, None);
+    assert_eq!(cleared.revision, 2);
+}
+
+#[tokio::test]
+async fn an_uploaders_file_types_decide_what_it_takes_and_the_closest_one_its_limit() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let limit = |bytes| UploaderTypeSettings::new().max_size_in_bytes(bytes);
+    let uploader = mock
+        .uploaders()
+        .create(
+            CreateUploader::new("scans", "Scans")
+                .allowed_content_types(["image", ".PDF", ".pdf"])
+                .max_size_in_bytes(3)
+                .by_type([("multimedia-document", limit(20)), (".pdf", limit(5))]),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        uploader.allowed_content_types,
+        Some(vec!["image".into(), ".pdf".into()])
+    );
+    let upload = |content_type: &str, content: &'static str| {
+        let content = Content::bytes(content.as_bytes(), content_type);
+        let asset = SubmitAsset::new("scan.pdf", content).uploader_id(&uploader.id);
+        let mock = mock.clone();
+        async move { mock.assets().create(asset).await }
+    };
+    upload("application/pdf", "12345").await.unwrap();
+    let docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    let error = upload(docx, "1").await.unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::UploadUnsupportedType);
+    for (content_type, limit) in [("application/pdf", 5), ("image/png", 3)] {
+        let error = upload(content_type, "123456").await.unwrap_err();
+        assert_eq!(error.code(), &ErrorCode::UploadTooLarge, "{content_type}");
+        assert_eq!(error.details()["limitBytes"], limit, "{content_type}");
+    }
+}
+
+#[tokio::test]
+async fn accept_filters_lists_and_searches_by_file_type() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    for (name, content_type) in [
+        ("scan letter", "application/msword"),
+        ("scan note", "text/plain"),
+        ("scan photo", "image/png"),
+        ("scan report", "application/pdf"),
+    ] {
+        let content = Content::bytes(&b"x"[..], content_type);
+        mock.assets()
+            .create(SubmitAsset::new(name, content))
+            .await
+            .unwrap();
+    }
+    for (accept, want) in [
+        ("image, .PDF", vec!["scan photo", "scan report"]),
+        ("multimedia-document", vec!["scan letter", "scan report"]),
+        ("text/*", vec!["scan note"]),
+    ] {
+        let listed = mock
+            .assets()
+            .list(ListAssets::new().accept(accept))
+            .await
+            .unwrap();
+        let mut names: Vec<_> = listed.items.into_iter().map(|asset| asset.name).collect();
+        names.sort();
+        assert_eq!(names, want, "listing {accept}");
+        let found = mock
+            .assets()
+            .search(SearchAssets::new("scan").accept(accept))
+            .await
+            .unwrap();
+        let mut names: Vec<_> = found.items.into_iter().map(|hit| hit.asset.name).collect();
+        names.sort();
+        assert_eq!(names, want, "searching {accept}");
+    }
+}
+
+#[tokio::test]
 async fn iterating_uploaders_pages_oldest_first_and_fails_with_the_listing() {
     let mock = MockServerClient::in_memory(options()).unwrap();
     let keys = ["first", "second", "third"];

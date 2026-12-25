@@ -81,7 +81,7 @@ public struct PickerQuery: Sendable, Equatable {
   /// Assets to look up, such as files the picker just uploaded: the page holds those of them it
   /// lists, from every folder, in place of a folder or a search.
   public var ids: [String]?
-  /// File types to list, as in an HTML `accept` attribute: `image/*`, `video/mp4`.
+  /// File types to list, comma-separated: asset types, MIME types or extensions, such as `image,video/mp4,.pdf`.
   public var accept: String?
   public var cursor: String?
   public var limit: Int

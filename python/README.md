@@ -81,7 +81,7 @@ Treat a status you don't recognise, and a failed request, as not allowed.
   creates or replaces [uploaders](https://calmlens.com/docs/guides/uploaders) by key and metadata fields by ID.
   Send the `revision` you read to refuse a change made since. Use a thread namespace to keep discussions with the same key separate.
 - Let editors pick from the project's library in the media picker without an API key in the browser.
-  `client.client_tokens.sign(read={"folder_id": ..., "accept": "image/*"})` signs a short-lived,
+  `client.client_tokens.sign(read={"folder_id": ..., "accept": "image,.pdf"})` signs a short-lived,
   read-only `clct_…` token locally with no network request. Create one per editor session on your server.
 - Serve assets from hostnames of your own: `client.domains` (`list`, `iter`, `create`, `retrieve`, `update`,
   `delete`). Add a new domain's `verification_record` (TXT) and `dns_record` (CNAME) at your DNS

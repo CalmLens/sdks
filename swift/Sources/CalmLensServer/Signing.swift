@@ -307,6 +307,8 @@ extension CalmLensServerClient {
 /// Pass `true` (or `.all`) to allow reading across the project, or pass a folder ID and/or accept filter.
 public struct ClientTokenReadOptions: Sendable, Hashable, ExpressibleByBooleanLiteral {
   public var folderId: String?
+  /// Comma-separated file types to limit reading to: asset types, MIME types or extensions, such as
+  /// `image,video/mp4,.pdf`, at most 20 in 500 characters.
   public var accept: String?
   var enabled: Bool
 
@@ -373,25 +375,6 @@ public struct ClientTokenAuthorOptions: Sendable, Hashable {
 }
 
 extension CalmLensServerClient.ClientTokens {
-  private static let acceptMaxLength = 500
-  private static let acceptMaxTypes = 20
-  private static let acceptTypePattern = try! NSRegularExpression(
-    pattern: #"^[a-z0-9][a-z0-9!#$&^_.+-]*/(\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$"#
-  )
-
-  static func isValidAccept(_ accept: String) -> Bool {
-    guard accept.utf16.count <= acceptMaxLength else { return false }
-    var types: [String] = []
-    for part in accept.split(separator: ",", omittingEmptySubsequences: false) {
-      let type = part.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-      if !type.isEmpty && !types.contains(type) { types.append(type) }
-    }
-    guard (1...acceptMaxTypes).contains(types.count) else { return false }
-    return types.allSatisfy {
-      acceptTypePattern.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil
-    }
-  }
-
   /// Signs a client token (`clct_…`) locally for browsers and apps.
   /// - Parameters:
   ///   - read: allow reading project assets/folders (`true`, or scoped with ``ClientTokenReadOptions``).
@@ -424,8 +407,8 @@ extension CalmLensServerClient.ClientTokens {
         pairs.append(("f", .value(.string(folderId))))
       }
       if let accept = read.accept {
-        guard isValidAccept(accept) else {
-          throw CalmLensError.argument("read.accept must be comma-separated MIME types or patterns such as image/* or video/mp4")
+        guard FileTypes.parseAccept(accept) != nil else {
+          throw CalmLensError.argument("read.accept must be comma-separated file types such as image, video/mp4 or .pdf")
         }
         pairs.append(("t", .value(.string(accept))))
       }

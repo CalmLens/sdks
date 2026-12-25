@@ -14,18 +14,20 @@ use super::{
     text, unknown_field, validation, IssueCode, Outcome,
 };
 use crate::error::ErrorCode;
+use crate::file_types::{largest_by_file_type, matches_file_type};
 use regex_lite::Regex;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
-const CREATE_UPLOADER_KEYS: [&str; 13] = [
+const CREATE_UPLOADER_KEYS: [&str; 14] = [
     "key",
     "name",
     "access",
     "enabled",
     "allowedContentTypes",
     "maxSizeInBytes",
+    "byType",
     "folderId",
     "policyId",
     "visibility",
@@ -34,13 +36,14 @@ const CREATE_UPLOADER_KEYS: [&str; 13] = [
     "allowOverwrite",
     "dailyUploadLimit",
 ];
-const UPDATE_UPLOADER_KEYS: [&str; 13] = [
+const UPDATE_UPLOADER_KEYS: [&str; 14] = [
     "revision",
     "name",
     "access",
     "enabled",
     "allowedContentTypes",
     "maxSizeInBytes",
+    "byType",
     "folderId",
     "policyId",
     "visibility",
@@ -86,8 +89,13 @@ impl Default for Configuration {
     }
 }
 
-/// An uploader's list field as the API stores it: without repeats, and `null` when empty.
-fn unique_list(value: Option<&Value>) -> Value {
+/// A file type as the API stores it: trimmed and lower-case.
+fn normal_file_type(value: &str) -> String {
+    value.trim().to_lowercase()
+}
+
+/// A list of file types as the API stores it: without repeats, and `null` when empty.
+fn unique_file_types(value: Option<&Value>) -> Value {
     let Some(items) = value
         .and_then(Value::as_array)
         .filter(|items| !items.is_empty())
@@ -95,13 +103,42 @@ fn unique_list(value: Option<&Value>) -> Value {
         return Value::Null;
     };
     let mut seen = HashSet::new();
-    Value::Array(
-        items
-            .iter()
-            .filter(|item| seen.insert(item.to_string()))
-            .cloned()
-            .collect(),
-    )
+    items
+        .iter()
+        .map(|item| normal_file_type(text(item)))
+        .filter(|file_type| seen.insert(file_type.clone()))
+        .collect()
+}
+
+/// An uploader's settings by file type as the API stores them: types without settings are
+/// dropped, and none at all is `null`.
+fn settings_by_type(value: &Value) -> Value {
+    let Some(types) = value.as_object() else {
+        return value.clone();
+    };
+    let kept: Map<String, Value> = types
+        .iter()
+        .filter(|(_, settings)| settings.as_object().is_none_or(|object| !object.is_empty()))
+        .map(|(kind, settings)| (normal_file_type(kind), settings.clone()))
+        .collect();
+    if kept.is_empty() {
+        Value::Null
+    } else {
+        Value::Object(kept)
+    }
+}
+
+/// The largest upload of type `content_type` the uploader accepts: the limit of the closest file type
+/// with one, else the uploader's own.
+fn uploader_size_limit(uploader: &Value, content_type: Option<&str>) -> Option<u64> {
+    let by_type = uploader["byType"].as_object();
+    let limits = by_type.into_iter().flatten().map(|(file_type, settings)| {
+        let limit = settings["maxSizeInBytes"].as_u64();
+        (file_type.as_str(), limit)
+    });
+    content_type
+        .and_then(|content_type| largest_by_file_type(limits, content_type))
+        .or_else(|| uploader["maxSizeInBytes"].as_u64())
 }
 
 fn check_processing_options(value: Option<&Value>, path: &str) -> Outcome<()> {
@@ -154,8 +191,9 @@ fn uploader_values(definition: &Value, index: Option<usize>) -> Outcome<Map<Stri
         "name": definition["name"],
         "access": or("access", "token".into()),
         "enabled": or("enabled", true.into()),
-        "allowedContentTypes": unique_list(definition.get("allowedContentTypes")),
+        "allowedContentTypes": unique_file_types(definition.get("allowedContentTypes")),
         "maxSizeInBytes": definition["maxSizeInBytes"],
+        "byType": settings_by_type(&definition["byType"]),
         "folderId": definition["folderId"],
         "policyId": definition["policyId"],
         "visibility": or("visibility", "private".into()),
@@ -176,22 +214,10 @@ fn uploader_values(definition: &Value, index: Option<usize>) -> Outcome<Map<Stri
     Ok(values)
 }
 
-/// Whether an upload named `name` of type `content_type` matches an allowed type: a type, a
-/// wildcard such as `image/*`, or a file extension such as `.pdf`.
-fn allows_type(allowed: &Value, name: &str, content_type: &str) -> bool {
-    let (name, content_type) = (name.to_lowercase(), content_type.to_lowercase());
-    allowed.as_array().into_iter().flatten().any(|pattern| {
-        let pattern = text(pattern).trim().to_lowercase();
-        if pattern == "*" || pattern == "*/*" {
-            true
-        } else if let Some(prefix) = pattern.strip_suffix('*').filter(|p| p.ends_with('/')) {
-            content_type.starts_with(prefix)
-        } else if pattern.starts_with('.') {
-            name.ends_with(&pattern)
-        } else {
-            content_type == pattern
-        }
-    })
+/// Whether `content_type` is of one of an uploader's allowed file types.
+fn allows_type(allowed: &Value, content_type: &str) -> bool {
+    let mut allowed = allowed.as_array().into_iter().flatten();
+    allowed.any(|file_type| matches_file_type(text(file_type), content_type))
 }
 
 /// What an upload token sets for the upload it starts.
@@ -377,8 +403,7 @@ impl Backend {
         }
         let allowed = &uploader["allowedContentTypes"];
         if let Some(content_type) = content_type {
-            let name = options.get("name").map_or("", text);
-            if !allowed.is_null() && !allows_type(allowed, name, content_type) {
+            if !allowed.is_null() && !allows_type(allowed, content_type) {
                 let mut failure = fail(
                     ErrorCode::UploadUnsupportedType,
                     "This uploader doesn't accept this type of file",
@@ -390,7 +415,7 @@ impl Backend {
                 return Err(failure);
             }
         }
-        if let Some(limit) = uploader["maxSizeInBytes"].as_u64() {
+        if let Some(limit) = uploader_size_limit(uploader, content_type) {
             if size.is_some_and(|size| size > limit) {
                 let mut failure = fail(
                     ErrorCode::UploadTooLarge,

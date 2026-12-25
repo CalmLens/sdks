@@ -4803,7 +4803,7 @@ func (m *MockServerClient) listAssets(q url.Values) (any, error) {
 			return nil, validation("validation/invalid-type", "trashed", q.Get("trashed"))
 		}
 	}
-	uploaderID := q.Get("uploaderId")
+	uploaderID, accept := q.Get("uploaderId"), q.Get("accept")
 	// Like the API (trashListCondition): the trash lists only the folders where the key holds
 	// assets:trash, and is refused when it holds it nowhere.
 	if trashed && len(m.grants) > 0 && !slices.ContainsFunc(m.grants, func(g Grant) bool { return contains(g.Actions, "assets:trash") }) {
@@ -4814,8 +4814,14 @@ func (m *MockServerClient) listAssets(q url.Values) (any, error) {
 	return m.page(func(a calmlens.JSON) bool {
 		return (a["trashedAt"] != nil) == trashed && a["replacedByAssetId"] == nil &&
 			(!trashed || m.requireGrant("assets:trash", text(a["folderId"])) == nil) &&
-			(uploaderID == "" || a["uploaderId"] == uploaderID)
-	}, q, fmt.Sprintf("assets:%s:%t:%s", q.Get("filter"), trashed, uploaderID))
+			(uploaderID == "" || a["uploaderId"] == uploaderID) && acceptsAsset(accept, a)
+	}, q, fmt.Sprintf("assets:%s:%t:%s:%s", q.Get("filter"), trashed, uploaderID, accept))
+}
+
+// acceptsAsset reports whether the asset's content is of a file type in accept, a comma-separated
+// list; an empty one takes every asset.
+func acceptsAsset(accept string, a calmlens.JSON) bool {
+	return accept == "" || contract.MatchesAccept(accept, text(lookup(a, "content.format")))
 }
 
 // listVersions answers GET /assets/:id/versions like the API (listAssetVersions): newest first,
@@ -5560,7 +5566,7 @@ func (m *MockServerClient) search(q url.Values) (any, error) {
 	}
 	matches := []match{}
 	for _, a := range m.DatabaseStorage.Assets {
-		if a["projectId"] != m.options.ProjectID || (uploaderID != "" && a["uploaderId"] != uploaderID) {
+		if a["projectId"] != m.options.ProjectID || (uploaderID != "" && a["uploaderId"] != uploaderID) || !acceptsAsset(accept, a) {
 			continue
 		}
 		if decision != "" {

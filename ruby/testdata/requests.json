@@ -9023,6 +9023,7 @@
             "image/*"
           ],
           "maxSizeInBytes": null,
+          "byType": null,
           "folderId": null,
           "policyId": null,
           "visibility": "private",
@@ -9070,6 +9071,7 @@
             "image/*"
           ],
           "maxSizeInBytes": null,
+          "byType": null,
           "folderId": null,
           "policyId": null,
           "visibility": "private",
@@ -9109,6 +9111,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -9127,7 +9130,14 @@
       "name": "Avatars",
       "allowedContentTypes": [
         "image/*"
-      ]
+      ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      }
     },
     "request": {
       "method": "POST",
@@ -9138,7 +9148,14 @@
         "name": "Avatars",
         "allowedContentTypes": [
           "image/*"
-        ]
+        ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        }
       }
     },
     "response": {
@@ -9154,6 +9171,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -9171,7 +9189,8 @@
       "uploaderId": "uploader-1",
       "revision": 1,
       "name": "Profile pictures",
-      "enabled": false
+      "enabled": false,
+      "byType": null
     },
     "request": {
       "method": "PATCH",
@@ -9180,7 +9199,8 @@
       "body": {
         "revision": 1,
         "name": "Profile pictures",
-        "enabled": false
+        "enabled": false,
+        "byType": null
       }
     },
     "response": {
@@ -9196,6 +9216,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -9269,6 +9290,7 @@
             "image/*"
           ],
           "maxSizeInBytes": null,
+          "byType": null,
           "folderId": null,
           "policyId": null,
           "visibility": "private",
@@ -9292,6 +9314,7 @@
             "image/*"
           ],
           "maxSizeInBytes": null,
+          "byType": null,
           "folderId": null,
           "policyId": null,
           "visibility": "private",
@@ -176581,6 +176604,11 @@
             "image/png"
           ],
           "maxSizeInBytes": 1,
+          "byType": {
+            "video": {
+              "maxSizeInBytes": 1
+            }
+          },
           "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
           "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
           "visibility": "public",
@@ -176651,6 +176679,11 @@
             "image/png"
           ],
           "maxSizeInBytes": 1,
+          "byType": {
+            "video": {
+              "maxSizeInBytes": 1
+            }
+          },
           "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
           "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
           "visibility": "private",
@@ -176721,6 +176754,11 @@
             "image/png"
           ],
           "maxSizeInBytes": 1,
+          "byType": {
+            "video": {
+              "maxSizeInBytes": 1
+            }
+          },
           "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
           "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
           "visibility": "public",
@@ -176791,6 +176829,11 @@
         "image/png"
       ],
       "maxSizeInBytes": 1,
+      "byType": {
+        "video": {
+          "maxSizeInBytes": 1
+        }
+      },
       "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
       "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
       "visibility": "public",
@@ -176857,6 +176900,11 @@
         "image/png"
       ],
       "maxSizeInBytes": 1,
+      "byType": {
+        "video": {
+          "maxSizeInBytes": 1
+        }
+      },
       "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
       "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
       "visibility": "private",
@@ -176923,6 +176971,11 @@
         "image/png"
       ],
       "maxSizeInBytes": 1,
+      "byType": {
+        "video": {
+          "maxSizeInBytes": 1
+        }
+      },
       "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
       "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
       "visibility": "public",
@@ -176972,7 +177025,14 @@
       "name": "Avatars",
       "allowedContentTypes": [
         "image/*"
-      ]
+      ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      }
     },
     "request": {
       "method": "POST",
@@ -176983,7 +177043,14 @@
         "name": "Avatars",
         "allowedContentTypes": [
           "image/*"
-        ]
+        ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        }
       }
     },
     "response": {
@@ -176999,6 +177066,11 @@
         "image/png"
       ],
       "maxSizeInBytes": 1,
+      "byType": {
+        "video": {
+          "maxSizeInBytes": 1
+        }
+      },
       "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
       "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
       "visibility": "public",
@@ -177048,7 +177120,14 @@
       "name": "Avatars",
       "allowedContentTypes": [
         "image/*"
-      ]
+      ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      }
     },
     "request": {
       "method": "POST",
@@ -177059,7 +177138,14 @@
         "name": "Avatars",
         "allowedContentTypes": [
           "image/*"
-        ]
+        ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        }
       }
     },
     "response": {
@@ -177075,6 +177161,11 @@
         "image/png"
       ],
       "maxSizeInBytes": 1,
+      "byType": {
+        "video": {
+          "maxSizeInBytes": 1
+        }
+      },
       "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
       "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
       "visibility": "private",
@@ -177124,7 +177215,14 @@
       "name": "Avatars",
       "allowedContentTypes": [
         "image/*"
-      ]
+      ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      }
     },
     "request": {
       "method": "POST",
@@ -177135,7 +177233,14 @@
         "name": "Avatars",
         "allowedContentTypes": [
           "image/*"
-        ]
+        ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        }
       }
     },
     "response": {
@@ -177151,6 +177256,11 @@
         "image/png"
       ],
       "maxSizeInBytes": 1,
+      "byType": {
+        "video": {
+          "maxSizeInBytes": 1
+        }
+      },
       "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
       "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
       "visibility": "public",
@@ -177199,7 +177309,8 @@
       "uploaderId": "uploader-1",
       "revision": 1,
       "name": "Profile pictures",
-      "enabled": false
+      "enabled": false,
+      "byType": null
     },
     "request": {
       "method": "PATCH",
@@ -177208,7 +177319,8 @@
       "body": {
         "revision": 1,
         "name": "Profile pictures",
-        "enabled": false
+        "enabled": false,
+        "byType": null
       }
     },
     "response": {
@@ -177224,6 +177336,11 @@
         "image/png"
       ],
       "maxSizeInBytes": 1,
+      "byType": {
+        "video": {
+          "maxSizeInBytes": 1
+        }
+      },
       "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
       "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
       "visibility": "public",
@@ -177272,7 +177389,8 @@
       "uploaderId": "uploader-1",
       "revision": 1,
       "name": "Profile pictures",
-      "enabled": false
+      "enabled": false,
+      "byType": null
     },
     "request": {
       "method": "PATCH",
@@ -177281,7 +177399,8 @@
       "body": {
         "revision": 1,
         "name": "Profile pictures",
-        "enabled": false
+        "enabled": false,
+        "byType": null
       }
     },
     "response": {
@@ -177297,6 +177416,11 @@
         "image/png"
       ],
       "maxSizeInBytes": 1,
+      "byType": {
+        "video": {
+          "maxSizeInBytes": 1
+        }
+      },
       "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
       "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
       "visibility": "private",
@@ -177345,7 +177469,8 @@
       "uploaderId": "uploader-1",
       "revision": 1,
       "name": "Profile pictures",
-      "enabled": false
+      "enabled": false,
+      "byType": null
     },
     "request": {
       "method": "PATCH",
@@ -177354,7 +177479,8 @@
       "body": {
         "revision": 1,
         "name": "Profile pictures",
-        "enabled": false
+        "enabled": false,
+        "byType": null
       }
     },
     "response": {
@@ -177370,6 +177496,11 @@
         "image/png"
       ],
       "maxSizeInBytes": 1,
+      "byType": {
+        "video": {
+          "maxSizeInBytes": 1
+        }
+      },
       "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
       "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
       "visibility": "public",
@@ -177474,6 +177605,11 @@
             "image/png"
           ],
           "maxSizeInBytes": 1,
+          "byType": {
+            "video": {
+              "maxSizeInBytes": 1
+            }
+          },
           "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
           "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
           "visibility": "public",
@@ -177580,6 +177716,11 @@
             "image/png"
           ],
           "maxSizeInBytes": 1,
+          "byType": {
+            "video": {
+              "maxSizeInBytes": 1
+            }
+          },
           "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
           "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
           "visibility": "private",
@@ -177686,6 +177827,11 @@
             "image/png"
           ],
           "maxSizeInBytes": 1,
+          "byType": {
+            "video": {
+              "maxSizeInBytes": 1
+            }
+          },
           "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
           "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
           "visibility": "public",
@@ -191900,7 +192046,7 @@
       "query": "a red car at night",
       "mode": "hybrid",
       "pageSize": 10,
-      "accept": "image/png"
+      "accept": "image,video/mp4,.pdf"
     },
     "request": {
       "method": "GET",
@@ -191909,7 +192055,7 @@
         "query": "a red car at night",
         "mode": "hybrid",
         "pageSize": "10",
-        "accept": "image/png"
+        "accept": "image,video/mp4,.pdf"
       },
       "body": null
     },
@@ -193325,7 +193471,7 @@
     "options": {
       "pageSize": 20,
       "filter": "classification.moderation.decision==allowed;folderId==folder-1",
-      "accept": "image/png"
+      "accept": "image,video/mp4,.pdf"
     },
     "request": {
       "method": "GET",
@@ -193333,7 +193479,7 @@
       "query": {
         "pageSize": "20",
         "filter": "classification.moderation.decision==allowed;folderId==folder-1",
-        "accept": "image/png"
+        "accept": "image,video/mp4,.pdf"
       },
       "body": null
     },
@@ -214828,6 +214974,7 @@
             "image/*"
           ],
           "maxSizeInBytes": null,
+          "byType": null,
           "folderId": null,
           "policyId": null,
           "visibility": "private",
@@ -214875,6 +215022,7 @@
             "image/*"
           ],
           "maxSizeInBytes": null,
+          "byType": null,
           "folderId": null,
           "policyId": null,
           "visibility": "private",
@@ -214922,6 +215070,7 @@
             "image/*"
           ],
           "maxSizeInBytes": null,
+          "byType": null,
           "folderId": null,
           "policyId": null,
           "visibility": "private",
@@ -214969,6 +215118,7 @@
             "image/*"
           ],
           "maxSizeInBytes": null,
+          "byType": null,
           "folderId": null,
           "policyId": null,
           "visibility": "private",
@@ -215012,6 +215162,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -215053,6 +215204,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -215096,6 +215248,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -215121,7 +215274,14 @@
       "name": "Avatars",
       "allowedContentTypes": [
         "image/*"
-      ]
+      ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      }
     },
     "request": {
       "method": "POST",
@@ -215132,7 +215292,14 @@
         "name": "Avatars",
         "allowedContentTypes": [
           "image/*"
-        ]
+        ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        }
       }
     },
     "response": {
@@ -215148,6 +215315,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -215170,7 +215338,14 @@
       "name": "example",
       "allowedContentTypes": [
         "image/*"
-      ]
+      ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      }
     },
     "request": {
       "method": "POST",
@@ -215181,7 +215356,14 @@
         "name": "example",
         "allowedContentTypes": [
           "image/*"
-        ]
+        ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        }
       }
     },
     "response": {
@@ -215197,6 +215379,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -215220,6 +215403,13 @@
       "allowedContentTypes": [
         "image/*"
       ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      },
       "access": "token"
     },
     "request": {
@@ -215232,6 +215422,13 @@
         "allowedContentTypes": [
           "image/*"
         ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        },
         "access": "token"
       }
     },
@@ -215248,6 +215445,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -215271,6 +215469,13 @@
       "allowedContentTypes": [
         "image/*"
       ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      },
       "access": "anyone"
     },
     "request": {
@@ -215283,6 +215488,13 @@
         "allowedContentTypes": [
           "image/*"
         ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        },
         "access": "anyone"
       }
     },
@@ -215299,6 +215511,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -215322,6 +215535,13 @@
       "allowedContentTypes": [
         "image/*"
       ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      },
       "enabled": true
     },
     "request": {
@@ -215334,6 +215554,13 @@
         "allowedContentTypes": [
           "image/*"
         ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        },
         "enabled": true
       }
     },
@@ -215350,6 +215577,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -215372,7 +215600,14 @@
       "name": "Avatars",
       "allowedContentTypes": [
         "image/png"
-      ]
+      ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      }
     },
     "request": {
       "method": "POST",
@@ -215383,7 +215618,14 @@
         "name": "Avatars",
         "allowedContentTypes": [
           "image/png"
-        ]
+        ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        }
       }
     },
     "response": {
@@ -215399,6 +215641,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -215422,7 +215665,13 @@
       "allowedContentTypes": [
         "image/*"
       ],
-      "maxSizeInBytes": 1
+      "maxSizeInBytes": 1,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      }
     },
     "request": {
       "method": "POST",
@@ -215434,7 +215683,13 @@
         "allowedContentTypes": [
           "image/*"
         ],
-        "maxSizeInBytes": 1
+        "maxSizeInBytes": 1,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        }
       }
     },
     "response": {
@@ -215450,6 +215705,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -215473,6 +215729,75 @@
       "allowedContentTypes": [
         "image/*"
       ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "video": {
+          "maxSizeInBytes": 1
+        }
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/uploaders",
+      "query": {},
+      "body": {
+        "key": "avatars",
+        "name": "Avatars",
+        "allowedContentTypes": [
+          "image/*"
+        ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "video": {
+            "maxSizeInBytes": 1
+          }
+        }
+      }
+    },
+    "response": {
+      "id": "uploader-1",
+      "projectId": "project-1",
+      "createdByUserId": null,
+      "key": "avatars",
+      "revision": 1,
+      "name": "Avatars",
+      "access": "token",
+      "enabled": true,
+      "allowedContentTypes": [
+        "image/*"
+      ],
+      "maxSizeInBytes": null,
+      "byType": null,
+      "folderId": null,
+      "policyId": null,
+      "visibility": "private",
+      "processingOptions": null,
+      "revealDecision": false,
+      "allowOverwrite": false,
+      "dailyUploadLimit": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000000
+    },
+    "inputContract": {
+      "field": "byType",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "uploaders.create",
+    "options": {
+      "key": "avatars",
+      "name": "Avatars",
+      "allowedContentTypes": [
+        "image/*"
+      ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      },
       "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
     },
     "request": {
@@ -215485,6 +215810,13 @@
         "allowedContentTypes": [
           "image/*"
         ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        },
         "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
       }
     },
@@ -215501,6 +215833,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -215524,6 +215857,13 @@
       "allowedContentTypes": [
         "image/*"
       ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      },
       "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C"
     },
     "request": {
@@ -215536,6 +215876,13 @@
         "allowedContentTypes": [
           "image/*"
         ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        },
         "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C"
       }
     },
@@ -215552,6 +215899,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -215575,6 +215923,13 @@
       "allowedContentTypes": [
         "image/*"
       ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      },
       "visibility": "public"
     },
     "request": {
@@ -215587,6 +215942,13 @@
         "allowedContentTypes": [
           "image/*"
         ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        },
         "visibility": "public"
       }
     },
@@ -215603,6 +215965,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -215626,6 +215989,13 @@
       "allowedContentTypes": [
         "image/*"
       ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      },
       "visibility": "private"
     },
     "request": {
@@ -215638,6 +216008,13 @@
         "allowedContentTypes": [
           "image/*"
         ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        },
         "visibility": "private"
       }
     },
@@ -215654,6 +216031,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -215677,6 +216055,13 @@
       "allowedContentTypes": [
         "image/*"
       ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      },
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
@@ -215719,6 +216104,13 @@
         "allowedContentTypes": [
           "image/*"
         ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        },
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
@@ -215765,6 +216157,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -215788,6 +216181,13 @@
       "allowedContentTypes": [
         "image/*"
       ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      },
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
@@ -215830,6 +216230,13 @@
         "allowedContentTypes": [
           "image/*"
         ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        },
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
@@ -215876,6 +216283,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -215899,6 +216307,13 @@
       "allowedContentTypes": [
         "image/*"
       ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      },
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
@@ -215941,6 +216356,13 @@
         "allowedContentTypes": [
           "image/*"
         ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        },
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
@@ -215987,6 +216409,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -216010,6 +216433,13 @@
       "allowedContentTypes": [
         "image/*"
       ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      },
       "revealDecision": true
     },
     "request": {
@@ -216022,6 +216452,13 @@
         "allowedContentTypes": [
           "image/*"
         ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        },
         "revealDecision": true
       }
     },
@@ -216038,6 +216475,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -216061,6 +216499,13 @@
       "allowedContentTypes": [
         "image/*"
       ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      },
       "allowOverwrite": true
     },
     "request": {
@@ -216073,6 +216518,13 @@
         "allowedContentTypes": [
           "image/*"
         ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        },
         "allowOverwrite": true
       }
     },
@@ -216089,6 +216541,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -216112,6 +216565,13 @@
       "allowedContentTypes": [
         "image/*"
       ],
+      "maxSizeInBytes": 5000000,
+      "byType": {
+        "image": {
+          "maxSizeInBytes": 10000000
+        },
+        "multimedia-document": {}
+      },
       "dailyUploadLimit": 1
     },
     "request": {
@@ -216124,6 +216584,13 @@
         "allowedContentTypes": [
           "image/*"
         ],
+        "maxSizeInBytes": 5000000,
+        "byType": {
+          "image": {
+            "maxSizeInBytes": 10000000
+          },
+          "multimedia-document": {}
+        },
         "dailyUploadLimit": 1
       }
     },
@@ -216140,6 +216607,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -216179,6 +216647,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -216202,7 +216671,8 @@
       "uploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       "revision": 1,
       "name": "Profile pictures",
-      "enabled": false
+      "enabled": false,
+      "byType": null
     },
     "request": {
       "method": "PATCH",
@@ -216211,7 +216681,8 @@
       "body": {
         "revision": 1,
         "name": "Profile pictures",
-        "enabled": false
+        "enabled": false,
+        "byType": null
       }
     },
     "response": {
@@ -216227,6 +216698,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -216248,7 +216720,8 @@
       "uploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       "revision": 1,
       "name": "Profile pictures",
-      "enabled": false
+      "enabled": false,
+      "byType": null
     },
     "request": {
       "method": "PATCH",
@@ -216257,7 +216730,8 @@
       "body": {
         "revision": 1,
         "name": "Profile pictures",
-        "enabled": false
+        "enabled": false,
+        "byType": null
       }
     },
     "response": {
@@ -216273,6 +216747,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -216294,7 +216769,8 @@
       "uploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       "revision": 1,
       "name": "example",
-      "enabled": false
+      "enabled": false,
+      "byType": null
     },
     "request": {
       "method": "PATCH",
@@ -216303,7 +216779,8 @@
       "body": {
         "revision": 1,
         "name": "example",
-        "enabled": false
+        "enabled": false,
+        "byType": null
       }
     },
     "response": {
@@ -216319,6 +216796,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -216341,6 +216819,7 @@
       "revision": 1,
       "name": "Profile pictures",
       "enabled": false,
+      "byType": null,
       "access": "token"
     },
     "request": {
@@ -216351,6 +216830,7 @@
         "revision": 1,
         "name": "Profile pictures",
         "enabled": false,
+        "byType": null,
         "access": "token"
       }
     },
@@ -216367,6 +216847,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -216389,6 +216870,7 @@
       "revision": 1,
       "name": "Profile pictures",
       "enabled": false,
+      "byType": null,
       "access": "anyone"
     },
     "request": {
@@ -216399,6 +216881,7 @@
         "revision": 1,
         "name": "Profile pictures",
         "enabled": false,
+        "byType": null,
         "access": "anyone"
       }
     },
@@ -216415,6 +216898,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -216436,7 +216920,8 @@
       "uploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       "revision": 1,
       "name": "Profile pictures",
-      "enabled": true
+      "enabled": true,
+      "byType": null
     },
     "request": {
       "method": "PATCH",
@@ -216445,7 +216930,8 @@
       "body": {
         "revision": 1,
         "name": "Profile pictures",
-        "enabled": true
+        "enabled": true,
+        "byType": null
       }
     },
     "response": {
@@ -216461,6 +216947,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -216483,6 +216970,7 @@
       "revision": 1,
       "name": "Profile pictures",
       "enabled": false,
+      "byType": null,
       "allowedContentTypes": [
         "image/png"
       ]
@@ -216495,6 +216983,7 @@
         "revision": 1,
         "name": "Profile pictures",
         "enabled": false,
+        "byType": null,
         "allowedContentTypes": [
           "image/png"
         ]
@@ -216513,6 +217002,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -216535,6 +217025,7 @@
       "revision": 1,
       "name": "Profile pictures",
       "enabled": false,
+      "byType": null,
       "maxSizeInBytes": 1
     },
     "request": {
@@ -216545,6 +217036,7 @@
         "revision": 1,
         "name": "Profile pictures",
         "enabled": false,
+        "byType": null,
         "maxSizeInBytes": 1
       }
     },
@@ -216561,6 +217053,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -216583,6 +217076,64 @@
       "revision": 1,
       "name": "Profile pictures",
       "enabled": false,
+      "byType": {
+        "video": {
+          "maxSizeInBytes": 1
+        }
+      }
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/uploaders/upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "query": {},
+      "body": {
+        "revision": 1,
+        "name": "Profile pictures",
+        "enabled": false,
+        "byType": {
+          "video": {
+            "maxSizeInBytes": 1
+          }
+        }
+      }
+    },
+    "response": {
+      "id": "uploader-1",
+      "projectId": "project-1",
+      "createdByUserId": null,
+      "key": "avatars",
+      "revision": 1,
+      "name": "Avatars",
+      "access": "token",
+      "enabled": true,
+      "allowedContentTypes": [
+        "image/*"
+      ],
+      "maxSizeInBytes": null,
+      "byType": null,
+      "folderId": null,
+      "policyId": null,
+      "visibility": "private",
+      "processingOptions": null,
+      "revealDecision": false,
+      "allowOverwrite": false,
+      "dailyUploadLimit": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000000
+    },
+    "inputContract": {
+      "field": "byType",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "uploaders.update",
+    "options": {
+      "uploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "revision": 1,
+      "name": "Profile pictures",
+      "enabled": false,
+      "byType": null,
       "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
     },
     "request": {
@@ -216593,6 +217144,7 @@
         "revision": 1,
         "name": "Profile pictures",
         "enabled": false,
+        "byType": null,
         "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
       }
     },
@@ -216609,6 +217161,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -216631,6 +217184,7 @@
       "revision": 1,
       "name": "Profile pictures",
       "enabled": false,
+      "byType": null,
       "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C"
     },
     "request": {
@@ -216641,6 +217195,7 @@
         "revision": 1,
         "name": "Profile pictures",
         "enabled": false,
+        "byType": null,
         "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C"
       }
     },
@@ -216657,6 +217212,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -216679,6 +217235,7 @@
       "revision": 1,
       "name": "Profile pictures",
       "enabled": false,
+      "byType": null,
       "visibility": "public"
     },
     "request": {
@@ -216689,6 +217246,7 @@
         "revision": 1,
         "name": "Profile pictures",
         "enabled": false,
+        "byType": null,
         "visibility": "public"
       }
     },
@@ -216705,6 +217263,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -216727,6 +217286,7 @@
       "revision": 1,
       "name": "Profile pictures",
       "enabled": false,
+      "byType": null,
       "visibility": "private"
     },
     "request": {
@@ -216737,6 +217297,7 @@
         "revision": 1,
         "name": "Profile pictures",
         "enabled": false,
+        "byType": null,
         "visibility": "private"
       }
     },
@@ -216753,6 +217314,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -216775,6 +217337,7 @@
       "revision": 1,
       "name": "Profile pictures",
       "enabled": false,
+      "byType": null,
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
@@ -216815,6 +217378,7 @@
         "revision": 1,
         "name": "Profile pictures",
         "enabled": false,
+        "byType": null,
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
@@ -216861,6 +217425,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -216883,6 +217448,7 @@
       "revision": 1,
       "name": "Profile pictures",
       "enabled": false,
+      "byType": null,
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
@@ -216923,6 +217489,7 @@
         "revision": 1,
         "name": "Profile pictures",
         "enabled": false,
+        "byType": null,
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
@@ -216969,6 +217536,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -216991,6 +217559,7 @@
       "revision": 1,
       "name": "Profile pictures",
       "enabled": false,
+      "byType": null,
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
@@ -217031,6 +217600,7 @@
         "revision": 1,
         "name": "Profile pictures",
         "enabled": false,
+        "byType": null,
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
@@ -217077,6 +217647,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -217099,6 +217670,7 @@
       "revision": 1,
       "name": "Profile pictures",
       "enabled": false,
+      "byType": null,
       "revealDecision": true
     },
     "request": {
@@ -217109,6 +217681,7 @@
         "revision": 1,
         "name": "Profile pictures",
         "enabled": false,
+        "byType": null,
         "revealDecision": true
       }
     },
@@ -217125,6 +217698,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -217147,6 +217721,7 @@
       "revision": 1,
       "name": "Profile pictures",
       "enabled": false,
+      "byType": null,
       "allowOverwrite": true
     },
     "request": {
@@ -217157,6 +217732,7 @@
         "revision": 1,
         "name": "Profile pictures",
         "enabled": false,
+        "byType": null,
         "allowOverwrite": true
       }
     },
@@ -217173,6 +217749,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -217195,6 +217772,7 @@
       "revision": 1,
       "name": "Profile pictures",
       "enabled": false,
+      "byType": null,
       "dailyUploadLimit": 1
     },
     "request": {
@@ -217205,6 +217783,7 @@
         "revision": 1,
         "name": "Profile pictures",
         "enabled": false,
+        "byType": null,
         "dailyUploadLimit": 1
       }
     },
@@ -217221,6 +217800,7 @@
         "image/*"
       ],
       "maxSizeInBytes": null,
+      "byType": null,
       "folderId": null,
       "policyId": null,
       "visibility": "private",
@@ -217298,6 +217878,7 @@
             "image/*"
           ],
           "maxSizeInBytes": null,
+          "byType": null,
           "folderId": null,
           "policyId": null,
           "visibility": "private",
@@ -217321,6 +217902,7 @@
             "image/*"
           ],
           "maxSizeInBytes": null,
+          "byType": null,
           "folderId": null,
           "policyId": null,
           "visibility": "private",
@@ -217354,6 +217936,11 @@
             "image/png"
           ],
           "maxSizeInBytes": 1,
+          "byType": {
+            "video": {
+              "maxSizeInBytes": 1
+            }
+          },
           "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
           "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
           "visibility": "public",
@@ -217410,6 +217997,11 @@
               "image/png"
             ],
             "maxSizeInBytes": 1,
+            "byType": {
+              "video": {
+                "maxSizeInBytes": 1
+              }
+            },
             "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
             "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
             "visibility": "public",
@@ -217466,6 +218058,7 @@
             "image/*"
           ],
           "maxSizeInBytes": null,
+          "byType": null,
           "folderId": null,
           "policyId": null,
           "visibility": "private",
@@ -217489,6 +218082,7 @@
             "image/*"
           ],
           "maxSizeInBytes": null,
+          "byType": null,
           "folderId": null,
           "policyId": null,
           "visibility": "private",
@@ -217520,6 +218114,11 @@
             "image/png"
           ],
           "maxSizeInBytes": 1,
+          "byType": {
+            "video": {
+              "maxSizeInBytes": 1
+            }
+          },
           "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
           "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
           "visibility": "private",
@@ -217576,6 +218175,11 @@
               "image/png"
             ],
             "maxSizeInBytes": 1,
+            "byType": {
+              "video": {
+                "maxSizeInBytes": 1
+              }
+            },
             "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
             "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
             "visibility": "private",
@@ -217632,6 +218236,7 @@
             "image/*"
           ],
           "maxSizeInBytes": null,
+          "byType": null,
           "folderId": null,
           "policyId": null,
           "visibility": "private",
@@ -217655,6 +218260,7 @@
             "image/*"
           ],
           "maxSizeInBytes": null,
+          "byType": null,
           "folderId": null,
           "policyId": null,
           "visibility": "private",
@@ -217686,6 +218292,11 @@
             "image/png"
           ],
           "maxSizeInBytes": 1,
+          "byType": {
+            "video": {
+              "maxSizeInBytes": 1
+            }
+          },
           "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
           "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
           "visibility": "public",
@@ -217742,6 +218353,11 @@
               "image/png"
             ],
             "maxSizeInBytes": 1,
+            "byType": {
+              "video": {
+                "maxSizeInBytes": 1
+              }
+            },
             "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
             "policyId": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
             "visibility": "public",
@@ -217798,6 +218414,7 @@
             "image/*"
           ],
           "maxSizeInBytes": null,
+          "byType": null,
           "folderId": null,
           "policyId": null,
           "visibility": "private",
@@ -217821,6 +218438,7 @@
             "image/*"
           ],
           "maxSizeInBytes": null,
+          "byType": null,
           "folderId": null,
           "policyId": null,
           "visibility": "private",

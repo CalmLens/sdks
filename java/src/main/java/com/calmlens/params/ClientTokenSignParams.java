@@ -102,7 +102,7 @@ public final class ClientTokenSignParams extends ApiParams {
     /** @return folder ID limiting reading to this folder and its subfolders; empty when unset */
     public java.util.Optional<String> getFolderId() { return java.util.Optional.ofNullable(folderId); }
 
-    /** @return comma-separated MIME types or patterns (e.g. {@code image/*,video/mp4}); empty when unset */
+    /** @return comma-separated file types: asset types, MIME types or extensions (e.g. {@code image,video/mp4,.pdf}); empty when unset */
     public java.util.Optional<String> getAccept() { return java.util.Optional.ofNullable(accept); }
 
     /** Builds {@link ReadOptions}. */
@@ -119,7 +119,8 @@ public final class ClientTokenSignParams extends ApiParams {
       public Builder setFolderId(@Nullable String value) { this.folderId = value; return this; }
 
       /**
-       * @param value limit reading to these MIME types or patterns (e.g. {@code image/*,video/mp4}); null unsets it
+       * @param value limit reading to these comma-separated file types: asset types, MIME types or extensions (e.g.
+       *     {@code image,video/mp4,.pdf}), at most 20 in 500 characters; null unsets it
        * @return this builder
        */
       public Builder setAccept(@Nullable String value) { this.accept = value; return this; }

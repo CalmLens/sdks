@@ -5228,6 +5228,7 @@ public struct Uploader: CalmLensResult {
   public var enabled: Bool
   public var allowedContentTypes: [String]?
   public var maxSizeInBytes: Int?
+  public var byType: [String: CalmLensServer.Uploader.ByType]?
   public var folderId: String?
   public var policyId: String?
   public var visibility: Asset.Visibility
@@ -5242,7 +5243,7 @@ public struct Uploader: CalmLensResult {
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(id: String, projectId: String, createdByUserId: String? = nil, key: String, revision: Int, name: String, access: CalmLensServer.Uploader.Access, enabled: Bool, allowedContentTypes: [String]? = nil, maxSizeInBytes: Int? = nil, folderId: String? = nil, policyId: String? = nil, visibility: Asset.Visibility, processingOptions: CalmLensServer.Uploader.ProcessingOptions? = nil, revealDecision: Bool, allowOverwrite: Bool, dailyUploadLimit: Int? = nil, createdAt: Int, updatedAt: Int? = nil) {
+  public init(id: String, projectId: String, createdByUserId: String? = nil, key: String, revision: Int, name: String, access: CalmLensServer.Uploader.Access, enabled: Bool, allowedContentTypes: [String]? = nil, maxSizeInBytes: Int? = nil, byType: [String: CalmLensServer.Uploader.ByType]? = nil, folderId: String? = nil, policyId: String? = nil, visibility: Asset.Visibility, processingOptions: CalmLensServer.Uploader.ProcessingOptions? = nil, revealDecision: Bool, allowOverwrite: Bool, dailyUploadLimit: Int? = nil, createdAt: Int, updatedAt: Int? = nil) {
     self.id = id
     self.projectId = projectId
     self.createdByUserId = createdByUserId
@@ -5253,6 +5254,7 @@ public struct Uploader: CalmLensResult {
     self.enabled = enabled
     self.allowedContentTypes = allowedContentTypes
     self.maxSizeInBytes = maxSizeInBytes
+    self.byType = byType
     self.folderId = folderId
     self.policyId = policyId
     self.visibility = visibility
@@ -5264,7 +5266,7 @@ public struct Uploader: CalmLensResult {
     self.updatedAt = updatedAt
   }
 
-  public static let knownKeys: Set<String> = ["id", "projectId", "createdByUserId", "key", "revision", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "folderId", "policyId", "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit", "createdAt", "updatedAt"]
+  public static let knownKeys: Set<String> = ["id", "projectId", "createdByUserId", "key", "revision", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "byType", "folderId", "policyId", "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit", "createdAt", "updatedAt"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -5278,6 +5280,7 @@ public struct Uploader: CalmLensResult {
     self.enabled = try container.decode(Bool.self, forKey: "enabled")
     self.allowedContentTypes = try container.decodeIfPresent([String].self, forKey: "allowedContentTypes")
     self.maxSizeInBytes = try container.decodeIfPresent(Int.self, forKey: "maxSizeInBytes")
+    self.byType = try container.decodeIfPresent([String: CalmLensServer.Uploader.ByType].self, forKey: "byType")
     self.folderId = try container.decodeIfPresent(String.self, forKey: "folderId")
     self.policyId = try container.decodeIfPresent(String.self, forKey: "policyId")
     self.visibility = try container.decode(Asset.Visibility.self, forKey: "visibility")
@@ -5302,6 +5305,7 @@ public struct Uploader: CalmLensResult {
     try container.encode(self.enabled, forKey: "enabled")
     try container.encodeIfPresent(self.allowedContentTypes, forKey: "allowedContentTypes", sentNull: additionalFields["allowedContentTypes"] == .null)
     try container.encodeIfPresent(self.maxSizeInBytes, forKey: "maxSizeInBytes", sentNull: additionalFields["maxSizeInBytes"] == .null)
+    try container.encodeIfPresent(self.byType, forKey: "byType", sentNull: additionalFields["byType"] == .null)
     try container.encodeIfPresent(self.folderId, forKey: "folderId", sentNull: additionalFields["folderId"] == .null)
     try container.encodeIfPresent(self.policyId, forKey: "policyId", sentNull: additionalFields["policyId"] == .null)
     try container.encode(self.visibility, forKey: "visibility")
@@ -5357,6 +5361,7 @@ public struct UploadersCreateOptions: CalmLensModel {
   public var enabled: Bool?
   public var allowedContentTypes: Nullable<[String]>?
   public var maxSizeInBytes: Nullable<Int>?
+  public var byType: Nullable<[String: UploadersCreateOptions.ByType]>?
   public var folderId: Nullable<String>?
   public var policyId: Nullable<String>?
   public var visibility: Asset.Visibility?
@@ -5367,13 +5372,14 @@ public struct UploadersCreateOptions: CalmLensModel {
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(key: String, name: String, access: CalmLensServer.Uploader.Access? = nil, enabled: Bool? = nil, allowedContentTypes: Nullable<[String]>? = nil, maxSizeInBytes: Nullable<Int>? = nil, folderId: Nullable<String>? = nil, policyId: Nullable<String>? = nil, visibility: Asset.Visibility? = nil, processingOptions: Nullable<UploadersCreateOptions.ProcessingOptions>? = nil, revealDecision: Bool? = nil, allowOverwrite: Bool? = nil, dailyUploadLimit: Nullable<Int>? = nil) {
+  public init(key: String, name: String, access: CalmLensServer.Uploader.Access? = nil, enabled: Bool? = nil, allowedContentTypes: Nullable<[String]>? = nil, maxSizeInBytes: Nullable<Int>? = nil, byType: Nullable<[String: UploadersCreateOptions.ByType]>? = nil, folderId: Nullable<String>? = nil, policyId: Nullable<String>? = nil, visibility: Asset.Visibility? = nil, processingOptions: Nullable<UploadersCreateOptions.ProcessingOptions>? = nil, revealDecision: Bool? = nil, allowOverwrite: Bool? = nil, dailyUploadLimit: Nullable<Int>? = nil) {
     self.key = key
     self.name = name
     self.access = access
     self.enabled = enabled
     self.allowedContentTypes = allowedContentTypes
     self.maxSizeInBytes = maxSizeInBytes
+    self.byType = byType
     self.folderId = folderId
     self.policyId = policyId
     self.visibility = visibility
@@ -5383,7 +5389,7 @@ public struct UploadersCreateOptions: CalmLensModel {
     self.dailyUploadLimit = dailyUploadLimit
   }
 
-  public static let knownKeys: Set<String> = ["key", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "folderId", "policyId", "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit"]
+  public static let knownKeys: Set<String> = ["key", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "byType", "folderId", "policyId", "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -5393,6 +5399,7 @@ public struct UploadersCreateOptions: CalmLensModel {
     self.enabled = try container.decodeIfPresent(Bool.self, forKey: "enabled")
     self.allowedContentTypes = try container.decodeNullable([String].self, forKey: "allowedContentTypes")
     self.maxSizeInBytes = try container.decodeNullable(Int.self, forKey: "maxSizeInBytes")
+    self.byType = try container.decodeNullable([String: UploadersCreateOptions.ByType].self, forKey: "byType")
     self.folderId = try container.decodeNullable(String.self, forKey: "folderId")
     self.policyId = try container.decodeNullable(String.self, forKey: "policyId")
     self.visibility = try container.decodeIfPresent(Asset.Visibility.self, forKey: "visibility")
@@ -5411,6 +5418,7 @@ public struct UploadersCreateOptions: CalmLensModel {
     try container.encodeIfPresent(self.enabled, forKey: "enabled")
     try container.encodeNullable(self.allowedContentTypes, forKey: "allowedContentTypes")
     try container.encodeNullable(self.maxSizeInBytes, forKey: "maxSizeInBytes")
+    try container.encodeNullable(self.byType, forKey: "byType")
     try container.encodeNullable(self.folderId, forKey: "folderId")
     try container.encodeNullable(self.policyId, forKey: "policyId")
     try container.encodeIfPresent(self.visibility, forKey: "visibility")
@@ -5514,6 +5522,7 @@ public struct UploadersUpdateOptions: CalmLensModel {
   public var enabled: Bool?
   public var allowedContentTypes: Nullable<[String]>?
   public var maxSizeInBytes: Nullable<Int>?
+  public var byType: Nullable<[String: UploadersCreateOptions.ByType]>?
   public var folderId: Nullable<String>?
   public var policyId: Nullable<String>?
   public var visibility: Asset.Visibility?
@@ -5524,13 +5533,14 @@ public struct UploadersUpdateOptions: CalmLensModel {
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(revision: Int? = nil, name: String? = nil, access: CalmLensServer.Uploader.Access? = nil, enabled: Bool? = nil, allowedContentTypes: Nullable<[String]>? = nil, maxSizeInBytes: Nullable<Int>? = nil, folderId: Nullable<String>? = nil, policyId: Nullable<String>? = nil, visibility: Asset.Visibility? = nil, processingOptions: Nullable<UploadersCreateOptions.ProcessingOptions>? = nil, revealDecision: Bool? = nil, allowOverwrite: Bool? = nil, dailyUploadLimit: Nullable<Int>? = nil) {
+  public init(revision: Int? = nil, name: String? = nil, access: CalmLensServer.Uploader.Access? = nil, enabled: Bool? = nil, allowedContentTypes: Nullable<[String]>? = nil, maxSizeInBytes: Nullable<Int>? = nil, byType: Nullable<[String: UploadersCreateOptions.ByType]>? = nil, folderId: Nullable<String>? = nil, policyId: Nullable<String>? = nil, visibility: Asset.Visibility? = nil, processingOptions: Nullable<UploadersCreateOptions.ProcessingOptions>? = nil, revealDecision: Bool? = nil, allowOverwrite: Bool? = nil, dailyUploadLimit: Nullable<Int>? = nil) {
     self.revision = revision
     self.name = name
     self.access = access
     self.enabled = enabled
     self.allowedContentTypes = allowedContentTypes
     self.maxSizeInBytes = maxSizeInBytes
+    self.byType = byType
     self.folderId = folderId
     self.policyId = policyId
     self.visibility = visibility
@@ -5540,7 +5550,7 @@ public struct UploadersUpdateOptions: CalmLensModel {
     self.dailyUploadLimit = dailyUploadLimit
   }
 
-  public static let knownKeys: Set<String> = ["revision", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "folderId", "policyId", "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit"]
+  public static let knownKeys: Set<String> = ["revision", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "byType", "folderId", "policyId", "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -5550,6 +5560,7 @@ public struct UploadersUpdateOptions: CalmLensModel {
     self.enabled = try container.decodeIfPresent(Bool.self, forKey: "enabled")
     self.allowedContentTypes = try container.decodeNullable([String].self, forKey: "allowedContentTypes")
     self.maxSizeInBytes = try container.decodeNullable(Int.self, forKey: "maxSizeInBytes")
+    self.byType = try container.decodeNullable([String: UploadersCreateOptions.ByType].self, forKey: "byType")
     self.folderId = try container.decodeNullable(String.self, forKey: "folderId")
     self.policyId = try container.decodeNullable(String.self, forKey: "policyId")
     self.visibility = try container.decodeIfPresent(Asset.Visibility.self, forKey: "visibility")
@@ -5568,6 +5579,7 @@ public struct UploadersUpdateOptions: CalmLensModel {
     try container.encodeIfPresent(self.enabled, forKey: "enabled")
     try container.encodeNullable(self.allowedContentTypes, forKey: "allowedContentTypes")
     try container.encodeNullable(self.maxSizeInBytes, forKey: "maxSizeInBytes")
+    try container.encodeNullable(self.byType, forKey: "byType")
     try container.encodeNullable(self.folderId, forKey: "folderId")
     try container.encodeNullable(self.policyId, forKey: "policyId")
     try container.encodeIfPresent(self.visibility, forKey: "visibility")
@@ -7904,6 +7916,32 @@ extension Uploader {
     public static let allCases: [Self] = [.token, .anyone]
   }
 
+  public struct ByType: CalmLensResult {
+    public var maxSizeInBytes: Int?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+    /// What the API answered to the request that returned this value; it takes no part in comparisons.
+    @ResponseMetadata public var lastResponse: LastResponse?
+
+    public init(maxSizeInBytes: Int? = nil) {
+      self.maxSizeInBytes = maxSizeInBytes
+    }
+
+    public static let knownKeys: Set<String> = ["maxSizeInBytes"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.maxSizeInBytes = try container.decodeIfPresent(Int.self, forKey: "maxSizeInBytes")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeIfPresent(self.maxSizeInBytes, forKey: "maxSizeInBytes", sentNull: additionalFields["maxSizeInBytes"] == .null)
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+
   public struct ProcessingOptions: CalmLensResult {
     public var retainContent: Bool?
     public var storeSensitiveMetadata: Bool?
@@ -7940,6 +7978,30 @@ extension Uploader {
 }
 
 extension UploadersCreateOptions {
+  public struct ByType: CalmLensModel {
+    public var maxSizeInBytes: Int?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(maxSizeInBytes: Int? = nil) {
+      self.maxSizeInBytes = maxSizeInBytes
+    }
+
+    public static let knownKeys: Set<String> = ["maxSizeInBytes"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.maxSizeInBytes = try container.decodeIfPresent(Int.self, forKey: "maxSizeInBytes")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeIfPresent(self.maxSizeInBytes, forKey: "maxSizeInBytes")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+
   public struct ProcessingOptions: CalmLensModel {
     public var retainContent: Nullable<Bool>?
     public var storeSensitiveMetadata: Nullable<Bool>?
@@ -7982,6 +8044,7 @@ extension UploadersEnsureOptions {
     public var enabled: Bool?
     public var allowedContentTypes: Nullable<[String]>?
     public var maxSizeInBytes: Nullable<Int>?
+    public var byType: Nullable<[String: UploadersCreateOptions.ByType]>?
     public var folderId: Nullable<String>?
     public var policyId: Nullable<String>?
     public var visibility: Asset.Visibility?
@@ -7992,7 +8055,7 @@ extension UploadersEnsureOptions {
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(key: String, revision: Int? = nil, name: String, access: CalmLensServer.Uploader.Access? = nil, enabled: Bool? = nil, allowedContentTypes: Nullable<[String]>? = nil, maxSizeInBytes: Nullable<Int>? = nil, folderId: Nullable<String>? = nil, policyId: Nullable<String>? = nil, visibility: Asset.Visibility? = nil, processingOptions: Nullable<UploadersCreateOptions.ProcessingOptions>? = nil, revealDecision: Bool? = nil, allowOverwrite: Bool? = nil, dailyUploadLimit: Nullable<Int>? = nil) {
+    public init(key: String, revision: Int? = nil, name: String, access: CalmLensServer.Uploader.Access? = nil, enabled: Bool? = nil, allowedContentTypes: Nullable<[String]>? = nil, maxSizeInBytes: Nullable<Int>? = nil, byType: Nullable<[String: UploadersCreateOptions.ByType]>? = nil, folderId: Nullable<String>? = nil, policyId: Nullable<String>? = nil, visibility: Asset.Visibility? = nil, processingOptions: Nullable<UploadersCreateOptions.ProcessingOptions>? = nil, revealDecision: Bool? = nil, allowOverwrite: Bool? = nil, dailyUploadLimit: Nullable<Int>? = nil) {
       self.key = key
       self.revision = revision
       self.name = name
@@ -8000,6 +8063,7 @@ extension UploadersEnsureOptions {
       self.enabled = enabled
       self.allowedContentTypes = allowedContentTypes
       self.maxSizeInBytes = maxSizeInBytes
+      self.byType = byType
       self.folderId = folderId
       self.policyId = policyId
       self.visibility = visibility
@@ -8009,7 +8073,7 @@ extension UploadersEnsureOptions {
       self.dailyUploadLimit = dailyUploadLimit
     }
 
-    public static let knownKeys: Set<String> = ["key", "revision", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "folderId", "policyId", "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit"]
+    public static let knownKeys: Set<String> = ["key", "revision", "name", "access", "enabled", "allowedContentTypes", "maxSizeInBytes", "byType", "folderId", "policyId", "visibility", "processingOptions", "revealDecision", "allowOverwrite", "dailyUploadLimit"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
@@ -8020,6 +8084,7 @@ extension UploadersEnsureOptions {
       self.enabled = try container.decodeIfPresent(Bool.self, forKey: "enabled")
       self.allowedContentTypes = try container.decodeNullable([String].self, forKey: "allowedContentTypes")
       self.maxSizeInBytes = try container.decodeNullable(Int.self, forKey: "maxSizeInBytes")
+      self.byType = try container.decodeNullable([String: UploadersCreateOptions.ByType].self, forKey: "byType")
       self.folderId = try container.decodeNullable(String.self, forKey: "folderId")
       self.policyId = try container.decodeNullable(String.self, forKey: "policyId")
       self.visibility = try container.decodeIfPresent(Asset.Visibility.self, forKey: "visibility")
@@ -8039,6 +8104,7 @@ extension UploadersEnsureOptions {
       try container.encodeIfPresent(self.enabled, forKey: "enabled")
       try container.encodeNullable(self.allowedContentTypes, forKey: "allowedContentTypes")
       try container.encodeNullable(self.maxSizeInBytes, forKey: "maxSizeInBytes")
+      try container.encodeNullable(self.byType, forKey: "byType")
       try container.encodeNullable(self.folderId, forKey: "folderId")
       try container.encodeNullable(self.policyId, forKey: "policyId")
       try container.encodeIfPresent(self.visibility, forKey: "visibility")

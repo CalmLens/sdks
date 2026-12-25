@@ -9,6 +9,7 @@
     OUTCOME_ICONS,
     resolveMessages,
     syncUploaderTheme,
+    toInputAccept,
     type UploadController,
     type UploaderProps,
     uploaderThemeKey,
@@ -27,7 +28,10 @@
     "getToken",
     "tokenUrl",
     "accept",
+    "maxFileSizeInBytes",
     "maxFileSize",
+    "byType",
+    "crop",
     "autoUpload",
     "multiple",
     "maxFiles",
@@ -217,7 +221,7 @@
       bind:this={cameraInput}
       type="file"
       hidden
-      accept={queue.options.accept}
+      accept={toInputAccept(queue.options.accept)}
       capture="environment"
       {disabled}
       data-cl-camera=""
@@ -231,7 +235,7 @@
     bind:this={input}
     type="file"
     hidden
-    accept={queue.options.accept}
+    accept={toInputAccept(queue.options.accept)}
     multiple={queue.options.multiple}
     {capture}
     {disabled}

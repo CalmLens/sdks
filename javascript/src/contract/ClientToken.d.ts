@@ -56,12 +56,12 @@ interface ClientTokenClaims {
   a?: ClientTokenAuthorClaims;
 }
 /**
- * The MIME patterns of an `accept` list, lower-cased (`image/*`, `video/mp4`, comma-separated).
- * Returns undefined when empty or when any entry is not a valid MIME type or pattern.
+ * The file types of an `accept` list, lower-cased (`image`, `video/mp4`, `.pdf`, comma-separated).
+ * Returns undefined when empty or when any entry is not a file type.
  */
 export declare const parseClientTokenAccept: (accept: string) => string[] | undefined;
-/** Whether `mimeType` matches one of `patterns`. */
-export declare const clientTokenAcceptsType: (patterns: readonly string[], mimeType: string) => boolean;
+/** Whether `mimeType` matches one of `types`. */
+export declare const clientTokenAcceptsType: (types: readonly string[], mimeType: string) => boolean;
 /**
  * The part of an API key a token names so the backend can find the key's hash. Matches the stored
  * `keyPrefix`: the fixed `clsk_<region>_` part plus four random characters.

@@ -677,6 +677,11 @@ func (m *UploaderPage) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *UploaderTypeSettings) UnmarshalJSON(data []byte) error {
+	type plain UploaderTypeSettings
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *UsedModerationContext) UnmarshalJSON(data []byte) error {
 	type plain UsedModerationContext
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -951,5 +956,7 @@ func (m UploadAuthor) String() string { return showModel(m) }
 func (m Uploader) String() string { return showModel(m) }
 
 func (m UploaderPage) String() string { return showModel(m) }
+
+func (m UploaderTypeSettings) String() string { return showModel(m) }
 
 func (m UsedModerationContext) String() string { return showModel(m) }

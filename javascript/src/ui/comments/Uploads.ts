@@ -27,7 +27,7 @@ export function createAttachmentQueue<F extends UploadFile = File>(
   return createUploadController<F>({
     uploaderId: started.uploaderId,
     accept,
-    maxFileSize: POST_ATTACHMENT_MAX_BYTES,
+    maxFileSizeInBytes: POST_ATTACHMENT_MAX_BYTES,
     multiple: true,
     maxFiles: started.tokens.length,
     // A bundle's sub-assets are decided with the post, once it's posted.
@@ -58,7 +58,7 @@ export function createAvatarQueue(
   return createUploadController<File>({
     uploaderId,
     accept: "image/*",
-    maxFileSize: AUTHOR_AVATAR_MAX_BYTES,
+    maxFileSizeInBytes: AUTHOR_AVATAR_MAX_BYTES,
     ...uploadOptions(options),
     ...handlers,
   });

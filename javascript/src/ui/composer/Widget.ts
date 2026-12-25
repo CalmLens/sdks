@@ -55,6 +55,9 @@ export interface ComposerOptions {
   accept?: string;
   multiple?: boolean;
   maxFiles?: number;
+  /** The largest file to attach, in bytes. */
+  maxFileSizeInBytes?: number;
+  /** @deprecated Use `maxFileSizeInBytes`, which wins when both are set. */
   maxFileSize?: number;
   allowEmpty?: boolean;
   clearOnSubmit?: boolean;
@@ -98,6 +101,7 @@ export const COMPOSER_OPTION_NAMES = [
   "accept",
   "multiple",
   "maxFiles",
+  "maxFileSizeInBytes",
   "maxFileSize",
   "allowEmpty",
   "clearOnSubmit",
@@ -170,6 +174,7 @@ const hasVisualOptionChange = (
   prev.accept !== next.accept ||
   prev.multiple !== next.multiple ||
   prev.maxFiles !== next.maxFiles ||
+  prev.maxFileSizeInBytes !== next.maxFileSizeInBytes ||
   prev.maxFileSize !== next.maxFileSize ||
   prev.disabled !== next.disabled ||
   prev.submitOnEnter !== next.submitOnEnter ||
@@ -423,7 +428,7 @@ class ComposerWidgetView implements ComposerWidget {
       getToken: override ? undefined : o.getToken,
       tokenUrl: override ? undefined : o.tokenUrl,
       accept: o.accept ?? DEFAULT_ACCEPT,
-      maxFileSize: o.maxFileSize,
+      maxFileSizeInBytes: o.maxFileSizeInBytes ?? o.maxFileSize,
       multiple: o.multiple ?? Boolean(o.startAttachments),
       maxFiles: override?.maxFiles ?? o.maxFiles,
       autoUpload,

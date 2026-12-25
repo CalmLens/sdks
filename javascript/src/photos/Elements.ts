@@ -27,6 +27,7 @@ export const CalmLensPhotoEditorElement = /* @__PURE__ */ createWidgetElement<
     token: "text",
     tokenUrl: "text",
     accept: "text",
+    maxFileSizeInBytes: "number",
     maxFileSize: "number",
     decisionTimeoutMs: "number",
     baseUrl: "text",

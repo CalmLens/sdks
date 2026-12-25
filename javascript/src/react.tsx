@@ -42,6 +42,7 @@ import type {
   UseCalmLensUploadResult,
 } from "./ui/BrowserUpload";
 import { widgetButtons } from "./ui/Button";
+import { toInputAccept } from "./ui/FileAccept";
 import { renderFileIconSvg } from "./ui/FileIcons";
 import {
   ICON_ATTRIBUTES,
@@ -200,7 +201,10 @@ const UPLOADER_CONTROLLER_OPTION_NAMES = /* @__PURE__ */ new Set<string>([
   "getToken",
   "tokenUrl",
   "accept",
+  "maxFileSizeInBytes",
   "maxFileSize",
+  "byType",
+  "crop",
   "autoUpload",
   "multiple",
   "maxFiles",
@@ -258,11 +262,12 @@ export const CalmLensUploader = /* @__PURE__ */ forwardRef<
   const root = useRef<HTMLDivElement>(null);
   const own = useOwnController<File>(
     // The site's human check shows below the uploader, in the colour scheme the theme applied.
-    { element: () => root.current, messages: overrides, ...options },
+    { element: () => root.current, messages: mergedOverrides, ...options },
     !external,
   );
   const upload = useUploadSnapshot(external ?? own);
-  const { accept, multiple } = upload.controller.options;
+  const { multiple } = upload.controller.options;
+  const accept = toInputAccept(upload.controller.options.accept);
   const messages = useMemo(() => resolveMessages(mergedOverrides), [mergedOverrides]);
   const view = describeUploader(upload, upload.controller.options, messages);
   const [dragging, setDragging] = useState(false);

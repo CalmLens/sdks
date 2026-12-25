@@ -24,7 +24,7 @@ export function App() {
           tokenUrl="/api/upload-token"
           baseUrl={config.baseUrl}
           accept={ACCEPT}
-          maxFileSize={MAX_FILE_SIZE}
+          maxFileSizeInBytes={MAX_FILE_SIZE}
           multiple={multiple}
           onUploaded={(upload) => playground.addUpload(upload, "React")}
         />
@@ -36,7 +36,7 @@ export function App() {
           tokenUrl="/api/upload-token"
           baseUrl={config.baseUrl}
           accept={ACCEPT}
-          maxFileSize={MAX_FILE_SIZE}
+          maxFileSizeInBytes={MAX_FILE_SIZE}
           multiple={multiple}
           onSubmitted={(result) => setLastPost(result.text)}
         />

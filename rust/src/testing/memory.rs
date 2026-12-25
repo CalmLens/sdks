@@ -13,6 +13,7 @@ use crate::contract_checks::{
     parse_transform_selector, unreadable_transform_values,
 };
 use crate::error::ErrorCode;
+use crate::file_types::{matches_file_type, split_file_types};
 use crate::models::{EventType, ModerationContext, ModerationContextItem};
 use base64::Engine;
 use http::{HeaderMap, Method};
@@ -1268,6 +1269,13 @@ fn asset_type(mime: &str) -> &'static str {
     } else {
         "file"
     }
+}
+/// Whether the asset's content is of one of these file types.
+fn is_of_file_types(asset: &Value, types: &[String]) -> bool {
+    let format = text(&asset["content"]["format"]);
+    types
+        .iter()
+        .any(|file_type| matches_file_type(file_type, format))
 }
 const MIB: u64 = 1024 * 1024;
 
@@ -4903,12 +4911,7 @@ impl Backend {
             }
         };
         let raw_accept = q.get("accept").filter(|value| !value.is_empty());
-        let accept_patterns: Option<Vec<String>> = raw_accept.map(|raw| {
-            raw.split(',')
-                .map(|part| part.trim().to_lowercase())
-                .filter(|part| !part.is_empty())
-                .collect()
-        });
+        let accept: Option<Vec<String>> = raw_accept.map(|raw| split_file_types(raw));
         // Like the API (listedAssetCondition): the trash is left out unless `trashed=true` lists
         // only it, and earlier versions, replaced by a newer upload, are never listed.
         let trashed = match q.get("trashed").map(String::as_str) {
@@ -4952,21 +4955,9 @@ impl Backend {
                 && asset["replacedByAssetId"].is_null()
                 && uploader_id.is_none_or(|uploader| asset["uploaderId"] == uploader.as_str())
                 && folder_filter.is_none_or(|want| asset["folderId"].as_str() == want)
-                && accept_patterns.as_ref().is_none_or(|patterns| {
-                    let format = asset["content"]["format"]
-                        .as_str()
-                        .unwrap_or_default()
-                        .to_lowercase();
-                    patterns.iter().any(|pattern| {
-                        if pattern == "*" || pattern == "*/*" {
-                            true
-                        } else if let Some(prefix) = pattern.strip_suffix('*') {
-                            format.starts_with(prefix)
-                        } else {
-                            format == *pattern
-                        }
-                    })
-                })
+                && accept
+                    .as_ref()
+                    .is_none_or(|types| is_of_file_types(asset, types))
         })
     }
     /// `GET /projects/:projectId/authors`: most recently seen first unless `sort` says
@@ -6387,12 +6378,7 @@ impl Backend {
             }
         };
         let raw_accept = q.get("accept").filter(|value| !value.is_empty());
-        let accept_patterns: Option<Vec<String>> = raw_accept.map(|raw| {
-            raw.split(',')
-                .map(|part| part.trim().to_lowercase())
-                .filter(|part| !part.is_empty())
-                .collect()
-        });
+        let accept: Option<Vec<String>> = raw_accept.map(|raw| split_file_types(raw));
         let decision = q.get("decision");
         if let Some(value) = decision {
             if !matches!(
@@ -6461,23 +6447,11 @@ impl Backend {
                     continue;
                 }
             }
-            if let Some(patterns) = &accept_patterns {
-                let format = asset["content"]["format"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .to_lowercase();
-                let matches_accept = patterns.iter().any(|pattern| {
-                    if pattern == "*" || pattern == "*/*" {
-                        true
-                    } else if let Some(prefix) = pattern.strip_suffix('*') {
-                        format.starts_with(prefix)
-                    } else {
-                        format == *pattern
-                    }
-                });
-                if !matches_accept {
-                    continue;
-                }
+            if accept
+                .as_ref()
+                .is_some_and(|types| !is_of_file_types(asset, types))
+            {
+                continue;
             }
             if let Some(want) = decision {
                 let status = asset["classification"]["moderation"]["decision"]

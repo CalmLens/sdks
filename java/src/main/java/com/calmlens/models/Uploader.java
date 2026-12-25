@@ -5,6 +5,7 @@ import com.calmlens.internal.Required;
 import com.google.gson.annotations.JsonAdapter;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -21,6 +22,7 @@ public final class Uploader extends CalmLensObject {
   @Required private Boolean enabled;
   private List<String> allowedContentTypes;
   private Long maxSizeInBytes;
+  private Map<String, UploaderTypeSettings> byType;
   private String folderId;
   private String policyId;
   @Required private Visibility visibility;
@@ -57,11 +59,14 @@ public final class Uploader extends CalmLensObject {
   /** @return whether it accepts uploads */
   public boolean getEnabled() { return required(enabled, "enabled"); }
 
-  /** @return MIME types it accepts for any supported type; empty when the API sends none */
+  /** @return file types it accepts: asset types, MIME types or extensions, such as {@code image}, {@code video/mp4} or {@code .pdf}; empty for any supported type */
   public Optional<List<String>> getAllowedContentTypes() { return Optional.ofNullable(allowedContentTypes); }
 
   /** @return largest upload it accepts for the standard limits; empty when the API sends none */
   public Optional<Long> getMaxSizeInBytes() { return Optional.ofNullable(maxSizeInBytes); }
+
+  /** @return settings used instead of the uploader's own for uploads of a type, by file type: an asset type, MIME type or extension, such as {@code video} or {@code .pdf}; the closest type to a file applies; empty when the API sends none */
+  public Optional<Map<String, UploaderTypeSettings>> getByType() { return Optional.ofNullable(byType); }
 
   /** @return folder uploads go into; empty uses the project's default folder, or the project's root without one */
   public Optional<String> getFolderId() { return Optional.ofNullable(folderId); }

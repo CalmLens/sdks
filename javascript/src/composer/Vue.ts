@@ -46,6 +46,8 @@ export const CalmLensComposer = /* @__PURE__ */ defineComponent({
     accept: /* @__PURE__ */ optional(String),
     multiple: { type: Boolean, default: false },
     maxFiles: /* @__PURE__ */ optional(Number),
+    maxFileSizeInBytes: /* @__PURE__ */ optional(Number),
+    /** @deprecated Use `maxFileSizeInBytes`, which wins when both are set. */
     maxFileSize: /* @__PURE__ */ optional(Number),
     allowEmpty: { type: Boolean, default: false },
     clearOnSubmit: { type: Boolean, default: true },
