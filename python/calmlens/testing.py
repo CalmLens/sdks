@@ -374,8 +374,8 @@ _INT_QUERY = {"pageSize", "partNumber", "sizeInBytes", "totalSizeInBytes", "revi
 _BOOL_QUERY = {"wait", "isFinal", "trashed", "includeTrashed", "permanent"}
 #: The asset fields an upload carries in its body: the API refuses them in the query string.
 _UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "altText", "authorId",
-                       "context", "externalId", "overwrite", "parentId", "externalUrl", "folderId", "folder",
-                       "uploaderId")
+                       "context", "externalId", "overwrite", "returnExisting", "parentId", "externalUrl",
+                       "folderId", "folder", "uploaderId")
 _MIB = 1024 * 1024
 #: Like the API (BUNDLE_OPEN_MS): how long a bundle stays open for sub-assets, in milliseconds.
 _BUNDLE_OPEN_MS = 60 * 60 * 1000
@@ -3691,6 +3691,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _invalid_field("validation/invalid-value", "type", options["type"])
         sent = options
         options = self._apply_uploader(options, total if total is not None or content is None else len(content))
+        existing = self._existing_asset(options, whole=not multipart and not is_bundle)
+        if existing is not None:
+            return existing
         if is_bundle and parent_id is not None:
             # Like the API (privatePostUploadAsset.ts), a bundle can't be a sub-asset of another.
             raise _Failure(error_codes.BUNDLE_NESTED)
@@ -3827,7 +3830,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         """An upload joining the open bundle ``parentId`` names, as the API takes one (Bundles.ts,
         resolveBundleForSubAsset, and privatePostUploadAsset.ts): one of the project's bundles, still
         open, with room for another sub-asset; the fields the upload sent (``sent``) may not set its
-        external ID, overwrite, folder or visibility. The sub-asset takes the bundle's folder and
+        external ID, overwrite, returnExisting, folder or visibility. The sub-asset takes the bundle's folder and
         visibility, and its author unless it names its own."""
         parent_id = options["parentId"]
         bundle = self.database_storage.assets.get(parent_id)
@@ -3840,7 +3843,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _Failure(error_codes.BUNDLE_CLOSED, details={"status": status})
         if sum(1 for asset in self._project_assets() if asset.get("parentId") == bundle["id"]) >= _MAX_BUNDLE_SUB_ASSETS:
             raise _Failure(error_codes.BUNDLE_TOO_MANY_SUB_ASSETS, details={"limit": _MAX_BUNDLE_SUB_ASSETS})
-        for name in ("externalId", "overwrite", "folderId", "folder", "visibility"):
+        for name in ("externalId", "overwrite", "returnExisting", "folderId", "folder", "visibility"):
             value = sent.get(name)
             if value is not None and value is not False:
                 raise _Failure(error_codes.BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, details={"field": name})
@@ -4563,9 +4566,16 @@ class MockCalmLensServerClient(CalmLensServerClient):
             # Like the API, a child asset stays in its parent's folder, moving only with it.
             if asset.get("parentId"):
                 raise _Failure(error_codes.ASSET_CHILD_NOT_MOVABLE)
-            if body["folderId"]:
-                self._folder(body["folderId"])
-            self._move_with_children(asset, body["folderId"], now)
+            folder, folder_id = body.get("folder"), body.get("folderId")
+            if folder_id if folder is not None else "folderId" not in body:
+                raise _Failure(error_codes.VALIDATION_INVALID_REQUEST, "Send either folderId or folder",
+                               details={"field": "folderId"})
+            if folder is not None:
+                _check_upload_folder({"folder": folder})
+                folder_id = self._folder_at_path(folder, now)
+            elif folder_id:
+                self._folder(folder_id)
+            self._move_with_children(asset, folder_id, now)
         elif suffix == "parts":
             self._upload_part(asset, query, raw, now)
             return asset
@@ -4730,6 +4740,21 @@ class MockCalmLensServerClient(CalmLensServerClient):
                     added = True
         found.discard(asset["id"])
         return list(found)
+
+    def _existing_asset(self, options: Mapping[str, Any], whole: bool) -> dict[str, Any] | None:
+        """The asset an upload with ``returnExisting`` returns instead of being stored, if there is
+        one. ``whole`` is false for a first part and a bundle, which can't ask for it."""
+        return_existing, external_id = options.get("returnExisting"), options.get("externalId")
+        if return_existing is not None and not isinstance(return_existing, bool):
+            raise _invalid_field("validation/invalid-type", "returnExisting", return_existing)
+        # A bundle's sub-asset is refused for it by ``_as_bundle_sub_asset``.
+        if not return_existing or options.get("parentId"):
+            return None
+        if not external_id or options.get("overwrite") or not whole:
+            raise _Failure(error_codes.VALIDATION_INVALID_REQUEST,
+                           "returnExisting needs an externalId, and one whole upload that isn't an overwrite",
+                           details={"field": "returnExisting"})
+        return self._external_id_holder(external_id)
 
     def _resolve_overwrite_external_id(self, options: Mapping[str, Any]) -> tuple[str | None, str | None]:
         """The ``externalId`` and ``versionExternalId`` an upload is stored with, as the API resolves

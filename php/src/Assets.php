@@ -24,8 +24,8 @@ use Psr\Http\Message\StreamInterface;
  * @phpstan-type CreateAssetOptions array{
  *     type?: 'bundle', externalUrl?: ?string, name: string, visibility?: 'public'|'private'|null,
  *     metadata?: MetadataInput|null, tags?: list<string>|null, altText?: ?string,
- *     externalId?: ?string, overwrite?: bool|string|null, parentId?: ?string, folderId?: ?string,
- *     folder?: UploadFolder|null, authorId?: ?string, context?: ?AssetContextParams,
+ *     externalId?: ?string, overwrite?: bool|string|null, returnExisting?: bool|string|null,
+ *     parentId?: ?string, folderId?: ?string, folder?: UploadFolder|null, authorId?: ?string, context?: ?AssetContextParams,
  *     uploaderId?: ?string,
  *     processingOptions?: array{
  *         retainContent?: bool|string|null, storeSensitiveMetadata?: bool|string|null,
@@ -532,7 +532,10 @@ final class Assets extends Resource
     }
 
     /**
-     * @param array{assetId: string, folderId: ?string} $params
+     * Moves an asset into a folder, by its ID or its path (`'folder' => ['path' => 'users/123']`, with
+     * `createIfMissing` to make it), or to the project's root with `'folderId' => null`.
+     *
+     * @param array{assetId: string, folderId: ?string}|array{assetId: string, folder: UploadFolder} $params
      * @param RequestOptions $requestOptions
      * @return Asset
      */
@@ -540,10 +543,9 @@ final class Assets extends Resource
     {
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
         $path = $this->path($api, 'assets', 'assetId');
-        if (!array_key_exists('folderId', $api)) {
-            Values::invalid('folderId is required (null moves to root)');
-        }
-        return $this->model(Asset::class, $this->session->request('POST', $path . '/move', body: ['folderId' => $api['folderId']], options: $request));
+        // Without either, the API refuses the empty body with `validation/invalid-request`.
+        $body = array_intersect_key($api, isset($api['folder']) ? ['folder' => true] : ['folderId' => true]);
+        return $this->model(Asset::class, $this->session->request('POST', $path . '/move', body: (object) $body, options: $request));
     }
 
     /**
@@ -620,6 +622,11 @@ final class Assets extends Resource
      * in, by its path from the project's root, instead of `folderId`. With `createIfMissing`, the
      * folders that don't exist yet are created, which needs `folders:create`; without it, a missing
      * folder is refused with `folder/not-found`.
+     *
+     * `returnExisting`: when an asset already has this `externalId`, return that asset instead of being
+     * refused with `asset/duplicate-external-id`. Nothing is uploaded, moderated or charged for, and the
+     * asset isn't changed. Uploads sent at the same moment return the same asset. Needs `externalId`,
+     * and `assets:read` in the asset's folder.
      *
      * @param CreateAssetOptions $params
      * @param RequestOptions $requestOptions

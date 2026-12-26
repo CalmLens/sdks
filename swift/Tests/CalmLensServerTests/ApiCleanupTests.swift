@@ -222,6 +222,54 @@ struct ApiCleanupTests {
     #expect(try await mock.folders.list().items.map(\.name) == ["posts"])
   }
 
+  /// The shared scenarios cover returning the asset an external ID has and moving by path; this is
+  /// what refuses them.
+  @Test func returnExistingAndMovesByPathAreRefusedAsTheAPIRefusesThem() async throws {
+    let mock = try MockServerClient()
+    func refusal(_ send: () async throws -> Asset) async throws -> CalmLensError? {
+      do {
+        _ = try await send()
+        return nil
+      } catch let error as CalmLensError { return error }
+    }
+    let existing = AssetsCreateOptions(name: "a", externalId: .value("photo-1"), returnExisting: .value(true))
+    let asset = try await mock.assets.create(.content(.text("hello")), existing)
+
+    let part = try await refusal { try await mock.assets.create(.part(.bytes(Data([1]), type: "image/png"), isFinal: true), existing) }
+    var bundleOptions = existing
+    bundleOptions.type = .bundle
+    let bundle = try await refusal { try await mock.assets.create(bundleOptions) }
+    for error in [part, bundle] {
+      #expect(error?.code == ErrorCodes.validationInvalidRequest)
+      #expect(error?.details["field"]?.string == "returnExisting")
+    }
+    let open = try await mock.assets.create(.init(type: .bundle, name: "Open"))
+    let inBundle = try await refusal {
+      try await mock.assets.create(.content(.text("hello")), .init(name: "x", returnExisting: .value(true), parentId: .value(open.id)))
+    }
+    #expect(inBundle?.code == ErrorCodes.bundleSubAssetFieldNotAllowed)
+    #expect(inBundle?.details["field"]?.string == "returnExisting")
+    #expect(try await mock.assets.create(.url("https://example.com/b.png"), existing).id == asset.id)
+    let text = try await mock.text.classify("hello", .init(externalId: .value("photo-1"), returnExisting: .value(true)))
+    #expect(text.id == asset.id)
+    #expect(try await mock.assets.list().items.count == 2)
+
+    let made = AssetsCreateOptions.Folder(path: "posts/1", createIfMissing: true)
+    let moved = try await mock.assets.move(asset.id, .init(folder: .value(made)))
+    let folderId = try #require(moved.folderId)
+    for body: JSONValue in [[:], ["folderId": .string(folderId), "folder": ["path": "posts/1"]]] {
+      let error = await #expect(throws: CalmLensError.self) {
+        _ = try await mock.client.request("POST", "/assets/\(asset.id)/move", body: body)
+      }
+      #expect(error?.code == ErrorCodes.validationInvalidRequest)
+      #expect(error?.details["field"]?.string == "folderId")
+    }
+    // The client sends only the path when both are set.
+    _ = try await mock.assets.move(asset.id, .init(folderId: .value(folderId), folder: .value(made)))
+    #expect(mock.requests.last?.json == ["folder": ["path": "posts/1", "createIfMissing": true]])
+    #expect(try await mock.assets.move(asset.id, .init(folderId: .null)).folderId == nil)
+  }
+
   @Test func assetInfoFromAnOlderResponseIsNotPending() async throws {
     let mock = try MockServerClient()
     mock.enqueue(body: ["id": "asset-1", "projectId": "project-1", "type": "image", "content": [:], "availability": "available"])

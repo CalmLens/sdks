@@ -1140,6 +1140,7 @@ impl ServerClient {
             context: options.context.as_ref(),
             external_id: options.external_id.as_ref(),
             overwrite: options.overwrite,
+            return_existing: options.return_existing,
             parent_id: options.parent_id.as_ref(),
             external_url: options.external_url.as_ref(),
             folder_id: match &options.folder_id {
@@ -1196,6 +1197,8 @@ impl ServerClient {
                 #[serde(skip_serializing_if = "Option::is_none")]
                 overwrite: Option<bool>,
                 #[serde(skip_serializing_if = "Option::is_none")]
+                return_existing: Option<bool>,
+                #[serde(skip_serializing_if = "Option::is_none")]
                 parent_id: Option<&'a String>,
                 #[serde(skip_serializing_if = "Option::is_none")]
                 external_url: Option<&'a String>,
@@ -1226,6 +1229,7 @@ impl ServerClient {
                     context: options.context.as_ref(),
                     external_id: options.external_id.as_ref(),
                     overwrite: options.overwrite,
+                    return_existing: options.return_existing,
                     parent_id: options.parent_id.as_ref(),
                     external_url: options.external_url.as_ref(),
                     folder_id: &options.folder_id,
@@ -1712,6 +1716,8 @@ struct UploadFields<'a> {
     external_id: Option<&'a String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     overwrite: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    return_existing: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     parent_id: Option<&'a String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2389,13 +2395,19 @@ impl AssetsClient<'_> {
             .json(&options)?;
         self.0.call(request).await
     }
-    /// Moves an asset to a folder, or to the project root.
+    /// Moves an asset to a folder, by its ID or its path ([`MoveAsset::folder`]), or to the project
+    /// root.
     pub async fn move_asset(&self, options: MoveAsset) -> Result<Asset> {
         let path = format!("/assets/{}/move", id(&options.asset_id)?);
+        // Without a folder the ID is always sent: `null` is the project's root.
+        let body = match &options.folder {
+            Some(folder) => serde_json::json!({ "folder": folder }),
+            None => serde_json::json!({ "folderId": options.folder_id }),
+        };
         let request = self
             .0
             .prepare_for("assets.move", Method::POST, &path, &[])?
-            .json(&options)?;
+            .json(&body)?;
         self.0.call(request).await
     }
 }
@@ -4139,6 +4151,7 @@ impl TextClient<'_> {
             context: options.context,
             external_id: options.external_id,
             overwrite: options.overwrite,
+            return_existing: options.return_existing,
             parent_id: options.parent_id,
             external_url: options.external_url,
             folder_id: options.folder_id,

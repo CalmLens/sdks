@@ -755,6 +755,41 @@ class MockTests(unittest.TestCase):
                 c.assets.create(**{**upload, "folder": folder, **options})
             self.assertEqual((raised.exception.code, raised.exception.details.get("field")), (code, field))
 
+    def test_an_upload_can_return_the_asset_its_external_id_already_has(self):
+        c = self.client
+        upload = {"name": "a.png", "content": {"data": b"png", "type": "image/png"}, "return_existing": True}
+        first = c.assets.create(**upload, external_id="post-1")
+        self.assertEqual(c.assets.classify(**{**upload, "name": "b.png"}, external_id="post-1").name, "a.png")
+        self.assertEqual(c.text.classify(text="hi", external_id="post-1", return_existing=True).id, first.id)
+        self.assertEqual([asset.id for asset in c.assets.list().items], [first.id])
+        bundle = c.assets.create(name="post", type="bundle")
+        part = {"name": "a.png", "part": {**upload["content"], "isFinal": True}, "return_existing": True}
+        invalid = error_codes.VALIDATION_INVALID_REQUEST
+        for options, code in (
+                (upload, invalid),
+                ({**upload, "external_id": "post-1", "overwrite": True}, invalid),
+                ({**part, "external_id": "post-1"}, invalid),
+                ({"name": "post", "type": "bundle", "external_id": "post-1", "return_existing": True}, invalid),
+                ({**upload, "parent_id": bundle.id}, error_codes.BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED)):
+            with self.subTest(options=options), self.assertRaises(CalmLensAPIError) as raised:
+                c.assets.create(**options)
+            self.assertEqual((raised.exception.code, raised.exception.details.get("field")), (code, "returnExisting"))
+        with self.assertRaises(CalmLensAPIError) as raised:
+            c.assets.create(**{**upload, "return_existing": "yes"}, external_id="post-1")
+        self.assertEqual(raised.exception.details["issues"][0]["code"], "validation/invalid-type")
+
+    def test_a_move_names_one_folder_by_id_or_path(self):
+        c = self.client
+        asset = c.text.classify(text="page")
+        moved = c.assets.move(asset_id=asset.id, folder={"path": "users/123", "create_if_missing": True})
+        self.assertEqual(c.folders.retrieve(folder_id=moved.folder_id).name, "123")
+        for body in ({}, {"folderId": moved.folder_id, "folder": {"path": "users"}}):
+            with self.subTest(body=body), self.assertRaises(CalmLensAPIError) as raised:
+                c.request("POST", f"/assets/{asset.id}/move", body=body)
+            self.assertEqual((raised.exception.code, raised.exception.details),
+                             (error_codes.VALIDATION_INVALID_REQUEST, {"field": "folderId"}))
+        self.assertIsNone(c.assets.move(asset_id=asset.id, folder_id=None).folder_id)
+
     def test_find_similar_finds_nothing_and_refuses_what_the_api_refuses(self):
         c = self.client
         asset = c.assets.classify(name="a", content={"plainText": "a", "type": "text/plain"})

@@ -22,7 +22,8 @@ public final class UploadForm {
 
   /** The asset fields an upload carries in its body; the API refuses them in the query string. */
   public static final List<String> OPTION_KEYS = List.of("name", "processingOptions", "visibility", "metadata", "tags",
-      "altText", "authorId", "context", "externalId", "overwrite", "parentId", "externalUrl", "folderId", "folder", "uploaderId");
+      "altText", "authorId", "context", "externalId", "overwrite", "returnExisting", "parentId", "externalUrl", "folderId", "folder",
+      "uploaderId");
 
   private static final Pattern BOUNDARY = Pattern.compile(";\\s*boundary=(?:\"([^\"]+)\"|([^;\\s]+))", Pattern.CASE_INSENSITIVE);
   private static final Pattern NAME = Pattern.compile("(?im)^content-disposition:\\s*form-data\\s*;[^\\r\\n]*?\\bname=\"([^\"]*)\"");

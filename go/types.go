@@ -1621,6 +1621,11 @@ type SubmitAssetOptions struct {
 	// the external ID and the earlier asset becomes a previous version (its ReplacedByAssetID).
 	// Needs ExternalID.
 	Overwrite bool `json:"overwrite,omitempty"`
+	// ReturnExisting returns the asset that already has ExternalID instead of failing with
+	// CodeAssetDuplicateExternalID. Nothing is uploaded, moderated or charged for, and the asset
+	// isn't changed. Uploads sent at the same moment return the same asset. Needs ExternalID, and
+	// assets:read in the asset's folder.
+	ReturnExisting bool `json:"returnExisting,omitempty"`
 	// ParentID is an open bundle (an asset of type AssetTypeBundle) to add this upload to as one
 	// of its sub-assets. A sub-asset takes the bundle's folder and visibility and has no ExternalID of its
 	// own; it is queued, and decided with the bundle once the bundle is completed
@@ -1812,11 +1817,14 @@ type BatchAssetsResponse struct {
 	APIResource
 }
 
-// MoveAssetOptions moves an asset; a nil FolderID moves it to the root.
+// MoveAssetOptions moves an asset; a nil FolderID without a Folder moves it to the root.
 type MoveAssetOptions struct {
 	AssetID  string
 	FolderID *string
-	Params   `json:"-"`
+	// Folder is the folder to move the asset to, by its path from the project's root, instead of
+	// FolderID. It works as in SubmitAssetOptions.
+	Folder *UploadFolder
+	Params `json:"-"`
 }
 
 // CDNResource is a resource beneath an asset's CDN URL.
@@ -2576,6 +2584,8 @@ type ClassifyTextOptions struct {
 	ExternalID *string
 	// Overwrite works as in SubmitAssetOptions.
 	Overwrite bool
+	// ReturnExisting works as in SubmitAssetOptions.
+	ReturnExisting bool
 	// ParentID works as in SubmitAssetOptions: the open bundle the text joins as a sub-asset.
 	ParentID    *string
 	ExternalURL *string

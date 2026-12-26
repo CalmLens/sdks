@@ -1274,6 +1274,97 @@
   {
     "operation": "assets.create",
     "options": {
+      "name": "photo",
+      "url": "https://example.com/a.png",
+      "externalId": "post-1",
+      "returnExisting": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/assets",
+      "query": {
+        "wait": "false"
+      },
+      "body": {
+        "name": "photo",
+        "url": "https://example.com/a.png",
+        "externalId": "post-1",
+        "returnExisting": true
+      }
+    },
+    "response": {
+      "id": "asset-1",
+      "content": {
+        "status": "removed",
+        "removalReason": "retention",
+        "updatedAt": null,
+        "safetyHold": null,
+        "format": null,
+        "extension": null,
+        "sizeInBytes": null,
+        "checksums": null,
+        "width": null,
+        "height": null,
+        "durationSeconds": null,
+        "pageCount": null,
+        "perceptualHash": null,
+        "perceptualHashQuality": null,
+        "metadata": null,
+        "extractedText": null,
+        "maskedText": null,
+        "rendered": null,
+        "hls": null,
+        "captions": null,
+        "preview": null
+      },
+      "upload": {
+        "status": "completed",
+        "updatedAt": null,
+        "partsReceived": null
+      },
+      "classification": {
+        "status": "completed",
+        "moderation": {
+          "decision": "allowed",
+          "flaggedCategories": [],
+          "regions": [],
+          "history": [],
+          "decidedBy": null,
+          "automated": null,
+          "review": null,
+          "pendingReview": null,
+          "raw": null,
+          "masked": false,
+          "timeline": null
+        },
+        "failureReason": null,
+        "updatedAt": null,
+        "completedAt": null,
+        "progress": null,
+        "testInput": false,
+        "ocr": null,
+        "personDetection": null,
+        "faceDetection": null,
+        "linkDetection": null
+      },
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdAt": 0,
+      "type": "image",
+      "name": "example",
+      "parentPages": [],
+      "metadata": {},
+      "tags": [],
+      "autoTags": [],
+      "altText": null,
+      "autoTaggingStatus": null,
+      "visibility": "public",
+      "bundle": null,
+      "sequence": 0
+    }
+  },
+  {
+    "operation": "assets.create",
+    "options": {
       "type": "bundle",
       "name": "Post",
       "folderId": "folder-1",
@@ -4788,6 +4879,96 @@
       "query": {},
       "body": {
         "folderId": null
+      }
+    },
+    "response": {
+      "id": "asset-1",
+      "content": {
+        "status": "removed",
+        "removalReason": "retention",
+        "updatedAt": null,
+        "safetyHold": null,
+        "format": null,
+        "extension": null,
+        "sizeInBytes": null,
+        "checksums": null,
+        "width": null,
+        "height": null,
+        "durationSeconds": null,
+        "pageCount": null,
+        "perceptualHash": null,
+        "perceptualHashQuality": null,
+        "metadata": null,
+        "extractedText": null,
+        "maskedText": null,
+        "rendered": null,
+        "hls": null,
+        "captions": null,
+        "preview": null
+      },
+      "upload": {
+        "status": "completed",
+        "updatedAt": null,
+        "partsReceived": null
+      },
+      "classification": {
+        "status": "completed",
+        "moderation": {
+          "decision": "allowed",
+          "flaggedCategories": [],
+          "regions": [],
+          "history": [],
+          "decidedBy": null,
+          "automated": null,
+          "review": null,
+          "pendingReview": null,
+          "raw": null,
+          "masked": false,
+          "timeline": null
+        },
+        "failureReason": null,
+        "updatedAt": null,
+        "completedAt": null,
+        "progress": null,
+        "testInput": false,
+        "ocr": null,
+        "personDetection": null,
+        "faceDetection": null,
+        "linkDetection": null
+      },
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdAt": 0,
+      "type": "image",
+      "name": "example",
+      "parentPages": [],
+      "metadata": {},
+      "tags": [],
+      "autoTags": [],
+      "altText": null,
+      "autoTaggingStatus": null,
+      "visibility": "public",
+      "bundle": null,
+      "sequence": 0
+    }
+  },
+  {
+    "operation": "assets.move",
+    "options": {
+      "assetId": "asset-1",
+      "folder": {
+        "path": "users/123",
+        "createIfMissing": true
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/assets/asset-1/move",
+      "query": {},
+      "body": {
+        "folder": {
+          "path": "users/123",
+          "createIfMissing": true
+        }
       }
     },
     "response": {
@@ -185716,6 +185897,107 @@
       "metadata": {
         "source": "comment"
       },
+      "returnExisting": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/assets",
+      "query": {
+        "wait": "true"
+      },
+      "body": {
+        "name": "text",
+        "metadata": {
+          "source": "comment"
+        },
+        "returnExisting": true,
+        "content": {
+          "plainText": "héllo 🌍",
+          "type": "text/plain"
+        }
+      }
+    },
+    "response": {
+      "id": "asset-1",
+      "content": {
+        "status": "removed",
+        "removalReason": "retention",
+        "updatedAt": null,
+        "safetyHold": null,
+        "format": null,
+        "extension": null,
+        "sizeInBytes": null,
+        "checksums": null,
+        "width": null,
+        "height": null,
+        "durationSeconds": null,
+        "pageCount": null,
+        "perceptualHash": null,
+        "perceptualHashQuality": null,
+        "metadata": null,
+        "extractedText": null,
+        "maskedText": null,
+        "rendered": null,
+        "hls": null,
+        "captions": null,
+        "preview": null
+      },
+      "upload": {
+        "status": "completed",
+        "updatedAt": null,
+        "partsReceived": null
+      },
+      "classification": {
+        "status": "completed",
+        "moderation": {
+          "decision": "allowed",
+          "flaggedCategories": [],
+          "regions": [],
+          "history": [],
+          "decidedBy": null,
+          "automated": null,
+          "review": null,
+          "pendingReview": null,
+          "raw": null,
+          "masked": false,
+          "timeline": null
+        },
+        "failureReason": null,
+        "updatedAt": null,
+        "completedAt": null,
+        "progress": null,
+        "testInput": false,
+        "ocr": null,
+        "personDetection": null,
+        "faceDetection": null,
+        "linkDetection": null
+      },
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdAt": 0,
+      "type": "image",
+      "name": "example",
+      "parentPages": [],
+      "metadata": {},
+      "tags": [],
+      "autoTags": [],
+      "altText": null,
+      "autoTaggingStatus": null,
+      "visibility": "public",
+      "bundle": null,
+      "sequence": 0
+    },
+    "inputContract": {
+      "field": "returnExisting",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "text.classify",
+    "options": {
+      "text": "héllo 🌍",
+      "metadata": {
+        "source": "comment"
+      },
       "parentId": "asset_e5Gm2Rk8XqT3wLp9VbN4"
     },
     "request": {
@@ -188021,6 +188303,123 @@
     },
     "inputContract": {
       "field": "overwrite",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "assets.classify",
+    "options": {
+      "name": "reply.txt",
+      "content": {
+        "plainText": "Same to you",
+        "type": "text/plain"
+      },
+      "authorId": "ünï/9",
+      "altText": "Reply attachment",
+      "context": {
+        "items": [
+          {
+            "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4"
+          }
+        ]
+      },
+      "returnExisting": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/assets",
+      "query": {
+        "wait": "true"
+      },
+      "body": {
+        "name": "reply.txt",
+        "altText": "Reply attachment",
+        "authorId": "ünï/9",
+        "context": {
+          "items": [
+            {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4"
+            }
+          ]
+        },
+        "returnExisting": true,
+        "content": {
+          "plainText": "Same to you",
+          "type": "text/plain"
+        }
+      }
+    },
+    "response": {
+      "id": "asset-1",
+      "content": {
+        "status": "removed",
+        "removalReason": "retention",
+        "updatedAt": null,
+        "safetyHold": null,
+        "format": null,
+        "extension": null,
+        "sizeInBytes": null,
+        "checksums": null,
+        "width": null,
+        "height": null,
+        "durationSeconds": null,
+        "pageCount": null,
+        "perceptualHash": null,
+        "perceptualHashQuality": null,
+        "metadata": null,
+        "extractedText": null,
+        "maskedText": null,
+        "rendered": null,
+        "hls": null,
+        "captions": null,
+        "preview": null
+      },
+      "upload": {
+        "status": "completed",
+        "updatedAt": null,
+        "partsReceived": null
+      },
+      "classification": {
+        "status": "completed",
+        "moderation": {
+          "decision": "allowed",
+          "flaggedCategories": [],
+          "regions": [],
+          "history": [],
+          "decidedBy": null,
+          "automated": null,
+          "review": null,
+          "pendingReview": null,
+          "raw": null,
+          "masked": false,
+          "timeline": null
+        },
+        "failureReason": null,
+        "updatedAt": null,
+        "completedAt": null,
+        "progress": null,
+        "testInput": false,
+        "ocr": null,
+        "personDetection": null,
+        "faceDetection": null,
+        "linkDetection": null
+      },
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdAt": 0,
+      "type": "image",
+      "name": "example",
+      "parentPages": [],
+      "metadata": {},
+      "tags": [],
+      "autoTags": [],
+      "altText": null,
+      "autoTaggingStatus": null,
+      "visibility": "public",
+      "bundle": null,
+      "sequence": 0
+    },
+    "inputContract": {
+      "field": "returnExisting",
       "location": "body"
     }
   },
@@ -190764,6 +191163,153 @@
     },
     "inputContract": {
       "field": "overwrite",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "assets.create",
+    "options": {
+      "name": "reply",
+      "url": "https://example.com/posts/9",
+      "authorId": "user-9",
+      "altText": "Link preview",
+      "context": {
+        "items": [
+          {
+            "assetId": "asset_11111111111111111111"
+          },
+          {
+            "assetId": "asset_22222222222222222222"
+          },
+          {
+            "assetId": "asset_33333333333333333333"
+          },
+          {
+            "assetId": "asset_44444444444444444444"
+          },
+          {
+            "assetId": "asset_55555555555555555555"
+          },
+          {
+            "assetId": "asset_66666666666666666666"
+          },
+          {
+            "assetId": "asset_77777777777777777777"
+          }
+        ]
+      },
+      "returnExisting": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/assets",
+      "query": {
+        "wait": "false"
+      },
+      "body": {
+        "name": "reply",
+        "url": "https://example.com/posts/9",
+        "authorId": "user-9",
+        "altText": "Link preview",
+        "context": {
+          "items": [
+            {
+              "assetId": "asset_11111111111111111111"
+            },
+            {
+              "assetId": "asset_22222222222222222222"
+            },
+            {
+              "assetId": "asset_33333333333333333333"
+            },
+            {
+              "assetId": "asset_44444444444444444444"
+            },
+            {
+              "assetId": "asset_55555555555555555555"
+            },
+            {
+              "assetId": "asset_66666666666666666666"
+            },
+            {
+              "assetId": "asset_77777777777777777777"
+            }
+          ]
+        },
+        "returnExisting": true
+      }
+    },
+    "response": {
+      "id": "asset-1",
+      "content": {
+        "status": "removed",
+        "removalReason": "retention",
+        "updatedAt": null,
+        "safetyHold": null,
+        "format": null,
+        "extension": null,
+        "sizeInBytes": null,
+        "checksums": null,
+        "width": null,
+        "height": null,
+        "durationSeconds": null,
+        "pageCount": null,
+        "perceptualHash": null,
+        "perceptualHashQuality": null,
+        "metadata": null,
+        "extractedText": null,
+        "maskedText": null,
+        "rendered": null,
+        "hls": null,
+        "captions": null,
+        "preview": null
+      },
+      "upload": {
+        "status": "completed",
+        "updatedAt": null,
+        "partsReceived": null
+      },
+      "classification": {
+        "status": "completed",
+        "moderation": {
+          "decision": "allowed",
+          "flaggedCategories": [],
+          "regions": [],
+          "history": [],
+          "decidedBy": null,
+          "automated": null,
+          "review": null,
+          "pendingReview": null,
+          "raw": null,
+          "masked": false,
+          "timeline": null
+        },
+        "failureReason": null,
+        "updatedAt": null,
+        "completedAt": null,
+        "progress": null,
+        "testInput": false,
+        "ocr": null,
+        "personDetection": null,
+        "faceDetection": null,
+        "linkDetection": null
+      },
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdAt": 0,
+      "type": "image",
+      "name": "example",
+      "parentPages": [],
+      "metadata": {},
+      "tags": [],
+      "autoTags": [],
+      "altText": null,
+      "autoTaggingStatus": null,
+      "visibility": "public",
+      "bundle": null,
+      "sequence": 0
+    },
+    "inputContract": {
+      "field": "returnExisting",
       "location": "body"
     }
   },
@@ -200655,16 +201201,13 @@
   {
     "operation": "assets.move",
     "options": {
-      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-      "folderId": null
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4"
     },
     "request": {
       "method": "POST",
       "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/move",
       "query": {},
-      "body": {
-        "folderId": null
-      }
+      "body": {}
     },
     "response": {
       "id": "asset-1",
@@ -200738,8 +201281,7 @@
     "inputContract": {
       "minimal": true,
       "requiredKeys": [
-        "assetId",
-        "folderId"
+        "assetId"
       ]
     }
   },
@@ -200916,6 +201458,101 @@
     },
     "inputContract": {
       "field": "folderId",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "assets.move",
+    "options": {
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "folderId": null,
+      "folder": {
+        "path": "example",
+        "createIfMissing": true
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/move",
+      "query": {},
+      "body": {
+        "folder": {
+          "path": "example",
+          "createIfMissing": true
+        }
+      }
+    },
+    "response": {
+      "id": "asset-1",
+      "content": {
+        "status": "removed",
+        "removalReason": "retention",
+        "updatedAt": null,
+        "safetyHold": null,
+        "format": null,
+        "extension": null,
+        "sizeInBytes": null,
+        "checksums": null,
+        "width": null,
+        "height": null,
+        "durationSeconds": null,
+        "pageCount": null,
+        "perceptualHash": null,
+        "perceptualHashQuality": null,
+        "metadata": null,
+        "extractedText": null,
+        "maskedText": null,
+        "rendered": null,
+        "hls": null,
+        "captions": null,
+        "preview": null
+      },
+      "upload": {
+        "status": "completed",
+        "updatedAt": null,
+        "partsReceived": null
+      },
+      "classification": {
+        "status": "completed",
+        "moderation": {
+          "decision": "allowed",
+          "flaggedCategories": [],
+          "regions": [],
+          "history": [],
+          "decidedBy": null,
+          "automated": null,
+          "review": null,
+          "pendingReview": null,
+          "raw": null,
+          "masked": false,
+          "timeline": null
+        },
+        "failureReason": null,
+        "updatedAt": null,
+        "completedAt": null,
+        "progress": null,
+        "testInput": false,
+        "ocr": null,
+        "personDetection": null,
+        "faceDetection": null,
+        "linkDetection": null
+      },
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdAt": 0,
+      "type": "image",
+      "name": "example",
+      "parentPages": [],
+      "metadata": {},
+      "tags": [],
+      "autoTags": [],
+      "altText": null,
+      "autoTaggingStatus": null,
+      "visibility": "public",
+      "bundle": null,
+      "sequence": 0
+    },
+    "inputContract": {
+      "field": "folder",
       "location": "body"
     }
   },

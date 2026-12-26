@@ -23,6 +23,7 @@ public final class TextClassifyParams extends ApiParams {
   private final @Nullable ModerationContextParams context;
   private final @Nullable String externalId;
   private final @Nullable Boolean overwrite;
+  private final @Nullable Boolean returnExisting;
   private final @Nullable String parentId;
   private final @Nullable String externalUrl;
   private final @Nullable Patch<String> folderId;
@@ -42,6 +43,7 @@ public final class TextClassifyParams extends ApiParams {
     this.context = builder.context;
     this.externalId = builder.externalId;
     this.overwrite = builder.overwrite;
+    this.returnExisting = builder.returnExisting;
     this.parentId = builder.parentId;
     this.externalUrl = builder.externalUrl;
     this.folderId = builder.folderId;
@@ -85,6 +87,9 @@ public final class TextClassifyParams extends ApiParams {
   /** @return whether the text is a new version of the asset holding {@code externalId}; empty when unset */
   public java.util.Optional<Boolean> getOverwrite() { return java.util.Optional.ofNullable(overwrite); }
 
+  /** @return whether to return the asset that already has {@code externalId} instead of refusing the upload; empty when unset */
+  public java.util.Optional<Boolean> getReturnExisting() { return java.util.Optional.ofNullable(returnExisting); }
+
   /** @return an open bundle (an asset created with {@code type} {@code bundle}) to add the upload to as one of its sub-assets; empty when unset */
   public java.util.Optional<String> getParentId() { return java.util.Optional.ofNullable(parentId); }
 
@@ -119,6 +124,7 @@ public final class TextClassifyParams extends ApiParams {
     private @Nullable ModerationContextParams context;
     private @Nullable String externalId;
     private @Nullable Boolean overwrite;
+    private @Nullable Boolean returnExisting;
     private @Nullable String parentId;
     private @Nullable String externalUrl;
     private @Nullable Patch<String> folderId;
@@ -197,10 +203,19 @@ public final class TextClassifyParams extends ApiParams {
     public Builder setOverwrite(@Nullable Boolean value) { this.overwrite = value; return this; }
 
     /**
+     * Returns the asset that already has this {@code externalId}, as {@link
+     * AssetCreateParams.Builder#setReturnExisting(Boolean)} does. Needs {@code externalId}.
+     *
+     * @param value whether to return the existing asset; null unsets it
+     * @return this builder
+     */
+    public Builder setReturnExisting(@Nullable Boolean value) { this.returnExisting = value; return this; }
+
+    /**
      * Adds the upload to an open bundle (an asset created with {@code type} {@code bundle}) as one
      * of its sub-assets. A sub-asset takes the bundle's folder and visibility, and the bundle's author unless
-     * it names its own; it can't set {@code externalId}, {@code overwrite}, {@code folderId},
-     * {@code folder} or {@code visibility}. It is decided with the bundle once the bundle is completed with {@code
+     * it names its own; it can't set {@code externalId}, {@code overwrite}, {@code returnExisting},
+     * {@code folderId}, {@code folder} or {@code visibility}. It is decided with the bundle once the bundle is completed with {@code
      * assets().completeBundle}.
      *
      * @param value the bundle's ID; null unsets it

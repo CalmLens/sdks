@@ -858,6 +858,7 @@ extension FakeAPI {
 
   /// A whole file in one request: its type, then its size within the type's one-request limit.
   func createWhole(_ fields: J, _ data: Data, _ queue: Bool) throws -> J {
+    if let existing = try findExistingAsset(fields) { return existing }
     try checkUpload(fields)
     try MockUploadLimits.check(fields["contentType"].string, data.count, inParts: false)
     return try createAsset(fields, queue, data: data)
@@ -925,13 +926,15 @@ extension FakeAPI {
     if json["type"].string != "bundle" { try invalid("validation/invalid-value", "type", json["type"]) }
     if !json["name"].isString { try invalid("validation/invalid-type", "name", MockValidation.at(json, "name")) }
     if !json["parentId"].isNull { try fail(ErrorCodes.bundleNested) }
-    return try createAsset(applyUploader(json.except("type")), true, bundle: true)
+    let fields = try applyUploader(json.except("type"))
+    if let existing = try findExistingAsset(fields, whole: false) { return existing }
+    return try createAsset(fields, true, bundle: true)
   }
 
   /// Whether an upload joins a bundle as one of its sub-assets, as the API takes one (Bundles.ts,
   /// `resolveBundleForSubAsset`): the project's bundle `parentId` names, still open, with room for
   /// another sub-asset; the fields the upload sent (`sent`) may not set its external ID, overwrite,
-  /// folder or visibility.
+  /// returnExisting, folder or visibility.
   @discardableResult
   func checkBundleSubAsset(_ sent: J) throws -> Bool {
     let parentId = sent["parentId"]
@@ -1083,6 +1086,7 @@ extension FakeAPI {
   /// by its content type as an upload of those bytes would be, except that a web page is a
   /// `website` and stores nothing. Any other URL is typed by its path's extension, without content.
   func createFromURL(_ fields: J, _ queue: Bool) throws -> J {
+    if let existing = try findExistingAsset(fields) { return existing }
     let url = fields["url"].string
     guard let key = url.flatMap({ FakeAPI.urlKey($0) }), let served = servedUrls[key] else {
       return try createAsset(fields, queue, url: url)
@@ -1125,6 +1129,7 @@ extension FakeAPI {
   /// In the API's order: a declared total, then a single final part as the whole upload, then the
   /// part itself. Whether to wait and the declared total are saved with an open upload.
   func startMultipart(_ fields: J, _ data: Data, _ queue: Bool, number: J, declared: J) throws -> J {
+    if let existing = try findExistingAsset(fields, whole: false) { return existing }
     try checkUpload(fields)
     if number.double != 1 { try fail(ErrorCodes.uploadUseUploadPart, "Send parts after the first to the upload part route") }
     try checkDeclaredSize(declared, data)
@@ -1831,6 +1836,14 @@ extension FakeAPI {
     case ("POST", "move"):
       // Like the API, a child asset stays in its parent's folder, moving only with it.
       if item["parentId"].truthy { try fail(ErrorCodes.assetChildNotMovable) }
+      let folder = json["folder"]
+      if folder.isNull ? !json.has("folderId") : json["folderId"].truthy {
+        try fail(ErrorCodes.validationInvalidRequest, "Send either folderId or folder", details: ["field": "folderId"])
+      }
+      if !folder.isNull {
+        try checkUploadFolder(["folder": folder])
+        return .json(moveWithChildren(item, try findFolderPath(folder).string))
+      }
       if json["folderId"].truthy { try checkFolder(assetsIdText(json["folderId"])) }
       return .json(moveWithChildren(item, json["folderId"].string))
     case ("POST", "parts"): return .json(try part(item, query, body))
@@ -2047,8 +2060,8 @@ extension FakeAPI {
 private enum FakeAPIAssetsKeys {
   /// The asset fields an upload sends in its body (Ruby `Assets::UPLOAD_OPTION_KEYS`).
   static let uploadOptionKeys = [
-    "name", "processingOptions", "visibility", "metadata", "tags", "altText", "authorId", "context", "externalId", "overwrite", "parentId",
-    "externalUrl", "folderId", "folder", "uploaderId",
+    "name", "processingOptions", "visibility", "metadata", "tags", "altText", "authorId", "context", "externalId", "overwrite",
+    "returnExisting", "parentId", "externalUrl", "folderId", "folder", "uploaderId",
   ]
 
   /// A path segment percent-encoded, as `encodeURIComponent` does.

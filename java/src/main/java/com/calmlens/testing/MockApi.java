@@ -1347,8 +1347,10 @@ final class MockApi {
     // Read before the upload creates or touches the author's record.
     String authorId = str(body, "authorId");
     JsonObject author = authorId == null ? null : uploadAuthor(authorId, now);
+    JsonObject existing = bool(body, "returnExisting") ? externalIdHolder(str(body, "externalId"), null) : null;
     JsonObject asset = storeUpload(upload, q, body, raw, now);
-    if (author == null || str(asset, "authorId") == null) return asset;
+    // An asset returned by returnExisting is answered as it is.
+    if (asset == existing || author == null || str(asset, "authorId") == null) return asset;
     JsonObject response = asset.deepCopy();
     response.add("author", author);
     return response;
@@ -1453,6 +1455,8 @@ final class MockApi {
       Long uploadSize = !rawUpload ? null : multipart && declaredTotal != null ? Long.valueOf(declaredTotal.getAsLong()) : Long.valueOf(size);
       o = withUploader(o, rawUpload ? mime : null, uploadSize);
     }
+    JsonObject existing = findExistingAsset(o, multipart, isBundle);
+    if (existing != null) return existing;
     boolean isSubAsset = !isBundle && str(o, "parentId") != null;
     if (isSubAsset) o = asBundleSubAsset(sent, o);
     String kind = isBundle ? "bundle" : served != null ? assetType(served.type()) : url != null ? urlAssetType(url) : assetType(mime);
@@ -1731,8 +1735,8 @@ final class MockApi {
    * An upload joining the open bundle its {@code parentId} names, as the API takes one (Bundles.ts,
    * resolveBundleForSubAsset, and privatePostUploadAsset.ts): one of the project's bundles, still open,
    * with room for another sub-asset; the fields the upload sent ({@code sent}) may not set its external
-   * ID, overwrite, folder or visibility. The sub-asset takes the bundle's folder and visibility, and its
-   * author unless it names its own.
+   * ID, overwrite, returnExisting, folder or visibility. The sub-asset takes the bundle's folder and
+   * visibility, and its author unless it names its own.
    */
   private JsonObject asBundleSubAsset(JsonObject sent, JsonObject fields) throws Failure {
     String parentId = str(fields, "parentId");
@@ -1743,7 +1747,7 @@ final class MockApi {
     if (bundleSubAssets(bundle) >= MAX_BUNDLE_SUB_ASSETS)
       throw new Failure(ErrorCodes.BUNDLE_TOO_MANY_SUB_ASSETS, 409, "The bundle already has the most sub-assets a bundle takes (`details.limit`). Complete it,"
           + " or split the content into several bundles.", Map.of("limit", MAX_BUNDLE_SUB_ASSETS));
-    for (String field : List.of("externalId", "overwrite", "folderId", "folder", "visibility")) {
+    for (String field : List.of("externalId", "overwrite", "returnExisting", "folderId", "folder", "visibility")) {
       JsonElement value = sent.get(field);
       if (value != null && !value.isJsonNull() && !(value instanceof JsonPrimitive flag && flag.isBoolean() && !flag.getAsBoolean()))
         throw new Failure(ErrorCodes.BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, 400, "A bundle's sub-asset can't have this field (`details.field`): a sub-asset is"
@@ -2743,6 +2747,20 @@ final class MockApi {
         .findFirst().orElse(null);
   }
 
+  /** The asset an upload with {@code returnExisting} returns instead of being stored, or null when there is none. */
+  private JsonObject findExistingAsset(JsonObject fields, boolean multipart, boolean isBundle) throws Failure {
+    JsonElement value = fields.get("returnExisting");
+    if (value == null || value.isJsonNull()) return null;
+    if (!(value instanceof JsonPrimitive flag && flag.isBoolean())) throw Failure.validation("validation/invalid-type", "returnExisting", value);
+    // A bundle's sub-asset is refused for it by asBundleSubAsset.
+    if (!flag.getAsBoolean() || str(fields, "parentId") != null) return null;
+    String externalId = str(fields, "externalId");
+    if (externalId == null || externalId.isEmpty() || bool(fields, "overwrite") || multipart || isBundle)
+      throw new Failure(ErrorCodes.VALIDATION_INVALID_REQUEST, 400, "returnExisting needs an externalId, and one whole upload that isn't an overwrite",
+          Map.of("field", "returnExisting"));
+    return externalIdHolder(externalId, null);
+  }
+
   /** {@code asset/duplicate-external-id}, naming the stored asset that holds the external ID in {@code details.assetId}, like the API. */
   private static Failure duplicateExternalId(JsonObject holder) {
     return Failure.of(ErrorCodes.ASSET_DUPLICATE_EXTERNAL_ID, Map.of("assetId", str(holder, "id")));
@@ -3662,7 +3680,13 @@ final class MockApi {
         // Like the API, a child asset stays in its parent's folder, moving only with it.
         if (str(asset, "parentId") != null) throw new Failure(ErrorCodes.ASSET_CHILD_NOT_MOVABLE);
         String folderId = str(body, "folderId");
-        if (folderId != null) folder(folderId);
+        boolean byPath = body.has("folder") && !body.get("folder").isJsonNull();
+        if (byPath ? folderId != null : !body.has("folderId"))
+          throw new Failure(ErrorCodes.VALIDATION_INVALID_REQUEST, 400, "Send either folderId or folder", Map.of("field", "folderId"));
+        if (byPath) {
+          checkUploadFolder(body);
+          folderId = findFolderPath(body.getAsJsonObject("folder"), now);
+        } else if (folderId != null) folder(folderId);
         moveWithChildren(asset, folderId, now);
         return asset;
       }

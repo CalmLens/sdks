@@ -988,6 +988,7 @@ const UPLOAD_OPTION_KEYS = [
   "context",
   "externalId",
   "overwrite",
+  "returnExisting",
   "parentId",
   "externalUrl",
   "folderId",
@@ -1362,7 +1363,10 @@ const checkFolderName = (name: unknown): string => {
  * An upload's `folder` as the API reads it: up to 10 folder names separated by slashes, sent
  * instead of `folderId`.
  */
-const checkUploadFolder = ({ folder, folderId }: UploadFields): void => {
+const checkUploadFolder = ({
+  folder,
+  folderId,
+}: Pick<UploadFields, "folder" | "folderId">): void => {
   if (folder === undefined || folder === null) return;
   if (typeof folder !== "object" || Array.isArray(folder))
     throw invalidField("validation/invalid-type", "folder", folder);
@@ -2184,6 +2188,8 @@ interface UploadFields {
   externalId?: string;
   /** Upload a new version of the asset holding `externalId` (`resolveOverwriteExternalId`). */
   overwrite?: unknown;
+  /** Return the asset holding `externalId`, instead of a refusal. */
+  returnExisting?: unknown;
   /** `bundle` creates an open bundle, which has no content of its own. */
   type?: unknown;
   /** The open bundle this upload joins as a sub-asset. */
@@ -2252,6 +2258,8 @@ export class MockCalmLensApi {
   /** The CDN base URL of the client that sent the latest request, for attachments' URLs. */
   private cdnBaseUrl = "";
   private readonly lenses = new Map<string, Lens>();
+  /** The upload under way for each external ID. */
+  private readonly externalIdUploads = new Map<string, Promise<Asset>>();
   private readonly eventFeed: TypedEvent[] = [];
   /** The nonces of the signed upload tokens that created an asset: each token uploads one. */
   private readonly usedUploadTokens = new Set<string>();
@@ -6565,6 +6573,23 @@ export class MockCalmLensApi {
     return [...found];
   }
 
+  /** The asset an upload with `returnExisting` returns instead of being stored, if there is one. */
+  private async findExistingAsset(fields: UploadFields): Promise<Asset | undefined> {
+    const { returnExisting, externalId, overwrite, parentId } = fields;
+    if (returnExisting === undefined || returnExisting === null) return undefined;
+    if (typeof returnExisting !== "boolean")
+      throw invalidField("validation/invalid-type", "returnExisting", returnExisting);
+    // A bundle's sub-asset is refused for it by `asBundleSubAsset`
+    if (!returnExisting || parentId) return undefined;
+    if (!externalId || overwrite || fields.part || fields.type === "bundle")
+      throw fail(API_ERROR_CODES.VALIDATION_INVALID_REQUEST, {
+        message: "returnExisting needs an externalId, and one whole upload that isn't an overwrite",
+        details: { field: "returnExisting" },
+      });
+    const assets = await this.databaseStorage.listAssets(this.projectId);
+    return assets.find((asset) => holdsExternalId(asset, externalId));
+  }
+
   /**
    * The `externalId` and `versionExternalId` an upload is stored with, as the API resolves them
    * (resolveOverwriteExternalId): without `overwrite`, an external ID another asset holds is
@@ -6728,7 +6753,17 @@ export class MockCalmLensApi {
     const asset = await this.findOwnAsset(assetId);
     // Like the API, a child asset stays in its parent's folder, moving only with it.
     if (asset.parentId) throw fail(API_ERROR_CODES.ASSET_CHILD_NOT_MOVABLE);
-    const folderId = (body.folderId as string | null | undefined) ?? null;
+    const { folder } = body as Pick<UploadFields, "folder">;
+    if (folder ? body.folderId : body.folderId === undefined)
+      throw fail(API_ERROR_CODES.VALIDATION_INVALID_REQUEST, {
+        message: "Send either folderId or folder",
+        details: { field: "folderId" },
+      });
+    if (folder) {
+      checkUploadFolder({ folder });
+      return this.moveWithChildren(asset, (await this.findFolderPath(folder)) ?? null);
+    }
+    const folderId = (body.folderId as string | null) ?? null;
     if (folderId !== null && !(await this.resolveFolder(folderId))) {
       throw fail(API_ERROR_CODES.FOLDER_NOT_FOUND);
     }
@@ -7038,9 +7073,29 @@ export class MockCalmLensApi {
 
   private async createAsset(request: MockRequest): Promise<Asset> {
     const sent = this.uploadFields(request);
+    const { externalId } = sent;
+    if (!externalId) return this.createAssetFrom(request, sent);
+    // Uploads naming one external ID take turns, so only the first of several at once is stored
+    const previous = this.externalIdUploads.get(externalId);
+    const upload = (async () => {
+      await previous?.catch(() => {});
+      return this.createAssetFrom(request, sent);
+    })();
+    this.externalIdUploads.set(externalId, upload);
+    try {
+      return await upload;
+    } finally {
+      if (this.externalIdUploads.get(externalId) === upload)
+        this.externalIdUploads.delete(externalId);
+    }
+  }
+
+  private async createAssetFrom(request: MockRequest, sent: UploadFields): Promise<Asset> {
     checkProcessingOptions(sent.processingOptions, "processingOptions");
     checkUploadFolder(sent);
     const fields = this.applyUploader(sent);
+    const existing = await this.findExistingAsset(fields);
+    if (existing) return existing;
     if (fields.type === "bundle") {
       // Like the API (privatePostUploadAsset.ts), a bundle can't be a sub-asset of another.
       if (fields.parentId) throw fail(API_ERROR_CODES.BUNDLE_NESTED);
@@ -7074,7 +7129,14 @@ export class MockCalmLensApi {
       throw fail(API_ERROR_CODES.BUNDLE_TOO_MANY_SUB_ASSETS, {
         details: { limit: MAX_BUNDLE_SUB_ASSETS },
       });
-    for (const field of ["externalId", "overwrite", "folderId", "folder", "visibility"] as const) {
+    for (const field of [
+      "externalId",
+      "overwrite",
+      "returnExisting",
+      "folderId",
+      "folder",
+      "visibility",
+    ] as const) {
       const value = sent[field];
       if (value !== undefined && value !== null && value !== false)
         throw fail(API_ERROR_CODES.BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, { details: { field } });
@@ -8402,6 +8464,10 @@ export class MockCalmLensApi {
       throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, { details: { field: "parentId" } });
     }
     // Like the API, a browser can't set the fields its server sets.
+    if (fields.returnExisting)
+      throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, {
+        details: { field: "returnExisting" },
+      });
     for (const field of ["metadata", "tags", "context", "processingOptions"] as const) {
       if (fields[field] !== undefined && fields[field] !== null) {
         throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, { details: { field } });

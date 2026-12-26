@@ -1879,6 +1879,22 @@ describe("MockCalmLensServerClient trash, versions and batch edits", () => {
     });
   });
 
+  it("gives simultaneous uploads of one external ID the same asset with returnExisting", async () => {
+    const client = counterClient();
+    const assets = await Promise.all(
+      ["a.png", "b.png", "c.png"].map((name) =>
+        upload(client, { name, externalId: "photo-1", returnExisting: true }),
+      ),
+    );
+    expect(new Set(assets.map(({ id }) => id)).size).toBe(1);
+    expect((await client.assets.list({})).items).toHaveLength(1);
+
+    const clashes = await Promise.allSettled(
+      ["d.png", "e.png"].map((name) => upload(client, { name, externalId: "photo-2" })),
+    );
+    expect(clashes.map(({ status }) => status)).toEqual(["fulfilled", "rejected"]);
+  });
+
   it("tags, moves, edits metadata, trashes and restores assets in batches", async () => {
     const client = counterClient();
     const folder = await client.folders.create({ name: "Archive" });

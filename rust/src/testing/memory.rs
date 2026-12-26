@@ -1484,7 +1484,7 @@ pub(super) fn under<'a>(url: &'a reqwest::Url, base: &str) -> Option<&'a str> {
     (rest.is_empty() || rest.starts_with('/')).then_some(rest)
 }
 /// The asset fields an upload carries in its body: the API refuses them in the query string.
-const UPLOAD_OPTION_KEYS: [&str; 15] = [
+const UPLOAD_OPTION_KEYS: [&str; 16] = [
     "name",
     "altText",
     "processingOptions",
@@ -1495,6 +1495,7 @@ const UPLOAD_OPTION_KEYS: [&str; 15] = [
     "context",
     "externalId",
     "overwrite",
+    "returnExisting",
     "parentId",
     "externalUrl",
     "folderId",
@@ -2838,6 +2839,42 @@ impl Backend {
             index += 1;
         }
         ids
+    }
+
+    /// The asset an upload with `returnExisting` returns instead of being stored, if there is one.
+    /// `whole` is `false` for a multipart part or a bundle, which can't ask for it.
+    fn find_existing_asset(
+        &self,
+        options: &Map<String, Value>,
+        whole: bool,
+    ) -> Outcome<Option<Value>> {
+        let return_existing = match options.get("returnExisting") {
+            None | Some(Value::Null) => false,
+            Some(Value::Bool(return_existing)) => *return_existing,
+            sent => return Err(validation(IssueCode::InvalidType, "returnExisting", sent)),
+        };
+        // A bundle's sub-asset is refused for it by `join_bundle`.
+        if !return_existing || options.get("parentId").is_some_and(|id| !id.is_null()) {
+            return Ok(None);
+        }
+        let external_id = options
+            .get("externalId")
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty());
+        let overwrite = options.get("overwrite") == Some(&Value::Bool(true));
+        match external_id {
+            Some(external_id) if whole && !overwrite => {
+                Ok(self.external_id_holder(external_id, None).cloned())
+            }
+            _ => {
+                let mut failure = fail(
+                    ErrorCode::ValidationInvalidRequest,
+                    "returnExisting needs an externalId, and one whole upload that isn't an overwrite",
+                );
+                failure.details = json!({ "field": "returnExisting" });
+                Err(failure)
+            }
+        }
     }
 
     /// The `externalId` and `versionExternalId` an upload is stored with, as the API resolves
@@ -5679,6 +5716,9 @@ impl Backend {
             (!contentless && !mime.is_empty()).then_some(mime),
             (!contentless).then(|| total.unwrap_or(raw.len() as u64)),
         )?;
+        if let Some(existing) = self.find_existing_asset(&options, !multipart && !is_bundle)? {
+            return Ok(existing);
+        }
         // Like the API (privatePostUploadAsset.ts), a bundle can't be a sub-asset of another, and an
         // upload naming a bundle joins it as a sub-asset.
         if is_bundle && parent_id.is_some() {
@@ -5950,9 +5990,9 @@ impl Backend {
 
     /// An upload joining the open bundle `parent_id` as a sub-asset, as the API takes one (Bundles.ts,
     /// resolveBundleForSubAsset): one of the project's bundles, still open, with room for another
-    /// sub-asset, while the fields the upload `sent` don't set its external ID, overwrite, folder or
-    /// visibility. The sub-asset (`options`) takes the bundle's folder and visibility, and its author
-    /// unless it names its own.
+    /// sub-asset, while the fields the upload `sent` don't set its external ID, overwrite,
+    /// returnExisting, folder or visibility. The sub-asset (`options`) takes the bundle's folder and
+    /// visibility, and its author unless it names its own.
     fn join_bundle(
         &self,
         parent_id: &str,
@@ -5991,6 +6031,7 @@ impl Backend {
         if let Some(field) = [
             "externalId",
             "overwrite",
+            "returnExisting",
             "folderId",
             "folder",
             "visibility",
@@ -6255,11 +6296,32 @@ impl Backend {
                         "Child assets move with the asset they were extracted from",
                     ));
                 }
-                let folder = body.get("folderId").cloned().unwrap_or(Value::Null);
-                if let Some(folder) = folder.as_str() {
-                    self.folder(folder)?;
+                let folder = body.get("folder").filter(|folder| !folder.is_null());
+                let folder_id = body.get("folderId");
+                let refused = match folder {
+                    Some(_) => folder_id
+                        .and_then(Value::as_str)
+                        .is_some_and(|id| !id.is_empty()),
+                    None => folder_id.is_none(),
+                };
+                if refused {
+                    let mut failure = fail(
+                        ErrorCode::ValidationInvalidRequest,
+                        "Send either folderId or folder",
+                    );
+                    failure.details = json!({ "field": "folderId" });
+                    return Err(failure);
                 }
-                return Ok(self.move_with_children(&asset, folder, now));
+                let folder_id = if let Some(folder) = folder {
+                    check_upload_folder(&body)?;
+                    self.find_folder_path(folder, now)?
+                } else {
+                    if let Some(folder) = folder_id.and_then(Value::as_str) {
+                        self.folder(folder)?;
+                    }
+                    folder_id.cloned().unwrap_or(Value::Null)
+                };
+                return Ok(self.move_with_children(&asset, folder_id, now));
             }
             ("PATCH", "") => {
                 // An externalId stays unique in the project; `null` clears a field.

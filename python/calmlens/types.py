@@ -529,8 +529,8 @@ class _UploadFolderRequired(TypedDict):
 
 
 class UploadFolder(_UploadFolderRequired, total=False):
-    """A folder named by its path from the project's root, such as ``users/123``: an upload's
-    ``folder``, instead of its ``folder_id``."""
+    """A folder named by its path from the project's root, such as ``users/123``: the
+    ``folder`` of an upload or a move, instead of its ``folder_id``."""
     #: Create the folders in ``path`` that don't exist yet, which needs ``folders:create``. Defaults
     #: to false: a missing folder is refused with ``folder/not-found``.
     create_if_missing: bool

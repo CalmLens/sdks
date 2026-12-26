@@ -11195,6 +11195,95 @@
       ]
     },
     {
+      "name": "move names its folder by path, and makes the missing ones only when asked",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "a.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            }
+          },
+          "save": "a",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.move",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            },
+            "folder": {
+              "path": "users/123"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "folder/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "assets.move",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            },
+            "folder": {
+              "path": "users/123",
+              "createIfMissing": true
+            }
+          },
+          "save": "moved",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "a.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "folders.list",
+          "args": {},
+          "save": "roots",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.name": "users"
+            }
+          }
+        },
+        {
+          "operation": "folders.list",
+          "args": {
+            "parentId": {
+              "$ref": "roots.items.0.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.name": "123",
+              "items.0.id": {
+                "$ref": "moved.folderId"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "move files an asset into a folder and back to the root, and refuses an unknown folder",
       "mock": {},
       "steps": [
@@ -13746,6 +13835,131 @@
               "id": {
                 "$ref": "old.id"
               }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "an upload can return the asset its external ID already has",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "first.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "externalId": "photo-1",
+            "returnExisting": true
+          },
+          "save": "first",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "name": "first.png",
+              "externalId": "photo-1"
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "second.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "externalId": "photo-1",
+            "returnExisting": true
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "first.id"
+              },
+              "name": "first.png"
+            }
+          }
+        },
+        {
+          "operation": "assets.list",
+          "args": {},
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "second.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "externalId": "photo-1",
+            "returnExisting": false
+          },
+          "expect": {
+            "error": {
+              "code": "asset/duplicate-external-id",
+              "status": 409,
+              "details": {
+                "assetId": {
+                  "$ref": "first.id"
+                }
+              },
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "third.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "returnExisting": true
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "details": {
+                "field": "returnExisting"
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "third.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "externalId": "photo-1",
+            "overwrite": true,
+            "returnExisting": true
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "details": {
+                "field": "returnExisting"
+              },
+              "kind": "bad-request"
             }
           }
         }

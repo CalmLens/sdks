@@ -9,11 +9,11 @@ from typing import Dict, FrozenSet
 #: given as ``None`` is left out, as the API refuses ``null`` for it.
 NULLABLE_OPTION_KEYS: Dict[str, FrozenSet[str]] = {
     "assets.batch": frozenset({"folderId"}),
-    "assets.classify": frozenset({"altText", "authorId", "context", "externalId", "folder", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "tags", "uploaderId", "visibility"}),
-    "assets.create": frozenset({"altText", "authorId", "context", "externalId", "folder", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "tags", "uploaderId", "visibility"}),
+    "assets.classify": frozenset({"altText", "authorId", "context", "externalId", "folder", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "returnExisting", "tags", "uploaderId", "visibility"}),
+    "assets.create": frozenset({"altText", "authorId", "context", "externalId", "folder", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "returnExisting", "tags", "uploaderId", "visibility"}),
     "assets.each": frozenset({"filter", "folderId"}),
     "assets.list": frozenset({"filter", "folderId"}),
-    "assets.move": frozenset({"folderId"}),
+    "assets.move": frozenset({"folder", "folderId"}),
     "assets.update": frozenset({"altText", "autoTags", "externalId", "externalUrl", "metadata", "tags", "visibility"}),
     "authors.update": frozenset({"reason", "statusUntil"}),
     "folders.create": frozenset({"parentId"}),
@@ -26,7 +26,7 @@ NULLABLE_OPTION_KEYS: Dict[str, FrozenSet[str]] = {
     "metadataFields.update": frozenset({"description"}),
     "shareLinks.create": frozenset({"expiresAt", "maxDownloads"}),
     "shareLinks.update": frozenset({"expiresAt", "maxDownloads", "message", "password", "title"}),
-    "text.classify": frozenset({"altText", "authorId", "context", "externalId", "folder", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "tags", "uploaderId", "visibility"}),
+    "text.classify": frozenset({"altText", "authorId", "context", "externalId", "folder", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "returnExisting", "tags", "uploaderId", "visibility"}),
     "threads.create": frozenset({"premoderation", "title", "url"}),
     "threads.update": frozenset({"premoderation", "title", "url"}),
     "uploaders.create": frozenset({"allowedContentTypes", "byType", "dailyUploadLimit", "folderId", "maxSizeInBytes", "policyId", "processingOptions"}),

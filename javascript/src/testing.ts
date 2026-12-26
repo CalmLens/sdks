@@ -17,6 +17,8 @@ export type {
   MockServedUrl,
 } from "./testing/MockCalmLensServerClient";
 export { MockCalmLensServerClient } from "./testing/MockCalmLensServerClient";
+export type { MockConfiguration } from "./testing/MockConfiguration";
+export { applyMockConfiguration } from "./testing/MockConfiguration";
 export type {
   MockAssetOutcome,
   MockDetectedFace,

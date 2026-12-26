@@ -318,6 +318,7 @@ final class MockValidationMessages {
       index.put("assets.create processingOptions.features.streaming.maxResolution validation/invalid-value", 26);
       index.put("assets.create processingOptions.retainContent validation/invalid-value", 14);
       index.put("assets.create processingOptions.storeSensitiveMetadata validation/invalid-value", 14);
+      index.put("assets.create returnExisting validation/invalid-value", 14);
       index.put("assets.create sizeInBytes validation/invalid-type", 24);
       index.put("assets.create sizeInBytes validation/too-small", 121);
       index.put("assets.create tags validation/invalid-type", 17);
@@ -396,6 +397,13 @@ final class MockValidationMessages {
       index.put("assets.listVersions pageSize validation/too-big", 86);
       index.put("assets.listVersions pageSize validation/too-small", 123);
       index.put("assets.move  validation/invalid-type", 20);
+      index.put("assets.move folder validation/invalid-type", 20);
+      index.put("assets.move folder validation/unknown-field", 128);
+      index.put("assets.move folder.createIfMissing validation/invalid-type", 18);
+      index.put("assets.move folder.path validation/invalid-type", 22);
+      index.put("assets.move folder.path validation/invalid-value", 8);
+      index.put("assets.move folder.path validation/too-big", 101);
+      index.put("assets.move folder.path validation/too-small", 126);
       index.put("assets.move folderId validation/invalid-format", 60);
       index.put("assets.move folderId validation/invalid-type", 22);
       index.put("assets.requestReview  validation/invalid-type", 20);
@@ -584,6 +592,11 @@ final class MockValidationMessages {
       index.put("events.list assetId validation/invalid-type", 22);
       index.put("events.list cursor validation/invalid-type", 22);
       index.put("events.list cursor validation/too-big", 118);
+    }
+  }
+
+  private static final class Keys1 {
+    static void add(Map<String, Integer> index) {
       index.put("events.list pageSize validation/invalid-type", 24);
       index.put("events.list pageSize validation/too-big", 86);
       index.put("events.list pageSize validation/too-small", 123);
@@ -592,11 +605,6 @@ final class MockValidationMessages {
       index.put("events.list since validation/too-small", 4);
       index.put("events.list types validation/invalid-type", 17);
       index.put("events.list types.* validation/invalid-value", 31);
-    }
-  }
-
-  private static final class Keys1 {
-    static void add(Map<String, Integer> index) {
       index.put("folders.create  validation/invalid-type", 20);
       index.put("folders.create name validation/invalid-type", 22);
       index.put("folders.create name validation/invalid-value", 7);
@@ -989,6 +997,11 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.profanity.allowances.*.name validation/too-small", 126);
       index.put("policies.create settings.categorySettings.profanity.allowances.*.unless validation/invalid-type", 17);
       index.put("policies.create settings.categorySettings.profanity.allowances.*.unless validation/too-big", 81);
+    }
+  }
+
+  private static final class Keys2 {
+    static void add(Map<String, Integer> index) {
       index.put("policies.create settings.categorySettings.profanity.allowances.*.unless validation/too-small", 120);
       index.put("policies.create settings.categorySettings.profanity.allowances.*.unless.* validation/invalid-value", 49);
       index.put("policies.create settings.categorySettings.profanity.allowances.*.when validation/invalid-type", 17);
@@ -997,11 +1010,6 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.profanity.allowances.*.when.* validation/invalid-value", 49);
       index.put("policies.create settings.categorySettings.profanity.mask validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.profanity.restrictions validation/invalid-type", 17);
-    }
-  }
-
-  private static final class Keys2 {
-    static void add(Map<String, Integer> index) {
       index.put("policies.create settings.categorySettings.profanity.restrictions validation/too-big", 84);
       index.put("policies.create settings.categorySettings.profanity.restrictions.* validation/invalid-type", 20);
       index.put("policies.create settings.categorySettings.profanity.restrictions.* validation/unknown-field", 128);
@@ -1394,6 +1402,11 @@ final class MockValidationMessages {
       index.put("projects.replaceSettings settings.authorSignals.repetition.durationDays validation/too-small", 123);
       index.put("projects.replaceSettings settings.authorSignals.repetition.effect validation/invalid-value", 51);
       index.put("projects.replaceSettings settings.authorSignals.repetition.enabled validation/invalid-type", 18);
+    }
+  }
+
+  private static final class Keys3 {
+    static void add(Map<String, Integer> index) {
       index.put("projects.replaceSettings settings.authorSignals.repetition.windowHours validation/invalid-type", 24);
       index.put("projects.replaceSettings settings.authorSignals.repetition.windowHours validation/too-big", 91);
       index.put("projects.replaceSettings settings.authorSignals.repetition.windowHours validation/too-small", 123);
@@ -1402,11 +1415,6 @@ final class MockValidationMessages {
       index.put("projects.replaceSettings settings.authorSignals.velocity.durationDays validation/invalid-type", 24);
       index.put("projects.replaceSettings settings.authorSignals.velocity.durationDays validation/too-big", 96);
       index.put("projects.replaceSettings settings.authorSignals.velocity.durationDays validation/too-small", 123);
-    }
-  }
-
-  private static final class Keys3 {
-    static void add(Map<String, Integer> index) {
       index.put("projects.replaceSettings settings.authorSignals.velocity.effect validation/invalid-value", 51);
       index.put("projects.replaceSettings settings.authorSignals.velocity.enabled validation/invalid-type", 18);
       index.put("projects.replaceSettings settings.authorSignals.velocity.uploads validation/invalid-type", 24);
@@ -1799,6 +1807,11 @@ final class MockValidationMessages {
       index.put("uploaders.create processingOptions.features.faceDetection validation/invalid-type", 20);
       index.put("uploaders.create processingOptions.features.faceDetection validation/unknown-field", 128);
       index.put("uploaders.create processingOptions.features.faceDetection.ageEstimation validation/invalid-type", 18);
+    }
+  }
+
+  private static final class Keys4 {
+    static void add(Map<String, Integer> index) {
       index.put("uploaders.create processingOptions.features.faceDetection.enabled validation/invalid-type", 18);
       index.put("uploaders.create processingOptions.features.faceDetection.require validation/invalid-type", 20);
       index.put("uploaders.create processingOptions.features.faceDetection.require validation/invalid-value", 71);
@@ -1807,11 +1820,6 @@ final class MockValidationMessages {
       index.put("uploaders.create processingOptions.features.linkDetection validation/unknown-field", 128);
       index.put("uploaders.create processingOptions.features.linkDetection.enabled validation/invalid-type", 18);
       index.put("uploaders.create processingOptions.features.ocr validation/invalid-type", 20);
-    }
-  }
-
-  private static final class Keys4 {
-    static void add(Map<String, Integer> index) {
       index.put("uploaders.create processingOptions.features.ocr validation/unknown-field", 128);
       index.put("uploaders.create processingOptions.features.ocr.enabled validation/invalid-type", 18);
       index.put("uploaders.create processingOptions.features.personDetection validation/invalid-type", 20);

@@ -1663,6 +1663,7 @@ export function checkTypes(): void {
         authorId?: string | null;
         context?: { items: { assetId: string }[] } | null;
         overwrite?: boolean | string | null;
+        returnExisting?: boolean | string | null;
         parentId?: string | null;
         uploaderId?: string | null;
         processingOptions?: {
@@ -2537,7 +2538,11 @@ export function checkTypes(): void {
   noMismatches<
     InputDifferences<
       Options<CalmLensServerClient["assets"]["move"]>,
-      { assetId: string; folderId: string | null },
+      {
+        assetId: string;
+        folderId?: string | null;
+        folder?: { path: string; createIfMissing?: boolean } | null;
+      },
       "assets.move options $"
     >
   >();

@@ -884,19 +884,22 @@ export default class CalmLensServerClient {
         return expectAsset(await connection.uploadPart(`/assets/${encodedAssetId}/parts`, options));
       },
 
-      /** Moves an asset into a folder, or to the project root with `folderId: null`. */
+      /**
+       * Moves an asset into a folder, by its ID or its path (`folder: { path: "users/123" }`, with
+       * `createIfMissing` to make it), or to the project root with `folderId: null`.
+       */
       move: async (
         options: MoveAssetOptions,
         requestOptions?: RequestOptions,
       ): Promise<CalmLensResponse<Asset>> => {
-        const { assetId, folderId } = checked("assets.move", options);
+        const { assetId, folderId, folder } = checked("assets.move", options);
         return this.#send(
           "assets.move",
           requestOptions,
           "POST",
           `/assets/${requireId(assetId, "Asset ID")}/move`,
           {
-            body: { folderId },
+            body: folder ? { folder } : { folderId },
           },
         );
       },

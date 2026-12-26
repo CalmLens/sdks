@@ -133,6 +133,40 @@ class MockUploaderTest < Minitest::Test
     end
   end
 
+  def test_an_upload_can_return_the_asset_its_external_id_already_has
+    mock = CalmLens::MockServerClient.new
+    upload = { name: 'a.png', content: { data: "\x89PNG".b, type: 'image/png' }, return_existing: true }
+    first = mock.assets.create(**upload, external_id: 'post-1')
+    assert_equal 'a.png', mock.assets.classify(**upload, name: 'b.png', external_id: 'post-1').name
+    assert_equal first.id, mock.text.classify(text: 'hi', external_id: 'post-1', return_existing: true).id
+    assert_equal first.id, mock.assets.create(name: 'c', url: 'https://example.test/c.png', external_id: 'post-1', return_existing: true).id
+    assert_equal [first.id], mock.assets.list.map(&:id)
+    bundle = mock.assets.create(type: 'bundle', name: 'Post')
+    invalid = CalmLens::ErrorCodes::VALIDATION_INVALID_REQUEST
+    [[upload, invalid],
+     [{ **upload, external_id: 'post-1', overwrite: true }, invalid],
+     [{ name: 'a.png', part: { **upload[:content], is_final: true }, external_id: 'post-1', return_existing: true }, invalid],
+     [{ type: 'bundle', name: 'Post', external_id: 'post-1', return_existing: true }, invalid],
+     [{ **upload, parent_id: bundle.id }, CalmLens::ErrorCodes::BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED]].each do |options, code|
+      error = assert_raises(CalmLens::APIError) { mock.assets.create(**options) }
+      assert_equal [code, 'returnExisting'], [error.code, error.details['field']]
+    end
+    error = assert_raises(CalmLens::APIError) { mock.assets.create(**upload, external_id: 'post-1', return_existing: 'yes') }
+    assert_equal 'validation/invalid-type', error.details['issues'][0]['code']
+  end
+
+  def test_a_move_names_one_folder_by_id_or_path
+    mock = CalmLens::MockServerClient.new
+    asset = mock.text.classify(text: 'page')
+    moved = mock.assets.move(asset.id, folder: { path: 'users/123', create_if_missing: true })
+    assert_equal '123', mock.folders.retrieve(moved.folder_id).name
+    [{}, { 'folderId' => moved.folder_id, 'folder' => { 'path' => 'users' } }].each do |body|
+      error = assert_raises(CalmLens::APIError) { mock.request('POST', "/assets/#{asset.id}/move", body: body) }
+      assert_equal [CalmLens::ErrorCodes::VALIDATION_INVALID_REQUEST, { 'field' => 'folderId' }], [error.code, error.details]
+    end
+    assert_nil mock.assets.move(asset.id, folder_id: nil).folder_id
+  end
+
   def test_a_browser_upload_joins_the_bundle_its_token_names_as_a_queued_sub_asset
     key = CalmLens::MockServerClient.create_api_key
     mock = CalmLens::MockServerClient.new(api_key: key)

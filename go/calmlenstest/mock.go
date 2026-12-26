@@ -2922,6 +2922,9 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	if err != nil {
 		return nil, err
 	}
+	if existing, err := m.findExistingAsset(options, multipart); err != nil || existing != nil {
+		return existing, err
+	}
 	// Like the API, an upload names its type only to create an open bundle, which has no content.
 	isBundle := false
 	if kind, given := options["type"]; given {
@@ -3187,8 +3190,8 @@ const maxBundleSubAssets = 20
 // asBundleSubAsset is an upload joining the open bundle its parentId names, as the API takes one
 // (Bundles.ts, resolveBundleForSubAsset, and privatePostUploadAsset.ts): one of the project's bundles,
 // still open, with room for another sub-asset; the fields the upload sent (sent) may not set its
-// external ID, overwrite, folder or visibility. The sub-asset takes the bundle's folder and visibility,
-// and its author unless it names its own.
+// external ID, overwrite, returnExisting, folder or visibility. The sub-asset takes the bundle's
+// folder and visibility, and its author unless it names its own.
 func (m *MockServerClient) asBundleSubAsset(sent, options calmlens.JSON) (calmlens.JSON, error) {
 	parentID := text(options["parentId"])
 	bundle, err := m.asset(parentID)
@@ -3205,7 +3208,7 @@ func (m *MockServerClient) asBundleSubAsset(sent, options calmlens.JSON) (calmle
 		failure.details = calmlens.JSON{"limit": maxBundleSubAssets}
 		return nil, failure
 	}
-	for _, name := range []string{"externalId", "overwrite", "folderId", "folder", "visibility"} {
+	for _, name := range []string{"externalId", "overwrite", "returnExisting", "folderId", "folder", "visibility"} {
 		if value := sent[name]; value != nil && value != false {
 			failure := fail(calmlens.CodeBundleSubAssetFieldNotAllowed).(*apiError)
 			failure.details = calmlens.JSON{"field": name}
@@ -4695,6 +4698,34 @@ func (m *MockServerClient) unlinkDeletedVersion(a calmlens.JSON, now int64) {
 	}
 }
 
+// findExistingAsset is the asset an upload with returnExisting returns instead of being stored, or
+// nil when there is none.
+func (m *MockServerClient) findExistingAsset(options calmlens.JSON, multipart bool) (any, error) {
+	sent := options["returnExisting"]
+	if sent == nil {
+		return nil, nil
+	}
+	returnExisting, isBool := sent.(bool)
+	if !isBool {
+		return nil, validation("validation/invalid-type", "returnExisting", sent)
+	}
+	// A bundle's sub-asset is refused for it by asBundleSubAsset.
+	if !returnExisting || text(options["parentId"]) != "" {
+		return nil, nil
+	}
+	external := text(options["externalId"])
+	if external == "" || options["overwrite"] == true || multipart || options["type"] == string(calmlens.AssetTypeBundle) {
+		return nil, &apiError{
+			code: calmlens.CodeValidationInvalidRequest, status: http.StatusBadRequest,
+			message: "returnExisting needs an externalId, and one whole upload that isn't an overwrite", details: calmlens.JSON{"field": "returnExisting"},
+		}
+	}
+	if existing := m.externalIDHolder(external, ""); existing != nil {
+		return existing, nil
+	}
+	return nil, nil
+}
+
 // resolveOverwriteExternalID is the externalId and versionExternalId an upload is stored with, as
 // the API resolves them: without overwrite, an external ID another asset holds is refused with
 // asset/duplicate-external-id; with it, that external ID is only claimed, for settleVersion to
@@ -5049,12 +5080,26 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 		if a["parentId"] != nil {
 			return nil, fail(calmlens.CodeAssetChildNotMovable)
 		}
-		if folder := text(body["folderId"]); folder != "" {
+		folderID, sent := body["folderId"]
+		if body["folder"] == nil && !sent || body["folder"] != nil && text(folderID) != "" {
+			return nil, &apiError{
+				code: calmlens.CodeValidationInvalidRequest, status: http.StatusBadRequest,
+				message: "Send either folderId or folder", details: calmlens.JSON{"field": "folderId"},
+			}
+		}
+		if body["folder"] != nil {
+			if err = checkUploadFolder(body); err != nil {
+				return nil, err
+			}
+			if folderID, err = m.findFolderPath(asJSON(body["folder"]), now); err != nil {
+				return nil, err
+			}
+		} else if folder := text(folderID); folder != "" {
 			if _, err = m.folder(folder); err != nil {
 				return nil, err
 			}
 		}
-		m.moveWithChildren(a, body["folderId"], now)
+		m.moveWithChildren(a, folderID, now)
 	case method == "POST" && suffix == "parts":
 		if err := m.uploadPart(a, id, q, raw, now); err != nil {
 			return nil, err

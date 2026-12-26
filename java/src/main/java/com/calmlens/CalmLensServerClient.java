@@ -2881,18 +2881,21 @@ public final class CalmLensServerClient implements AutoCloseable {
       return pages(query, cursor -> c.page(path, query, cursor, AssetPage.class));
     }
 
-    /** @param assetId the asset @param params the target folder, or cleared for the root @return the moved asset */
+    /** @param assetId the asset @param params the target folder, by its ID or its path, or cleared for the root @return the moved asset */
     public Asset move(String assetId, AssetMoveParams params) { return move(assetId, params, null); }
 
     /**
      * @param assetId the asset
-     * @param params the target folder, or cleared for the root
+     * @param params the target folder, by its ID or its path, or cleared for the root
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the moved asset
      */
     public Asset move(String assetId, AssetMoveParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "assets.move");
-      return c.decode(c.json("POST", "/assets/" + id(assetId) + "/move", null, encode(required(params))), Asset.class);
+      JsonObject body = encode(required(params));
+      // A folder path is sent instead of the folder ID.
+      if (body.get("folder") instanceof JsonObject) body.remove("folderId");
+      return c.decode(c.json("POST", "/assets/" + id(assetId) + "/move", null, body), Asset.class);
     }
 
     /** @param assetId the asset to find others like @return up to 10 assets like it, by what the content shows or says */

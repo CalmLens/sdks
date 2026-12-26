@@ -157,7 +157,9 @@ package final class ClientCore: @unchecked Sendable {
   ) async throws -> Result {
     let path = try path()
     return try await call(operation, requestOptions) { requestOptions in
-      let fields = try JSONCoding.value(of: options).object ?? [:]
+      var fields = try JSONCoding.value(of: options).object ?? [:]
+      // A move names its folder by path or by ID, not both: the path wins, as in the other SDKs.
+      if operation == "assets.move", let folder = fields["folder"], folder != .null { fields["folderId"] = nil }
       var queryItems: [(String, String)] = []
       var bodyFields: [String: JSONValue] = [:]
       for (key, value) in fields.sorted(by: { $0.key < $1.key }) {

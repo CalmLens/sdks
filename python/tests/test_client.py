@@ -104,11 +104,13 @@ class ClientTests(ClientTestCase):
                          (["catalogue", "backpacks"], "Greeting"))
         self.client.assets.move(asset_id="a", folder_id=None)
         self.assertEqual(json.loads(self.calls[-1].body), {"folderId": None})
+        self.client.assets.move(asset_id="a", folder={"path": "users/123", "create_if_missing": True})
+        self.assertEqual(json.loads(self.calls[-1].body), {"folder": {"path": "users/123", "createIfMissing": True}})
 
     def test_required_options_are_required_keyword_arguments(self):
         # Python itself refuses a call without an option the API requires.
         calls: list[Any] = [lambda: self.client.assets.retrieve(), lambda: self.client.assets.delete(),
-                            lambda: self.client.assets.move(asset_id="a"), lambda: self.client.folders.create(),
+                            lambda: self.client.folders.move(folder_id="a"), lambda: self.client.folders.create(),
                             lambda: self.client.assets.search(page_size=2)]
         for call in calls:
             with self.assertRaises(TypeError):

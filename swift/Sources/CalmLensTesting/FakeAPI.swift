@@ -256,7 +256,7 @@ final class FakeAPI: @unchecked Sendable {
   /// unless it is completed. The mock doesn't expire bundles: they stay open until completed.
   static let bundleOpenMs = 3_600_000
   /// The fields an upload joining a bundle may not set, checked in this order.
-  static let bundleSubAssetFieldsNotAllowed = ["externalId", "overwrite", "folderId", "folder", "visibility"]
+  static let bundleSubAssetFieldsNotAllowed = ["externalId", "overwrite", "returnExisting", "folderId", "folder", "visibility"]
   /// The ThumbHash the mock gives every processed asset's preview.
   static let thumbhash = "1QcSHQRnh493V4dIh4eXh1h4kJUI"
   static var noRendering: [(String, J)] { [("rendered", .null), ("hls", .null), ("captions", .null), ("preview", .null)] }
@@ -1589,6 +1589,22 @@ final class FakeAPI: @unchecked Sendable {
       processingOptions.delete(id)
       forgetReports(id)
     }
+  }
+
+  /// The asset an upload with `returnExisting` returns instead of being stored, if there is one.
+  /// `whole` is false for a multipart part or a bundle, which can't ask for it.
+  func findExistingAsset(_ options: J, whole: Bool = true) throws -> J? {
+    let returnExisting = options["returnExisting"]
+    if !(returnExisting.isNull || returnExisting.isBool) { try invalid("validation/invalid-type", "returnExisting", returnExisting) }
+    // A bundle's sub-asset is refused for it by `checkBundleSubAsset`.
+    if returnExisting.bool != true || options["parentId"].truthy { return nil }
+    let externalId = options["externalId"].string ?? ""
+    if externalId.isEmpty || options["overwrite"].truthy || !whole {
+      try fail(
+        ErrorCodes.validationInvalidRequest, "returnExisting needs an externalId, and one whole upload that isn't an overwrite",
+        details: ["field": "returnExisting"])
+    }
+    return externalIdHolder(externalId)
   }
 
   /// The `externalId` and `versionExternalId` an upload is stored with (resolveOverwriteExternalId).

@@ -204,10 +204,10 @@ class TypeContractTest < Minitest::Test
 
   # Differences Ruby keeps on purpose, each matched against a full mismatch line, with the reason.
   ALLOWED = [
-    [/\Aassets\.create options \$\.(processingOptions\.[A-Za-z.]+|overwrite): should be a String\z/,
+    [/\Aassets\.create options \$\.(processingOptions\.[A-Za-z.]+|overwrite|returnExisting): should be a String\z/,
      'The multipart upload form also takes these booleans as "true"/"false" strings; Ruby sends JSON booleans.'],
-    [/\Aassets\.create options \$\.(type: missing|type: required, the API makes it optional|overwrite: missing|parentId: missing)\z/,
-     'Creating a bundle (`type: "bundle"`) is its own overload, which takes no content, `overwrite` or `parent_id`; ' \
+    [/\Aassets\.create options \$\.(type: (missing|required, the API makes it optional)|(overwrite|returnExisting|parentId): missing)\z/,
+     'Creating a bundle (`type: "bundle"`) is its own overload, which takes no content, `overwrite`, `return_existing` or `parent_id`; ' \
      'uploads of content take no `type`.'],
     [/\AhashLists\.(addEntry|listEntries) result \$(\.items\[\])?\.hash: has no reader\z/,
      'A model has no `hash` reader, which would replace Object#hash; read the entry hash with `entry[:hash]`.']

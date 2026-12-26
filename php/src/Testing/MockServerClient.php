@@ -150,7 +150,7 @@ final class MockServerClient
     /** Like the API (BUNDLE_OPEN_MS): how long a bundle stays open, in milliseconds. The mock never expires one. */
     private const BUNDLE_OPEN_MS = 3_600_000;
     /** The fields a bundle's sub-asset may not set, in the order the API checks them. */
-    private const BUNDLE_SUB_ASSET_REFUSED_FIELDS = ['externalId', 'overwrite', 'folderId', 'folder', 'visibility'];
+    private const BUNDLE_SUB_ASSET_REFUSED_FIELDS = ['externalId', 'overwrite', 'returnExisting', 'folderId', 'folder', 'visibility'];
     /** Like the API (MAX_FOLDER_PATH_DEPTH): an upload's `folder` path has at most this many names. */
     private const MAX_FOLDER_PATH_DEPTH = 10;
     /** An asset ID as the API's schema accepts it: `asset_` and 20 base62 characters. */
@@ -1873,8 +1873,15 @@ final class MockServerClient
                 if (($asset['parentId'] ?? null) !== null) {
                     self::fail(ErrorCodes::ASSET_CHILD_NOT_MOVABLE);
                 }
+                $folder = $json['folder'] ?? null;
                 $folderId = $json['folderId'] ?? null;
-                if ($folderId !== null) {
+                if ($folder !== null ? $folderId !== null : !array_key_exists('folderId', $json)) {
+                    self::fail(ErrorCodes::VALIDATION_INVALID_REQUEST, null, 'Send either folderId or folder', ['field' => 'folderId']);
+                }
+                if ($folder !== null) {
+                    self::checkUploadFolder(['folder' => $folder]);
+                    $folderId = $this->folderAtPath($folder);
+                } elseif ($folderId !== null) {
                     $this->folder($folderId);
                 }
                 return $this->moveWithChildren($asset, $folderId);
@@ -2271,6 +2278,10 @@ final class MockServerClient
         $isBundle = $type === 'bundle';
         unset($options['type']);
         $options = $this->applyUploader($options, $bytes);
+        $existing = $this->existingAsset($options, !$multipart && !$isBundle);
+        if ($existing !== null) {
+            return $existing;
+        }
         $parentId = $options['parentId'] ?? null;
         if ($isBundle && $parentId !== null) {
             // Like the API (privatePostUploadAsset.ts), a bundle can't be a sub-asset of another.
@@ -2392,8 +2403,8 @@ final class MockServerClient
      * An upload joining the open bundle `$parentId` names, as the API takes one (Bundles.ts,
      * resolveBundleForSubAsset, and privatePostUploadAsset.ts): one of the project's bundles, not in
      * the trash, still open, with room for another sub-asset; the fields the upload sent (`$sent`) may
-     * not set its external ID, overwrite, folder or visibility. The sub-asset takes the bundle's folder
-     * and visibility, and its author unless it names its own.
+     * not set its external ID, overwrite, returnExisting, folder or visibility. The sub-asset takes the
+     * bundle's folder and visibility, and its author unless it names its own.
      */
     private function asBundleSubAsset(array $sent, array $options, mixed $parentId): array
     {
@@ -3635,6 +3646,28 @@ final class MockServerClient
             }
         }
         return $found;
+    }
+
+    /**
+     * The asset an upload with `returnExisting` returns instead of being stored, if there is one.
+     * `$whole` is false for a first part and a bundle, which can't ask for it.
+     */
+    private function existingAsset(array $options, bool $whole): ?array
+    {
+        $returnExisting = $options['returnExisting'] ?? null;
+        if ($returnExisting !== null && !is_bool($returnExisting)) {
+            self::invalid('validation/invalid-type', 'returnExisting', $returnExisting);
+        }
+        // A bundle's sub-asset is refused for it by asBundleSubAsset().
+        if ($returnExisting !== true || ($options['parentId'] ?? null) !== null) {
+            return null;
+        }
+        $externalId = $options['externalId'] ?? null;
+        if (!is_string($externalId) || $externalId === '' || ($options['overwrite'] ?? false) !== false || !$whole) {
+            self::fail(ErrorCodes::VALIDATION_INVALID_REQUEST, null, 'returnExisting needs an externalId, and one whole upload that isn\'t an overwrite',
+                ['field' => 'returnExisting']);
+        }
+        return $this->externalIdHolder($externalId);
     }
 
     /**

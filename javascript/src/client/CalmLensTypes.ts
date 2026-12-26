@@ -1393,9 +1393,13 @@ export interface DeleteMetadataFieldOptions {
   revision?: number;
 }
 
+/** Where an asset moves: send `folderId` or `folder`. */
 export interface MoveAssetOptions {
   assetId: string;
-  folderId: string | null;
+  /** The folder's ID, or `null` for the project's root. */
+  folderId?: string | null;
+  /** The folder by its path, instead of `folderId`. */
+  folder?: UploadFolder | null;
 }
 
 export type ListAssetChildrenOptions = Partial<GetAssetChildrenQuery> & {
@@ -1496,11 +1500,18 @@ export interface SubmitAssetCommonOptions extends IdempotencyOptions {
   externalId?: string;
   /**
    * Upload a new version of the asset that has this `externalId` instead of being refused with
-   * `asset/duplicate-external-id`. Other libraries call this replace, upsert or `ifExists`. The upload is a new asset; once it is approved it takes over
-   * the external ID and the earlier asset becomes a previous version (`replacedByAssetId`). Needs
-   * `externalId`.
+   * `asset/duplicate-external-id`. The upload is a new asset; once
+   * it is approved it takes over the external ID and the earlier asset becomes a previous version
+   * (`replacedByAssetId`). Needs `externalId`. Other libraries call this replace or upsert.
    */
   overwrite?: boolean;
+  /**
+   * When an asset already has this `externalId`, return that asset instead of being refused with
+   * `asset/duplicate-external-id`. Nothing is uploaded, moderated or charged for, and the asset
+   * isn't changed. Uploads sent at the same moment return the same asset. Needs `externalId`, and
+   * `assets:read` in the asset's folder. Other libraries call this `ifNotExists`, get or create.
+   */
+  returnExisting?: boolean;
   /**
    * An open bundle (an asset created with `type: "bundle"`) to add this upload to as one of its
    * sub-assets. A sub-asset takes the bundle's folder and visibility and has no `externalId` of its own;

@@ -199,6 +199,11 @@ extension CalmLensServerClient.Assets {
   /// asset. Content larger than the client's `partSizeBytes` that the client can read again is sent
   /// in parts, each carrying `<key>:part-<n>` and retried on its own; calling again with the same
   /// key (at most 240 characters) resumes an interrupted upload.
+  ///
+  /// With `returnExisting`, when an asset already has this `externalId`, returns that asset instead of
+  /// being refused with `asset/duplicate-external-id`. Nothing is uploaded, moderated or charged for,
+  /// and the asset isn't changed. Uploads sent at the same moment return the same asset. Needs
+  /// `externalId`, and `assets:read` in the asset's folder.
   public func create(_ source: UploadSource, _ options: AssetsCreateOptions, requestOptions: RequestOptions = .init()) async throws -> Asset {
     try await client.call("assets.create", requestOptions) { requestOptions in
       try await submit(source, try fields(options), requestOptions: requestOptions, wait: false)

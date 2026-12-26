@@ -1166,6 +1166,97 @@ async fn an_upload_names_its_folder_by_path() {
     assert_eq!(mock.with_storage(|storage| storage.folders.len()), 2);
 }
 
+/// The shared scenarios cover returning the asset an external ID has and moving by path; this is
+/// what refuses them, and what a move sends.
+#[tokio::test]
+async fn return_existing_and_moves_by_path_are_refused_as_the_api_refuses_them() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let field = |error: calmlens::Error| (error.code().clone(), error.details()["field"].clone());
+    let existing = |options: SubmitAsset| options.external_id("photo-1").return_existing(true);
+    let refused = (ErrorCode::ValidationInvalidRequest, json!("returnExisting"));
+    let asset = mock.assets().create(existing(named("a"))).await.unwrap();
+
+    let mut first = Content::bytes(b"png".as_slice(), "image/png");
+    first.is_final = Some(true);
+    for options in [
+        SubmitAsset::multipart("a.png", first),
+        SubmitAsset::bundle("Post"),
+    ] {
+        let error = mock.assets().create(existing(options)).await.unwrap_err();
+        assert_eq!(field(error), refused);
+    }
+    let open = mock
+        .assets()
+        .create(SubmitAsset::bundle("Open"))
+        .await
+        .unwrap();
+    let error = mock
+        .assets()
+        .create(named("x").parent_id(&open.id).return_existing(true))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        field(error),
+        (
+            ErrorCode::BundleSubAssetFieldNotAllowed,
+            json!("returnExisting")
+        )
+    );
+    let url = existing(SubmitAsset::from_url("b", "https://example.com/b.png"));
+    assert_eq!(mock.assets().create(url).await.unwrap().id, asset.id);
+    let text = ClassifyText::new("hello")
+        .external_id("photo-1")
+        .return_existing(true);
+    assert_eq!(mock.text().classify(text).await.unwrap().id, asset.id);
+    assert_eq!(mock.with_storage(|storage| storage.assets.len()), 2);
+    let sent = json!({
+        "name": "x", "content": { "plainText": "hello" }, "externalId": "photo-1",
+        "returnExisting": "yes",
+    });
+    let path = format!("/projects/{}/assets", asset.project_id);
+    let error = mock
+        .request(http::Method::POST, &path, Some(&sent))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::ValidationInvalidRequest);
+    let issue = &error.details()["issues"][0];
+    assert_eq!(
+        (&issue["path"], &issue["code"]),
+        (
+            &json!("returnExisting"),
+            &json!(ErrorCode::ValidationInvalidType.as_str())
+        )
+    );
+
+    let made = UploadFolder::new("posts/1").create_if_missing(true);
+    let moved = mock
+        .assets()
+        .move_asset(MoveAsset::new(&asset.id).folder(made))
+        .await
+        .unwrap();
+    assert!(moved.folder_id.is_some());
+    let path = format!("/assets/{}/move", asset.id);
+    for sent in [
+        json!({}),
+        json!({ "folderId": moved.folder_id, "folder": { "path": "posts/1" } }),
+    ] {
+        let error = mock
+            .request(http::Method::POST, &path, Some(&sent))
+            .await
+            .unwrap_err();
+        assert_eq!(
+            field(error),
+            (ErrorCode::ValidationInvalidRequest, json!("folderId"))
+        );
+    }
+    let root = mock
+        .assets()
+        .move_asset(MoveAsset::new(&asset.id))
+        .await
+        .unwrap();
+    assert_eq!(root.folder_id, None);
+}
+
 /// The shared scenario covers ensuring by key; this is what a replace does to fields left out,
 /// and what a refused revision reports.
 #[tokio::test]

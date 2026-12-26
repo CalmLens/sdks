@@ -219,7 +219,7 @@ module CalmLens
       # unless it is completed. The mock doesn't expire bundles: they stay open until completed.
       BUNDLE_OPEN_MS = 3_600_000
       # The fields an upload joining a bundle may not set, checked in this order.
-      BUNDLE_SUB_ASSET_FIELDS_NOT_ALLOWED = %w[externalId overwrite folderId folder visibility].freeze
+      BUNDLE_SUB_ASSET_FIELDS_NOT_ALLOWED = %w[externalId overwrite returnExisting folderId folder visibility].freeze
       # Like the API (MAX_FOLDER_PATH_DEPTH): an upload's `folder` path has at most this many names.
       MAX_FOLDER_PATH_DEPTH = 10
       # The ThumbHash the mock gives every processed asset's preview, standing in for one computed
@@ -1489,6 +1489,27 @@ module CalmLens
         end
       end
 
+      def check_return_existing(fields)
+        value = fields['returnExisting']
+        invalid!('validation/invalid-type', 'returnExisting', value) unless [nil, true, false].include?(value)
+      end
+
+      # The asset an upload with `returnExisting` returns instead of being stored, if there is one.
+      # `whole` is false for a first part and a bundle, which can't ask for it.
+      def existing_asset(fields, whole: true)
+        check_return_existing(fields)
+        # A bundle's sub-asset is refused for it by {#bundle_sub_asset?}.
+        return if !fields['returnExisting'] || fields['parentId']
+
+        external_id = fields['externalId']
+        if external_id.to_s.empty? || fields['overwrite'] || !whole
+          fail!(ErrorCodes::VALIDATION_INVALID_REQUEST,
+                "returnExisting needs an externalId, and one whole upload that isn't an overwrite",
+                details: { 'field' => 'returnExisting' })
+        end
+        external_id_holder(external_id)
+      end
+
       # The `externalId` and `versionExternalId` an upload is stored with, as the API resolves them
       # (resolveOverwriteExternalId): without `overwrite`, an external ID another asset holds is
       # refused with `asset/duplicate-external-id`; with it, that external ID is only claimed, for
@@ -2414,6 +2435,9 @@ module CalmLens
 
       # A whole file in one request: its type, then its size within the type's one-request limit.
       def create_whole(fields, data, queue)
+        existing = existing_asset(fields)
+        return existing if existing
+
         check_upload(fields)
         MockUploadLimits.check(fields['contentType'], data.bytesize, in_parts: false)
         create_asset(fields, queue, data: data)
@@ -2480,7 +2504,9 @@ module CalmLens
         invalid!('validation/invalid-type', 'name', MockValidation.at(json, 'name')) unless json['name'].is_a?(String)
         fail!(ErrorCodes::BUNDLE_NESTED) unless json['parentId'].nil?
 
-        asset = new_asset(apply_uploader(json.except('type')), url: nil, data: nil, open: false, type: 'bundle')
+        fields = apply_uploader(json.except('type'))
+        existing_asset(fields, whole: false)
+        asset = new_asset(fields, url: nil, data: nil, open: false, type: 'bundle')
         asset['bundle'] = { 'status' => 'open', 'expiresAt' => asset['createdAt'] + BUNDLE_OPEN_MS }
         # An open bundle waits until it is completed.
         asset['classification']['status'] = 'queued'
@@ -2492,11 +2518,12 @@ module CalmLens
       # Whether an upload joins a bundle as one of its sub-assets, raising the API's refusal when the
       # bundle can't take it. As the API takes a sub-asset (Bundles.ts, resolveBundleForSubAsset): the
       # project's bundle `parentId` names, still open, with room for another sub-asset; the fields the
-      # upload sent (`sent`) may not set its external ID, overwrite, folder or visibility.
+      # upload sent (`sent`) may not set its external ID, overwrite, returnExisting, folder or visibility.
       def bundle_sub_asset?(sent)
         parent_id = sent['parentId']
         return false if parent_id.nil?
 
+        check_return_existing(sent)
         invalid!('validation/invalid-type', 'parentId', parent_id) unless parent_id.is_a?(String)
         invalid!('validation/invalid-format', 'parentId', parent_id) if parent_id.empty?
         bundle = own_asset(parent_id)
@@ -2625,6 +2652,9 @@ module CalmLens
       # it by its content type as an upload of those bytes would be, except that a web page is a
       # `website` and stores nothing. Any other URL is typed by its path's extension, without content.
       def create_from_url(fields, queue)
+        existing = existing_asset(fields)
+        return existing if existing
+
         url = fields['url']
         served = (key = FakeAPI.url_key(url)) && @served_urls[key]
         return create_asset(fields, queue, url: url) unless served
@@ -2665,6 +2695,7 @@ module CalmLens
       # In the API's order: a declared total, then a single final part as the whole upload, then the
       # part itself. Whether to wait and the declared total are saved with an open upload.
       def start_multipart(fields, data, queue, number:, declared:)
+        existing_asset(fields, whole: false)
         check_upload(fields)
         fail!(ErrorCodes::UPLOAD_USE_UPLOAD_PART, 'Send parts after the first to the upload part route') unless number == 1
         check_declared_size(declared, data)
@@ -3301,8 +3332,17 @@ module CalmLens
       def move_asset(item, json)
         # Like the API, a child asset stays in its parent's folder, moving only with it.
         fail!(ErrorCodes::ASSET_CHILD_NOT_MOVABLE) if item['parentId']
-        check_folder(json['folderId']) if json['folderId']
-        move_with_children(item, json['folderId'])
+        folder, folder_id = json.values_at('folder', 'folderId')
+        if folder ? folder_id : !json.key?('folderId')
+          fail!(ErrorCodes::VALIDATION_INVALID_REQUEST, 'Send either folderId or folder', details: { 'field' => 'folderId' })
+        end
+        if folder
+          check_upload_folder('folder' => folder)
+          folder_id = folder_at_path(folder)
+        elsif folder_id
+          check_folder(folder_id)
+        end
+        move_with_children(item, folder_id)
       end
 
       # `GET /assets/:assetId` with `waitFor=decision`: the API holds the answer until the decision is

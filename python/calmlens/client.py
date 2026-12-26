@@ -2203,8 +2203,8 @@ def _is_asset_info(data: Any) -> bool:
 #: The asset fields an upload carries in its body (the JSON body or the form's ``options`` part):
 #: the API refuses them in the query string.
 _UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "altText", "authorId",
-                       "context", "externalId", "overwrite", "parentId", "externalUrl", "folderId", "folder",
-                       "uploaderId")
+                       "context", "externalId", "overwrite", "returnExisting", "parentId", "externalUrl",
+                       "folderId", "folder", "uploaderId")
 
 
 @_resource("assets")
@@ -2468,7 +2468,8 @@ class Assets:
                author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET,
                external_url: str = _UNSET, folder_id: str | None = _UNSET, folder: UploadFolder | None = _UNSET,
                uploader_id: str = _UNSET, total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET,
-               parent_id: str | None = _UNSET, options: RequestOptions | None = None) -> Asset:
+               return_existing: bool = _UNSET, parent_id: str | None = _UNSET,
+               options: RequestOptions | None = None) -> Asset:
         """Upload content (or submit a ``url``) and return without waiting for its decision
         (``wait=false``): the asset's ``classification.status`` is ``queued``.
 
@@ -2501,6 +2502,11 @@ class Assets:
         takes over the external ID and the earlier asset becomes a previous version
         (``replacedByAssetId``). Needs ``external_id``.
 
+        ``return_existing=True``: when an asset already has this ``external_id``, return that asset
+        instead of being refused with ``asset/duplicate-external-id``. Nothing is uploaded, moderated
+        or charged for, and the asset isn't changed. Uploads sent at the same moment return the same
+        asset. Needs ``external_id``, and ``assets:read`` in the asset's folder.
+
         ``type="bundle"`` creates an open bundle instead, with no content of its own (no
         ``content``, ``part`` or ``url``): upload its sub-assets with ``parent_id`` set to its ID, then
         complete it with :meth:`complete_bundle`, or do all three with :meth:`create_bundle`. A
@@ -2508,7 +2514,7 @@ class Assets:
 
         ``parent_id`` adds the upload to that open bundle as one of its sub-assets. A sub-asset takes the
         bundle's folder and visibility, and its author unless it names its own; it can't set
-        ``external_id``, ``overwrite``, ``folder_id``, ``folder`` or ``visibility``
+        ``external_id``, ``overwrite``, ``return_existing``, ``folder_id``, ``folder`` or ``visibility``
         (``bundle/sub-asset-field-not-allowed``). It is decided with the bundle once the bundle is
         completed.
         """
@@ -2516,7 +2522,8 @@ class Assets:
                         processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags,
                         alt_text=alt_text, author_id=author_id, context=context, external_id=external_id,
                         external_url=external_url, folder_id=folder_id, folder=folder, uploader_id=uploader_id,
-                        total_size_in_bytes=total_size_in_bytes, overwrite=overwrite, parent_id=parent_id)
+                        total_size_in_bytes=total_size_in_bytes, overwrite=overwrite,
+                        return_existing=return_existing, parent_id=parent_id)
         return self._submit(merged, False, _call_options().get("idempotency_key"))
 
     def classify(self, *, name: str = _UNSET, content: Content = _UNSET,
@@ -2526,7 +2533,8 @@ class Assets:
                  author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET,
                  external_url: str = _UNSET, folder_id: str | None = _UNSET, folder: UploadFolder | None = _UNSET,
                  uploader_id: str = _UNSET, total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET,
-                 parent_id: str | None = _UNSET, options: RequestOptions | None = None) -> Asset:
+                 return_existing: bool = _UNSET, parent_id: str | None = _UNSET,
+                 options: RequestOptions | None = None) -> Asset:
         """Like :meth:`create`, but waits for the decision where supported (audio and video
         are always asynchronous and return before moderation decides them). A bundle's sub-asset
         (``parent_id``) is always queued: it is decided with its bundle."""
@@ -2534,7 +2542,8 @@ class Assets:
                         processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags,
                         alt_text=alt_text, author_id=author_id, context=context, external_id=external_id,
                         external_url=external_url, folder_id=folder_id, folder=folder, uploader_id=uploader_id,
-                        total_size_in_bytes=total_size_in_bytes, overwrite=overwrite, parent_id=parent_id)
+                        total_size_in_bytes=total_size_in_bytes, overwrite=overwrite,
+                        return_existing=return_existing, parent_id=parent_id)
         return self._classify(merged, _call_options().get("idempotency_key"))
 
     def _classify(self, merged: dict[str, Any], idempotency_key: str | None) -> Asset:
@@ -2719,14 +2728,16 @@ class Assets:
                                None if merged.get("wait") is None else bool(merged["wait"]),
                                _call_options().get("idempotency_key") or str(uuid.uuid4()))
 
-    def move(self, *, asset_id: str,
-             folder_id: str | None, options: RequestOptions | None = None) -> Asset:
-        """Move an asset into a folder, or to the project root with ``folder_id=None``."""
-        merged = _merge("assets.move", asset_id=asset_id, folder_id=folder_id)
-        if "folderId" not in merged:
-            raise _invalid("folderId is required (None moves the asset to the project root)")
+    def move(self, *, asset_id: str, folder_id: str | None = _UNSET, folder: UploadFolder | None = _UNSET,
+             options: RequestOptions | None = None) -> Asset:
+        """Move an asset into a folder, by its ID or its path (``folder={"path": "users/123"}``, with
+        ``create_if_missing`` to make it), or to the project root with ``folder_id=None``."""
+        merged = _merge("assets.move", asset_id=asset_id, folder_id=folder_id, folder=folder)
+        # Without either, the API refuses the empty body with ``validation/invalid-request``.
+        sent = "folder" if merged.get("folder") is not None else "folderId"
+        body = {sent: merged[sent]} if sent in merged else {}
         return _load(Asset, self._c._request("POST", "/assets/" + _id(merged.get("assetId"), "assetId") + "/move",
-                                            body={"folderId": merged["folderId"]}))
+                                            body=body))
 
     def classify_features(self, *, asset_id: str, features: DetectionFeaturesParams,
                           options: RequestOptions | None = None) -> Asset:
@@ -4216,16 +4227,17 @@ class Text:
                  metadata: MetadataInput | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET,
                  author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET,
                  external_url: str = _UNSET, folder_id: str | None = _UNSET, folder: UploadFolder | None = _UNSET,
-                 uploader_id: str = _UNSET, overwrite: bool = _UNSET, parent_id: str | None = _UNSET,
-                 options: RequestOptions | None = None) -> Asset:
+                 uploader_id: str = _UNSET, overwrite: bool = _UNSET, return_existing: bool = _UNSET,
+                 parent_id: str | None = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Classify UTF-8 text and wait for the decision. The asset's name defaults to its
         ``external_id``, else ``text``.
-        ``author_id``, ``context``, ``uploader_id``, ``project_id``, ``overwrite`` and ``parent_id``
-        work as in :meth:`Assets.create`; a bundle's sub-asset is queued, to be decided with its bundle."""
+        ``author_id``, ``context``, ``uploader_id``, ``project_id``, ``overwrite``, ``return_existing``
+        and ``parent_id`` work as in :meth:`Assets.create`; a bundle's sub-asset is queued, to be decided with its bundle."""
         merged = _merge("text.classify", text=text, name=name, processing_options=processing_options,
                         visibility=visibility, metadata=metadata, tags=tags, alt_text=alt_text, author_id=author_id,
                         context=context, external_id=external_id, external_url=external_url, folder_id=folder_id,
-                        folder=folder, uploader_id=uploader_id, overwrite=overwrite, parent_id=parent_id)
+                        folder=folder, uploader_id=uploader_id, overwrite=overwrite,
+                        return_existing=return_existing, parent_id=parent_id)
         value = merged.pop("text", None)
         if not isinstance(value, str):
             raise _invalid("text must be a string")

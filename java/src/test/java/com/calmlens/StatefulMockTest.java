@@ -994,6 +994,47 @@ class StatefulMockTest {
         () -> mock.receiveBrowserUpload("upl_00000000000000000000", MockCalmLensServerClient.BrowserUpload.of("me.png", PNG, "image/png"))).getCode());
   }
 
+  /** An upload with returnExisting returns the asset that has its external ID as it is, and is refused where there is no one asset to return. */
+  @Test void anUploadReturnsTheAssetItsExternalIdAlreadyHas() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    var assets = mock.client().assets();
+    Asset first = assets.create(kept("a.png").setExternalId("photo-1").setAuthorId("author-1").setReturnExisting(true).build());
+    Asset again = assets.classify(kept("b.png").setExternalId("photo-1").setAuthorId("author-2").setReturnExisting(true).build());
+    assertEquals(first.getId(), again.getId());
+    assertEquals("a.png", again.getName());
+    assertEquals(first.getId(), mock.client().text().classify(
+        TextClassifyParams.builder().setText("hello").setExternalId("photo-1").setReturnExisting(true).build()).getId());
+    mock.withStorage(storage -> assertEquals(1, storage.assets.size()));
+
+    Content whole = Content.bytes(PNG, "image/png");
+    Asset open = assets.create(AssetCreateParams.builder().setType(AssetCreateType.BUNDLE).setName("Open").build());
+    java.util.function.BiConsumer<String, AssetCreateParams.Builder> refused = (code, upload) -> {
+      ApiException error = assertThrows(ApiException.class, () -> assets.create(upload.setName("c.png").setReturnExisting(true).build()));
+      assertEquals(code, error.getCode());
+      assertEquals("returnExisting", error.getDetails().get("field"));
+    };
+    refused.accept(ErrorCodes.VALIDATION_INVALID_REQUEST, AssetCreateParams.builder().setContent(whole));
+    refused.accept(ErrorCodes.VALIDATION_INVALID_REQUEST, AssetCreateParams.builder().setContent(whole).setExternalId("photo-1").setOverwrite(true));
+    refused.accept(ErrorCodes.VALIDATION_INVALID_REQUEST, AssetCreateParams.builder().setType(AssetCreateType.BUNDLE).setExternalId("photo-1"));
+    refused.accept(ErrorCodes.BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, AssetCreateParams.builder().setContent(whole).setParentId(open.getId()));
+    ApiException untyped = assertThrows(ApiException.class,
+        () -> assets.create(kept("c.png").setExternalId("photo-1").putExtraParam("returnExisting", "yes").build()));
+    assertTrue(untyped.getMessage().contains("returnExisting"), untyped.getMessage());
+  }
+
+  /** A move names its folder by ID or by path; the client sends the path when both are set, and the builder needs one. */
+  @Test void anAssetMovesToAFolderByPath() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    var assets = mock.client().assets();
+    String id = assets.create(kept("a.png").build()).getId();
+    UploadFolderParams folder = UploadFolderParams.builder().setPath("users/123").setCreateIfMissing(true).build();
+    String made = assets.move(id, AssetMoveParams.builder().setFolder(folder).build()).getFolderId().orElseThrow();
+    assertEquals("123", mock.client().folders().retrieve(made).getName());
+    assertEquals(Optional.empty(), assets.move(id, AssetMoveParams.builder().clearFolderId().build()).getFolderId());
+    assertEquals(Optional.of(made), assets.move(id, AssetMoveParams.builder().clearFolderId().setFolder(folder).build()).getFolderId());
+    assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(CalmLensException.class, () -> AssetMoveParams.builder().build()).getCode());
+  }
+
   /** An upload's folder path goes in an upload form's options and with createBundle, and is refused where the API refuses it. */
   @Test void anUploadNamesItsFolderByPath() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());

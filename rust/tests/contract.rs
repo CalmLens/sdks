@@ -136,6 +136,17 @@ fn expected_result(fixture: &Value) -> Value {
     }
 }
 
+/// The request a fixture's options send. `MoveAsset` can't name no destination at all: without a
+/// folder it moves the asset to the project's root, so it sends `folderId: null`, where the API's
+/// smallest request (which it refuses) is an empty body.
+fn expected_request(fixture: &Value) -> Value {
+    let mut request = fixture["request"].clone();
+    if fixture["operation"] == "assets.move" && request["body"] == json!({}) {
+        request["body"] = json!({ "folderId": null });
+    }
+    request
+}
+
 #[tokio::test]
 async fn request_contracts() {
     let fixtures = fixture("requests");
@@ -158,7 +169,7 @@ async fn request_contracts() {
             .await
             .unwrap();
             assert_eq!(
-                whole_numbers(fixture["request"].clone()),
+                whole_numbers(expected_request(fixture)),
                 whole_numbers(server.join().unwrap())
             );
             compare_typed(&result, &expected_result(fixture))
@@ -286,7 +297,7 @@ async fn request_contracts_through_the_mock() {
             let requests = mock.requests();
             assert_eq!(requests.len(), 1);
             assert_eq!(
-                whole_numbers(f["request"].clone()),
+                whole_numbers(expected_request(f)),
                 whole_numbers(common::describe(&requests[0]))
             );
             assert_eq!(mock.remaining_responses(), 0);

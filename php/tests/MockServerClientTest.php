@@ -1602,6 +1602,56 @@ final class MockServerClientTest extends TestCase
         }
     }
 
+    public function testAnUploadCanReturnTheAssetItsExternalIdAlreadyHas(): void
+    {
+        $client = (new MockServerClient())->client();
+        $upload = ['name' => 'a.png', 'content' => ['data' => 'png', 'type' => 'image/png'], 'returnExisting' => true];
+        $named = ['externalId' => 'post-1'] + $upload;
+        $first = $client->assets->create($named);
+        self::assertSame('a.png', $client->assets->classify(['name' => 'b.png'] + $named)->name);
+        self::assertSame($first->id, $client->text->classify(['text' => 'hi', 'externalId' => 'post-1', 'returnExisting' => true])->id);
+        self::assertSame([$first->id], array_map(fn (Asset $asset) => $asset->id, $client->assets->list()->items));
+        $bundle = $client->assets->create(['type' => 'bundle', 'name' => 'Post']);
+        foreach ([
+            [$upload, ErrorCodes::VALIDATION_INVALID_REQUEST],
+            [['overwrite' => true] + $named, ErrorCodes::VALIDATION_INVALID_REQUEST],
+            [['name' => 'a.png', 'part' => $upload['content'] + ['isFinal' => true], 'externalId' => 'post-1', 'returnExisting' => true],
+                ErrorCodes::VALIDATION_INVALID_REQUEST],
+            [['type' => 'bundle', 'name' => 'Post', 'externalId' => 'post-1', 'returnExisting' => true], ErrorCodes::VALIDATION_INVALID_REQUEST],
+            [['parentId' => $bundle->id] + $upload, ErrorCodes::BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED],
+        ] as [$options, $code]) {
+            try {
+                $client->assets->create($options);
+                self::fail("Expected $code");
+            } catch (CalmLensException $error) {
+                self::assertSame([$code, 'returnExisting'], [$error->errorCode, $error->details['field'] ?? null]);
+            }
+        }
+        try {
+            $client->assets->create(['returnExisting' => 'yes'] + $named);
+            self::fail('Expected validation/invalid-type');
+        } catch (CalmLensException $error) {
+            self::assertSame('validation/invalid-type', $error->details['issues'][0]['code'] ?? null);
+        }
+    }
+
+    public function testAMoveNamesOneFolderByIdOrPath(): void
+    {
+        $client = (new MockServerClient())->client();
+        $asset = $client->text->classify(['text' => 'page']);
+        $moved = $client->assets->move(['assetId' => $asset->id, 'folder' => ['path' => 'users/123', 'createIfMissing' => true]]);
+        self::assertSame('123', $client->folders->retrieve(['folderId' => $moved->folderId])->name);
+        foreach ([['folderId' => $moved->folderId, 'folder' => ['path' => 'users']], ['name' => 'neither']] as $body) {
+            try {
+                $client->request('POST', "/assets/{$asset->id}/move", body: $body);
+                self::fail('Expected validation/invalid-request');
+            } catch (CalmLensException $error) {
+                self::assertSame([ErrorCodes::VALIDATION_INVALID_REQUEST, ['field' => 'folderId']], [$error->errorCode, $error->details]);
+            }
+        }
+        self::assertNull($client->assets->move(['assetId' => $asset->id, 'folderId' => null])->folderId);
+    }
+
     public function testABrowserUploadWithABundleTokenJoinsTheBundleAsASubAsset(): void
     {
         $mock = new MockServerClient();

@@ -514,13 +514,18 @@ func (s *AssetsService) Batch(ctx context.Context, options BatchAssetsOptions) (
 	return &result, nil
 }
 
-// Move moves an asset into a folder, or to the root when FolderID is nil.
+// Move moves an asset into a folder, by its ID or its path (Folder, with CreateIfMissing to make
+// it), or to the root when both are nil.
 func (s *AssetsService) Move(ctx context.Context, options MoveAssetOptions) (*Asset, error) {
 	ctx, paramsErr := withCall(ctx, "assets.move", options.Params)
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
-	return s.assetRequest(ctx, "POST", options.AssetID, "/move", JSON{"folderId": options.FolderID})
+	body := JSON{"folderId": options.FolderID}
+	if options.Folder != nil {
+		body = JSON{"folder": options.Folder}
+	}
+	return s.assetRequest(ctx, "POST", options.AssetID, "/move", body)
 }
 
 func (s *AssetsService) assetRequest(ctx context.Context, method, id, suffix string, body any) (*Asset, error) {
@@ -770,7 +775,7 @@ func (s *TextService) Classify(ctx context.Context, options ClassifyTextOptions)
 		}
 	}
 	// Assets.Classify's upload, sent under this call's text.classify operation.
-	return s.c.Assets.submit(ctx, SubmitAssetOptions{Name: options.Name, Content: &Content{Type: "text/plain", PlainText: &options.Text}, Visibility: options.Visibility, ProcessingOptions: options.ProcessingOptions, Metadata: options.Metadata, Tags: options.Tags, AltText: options.AltText, AuthorID: options.AuthorID, Context: options.Context, ExternalID: options.ExternalID, Overwrite: options.Overwrite, ParentID: options.ParentID, ExternalURL: options.ExternalURL, FolderID: options.FolderID, Folder: options.Folder, UploaderID: options.UploaderID, Params: options.Params}, true)
+	return s.c.Assets.submit(ctx, SubmitAssetOptions{Name: options.Name, Content: &Content{Type: "text/plain", PlainText: &options.Text}, Visibility: options.Visibility, ProcessingOptions: options.ProcessingOptions, Metadata: options.Metadata, Tags: options.Tags, AltText: options.AltText, AuthorID: options.AuthorID, Context: options.Context, ExternalID: options.ExternalID, Overwrite: options.Overwrite, ReturnExisting: options.ReturnExisting, ParentID: options.ParentID, ExternalURL: options.ExternalURL, FolderID: options.FolderID, Folder: options.Folder, UploaderID: options.UploaderID, Params: options.Params}, true)
 }
 
 // AuthorsService manages the project's authors: its record of each authorId its uploads name,

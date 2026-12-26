@@ -151,9 +151,9 @@ extension CalmLensServerClient.Assets {
       requestOptions: requestOptions)
   }
 
-  /// Move an asset into a folder, or to the project root. Its child assets (pages, frames and other assets extracted from it) move with it. A child asset can't be moved on its own: it is refused with `asset/child-not-movable`.
+  /// Move an asset into a folder, given by its ID or its path, or to the project root. Its child assets (pages, frames and other assets extracted from it) move with it. A child asset can't be moved on its own: it is refused with `asset/child-not-movable`.
   /// `POST /assets/:assetId/move`
-  public func move(_ assetId: String, _ options: AssetsMoveOptions, requestOptions: RequestOptions = .init()) async throws -> Asset {
+  public func move(_ assetId: String, _ options: AssetsMoveOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> Asset {
     try await client.send(
       "assets.move", method: "POST", path: "/assets/\(try PathSegment.encode(assetId))/move",
       options: options, query: [], body: true,

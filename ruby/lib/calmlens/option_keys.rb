@@ -9,15 +9,15 @@ module CalmLens
       'assets.batch' => %w[assetIds folderId metadata operation tags visibility].freeze,
       'assets.classify' => %w[
         altText authorId content context externalId externalUrl folder folderId isFinal metadata name
-        overwrite parentId part processingOptions sizeInBytes tags totalSizeInBytes type uploaderId url
-        visibility
+        overwrite parentId part processingOptions returnExisting sizeInBytes tags totalSizeInBytes type
+        uploaderId url visibility
       ].freeze,
       'assets.classifyFeatures' => %w[assetId features].freeze,
       'assets.completeBundle' => %w[assetId].freeze,
       'assets.create' => %w[
         altText authorId content context externalId externalUrl folder folderId isFinal metadata name
-        overwrite parentId part processingOptions sizeInBytes tags totalSizeInBytes type uploaderId url
-        visibility
+        overwrite parentId part processingOptions returnExisting sizeInBytes tags totalSizeInBytes type
+        uploaderId url visibility
       ].freeze,
       'assets.decide' => %w[assetId categories confirmPurge decision note reason].freeze,
       'assets.delete' => %w[assetId permanent].freeze,
@@ -30,7 +30,7 @@ module CalmLens
       'assets.listChildren' => %w[assetId cursor pageSize sort].freeze,
       'assets.listTimeline' => %w[assetId cursor pageSize].freeze,
       'assets.listVersions' => %w[assetId cursor pageSize].freeze,
-      'assets.move' => %w[assetId folderId].freeze,
+      'assets.move' => %w[assetId folder folderId].freeze,
       'assets.removeContent' => %w[assetId].freeze,
       'assets.requestReview' => %w[assetId note reporterId].freeze,
       'assets.restore' => %w[assetId].freeze,
@@ -124,7 +124,7 @@ module CalmLens
       ].freeze,
       'text.classify' => %w[
         altText authorId context externalId externalUrl folder folderId metadata name overwrite parentId
-        processingOptions tags text uploaderId visibility
+        processingOptions returnExisting tags text uploaderId visibility
       ].freeze,
       'threads.create' => %w[key members namespace premoderation title url visibility].freeze,
       'threads.delete' => %w[threadId].freeze,
@@ -151,16 +151,16 @@ module CalmLens
     NULLABLE_OPTION_KEYS = {
       'assets.batch' => %w[folderId].freeze,
       'assets.classify' => %w[
-        altText authorId context externalId folder folderId metadata overwrite parentId processingOptions tags
-        uploaderId visibility
+        altText authorId context externalId folder folderId metadata overwrite parentId processingOptions
+        returnExisting tags uploaderId visibility
       ].freeze,
       'assets.create' => %w[
-        altText authorId context externalId folder folderId metadata overwrite parentId processingOptions tags
-        uploaderId visibility
+        altText authorId context externalId folder folderId metadata overwrite parentId processingOptions
+        returnExisting tags uploaderId visibility
       ].freeze,
       'assets.each' => %w[filter folderId].freeze,
       'assets.list' => %w[filter folderId].freeze,
-      'assets.move' => %w[folderId].freeze,
+      'assets.move' => %w[folder folderId].freeze,
       'assets.update' => %w[altText autoTags externalId externalUrl metadata tags visibility].freeze,
       'authors.update' => %w[reason statusUntil].freeze,
       'folders.create' => %w[parentId].freeze,
@@ -174,8 +174,8 @@ module CalmLens
       'shareLinks.create' => %w[expiresAt maxDownloads].freeze,
       'shareLinks.update' => %w[expiresAt maxDownloads message password title].freeze,
       'text.classify' => %w[
-        altText authorId context externalId folder folderId metadata overwrite parentId processingOptions tags
-        uploaderId visibility
+        altText authorId context externalId folder folderId metadata overwrite parentId processingOptions
+        returnExisting tags uploaderId visibility
       ].freeze,
       'threads.create' => %w[premoderation title url].freeze,
       'threads.update' => %w[premoderation title url].freeze,

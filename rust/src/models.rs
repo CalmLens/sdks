@@ -1756,6 +1756,12 @@ pub struct SubmitAsset {
     /// holds fails with `asset/duplicate-external-id`.
     #[serde(default)]
     pub overwrite: Option<bool>,
+    /// When an asset already has this `external_id`, return that asset instead of being refused
+    /// with `asset/duplicate-external-id`. Nothing is uploaded, moderated or charged for, and the
+    /// asset isn't changed. Uploads sent at the same moment return the same asset. Needs
+    /// `external_id`, and `assets:read` in the asset's folder.
+    #[serde(default)]
+    pub return_existing: Option<bool>,
     /// An open bundle (an asset created with [`SubmitAsset::bundle`]) to add this upload to as
     /// one of its sub-assets. A sub-asset takes the bundle's folder and visibility and has no
     /// `external_id` of its own; it is decided with the bundle once the bundle is completed.
@@ -1804,6 +1810,7 @@ impl SubmitAsset {
             context: Default::default(),
             external_id: Default::default(),
             overwrite: Default::default(),
+            return_existing: Default::default(),
             parent_id: Default::default(),
             external_url: Default::default(),
             folder_id: Default::default(),
@@ -1885,6 +1892,14 @@ impl SubmitAsset {
     /// holds fails with `asset/duplicate-external-id`.
     pub fn overwrite(mut self, value: bool) -> Self {
         self.overwrite = Some(value);
+        self
+    }
+    /// When an asset already has this `external_id`, return that asset instead of being refused
+    /// with `asset/duplicate-external-id`. Nothing is uploaded, moderated or charged for, and the
+    /// asset isn't changed. Uploads sent at the same moment return the same asset. Needs
+    /// `external_id`, and `assets:read` in the asset's folder.
+    pub fn return_existing(mut self, value: bool) -> Self {
+        self.return_existing = Some(value);
         self
     }
     /// An open bundle (an asset created with [`SubmitAsset::bundle`]) to add this upload to as
@@ -3439,8 +3454,14 @@ pub struct MoveAsset {
     /// The asset ID.
     #[serde(skip_serializing)]
     pub asset_id: String,
-    /// The destination folder.
+    /// The destination folder; `None`, without a `folder`, is the project's root.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder_id: Option<String>,
+    /// The destination folder, by its path from the project's root, instead of `folder_id`. With
+    /// `create_if_missing`, the folders that don't exist yet are created, which needs
+    /// `folders:create`; without it, a missing folder is refused with `folder/not-found`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<UploadFolder>,
 }
 impl MoveAsset {
     /// Every field empty, for the constructors to fill in.
@@ -3449,6 +3470,7 @@ impl MoveAsset {
         Self {
             asset_id: Default::default(),
             folder_id: Default::default(),
+            folder: Default::default(),
         }
     }
 }
@@ -3458,11 +3480,19 @@ impl MoveAsset {
         Self {
             asset_id: asset_id.into(),
             folder_id: Default::default(),
+            folder: Default::default(),
         }
     }
     /// The destination folder.
     pub fn folder_id(mut self, value: impl Into<String>) -> Self {
         self.folder_id = Some(value.into());
+        self
+    }
+    /// The destination folder, by its path from the project's root, instead of `folder_id`. With
+    /// `create_if_missing`, the folders that don't exist yet are created, which needs
+    /// `folders:create`; without it, a missing folder is refused with `folder/not-found`.
+    pub fn folder(mut self, value: impl Into<UploadFolder>) -> Self {
+        self.folder = Some(value.into());
         self
     }
 }
@@ -9192,6 +9222,12 @@ pub struct ClassifyText {
     /// holds fails with `asset/duplicate-external-id`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub overwrite: Option<bool>,
+    /// When an asset already has this `external_id`, return that asset instead of being refused
+    /// with `asset/duplicate-external-id`. Nothing is uploaded, moderated or charged for, and the
+    /// asset isn't changed. Uploads sent at the same moment return the same asset. Needs
+    /// `external_id`, and `assets:read` in the asset's folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub return_existing: Option<bool>,
     /// An open bundle to add the text to as one of its sub-assets; see [`SubmitAsset::parent_id`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent_id: Option<String>,
@@ -9230,6 +9266,7 @@ impl ClassifyText {
             context: Default::default(),
             external_id: Default::default(),
             overwrite: Default::default(),
+            return_existing: Default::default(),
             parent_id: Default::default(),
             external_url: Default::default(),
             folder_id: Default::default(),
@@ -9299,6 +9336,14 @@ impl ClassifyText {
     /// holds fails with `asset/duplicate-external-id`.
     pub fn overwrite(mut self, value: bool) -> Self {
         self.overwrite = Some(value);
+        self
+    }
+    /// When an asset already has this `external_id`, return that asset instead of being refused
+    /// with `asset/duplicate-external-id`. Nothing is uploaded, moderated or charged for, and the
+    /// asset isn't changed. Uploads sent at the same moment return the same asset. Needs
+    /// `external_id`, and `assets:read` in the asset's folder.
+    pub fn return_existing(mut self, value: bool) -> Self {
+        self.return_existing = Some(value);
         self
     }
     /// An open bundle to add the text to as one of its sub-assets; see [`SubmitAsset::parent_id`].

@@ -33,7 +33,7 @@ module CalmLens
     # an upload form for files. They never go in the URL, which proxies and servers log, and the
     # API refuses them there.
     UPLOAD_OPTION_KEYS = %w[name processingOptions visibility metadata tags altText authorId context externalId overwrite
-                            parentId externalUrl folderId folder uploaderId].freeze
+                            returnExisting parentId externalUrl folderId folder uploaderId].freeze
     # The options of one of {#create_bundle}'s sub-assets: content or a URL, with the fields a sub-asset may
     # have. A sub-asset takes its bundle's folder and visibility and has no external ID of its own.
     BUNDLE_SUB_ASSET_OPTION_KEYS = %w[name content url sizeInBytes metadata tags altText authorId context processingOptions
@@ -367,14 +367,17 @@ module CalmLens
       end
     end
 
-    # Moves an asset into a folder, or to the project root with `folder_id: nil`.
+    # Moves an asset into a folder, by its ID or its path, or to the project root with `folder_id: nil`.
     # @param asset_id [String]
     # @option options [String, nil] :folder_id
+    # @option options [Hash] :folder `{path: 'users/123', create_if_missing: true}`, the folder by its path,
+    #   as for {#create}, instead of `folder_id`
     # @return [Asset]
     def move(asset_id, **options)
       call(with_ids(options, asset_id: asset_id), __method__) do |api, request|
-        build(Asset, request('POST', "#{asset_path(api)}/move", body: { 'folderId' => Internal.required(api, 'folderId') },
-                                                                request_options: request))
+        # Without either, the API refuses the empty body with `validation/invalid-request`.
+        body = api.slice(api['folder'] ? 'folder' : 'folderId')
+        build(Asset, request('POST', "#{asset_path(api)}/move", body: body, request_options: request))
       end
     end
 
@@ -419,6 +422,10 @@ module CalmLens
     #   asset in, by its path from the project's root, instead of `folder_id`. With `create_if_missing`,
     #   the folders that don't exist yet are created, which needs `folders:create`; without it, a
     #   missing folder is refused with `folder/not-found`.
+    # @option options [Boolean] :return_existing when an asset already has this `external_id`, return that
+    #   asset instead of being refused with `asset/duplicate-external-id`. Nothing is uploaded, moderated or
+    #   charged for, and the asset isn't changed. Uploads sent at the same moment return the same asset.
+    #   Needs `external_id`, and `assets:read` in the asset's folder.
     # @option options [String] :uploader_id an uploader whose rules apply to the upload
 
     #   include it; an upload through an uploader takes the uploader's project

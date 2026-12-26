@@ -612,7 +612,7 @@ module CalmLens
   type upload_first_part = { type: String, plain_text: String, ?is_final: bool, ?size_in_bytes: Integer }
                          | { type: String, base64: String, ?is_final: bool, ?size_in_bytes: Integer }
                          | { type: String, data: String | Transport::_Reader, ?is_final: bool, ?size_in_bytes: Integer }
-  # The folder to put an upload in, by its path from the project's root, instead of its `folder_id`.
+  # The folder to put an upload in or move an asset to, by its path from the project's root, instead of its `folder_id`.
   # With `create_if_missing`, the folders that don't exist yet are created, which needs
   # `folders:create`; without it, a missing folder is refused with `folder/not-found`.
   type upload_folder = { path: String, ?create_if_missing: bool }

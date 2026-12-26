@@ -2094,6 +2094,82 @@ func TestMockUploadFolderPath(t *testing.T) {
 	}
 }
 
+// An upload with ReturnExisting returns the asset that has its external ID as it is, and is refused
+// where there is no one asset to return.
+func TestMockReturnExisting(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	content := &calmlens.Content{Type: "image/png", Bytes: []byte("png")}
+	first, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: "a.png", Content: content, ExternalID: calmlens.Ptr("photo-1"), ReturnExisting: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := c.Assets.Classify(ctx, calmlens.SubmitAssetOptions{Name: "b.png", Content: content, ExternalID: calmlens.Ptr("photo-1"), ReturnExisting: true}); err != nil || again.ID != first.ID || again.Name != "a.png" {
+		t.Fatalf("upload: %+v, %v", again, err)
+	}
+	if again, err := c.Text.Classify(ctx, calmlens.ClassifyTextOptions{Text: "hello", ExternalID: calmlens.Ptr("photo-1"), ReturnExisting: true}); err != nil || again.ID != first.ID {
+		t.Fatalf("text: %+v, %v", again, err)
+	}
+	if len(c.DatabaseStorage.Assets) != 1 {
+		t.Fatalf("stored %d assets, want 1", len(c.DatabaseStorage.Assets))
+	}
+
+	open, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Type: calmlens.AssetTypeBundle, Name: "Open"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	external := calmlens.Ptr("photo-1")
+	for name, refusal := range map[string]struct {
+		options calmlens.SubmitAssetOptions
+		code    calmlens.ErrorCode
+	}{
+		"no external ID": {calmlens.SubmitAssetOptions{Content: content}, calmlens.CodeValidationInvalidRequest},
+		"overwrite":      {calmlens.SubmitAssetOptions{Content: content, ExternalID: external, Overwrite: true}, calmlens.CodeValidationInvalidRequest},
+		"part":           {calmlens.SubmitAssetOptions{Part: &calmlens.Content{Type: "image/png", Bytes: []byte("png"), PartNumber: 1, IsFinal: true}, ExternalID: external}, calmlens.CodeValidationInvalidRequest},
+		"bundle":         {calmlens.SubmitAssetOptions{Type: calmlens.AssetTypeBundle, ExternalID: external}, calmlens.CodeValidationInvalidRequest},
+		"sub-asset":      {calmlens.SubmitAssetOptions{Content: content, ParentID: &open.ID}, calmlens.CodeBundleSubAssetFieldNotAllowed},
+	} {
+		refusal.options.Name, refusal.options.ReturnExisting = "c.png", true
+		var refused *calmlens.Error
+		if _, err := c.Assets.Create(ctx, refusal.options); !errors.As(err, &refused) || refused.Code != refusal.code || refused.Details["field"] != "returnExisting" {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	var refused *apiError
+	if _, err := c.findExistingAsset(calmlens.JSON{"externalId": "photo-1", "returnExisting": "yes"}, false); !errors.As(err, &refused) || refused.issue == nil || refused.issue.code != "validation/invalid-type" {
+		t.Errorf("not a boolean: %v", err)
+	}
+}
+
+// A move names its folder by ID or by path, not both.
+func TestMockMoveByFolderPath(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	asset, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: "a.png", Content: &calmlens.Content{Type: "image/png", Bytes: []byte("png")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved, err := c.Assets.Move(ctx, calmlens.MoveAssetOptions{AssetID: asset.ID, Folder: &calmlens.UploadFolder{Path: "users/123", CreateIfMissing: true}})
+	if err != nil || moved.FolderID == nil {
+		t.Fatalf("by path: %+v, %v", moved, err)
+	}
+	for _, body := range []calmlens.JSON{{}, {"folderId": *moved.FolderID, "folder": map[string]any{"path": "users/123"}}} {
+		var refused *apiError
+		if _, err := c.assetRoute("POST", asset.ID, "move", body, nil, nil, 0); !errors.As(err, &refused) || refused.code != calmlens.CodeValidationInvalidRequest || refused.details["field"] != "folderId" {
+			t.Errorf("%v: %v", body, err)
+		}
+	}
+	if moved, err = c.Assets.Move(ctx, calmlens.MoveAssetOptions{AssetID: asset.ID}); err != nil || moved.FolderID != nil {
+		t.Errorf("to the root: %+v, %v", moved, err)
+	}
+}
+
 func TestMockUploaderUploadsJoinTheTokensBundle(t *testing.T) {
 	c, err := NewServerClient(Options{})
 	if err != nil {
