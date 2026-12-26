@@ -9,6 +9,8 @@ import { findGaps } from "./check-widget-parity.mjs";
 const COMPLETE = {
   "javascript/src/chat/React.tsx": "export const CalmLensChat = forwardRef(() => null);\n",
   "go/testdata/widget-contract.json": '{ "widgets": [{ "name": "CalmLensChat" }] }\n',
+  "javascript/src/solid/index.jsx": "export const CalmLensChat = createWidget(hostedChat);\n",
+  "javascript/src/angular/index.ts": "export class CalmLensChat extends CalmLensWidget {}\n",
   "swift/Sources/CalmLensUI/Chat.swift": "public struct CalmLensChat: View {\n}\n",
   "java/android/calmlens-android/src/main/kotlin/com/calmlens/android/Chat.kt":
     "@Composable\npublic fun CalmLensChat(\n) {}\n",

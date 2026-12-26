@@ -1,7 +1,7 @@
 // Refuses widgets that exist on the web but not in the native SDKs. The list starts from the
 // components `calmlens/react` exports, so a new web widget fails here until it's in the shared widget
 // contract (packages/sdk-contract/widgetContract.ts in the main repository), whose per-platform tests
-// check its props, and in SwiftUI, Compose and React Native, on phones and on the web.
+// check its props, and in Solid, Angular, SwiftUI, Compose and React Native, on phones and on the web.
 //
 // It runs in CI and, through .githooks/pre-push, on every commit pushed:
 //
@@ -21,6 +21,16 @@ const WEB_ONLY = {
 
 const CONTRACT = "go/testdata/widget-contract.json";
 const PLATFORMS = [
+  {
+    name: "Solid",
+    paths: "javascript/src/solid/index.jsx",
+    declares: (widget) => new RegExp(`^export const ${widget}\\b`, "m"),
+  },
+  {
+    name: "Angular",
+    paths: "javascript/src/angular/index.ts",
+    declares: (widget) => new RegExp(`^export class ${widget}\\b`, "m"),
+  },
   {
     name: "SwiftUI",
     paths: "swift/Sources/CalmLensUI/*.swift",
