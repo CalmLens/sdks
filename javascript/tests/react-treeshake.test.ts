@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { rolldown } from "rolldown";
 import { compile as compileSvelte } from "svelte/compiler";
+import packageJson from "../package.json";
 import rolldownConfigs from "../rolldown.config.mjs";
 
 const SDK_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -34,8 +35,13 @@ async function ensureBuiltEsmPackage(): Promise<{
   const tempPkg = await mkdtemp(join(tmpdir(), "calmlens-treeshake-pkg-"));
   tempDirs.push(tempPkg);
   await cp(join(SDK_DIR, "package.json"), join(tempPkg, "package.json"));
-  // Where a build that is imported, rather than bundled, finds its dependencies
-  await symlink(join(SDK_DIR, "node_modules"), join(tempPkg, "node_modules"));
+  // For a build that is imported, not bundled. They may be installed in a folder above the SDK.
+  for (const name of Object.keys(packageJson.dependencies)) {
+    const installed = Bun.resolveSync(`${name}/package.json`, SDK_DIR);
+    const link = join(tempPkg, "node_modules", name);
+    await mkdir(dirname(link), { recursive: true });
+    await symlink(dirname(installed), link);
+  }
   const [esmConfig] = rolldownConfigs as Array<Record<string, unknown>>;
   const { output: outOpts, plugins: _plugins, ...inputOpts } = esmConfig!;
   const bundle = await rolldown({
