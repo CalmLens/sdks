@@ -34,6 +34,8 @@ async function ensureBuiltEsmPackage(): Promise<{
   const tempPkg = await mkdtemp(join(tmpdir(), "calmlens-treeshake-pkg-"));
   tempDirs.push(tempPkg);
   await cp(join(SDK_DIR, "package.json"), join(tempPkg, "package.json"));
+  // Where a build that is imported, rather than bundled, finds its dependencies
+  await symlink(join(SDK_DIR, "node_modules"), join(tempPkg, "node_modules"));
   const [esmConfig] = rolldownConfigs as Array<Record<string, unknown>>;
   const { output: outOpts, plugins: _plugins, ...inputOpts } = esmConfig!;
   const bundle = await rolldown({
