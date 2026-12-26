@@ -1,5 +1,11 @@
 # @calmlens/sdk-rust
 
+## 0.72.0
+
+### Minor Changes
+
+- 3dd14e8: Asset URLs, signed or not, take a named lens with the `hls` and `dash` resources, for a video's adaptive stream as that lens shows it. The first play of each video and lens prepares the stream, billed once as stream encoding, where streaming is on.
+
 ## 0.71.0
 
 No changes in this release.

@@ -22,7 +22,7 @@ class Forum implements Board, PartsStore
 {
     public const TABLE = 'xf_calmlens_post';
     public const PLATFORM = 'xenforo';
-    public const VERSION = '0.71.0';
+    public const VERSION = '0.72.0';
 
     /** Set while the add-on itself approves a post, so approving it isn't recorded as a moderator's review. */
     public static bool $releasing = false;
