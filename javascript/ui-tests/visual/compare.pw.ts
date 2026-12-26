@@ -14,6 +14,18 @@ const { widgets, states, html } = JSON.parse(readFileSync(`${OUT}/server.json`, 
 };
 const SCRIPT = '<script type="module" src="/client/client.js"></script>';
 
+/** Chromium now and then can't take one on a busy machine. */
+const screenshot = async (page: Page) => {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await page.screenshot({ fullPage: true });
+    } catch (error) {
+      if (tries === 3 || !String(error).includes("Unable to capture screenshot")) throw error;
+      await page.waitForTimeout(250);
+    }
+  }
+};
+
 /** The page once nothing in it is loading and it has stopped changing. */
 const capture = async (page: Page) => {
   await page.evaluate(async () => {
@@ -37,10 +49,10 @@ const capture = async (page: Page) => {
     // Focus moves into a dialog only when script opens it
     (document.activeElement as HTMLElement | null)?.blur();
   });
-  let shot = await page.screenshot({ fullPage: true });
+  let shot = await screenshot(page);
   for (let tries = 0; tries < 20; tries++) {
     await page.waitForTimeout(60);
-    const next = await page.screenshot({ fullPage: true });
+    const next = await screenshot(page);
     if (next.equals(shot)) break;
     shot = next;
   }

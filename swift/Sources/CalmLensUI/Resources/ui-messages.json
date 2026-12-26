@@ -277,7 +277,13 @@
     "cropArea": "Selected area. Move it with the arrow keys, or hold Shift to resize it.",
     "cropShape": "Shape",
     "cropRectangle": "Rectangle",
+    "cropFree": "Free",
+    "cropSquare": "Square",
     "cropCircle": "Circle",
+    "cropRotate": "Rotate",
+    "cropFlip": "Flip",
+    "cropZoom": "Zoom",
+    "cropReset": "Reset",
     "cropConfirm": "Done",
     "cropCancel": "Cancel",
     "picker/rate-limited": "Too many requests. Please wait a minute and try again."

@@ -109,8 +109,18 @@ export interface CalmLensMessages {
   cropArea: string;
   /** The crop step's choice of shape, for screen readers. */
   cropShape: string;
+  /** The rectangle, where its proportions are fixed. */
   cropRectangle: string;
+  /** A rectangle of any proportions. */
+  cropFree: string;
+  cropSquare: string;
   cropCircle: string;
+  /** Turns the image a quarter clockwise. */
+  cropRotate: string;
+  /** Mirrors the image left to right. */
+  cropFlip: string;
+  cropZoom: string;
+  cropReset: string;
   /** Finishes cropping, which uploads the image unless `autoUpload` is off. */
   cropConfirm: string;
   cropCancel: string;
@@ -221,7 +231,13 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   cropArea: "Selected area. Move it with the arrow keys, or hold Shift to resize it.",
   cropShape: "Shape",
   cropRectangle: "Rectangle",
+  cropFree: "Free",
+  cropSquare: "Square",
   cropCircle: "Circle",
+  cropRotate: "Rotate",
+  cropFlip: "Flip",
+  cropZoom: "Zoom",
+  cropReset: "Reset",
   cropConfirm: "Done",
   cropCancel: "Cancel",
   "picker/rate-limited": "Too many requests. Please wait a minute and try again.",

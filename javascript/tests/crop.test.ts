@@ -3,8 +3,11 @@ import {
   type CropArea,
   canCrop,
   largestCropArea,
+  mirrorCropArea,
   moveCropArea,
   resizeCropArea,
+  turnClockwise,
+  turnCropArea,
 } from "../src/ui/BrowserCrop";
 
 const image = { width: 400, height: 200 };
@@ -67,4 +70,35 @@ test("leaves out files that cropping would break", () => {
       canCrop({ type }),
     ),
   ).toBe(false);
+});
+
+test("an edge moves only itself", () => {
+  const area = { x: 100, y: 50, width: 100, height: 100 };
+  expect(resizeCropArea(area, image, "e", { x: 260, y: 999 })).toEqual({ ...area, width: 160 });
+  expect(resizeCropArea(area, image, "w", { x: -50, y: 0 })).toEqual({ ...area, x: 0, width: 200 });
+  expect(resizeCropArea(area, image, "n", { x: 0, y: 20 })).toEqual({
+    ...area,
+    y: 20,
+    height: 130,
+  });
+  expect(resizeCropArea(area, image, "s", { x: 0, y: 500 })).toEqual({ ...area, height: 150 });
+});
+
+test("turning four times, or mirroring twice, comes back to the same area", () => {
+  const area = { x: 10, y: 20, width: 100, height: 50 };
+  expect(turnCropArea(area, image)).toEqual({ x: 130, y: 10, width: 50, height: 100 });
+  let turned = area;
+  let size = image;
+  for (let turns = 0; turns < 4; turns++) {
+    turned = turnCropArea(turned, size);
+    size = { width: size.height, height: size.width };
+  }
+  expect(turned).toEqual(area);
+  expect(mirrorCropArea(area, image)).toEqual({ ...area, x: 290 });
+  expect(mirrorCropArea(mirrorCropArea(area, image), image)).toEqual(area);
+});
+
+test("a turn is clockwise in a mirror too", () => {
+  expect(turnClockwise({ quarters: 3, mirrored: false })).toEqual({ quarters: 0, mirrored: false });
+  expect(turnClockwise({ quarters: 0, mirrored: true })).toEqual({ quarters: 3, mirrored: true });
 });

@@ -36,6 +36,10 @@ const messages = {
   cropArea: "msg:crop-area",
   cropConfirm: "msg:crop-confirm",
   cropCancel: "msg:crop-cancel",
+  cropFree: "msg:crop-free",
+  cropSquare: "msg:crop-square",
+  cropRotate: "msg:crop-rotate",
+  cropReset: "msg:crop-reset",
 };
 
 /** Gives images a size and canvases a file, which happy-dom has neither of. */
@@ -251,6 +255,38 @@ for (const binding of BINDINGS) {
       await waitFor(() => expect(view.queryByRole("group", { name: "msg:crop-area" })).toBeNull());
       expect(statuses(mounted.container)).toEqual(["msg:allowed"]);
       expect(sent).toHaveLength(1);
+    });
+
+    it("turns an image, changes its proportions, and starts again", async () => {
+      stubImages(400, 200);
+      const sent: File[] = [];
+      mounted = binding.mountUploader({
+        crop: true,
+        messages,
+        upload: async (file) => {
+          sent.push(file);
+          return { assetId: "asset_cropped", status: "allowed" };
+        },
+      });
+      const view = within(mounted.container);
+      const wide = photo("wide.png");
+      binding.pick(mounted, [wide]);
+      const area = await view.findByRole("group", { name: "msg:crop-area" });
+      const button = (name: string) => view.getByRole("button", { name });
+      const readSize = () => mounted!.container.querySelector("output")!.textContent;
+      expect(area.contains(document.activeElement)).toBe(true);
+      expect(button("msg:crop-free").getAttribute("aria-pressed")).toBe("true");
+      expect(readSize()).toBe("400 × 200");
+      button("msg:crop-rotate").click();
+      expect(readSize()).toBe("200 × 400");
+      button("msg:crop-square").click();
+      expect(button("msg:crop-square").getAttribute("aria-pressed")).toBe("true");
+      expect(readSize()).toBe("200 × 200");
+      button("msg:crop-reset").click();
+      expect(readSize()).toBe("400 × 200");
+      expect(view.queryByRole("button", { name: "msg:crop-reset" })).toBeNull();
+      button("msg:crop-confirm").click();
+      await waitFor(() => expect(sent).toEqual([wide]));
     });
 
     it("sends an image that wasn't changed as it is, and doesn't crop several at once", async () => {
