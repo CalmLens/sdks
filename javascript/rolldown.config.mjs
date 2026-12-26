@@ -29,6 +29,7 @@ const input = {
   "ui/context": "src/ui/context.ts",
   "ui/Icons": "src/ui/Icons.ts",
   "ui/ServerPreview": "src/ui/ServerPreview.ts",
+  "ui/ServerTheme": "src/ui/ServerTheme.ts",
   "ui/uploader": "src/ui/uploader.ts",
   "ui/Image": "src/ui/Image.ts",
   "ui/PendingImage": "src/ui/PendingImage.ts",
@@ -85,18 +86,13 @@ const output = (dir, format) => ({
         priority: 15,
       },
       {
-        name: "comments-preview",
-        test: codeChunk(/\/src\/ui\/comments\/Preview\.ts$/),
-        priority: 15,
-      },
-      {
         name: "comments-messages",
         test: codeChunk(/\/src\/ui\/comments\/Messages\.ts$/),
         priority: 15,
       },
       {
-        name: "reviews-preview",
-        test: codeChunk(/\/src\/ui\/reviews\/Preview\.ts$/),
+        name: "asset-content",
+        test: codeChunk(/\/src\/ui\/(?:AssetContent|UploaderContent)\.ts$/),
         priority: 15,
       },
       {
@@ -151,13 +147,32 @@ const output = (dir, format) => ({
       {
         name: "widget-states",
         test: codeChunk(
-          /\/src\/ui\/(?:WidgetText|chat\/(?:State|Messages|Preview)|photos\/State|queue\/Item)\.ts$/,
+          /\/src\/ui\/(?:WidgetText|chat\/(?:State|Messages)|photos\/State|queue\/Item)\.ts$/,
         ),
         priority: 15,
       },
       {
         name: "mounted-widget",
         test: codeChunk(/\/src\/ui\/(?:MountedWidget|WidgetTemplates)\.ts$/),
+        priority: 15,
+      },
+      // Each widget's custom element, so `attach` with one widget doesn't bundle the others.
+      ...["asset", "chat", "comments", "composer", "media", "photos", "picker", "queue"]
+        .concat("report", "reviews", "uploader", "viewers")
+        .map((family) => ({
+          name: `${family}-element`,
+          test: codeChunk(new RegExp(`/src/${family}/Elements?\\.ts$`)),
+          priority: 15,
+        })),
+      {
+        name: "attach",
+        test: codeChunk(/\/src\/ui\/(?:Attach|ElementUtils|ElementWidget)\.ts$/),
+        priority: 15,
+      },
+      { name: "image-widget", test: codeChunk(/\/src\/ui\/ImageWidget\.ts$/), priority: 15 },
+      {
+        name: "element-previews",
+        test: codeChunk(/\/src\/ElementPreviews\.ts$/),
         priority: 15,
       },
       { name: "chat", test: codeChunk(/\/src\/ui\/chat\//), priority: 10 },

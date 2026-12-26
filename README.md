@@ -58,6 +58,11 @@ The JavaScript SDK's React, Vue, Svelte and web component bindings are tested in
 (cd javascript/ui-tests && bun install --frozen-lockfile && bun run check && bun run test)
 ```
 
+`bun run visual` there compares each web widget as a server renders it with the same widget running in
+Chromium, pixel for pixel. Install the browser once with `bunx playwright install chromium`. A
+failure writes both images and their difference to `calmlens-visual/results` in the temporary
+directory.
+
 A widget must exist in every UI SDK before it can be pushed: the web, SwiftUI, Jetpack Compose and
 React Native. `bun run check:widgets` lists what's missing, and installing turns on a Git hook that
 refuses the push.

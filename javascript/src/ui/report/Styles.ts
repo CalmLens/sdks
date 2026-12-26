@@ -8,6 +8,11 @@ export const REPORT_RULES = `
 }
 /* A backdrop only contains scrolling as a scroll container. */
 [data-cl-part="report-dialog"]::backdrop { overflow: hidden; overscroll-behavior: contain; background: rgb(0 0 0 / 50%); }
+/* An open dialog the server drew, placed as the browser places a modal one. */
+[data-cl-part="report-backdrop"] { position: fixed; inset: 0; z-index: 2147483646; background: rgb(0 0 0 / 50%); }
+[data-cl-part="report-backdrop"] + [data-cl-part="report-dialog"] {
+  position: fixed; inset: 0; z-index: 2147483647; max-inline-size: calc(100% - 6px - 2em);
+}
 [data-cl-part="report-form"] { display: grid; gap: 20px; }
 [data-cl-part="report-form"] > p { margin: 0; line-height: 1.5; }
 [data-cl-part="report-title"] { margin: 0; font-size: 1.375em; font-weight: 650; line-height: 1.25; }

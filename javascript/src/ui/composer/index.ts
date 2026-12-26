@@ -4,6 +4,7 @@ export {
   formatComposerMessage,
   resolveComposerMessages,
 } from "./Messages";
+export { renderComposerPreview } from "./Preview";
 export { COMPOSER_RULES, COMPOSER_STYLES } from "./Styles";
 export {
   type ComposerAttachmentItem,

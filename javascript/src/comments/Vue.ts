@@ -18,7 +18,12 @@ import {
 } from "../ui/comments/Widget";
 import type { WidgetIcons } from "../ui/Icons";
 import { mergeIcons } from "../ui/Icons";
-import { type CommentsInitialPage, renderCommentsPreview } from "../ui/ServerPreview";
+import {
+  type CommentsInitialPage,
+  type CommentsPreviewOptions,
+  renderCommentsPreview,
+} from "../ui/ServerPreview";
+import { serverTheme } from "../ui/ServerTheme";
 import { useCalmLensProvided } from "../ui/VueContext";
 
 const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
@@ -27,14 +32,18 @@ const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
 export const CalmLensCommentsPreview = /* @__PURE__ */ defineComponent({
   name: "CalmLensCommentsPreview",
   props: {
-    page: { type: Object as PropType<CommentsInitialPage>, required: true as const },
+    /** Without one, it says it's loading. */
+    page: /* @__PURE__ */ optional(Object as PropType<CommentsInitialPage>),
     messages: /* @__PURE__ */ optional(Object as PropType<Partial<CommentsMessages>>),
+    /** The widget's other options, such as its icons and heading level. */
+    options: /* @__PURE__ */ optional(Object as PropType<CommentsPreviewOptions>),
   },
   setup(props) {
     return () =>
       h("div", {
         "data-cl-widget": "comments",
-        innerHTML: renderCommentsPreview(props.page, props.messages),
+        ...serverTheme(props.page?.thread.settings ?? {}),
+        innerHTML: renderCommentsPreview(props.page, props.messages, props.options),
       });
   },
 });
@@ -127,22 +136,25 @@ export const CalmLensComments = /* @__PURE__ */ defineComponent({
       reload: () => widget?.reload(),
     });
     return () => {
-      const page =
-        initial.page &&
+      const showing =
         !loaded.value &&
         props.projectId === initial.projectId &&
         props.namespace === initial.namespace &&
         props.thread === initial.thread &&
-        props.sort === initial.sort
-          ? initial.page
-          : undefined;
+        props.sort === initial.sort;
       return [
-        page ? h(CalmLensCommentsPreview, { page, messages: props.messages }) : null,
+        showing
+          ? h(CalmLensCommentsPreview, {
+              page: initial.page,
+              messages: props.messages,
+              options: options(),
+            })
+          : null,
         h("div", {
           ...attrs,
           ref: root,
           "data-cl-widget": "comments",
-          style: page ? [attrs.style, { display: "none" }] : attrs.style,
+          style: showing ? [attrs.style, { display: "none" }] : attrs.style,
         }),
       ];
     };

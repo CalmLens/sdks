@@ -26,6 +26,7 @@ import { hasFailed, PendingImage } from "../ui/PendingImage";
 import type { PickedAsset, PickerFetch, PickerPage, PickerTokenSource } from "../ui/picker/Api";
 import { createMediaPicker, type MediaPicker, type MediaPickerOptions } from "../ui/picker/Widget";
 import { renderPickerPreview } from "../ui/ServerPreview";
+import { serverTheme } from "../ui/ServerTheme";
 import type { SiteTheme } from "../ui/SiteTheme";
 import { getVideoView } from "../ui/Video";
 import { hasVueListener, useCalmLensProvided } from "../ui/VueContext";
@@ -256,7 +257,9 @@ export const CalmLensMediaPicker = /* @__PURE__ */ defineComponent({
       },
       clearSelection: () => picker?.clearSelection(),
     });
-    const innerHTML = renderPickerPreview(options());
-    return () => h("div", { ref: root, "data-cl-widget": "picker", innerHTML });
+    const first = options();
+    const innerHTML = renderPickerPreview(first);
+    const theme = serverTheme(first);
+    return () => h("div", { ref: root, "data-cl-widget": "picker", ...theme, innerHTML });
   },
 });

@@ -1,11 +1,13 @@
-import type { CustomElementAttributes } from "../ui/ElementUtils";
+import { type AttachableWidget, createElementWidget } from "../ui/Attach";
 import { createWidgetElement } from "../ui/ElementWidget";
 import {
   createReportDialog,
   REPORT_DIALOG_OPTION_NAMES,
   type ReportDialogOptions,
   type ReportDialogWidget,
+  renderReportDialogPreview,
 } from "../ui/report/Widget";
+import { serverRoot } from "../ui/ServerTheme";
 
 /**
  * `<calmlens-report-dialog>`. A dialog where someone says what's wrong with a post, a message or
@@ -24,16 +26,14 @@ export const CalmLensReportDialogElement = /* @__PURE__ */ createWidgetElement<
 });
 export type CalmLensReportDialogElement = InstanceType<typeof CalmLensReportDialogElement>;
 
-if (typeof customElements !== "undefined" && !customElements.get("calmlens-report-dialog"))
-  customElements.define("calmlens-report-dialog", CalmLensReportDialogElement);
-
-declare global {
-  interface HTMLElementTagNameMap {
-    "calmlens-report-dialog": CalmLensReportDialogElement;
-  }
-  namespace JSX {
-    interface IntrinsicElements {
-      "calmlens-report-dialog": CustomElementAttributes<Partial<ReportDialogOptions>>;
-    }
-  }
-}
+/** The report dialog, for `attach`. */
+export const reportDialogWidget: AttachableWidget<
+  ReportDialogOptions,
+  CalmLensReportDialogElement
+> = /* @__PURE__ */ createElementWidget({
+  name: "report-dialog",
+  element: CalmLensReportDialogElement,
+  optionNames: REPORT_DIALOG_OPTION_NAMES,
+  preview: renderReportDialogPreview,
+  root: (options) => serverRoot("report", options),
+});

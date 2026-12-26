@@ -39,7 +39,7 @@ export {
   formatCommentsMessage,
   resolveCommentsMessages,
 } from "./Messages";
-export type { CommentsInitialPage } from "./Preview";
+export type { CommentsInitialPage, CommentsPreviewOptions } from "./Preview";
 export { renderCommentsPreview } from "./Preview";
 export { readAuthorSession, writeAuthorSession } from "./Session";
 export { COMMENTS_STYLES } from "./Styles";

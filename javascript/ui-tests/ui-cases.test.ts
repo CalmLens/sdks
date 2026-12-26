@@ -16,6 +16,7 @@ import {
   type ReportDialogOptions,
   type ReviewQueueOptions,
 } from "../src/ui";
+import { formatDateTime } from "../src/ui/DateTime";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type Fields = Record<string, Json>;
@@ -60,10 +61,7 @@ const messages = uiMessages as Record<string, Record<string, string>>;
 
 const textOf = ({ literal, message, values, date }: Text): string => {
   if (literal !== undefined) return literal;
-  if (date !== undefined)
-    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
-      date,
-    );
+  if (date !== undefined) return formatDateTime(new Date(date));
   const [view = "", ...key] = (message ?? "").split(".");
   return formatMessage(messages[view]?.[key.join(".")] ?? "", values ?? {});
 };

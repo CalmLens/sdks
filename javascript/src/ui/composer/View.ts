@@ -5,7 +5,10 @@ import { extractDroppedFiles, handleFileDragOver, hasDroppedFiles } from "../Dra
 import { isFileAccepted, toInputAccept } from "../FileAccept";
 import type { IconName, WidgetIcons } from "../Icons";
 import { isSafeMediaUrl } from "../SafeUrl";
+import { templateHtml } from "../ServerHtml";
 import { iconTemplate, spinnerTemplate } from "../WidgetTemplates";
+import { type ComposerMessages, formatComposerMessage, resolveComposerMessages } from "./Messages";
+import type { ComposerOptions } from "./Widget";
 
 export interface ComposerAttachmentItem {
   key: string;
@@ -370,3 +373,55 @@ export function renderComposerView(props: ComposerViewProps): HTMLFormElement {
   render(composerTemplate(props), host);
   return host.firstElementChild as HTMLFormElement;
 }
+
+export const DEFAULT_ACCEPT = "image/*,video/*";
+
+/** What a composer shows from its options alone, whatever has been written or attached. */
+export const composerOptionProps = (o: ComposerOptions, m: ComposerMessages) => ({
+  label: o.label ?? m.label,
+  placeholder: o.placeholder ?? m.placeholder,
+  rows: o.rows ?? 3,
+  maxLength: o.maxLength,
+  submitOnEnter: o.submitOnEnter,
+  disabled: o.disabled,
+  submitLabel: o.submitLabel ?? m.submit,
+  submittingLabel: m.submitting,
+  cancelLabel: o.cancelLabel ?? (o.onCancel ? m.cancel : undefined),
+  icons: o.icons,
+});
+
+export const composerAttachmentProps = (o: ComposerOptions, m: ComposerMessages) => ({
+  enabled: true,
+  accept: o.accept ?? DEFAULT_ACCEPT,
+  multiple: o.multiple ?? Boolean(o.startAttachments),
+  attachLabel: m.attach,
+  uploadingLabel: m.attachmentUploading,
+  removeLabel: (name: string) => formatComposerMessage(m.attachmentRemove, { name }),
+  retryLabel: (name: string) => formatComposerMessage(m.attachmentRetry, { name }),
+});
+
+/** The empty composer until it mounts. It's inert, as nothing can submit it yet. */
+export const composerPreviewHtml = (options: ComposerOptions = {}): string => {
+  const m = resolveComposerMessages(options.messages);
+  const ignore = () => {};
+  const attachments = composerAttachmentProps(options, m);
+  return templateHtml(
+    composerTemplate({
+      ...composerOptionProps(options, m),
+      value: options.value ?? options.defaultValue ?? "",
+      attachments:
+        options.attachments === false
+          ? undefined
+          : {
+              ...attachments,
+              items: [],
+              canAdd: !attachments.multiple || (options.maxFiles ?? 10) > 0,
+              onAddFiles: ignore,
+              onRemove: ignore,
+            },
+      onInput: ignore,
+      onSubmit: ignore,
+      onCancel: options.onCancel && ignore,
+    }),
+  ).replace("<form", "<form inert");
+};

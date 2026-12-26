@@ -6,7 +6,9 @@
     REVIEW_QUEUE_OPTION_NAMES,
     type ReviewQueueOptions,
     type ReviewQueueWidget,
+    renderReviewQueuePreview,
   } from "../ui/queue/index.js";
+  import { serverTheme, styleText } from "../ui/ServerTheme.js";
   import { getCalmLensContext } from "./context.js";
 
   const OPTION_NAMES: ReadonlySet<string> = new Set(REVIEW_QUEUE_OPTION_NAMES);
@@ -30,6 +32,11 @@
     return { options, attributes };
   });
 
+  const preview = untrack(() => renderReviewQueuePreview(parts.options));
+  const { style: themeStyle, ...scheme } = untrack(() => serverTheme(parts.options));
+  const style = $derived(
+    [styleText(themeStyle), parts.attributes.style].filter(Boolean).join(";") || undefined,
+  );
   let root: HTMLElement | undefined = $state();
   let widget: ReviewQueueWidget | undefined;
 
@@ -51,4 +58,4 @@
   });
 </script>
 
-<div {...parts.attributes} bind:this={root} data-cl-widget="queue"></div>
+<div {...scheme} {...parts.attributes} {style} bind:this={root} data-cl-widget="queue">{@html preview}</div>

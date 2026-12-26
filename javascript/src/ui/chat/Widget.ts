@@ -1,9 +1,10 @@
 import { html, nothing, type TemplateResult } from "lit-html";
 import { repeat } from "lit-html/directives/repeat.js";
+import { composerPreviewHtml } from "../composer/View";
 import type { ComposerOptions, ComposerSubmission, ComposerWidget } from "../composer/Widget";
 import { createComposer } from "../composer/Widget";
 import { formatMessage } from "../Messages";
-import { MountedWidget, type WidgetHandle, type WidgetLook } from "../MountedWidget";
+import { MountedWidget, ServerRoot, type WidgetHandle, type WidgetLook } from "../MountedWidget";
 import { isSafeMediaUrl } from "../SafeUrl";
 import { buttonTemplate, iconTemplate } from "../WidgetTemplates";
 import { errorText, mergeText } from "../WidgetText";
@@ -170,7 +171,7 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
 
   constructor(root: HTMLElement, options: ChatOptions) {
     super(root, "chat", options);
-    this.#syncComposer();
+    if (!this.server) this.#syncComposer();
   }
 
   override mount(): this {
@@ -195,11 +196,14 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
     const after = options.items;
     const last = after.at(-1);
     const added = last !== undefined && last.id !== before.at(-1)?.id;
-    if (this.#atEnd || (added && last.mine)) this.scrollToEnd();
-    else if (log && before[0] && after[0]?.id !== before[0].id && !added) {
-      // Earlier messages went in above, so this keeps the reader's place.
-      log.scrollTop = top + log.scrollHeight - height;
-    } else if (added && isShown(last)) {
+    if (this.#atEnd || (added && last.mine)) {
+      this.scrollToEnd();
+      return;
+    }
+    // The list scrolls from its end, so earlier messages going in above keep the reader's place.
+    const older = before[0] && after[0]?.id !== before[0].id && !added;
+    if (log && !older) log.scrollTop = top - (log.scrollHeight - height);
+    if (added && isShown(last)) {
       this.#unseen = true;
       this.render();
     }
@@ -218,7 +222,7 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
   scrollToEnd(): void {
     const log = this.#log;
     if (!log) return;
-    log.scrollTop = log.scrollHeight;
+    log.scrollTop = 0;
     this.#atEnd = true;
     if (this.#unseen) {
       this.#unseen = false;
@@ -241,15 +245,24 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
   }
 
   #syncComposer(): void {
-    const { onSend, composer, disabled, icons } = this.options;
-    if (!onSend) {
+    if (!this.options.onSend) {
       this.#composer?.destroy();
       this.#composer = undefined;
       this.#composerRoot = undefined;
       return;
     }
+    const options = this.#composerOptions();
+    if (this.#composer) this.#composer.update(options);
+    else {
+      this.#composerRoot = this.root.ownerDocument.createElement("div");
+      this.#composer = createComposer(this.#composerRoot, options);
+    }
+  }
+
+  #composerOptions(): ComposerOptions {
+    const { composer, disabled, icons } = this.options;
     const text = this.#text;
-    const options: ComposerOptions = {
+    return {
       label: text.composerLabel,
       placeholder: text.composerPlaceholder,
       submitLabel: text.send,
@@ -284,11 +297,14 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
         this.options.onError?.(error);
       },
     };
-    if (this.#composer) this.#composer.update(options);
-    else {
-      this.#composerRoot = this.root.ownerDocument.createElement("div");
-      this.#composer = createComposer(this.#composerRoot, options);
-    }
+  }
+
+  /** The message box as HTML, for the server. */
+  override html(): string {
+    const composer = this.options.onSend
+      ? `<div data-cl-widget="composer">${composerPreviewHtml(this.#composerOptions())}</div>`
+      : "";
+    return super.html() + composer;
   }
 
   /** Runs one message's action, showing it as busy, and what went wrong. */
@@ -403,13 +419,22 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
     }
   }
 
+  /** When a date's day starts. */
+  #day(date: Date): number {
+    return this.server
+      ? Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+      : new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  }
+
   #dayLabel(date: Date): string {
     const text = this.#text;
-    const day = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate());
-    const days = Math.round((day(new Date()).getTime() - day(date).getTime()) / 86_400_000);
+    const days = Math.round((this.#day(new Date()) - this.#day(date)) / 86_400_000);
     if (days === 0) return text.today;
     if (days === 1) return text.yesterday;
-    return new Intl.DateTimeFormat(this.locale, { dateStyle: "long" }).format(date);
+    return new Intl.DateTimeFormat(this.locale, {
+      dateStyle: "long",
+      timeZone: this.timeZone,
+    }).format(date);
   }
 
   #attachment(attachment: ChatAttachment, text: ChatMessages): TemplateResult | typeof nothing {
@@ -482,7 +507,7 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
     const sentAt = new Date(item.sentAt);
     const dated = !Number.isNaN(sentAt.getTime());
     const newDay =
-      dated && (!previous || new Date(previous.sentAt).toDateString() !== sentAt.toDateString());
+      dated && (!previous || this.#day(new Date(previous.sentAt)) !== this.#day(sentAt));
     const grouped =
       !newDay && previous?.mine === item.mine && previous?.author?.name === item.author?.name;
     const revealed = this.#revealed.get(item.id);
@@ -560,7 +585,7 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
           ${this.#reacting === item.id && onReact && !covered ? this.#reactionChoices(item, text) : nothing}
           ${this.#reactions(item, text)}
           <div data-cl-part="chat-meta">
-            ${dated ? html`<time datetime=${sentAt.toISOString()}>${new Intl.DateTimeFormat(this.locale, { timeStyle: "short" }).format(sentAt)}</time>` : nothing}
+            ${dated ? html`<time datetime=${sentAt.toISOString()}>${new Intl.DateTimeFormat(this.locale, { timeStyle: "short", timeZone: this.timeZone }).format(sentAt)}</time>` : nothing}
             ${this.#note(item, text)}
           </div>
         </div>
@@ -581,7 +606,7 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
           tabindex="0"
           @scroll=${(event: Event) => {
             const log = event.currentTarget as HTMLElement;
-            this.#atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < END_MARGIN;
+            this.#atEnd = -log.scrollTop < END_MARGIN;
             if (this.#atEnd && this.#unseen) {
               this.#unseen = false;
               this.render();
@@ -640,3 +665,7 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
  */
 export const createChat = (root: HTMLElement, options: ChatOptions): ChatWidget =>
   new Chat(root, options).mount();
+
+/** The conversation as it's first read, until the chat mounts. Covered messages stay covered. */
+export const renderChatPreview = (options: ChatOptions, { lang }: { lang?: string } = {}): string =>
+  new Chat(ServerRoot.element(lang), options).html();

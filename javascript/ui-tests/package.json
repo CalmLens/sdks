@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "test": "bun test --conditions browser",
-    "check": "bun check -p tsconfig.json"
+    "check": "bun check -p tsconfig.json",
+    "visual": "bun visual/build.ts && playwright test -c visual/playwright.config.ts"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "20.14.6",
+    "@playwright/test": "1.63.0",
     "@testing-library/dom": "10.4.1",
     "@types/bun": "^1.4.2",
     "@types/react": "19.2.2",

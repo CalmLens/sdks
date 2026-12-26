@@ -1,11 +1,13 @@
-import type { CustomElementAttributes } from "../ui/ElementUtils";
+import { type AttachableWidget, createElementWidget } from "../ui/Attach";
 import { createWidgetElement } from "../ui/ElementWidget";
 import {
   createReviewQueue,
   REVIEW_QUEUE_OPTION_NAMES,
   type ReviewQueueOptions,
   type ReviewQueueWidget,
+  renderReviewQueuePreview,
 } from "../ui/queue/Widget";
+import { serverRoot } from "../ui/ServerTheme";
 
 /**
  * `<calmlens-review-queue>`. Shows your reviewers one waiting item at a time, and records what
@@ -25,16 +27,12 @@ export const CalmLensReviewQueueElement = /* @__PURE__ */ createWidgetElement<
 });
 export type CalmLensReviewQueueElement = InstanceType<typeof CalmLensReviewQueueElement>;
 
-if (typeof customElements !== "undefined" && !customElements.get("calmlens-review-queue"))
-  customElements.define("calmlens-review-queue", CalmLensReviewQueueElement);
-
-declare global {
-  interface HTMLElementTagNameMap {
-    "calmlens-review-queue": CalmLensReviewQueueElement;
-  }
-  namespace JSX {
-    interface IntrinsicElements {
-      "calmlens-review-queue": CustomElementAttributes<Partial<ReviewQueueOptions>>;
-    }
-  }
-}
+/** The review queue, for `attach`. */
+export const reviewQueueWidget: AttachableWidget<ReviewQueueOptions, CalmLensReviewQueueElement> =
+  /* @__PURE__ */ createElementWidget({
+    name: "review-queue",
+    element: CalmLensReviewQueueElement,
+    optionNames: REVIEW_QUEUE_OPTION_NAMES,
+    preview: renderReviewQueuePreview,
+    root: (options) => serverRoot("queue", options),
+  });

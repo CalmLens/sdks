@@ -11,7 +11,7 @@ import {
   formatMessage,
   resolveMessages,
 } from "../Messages";
-import { MountedWidget, type WidgetHandle, type WidgetLook } from "../MountedWidget";
+import { MountedWidget, ServerRoot, type WidgetHandle, type WidgetLook } from "../MountedWidget";
 import { isSafeMediaUrl } from "../SafeUrl";
 import type {
   CalmLensUpload,
@@ -467,3 +467,7 @@ export const createPhotoEditor = (
   root: HTMLElement,
   options: PhotoEditorOptions,
 ): PhotoEditorWidget => new PhotoEditor(root, options).mount();
+
+/** The photos as the editor first shows them, until it mounts. */
+export const renderPhotoEditorPreview = (options: PhotoEditorOptions): string =>
+  new PhotoEditor(ServerRoot.element(), options).html();

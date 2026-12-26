@@ -1,3 +1,5 @@
+import { Markup } from "./ServerHtml";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const WORDMARK_GLYPHS = [
@@ -39,8 +41,18 @@ const svgEl = <K extends keyof SVGElementTagNameMap>(
 };
 
 /** Builds the combined CalmLens emblem and wordmark SVG for widget branding. */
-export function createBrandLogo(part = "brand-logo"): SVGSVGElement {
-  const svg = svgEl("svg", {
+export const createBrandLogo = (part = "brand-logo"): SVGSVGElement =>
+  drawBrandLogo<SVGElement>(svgEl, part) as SVGSVGElement;
+
+/** The same logo, for a server's HTML. */
+export const brandLogoMarkup = (part = "brand-logo"): Markup =>
+  drawBrandLogo((tag, attributes) => new Markup(tag, attributes), part);
+
+function drawBrandLogo<N extends { append(...nodes: N[]): void }>(
+  make: (tag: "svg" | "g" | "path" | "circle", attributes: Record<string, string>) => N,
+  part: string,
+): N {
+  const svg = make("svg", {
     viewBox: "0 0 496 76",
     fill: "currentColor",
     focusable: "false",
@@ -49,19 +61,19 @@ export function createBrandLogo(part = "brand-logo"): SVGSVGElement {
     ...(part ? { "data-cl-part": part } : {}),
   });
 
-  const emblem = svgEl("g", { transform: "translate(0 -9) scale(.92)" });
+  const emblem = make("g", { transform: "translate(0 -9) scale(.92)" });
   emblem.append(
-    svgEl("path", { d: "M12 48a38 38 0 0 1 76 0H76a26 26 0 0 0-52 0H12Z" }),
-    svgEl("circle", { cx: "50", cy: "38", r: "8" }),
-    svgEl("path", {
+    make("path", { d: "M12 48a38 38 0 0 1 76 0H76a26 26 0 0 0-52 0H12Z" }),
+    make("circle", { cx: "50", cy: "38", r: "8" }),
+    make("path", {
       d: "M10 56h80C87 78 70 92 50 92S13 78 10 56Zm15 11c5 9 14 14 25 14s20-5 25-14H25Z",
       "fill-rule": "evenodd",
     }),
   );
 
-  const wordmark = svgEl("g", { transform: "translate(104 69) scale(.0865 -.0865)" });
+  const wordmark = make("g", { transform: "translate(104 69) scale(.0865 -.0865)" });
   for (const glyph of WORDMARK_GLYPHS) {
-    wordmark.append(svgEl("path", { transform: `translate(${glyph.x})`, d: glyph.d }));
+    wordmark.append(make("path", { transform: `translate(${glyph.x})`, d: glyph.d }));
   }
 
   svg.append(emblem, wordmark);

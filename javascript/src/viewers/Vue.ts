@@ -15,7 +15,6 @@ import {
 } from "vue";
 import type { ViewerClaims } from "../client/CalmLensTypes";
 import { mergeIcons, type WidgetIcons } from "../ui/Icons";
-import { renderViewerPreview } from "../ui/ServerPreview";
 import { hasVueListener, useCalmLensProvided } from "../ui/VueContext";
 import {
   ASSET_VIEWERS,
@@ -26,6 +25,7 @@ import {
   type ViewerAsset,
   type ViewerMessages,
 } from "../ui/viewers";
+import { renderViewerPreview } from "../ui/viewers/Preview";
 
 const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
 

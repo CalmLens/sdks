@@ -7,6 +7,7 @@ import {
   REPORT_DIALOG_OPTION_NAMES,
   type ReportDialogOptions,
   type ReportDialogWidget,
+  renderReportDialogPreview,
 } from "../ui/report/Widget";
 
 export type CalmLensReportDialogHandle = Pick<ReportDialogWidget, "show" | "close">;
@@ -26,4 +27,5 @@ export const CalmLensReportDialog = /* @__PURE__ */ createWidgetComponent<
   create: createReportDialog,
   methods: ["show", "close"],
   sheets: reportSheets,
+  preview: renderReportDialogPreview,
 });

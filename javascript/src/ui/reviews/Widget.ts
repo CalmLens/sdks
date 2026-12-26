@@ -13,7 +13,7 @@ import {
   POST_TITLE_MAX_LENGTH,
 } from "../../contract/Discussions";
 import { humanCheckAppearance } from "../../contract/HumanCheck";
-import { createBrandLogo } from "../BrandLogo";
+import { brandLogoMarkup, createBrandLogo } from "../BrandLogo";
 import { floatHumanCheckFrame } from "../BrowserHumanCheck";
 import {
   COMMENTS_BRANDING_URL,
@@ -42,7 +42,9 @@ import {
   writeSignedOut,
 } from "../comments/Session";
 import { type IconName, iconPath, type WidgetIcons } from "../Icons";
+import { SERVER_LOCALE, SERVER_TIME_ZONE } from "../MountedWidget";
 import { isSafeHttpUrl, isSafeMediaUrl } from "../SafeUrl";
+import { templateHtml } from "../ServerHtml";
 import { applySiteTheme } from "../SiteTheme";
 import { tokenRequestHeaders } from "../TokenRequest";
 import type { UploadControllerOptions } from "../UploadController";
@@ -52,6 +54,7 @@ import {
   resolveReviewsMessages,
   reviewsErrorMessage,
 } from "./Messages";
+import type { ReviewsInitialPage } from "./Preview";
 
 export type ReviewsThread = WidgetPostPage["thread"];
 
@@ -123,9 +126,12 @@ const EMPTY_SUMMARY: RatingSummary = {
 const formatAvg = (avg: number) =>
   avg === 0 ? "0" : Number.isInteger(avg) ? `${avg}.0` : String(Math.round(avg * 10) / 10);
 
-const formatDate = (timestamp: number): string => {
+const formatDate = (timestamp: number, server: boolean): string => {
   try {
-    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(timestamp));
+    return new Intl.DateTimeFormat(server ? SERVER_LOCALE : undefined, {
+      dateStyle: "medium",
+      timeZone: server ? SERVER_TIME_ZONE : undefined,
+    }).format(new Date(timestamp));
   } catch {
     return new Date(timestamp).toISOString().slice(0, 10);
   }
@@ -206,11 +212,53 @@ const headingTag = (level: number, text: string): TemplateResult => {
   }
 };
 
-export const createReviewsWidget = (
+/** What anyone may read of a server's page. What moderation holds back never reaches the HTML. */
+const publicReviews = (page: ReviewsInitialPage): WidgetPost[] =>
+  page.posts
+    .filter(
+      (post) => post.status === "published" || post.status === "limited" || post.body === null,
+    )
+    .map(
+      (post) =>
+        ({
+          featured: false,
+          editedAt: null,
+          attachments: [],
+          likes: 0,
+          liked: false,
+          own: false,
+          ...post,
+          author: { avatarUrl: null, ...post.author },
+          replies: post.replies?.filter(
+            (reply) =>
+              reply.status === undefined ||
+              reply.status === "published" ||
+              reply.status === "limited",
+          ),
+        }) as unknown as WidgetPost,
+    );
+
+/** The widget in `container`, or with nowhere to draw, only its HTML: `page`, or that it's loading. */
+function makeReviews(
   container: HTMLElement,
   initialOptions: ReviewsWidgetOptions,
   onReady?: () => void,
-): ReviewsWidget => {
+): ReviewsWidget;
+function makeReviews(
+  container: undefined,
+  initialOptions: ReviewsWidgetOptions,
+  onReady: undefined,
+  page?: ReviewsInitialPage,
+): string;
+function makeReviews(
+  element: HTMLElement | undefined,
+  initialOptions: ReviewsWidgetOptions,
+  onReady?: () => void,
+  page?: ReviewsInitialPage,
+): ReviewsWidget | string {
+  // Only what a reader does, or a load, reaches for it, and neither happens on a server.
+  const container = element as HTMLElement;
+  const server = !element;
   let options: ReviewsWidgetOptions = initialOptions;
   let messages = resolveReviewsMessages(options.messages);
   let destroyed = false;
@@ -1334,7 +1382,7 @@ export const createReviewsWidget = (
                 ? html`<span data-cl-part="review-badge">${messages.pending}</span>`
                 : nothing
             }
-            <span data-cl-part="review-date">${formatDate(post.createdAt)}</span>
+            ${post.createdAt === undefined ? nothing : html`<span data-cl-part="review-date">${formatDate(post.createdAt, server)}</span>`}
             ${
               post.editedAt
                 ? html`<span data-cl-part="review-date">(${messages.edited})</span>`
@@ -1528,7 +1576,7 @@ export const createReviewsWidget = (
                                   </span>`
                                 : nothing
                             }
-                            <span data-cl-part="review-date">${formatDate(reply.createdAt)}</span>
+                            ${reply.createdAt === undefined ? nothing : html`<span data-cl-part="review-date">${formatDate(reply.createdAt, server)}</span>`}
                           </header>
                           ${reply.body ? html`<p data-cl-part="review-body">${reply.body}</p>` : nothing}
                           ${
@@ -1548,80 +1596,93 @@ export const createReviewsWidget = (
     `;
   };
 
+  const template = (): TemplateResult => {
+    const hasFilters = filterRating !== undefined || filterWithMedia || filterVerified;
+    return html`
+      <div data-cl-part="reviews-content">
+        ${renderHeader()}
+        ${renderToolbar()}
+        ${renderAuthBox()}
+        ${formStatus ? html`<p data-cl-part="reviews-status" role="status">${formStatus}</p>` : nothing}
+        ${reportStatus ? html`<p data-cl-part="reviews-status" role="status">${reportStatus}</p>` : nothing}
+        ${loading ? html`<p data-cl-part="reviews-notice" role="status">${messages.loading}</p>` : nothing}
+        ${
+          loadError
+            ? html`
+                <div data-cl-part="reviews-notice" role="alert">
+                  <p data-cl-part="reviews-error">${loadError}</p>
+                  <button type="button" data-cl-button="outline" @click=${() => void loadThread()}>
+                    ${messages.retry}
+                  </button>
+                </div>
+              `
+            : nothing
+        }
+        ${!loading && !loadError ? renderComposerArea() : nothing}
+        ${
+          !loading && !loadError
+            ? posts.length
+              ? html`<ol data-cl-part="reviews-list">
+                  ${repeat(posts, (post) => post.id, renderReviewItem)}
+                </ol>`
+              : html`<p data-cl-part="reviews-notice">
+                  ${hasFilters ? messages.noMatches : messages.empty}
+                </p>`
+            : nothing
+        }
+        ${
+          nextCursor
+            ? html`<div>
+                <button
+                  type="button"
+                  data-cl-button="outline"
+                  ?disabled=${loadingMore}
+                  @click=${() => void loadThread({ cursor: nextCursor })}
+                >
+                  ${messages.loadMore}
+                </button>
+              </div>`
+            : nothing
+        }
+        ${
+          thread?.settings.branding
+            ? html`
+                <div data-cl-part="reviews-branding">
+                  <a
+                    href=${COMMENTS_BRANDING_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label=${messages.brandingLabel}
+                  >
+                    ${(element ? createBrandLogo : brandLogoMarkup)("reviews-branding-logo")}
+                    <span>${messages.branding}</span>
+                  </a>
+                </div>
+              `
+            : nothing
+        }
+      </div>
+    `;
+  };
+
   const draw = () => {
     if (destroyed) return;
     container.setAttribute("data-cl-widget", "reviews");
-    const hasFilters = filterRating !== undefined || filterWithMedia || filterVerified;
-    render(
-      html`
-        <div data-cl-part="reviews-content">
-          ${renderHeader()}
-          ${renderToolbar()}
-          ${renderAuthBox()}
-          ${formStatus ? html`<p data-cl-part="reviews-status" role="status">${formStatus}</p>` : nothing}
-          ${reportStatus ? html`<p data-cl-part="reviews-status" role="status">${reportStatus}</p>` : nothing}
-          ${loading ? html`<p data-cl-part="reviews-notice" role="status">${messages.loading}</p>` : nothing}
-          ${
-            loadError
-              ? html`
-                  <div data-cl-part="reviews-notice" role="alert">
-                    <p data-cl-part="reviews-error">${loadError}</p>
-                    <button type="button" data-cl-button="outline" @click=${() => void loadThread()}>
-                      ${messages.retry}
-                    </button>
-                  </div>
-                `
-              : nothing
-          }
-          ${!loading && !loadError ? renderComposerArea() : nothing}
-          ${
-            !loading && !loadError
-              ? posts.length
-                ? html`<ol data-cl-part="reviews-list">
-                    ${repeat(posts, (post) => post.id, renderReviewItem)}
-                  </ol>`
-                : html`<p data-cl-part="reviews-notice">
-                    ${hasFilters ? messages.noMatches : messages.empty}
-                  </p>`
-              : nothing
-          }
-          ${
-            nextCursor
-              ? html`<div>
-                  <button
-                    type="button"
-                    data-cl-button="outline"
-                    ?disabled=${loadingMore}
-                    @click=${() => void loadThread({ cursor: nextCursor })}
-                  >
-                    ${messages.loadMore}
-                  </button>
-                </div>`
-              : nothing
-          }
-          ${
-            thread?.settings.branding
-              ? html`
-                  <div data-cl-part="reviews-branding">
-                    <a
-                      href=${COMMENTS_BRANDING_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label=${messages.brandingLabel}
-                    >
-                      ${createBrandLogo("reviews-branding-logo")}
-                      <span>${messages.branding}</span>
-                    </a>
-                  </div>
-                `
-              : nothing
-          }
-        </div>
-      `,
-      container,
-    );
+    container.setAttribute("aria-busy", String(loading));
+    render(template(), container);
   };
 
+  if (page) {
+    const { settings } = page.thread;
+    thread = { status: "open", ...page.thread, settings: settings ?? {} } as ReviewsThread;
+    posts = publicReviews(page);
+    nextCursor = page.nextCursor ?? null;
+    loading = false;
+  }
+  if (server) return templateHtml(template());
+
+  // Nothing is drawn while signing in, so this says there's more to come
+  container.setAttribute("aria-busy", "true");
   session = readAuthorSession(options.projectId);
   api.session = session?.session;
   unsubscribeSession = subscribeAuthorSession(options.projectId, (next) => {
@@ -1675,4 +1736,16 @@ export const createReviewsWidget = (
       unsubscribeSession?.();
     },
   };
-};
+}
+
+export const createReviewsWidget = (
+  container: HTMLElement,
+  options: ReviewsWidgetOptions,
+  onReady?: () => void,
+): ReviewsWidget => makeReviews(container, options, onReady);
+
+/** A first page of reviews as HTML, as someone who isn't signed in sees it, or that it's loading. */
+export const reviewsPreviewHtml = (
+  options: ReviewsWidgetOptions,
+  page?: ReviewsInitialPage,
+): string => makeReviews(undefined, options, undefined, page);

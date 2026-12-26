@@ -1,6 +1,8 @@
 // `<calmlens-composer>`: the text and media composer widget as a custom element.
 
+import { type AttachableWidget, createElementWidget, type ElementOptions } from "../ui/Attach";
 import type { ComposerMessages } from "../ui/composer/Messages";
+import { renderComposerPreview } from "../ui/composer/Preview";
 import {
   type ComposerBundleStart,
   type ComposerOptions,
@@ -11,7 +13,6 @@ import {
 } from "../ui/composer/Widget";
 import {
   BaseElement,
-  type CustomElementAttributes,
   dispatchElementEvent,
   numberAttribute,
   setBooleanAttr,
@@ -20,10 +21,11 @@ import {
   upgradeProperties,
 } from "../ui/ElementUtils";
 import type { WidgetIcons } from "../ui/Icons";
+import { serverRoot } from "../ui/ServerTheme";
 import type { SiteTheme, SiteThemeFont } from "../ui/SiteTheme";
 import type { UploadControllerOptions } from "../ui/UploadController";
 
-const PROPERTIES = [
+const COMPOSER_PROPERTIES = [
   "value",
   "defaultValue",
   "label",
@@ -434,7 +436,7 @@ export class CalmLensComposerElement extends BaseElement {
   connectedCallback() {
     this.#upgrading = true;
     try {
-      upgradeProperties(this, PROPERTIES);
+      upgradeProperties(this, COMPOSER_PROPERTIES);
     } finally {
       this.#upgrading = false;
     }
@@ -525,67 +527,19 @@ export const defineCalmLensComposerElement = (): void => {
   }
 };
 
-defineCalmLensComposerElement();
-
-declare global {
-  interface HTMLElementTagNameMap {
-    "calmlens-composer": CalmLensComposerElement;
-  }
-  interface HTMLElementEventMap {
-    "calmlens-submitted": CustomEvent<ComposerSubmittedResult>;
-    "calmlens-text-change": CustomEvent<string>;
-    "calmlens-attachments-change": CustomEvent<readonly File[]>;
-    "calmlens-cancel": CustomEvent<undefined>;
-    "calmlens-composer-error": CustomEvent<unknown>;
-  }
-  namespace JSX {
-    interface IntrinsicElements {
-      "calmlens-composer": CustomElementAttributes<{
-        name?: string;
-        value?: string;
-        "default-value"?: string;
-        defaultValue?: string;
-        label?: string;
-        placeholder?: string;
-        rows?: number | string;
-        "max-length"?: number | string;
-        maxLength?: number;
-        "submit-on-enter"?: boolean | string;
-        submitOnEnter?: boolean;
-        accept?: string;
-        multiple?: boolean | string;
-        "max-files"?: number | string;
-        maxFiles?: number;
-        "max-file-size-in-bytes"?: number | string;
-        maxFileSizeInBytes?: number;
-        /** @deprecated Use `max-file-size-in-bytes`. */
-        "max-file-size"?: number | string;
-        /** @deprecated Use `maxFileSizeInBytes`. */
-        maxFileSize?: number;
-        "allow-empty"?: boolean | string;
-        allowEmpty?: boolean;
-        "no-clear-on-submit"?: boolean | string;
-        clearOnSubmit?: boolean;
-        disabled?: boolean | string;
-        "submit-label"?: string;
-        submitLabel?: string;
-        "cancel-label"?: string;
-        cancelLabel?: string;
-        "no-attachments"?: boolean | string;
-        attachments?: boolean;
-        "project-id"?: string;
-        projectId?: string;
-        "uploader-id"?: string;
-        uploaderId?: string;
-        token?: string;
-        "token-url"?: string;
-        tokenUrl?: string;
-        "base-url"?: string;
-        baseUrl?: string;
-        "cdn-base-url"?: string;
-        cdnBaseUrl?: string;
-        cancelable?: boolean | string;
-      }>;
-    }
-  }
-}
+/** A box to write a post in, for `attach`. */
+export const composerWidget: AttachableWidget<
+  ElementOptions<CalmLensComposerElement, (typeof COMPOSER_PROPERTIES)[number]>,
+  CalmLensComposerElement
+> = /* @__PURE__ */ createElementWidget({
+  name: "composer",
+  element: CalmLensComposerElement,
+  optionNames: COMPOSER_PROPERTIES,
+  preview: ({ cancelable, multiple = false, ...options }) =>
+    renderComposerPreview({
+      ...options,
+      multiple,
+      onCancel: cancelable || options.cancelLabel ? () => {} : undefined,
+    }),
+  root: (options) => serverRoot("composer", options),
+});

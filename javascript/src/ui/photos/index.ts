@@ -7,4 +7,5 @@ export {
   PHOTO_EDITOR_OPTION_NAMES,
   type PhotoEditorOptions,
   type PhotoEditorWidget,
+  renderPhotoEditorPreview,
 } from "./Widget";

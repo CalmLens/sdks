@@ -7,4 +7,5 @@ export {
   type ReportDialogWidget,
   type ReportReason,
   type ReportSubmission,
+  renderReportDialogPreview,
 } from "./Widget";

@@ -1,5 +1,6 @@
 import { escapeHtml } from "./EscapeHtml";
 import type { WidgetIcons } from "./Icons";
+import { Markup } from "./ServerHtml";
 
 /**
  * File-type icons for files without an image preview: a file outline in the family's colour with
@@ -198,17 +199,30 @@ const svgEl = <K extends keyof SVGElementTagNameMap>(
   return node;
 };
 
+type FileIconKind = { family: UploadFileIconFamily | "unknown"; extension: string };
+
 /**
  * Trusted-Types-safe DOM builder for a file-type icon (avoids `innerHTML` completely).
  */
 export const createFileIconSvg = (
-  { family, extension }: { family: UploadFileIconFamily | "unknown"; extension: string },
+  icon: FileIconKind,
   size: number,
   icons?: WidgetIcons,
-): SVGSVGElement => {
+): SVGSVGElement => drawFileIcon<SVGElement>(svgEl, icon, size, icons) as SVGSVGElement;
+
+/** The same icon, for a server's HTML. */
+export const fileIconMarkup = (icon: FileIconKind, size: number, icons?: WidgetIcons): Markup =>
+  drawFileIcon((tag, attributes) => new Markup(tag, attributes), icon, size, icons);
+
+const drawFileIcon = <N extends { append(...nodes: (N | string)[]): void }>(
+  make: (tag: "svg" | "g" | "path" | "rect" | "text", attrs: Record<string, string | number>) => N,
+  { family, extension }: FileIconKind,
+  size: number,
+  icons?: WidgetIcons,
+): N => {
   const custom = icons?.[`file:${family}`] || icons?.file;
   if (custom) {
-    const svg = svgEl("svg", {
+    const svg = make("svg", {
       class: "calmlens-file-icon",
       width: size,
       height: size,
@@ -220,14 +234,14 @@ export const createFileIconSvg = (
       "stroke-linejoin": "round",
       "aria-hidden": "true",
     });
-    svg.append(svgEl("path", { d: custom }));
+    svg.append(make("path", { d: custom }));
     return svg;
   }
   const tint = FILE_ICON_COLORS[family] ?? FILE_ICON_COLORS.unknown;
   const { compact, symbol, outlineStroke, band, label } = getFileIconLayout(size);
   const safeExtension = extension.replace(/[^a-z0-9]/gi, "").slice(0, 8);
   const text = getFileIconLabel(safeExtension);
-  const svg = svgEl("svg", {
+  const svg = make("svg", {
     class: "calmlens-file-icon",
     width: size,
     height: size,
@@ -239,9 +253,9 @@ export const createFileIconSvg = (
     "stroke-linejoin": "round",
     "aria-hidden": "true",
   });
-  svg.append(svgEl("path", { d: FILE_ICON_OUTLINE }));
+  svg.append(make("path", { d: FILE_ICON_OUTLINE }));
   if (family !== "unknown") {
-    const inner = svgEl("svg", {
+    const inner = make("svg", {
       x: symbol.x,
       y: symbol.y,
       width: symbol.width,
@@ -249,13 +263,13 @@ export const createFileIconSvg = (
       viewBox: "0 0 24 24",
       "stroke-width": 1.5,
     });
-    inner.append(svgEl("path", { d: FILE_ICON_SYMBOLS[family] }));
+    inner.append(make("path", { d: FILE_ICON_SYMBOLS[family] }));
     svg.append(inner);
   }
   if (!compact) {
-    const group = svgEl("g", { transform: "scale(0.5)", stroke: "none" });
+    const group = make("g", { transform: "scale(0.5)", stroke: "none" });
     group.append(
-      svgEl("rect", {
+      make("rect", {
         x: band.x,
         y: band.y,
         width: band.width,
@@ -264,7 +278,7 @@ export const createFileIconSvg = (
         fill: tint,
       }),
     );
-    const textEl = svgEl("text", {
+    const textEl = make("text", {
       x: label.x,
       y: label.y,
       "text-anchor": "middle",
@@ -274,7 +288,7 @@ export const createFileIconSvg = (
       "font-weight": 700,
       ...(text.textLength ? { textLength: text.textLength, lengthAdjust: "spacingAndGlyphs" } : {}),
     });
-    textEl.textContent = text.text;
+    textEl.append(text.text);
     group.append(textEl);
     svg.append(group);
   }

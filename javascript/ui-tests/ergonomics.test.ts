@@ -11,7 +11,7 @@ import type { CalmLensCommentsElement } from "../src/comments/Elements";
 import { CalmLensCommentsPreview } from "../src/comments/Preview";
 import type { CalmLensComposerElement } from "../src/composer/Elements";
 import type { CalmLensUploaderElement } from "../src/elements";
-import type { CalmLensMediaPickerElement } from "../src/media/Elements";
+import type { CalmLensMediaPickerElement } from "../src/picker/Elements";
 import * as react from "../src/react";
 import * as svelte from "../src/svelte/index.js";
 import { type CommentsInitialPage, parseSpreadsheetText } from "../src/ui";

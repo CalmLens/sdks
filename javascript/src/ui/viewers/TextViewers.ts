@@ -1,6 +1,5 @@
-import { widgetButton } from "../Button";
-import { el } from "../Dom";
-import { getSpreadsheetPage, parseSpreadsheetText, type SpreadsheetSheet } from "./Spreadsheet";
+import { pageDraw } from "../Dom";
+import type { SpreadsheetSheet } from "./Spreadsheet";
 import type {
   SpreadsheetViewerOptions,
   TextViewerOptions,
@@ -8,7 +7,7 @@ import type {
   ViewerTextOptions,
 } from "./ViewerAsset";
 import { type AssetViewer, ViewerBase, viewerId } from "./ViewerBase";
-import { formatViewerMessage } from "./ViewerMessages";
+import { drawSheet, drawSheets, drawText, readSheets, rowsPerPage } from "./ViewerContent";
 import {
   DEFAULT_MAX_TEXT_BYTES,
   fetchViewerTextWithLimit,
@@ -163,24 +162,8 @@ class TextViewer extends ViewerBase<TextViewerOptions> {
     this.frame.replaceChildren(this.loadingNotice());
     const { text, truncated } = await readText(this.options, this.urls, signal);
     if (signal.aborted) return;
-    const content = el("pre", { "data-cl-part": "viewer-text", dir: "auto" });
-    // Text nodes keep markup inert: nothing in the text is ever parsed as HTML.
-    content.textContent = text;
-    this.frame.replaceChildren(
-      el(
-        "div",
-        {
-          "data-cl-part": "viewer-scroll",
-          role: "region",
-          "aria-label": this.options.label || this.messages.textLabel,
-          tabindex: 0,
-        },
-        [
-          truncated && el("p", { "data-cl-part": "viewer-notice" }, [this.messages.textTruncated]),
-          content,
-        ],
-      ),
-    );
+    const { label } = this.options;
+    this.frame.replaceChildren(drawText(pageDraw, { text, truncated, label }, this.messages));
     this.state = "loaded";
   }
 
@@ -214,65 +197,27 @@ class SpreadsheetViewer extends ViewerBase<SpreadsheetViewerOptions> {
     return describeTextRefs(options);
   }
 
-  get #pageSize() {
-    const size = this.options.pageSize;
-    return size && Number.isSafeInteger(size) && size > 0 ? size : 100;
-  }
-
   protected async load(signal: AbortSignal) {
     this.frame.replaceChildren(this.loadingNotice());
     const { text } = await readText(this.options, this.urls, signal);
     if (signal.aborted) return;
-    this.#sheets = parseSpreadsheetText(text);
+    this.#sheets = readSheets(text);
     this.#selected = 0;
     this.#pages = this.#sheets.map(() => 0);
-    if (!this.#sheets.length)
-      this.#sheets = [{ name: "", hidden: false, rows: [], columns: [], notes: [] }];
-    const hasTabs = this.#sheets.length > 1;
-    const tablist = el("div", {
-      "data-cl-part": "viewer-tabs",
-      role: "tablist",
-      "aria-label": this.messages.sheets,
-    });
-    const panelId = viewerId("sheet");
-    this.#tabs = hasTabs
-      ? this.#sheets.map((sheet, index) => {
-          const tab = el(
-            "button",
-            {
-              type: "button",
-              role: "tab",
-              id: viewerId("sheet-tab"),
-              "aria-controls": panelId,
-              "data-cl-part": "viewer-tab",
-              "data-cl-hidden": sheet.hidden,
-            },
-            [
-              sheet.hidden
-                ? formatViewerMessage(this.messages.hiddenSheet, { name: sheet.name })
-                : sheet.name || String(index + 1),
-            ],
-          );
-          tab.addEventListener("click", () => this.#select(index));
-          tab.addEventListener("keydown", (event) => this.#onTabKey(event, index));
-          return tab;
-        })
-      : [];
-    if (hasTabs) tablist.append(...this.#tabs);
-    this.#panel = el("div", {
-      "data-cl-part": "viewer-panel",
-      role: "tabpanel",
-      id: panelId,
-      tabindex: 0,
-    });
-    const label = this.options.label || this.messages.spreadsheetLabel;
-    this.frame.replaceChildren(
-      el("div", { "data-cl-part": "viewer-sheets", role: "group", "aria-label": label }, [
-        // One sheet needs no tabs to choose it.
-        hasTabs && tablist,
-        this.#panel,
-      ]),
+    const { root, panel, tabs } = drawSheets(
+      pageDraw,
+      this.#sheets,
+      viewerId,
+      this.options.label,
+      this.messages,
     );
+    this.#panel = panel;
+    this.#tabs = tabs;
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => this.#select(index));
+      tab.addEventListener("keydown", (event) => this.#onTabKey(event, index));
+    });
+    this.frame.replaceChildren(root);
     this.#select(0);
     this.state = "loaded";
   }
@@ -323,109 +268,29 @@ class SpreadsheetViewer extends ViewerBase<SpreadsheetViewerOptions> {
     const panel = this.#panel;
     const sheet = this.#sheets[this.#selected];
     if (!panel || !sheet) return;
-    const { messages } = this;
-    const page = getSpreadsheetPage(sheet, this.#pages[this.#selected] ?? 0, this.#pageSize);
-    const children: (Node | undefined)[] = [];
-    if (sheet.rows.length) {
-      const header = el("tr", {}, [
-        el("td", { "data-cl-part": "viewer-corner" }),
-        ...sheet.columns.map(({ columnName, hidden }) =>
-          el("th", { scope: "col", "data-cl-hidden": hidden }, [
-            columnName,
-            hidden && el("span", { "data-cl-part": "viewer-tag" }, [messages.hidden]),
-          ]),
-        ),
-      ]);
-      const body = page.rows.map((row) => {
-        const cells = new Map(row.cells.map((cell) => [cell.column, cell.text]));
-        return el("tr", { "data-cl-hidden": row.hidden }, [
-          el("th", { scope: "row", "data-cl-hidden": row.hidden }, [
-            String(row.number),
-            row.hidden && el("span", { "data-cl-part": "viewer-tag" }, [messages.hidden]),
-          ]),
-          ...sheet.columns.map(({ column }) => {
-            const cell = el("td");
-            // Cell text is set as text, so markup in a cell is shown, never parsed.
-            cell.textContent = cells.get(column) ?? "";
-            return cell;
-          }),
-        ]);
-      });
-      children.push(
-        el("div", { "data-cl-part": "viewer-table" }, [
-          el("table", {}, [el("thead", {}, [header]), el("tbody", {}, body)]),
-        ]),
+    const pageSize = rowsPerPage(this.options.pageSize);
+    const pages = Math.max(1, Math.ceil(sheet.rows.length / pageSize));
+    const pageIndex = Math.min(this.#pages[this.#selected] ?? 0, pages - 1);
+    panel.replaceChildren(...drawSheet(pageDraw, sheet, pageIndex, pageSize, this.messages));
+    const go = (offset: number) => {
+      this.#pages[this.#selected] = pageIndex + offset;
+      this.#renderSheet();
+      // Keep focus on the clicked pager unless reaching a boundary disabled it; then fall back to
+      // its enabled sibling (or the panel) so focus is never sent to a disabled button.
+      const primary = panel.querySelector<HTMLButtonElement>(
+        `[data-cl-pager="${offset < 0 ? "previous" : "next"}"]`,
       );
-    } else {
-      children.push(el("p", { "data-cl-part": "viewer-empty" }, [messages.emptySheet]));
-    }
-    if (page.pages > 1) {
-      const pageIndex = Math.min(this.#pages[this.#selected] ?? 0, page.pages - 1);
-      const go = (offset: number) => {
-        this.#pages[this.#selected] = pageIndex + offset;
-        this.#renderSheet();
-        // Keep focus on the clicked pager unless reaching a boundary disabled it; then fall back to
-        // its enabled sibling (or the panel) so focus is never sent to a disabled button.
-        const primary = panel.querySelector<HTMLButtonElement>(
-          `[data-cl-pager="${offset < 0 ? "previous" : "next"}"]`,
-        );
-        if (primary && !primary.disabled) {
-          primary.focus();
-          return;
-        }
-        const sibling = panel.querySelector<HTMLButtonElement>(
-          `[data-cl-pager="${offset < 0 ? "next" : "previous"}"]`,
-        );
-        (sibling && !sibling.disabled ? sibling : panel).focus();
-      };
-      const previous = el(
-        "button",
-        {
-          ...widgetButton(),
-          "data-cl-pager": "previous",
-          disabled: pageIndex === 0,
-        },
-        [messages.previousRows],
-      );
-      const next = el(
-        "button",
-        {
-          ...widgetButton(),
-          "data-cl-pager": "next",
-          disabled: pageIndex === page.pages - 1,
-        },
-        [messages.nextRows],
-      );
-      previous.addEventListener("click", () => go(-1));
-      next.addEventListener("click", () => go(1));
-      children.push(
-        el("div", { "data-cl-part": "viewer-pager" }, [
-          previous,
-          el("p", { role: "status" }, [
-            formatViewerMessage(messages.rowRange, {
-              from: page.from,
-              to: page.to,
-              count: sheet.rows.length,
-            }),
-          ]),
-          next,
-        ]),
-      );
-    }
-    if (sheet.notes.length) {
-      const notes = el("ul");
-      for (const note of sheet.notes) {
-        const item = el("li");
-        item.textContent = note;
-        notes.append(item);
+      if (primary && !primary.disabled) {
+        primary.focus();
+        return;
       }
-      children.push(
-        el("section", { "data-cl-part": "viewer-notes", "aria-label": messages.sheetNotes }, [
-          notes,
-        ]),
+      const sibling = panel.querySelector<HTMLButtonElement>(
+        `[data-cl-pager="${offset < 0 ? "next" : "previous"}"]`,
       );
-    }
-    panel.replaceChildren(...children.filter((node) => node !== undefined));
+      (sibling && !sibling.disabled ? sibling : panel).focus();
+    };
+    panel.querySelector('[data-cl-pager="previous"]')?.addEventListener("click", () => go(-1));
+    panel.querySelector('[data-cl-pager="next"]')?.addEventListener("click", () => go(1));
   }
 
   protected fail() {

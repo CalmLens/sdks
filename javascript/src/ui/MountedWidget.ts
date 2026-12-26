@@ -1,5 +1,6 @@
 import { nothing, render, type TemplateResult } from "lit-html";
 import type { WidgetIcons } from "./Icons";
+import { templateHtml } from "./ServerHtml";
 import type { SiteTheme, SiteThemeFont } from "./SiteTheme";
 import { syncUploaderTheme, uploaderThemeKey } from "./UploaderTheme";
 
@@ -18,11 +19,40 @@ export interface WidgetHandle<O> {
   destroy(): void;
 }
 
+/**
+ * How the server writes dates when it isn't told the page's language. It can't know the visitor's
+ * time zone, and the browser hydrates the same HTML, so both start from these.
+ */
+export const SERVER_LOCALE = "en-US";
+export const SERVER_TIME_ZONE = "UTC";
+
+/** Stands in for the element when there's no page to draw in, only HTML to make. */
+export class ServerRoot {
+  /** Keeps TypeScript from taking an element, which also has a `lang`, for one of these. */
+  protected readonly server = true;
+
+  constructor(
+    /** The language of the page the HTML is for. */
+    readonly lang?: string,
+  ) {}
+
+  /** For a constructor that takes an element, and checks for this one before it uses it. */
+  static element(lang?: string): HTMLElement {
+    return new ServerRoot(lang) as unknown as HTMLElement;
+  }
+
+  static is(root: unknown): root is ServerRoot {
+    return root instanceof ServerRoot;
+  }
+}
+
 /** A widget drawn into an element of the page, from its options and its own state. */
 export abstract class MountedWidget<O extends WidgetLook> implements WidgetHandle<O> {
   protected options: O;
   protected destroyed = false;
-  readonly #before: Comment;
+  /** Whether this only makes HTML: it has no element, and nothing it does may reach outside. */
+  protected readonly server: boolean;
+  readonly #before!: Comment;
   #themeKey = "";
   #stopTheme: (() => void) | undefined;
 
@@ -32,6 +62,8 @@ export abstract class MountedWidget<O extends WidgetLook> implements WidgetHandl
     options: O,
   ) {
     this.options = options;
+    this.server = ServerRoot.is(root);
+    if (this.server) return;
     root.setAttribute("data-cl-widget", name);
     // A marker of this widget's own, so mounting again on the same element starts afresh.
     this.#before = root.ownerDocument.createComment("");
@@ -61,23 +93,37 @@ export abstract class MountedWidget<O extends WidgetLook> implements WidgetHandl
     this.root.replaceChildren();
   }
 
+  /** The widget as it's first drawn, for a server to send. */
+  html(): string {
+    const template = this.template();
+    return template === nothing ? "" : templateHtml(template as TemplateResult);
+  }
+
   protected abstract template(): TemplateResult | typeof nothing;
 
   protected optionsChanged(_previous: O): void {}
 
   protected render(): void {
-    if (!this.destroyed) render(this.template(), this.root, { renderBefore: this.#before });
+    if (!this.destroyed && !this.server)
+      render(this.template(), this.root, { renderBefore: this.#before });
   }
 
   /** The language of the page around the widget, for dates. */
   protected get locale(): string | undefined {
-    const lang = this.root.closest("[lang]")?.getAttribute("lang");
+    const lang = ServerRoot.is(this.root)
+      ? (this.root.lang ?? SERVER_LOCALE)
+      : this.root.closest("[lang]")?.getAttribute("lang");
     if (!lang) return undefined;
     try {
       return Intl.getCanonicalLocales(lang)[0];
     } catch {
       return undefined;
     }
+  }
+
+  /** The visitor's time zone, unless this is the server. */
+  protected get timeZone(): string | undefined {
+    return this.server ? SERVER_TIME_ZONE : undefined;
   }
 
   #syncTheme(): void {

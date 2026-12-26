@@ -12,13 +12,18 @@ import type {
 import type { WidgetIcons } from "../ui/Icons";
 import { mergeIcons } from "../ui/Icons";
 import type { ReviewsMessages } from "../ui/reviews/Messages";
-import { type ReviewsInitialPage, renderReviewsPreview } from "../ui/reviews/Preview";
+import {
+  type ReviewsInitialPage,
+  type ReviewsPreviewOptions,
+  renderReviewsPreview,
+} from "../ui/reviews/Preview";
 import {
   createReviewsWidget,
   type ReviewsTokenSource,
   type ReviewsWidget,
   type ReviewsWidgetOptions,
 } from "../ui/reviews/Widget";
+import { serverTheme } from "../ui/ServerTheme";
 import { useCalmLensProvided } from "../ui/VueContext";
 
 const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
@@ -26,15 +31,19 @@ const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
 export const CalmLensReviewsPreview = /* @__PURE__ */ defineComponent({
   name: "CalmLensReviewsPreview",
   props: {
-    page: { type: Object as PropType<ReviewsInitialPage>, required: true as const },
+    /** Without one, it says it's loading. */
+    page: /* @__PURE__ */ optional(Object as PropType<ReviewsInitialPage>),
     messages: /* @__PURE__ */ optional(Object as PropType<Partial<ReviewsMessages>>),
     icons: /* @__PURE__ */ optional(Object as PropType<WidgetIcons>),
+    /** The widget's other options, such as its heading level. */
+    options: /* @__PURE__ */ optional(Object as PropType<ReviewsPreviewOptions>),
   },
   setup(props) {
     return () =>
       h("div", {
         "data-cl-widget": "reviews",
-        innerHTML: renderReviewsPreview(props.page, props.messages, props.icons),
+        ...serverTheme(props.page?.thread.settings ?? {}),
+        innerHTML: renderReviewsPreview(props.page, props.messages, props.icons, props.options),
       });
   },
 });
@@ -151,7 +160,6 @@ export const CalmLensReviews = /* @__PURE__ */ defineComponent({
     return () => {
       const showing =
         !loaded.value &&
-        initial.page &&
         initial.projectId === props.projectId &&
         initial.namespace === props.namespace &&
         initial.thread === props.thread &&
@@ -160,9 +168,10 @@ export const CalmLensReviews = /* @__PURE__ */ defineComponent({
         showing
           ? h(CalmLensReviewsPreview, {
               ...attrs,
-              page: initial.page!,
+              page: initial.page,
               messages: props.messages,
-              icons: props.icons,
+              icons: options().icons,
+              options: options(),
             })
           : null,
         h("div", {

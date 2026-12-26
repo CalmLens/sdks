@@ -9,6 +9,7 @@ import {
 } from "vue";
 import { mergeIcons } from "./Icons";
 import type { WidgetHandle, WidgetLook } from "./MountedWidget";
+import { serverTheme } from "./ServerTheme";
 import { type CalmLensVueProvidedOptions, useCalmLensProvided } from "./VueContext";
 
 /**
@@ -90,7 +91,9 @@ export const createWidgetComponent = <
           ]),
         ),
       );
-      const innerHTML = preview?.(options()) ?? "";
-      return () => h("div", { ref: root, "data-cl-widget": name, innerHTML });
+      const first = options();
+      const innerHTML = preview?.(first) ?? "";
+      const theme = serverTheme(first);
+      return () => h("div", { ref: root, "data-cl-widget": name, ...theme, innerHTML });
     },
   }) as unknown as DefineComponent<O, Pick<W, M>>;

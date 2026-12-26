@@ -3,6 +3,7 @@ import {
   PHOTO_EDITOR_OPTION_NAMES,
   type PhotoEditorOptions,
   type PhotoEditorWidget,
+  renderPhotoEditorPreview,
 } from "../ui/photos/Widget";
 import { withUploadDefaults } from "../ui/UploadDefaults";
 import { createWidgetComponent } from "../ui/VueWidget";
@@ -22,4 +23,5 @@ export const CalmLensPhotoEditor = /* @__PURE__ */ createWidgetComponent<
   create: createPhotoEditor,
   methods: ["openPicker"],
   provide: withUploadDefaults,
+  preview: renderPhotoEditorPreview,
 });

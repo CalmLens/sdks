@@ -66,16 +66,19 @@ export const CalmLensReviews = /* @__PURE__ */ forwardRef<
     icons: mergeIcons(ctx?.icons, rawOptions.icons),
   };
 
-  const [preview, setPreview] = useState(
-    () =>
-      initialPage && {
-        page: initialPage,
-        projectId: props.projectId,
-        namespace: props.namespace,
-        thread: props.thread,
-        sort: props.sort,
-      },
-  );
+  // Without a page, it says it's loading
+  const [preview, setPreview] = useState<
+    | (Pick<typeof props, "projectId" | "namespace" | "thread" | "sort"> & {
+        page: typeof initialPage;
+      })
+    | undefined
+  >(() => ({
+    page: initialPage,
+    projectId: props.projectId,
+    namespace: props.namespace,
+    thread: props.thread,
+    sort: props.sort,
+  }));
   const showing =
     preview &&
     preview.projectId === props.projectId &&
@@ -133,6 +136,7 @@ export const CalmLensReviews = /* @__PURE__ */ forwardRef<
           page={preview.page}
           messages={effectiveOptions.messages}
           icons={effectiveOptions.icons}
+          options={effectiveOptions}
           unstyled
           styleNonce={styleNonce ?? ctx?.styleNonce}
           className={className}

@@ -1,11 +1,13 @@
+import { type AttachableWidget, createElementWidget } from "../ui/Attach";
+import { renderChatPreview } from "../ui/chat/Preview";
 import {
   CHAT_OPTION_NAMES,
   type ChatOptions,
   type ChatWidget,
   createChat,
 } from "../ui/chat/Widget";
-import type { CustomElementAttributes } from "../ui/ElementUtils";
 import { createWidgetElement } from "../ui/ElementWidget";
+import { serverRoot } from "../ui/ServerTheme";
 
 /**
  * `<calmlens-chat>`. A conversation: its messages, and a box to write one. It shows what
@@ -25,16 +27,12 @@ export const CalmLensChatElement = /* @__PURE__ */ createWidgetElement<
 });
 export type CalmLensChatElement = InstanceType<typeof CalmLensChatElement>;
 
-if (typeof customElements !== "undefined" && !customElements.get("calmlens-chat"))
-  customElements.define("calmlens-chat", CalmLensChatElement);
-
-declare global {
-  interface HTMLElementTagNameMap {
-    "calmlens-chat": CalmLensChatElement;
-  }
-  namespace JSX {
-    interface IntrinsicElements {
-      "calmlens-chat": CustomElementAttributes<Partial<ChatOptions>>;
-    }
-  }
-}
+/** A conversation, for `attach`. */
+export const chatWidget: AttachableWidget<ChatOptions, CalmLensChatElement> =
+  /* @__PURE__ */ createElementWidget({
+    name: "chat",
+    element: CalmLensChatElement,
+    optionNames: CHAT_OPTION_NAMES,
+    preview: renderChatPreview,
+    root: (options) => serverRoot("chat", options),
+  });

@@ -8,7 +8,8 @@ export const CHAT_RULES = `
 [data-cl-part="chat-frame"] { position: relative; flex: 1; min-block-size: 0; }
 [data-cl-part="chat-log"] {
   block-size: 100%; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none;
-  display: flex; flex-direction: column; padding: 4px;
+  /* It starts from the end, with no script to scroll it there. */
+  display: flex; flex-direction: column-reverse; padding: 4px;
 }
 /* The newest message sits by the message box, even in a short conversation. */
 [data-cl-part="chat-scroll"] { margin-block-start: auto; }

@@ -23,7 +23,7 @@
     resolveMessages,
     widgetButtons,
   } from "../ui/media.js";
-  import { renderViewerPreview } from "../ui/ServerPreview.js";
+  import { renderViewerPreview } from "../ui/viewers/index.js";
   import { getCalmLensContext } from "./context.js";
   import Icon from "./Icon.svelte";
 

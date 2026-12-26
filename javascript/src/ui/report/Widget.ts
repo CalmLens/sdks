@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit-html";
 import { live } from "lit-html/directives/live.js";
-import { MountedWidget, type WidgetHandle, type WidgetLook } from "../MountedWidget";
+import { MountedWidget, ServerRoot, type WidgetHandle, type WidgetLook } from "../MountedWidget";
 import { buttonTemplate } from "../WidgetTemplates";
 import { errorText, mergeText } from "../WidgetText";
 import { DEFAULT_REPORT_MESSAGES, type ReportMessages } from "./Messages";
@@ -75,7 +75,7 @@ class ReportDialog<S>
   extends MountedWidget<ReportDialogOptions<S>>
   implements ReportDialogWidget<S>
 {
-  readonly #id = `calmlens-report-${++nextId}`;
+  readonly #id = `calmlens-report-${this.server ? "server" : ++nextId}`;
   #subject: S | undefined;
   #reason = "";
   #note = "";
@@ -186,6 +186,7 @@ class ReportDialog<S>
     return html`
       <form
         data-cl-part="report-form"
+        method=${this.server ? "dialog" : nothing}
         novalidate
         @submit=${(event: SubmitEvent) => {
           event.preventDefault();
@@ -248,9 +249,13 @@ class ReportDialog<S>
 
   protected template(): TemplateResult {
     const text = this.#text;
+    // Only a script can open it as a modal, so the server draws one: over the page, on a backdrop.
+    const drawn = this.server && Boolean(this.options.open);
     return html`
+      ${drawn ? html`<div data-cl-part="report-backdrop"></div>` : nothing}
       <dialog
         data-cl-part="report-dialog"
+        ?open=${drawn}
         aria-labelledby=${this.#id}
         @close=${() => {
           this.#session++;
@@ -280,3 +285,8 @@ export const createReportDialog = <S = unknown>(
   root: HTMLElement,
   options: ReportDialogOptions<S> = {},
 ): ReportDialogWidget<S> => new ReportDialog<S>(root, options).mount();
+
+/** The dialog, closed or `open`, until it mounts. */
+export const renderReportDialogPreview = <S = unknown>(
+  options: ReportDialogOptions<S> = {},
+): string => new ReportDialog<S>(ServerRoot.element(), options).html();

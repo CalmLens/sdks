@@ -57,8 +57,7 @@
       initial.projectId === partitioned.widgetOptions.projectId &&
       initial.namespace === partitioned.widgetOptions.namespace &&
       initial.thread === partitioned.widgetOptions.thread &&
-      initial.sort === partitioned.widgetOptions.sort &&
-      initial.page,
+      initial.sort === partitioned.widgetOptions.sort,
   );
   let root: HTMLElement | undefined = $state();
   let widget: CommentsWidget | undefined;
@@ -86,8 +85,9 @@
 
 {#if preview}
   <CalmLensCommentsPreview
-    page={preview}
+    page={initial.page}
     messages={partitioned.widgetOptions.messages}
+    options={partitioned.widgetOptions}
     class={className}
     style={styleAttr}
   />

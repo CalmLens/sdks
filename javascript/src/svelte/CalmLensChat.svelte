@@ -5,9 +5,10 @@
     type ChatOptions,
     type ChatWidget,
     createChat,
+    renderChatPreview,
   } from "../ui/chat/index.js";
   import { mergeIcons } from "../ui/Icons.js";
-  import { renderChatPreview } from "../ui/ServerPreview.js";
+  import { serverTheme, styleText } from "../ui/ServerTheme.js";
   import { getCalmLensContext } from "./context.js";
 
   const OPTION_NAMES: ReadonlySet<string> = new Set(CHAT_OPTION_NAMES);
@@ -32,6 +33,10 @@
   });
 
   const preview = untrack(() => renderChatPreview(parts.options));
+  const { style: themeStyle, ...scheme } = untrack(() => serverTheme(parts.options));
+  const style = $derived(
+    [styleText(themeStyle), parts.attributes.style].filter(Boolean).join(";") || undefined,
+  );
   let root: HTMLElement | undefined = $state();
   let widget: ChatWidget | undefined;
 
@@ -57,4 +62,4 @@
   });
 </script>
 
-<div {...parts.attributes} bind:this={root} data-cl-widget="chat">{@html preview}</div>
+<div {...scheme} {...parts.attributes} {style} bind:this={root} data-cl-widget="chat">{@html preview}</div>

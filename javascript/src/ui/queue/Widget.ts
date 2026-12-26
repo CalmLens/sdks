@@ -1,7 +1,8 @@
 import { html, nothing, type TemplateResult } from "lit-html";
 import { live } from "lit-html/directives/live.js";
+import { formatDateTime } from "../DateTime";
 import { formatMessage } from "../Messages";
-import { MountedWidget, type WidgetHandle, type WidgetLook } from "../MountedWidget";
+import { MountedWidget, ServerRoot, type WidgetHandle, type WidgetLook } from "../MountedWidget";
 import { isSafeMediaUrl } from "../SafeUrl";
 import { buttonTemplate } from "../WidgetTemplates";
 import { errorText, mergeText } from "../WidgetText";
@@ -23,6 +24,8 @@ export interface ReviewQueueVerdict {
 export interface ReviewQueueOptions extends WidgetLook {
   /** Reads waiting items from your server, oldest first. Check there that the caller is a reviewer. */
   load: (cursor?: string) => Promise<ReviewQueuePage>;
+  /** The first page, if your server has read it already. The widget starts from it, not `load`. */
+  initialPage?: ReviewQueuePage;
   /** Records a decision through your server. An error keeps the item and shows its message. */
   onDecide: (item: ReviewQueueItem, verdict: ReviewQueueVerdict) => void | Promise<void>;
   /** The decisions reviewers can make. Defaults to all four. */
@@ -37,6 +40,7 @@ export interface ReviewQueueOptions extends WidgetLook {
 
 export const REVIEW_QUEUE_OPTION_NAMES = [
   "load",
+  "initialPage",
   "onDecide",
   "decisions",
   "coverMedia",
@@ -65,8 +69,11 @@ const READ_AHEAD = 3;
 
 let nextId = 0;
 
+/** First pages someone has worked on, which are out of date for a widget mounted later. */
+const usedPages = new WeakSet<ReviewQueuePage>();
+
 class ReviewQueue extends MountedWidget<ReviewQueueOptions> implements ReviewQueueWidget {
-  readonly #id = `calmlens-queue-${++nextId}`;
+  readonly #id = `calmlens-queue-${this.server ? "server" : ++nextId}`;
   #items: ReviewQueueItem[] = [];
   /** Decided here, in case a page read at the same time still has them. */
   readonly #decided = new Set<string>();
@@ -80,14 +87,23 @@ class ReviewQueue extends MountedWidget<ReviewQueueOptions> implements ReviewQue
   #revealed = false;
   #announcement = "";
   #session = 0;
+  /** Whether it has a page to start from. */
+  #started = false;
 
   constructor(root: HTMLElement, options: ReviewQueueOptions) {
     super(root, "queue", options);
+    const { initialPage } = options;
+    if (initialPage && !usedPages.has(initialPage)) {
+      this.#items = [...initialPage.items];
+      this.#cursor = initialPage.nextCursor ?? undefined;
+      this.#started = true;
+    } else this.#loading = this.server;
   }
 
   override mount(): this {
     super.mount();
-    void this.reload();
+    if (!this.#started) void this.reload();
+    else if (this.#cursor && this.#items.length < READ_AHEAD) void this.#load();
     return this;
   }
 
@@ -168,6 +184,7 @@ class ReviewQueue extends MountedWidget<ReviewQueueOptions> implements ReviewQue
       if (session !== this.#session) return;
       this.#deciding = undefined;
       this.#decided.add(item.id);
+      if (this.options.initialPage) usedPages.add(this.options.initialPage);
       this.#items = this.#items.filter(({ id }) => id !== item.id);
       this.#advance(text.decided);
     } catch (error) {
@@ -188,11 +205,7 @@ class ReviewQueue extends MountedWidget<ReviewQueueOptions> implements ReviewQue
 
   #date(value: Date | string | number): string {
     const date = new Date(value);
-    return Number.isNaN(date.getTime())
-      ? ""
-      : new Intl.DateTimeFormat(this.locale, { dateStyle: "medium", timeStyle: "short" }).format(
-          date,
-        );
+    return Number.isNaN(date.getTime()) ? "" : formatDateTime(date, this.locale, this.timeZone);
   }
 
   #content(item: ReviewQueueItem, text: ReviewQueueMessages): TemplateResult {
@@ -345,3 +358,9 @@ export const createReviewQueue = (
   root: HTMLElement,
   options: ReviewQueueOptions,
 ): ReviewQueueWidget => new ReviewQueue(root, options).mount();
+
+/** `initialPage`'s first item, or that the queue is loading, until the widget mounts. */
+export const renderReviewQueuePreview = (
+  options: Partial<ReviewQueueOptions>,
+  { lang }: { lang?: string } = {},
+): string => new ReviewQueue(ServerRoot.element(lang), options as ReviewQueueOptions).html();

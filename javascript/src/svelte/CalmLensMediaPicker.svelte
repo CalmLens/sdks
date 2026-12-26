@@ -8,8 +8,9 @@
     MEDIA_PICKER_OPTION_NAMES,
     type MediaPicker,
     type MediaPickerOptions,
+    renderPickerPreview,
   } from "../ui/picker/index.js";
-  import { renderPickerPreview } from "../ui/ServerPreview.js";
+  import { serverTheme, styleText } from "../ui/ServerTheme.js";
   import { getCalmLensContext } from "./context.js";
 
   const OPTION_NAMES: ReadonlySet<string> = new Set(MEDIA_PICKER_OPTION_NAMES);
@@ -42,6 +43,8 @@
     return { pickerOptions, dom };
   });
 
+  const { style: themeStyle, ...scheme } = untrack(() => serverTheme(partitioned.pickerOptions));
+  const style = $derived([styleText(themeStyle), styleAttr].filter(Boolean).join(";") || undefined);
   const preview = untrack(() => renderPickerPreview(partitioned.pickerOptions));
   let root: HTMLElement | undefined = $state();
   let picker: MediaPicker | undefined;
@@ -69,6 +72,6 @@
   });
 </script>
 
-<div {...partitioned.dom} bind:this={root} class={className} style={styleAttr} data-cl-widget="picker">
+<div {...scheme} {...partitioned.dom} bind:this={root} class={className} {style} data-cl-widget="picker">
   {@html preview}
 </div>

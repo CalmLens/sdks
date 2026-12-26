@@ -3,6 +3,7 @@ import {
   REVIEW_QUEUE_OPTION_NAMES,
   type ReviewQueueOptions,
   type ReviewQueueWidget,
+  renderReviewQueuePreview,
 } from "../ui/queue/Widget";
 import { createWidgetComponent } from "../ui/VueWidget";
 
@@ -21,4 +22,5 @@ export const CalmLensReviewQueue = /* @__PURE__ */ createWidgetComponent<
   booleans: ["coverMedia"],
   create: createReviewQueue,
   methods: ["reload"],
+  preview: renderReviewQueuePreview,
 });

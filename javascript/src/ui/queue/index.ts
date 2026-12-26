@@ -8,4 +8,5 @@ export {
   type ReviewQueuePage,
   type ReviewQueueVerdict,
   type ReviewQueueWidget,
+  renderReviewQueuePreview,
 } from "./Widget";

@@ -18,7 +18,6 @@ import { mergeIcons } from "../ui/Icons";
 import { useCalmLensContext } from "../ui/ReactContext";
 import { viewerSheets } from "../ui/ReactStyleSheets";
 import { WidgetStyles } from "../ui/ReactStyles";
-import { renderViewerPreview } from "../ui/ServerPreview";
 import {
   ASSET_VIEWERS,
   type AssetViewer,
@@ -28,6 +27,7 @@ import {
   type SpreadsheetViewerOptions,
   type TextViewerOptions,
 } from "../ui/viewers";
+import { renderViewerPreview } from "../ui/viewers/Preview";
 import { splitViewerProps } from "./Options";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;

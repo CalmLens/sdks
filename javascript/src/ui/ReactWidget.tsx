@@ -16,6 +16,7 @@ import type { WidgetHandle, WidgetLook } from "./MountedWidget";
 import { type CalmLensContextValue, useCalmLensContext } from "./ReactContext";
 import { WidgetStyles } from "./ReactStyles";
 import type { StyleSheetEntry } from "./ReactStyleTags";
+import { serverTheme } from "./ServerTheme";
 
 export type WidgetProps<O> = O &
   Omit<HTMLAttributes<HTMLDivElement>, "children" | keyof O> & {
@@ -62,9 +63,10 @@ export const createWidgetComponent = <
     for (const [key, value] of Object.entries(props)) {
       if (value !== undefined) (names.has(key) ? given : rest)[key] = value;
     }
-    const { unstyled, styleNonce, ...attributes } = rest as {
+    const { unstyled, styleNonce, style, ...attributes } = rest as {
       unstyled?: boolean;
       styleNonce?: string;
+      style?: CSSProperties;
     };
     const look = given as WidgetLook;
     const options = {
@@ -78,9 +80,16 @@ export const createWidgetComponent = <
     const widget = useRef<W>(undefined);
     const latest = useRef(options);
     const isNew = useRef(true);
-    // The mounted widget owns what's inside from then on. React sets it again for a new object, even
-    // with the same HTML, so this one is kept.
-    const [html] = useState(() => ({ __html: preview?.(options) ?? "" }));
+    // The mounted widget owns what's inside, and its theme, from then on. React sets the HTML again
+    // for a new object, even with the same HTML, so this one is kept.
+    const [{ html, scheme, themeStyle }] = useState(() => {
+      const { style, ...first } = serverTheme(options);
+      return {
+        html: { __html: preview?.(options) ?? "" },
+        scheme: first,
+        themeStyle: style as CSSProperties | undefined,
+      };
+    });
 
     useImperativeHandle(ref, () => {
       const handle = {} as Pick<W, M>;
@@ -111,7 +120,14 @@ export const createWidgetComponent = <
     return (
       <>
         <WidgetStyles sheets={sheets} unstyled={unstyled} nonce={styleNonce} />
-        <div {...attributes} ref={root} dangerouslySetInnerHTML={html} data-cl-widget={name} />
+        <div
+          {...scheme}
+          {...attributes}
+          ref={root}
+          style={themeStyle ? { ...themeStyle, ...style } : style}
+          dangerouslySetInnerHTML={html}
+          data-cl-widget={name}
+        />
       </>
     );
   });

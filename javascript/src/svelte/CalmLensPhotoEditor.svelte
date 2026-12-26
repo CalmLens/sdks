@@ -7,7 +7,9 @@
     PHOTO_EDITOR_OPTION_NAMES,
     type PhotoEditorOptions,
     type PhotoEditorWidget,
+    renderPhotoEditorPreview,
   } from "../ui/photos/index.js";
+  import { serverTheme, styleText } from "../ui/ServerTheme.js";
   import { getCalmLensContext } from "./context.js";
 
   const OPTION_NAMES: ReadonlySet<string> = new Set(PHOTO_EDITOR_OPTION_NAMES);
@@ -32,6 +34,11 @@
     return { options, attributes };
   });
 
+  const preview = untrack(() => renderPhotoEditorPreview(parts.options));
+  const { style: themeStyle, ...scheme } = untrack(() => serverTheme(parts.options));
+  const style = $derived(
+    [styleText(themeStyle), parts.attributes.style].filter(Boolean).join(";") || undefined,
+  );
   let root: HTMLElement | undefined = $state();
   let widget: PhotoEditorWidget | undefined;
 
@@ -53,4 +60,4 @@
   });
 </script>
 
-<div {...parts.attributes} bind:this={root} data-cl-widget="photos"></div>
+<div {...scheme} {...parts.attributes} {style} bind:this={root} data-cl-widget="photos">{@html preview}</div>

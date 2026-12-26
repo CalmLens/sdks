@@ -28,7 +28,7 @@ export {
   formatReviewsMessage,
   resolveReviewsMessages,
 } from "./Messages";
-export type { ReviewsInitialPage } from "./Preview";
+export type { ReviewsInitialPage, ReviewsPreviewOptions } from "./Preview";
 export { renderReviewsPreview } from "./Preview";
 export { REVIEWS_STYLES } from "./Styles";
 export {

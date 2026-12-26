@@ -11,6 +11,7 @@ import {
   watch,
 } from "vue";
 import type { ComposerMessages } from "../ui/composer/Messages";
+import { renderComposerPreview } from "../ui/composer/Preview";
 import {
   type ComposerBundleStart,
   type ComposerOptions,
@@ -20,7 +21,7 @@ import {
   createComposer,
 } from "../ui/composer/Widget";
 import { mergeIcons, type WidgetIcons } from "../ui/Icons";
-import { renderComposerPreview } from "../ui/ServerPreview";
+import { serverTheme } from "../ui/ServerTheme";
 import type { SiteTheme, SiteThemeFont } from "../ui/SiteTheme";
 import type { UploadControllerOptions } from "../ui/UploadController";
 import { hasVueListener, useCalmLensProvided } from "../ui/VueContext";
@@ -149,7 +150,9 @@ export const CalmLensComposer = /* @__PURE__ */ defineComponent({
       clear: () => composer?.clear(),
       focus: () => composer?.focus(),
     });
-    const innerHTML = renderComposerPreview(options());
-    return () => h("div", { ref: root, "data-cl-widget": "composer", innerHTML });
+    const first = options();
+    const innerHTML = renderComposerPreview(first);
+    const theme = serverTheme(first);
+    return () => h("div", { ref: root, "data-cl-widget": "composer", ...theme, innerHTML });
   },
 });

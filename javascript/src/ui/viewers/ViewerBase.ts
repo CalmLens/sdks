@@ -1,5 +1,6 @@
-import { type Child, el } from "../Dom";
+import { type Child, el, pageDraw } from "../Dom";
 import type { ViewerOptions } from "./ViewerAsset";
+import { drawNotice } from "./ViewerContent";
 import { resolveViewerMessages, type ViewerMessages } from "./ViewerMessages";
 import { ViewerUrls } from "./ViewerUrls";
 
@@ -126,16 +127,11 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
 
   /** A notice in place of the content, announced to screen readers. */
   protected notice(message: string, ...children: Child[]): HTMLElement {
-    return el("div", { "data-cl-part": "viewer-notice", role: "status" }, [
-      el("p", {}, [message]),
-      ...children,
-    ]);
+    return drawNotice(pageDraw, message, ...children);
   }
 
   /** The loading notice, shown until the content arrives. */
   protected loadingNotice(): HTMLElement {
-    return el("div", { "data-cl-part": "viewer-notice", role: "status" }, [
-      el("p", {}, [this.messages.loading]),
-    ]);
+    return this.notice(this.messages.loading);
   }
 }

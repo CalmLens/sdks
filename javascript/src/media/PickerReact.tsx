@@ -22,6 +22,7 @@ import { useCalmLensContext } from "../ui/ReactContext";
 import { pickerSheets } from "../ui/ReactStyleSheets";
 import { WidgetStyles } from "../ui/ReactStyles";
 import { renderPickerPreview } from "../ui/ServerPreview";
+import { serverTheme } from "../ui/ServerTheme";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
@@ -74,7 +75,14 @@ export const CalmLensMediaPicker = /* @__PURE__ */ forwardRef<
   const skipFirstUpdate = useRef(true);
   const latest = useRef(effectiveOptions);
   // Freeze the initial HTML. The mounted widget owns subsequent updates.
-  const [preview] = useState(() => renderPickerPreview(effectiveOptions));
+  const [{ html, scheme, themeStyle }] = useState(() => {
+    const { style, ...first } = serverTheme(effectiveOptions);
+    return {
+      html: { __html: renderPickerPreview(effectiveOptions) },
+      scheme: first,
+      themeStyle: style as CSSProperties | undefined,
+    };
+  });
 
   useImperativeHandle(
     ref,
@@ -117,9 +125,11 @@ export const CalmLensMediaPicker = /* @__PURE__ */ forwardRef<
     <>
       <WidgetStyles sheets={pickerSheets} unstyled={unstyled} nonce={styleNonce} />
       <div
+        {...scheme}
         {...attributes}
         ref={root}
-        dangerouslySetInnerHTML={{ __html: preview }}
+        style={themeStyle ? { ...themeStyle, ...attributes.style } : attributes.style}
+        dangerouslySetInnerHTML={html}
         className={className}
         data-cl-widget="picker"
       />

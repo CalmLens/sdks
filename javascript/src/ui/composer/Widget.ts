@@ -15,8 +15,14 @@ import type {
   UploadItem,
 } from "../UploadController";
 import { syncUploaderTheme, uploaderThemeKey } from "../UploaderTheme";
-import { type ComposerMessages, formatComposerMessage, resolveComposerMessages } from "./Messages";
-import { type ComposerAttachmentItem, composerTemplate } from "./View";
+import { type ComposerMessages, resolveComposerMessages } from "./Messages";
+import {
+  type ComposerAttachmentItem,
+  composerAttachmentProps,
+  composerOptionProps,
+  composerTemplate,
+  DEFAULT_ACCEPT,
+} from "./View";
 
 export interface ComposerAttachment {
   file: File;
@@ -141,8 +147,6 @@ export interface ComposerWidget {
   focus(): void;
   destroy(): void;
 }
-
-const DEFAULT_ACCEPT = "image/*,video/*";
 
 const isFileRejection = (code: string | undefined) => Boolean(code?.startsWith("file/"));
 
@@ -703,32 +707,17 @@ class ComposerWidgetView implements ComposerWidget {
 
     render(
       composerTemplate({
+        ...composerOptionProps(o, m),
         value: this.#value,
-        label: o.label ?? m.label,
-        placeholder: o.placeholder ?? m.placeholder,
-        rows: o.rows ?? 3,
-        maxLength: o.maxLength,
-        submitOnEnter: o.submitOnEnter,
-        disabled: o.disabled,
         busy: this.#busy,
-        submitLabel: o.submitLabel ?? m.submit,
-        submittingLabel: m.submitting,
-        cancelLabel: o.cancelLabel ?? (o.onCancel ? m.cancel : undefined),
         error: this.#error,
         errorId: this.#errorId,
-        icons: o.icons,
         attachments: attachmentsEnabled
           ? {
-              enabled: true,
+              ...composerAttachmentProps(o, m),
               items: mappedItems,
               canAdd: !multiple || mappedItems.length < maxFiles,
               busy: this.#attaching,
-              accept: o.accept ?? DEFAULT_ACCEPT,
-              multiple,
-              attachLabel: m.attach,
-              uploadingLabel: m.attachmentUploading,
-              removeLabel: (name) => formatComposerMessage(m.attachmentRemove, { name }),
-              retryLabel: (name) => formatComposerMessage(m.attachmentRetry, { name }),
               onAddFiles: (files) => {
                 void this.#addFiles(files);
               },

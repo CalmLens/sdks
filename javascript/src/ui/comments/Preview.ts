@@ -1,52 +1,40 @@
 // Read-only HTML preview for CalmLens Comments; no browser runtime or API access required.
-// Only static markup is trusted. Escape every value, including translated labels and URLs.
-import { escapeHtml } from "../EscapeHtml";
-import type { WidgetPost } from "./Api";
-import { type CommentsMessages, formatCommentsMessage, resolveCommentsMessages } from "./Messages";
+import type { WidgetPost, WidgetPostPage } from "./Api";
+import type { CommentsMessages } from "./Messages";
+import { type CommentsWidgetOptions, commentsPreviewHtml } from "./Widget";
 
-interface PublicPost extends Pick<WidgetPost, "id" | "body"> {
-  author: { name: string };
+interface PublicPost
+  extends Partial<Omit<WidgetPost, "id" | "body" | "author" | "status" | "replies">> {
+  id: string;
+  body: string | null;
+  author: { name: string; avatarUrl?: string | null };
   status: string;
   replies?: readonly PublicPost[];
 }
 
-/** A public first page, read without an author's session. */
+/** A public first page, read without an author's session. Pass all of it to show all of it. */
 export interface CommentsInitialPage {
-  thread: { postCount: number; status?: string };
+  thread: {
+    postCount: number;
+    status?: string;
+    settings?: Partial<WidgetPostPage["thread"]["settings"]>;
+  };
   posts: readonly PublicPost[];
+  nextCursor?: string | null;
 }
 
-export function renderCommentsPreview(
-  page: CommentsInitialPage,
+/** The options that change how the first page looks. */
+export type CommentsPreviewOptions = Pick<
+  Partial<CommentsWidgetOptions>,
+  "thread" | "sort" | "headingLevel" | "icons" | "getToken" | "tokenUrl" | "onSignInRequest"
+> & {
+  /** The page's language, for its dates. */
+  lang?: string;
+};
+
+/** A thread's first page, or without one, that it's loading. */
+export const renderCommentsPreview = (
+  page: CommentsInitialPage | undefined,
   messages?: Partial<CommentsMessages>,
-) {
-  const m = resolveCommentsMessages(messages);
-  const count = page.thread.postCount;
-  const heading =
-    count === 1 ? m.commentCountOne : formatCommentsMessage(m.commentCount, { count });
-  const list = (posts: readonly PublicPost[], depth: number): string => {
-    const items = posts
-      .map((post) => {
-        const visible =
-          post.body !== null && (post.status === "published" || post.status === "limited");
-        const replies = post.replies?.length ? list(post.replies, depth + 1) : "";
-        if (!visible && !replies) return "";
-        const author = escapeHtml(
-          visible
-            ? post.author.name
-            : post.status === "deleted"
-              ? m.deletedPlaceholder
-              : m.removedPlaceholder,
-        );
-        const body = visible ? `<p data-cl-part="comment-body">${escapeHtml(post.body!)}</p>` : "";
-        return `<li><article data-cl-part="comment" aria-label="${author}" data-cl-comment-id="${escapeHtml(post.id)}" data-cl-status="${escapeHtml(post.status)}"><header data-cl-part="comment-header"><span data-cl-part="comment-author">${author}</span></header>${body}</article>${replies}</li>`;
-      })
-      .join("");
-    return items ? `<ol data-cl-part="comments-list" data-cl-depth="${depth}">${items}</ol>` : "";
-  };
-  const top =
-    page.thread.status === "closed"
-      ? `<p data-cl-part="comments-notice">${escapeHtml(m.closed)}</p>`
-      : `<div data-cl-part="composer" aria-hidden="true"><div data-cl-part="composer-box"><textarea data-cl-part="composer-input" rows="3" placeholder="${escapeHtml(m.composerPlaceholder)}" aria-label="${escapeHtml(m.composerLabel)}" disabled tabindex="-1"></textarea><div data-cl-part="composer-footer"><div data-cl-part="composer-buttons"><span data-cl-button="primary">${escapeHtml(m.post)}</span></div></div></div></div>`;
-  return `<div data-cl-part="comments-content"><div data-cl-part="comments-header"><h2 data-cl-part="comments-title">${escapeHtml(heading)}</h2></div>${top}${list(page.posts, 0)}</div>`;
-}
+  { lang, ...options }: CommentsPreviewOptions = {},
+): string => commentsPreviewHtml({ projectId: "", thread: "", ...options, messages }, page, lang);

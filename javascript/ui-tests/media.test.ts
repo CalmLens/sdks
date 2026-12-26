@@ -13,7 +13,7 @@ import {
   type PickedAsset,
   type PickerPage,
 } from "../src/ui";
-import { attachImage } from "../src/ui/AttachImage";
+import { mountImage } from "../src/ui/ImageWidget";
 import { MEDIA_BINDINGS, type Mounted } from "./media-bindings";
 
 const ASSET = "https://cdn.calmlens.com/v1/assets/proj_1/ast_1";
@@ -109,7 +109,7 @@ const TOP: PickerPage = {
   nextCursor: null,
 };
 
-describe("attachImage", () => {
+describe("mountImage", () => {
   it("shows the asset in an image already on the page, once it has been moderated", async () => {
     const original = globalThis.fetch;
     const answers = [{ moderationPending: true }, { moderationPending: false }];
@@ -125,7 +125,7 @@ describe("attachImage", () => {
     image.className = "portrait";
     const loaded = mock();
     const failed = mock();
-    const attached = attachImage(image, {
+    const attached = mountImage(image, {
       src: ASSET,
       alt: "A cat",
       onLoad: loaded,
@@ -154,26 +154,6 @@ describe("attachImage", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(asked.every((url) => url === `${ASSET}/info`)).toBe(true);
   }, 10_000);
-});
-
-describe("attachImage to another element", () => {
-  it("takes the element's place and styling, and puts it back", () => {
-    const parent = document.createElement("div");
-    parent.innerHTML =
-      '<i></i><div id="portrait" class="round" style="width: 200px"><b>Photo</b></div><u></u>';
-    const element = parent.querySelector("#portrait")!;
-    const attached = attachImage(element, { src: ASSET, alt: "A cat" });
-    expect([...parent.children].map((child) => child.localName)).toEqual(["i", "img", "u"]);
-    expect(parent.children[1]).toBe(attached.image);
-    expect(attached.image.id).toBe("portrait");
-    expect(attached.image.className).toBe("round");
-    expect(attached.image.style.width).toBe("200px");
-    expect(attached.image.getAttribute("src")).toStartWith(ASSET);
-
-    attached.destroy();
-    expect(parent.children[1]).toBe(element);
-    expect(element.textContent).toBe("Photo");
-  });
 });
 
 describe.each(MEDIA_BINDINGS)("CalmLensImage ($name)", (binding) => {

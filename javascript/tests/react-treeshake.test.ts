@@ -331,6 +331,52 @@ describe("SDK tree-shaking", () => {
     }
   });
 
+  test("a build exports only what the source does", async () => {
+    const { esmDir } = await ensureBuiltEsmPackage();
+    // Code two chunks share can otherwise be exported from an entry, under a name like `t`
+    for (const entry of ["ui", "elements"]) {
+      const built = Object.keys(await import(join(esmDir, `${entry}.js`)));
+      const source = Object.keys(await import(`../src/${entry}`));
+      expect(built.sort()).toEqual(source.sort());
+    }
+  });
+
+  test("attaching one widget from calmlens/ui bundles only that widget", async () => {
+    const { esmDir, packageDir } = await ensureBuiltEsmPackage();
+    const external = ["@floating-ui/dom"];
+    const marks = {
+      comments: "Comments by CalmLens",
+      picker: "PickerApi",
+      queue: "decideAgeRestricted",
+      uploader: "UploadController",
+      lit: "litHtmlVersions",
+    };
+    const cases = [
+      { widget: "imageWidget", has: [] },
+      { widget: "uploaderWidget", has: ["uploader"] },
+      { widget: "commentsWidget", has: ["comments", "lit"] },
+    ];
+    for (const { widget, has } of cases) {
+      const code = `import { attach, ${widget} } from "calmlens/ui"; console.log(attach, ${widget});`;
+      const texts = [
+        await bundleWithRolldown(packageDir, code, external),
+        (
+          await bundleEntryImport(join(esmDir, "ui.js"), "calmlens/ui", code, {
+            minify: false,
+            external,
+            splitting: true,
+          })
+        ).text,
+      ];
+      for (const text of texts) {
+        const found = Object.entries(marks).filter(([, mark]) => text.includes(mark));
+        expect({ widget, has: found.map(([name]) => name) }).toEqual({ widget, has });
+        // Only `calmlens/elements` defines elements by being imported
+        expect(text).not.toContain("defineCalmLensElements");
+      }
+    }
+  });
+
   test("builds esm/comments.css with comments styles only", async () => {
     const builtCss = join(SDK_DIR, "esm", "comments.css");
     if (!existsSync(builtCss)) return;

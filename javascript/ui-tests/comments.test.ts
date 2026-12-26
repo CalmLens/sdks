@@ -26,6 +26,7 @@ import {
   type WidgetPost,
 } from "../src/ui";
 import { COMMENTS_STYLES } from "../src/ui/comments/Styles";
+import { formatDateTime } from "../src/ui/DateTime";
 import * as vue from "../src/vue";
 import { author, comment, PROJECT, page, session } from "./comment-fixtures";
 
@@ -877,8 +878,8 @@ describe("<calmlens-comments>", () => {
           }),
       });
       const element = mountElement(api);
-      const end = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-      await within(element).findByText(`msg:restricted-until ${end.format(until)}`);
+      const end = formatDateTime(new Date(until));
+      await within(element).findByText(`msg:restricted-until ${end}`);
       expect(api.sent[0]?.headers.authorization).toBe("Bearer clas_Grace");
       expect(within(element).queryByRole("textbox", { name: "msg:composer" })).toBeNull();
       expect(within(element).queryByRole("button", { name: "msg:reply" })).toBeNull();
@@ -2619,7 +2620,7 @@ describe("framework components", () => {
     expect(root.querySelector('[data-cl-comment-id="cmt_1"]')).toBe(article);
   });
 
-  it("includes a disabled composer placeholder in open server previews and omits it when closed", () => {
+  it("shows a signed-out reader's first page on the server, open or closed", () => {
     const open = document.body.appendChild(document.createElement("div"));
     const closed = document.body.appendChild(document.createElement("div"));
     cleanup = () => {
@@ -2633,14 +2634,9 @@ describe("framework components", () => {
         initialPage: page([comment("cmt_1")]),
       }),
     );
-    expect(within(open).queryByRole("textbox")).toBeNull();
-    const box = within(open).getByRole("textbox", {
-      name: "msg:composer",
-      hidden: true,
-    }) as HTMLTextAreaElement;
-    expect(box.disabled).toBe(true);
-    expect(box.tabIndex).toBe(-1);
-    expect(open.textContent).toContain("msg:post");
+    // The comment box comes with signing in, as it does in the browser
+    expect(within(open).queryByRole("textbox", { hidden: true })).toBeNull();
+    expect(within(open).queryByText("msg:closed")).toBeNull();
 
     closed.innerHTML = renderToString(
       createElement(react.CalmLensComments, {
@@ -3154,7 +3150,7 @@ describe("<calmlens-comments> upgrade, cross-tab sync, and error serialization",
     const widgetRoot = container.querySelector(
       '[data-cl-widget="comments"]:last-child',
     ) as HTMLElement;
-    expect(widgetRoot.style.display).toBe("");
+    await waitFor(() => expect(widgetRoot.style.display).toBe(""));
     expect(widgetRoot.style.marginTop).toBe("12px");
     expect(widgetRoot.style.getPropertyValue("--calmlens-site-primary")).toBe("#0369a1");
     expect(widgetRoot.style.getPropertyValue("--calmlens-site-surface")).toBe("#f1f5f9");

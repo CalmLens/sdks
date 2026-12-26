@@ -3,8 +3,12 @@
   // components wrap it.
   import { onMount, untrack } from "svelte";
   import { mergeIcons, type WidgetIcons } from "../ui/Icons.js";
-  import { renderViewerPreview } from "../ui/ServerPreview.js";
-  import { ASSET_VIEWERS, type AssetViewer, type AssetViewerName } from "../ui/viewers/index.js";
+  import {
+    ASSET_VIEWERS,
+    type AssetViewer,
+    type AssetViewerName,
+    renderViewerPreview,
+  } from "../ui/viewers/index.js";
   import { getCalmLensContext } from "./context.js";
 
   const VIEWER_OPTION_NAMES = new Set<string>([

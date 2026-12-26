@@ -6,9 +6,10 @@
     type ComposerOptions,
     type ComposerWidget,
     createComposer,
+    renderComposerPreview,
   } from "../ui/composer/index.js";
   import { mergeIcons } from "../ui/Icons.js";
-  import { renderComposerPreview } from "../ui/ServerPreview.js";
+  import { serverTheme, styleText } from "../ui/ServerTheme.js";
   import { getCalmLensContext } from "./context.js";
 
   const OPTION_NAMES: ReadonlySet<string> = new Set(COMPOSER_OPTION_NAMES);
@@ -56,6 +57,8 @@
     return { composerOptions, dom };
   });
 
+  const { style: themeStyle, ...scheme } = untrack(() => serverTheme(partitioned.composerOptions));
+  const style = $derived([styleText(themeStyle), styleAttr].filter(Boolean).join(";") || undefined);
   const preview = untrack(() => renderComposerPreview(partitioned.composerOptions));
   let root: HTMLElement | undefined = $state();
   let composer: ComposerWidget | undefined;
@@ -90,6 +93,6 @@
   });
 </script>
 
-<div {...partitioned.dom} bind:this={root} class={className} style={styleAttr} data-cl-widget="composer">
+<div {...scheme} {...partitioned.dom} bind:this={root} class={className} {style} data-cl-widget="composer">
   {@html preview}
 </div>

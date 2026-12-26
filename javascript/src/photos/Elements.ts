@@ -1,11 +1,13 @@
-import type { CustomElementAttributes } from "../ui/ElementUtils";
+import { type AttachableWidget, createElementWidget } from "../ui/Attach";
 import { createWidgetElement } from "../ui/ElementWidget";
 import {
   createPhotoEditor,
   PHOTO_EDITOR_OPTION_NAMES,
   type PhotoEditorOptions,
   type PhotoEditorWidget,
+  renderPhotoEditorPreview,
 } from "../ui/photos/Widget";
+import { serverRoot } from "../ui/ServerTheme";
 
 /**
  * `<calmlens-photo-editor>`. A profile's photos: add, remove and reorder them, with each one
@@ -39,16 +41,12 @@ export const CalmLensPhotoEditorElement = /* @__PURE__ */ createWidgetElement<
 });
 export type CalmLensPhotoEditorElement = InstanceType<typeof CalmLensPhotoEditorElement>;
 
-if (typeof customElements !== "undefined" && !customElements.get("calmlens-photo-editor"))
-  customElements.define("calmlens-photo-editor", CalmLensPhotoEditorElement);
-
-declare global {
-  interface HTMLElementTagNameMap {
-    "calmlens-photo-editor": CalmLensPhotoEditorElement;
-  }
-  namespace JSX {
-    interface IntrinsicElements {
-      "calmlens-photo-editor": CustomElementAttributes<Partial<PhotoEditorOptions>>;
-    }
-  }
-}
+/** The photo editor, for `attach`. */
+export const photoEditorWidget: AttachableWidget<PhotoEditorOptions, CalmLensPhotoEditorElement> =
+  /* @__PURE__ */ createElementWidget({
+    name: "photo-editor",
+    element: CalmLensPhotoEditorElement,
+    optionNames: PHOTO_EDITOR_OPTION_NAMES,
+    preview: renderPhotoEditorPreview,
+    root: (options) => serverRoot("photos", options),
+  });

@@ -5,6 +5,7 @@ import {
   PHOTO_EDITOR_OPTION_NAMES,
   type PhotoEditorOptions,
   type PhotoEditorWidget,
+  renderPhotoEditorPreview,
 } from "../ui/photos/Widget";
 import { photoEditorSheets } from "../ui/ReactStyleSheets";
 import { createWidgetComponent, type WidgetProps } from "../ui/ReactWidget";
@@ -28,4 +29,5 @@ export const CalmLensPhotoEditor = /* @__PURE__ */ createWidgetComponent<
   methods: ["openPicker"],
   sheets: photoEditorSheets,
   provide: withUploadDefaults,
+  preview: renderPhotoEditorPreview,
 });

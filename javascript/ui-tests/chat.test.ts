@@ -72,9 +72,10 @@ it("keeps names, labels and messages as text in the server-rendered chat", () =>
     items: [from("one", { text: hostile, author: { name: hostile } })],
   });
   expect(root.querySelector("img")).toBeNull();
-  expect(within(root).getByRole("log", { name: hostile }).textContent).toBe(
-    `${hostile}:${hostile}`,
-  );
+  // The author, and the message
+  expect(
+    within(within(root).getByRole("log", { name: hostile })).getAllByText(hostile),
+  ).toHaveLength(2);
 });
 
 describe("createChat", () => {

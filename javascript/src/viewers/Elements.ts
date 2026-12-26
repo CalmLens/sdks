@@ -3,9 +3,9 @@
 // render into the page (no shadow DOM), so `calmlens/styles.css` and your own CSS apply.
 
 import type { ViewerClaims } from "../client/CalmLensTypes";
+import { type AttachableWidget, createElementWidget, type ElementOptions } from "../ui/Attach";
 import {
   BaseElement,
-  type CustomElementAttributes,
   claimsAttribute,
   dispatchElementEvent,
   numberAttribute,
@@ -20,11 +20,13 @@ import {
   type AssetViewerName,
   type AssetViewerOptionsByKind,
   type PdfAssetOptions,
+  type SpreadsheetViewerOptions,
   type ViewerAsset,
   type ViewerMessages,
 } from "../ui/viewers";
+import { renderViewerPreview, viewerServerRoot } from "../ui/viewers/Preview";
 
-const PROPERTIES = [
+const VIEWERS_PROPERTIES = [
   "src",
   "label",
   "viewerClaims",
@@ -159,7 +161,7 @@ abstract class ViewerElement<K extends AssetViewerName> extends BaseElement {
   connectedCallback() {
     this.#upgrading = true;
     try {
-      upgradeProperties(this, PROPERTIES);
+      upgradeProperties(this, VIEWERS_PROPERTIES);
     } finally {
       this.#upgrading = false;
     }
@@ -228,33 +230,53 @@ export const defineCalmLensViewerElements = (): void => {
   }
 };
 
-defineCalmLensViewerElements();
+type ViewerPreview = Partial<Omit<SpreadsheetViewerOptions, "src">> & { src?: string };
 
-type CommonViewerAttrs = {
-  src: string;
-  label?: string;
-  "viewer-claims"?: string;
-  viewerClaims?: ViewerClaims;
+/** The server's HTML for each kind, once there's an asset to show, as the elements do. */
+const onServer = (kind: "text" | "document" | "spreadsheet") => {
+  const ready = ({ asset, src, ...options }: ViewerPreview) =>
+    asset && src ? { ...options, asset, src } : undefined;
+  return {
+    preview: (given: ViewerPreview) => {
+      const options = ready(given);
+      return options ? renderViewerPreview(kind, options) : "";
+    },
+    root: (given: ViewerPreview) => {
+      const options = ready(given);
+      return options && viewerServerRoot(kind, options);
+    },
+  };
 };
 
-declare global {
-  interface HTMLElementTagNameMap {
-    "calmlens-text-viewer": CalmLensTextViewerElement;
-    "calmlens-document-viewer": CalmLensDocumentViewerElement;
-    "calmlens-spreadsheet-viewer": CalmLensSpreadsheetViewerElement;
-  }
-  interface HTMLElementEventMap {
-    "calmlens-unavailable": CustomEvent<undefined>;
-  }
-  namespace JSX {
-    interface IntrinsicElements {
-      "calmlens-text-viewer": CustomElementAttributes<CommonViewerAttrs & { text?: string }>;
-      "calmlens-document-viewer": CustomElementAttributes<
-        CommonViewerAttrs & { "initial-page"?: number | string; initialPage?: number }
-      >;
-      "calmlens-spreadsheet-viewer": CustomElementAttributes<
-        CommonViewerAttrs & { "page-size"?: number | string; pageSize?: number; text?: string }
-      >;
-    }
-  }
-}
+/** The text viewer, for `attach`. */
+export const textViewerWidget: AttachableWidget<
+  ElementOptions<CalmLensTextViewerElement, (typeof VIEWERS_PROPERTIES)[number], "src">,
+  CalmLensTextViewerElement
+> = /* @__PURE__ */ createElementWidget({
+  name: "text-viewer",
+  element: CalmLensTextViewerElement,
+  optionNames: VIEWERS_PROPERTIES,
+  ...onServer("text"),
+});
+
+/** The document viewer, for `attach`. */
+export const documentViewerWidget: AttachableWidget<
+  ElementOptions<CalmLensDocumentViewerElement, (typeof VIEWERS_PROPERTIES)[number], "src">,
+  CalmLensDocumentViewerElement
+> = /* @__PURE__ */ createElementWidget({
+  name: "document-viewer",
+  element: CalmLensDocumentViewerElement,
+  optionNames: VIEWERS_PROPERTIES,
+  ...onServer("document"),
+});
+
+/** The spreadsheet viewer, for `attach`. */
+export const spreadsheetViewerWidget: AttachableWidget<
+  ElementOptions<CalmLensSpreadsheetViewerElement, (typeof VIEWERS_PROPERTIES)[number], "src">,
+  CalmLensSpreadsheetViewerElement
+> = /* @__PURE__ */ createElementWidget({
+  name: "spreadsheet-viewer",
+  element: CalmLensSpreadsheetViewerElement,
+  optionNames: VIEWERS_PROPERTIES,
+  ...onServer("spreadsheet"),
+});

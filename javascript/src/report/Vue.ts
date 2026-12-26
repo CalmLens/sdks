@@ -3,6 +3,7 @@ import {
   REPORT_DIALOG_OPTION_NAMES,
   type ReportDialogOptions,
   type ReportDialogWidget,
+  renderReportDialogPreview,
 } from "../ui/report/Widget";
 import { createWidgetComponent } from "../ui/VueWidget";
 
@@ -20,4 +21,5 @@ export const CalmLensReportDialog = /* @__PURE__ */ createWidgetComponent<
   booleans: ["open"],
   create: createReportDialog,
   methods: ["show", "close"],
+  preview: renderReportDialogPreview,
 });

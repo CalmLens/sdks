@@ -7,6 +7,7 @@ import type {
   ChatOptions,
   CommentsInitialPage,
   CommentsMessages,
+  CommentsPreviewOptions,
   CommentsWidgetOptions,
   ComposerOptions,
   CalmLensUpload as CoreCalmLensUpload,
@@ -23,6 +24,7 @@ import type {
   ReviewQueueOptions,
   ReviewsInitialPage,
   ReviewsMessages,
+  ReviewsPreviewOptions,
   ReviewsWidgetOptions,
   SiteTheme,
   SpreadsheetViewerOptions,
@@ -117,8 +119,11 @@ export declare const CalmLensAsset: Component<
 /** The public, read-only part of a thread. No browser runtime or API access required. */
 export declare const CalmLensCommentsPreview: Component<
   {
-    page: CommentsInitialPage;
+    /** Without one, it says it's loading. */
+    page?: CommentsInitialPage;
     messages?: Partial<CommentsMessages>;
+    /** The widget's other options, such as its icons and heading level. */
+    options?: CommentsPreviewOptions;
   } & CalmLensHtmlProps
 >;
 
@@ -137,9 +142,12 @@ export declare const CalmLensComments: Component<
 /** The public, read-only part of a reviews thread. No browser runtime or API access required. */
 export declare const CalmLensReviewsPreview: Component<
   {
-    page: ReviewsInitialPage;
+    /** Without one, it says it's loading. */
+    page?: ReviewsInitialPage;
     messages?: Partial<ReviewsMessages>;
     icons?: WidgetIcons;
+    /** The widget's other options, such as its heading level. */
+    options?: ReviewsPreviewOptions;
   } & CalmLensHtmlProps
 >;
 

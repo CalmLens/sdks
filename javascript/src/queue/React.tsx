@@ -5,6 +5,7 @@ import {
   REVIEW_QUEUE_OPTION_NAMES,
   type ReviewQueueOptions,
   type ReviewQueueWidget,
+  renderReviewQueuePreview,
 } from "../ui/queue/Widget";
 import { reviewQueueSheets } from "../ui/ReactStyleSheets";
 import { createWidgetComponent, type WidgetProps } from "../ui/ReactWidget";
@@ -27,4 +28,5 @@ export const CalmLensReviewQueue = /* @__PURE__ */ createWidgetComponent<
   create: createReviewQueue,
   methods: ["reload"],
   sheets: reviewQueueSheets,
+  preview: renderReviewQueuePreview,
 });

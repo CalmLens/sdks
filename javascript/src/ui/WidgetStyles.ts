@@ -32,6 +32,10 @@ export const WIDGET_STYLES = `
   box-sizing: border-box;
   font: inherit;
 }
+/* A custom element is inline until told otherwise, and an inline box has no width to size by. */
+:where([data-cl-widget="chat"], [data-cl-widget="comments"], [data-cl-widget="composer"], [data-cl-widget="photos"], [data-cl-widget="queue"], [data-cl-widget="report"], [data-cl-widget="reviews"]):where(:not([hidden])) {
+  display: block;
+}
 :where([data-cl-widget="uploader"], [data-cl-widget="asset"], [data-cl-widget="picker"], [data-cl-widget="image"], [data-cl-widget="video"]) {
   --calmlens-background: var(--calmlens-site-background, ${CALMLENS_THEME.background});
 }

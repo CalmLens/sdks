@@ -95,6 +95,26 @@ for (const { name, render } of renderers) {
   });
 }
 
+describe("a thread with no first page", () => {
+  const options = { projectId: PROJECT, thread: "article", live: false };
+  const html = serverRender({ CalmLensComments: options, CalmLensReviews: options });
+  for (const [name, loading] of [
+    ["CalmLensComments", '[data-cl-part="comments-content"]'],
+    ["CalmLensReviews", '[data-cl-part="reviews-notice"]'],
+  ] as const) {
+    it(`${name} says it's loading, once, in every framework`, () => {
+      for (const output of html[name].slice(0, 3)) {
+        const root = parse(output);
+        expect(root.querySelectorAll(loading)).toHaveLength(1);
+        const shown = [...root.querySelectorAll<HTMLElement>("[data-cl-widget]")].filter(
+          (element) => element.style.display !== "none",
+        );
+        expect(shown).toHaveLength(1);
+      }
+    });
+  }
+});
+
 describe("a player that failed before hydration", () => {
   const VIDEO = info("video", {
     rendered: { kind: "video", format: "video/mp4", width: 640, height: 360 },
@@ -206,6 +226,14 @@ describe("public widget content", () => {
         { id: "3", text: "unpublished", covered: true, sentAt: 0 },
       ],
     },
+    CalmLensPhotoEditor: {
+      photos: [{ id: "1", url: `${SRC}/rendered`, alt: "cat", statusText: text }],
+      token,
+    },
+    CalmLensReportDialog: { open: true, reasons: [{ id: "other", label: text }] },
+    CalmLensReviewQueue: {
+      initialPage: { items: [{ id: "1", type: "text", text }], nextCursor: null },
+    },
     CalmLensTextViewer: { src: SRC, asset },
     CalmLensDocumentViewer: { src: SRC, asset: DOCUMENT },
     CalmLensSpreadsheetViewer: {
@@ -257,6 +285,10 @@ describe("public widget content", () => {
   }
 
   function clientProps(name: Name): Record<string, unknown> {
+    if (name === "CalmLensReviewQueue") {
+      const load = async () => fixtures[name].initialPage;
+      return { ...fixtures[name], load, onDecide() {} };
+    }
     if (name !== "CalmLensComments") return fixtures[name];
     return {
       ...fixtures[name],
@@ -273,9 +305,9 @@ describe("public widget content", () => {
     const element = document.createElement(tag);
     element.innerHTML = html;
     for (const [key, value] of Object.entries(clientProps(name))) {
-      if (key === "initialPage") continue;
+      if (key === "initialPage" && name !== "CalmLensReviewQueue") continue;
       if (key === "stream" || key === "live") element.setAttribute(`no-${key}`, "");
-      else if (["messages", "info", "asset", "text", "fetch", "items"].includes(key))
+      else if (typeof value === "object" || ["text", "fetch", "load", "onDecide"].includes(key))
         Object.assign(element, { [key]: value });
       else element.setAttribute(kebab(key), String(value));
     }

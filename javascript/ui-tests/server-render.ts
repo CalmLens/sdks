@@ -38,10 +38,18 @@ for (const [key, props] of Object.entries(
         return elements.renderChatPreview(props as never);
       case "CalmLensComments":
         return elements.renderCommentsPreview(props.initialPage as never);
+      case "CalmLensReviews":
+        return elements.renderReviewsPreview(props.initialPage as never);
       case "CalmLensComposer":
         return elements.renderComposerPreview(props as never);
       case "CalmLensMediaPicker":
         return elements.renderPickerPreview(props);
+      case "CalmLensPhotoEditor":
+        return elements.renderPhotoEditorPreview(props as never);
+      case "CalmLensReportDialog":
+        return elements.renderReportDialogPreview(props);
+      case "CalmLensReviewQueue":
+        return elements.renderReviewQueuePreview(props as never);
       case "CalmLensTextViewer":
         return elements.renderViewerPreview("text", props as never);
       case "CalmLensDocumentViewer":

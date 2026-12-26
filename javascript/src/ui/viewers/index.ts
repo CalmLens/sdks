@@ -13,6 +13,7 @@ import type { AssetViewer } from "./ViewerBase";
 
 export { createDocumentViewer } from "./DocumentViewer";
 export { loadPdfJs } from "./PdfLoader";
+export { renderViewerPreview } from "./Preview";
 export type { SpreadsheetCell, SpreadsheetRow, SpreadsheetSheet } from "./Spreadsheet";
 export { getSpreadsheetPage, parseSpreadsheetText, spreadsheetColumnIndex } from "./Spreadsheet";
 export { createSpreadsheetViewer, createTextViewer } from "./TextViewers";

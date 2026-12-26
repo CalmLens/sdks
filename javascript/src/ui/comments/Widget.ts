@@ -15,13 +15,16 @@ import {
   POST_REPORT_REASON_MAX_LENGTH,
 } from "../../contract/Discussions";
 import { type HumanCheckRequiredDetails, humanCheckAppearance } from "../../contract/HumanCheck";
-import { createBrandLogo } from "../BrandLogo";
+import { brandLogoMarkup, createBrandLogo } from "../BrandLogo";
 import { floatHumanCheckFrame } from "../BrowserHumanCheck";
 import { composerTemplate } from "../composer/View";
+import { formatDateTime } from "../DateTime";
 import { el } from "../Dom";
 import { isUploadItemBusy } from "../FileAccept";
 import { createIcon, type IconName, iconPath, type WidgetIcons } from "../Icons";
+import { SERVER_LOCALE, SERVER_TIME_ZONE, ServerRoot } from "../MountedWidget";
 import { isSafeHttpUrl, isSafeMediaUrl } from "../SafeUrl";
+import { type Markup, templateHtml } from "../ServerHtml";
 import { applySiteTheme } from "../SiteTheme";
 import { tokenRequestHeaders } from "../TokenRequest";
 import type { UploadController, UploadControllerOptions, UploadItem } from "../UploadController";
@@ -47,6 +50,7 @@ import {
   formatCommentsMessage,
   resolveCommentsMessages,
 } from "./Messages";
+import type { CommentsInitialPage } from "./Preview";
 import {
   readAuthorSession,
   readSignedOut,
@@ -288,6 +292,28 @@ const renderHeading = (level: 1 | 2 | 3 | 4 | 5 | 6, id: string, text: string): 
   }
 };
 
+/** What anyone may read of a server's page. What moderation holds back never reaches the HTML. */
+const publicPosts = (posts: CommentsInitialPage["posts"], depth = 0): WidgetPost[] =>
+  posts.flatMap((post) => {
+    const replies = publicPosts(post.replies ?? [], depth + 1);
+    const shown = post.status === "published" || post.status === "limited";
+    if (!shown && post.body !== null && replies.length === 0) return [];
+    return {
+      depth,
+      editedAt: null,
+      attachments: [],
+      likes: 0,
+      liked: false,
+      own: false,
+      featured: false,
+      replyCount: replies.length,
+      ...post,
+      body: shown ? post.body : null,
+      author: { avatarUrl: null, ...post.author },
+      replies,
+    } as unknown as WidgetPost;
+  });
+
 type AttachmentEntry = {
   bundleId: string;
   limit: number;
@@ -330,7 +356,7 @@ class CommentsWidgetView implements CommentsWidget {
   #errors = new Map<string, string>();
   #brokenAvatars = new Set<string>();
   #humanCheck?: HumanCheck;
-  readonly #humanCheckSlot = el("div", { "data-cl-part": "comments-human-check-slot" });
+  readonly #humanCheckSlot!: HTMLElement;
   #signInCheckInteractive = false;
   #signInCheckingHuman = false;
   #signInAttempt = 0;
@@ -355,24 +381,14 @@ class CommentsWidgetView implements CommentsWidget {
   #sessionReported = false;
   #pendingLiveCount = 0;
   #liveBatchTimer?: ReturnType<typeof setTimeout>;
-  readonly #ids = {
-    heading: nextId("heading"),
-    live: nextId("live"),
-    accountMenu: nextId("account-menu"),
-  };
+  readonly #ids: { heading: string; live: string; accountMenu: string };
   #announcer!: HTMLElement;
   #announcing?: ReturnType<typeof setTimeout>;
   #content!: HTMLElement;
-  readonly #brandLogo = createBrandLogo("brand-logo");
-  readonly #sortCaption = el("span");
-  readonly #sortSelect = el("select", {
-    "data-cl-part": "comments-select",
-    "data-cl-focus": "sort",
-  });
-  readonly #sortLabel = el("label", { "data-cl-part": "comments-sort" }, [
-    this.#sortCaption,
-    this.#sortSelect,
-  ]);
+  readonly #brandLogo: SVGSVGElement | Markup;
+  readonly #sortCaption!: HTMLElement;
+  readonly #sortSelect!: HTMLSelectElement;
+  readonly #sortLabel!: HTMLElement | TemplateResult;
   /** The height the loading thread keeps, from its last visit or the thread shown before it. */
   #reserved?: number;
   /** Notes each loaded thread's height (an element being removed has none, so not at the end). */
@@ -394,6 +410,31 @@ class CommentsWidgetView implements CommentsWidget {
   constructor(root: HTMLElement, options: CommentsWidgetOptions, onFirstRender?: () => void) {
     this.#onFirstRender = onFirstRender;
     this.#root = root;
+    if (ServerRoot.is(root)) {
+      // Only makes HTML: no session is read and nothing is loaded.
+      const id = `calmlens-comments-server-${options.thread}`.replace(/[^\w-]/g, "_");
+      this.#ids = { heading: id, live: `${id}-live`, accountMenu: `${id}-account` };
+      this.#brandLogo = brandLogoMarkup("brand-logo");
+      this.#options = options;
+      this.#messages = resolveCommentsMessages(options.messages);
+      return;
+    }
+    this.#ids = {
+      heading: nextId("heading"),
+      live: nextId("live"),
+      accountMenu: nextId("account-menu"),
+    };
+    this.#humanCheckSlot = el("div", { "data-cl-part": "comments-human-check-slot" });
+    this.#brandLogo = createBrandLogo("brand-logo");
+    this.#sortCaption = el("span");
+    this.#sortSelect = el("select", {
+      "data-cl-part": "comments-select",
+      "data-cl-focus": "sort",
+    });
+    this.#sortLabel = el("label", { "data-cl-part": "comments-sort" }, [
+      this.#sortCaption,
+      this.#sortSelect,
+    ]);
     root.setAttribute("data-cl-widget", "comments");
     root.setAttribute("role", "region");
     root.setAttribute("aria-labelledby", this.#ids.heading);
@@ -423,6 +464,38 @@ class CommentsWidgetView implements CommentsWidget {
     root.addEventListener("focusout", this.#onFocusOut);
     root.ownerDocument.addEventListener("pointerdown", this.#onPointerDown);
     this.update(options);
+  }
+
+  /**
+   * The thread as a reader who isn't signed in first sees it, from a page a server read. Without
+   * one, it's loading.
+   */
+  static preview(
+    options: CommentsWidgetOptions,
+    page?: CommentsInitialPage,
+    lang?: string,
+  ): string {
+    const view = new CommentsWidgetView(ServerRoot.element(lang), options);
+    if (page) {
+      view.#thread = {
+        ...page.thread,
+        status: page.thread.status ?? "open",
+        settings: { sort: "newest", signIn: { sso: true, email: true }, ...page.thread.settings },
+      } as CommentsThread;
+      view.#sort = options.sort ?? view.#thread.settings.sort;
+      view.#comments = publicPosts(page.posts);
+      view.#nextCursor = page.nextCursor ?? null;
+    }
+    view.#state = page ? "loaded" : "loading";
+    return `<div data-cl-part="comments-content">${templateHtml(view.#template())}</div>`;
+  }
+
+  /** The order's control, which the browser makes once and keeps across renders. */
+  #serverSort(): TemplateResult {
+    const m = this.#messages;
+    const option = (value: DiscussionSort, label: string) =>
+      html`<option value=${value} ?selected=${value === this.#sort}>${label}${iconTemplate("check", this.#options.icons, "comments-select-check")}</option>`;
+    return html`<label data-cl-part="comments-sort"><span>${m.sort}</span><select data-cl-part="comments-select" data-cl-focus="sort">${option("newest", m.sortNewest)}${option("oldest", m.sortOldest)}${option("top", m.sortTop)}</select></label>`;
   }
 
   /** Escape closes an open account menu or comment actions menu and returns focus to its button. */
@@ -500,6 +573,7 @@ class CommentsWidgetView implements CommentsWidget {
   }
 
   #lang(): string | undefined {
+    if (ServerRoot.is(this.#root)) return this.#root.lang ?? SERVER_LOCALE;
     return (
       this.#root.closest("[lang]")?.getAttribute("lang") ||
       this.#root.ownerDocument.documentElement?.lang ||
@@ -2388,7 +2462,6 @@ class CommentsWidgetView implements CommentsWidget {
         : undefined;
     this.#focusAfterRender = undefined;
 
-    const lang = this.#lang();
     this.#root.dataset.clState = this.#state;
     this.#root.setAttribute("aria-busy", String(this.#state === "loading"));
     const reserved =
@@ -2401,30 +2474,10 @@ class CommentsWidgetView implements CommentsWidget {
       this.#content.style.removeProperty("--calmlens-comments-reserved");
     }
 
-    const showSort =
-      (this.#state === "loaded" || this.#state === "loading") && this.#comments.length > 0;
-    if (showSort && this.#sortSelect.value !== this.#sort) this.#sortSelect.value = this.#sort;
+    if (this.#showsSort && this.#sortSelect.value !== this.#sort)
+      this.#sortSelect.value = this.#sort;
 
-    const account = this.#accountParts();
-    const headingLevel = this.#options.headingLevel ?? 2;
-
-    render(
-      html`
-        <div data-cl-part="comments-header">
-          ${renderHeading(headingLevel, this.#ids.heading, this.#headingText())}
-          <div data-cl-part="comments-header-controls">
-            ${showSort ? this.#sortLabel : nothing}
-            <div data-cl-part="comments-header-account">
-              ${account.header ?? nothing}
-            </div>
-          </div>
-        </div>
-        <div data-cl-part="comments-body">
-          ${this.#bodyTemplate(account.body, lang)}
-        </div>
-      `,
-      this.#content,
-    );
+    render(this.#template(), this.#content);
 
     if (this.#session) this.#syncAccountFloat();
     else {
@@ -2469,6 +2522,29 @@ class CommentsWidgetView implements CommentsWidget {
         this.#humanCheckSlot.replaceChildren(this.#humanCheck.frame);
       }
     }
+  }
+
+  get #showsSort(): boolean {
+    return (this.#state === "loaded" || this.#state === "loading") && this.#comments.length > 0;
+  }
+
+  #template(): TemplateResult {
+    const account = this.#accountParts();
+    const headingLevel = this.#options.headingLevel ?? 2;
+    return html`
+      <div data-cl-part="comments-header">
+        ${renderHeading(headingLevel, this.#ids.heading, this.#headingText())}
+        <div data-cl-part="comments-header-controls">
+          ${this.#showsSort ? (this.#sortLabel ?? this.#serverSort()) : nothing}
+          <div data-cl-part="comments-header-account">
+            ${account.header ?? nothing}
+          </div>
+        </div>
+      </div>
+      <div data-cl-part="comments-body">
+        ${this.#bodyTemplate(account.body, this.#lang())}
+      </div>
+    `;
   }
 
   #bodyTemplate(
@@ -3125,10 +3201,11 @@ class CommentsWidgetView implements CommentsWidget {
                 : comment.author.name
             }</span>
             ${
-              !placeholder
+              !placeholder && comment.createdAt !== undefined
                 ? html`<time data-cl-part="comment-time" datetime=${time.toISOString()}>${formatCommentTime(
                     time,
                     lang,
+                    ServerRoot.is(this.#root) ? SERVER_TIME_ZONE : undefined,
                   )}</time>`
                 : nothing
             }
@@ -3482,29 +3559,18 @@ const isSessionError = (error: unknown) => {
   return code === "author/session-invalid" || code === "author/session-required";
 };
 
-const timeFormatters = new Map<string, Intl.DateTimeFormat>();
 const relativeFormatters = new Map<string, Intl.RelativeTimeFormat>();
 
-const formatAbsoluteTime = (time: Date, lang: string | undefined) => {
-  const key = lang ?? "";
+const formatAbsoluteTime = (time: Date, lang: string | undefined, timeZone?: string) => {
   try {
-    let formatter = timeFormatters.get(key);
-    if (!formatter) {
-      formatter = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" });
-      if (timeFormatters.size >= 32) {
-        const oldest = timeFormatters.keys().next().value;
-        if (oldest !== undefined) timeFormatters.delete(oldest);
-      }
-      timeFormatters.set(key, formatter);
-    }
-    return formatter.format(time);
+    return formatDateTime(time, lang, timeZone);
   } catch {
     return time.toISOString();
   }
 };
 
 /** A comment's time in the page's language, using relative time within 7 days in the past. */
-const formatCommentTime = (time: Date, lang: string | undefined) => {
+const formatCommentTime = (time: Date, lang: string | undefined, timeZone?: string) => {
   const key = lang ?? "";
   const diffSeconds = Math.round((time.getTime() - Date.now()) / 1000);
   if (
@@ -3531,7 +3597,7 @@ const formatCommentTime = (time: Date, lang: string | undefined) => {
       // Fallback to absolute date format below.
     }
   }
-  return formatAbsoluteTime(time, lang);
+  return formatAbsoluteTime(time, lang, timeZone);
 };
 
 /**
@@ -3545,3 +3611,10 @@ export const createCommentsWidget = (
   /** Called once when the thread or its error replaces the loading state. */
   onFirstRender?: () => void,
 ): CommentsWidget => new CommentsWidgetView(root, options, onFirstRender);
+
+/** A thread's first page as HTML, as someone who isn't signed in sees it, or that it's loading. */
+export const commentsPreviewHtml = (
+  options: CommentsWidgetOptions,
+  page?: CommentsInitialPage,
+  lang?: string,
+): string => CommentsWidgetView.preview(options, page, lang);
