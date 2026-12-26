@@ -835,7 +835,8 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
         {view.kind === "audio" && (
           <CalmLensWaveform
             media={media}
-            src={src}
+            // For its preview still, when it has one
+            src={view.waveformUrl && src}
             peaks={view.peaks ?? NO_PEAKS}
             duration={state.info?.content?.durationSeconds ?? undefined}
             viewerClaims={viewerClaims}

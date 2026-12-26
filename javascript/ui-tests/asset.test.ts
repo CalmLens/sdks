@@ -365,6 +365,23 @@ for (const binding of BINDINGS) {
       expect(mounted.container.querySelector("audio")!.getAttribute("src")).toBe(`${SRC}/rendered`);
     });
 
+    it("shows audio's preview still for want of peaks, and asks for none it hasn't got", async () => {
+      for (const still of [preview, null]) {
+        const silent = info("audio", { rendered: { kind: "audio" }, preview: still });
+        mounted = binding.mountAsset({ src: SRC, info: silent, alt: ALT, messages });
+        const track = await waitFor(() => {
+          const found = mounted!.container.querySelector('[data-cl-part="timeline-track"]');
+          expect(found).not.toBeNull();
+          return found!;
+        });
+        expect(track.querySelector("img")?.getAttribute("src")).toBe(
+          still ? `${SRC}/preview` : undefined,
+        );
+        mounted.unmount();
+        mounted = undefined;
+      }
+    });
+
     it("moves along the waveform as audio plays without drawing it again", async () => {
       mounted = binding.mountAsset({ src: SRC, info: AUDIO, alt: ALT, messages });
       await waitFor(() => expect(mounted!.container.querySelector("audio")).not.toBeNull());

@@ -891,7 +891,8 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
           current.kind === "audio" &&
             h(CalmLensWaveform, {
               media: media.value,
-              src: props.src,
+              // For its preview still, when it has one
+              src: current.waveformUrl && props.src,
               peaks: current.peaks ?? [],
               duration: state.value.info?.content?.durationSeconds ?? undefined,
               viewerClaims: options.value.viewerClaims,

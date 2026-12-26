@@ -481,8 +481,8 @@ export class CalmLensAssetElement extends BaseElement {
     };
     const waveformOptions = (media: HTMLMediaElement): WaveformOptions => ({
       media,
-      src: options.src,
-      // None in its info: there are none to read.
+      // For its preview still, when it has one. With no peaks in its info, there are none to read.
+      src: view.kind === "audio" && view.waveformUrl ? options.src : undefined,
       peaks: (view.kind === "audio" && view.peaks) || [],
       duration: state.info?.content?.durationSeconds ?? undefined,
       viewerClaims: options.viewerClaims,

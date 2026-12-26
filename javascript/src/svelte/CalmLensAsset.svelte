@@ -298,7 +298,7 @@
     {#if view.kind === "audio"}
       <CalmLensWaveform
         {media}
-        {src}
+        src={view.waveformUrl && src}
         peaks={view.peaks ?? []}
         duration={sessionState.info?.content?.durationSeconds ?? undefined}
         viewerClaims={options.viewerClaims}
